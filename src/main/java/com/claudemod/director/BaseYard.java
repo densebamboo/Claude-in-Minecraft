@@ -1,7 +1,6 @@
 package com.claudemod.director;
 
 import com.claudemod.ClaudeMod;
-import com.claudemod.context.PlayerProfile;
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.life.ChestLedger;
 import com.claudemod.entity.life.Decide;
@@ -522,8 +521,7 @@ public final class BaseYard {
     /** A block of the kind his walks and stand-ins put down (cobblestone, its like) at his grass yard's face, open over it, put there by no player: no ground, the hole under it still open (rehearsal s1-2142 12-17, 389, 68, -258: his walk's cobblestone bridge kept at the face by the referee, his fill counting the hole filled). */
     static boolean fillerAtFace(ClaudeEntity g, ServerLevel level, BlockPos p, BlockState s) {
         if (!FILLER.contains(s.getBlock()) || !dirtFace(g, level, p)) return false;
-        for (ServerPlayer pl : level.players()) if (!(pl instanceof ClaudeEntity) && PlayerProfile.placedBy(pl).contains(p)) return false; // (theirs: never his yard's to dig out)
-        return true;
+        return com.claudemod.entity.life.Owners.at(level, p) == null; // (theirs: never his yard's to dig out)
     }
     /** The column x, z a hole of his yard: lower than most of the ground round it, by 8 at most, no higher than his floor. {its top, the ground's height round it}, the cells between a hole; null: none. */
     static int[] holeSpan(ClaudeEntity g, ServerLevel level, HouseBlueprint h, int y0, int x, int z) {
@@ -576,7 +574,7 @@ public final class BaseYard {
     }
     public static Walk walk(ClaudeEntity g, ServerLevel level, ServerPlayer owner) {
         var h = g.house; int[] b = h.box(); var cells = h.cells(); var planned = h.design != null ? h.plan().keySet() : null;
-        Set<BlockPos> theirs = owner == null ? Set.of() : new HashSet<>(PlayerProfile.placedBy(owner));
+        Set<BlockPos> theirs = com.claudemod.entity.life.Owners.placed(level);
         int y0 = h.design != null ? h.corner.getY() : h.origin.getY(), top = y0; for (BlockPos p : cells.keySet()) top = Math.max(top, p.getY());
         List<BlockPos> strays = new ArrayList<>(), holes = new ArrayList<>(), stations = new ArrayList<>();
         boolean building = building(g, level); // (his house going up or being mended: its scaffold and the dirt it digs are the build's, the walk waits for it to finish: 2157 had the walk take his roof tower down under him)
@@ -987,7 +985,7 @@ public final class BaseYard {
     public record Yard(List<BlockPos> trunks, List<BlockPos> saplings) {}
     public static Yard yard(ClaudeEntity g, ServerLevel level, ServerPlayer owner) {
         var h = g.house; int[] b = h.box(); int y0 = h.centre().getY();
-        Set<BlockPos> theirs = owner == null ? Set.of() : new HashSet<>(PlayerProfile.placedBy(owner));
+        Set<BlockPos> theirs = com.claudemod.entity.life.Owners.placed(level);
         Set<BlockPos> trunks = new LinkedHashSet<>(); List<BlockPos> saps = new ArrayList<>();
         for (BlockPos q0 : BlockPos.betweenClosed(b[0] - 10, y0 - 4, b[1] - 10, b[2] + 10, y0 + 20, b[3] + 10)) {
             BlockState s = level.getBlockState(q0);

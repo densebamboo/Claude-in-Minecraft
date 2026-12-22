@@ -18,7 +18,7 @@ import com.claudemod.ClaudeMod;
 public final class ForgetWorld {
     private ForgetWorld() {}
 
-    private static final Set<String> OF_A_WORLD = Set.of("java.util.UUID", "net.minecraft.core.BlockPos", "java.lang.Long", "com.claudemod.entity.ClaudeEntity", "com.claudemod.entity.life.Task", "com.claudemod.entity.life.Skills$Step",
+    private static final Set<String> OF_A_WORLD = Set.of("java.util.UUID", "net.minecraft.core.BlockPos", "net.minecraft.core.GlobalPos", "com.claudemod.entity.life.Consent$Line", "java.lang.Long", "com.claudemod.entity.ClaudeEntity", "com.claudemod.entity.life.Task", "com.claudemod.entity.life.Skills$Step",
             "net.minecraft.world.level.levelgen.structure.BoundingBox", "net.minecraft.world.phys.Vec3");
     /** Class.field, where the type doesn't say it. */
     private static final Set<String> BY_NAME = Set.of("Perception.signsSeen", "Perception.signsHeard", "Structures.chunkPieces", "ClaudeLife.structNoted", "ClaudeLife.relightTries", "ClaudeLife.obsClimbPlan", "ClaudeLife.nookSaid", "ClaudeLife.jobStart",

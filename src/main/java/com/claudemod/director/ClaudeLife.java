@@ -1034,11 +1034,7 @@ public final class ClaudeLife {
     public static String bedOwner(ClaudeEntity g, ServerLevel level, BlockPos hd) {
         if (hisBed(g, level, hd)) return null;
         BlockPos ft = bedFootOf(level, hd);
-        for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) { if (p instanceof ClaudeEntity) continue;
-            BlockPos at = com.claudemod.entity.life.BaseChoice.theirBed(g, level, p); var put = PlayerProfile.placedBy(p);
-            if (hd.equals(at) || ft.equals(at) || put.contains(hd) || put.contains(ft)) return p.getName().getString(); }
-        for (BlockPos p : new BlockPos[] {hd, ft}) if (com.claudemod.entity.life.BaseChoice.ownerOf(g, p) instanceof com.claudemod.entity.life.BaseChoice.Owner o) return o.name();
-        return null;
+        String w = com.claudemod.entity.life.Owners.whose(g, hd); return w != null ? w : com.claudemod.entity.life.Owners.whose(g, ft);
     }
     /** His own bed: he put it down (a station of his, his house's, his nook's). Sleeping in one, or coming back at it, doesn't make it his: the user's own bed was queued to be broken at first light (rr-audit 18:20:49 12-21; stage 2868). */
     public static boolean hisBed(ClaudeEntity g, ServerLevel level, BlockPos half) {
@@ -2904,14 +2900,14 @@ public final class ClaudeLife {
                 List<BlockPos> found = pointedTree != null ? new ArrayList<>(List.of(pointedTree)) : findAll(level, from, 24, want::test, 60);
                 { int n0 = found.size(); found.removeIf(q -> hisBuildKeeps(g, level, q) || com.claudemod.entity.life.PortalMap.highwayBlock(g, com.claudemod.entity.life.PortalMap.dim(level), q, level.getBlockState(q))); if (found.size() < n0) ClaudeMod.LOGGER.info("[Claude skill] collect {}: {} of the {} near him are his build's own (mine wall, door cap, house, highway): not those (ClaudeLife.runSkill)", target, n0 - found.size(), n0); } // (his highway too: live 00:02 11-07 "collect cobbled_deepslate x64 -> spotted 60", its own blocks, its end back from 78 to 72; stage 885)
                 found.removeIf(q -> isStorageSpot(g, q)); // his storage stays: "the chests" never means those ; if (g.house != null) found.removeIf(q -> g.house.isStructure(q)); // nor his house: its log posts are no tree
-                if (pointedTree == null) found.removeIf(b -> !touchesOpen(level, b) || PlayerProfile.placedBy(player).contains(b)); // (open to air or water: a riverbed's gravel in sight read "no gravel anywhere nearby" while get_arrows counted 23 of it, D2D 144537-23)
+                if (pointedTree == null) found.removeIf(b -> !touchesOpen(level, b) || com.claudemod.entity.life.Owners.at(level, b) != null); // (open to air or water: a riverbed's gravel in sight read "no gravel anywhere nearby" while get_arrows counted 23 of it, D2D 144537-23)
                 if (pointedTree == null) { int own = 0; for (var it = found.iterator(); it.hasNext(); ) if (com.claudemod.entity.life.TempLedger.has(g, it.next())) { it.remove(); own++; } if (own > 0) ClaudeMod.LOGGER.info("[Claude skill] collect {}: {} near him are his own blocks put down on a way (bridge, pillar, step): no quarry, not those (ClaudeLife.runSkill)", target, own); } // (his tuff bridge over lava was "6 cobblestone nearby": half an hour back and forth to it, live 08:16-08:45 11-05, stage 716)
                 if (pointedTree == null) found.removeIf(b -> level.getBlockState(b).is(BlockTags.LOGS) && (villageBuilding(g, b) || structureLog(level, b) // the user: a village's houses are no trees (he was taking their log posts for wood); a village he has seen
                         || !hasCrown(level, b))); // a tree has its own leaves on it (natural, not placed): a log with none near is a building's
                 boolean stations = target.contains("chest") || target.contains("furnace") || target.contains("crafting_table");
                 if (stations && pointedTree == null) { // his own chests/furnaces/tables: he knows where they are, seen or not (never the storage, never theirs)
                     found = findAll(level, g.blockPosition(), 32, want::test, 60);
-                    found.removeIf(q -> isStorageSpot(g, q) || isStoragePair(level, g, q) || PlayerProfile.placedBy(player).contains(q));
+                    found.removeIf(q -> isStorageSpot(g, q) || isStoragePair(level, g, q) || com.claudemod.entity.life.Owners.at(level, q) != null);
                     for (BlockPos q : found) { g.tempStations.add(q.immutable()); g.myStations.remove(q); }
                     if (found.isEmpty()) return "done: no chests of mine left outside the storage";
                     toWork(g);
@@ -2920,11 +2916,11 @@ public final class ClaudeLife {
                     return "breaking " + found.size() + " " + target + " that aren't part of the storage";
                 }
                 if (!wood && !"looked_at".equals(st.where())) found.removeIf(b -> !canSee(g, level, b)); // ore he can actually see, not ore behind the rock
-                found.removeIf(b -> (g.house != null && g.house.roleAt(b) != null) || (g.farm != null && g.farm.touches(b)) || anyNookTouches(g, b) || PlayerProfile.placedBy(player).contains(b)); // never his own builds or theirs (a log post of his house was "1 logs spotted nearby": the house guard refused it 20 times a second)
+                found.removeIf(b -> (g.house != null && g.house.roleAt(b) != null) || (g.farm != null && g.farm.touches(b)) || anyNookTouches(g, b) || com.claudemod.entity.life.Owners.at(level, b) != null); // never his own builds or theirs (a log post of his house was "1 logs spotted nearby": the house guard refused it 20 times a second)
                 if (pointedTree != null) need0 = count = Math.max(count, 64); // that whole tree, however many logs
                 if (found.isEmpty() && wood) {
                     found = findAll(level, g.blockPosition(), 44, want::test, 30);
-                    found.removeIf(b -> !touchesAir(level, b) || PlayerProfile.placedBy(player).contains(b) || villageBuilding(g, b) || structureLog(level, b) // (the wider search had no village rule: the house posts went too)
+                    found.removeIf(b -> !touchesAir(level, b) || com.claudemod.entity.life.Owners.at(level, b) != null || villageBuilding(g, b) || structureLog(level, b) // (the wider search had no village rule: the house posts went too)
                             || com.claudemod.entity.life.TempLedger.has(g, b) || hisBuildKeeps(g, level, b) || isStorageSpot(g, b)); // nor the first search's: his own bridge of logs over lava was "spotted 20 logs" and chopped under blaze fire (live 23:20 11-09, stage 1326)
                 }
                 if (underground) {
@@ -4520,7 +4516,7 @@ public final class ClaudeLife {
                     return "failed: no chest in view here" + (idPart == null ? "" : " (walked the " + kind.replace('_', ' ') + ")");
                 }
                 int n = 0, want = Math.min(6, Math.max(count, 4));
-                List<BlockPos> theirs0 = player == null ? List.of() : PlayerProfile.placedBy(player);
+                java.util.Collection<BlockPos> theirs0 = com.claudemod.entity.life.Owners.placed(level);
                 for (BlockPos c0 : chests) {
                     if (n >= want) break; n++;
                     if (net.minecraft.world.level.block.ChestBlock.isChestBlockedAt(level, c0)) { // a block on top: no chest opens under one; a structure's chest gets it dug off (never the user's block)
@@ -4791,7 +4787,7 @@ public final class ClaudeLife {
                         var s = level.getBlockState(q);
                         if (s.getCollisionShape(level, q).isEmpty()) continue;
                         if (s.getDestroySpeed(level, q) < 0 || s.hasBlockEntity() || !s.getFluidState().isEmpty()) continue;
-                        if (PlayerProfile.placedBy(player).contains(q) || protectedBlock(g, player, q)) continue;
+                        if (com.claudemod.entity.life.Owners.at(level, q) != null || protectedBlock(g, player, q)) continue;
                         if (com.claudemod.entity.nav.ActionPath.structureBlock(level, q) && !com.claudemod.entity.nav.ActionPath.structureDigOk(level, q) && !com.claudemod.entity.life.TempLedger.built(g, q)) continue; // a structure's own block stays (live 01:40, 48 stronghold bricks queued and refused)
                         if (!level.getBlockState(q.above()).getFluidState().isEmpty()) continue; // water above: leave the ceiling
                         dig.add(q.immutable());
@@ -8528,7 +8524,7 @@ public final class ClaudeLife {
                 BlockPos col = f.relative(cw, c);
                 for (int h = 0; h < tall; h++) { // the walkway: open (torches stay)
                     BlockPos q = col.above(h); var qs = level.getBlockState(q);
-                    if (solid.test(q) && !qs.hasBlockEntity() && qs.getDestroySpeed(level, q) >= 0 && !isStorageSpot(g, q) && !(g.getTarget() instanceof ServerPlayer o && PlayerProfile.placedBy(o).contains(q))
+                    if (solid.test(q) && !qs.hasBlockEntity() && qs.getDestroySpeed(level, q) >= 0 && !isStorageSpot(g, q) && !(g.getTarget() instanceof ServerPlayer o && com.claudemod.entity.life.Owners.at(level, q) != null)
                             && open.test(q.above()) && open.test(q.above(2))) fix.add(new Task.Break(q.immutable())); // only a block sitting in open walkway (a raised step): never digging into rock, never a block THEY put there (the user walled his old column off and he dug at the wall)
                 }
                 BlockPos fl = col.below(), ce = col.above(tall);
@@ -9405,7 +9401,7 @@ public final class ClaudeLife {
             var ch = level.getChunkSource().getChunkNow((g.getBlockX() >> 4) + cx, (g.getBlockZ() >> 4) + cz);
             if (ch == null) continue;
             for (var be : ch.getBlockEntities().values()) {
-                if (!(be instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity fu) || furnaces.contains(be.getBlockPos()) || (owner != null && PlayerProfile.placedBy(owner).contains(be.getBlockPos()))) continue;
+                if (!(be instanceof net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity fu) || furnaces.contains(be.getBlockPos()) || (owner != null && com.claudemod.entity.life.Owners.at(level, be.getBlockPos()) != null)) continue;
                 boolean iron = false; for (int i = 0; i < 3; i++) if (fu.getItem(i).is(Items.IRON_INGOT) || fu.getItem(i).is(Items.RAW_IRON)) iron = true;
                 if (iron) { furnaces.add(be.getBlockPos().immutable()); g.myStations.add(be.getBlockPos().immutable()); }
             }
@@ -9502,7 +9498,7 @@ public final class ClaudeLife {
         }
         ServerPlayer owner = g.getTarget() instanceof ServerPlayer o ? o : null;
         int theirs = 0;
-        for (BlockPos q : frame) if (owner != null && (com.claudemod.context.PlayerProfile.placedBy(owner).contains(q) || protectedBlock(g, owner, q))) theirs++; // only what they built counts as their frame (natural dirt and stone in the way used to read as "theirs" and stop him)
+        for (BlockPos q : frame) if (owner != null && (com.claudemod.entity.life.Owners.at(level, q) != null || protectedBlock(g, owner, q))) theirs++; // only what they built counts as their frame (natural dirt and stone in the way used to read as "theirs" and stop him)
         if (theirs * 2 >= frame.size()) return; // a frame's already there (theirs, maybe a different design): leave it be
         List<BlockPos> missing = new ArrayList<>();
         java.util.Set<BlockPos> swap = new java.util.HashSet<>();
@@ -9512,7 +9508,7 @@ public final class ClaudeLife {
             if (bs.canBeReplaced()) { if (level.getFluidState(q).isEmpty()) missing.add(q.immutable()); continue; }
             // the user's rule: dirt, stone, gravel, a stray log in the arch's outline comes out and cobble goes in, so it reads as one arch (never their blocks, never a chest or furnace)
             if (bs.getDestroySpeed(level, q) < 0 || bs.hasBlockEntity() || bs.is(Blocks.CRAFTING_TABLE) || bs.is(net.minecraft.tags.BlockTags.BEDS)) continue;
-            if (owner != null && (com.claudemod.context.PlayerProfile.placedBy(owner).contains(q) || protectedBlock(g, owner, q))) continue;
+            if (owner != null && (com.claudemod.entity.life.Owners.at(level, q) != null || protectedBlock(g, owner, q))) continue;
             missing.add(q.immutable()); swap.add(q.immutable());
         }
         if (!missing.isEmpty()) {
@@ -9795,7 +9791,7 @@ public final class ClaudeLife {
             final BlockPos pp = p;
             if (g.tasks.stream().anyMatch(t -> t instanceof Task.Break b && b.pos().equals(pp)) || g.currentTask instanceof Task.Break b2 && b2.pos().equals(pp)) return;
             if (level.getBlockState(p).getValue(net.minecraft.world.level.block.ChestBlock.TYPE) != net.minecraft.world.level.block.state.properties.ChestType.SINGLE) continue;
-            if (g.getTarget() instanceof ServerPlayer them && PlayerProfile.placedBy(them).contains(p)) continue; // theirs (a single chest at the base they built him): never his to take up
+            if (g.getTarget() instanceof ServerPlayer them && com.claudemod.entity.life.Owners.at(level, p) != null) continue; // theirs (a single chest at the base they built him): never his to take up
             if (g.tickCount - lastStorageSetup < 20 * 60 || g.tasks.stream().anyMatch(t -> t instanceof Task.Place pl && pl.item() == Items.CHEST)) return; // a storage setup still going: its first chest is single for a moment, not something to take up (he placed and picked up the same chest in a loop)
             toWork(g);
             g.myStations.remove(p);
@@ -10156,7 +10152,7 @@ public final class ClaudeLife {
         BlockPos at = g.blockPosition(), ore = null; double od = Double.MAX_VALUE;
         for (BlockPos p : seenOre(g)) { if (!level.isLoaded(p) || p.distSqr(at) > 24 * 24) continue; BlockState s = level.getBlockState(p);
             if (!want.test(s) && !(p.distSqr(at) <= 6 * 6 && com.claudemod.entity.life.MineBlueprint.ore(s) && (oreDrop(BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath()) == null || g.inventory.count(x -> x.is(oreDrop(BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath()))) < 32))) continue; // (what he came for, or any ore on his way he isn't already carrying a half stack of)
-            if (g.tickCount - g.attempts.counters.getOrDefault("caveOre:" + p.asLong(), -99999) < 20 * 120 || PlayerProfile.placedBy(player).contains(p)) continue;
+            if (g.tickCount - g.attempts.counters.getOrDefault("caveOre:" + p.asLong(), -99999) < 20 * 120 || com.claudemod.entity.life.Owners.at(level, p) != null) continue;
             double d = p.distSqr(at); if (d < od) { od = d; ore = p; } }
         BlockPos next = ore != null ? ore : com.claudemod.entity.life.CaveMap.pick(g, level, target);
         if (next == null) { int out = com.claudemod.entity.life.CaveMap.goOut(g, level, "explored"); return (drop == null ? "done" : "failed") + ": explored the cave, no ground left I haven't seen" + (drop == null ? "" : " (" + haveFor(g, level, drop) + "/" + need + " " + Crafting.name(drop) + ")") + ", out the way I came (" + out + " blocks)"; }
@@ -10204,7 +10200,7 @@ public final class ClaudeLife {
         BlockPos best = null;
         double bestD = within * within;
         for (BlockPos b : builds) if (b.distSqr(at) <= bestD) { bestD = b.distSqr(at); best = b; }
-        for (BlockPos b : PlayerProfile.placedBy(player)) if (b.distSqr(at) <= Math.min(bestD, 16)) { bestD = b.distSqr(at); best = b; }
+        for (BlockPos b : com.claudemod.entity.life.Owners.placed(player, g.level())) if (b.distSqr(at) <= Math.min(bestD, 16)) { bestD = b.distSqr(at); best = b; }
         return best;
     }
 
@@ -10212,7 +10208,7 @@ public final class ClaudeLife {
     public static boolean protectedBlock(ClaudeEntity g, ServerPlayer player, BlockPos p) {
         boolean overworld = g.level().dimension() == net.minecraft.world.level.Level.OVERWORLD; // (his house and their base are overworld places; a build's origin is in its own dimension: coordinates alone matched Nether cells and refused his digs there, Day to Day)
         { var o9 = com.claudemod.entity.life.BaseChoice.ownerOf(g, p); if (o9 != null && o9.dim().equals(g.level().dimension().location().toString())) return true; } // someone's chest, furnace, table or bed on his book (placed by them, by their bed, seen in use): theirs, from any session
-        if (overworld && houseMode(g) && g.house != null && g.house.offBox(p) == 0 && !PlayerProfile.placedBy(player).contains(p)) return false; // his own house: the pass swaps wrong blocks and clears the room (the base origin's zone is the house now). Its whole footprint, not only its plan's cells: the land its build clears in its rooms is no cell of the plan, and the zone round its middle read his own roof tower's log there as "part of their build", the dig refused round after round (live 17:51-18:09 12-12 World 20; stage 2313)
+        if (overworld && houseMode(g) && g.house != null && g.house.offBox(p) == 0 && com.claudemod.entity.life.Owners.at(g.level(), p) == null) return false; // his own house: the pass swaps wrong blocks and clears the room (the base origin's zone is the house now). Its whole footprint, not only its plan's cells: the land its build clears in its rooms is no cell of the plan, and the zone round its middle read his own roof tower's log there as "part of their build", the dig refused round after round (live 17:51-18:09 12-12 World 20; stage 2313)
         BlockPos proj = g.projectOrigin != null && (g.projectDim == null ? overworld : g.projectDim.equals(com.claudemod.entity.life.PortalMap.dim(g.level()))) ? g.projectOrigin : null;
         for (BlockPos o : new BlockPos[] {proj, overworld ? PlayerProfile.baseOrigin(player) : null}) {
             if (o != null && Math.abs(p.getX() - o.getX()) <= 2 && Math.abs(p.getZ() - o.getZ()) <= 2
@@ -10347,7 +10343,7 @@ public final class ClaudeLife {
     static String rockHere(ClaudeEntity g, ServerPlayer player, ServerLevel level, Skills.Step st, int need) {
         final String t = st.target(); // the rock that gives it: cobblestone only out of stone, cobbled deepslate out of deepslate (granite, diorite and andesite drop themselves; cobble blocks are someone's build, his highway's: stage 885); any stone for "rock" or "stone"
         List<BlockPos> rock = findAll(level, g.blockPosition(), 16, t.equals("cobblestone") ? b -> b.is(Blocks.STONE) : t.equals("cobbled_deepslate") ? b -> b.is(Blocks.DEEPSLATE) : b -> b.is(BlockTags.STONE_ORE_REPLACEABLES) || b.is(BlockTags.DEEPSLATE_ORE_REPLACEABLES), Math.max(need * 3, 256)); // exposed stone (the nearest few hundred: the ground under him comes first and none of it shows): a hillside, a cliff, a cave mouth
-        rock.removeIf(b -> !touchesAir(level, b) || PlayerProfile.placedBy(player).contains(b) || !level.getFluidState(b.above()).isEmpty());
+        rock.removeIf(b -> !touchesAir(level, b) || com.claudemod.entity.life.Owners.at(level, b) != null || !level.getFluidState(b.above()).isEmpty());
         for (var it = rock.iterator(); it.hasNext(); ) if (com.claudemod.entity.life.TempLedger.has(g, it.next())) it.remove(); // his own way blocks are no rock (a loop, not the lambda: hotswap keeps its shape)
         rock.removeIf(b -> { // a face he can stand in front of (a hillside, a wall): never a cave or tunnel roof that only "touches air" underneath (he dug at his mine's roof from above through his own floor for 45 s), never his mine's shell or his house (uses houseMode/g.house: this script runs after batch A)
             if (bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.isShell(b)) return true;
@@ -10573,7 +10569,7 @@ public final class ClaudeLife {
         if (g.getTarget() instanceof ServerPlayer owner) {
             if (PlayerProfile.baseOrigin(owner) != null) bases.add(PlayerProfile.baseOrigin(owner));
             if (bed(owner) != null) bases.add(bed(owner));
-            if (PlayerProfile.placedBy(owner).contains(pos)) return true;
+            if (com.claudemod.entity.life.Owners.at(g.level(), pos) != null) return true;
         }
         for (BlockPos b : bases) if (b.distSqr(pos) <= 12 * 12) return true;
         return false;
@@ -11731,7 +11727,7 @@ public final class ClaudeLife {
     private static void treesWhy(ClaudeEntity g, ServerLevel level, ServerPlayer player, String target, BlockPos trees) {
         if (trees.distSqr(g.blockPosition()) <= 24 * 24 && g.tickCount - g.attempts.counters.getOrDefault("treesWhySaid", -100000) > 20 * 10) { g.attempts.counters.put("treesWhySaid", g.tickCount); // treetops the search near him threw out: which rule, said (live 22:50:36-44 11-12, D2D 2250death: "nearest ones are ~8 blocks west/north/south" every second, the search near him finding none)
             BlockPos top = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, trees).below(), log = null; for (int dy = 0; dy <= 8 && log == null; dy++) for (BlockPos q : BlockPos.betweenClosed(trees.offset(-2, dy, -2), trees.offset(2, dy, 2))) if (level.getBlockState(q).is(BlockTags.LOGS)) { log = q.immutable(); break; }
-            final BlockPos lg = log; ClaudeMod.LOGGER.info("[Claude skill] collect {}: the treetops at {} ({} on top) are no tree to the search near him: {} (ClaudeLife.runSkill)", target, trees.toShortString(), BuiltInRegistries.BLOCK.getKey(level.getBlockState(top).getBlock()).getPath(), lg == null ? "no log under them within 2 across and 8 up (leaves alone)" : "the log at " + lg.toShortString() + ": placed by them " + PlayerProfile.placedBy(player).contains(lg) + ", his temp block " + com.claudemod.entity.life.TempLedger.has(g, lg) + ", village " + villageBuilding(g, lg) + ", structure " + structureLog(level, lg) + ", his build " + hisBuildKeeps(g, level, lg) + ", storage " + isStorageSpot(g, lg) + ", crown " + hasCrown(level, lg) + ", open " + touchesOpen(level, lg) + ", house " + (g.house != null && g.house.roleAt(lg) != null) + ", farm " + (g.farm != null && g.farm.touches(lg)) + ", nook " + anyNookTouches(g, lg)); }
+            final BlockPos lg = log; ClaudeMod.LOGGER.info("[Claude skill] collect {}: the treetops at {} ({} on top) are no tree to the search near him: {} (ClaudeLife.runSkill)", target, trees.toShortString(), BuiltInRegistries.BLOCK.getKey(level.getBlockState(top).getBlock()).getPath(), lg == null ? "no log under them within 2 across and 8 up (leaves alone)" : "the log at " + lg.toShortString() + ": placed by them " + (com.claudemod.entity.life.Owners.at(level, lg) != null) + ", his temp block " + com.claudemod.entity.life.TempLedger.has(g, lg) + ", village " + villageBuilding(g, lg) + ", structure " + structureLog(level, lg) + ", his build " + hisBuildKeeps(g, level, lg) + ", storage " + isStorageSpot(g, lg) + ", crown " + hasCrown(level, lg) + ", open " + touchesOpen(level, lg) + ", house " + (g.house != null && g.house.roleAt(lg) != null) + ", farm " + (g.farm != null && g.farm.touches(lg)) + ", nook " + anyNookTouches(g, lg)); }
     }
     /** A log the search near him takes for a tree's (its rules that need no player): the far scan heads only for those (it kept only the structure and crown rules, so the village's tree east and a shut-in log west were "nearest ones are ~8 blocks east/west" every 1.5 s, live 19:20 11-21, stage 1788). shortcut: their placed blocks (PlayerProfile.placedBy) need the player, not passed here; add it if their builds turn up as treetops. */
     private static boolean treeLog(ClaudeEntity g, ServerLevel level, BlockPos q) {
@@ -11891,7 +11887,7 @@ public final class ClaudeLife {
         for (Task tk : g.tasks) if (tk instanceof Task.GoTo go2) headed = go2.pos(); // (where the walk ends: its last leg, not the one in hand)
         boolean run = g.playerGoal != null && g.playerGoal.toLowerCase().contains("dragon");
         java.util.List<Object[]> leads = new ArrayList<>(); // {where, said, loot target, worth s, look s}
-        java.util.List<BlockPos> theirs = g.getTarget() instanceof ServerPlayer o ? PlayerProfile.placedBy(o) : java.util.List.of();
+        java.util.Collection<BlockPos> theirs = com.claudemod.entity.life.Owners.placed(level);
         for (int cx = (me.getX() >> 4) - 2; cx <= (me.getX() >> 4) + 2; cx++) for (int cz = (me.getZ() >> 4) - 2; cz <= (me.getZ() >> 4) + 2; cz++) { // 1. a chest in his sight
             if (!level.hasChunk(cx, cz)) continue;
             for (var be : level.getChunk(cx, cz).getBlockEntities().values()) {
@@ -12031,7 +12027,7 @@ public final class ClaudeLife {
     /** Chests and barrels he can actually see from where he stands (a player loots what's in view, not what the world data lists); never one the user placed; a double chest once. */
     public static List<BlockPos> visibleChests(ClaudeEntity g, ServerLevel level, ServerPlayer them, int r) {
         List<BlockPos> out = new ArrayList<>();
-        List<BlockPos> theirs = them == null ? List.of() : PlayerProfile.placedBy(them);
+        java.util.Collection<BlockPos> theirs = com.claudemod.entity.life.Owners.placed(level);
         for (BlockPos p : BlockPos.betweenClosed(g.blockPosition().offset(-r, -r / 2, -r), g.blockPosition().offset(r, r / 2, r))) {
             BlockState st = level.getBlockState(p);
             if (!(st.getBlock() instanceof net.minecraft.world.level.block.ChestBlock) && !st.is(Blocks.BARREL)) continue;
@@ -12511,7 +12507,7 @@ public final class ClaudeLife {
     /** The frame at their site: in the wall they look at (its plane, the pin in it), else the best fit within 6 of the spot; fewest digs, frame cells with rock behind, near the pin, the inside flush with the floor. Sets the origin and axis; null, or why the spot can't take one (ClaudeLife.portalSiteAt). */
     static String portalSiteAt(ClaudeEntity g, ServerLevel level, ServerPlayer player, Pin pin) {
         java.util.Map<String, Integer> why = new java.util.LinkedHashMap<>();
-        java.util.Set<BlockPos> theirs = player == null ? java.util.Set.of() : new java.util.HashSet<>(PlayerProfile.placedBy(player));
+        java.util.Set<BlockPos> theirs = com.claudemod.entity.life.Owners.placed(level);
         PFrame best = null; double bc = Double.MAX_VALUE; int[] bInfo = null; int tried = 0;
         List<Direction> alongs = pin.face() != null ? List.of(pin.face().getClockWise()) : List.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST);
         for (Direction along : alongs) {
@@ -14161,7 +14157,7 @@ public final class ClaudeLife {
     }
     static HouseBlueprint hbChooseSite(ClaudeEntity g, ServerPlayer player, ServerLevel level, boolean room, com.google.gson.JsonObject spec, int[] size) {
         BlockPos around = g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.entrance : g.stairStart != null ? g.stairStart : g.blockPosition();
-        List<BlockPos> theirs = PlayerProfile.placedBy(player); BlockPos theirBed = bed(player);
+        java.util.Collection<BlockPos> theirs = com.claudemod.entity.life.Owners.placed(level); BlockPos theirBed = bed(player);
         HouseBlueprint best = null; double bestScore = -1e9;
         // base, mine and portal are one layout (the user 12-11): the house goes where his trips start and end, by the walks to his mine's door and his portal, with room left for both
         final boolean hasMine = g.blueprint != null && !g.blueprint.isEmpty() || g.stairStart != null;
@@ -14254,7 +14250,7 @@ public final class ClaudeLife {
         }
         if (g.blockPosition().distSqr(h.centre()) > 10 * 10) { g.tasks.add(new Task.GoTo(h.outside(), 2.0)); g.skillQueue.addFirst(st); return "over to my house site at " + h.centre().toShortString(); }
         ServerPlayer owner = player; final HouseBlueprint hh = h;
-        List<Task> ts = h.reconcile(level, it -> g.inventory.count(s0 -> s0.is(it)), p -> owner != null && (PlayerProfile.placedBy(owner).contains(p) || protectedByThem(g, owner, p)), 16);
+        List<Task> ts = h.reconcile(level, it -> g.inventory.count(s0 -> s0.is(it)), p -> owner != null && (com.claudemod.entity.life.Owners.at(level, p) != null || protectedByThem(g, owner, p)), 16);
         if (ts.isEmpty() && h.missing.isEmpty()) { { String sc0 = hbScaffold(g, level, h, st); if (sc0 != null) return sc0; } registerHouse(g, level, h); if (!h.built && h.complete(level)) { h.built = true; ClaudeMod.LOGGER.info("[Claude life] his house stands: {} ({} chests, his storage{}) (ClaudeLife.hbBuild)", h, h.chestCells().size(), h.storeRoom ? ", sorted: gear by the door, then valuables, blocks, food, the rest" : ""); } return "done: my house stands (" + h.stage(level) + ")"; }
         if (ts.isEmpty()) { // the next stage needs something he hasn't got on him: out of his chests, crafted, or fetched; then back here
             java.util.Map.Entry<Item, Integer> e = null; for (var e0 : h.missing.entrySet()) { if (new ItemStack(e0.getKey()).is(ItemTags.BEDS) && bedToHand(g, level) == null) continue; e = e0; break; } // (a bed with none to hand waits for the next flock he passes: the rest of the house first, then done)
@@ -14272,7 +14268,7 @@ public final class ClaudeLife {
         if (roofStage) for (Task t0 : ts) g.attempts.any.remove(roofPos.apply(t0)); // (tries from the ground don't count against it)
         BlockPos perch = roofPerch().get(g.getUUID());
         if (roofStage) { // the whole roof's blocks on him before he goes up (6 planks for 81 cells: two blocks, the rest out of reach from his tower, a loop)
-            List<Task> roofAll = h.reconcile(level, it -> 4096, p -> owner != null && (PlayerProfile.placedBy(owner).contains(p) || protectedByThem(g, owner, p)), 256);
+            List<Task> roofAll = h.reconcile(level, it -> 4096, p -> owner != null && (com.claudemod.entity.life.Owners.at(level, p) != null || protectedByThem(g, owner, p)), 256);
             roofAll.removeIf(t0 -> !roofPlace.test(t0));
             Item roofItem = roofAll.stream().filter(t0 -> t0 instanceof Task.Place).map(t0 -> ((Task.Place) t0).item()).findFirst().orElse(h.planks());
             int on = g.inventory.count(s0 -> s0.is(roofItem)), left = roofAll.size();
@@ -14314,7 +14310,7 @@ public final class ClaudeLife {
                 return "my house: up onto the roof to lay it";
             }
             final BlockPos me = g.blockPosition();
-            List<Task> whole = h.reconcile(level, it -> 4096, p -> owner != null && (PlayerProfile.placedBy(owner).contains(p) || protectedByThem(g, owner, p)), 256); // (every roof cell: cut to what he carries in plan order, it handed him the far corner's cells, out of reach from his tower) // the whole roof, not its first 16 cells in plan order (with the tower at the far corner those were all out of reach, and the same 16 came round for ever)
+            List<Task> whole = h.reconcile(level, it -> 4096, p -> owner != null && (com.claudemod.entity.life.Owners.at(level, p) != null || protectedByThem(g, owner, p)), 256); // (every roof cell: cut to what he carries in plan order, it handed him the far corner's cells, out of reach from his tower) // the whole roof, not its first 16 cells in plan order (with the tower at the far corner those were all out of reach, and the same 16 came round for ever)
             whole.removeIf(t0 -> !roofPlace.test(t0));
             whole.sort(Comparator.comparingDouble(t0 -> roofPos.apply(t0).distSqr(me))); // outward from where he stands: every block set against one already down
             Item roofItem1 = whole.stream().filter(t0 -> t0 instanceof Task.Place).map(t0 -> ((Task.Place) t0).item()).findFirst().orElse(h.planks());
@@ -14569,7 +14565,7 @@ public final class ClaudeLife {
         int queued = 0; for (Task t : g.tasks) if (t instanceof Task.Place || t instanceof Task.Break) queued++;
         if (queued >= 8) return;
         ServerPlayer owner = player;
-        List<Task> ts = h.reconcile(level, it -> g.inventory.count(s0 -> s0.is(it)), p -> owner != null && (PlayerProfile.placedBy(owner).contains(p) || protectedByThem(g, owner, p)), shellOnly ? 256 : 12);
+        List<Task> ts = h.reconcile(level, it -> g.inventory.count(s0 -> s0.is(it)), p -> owner != null && (com.claudemod.entity.life.Owners.at(level, p) != null || protectedByThem(g, owner, p)), shellOnly ? 256 : 12);
         ts.removeIf(t -> g.tasks.contains(t));
         ts.removeIf(t -> { BlockPos tp = taskPos(t); return tp != null && g.attempts.skipped(com.claudemod.entity.life.Attempts.Kind.BREAK, tp, g.tickCount, 0); }); // (a cell whose break just failed, out of sight from here: its break and its block both wait till that changes, not queued again from the same stand; his grove's leaves in a roof cell behind a post, live 08:45:47 11-10, D2D review 084752-56, stage 1424)
         if (shellOnly) { ts.removeIf(t -> { if (t instanceof Task.Pickup) return false; /* (the door he takes down to rehang) */ BlockPos tp = t instanceof Task.Place pl ? pl.pos() : t instanceof Task.Break br ? br.pos() : null; HouseBlueprint.Role r = tp == null ? null : h.roleAt(tp); return r == null || !SHUT_ROLES.contains(r); });
@@ -15124,7 +15120,7 @@ public final class ClaudeLife {
         BlockPos at = g.blockPosition();
         List<BlockPos> cand = new ArrayList<>(findAll(level, at, 16, want, 30)); cand.removeIf(q -> !touchesAir(level, q) || !canSee(g, level, q));
         for (BlockPos p : seenOre(g)) if (level.isLoaded(p) && want.test(level.getBlockState(p))) cand.add(p);
-        cand.removeIf(q -> anyNookTouches(g, q) || PlayerProfile.placedBy(player).contains(q) || g.tickCount - g.attempts.counters.getOrDefault("seenOre:" + q.asLong(), -99999) < 20 * 120); // (one he went for in the last 2 min and it's still there: not again, the mine instead)
+        cand.removeIf(q -> anyNookTouches(g, q) || com.claudemod.entity.life.Owners.at(level, q) != null || g.tickCount - g.attempts.counters.getOrDefault("seenOre:" + q.asLong(), -99999) < 20 * 120); // (one he went for in the last 2 min and it's still there: not again, the mine instead)
         cand.removeIf(q -> { BlockPos l = lavaHeld(g, level, q); if (l != null) nookSay(g, "oreLava", "[Claude life] the " + target + " at " + q.toShortString() + " left out of ore.where: lava he knows of behind it at " + l.toShortString() + ", where his break only holds (ClaudeLife.seenOreFirst)"); return l != null; }); // (D2D review 130, live 12:57:06 11-11: 34 out to a diamond his break then held at, 34 back; stage 1558)
         cand.sort(java.util.Comparator.comparingDouble(q -> q.distSqr(at))); if (cand.size() > 12) cand = new ArrayList<>(cand.subList(0, 12)); // (the nearest dozen, each priced)
         BlockPos best = null; double bestD = Double.MAX_VALUE, bestP = Double.MAX_VALUE; com.claudemod.entity.life.Decide.WalkRisk bestR = null; // (by its price as every walk of his is priced, Decide.walkRisk, not the nearest: the nearest sat 7 off the mobs over his pile, s1-8548809a-1 15:19:34; stage 2783)
@@ -16239,7 +16235,7 @@ public final class ClaudeLife {
         boolean undergroundBase = o != null && (inHisMine(g, o) || !level.canSeeSky(o.above(2))); // an adopted alcove down his mine is not a shack: no template walls to "put back" (he bricked up his own tunnel with deepslate)
         if (undergroundBase) {
             int undone = 0;
-            List<BlockPos> theirs = PlayerProfile.placedBy(player), his = PlayerProfile.placedBy(g);
+            java.util.Collection<BlockPos> theirs = com.claudemod.entity.life.Owners.placed(level), his = PlayerProfile.placedBy(g);
             for (BlockPos p : shack(o, front)) if (his.contains(p) && !theirs.contains(p) && g.tasks.stream().noneMatch(t -> t instanceof Task.Break b && b.pos().equals(p)) && (isMineCell(g, p) || g.landingCells.contains(p)) && !level.getBlockState(p).getCollisionShape(level, p).isEmpty() && !level.getBlockState(p).hasBlockEntity() && !level.getBlockState(p).is(BlockTags.BEDS) && !level.getBlockState(p).is(Blocks.CRAFTING_TABLE) && !level.getBlockState(p).is(Blocks.FURNACE) && !level.getBlockState(p).is(Blocks.TORCH) && !level.getBlockState(p).is(Blocks.WALL_TORCH) && g.tasks.stream().noneMatch(t -> t instanceof Task.Break b && b.pos().equals(p))) { g.tasks.add(new Task.Break(p.immutable())); undone++; }
             if (undone > 0) ClaudeMod.LOGGER.info("[Claude life] his place at {} is down his mine: the {} shack block(s) he put in his own tunnel come back out", o.toShortString(), undone);
             int stations = 0;
@@ -17895,7 +17891,7 @@ public final class ClaudeLife {
             int n = 0;
             for (BlockPos q : BlockPos.betweenClosed(g.blockPosition().offset(-24, -6, -24), g.blockPosition().offset(24, 8, 24))) {
                 if (!level.getBlockState(q).is(Blocks.HAY_BLOCK)) continue;
-                if (owner != null && (PlayerProfile.placedBy(owner).contains(q) || protectedByThem(g, owner, q))) continue; // their hay is theirs
+                if (owner != null && (com.claudemod.entity.life.Owners.at(level, q) != null || protectedByThem(g, owner, q))) continue; // their hay is theirs
                 if (canSee(g, level, q) && ++n >= 8) break;
             }
             c = new int[] {g.tickCount, n}; haySeen.put(g.getUUID(), c);
@@ -17973,7 +17969,7 @@ public final class ClaudeLife {
         }
         for (var s : vils) if (com.claudemod.entity.life.FarSight.weight(g, s) > 0) for (BlockPos q : s.cells()) { // the doors of it he has seen, where no village piece covers them (another mod's village, one players built): the floor two in behind each
             if (!q.closerThan(g.blockPosition(), r) || !level.isLoaded(q) || !(level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.DoorBlock)) continue;
-            if (level.getServer().getPlayerList().getPlayers().stream().anyMatch(p -> PlayerProfile.placedBy(p).contains(q))) continue; // (a door a player hung: their house, not the village's)
+            if (com.claudemod.entity.life.Owners.at(level, q) != null) continue; // (a door a player hung: their house, not the village's)
             BlockPos d = Hands.secondHalf(level.getBlockState(q)) ? q.below() : q; Direction f = level.getBlockState(q).getValue(net.minecraft.world.level.block.DoorBlock.FACING);
             for (Direction w : new Direction[] {f, f.getOpposite()}) { BlockPos in = d.relative(w, 2); if (standable(level, in) && roofed(level, in)) { if (out.stream().noneMatch(o -> o.closerThan(in, 5))) out.add(in); break; } }
         }
@@ -18071,7 +18067,7 @@ public final class ClaudeLife {
         java.util.function.Predicate<BlockState> free = b -> b.is(BlockTags.BEDS) && b.getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.HEAD && !b.getValue(net.minecraft.world.level.block.BedBlock.OCCUPIED);
         List<BlockPos> beds = findAll(level, g.blockPosition(), 32, free, 12); beds.removeIf(p -> !visibleBlock(g, level, p));
         for (BlockPos p : bedsSeen(g)) if (!beds.contains(p) && p.closerThan(g.blockPosition(), 48) && level.isLoaded(p) && free.test(level.getBlockState(p))) beds.add(p); // (the bed in the house he just walked out of: a player remembers it)
-        if (player != null) beds.removeAll(PlayerProfile.placedBy(player));
+        beds.removeAll(com.claudemod.entity.life.Owners.placed(level));
         return beds;
     }
     /** No free bed in view or on his record at the village: its houses walked for one (the tour, their chests on the way; village_beds again after it, from what he saw), or why not. */

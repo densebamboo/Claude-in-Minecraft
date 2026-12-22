@@ -303,7 +303,7 @@ public final class FarSight {
         String id = sg.id, label = sg.label; boolean sure = sg.sure; List<BlockPos> with = new ArrayList<>();
         if (!sg.strong) {
             if (!sg.house || underground(level, p)) { passed(g).add(p.asLong()); return null; }
-            for (var pl : level.players()) if (!(pl instanceof com.claudemod.entity.ClaudeEntity) && com.claudemod.context.PlayerProfile.placedBy(pl).contains(p)) { passed(g).add(p.asLong()); return null; } // (a player's own building: theirs, no village's; request bench 59, "maybe a village" off their hut) // (deep under the ground: a mine's or a mineshaft's, no village house; live 02:06-05:28 11-12 a mineshaft's planks at y 19-25 read as six villages, stage 1595)
+            if (Owners.at(level, p) != null) { passed(g).add(p.asLong()); return null; } // (a player's own building: theirs, no village's; request bench 59, "maybe a village" off their hut) // (deep under the ground: a mine's or a mineshaft's, no village house; live 02:06-05:28 11-12 a mineshaft's planks at y 19-25 read as six villages, stage 1595)
             if (houseCells == null) houseCells = new HashMap<>();
             var hc = houseCells.computeIfAbsent(g.getUUID(), k -> new ArrayList<>());
             hc.removeIf(e -> now - e[1] > 20 * 60 || e[1] > now);

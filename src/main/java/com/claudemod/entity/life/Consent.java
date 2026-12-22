@@ -60,7 +60,7 @@ public final class Consent {
     static final class Grant { BlockPos cell; int until; String words; }
     static final class Ward { BlockPos cell, lava; int until, pouredAt = -1; boolean scooped, footPoured; }
     static final class State {
-        Hold last; Grant grant; Ward ward; int saidAt = -100000;
+        final Map<BlockPos, Object[]> given = new HashMap<>(); Hold last; Grant grant; Ward ward; int saidAt = -100000;
         final Map<String, Integer> logged = new HashMap<>(); final Map<BlockPos, Integer> riskSaid = new HashMap<>(), moved = new HashMap<>(), opened = new HashMap<>(), placed = new HashMap<>();
         final Map<BlockPos, String> put = new HashMap<>(); // a block he put down himself -> its kind and the job (their goal) he was on
         final java.util.Set<BlockPos> toFill = new java.util.HashSet<>(); // cells a build of their order digs to set something in (a staircase's steps): its own dig is no word to keep them open
@@ -115,17 +115,51 @@ public final class Consent {
         return null;
     }
 
+    /** What people typed lately, where they stood and the block they were looking at as they said it: whose word a dig of somebody's block may stand on. */
+    private record Line(UUID who, String words, BlockPos from, BlockPos look, long at) {}
+    static void forgetLines() { LINES.clear(); } // (tests)
+    private static final java.util.ArrayDeque<Line> LINES = new java.util.ArrayDeque<>();
+    public static void line(ServerPlayer p, String raw) {
+        var look = p.pick(32, 1f, false) instanceof net.minecraft.world.phys.BlockHitResult b && b.getType() != net.minecraft.world.phys.HitResult.Type.MISS ? b.getBlockPos().immutable() : null;
+        LINES.addLast(new Line(p.getUUID(), raw, p.blockPosition(), look, System.currentTimeMillis())); if (LINES.size() > 64) LINES.removeFirst();
+    }
+    static final String TAKE = "\\b(?:break|mine|dig|tear|knock|remove|chop|cut|harvest|reap|pick up|take (?:up|down|out|apart)|get rid of|demolish|destroy|replace)\\b", OF = "(?: (?:up|down|out|away|apart|all|both|of|\\d+))*";
+    /**
+     * That line asks for this very block to come out: a verb for it with the block named right after as a particular one ("break my
+     * chest", "tear down that planks wall"), its coordinates, or "break this" with their eyes on it. "Grab food from my chest", "my
+     * chest is at 10 64 4" and "chop some oak logs" ask for no block of theirs.
+     */
+    public static boolean asksFor(String words, BlockPos look, BlockPos cell, String block) {
+        String low = words.toLowerCase(Locale.ROOT).replace('_', ' '), full = block.replace('_', ' '), kind = full.substring(full.lastIndexOf(' ') + 1);
+        if (Pattern.compile(TAKE).matcher(low).find() && namesCell(low, cell)) return true;
+        if (Pattern.compile(TAKE + OF + " (?:the|that|this|those|these|my|our)(?: (?:old|other|whole))* (?:" + Pattern.quote(full) + "|" + Pattern.quote(kind) + ")(?:e?s)?\\b").matcher(low).find()) return true;
+        return cell.equals(look) && Pattern.compile(TAKE + OF + "(?: (?:this|that|it)\\b| the (?:block|one)\\b)").matcher(low).find();
+    }
+    /** The owner's own words for this block, their newest line about it in the last 10 minutes, said within 32 of it or with its coordinates. Never a step's text, a goal's or another's word (audit 12-21, finding 8). Null: none. */
+    static String ownersWord(BlockPos cell, BlockState s, Owners.Who of) {
+        for (var i = LINES.descendingIterator(); i.hasNext(); ) { Line l = i.next(); if (!l.who.equals(of.id()) || System.currentTimeMillis() - l.at > 600_000) continue;
+            boolean asks = asksFor(l.words, l.look, cell, block(s)), no = NO.matcher(l.words.toLowerCase(Locale.ROOT)).find();
+            if (no && (asks || namesBlock(l.words, block(s)) || namesCell(l.words, cell))) return null; // ("don't touch my chest")
+            if (asks && (l.from.closerThan(cell, 32) || namesCell(l.words, cell))) return of.name() + " said \"" + l.words + "\""; }
+        return null;
+    }
+    /** His head has the owner's word for this block, their own line quoted and checked (mind.Tools.mayNot): the body takes it, once, within 10 minutes (a long list of blocks is one ask). */
+    public static void given(ClaudeEntity g, BlockPos cell, String words) { st(g).given.put(cell.immutable(), new Object[] {words, g.tickCount + KEEP_TICKS}); g.attempts.forget(cell); Gate.allow(g, new Task.Break(cell.immutable())); }
+    static final Set<String> OWNED = Set.of("their build", "station", "bed");
+
     /**
      * The one decision every hold asks: true when their word beats it here (logged "their word over the <kind> hold"; a hazard's
      * risk said once). False: the hold stands, logged and remembered; a hazard hold is said to them (rate-limited) with how to lift it.
      */
     public static boolean theirWord(ClaudeEntity g, BlockPos cell, String kind, String why, BlockPos lavaAt) {
         State s = st(g); int now = g.tickCount; ServerLevel level = (ServerLevel) g.level();
-        String by = instructing(g, cell, level.getBlockState(cell));
-        boolean granted = hazard(kind) && s.grant != null && s.grant.cell.equals(cell) && now <= s.grant.until;
+        Owners.Who of = OWNED.contains(kind) ? Owners.who(g, cell) : null;
+        String by = of != null ? ownersWord(cell, level.getBlockState(cell), of) : instructing(g, cell, level.getBlockState(cell));
+        if (by == null && of != null && s.given.get(cell) instanceof Object[] w && now <= (int) w[1]) by = of.name() + " said \"" + w[0] + "\"";
+        boolean granted = (hazard(kind) || of != null) && s.grant != null && s.grant.cell.equals(cell) && now <= s.grant.until;
         if (by == null && granted) by = "their go-ahead (\"" + s.grant.words + "\")";
         if (by == null && kind.equals("litter") && com.claudemod.director.ClaudeLife.onLeg(g)) by = "their ask (\"" + (g.playerGoal.length() > 60 ? g.playerGoal.substring(0, 60) : g.playerGoal) + "\"), his plan's step for it"; // (a block set down for the job they asked for is no litter on his own guess; their things and the hazards keep their holds on a leg)
-        if (by == null && Stuck.bends(kind)) by = Stuck.permit(g, cell); // (his head's own decision to bend this rule of his here once, stuck: Stuck.bend)
+        if (by == null && of == null && Stuck.bends(kind)) by = Stuck.permit(g, cell); // (his head's own decision to bend this rule of his here once, stuck: Stuck.bend)
         if (by != null && underFeetLava(g, cell, lavaAt) && !granted && theirStepNames(g, cell) == null) { // (live 15:59: "i told you not to mine the ones below you": the block under his feet with lava under or beside it, never on a lesson's word or a job's; a step naming it, or their go-ahead for it: off it first, from the side)
             refused++;
             if (once(s, "feet " + cell.asLong(), now, 20 * 30)) ClaudeMod.LOGGER.info("[Claude consent] {}: never the block under his feet with lava at {} ({}; {}): refused, his own safety (Consent.theirWord)", xyz(cell), xyz(lavaAt), kind, by);
@@ -142,8 +176,8 @@ public final class Consent {
             return true;
         }
         Stuck.rule(g, cell, kind, why); // (the refusal, its rule and the code line that asked: his head's picture when he's stuck)
-        if (!hazard(kind)) return false; // (an upkeep refusal: its own line says it; only instruction, or his head's bend, lifts it)
-        hold(g, s, cell, kind, why, lavaAt);
+        if (!hazard(kind) && (of == null || theirStepNames(g, cell) == null)) return false; // (an upkeep refusal: its own line says it; only instruction, or his head's bend, lifts it. Somebody's block an order of theirs is after: held and asked about)
+        hold(g, s, cell, kind, of == null ? why : "it's " + of.name() + "'s", lavaAt);
         return false;
     }
 
@@ -156,7 +190,7 @@ public final class Consent {
         if (once(s, "hold " + kind + " " + cell.asLong(), now, 20 * 30)) { holds++; ClaudeMod.LOGGER.info("[Claude consent] holding at {}: {} ({}); he's at {}, last hold now {} (Consent.hold)", xyz(cell), kind, why, xyz(g.blockPosition()), h); }
         ServerPlayer o = owner(g);
         boolean near = o != null && o.level() == g.level() && o.distanceTo(g) <= 24;
-        if (h.saidAt >= 0 || !(near || lesson(g)) || now - s.saidAt < 20 * 10) return;
+        if (h.saidAt >= 0 || !(near || lesson(g)) || now - s.saidAt < 20 * 10 && theirStepNames(g, cell) == null) return; // (a step of theirs turned down is always said: unsaid, their "yes, break it" had nothing to answer, stage 2881)
         String line = "holding off on the " + block(((ServerLevel) g.level()).getBlockState(cell)).replace('_', ' ') + " at " + xyz(cell) + ": " + why + ". say 'yes, break it' to go ahead";
         h.saidAt = now; s.saidAt = now;
         say(g, line, "consent: hold " + kind);
@@ -210,9 +244,10 @@ public final class Consent {
         boolean asked = h != null && h.saidAt >= 0 && now - h.saidAt <= ASK_WINDOW;
         if (cell == null && asked && (GO.matcher(low).find() || YES.matcher(low).matches())) { cell = h.cell; why = "their answer to his " + h.kind + " hold"; }
         if (cell == null) return false;
+        Owners.Who of = Owners.who(g, cell); if (of != null && !of.id().equals(p.getUUID())) { ClaudeMod.LOGGER.info("[Claude consent] \"{}\" about {}: it's {}'s, not theirs to give, the hold stays (Consent.heard)", raw, xyz(cell), of.name()); return false; }
         if (NO.matcher(low).find()) { ClaudeMod.LOGGER.info("[Claude consent] \"{}\" about {}: a no in it, the hold stays (Consent.heard)", raw, xyz(cell)); return false; }
         Grant gr = new Grant(); gr.cell = cell.immutable(); gr.until = now + GRANT_TICKS; gr.words = raw.length() > 60 ? raw.substring(0, 60) : raw; s.grant = gr; grants++;
-        g.attempts.forget(cell);
+        g.attempts.forget(cell); Gate.allow(g, new Task.Break(cell.immutable()));
         boolean queued = new Task.Break(cell).equals(g.currentTask) || g.tasks.contains(new Task.Break(cell));
         ServerLevel level = (ServerLevel) g.level();
         if (!queued && !level.getBlockState(cell).isAir() && level.getFluidState(cell).isEmpty()) g.tasks.addFirst(new Task.Break(cell.immutable()));
@@ -297,7 +332,7 @@ public final class Consent {
     public static void broke(ClaudeEntity g, BlockPos pos, BlockState was, BlockPos lv, boolean waterIn) {
         State s = st(g); int now = g.tickCount;
         Stuck.used(g, pos); // (his head's bend for it, used up)
-        boolean granted = s.grant != null && s.grant.cell.equals(pos);
+        s.given.remove(pos); boolean granted = s.grant != null && s.grant.cell.equals(pos);
         String by = granted ? "their go-ahead" : instructing(g, pos, was);
         if (granted) { s.grant = null; used++; ClaudeMod.LOGGER.info("[Claude consent] {}: broken on their go-ahead, from {}: used up (Consent.broke)", xyz(pos), xyz(g.blockPosition())); }
         if (by == null) return;

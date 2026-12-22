@@ -94,7 +94,7 @@ public final class PlayerProfile {
         CURRENT_CLAUDE.put(player.getUUID(), claude);
     }
 
-    /** Blocks the player placed this session, newest last. */
+    /** The blocks he (Claude) put down this session, newest last, 500 of them. What the players put down: Owners, saved with the world. */
     public static void notePlaced(ServerPlayer player, BlockPos pos) {
         Profile p = get(player);
         synchronized (p.placed) {

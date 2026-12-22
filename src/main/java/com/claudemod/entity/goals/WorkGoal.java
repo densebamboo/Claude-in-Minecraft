@@ -2599,7 +2599,7 @@ public class WorkGoal extends Goal {
             BlockState bs = level.getBlockState(b);
             if (bs.getCollisionShape(level, b).isEmpty()) continue;
             boolean theirs = g.getTarget() instanceof net.minecraft.server.level.ServerPlayer o
-                    && (com.claudemod.context.PlayerProfile.placedBy(o).contains(b) || com.claudemod.director.ClaudeLife.protectedBlock(g, o, b));
+                    && (com.claudemod.entity.life.Owners.at(g.level(), b) != null || com.claudemod.director.ClaudeLife.protectedBlock(g, o, b));
             if (bs.getDestroySpeed(level, b) < 0 || theirs || (bs.hasBlockEntity() && !com.claudemod.director.ClaudeLife.isTempStation(g, b))) return false;
             if (g.farm != null && g.farm.touches(b)) return false; // his farm's fence: the gate is the way out, never a hole in the ring
             if (com.claudemod.director.ClaudeLife.houseMode(g) && g.house != null && g.house.isStructure(b)) return false; // his house: the door
@@ -2625,8 +2625,7 @@ public class WorkGoal extends Goal {
         BlockState bs = g.level().getBlockState(b);
         if (!(bs.is(net.minecraft.tags.BlockTags.LEAVES) || bs.is(net.minecraft.tags.BlockTags.LOGS))) return false;
         if (bs.is(net.minecraft.tags.BlockTags.LOGS) && !com.claudemod.entity.nav.ActionPath.naturalTree((ServerLevel) g.level(), b) && !com.claudemod.director.ClaudeLife.hasCrown((ServerLevel) g.level(), b)) return false; // a log with no crown over it is somebody's beam or floor (a witch hut's floor of stripped spruce dug out over his head for two towers, the holes left; rr-audit 18:32 12-21, stage 2861)
-        return !(g.getTarget() instanceof net.minecraft.server.level.ServerPlayer o
-                && (com.claudemod.context.PlayerProfile.placedBy(o).contains(b) || com.claudemod.director.ClaudeLife.protectedBlock(g, o, b)));
+        return com.claudemod.entity.life.Owners.whose(g, b) == null && !(g.getTarget() instanceof net.minecraft.server.level.ServerPlayer o && com.claudemod.director.ClaudeLife.protectedBlock(g, o, b));
     }
 
     /** Leaves between him and the target that he can reach: in his line of sight, or right in front of him (feet/head). */
@@ -2980,7 +2979,7 @@ public class WorkGoal extends Goal {
             failed(com.claudemod.entity.life.Attempts.Kind.BREAK, pos, com.claudemod.entity.life.Attempts.Reason.GUARD, "his house's " + g.house.roleAt(pos));
             return exit("doBreak line 1471");
         }
-        if (state.is(net.minecraft.tags.BlockTags.BEDS) && !com.claudemod.director.ClaudeLife.bedPickup(pos) && !com.claudemod.entity.life.Consent.theirWord(g, pos, "bed", "his bed", null) && !(com.claudemod.director.ClaudeLife.isMineCell(g, pos) && !(g.getTarget() instanceof net.minecraft.server.level.ServerPlayer o0 && com.claudemod.context.PlayerProfile.placedBy(o0).contains(pos)))) { // (his own bed on his mine's path is his to take up and carry home: refused, it blocked the stairs and stalled him 20 minutes) // his bed: never dug out by a job (one vanished with nothing in the log to say why); the bed rules take one up themselves
+        if (state.is(net.minecraft.tags.BlockTags.BEDS) && !com.claudemod.director.ClaudeLife.bedPickup(pos) && !com.claudemod.entity.life.Consent.theirWord(g, pos, "bed", "his bed", null) && !(com.claudemod.director.ClaudeLife.isMineCell(g, pos) && !(g.getTarget() instanceof net.minecraft.server.level.ServerPlayer o0 && com.claudemod.entity.life.Owners.at(g.level(), pos) != null))) { // (his own bed on his mine's path is his to take up and carry home: refused, it blocked the stairs and stalled him 20 minutes) // his bed: never dug out by a job (one vanished with nothing in the log to say why); the bed rules take one up themselves
             com.claudemod.ClaudeMod.LOGGER.warn("[Claude life] a job wanted the bed at {} broken (step {}): refused", pos.toShortString(), g.lastStep == null ? "-" : g.lastStep.skill() + " " + g.lastStep.target());
             return exit("doBreak line 1475");
         }
@@ -3008,6 +3007,8 @@ public class WorkGoal extends Goal {
                 g.tasks.addFirst(new Task.Pickup(40));
             } else { if (ticks == 1) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] not breaking the {} at {} (WorkGoal.doBreak): stations and storage stay put (his own: {}, in his walkway: {}, in his nook: {})", name(state), pos.toShortString(), his0, bpS != null && bpS.isWalk(pos), com.claudemod.director.ClaudeLife.inHisNook(g, pos)); keptAsBuild(pos); return exit((his0 ? "his own " : "not his: ") + name(state) + ", kept: stations and storage stay put"); } // (whose it is in the refusal: the conflict the planner got named nobody, and it asked the user about "your crafting table", D2D 11-09, stage 1195)
         } // stations and storage stay put (except his own temporary ones, and his own taken up on purpose)
+        { String whose = com.claudemod.entity.life.Owners.whose(g, pos); // (somebody's, from any session: dug only by a way of his that puts it back behind him, or on their own word)
+            if (whose != null && !com.claudemod.entity.nav.ActionPath.structureDigOk(level, pos) && !com.claudemod.entity.life.Consent.theirWord(g, pos, "their build", "it's " + whose + "'s", null)) { if (ticks == 1) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] not breaking the {} at {}: it's {}'s (WorkGoal.doBreak, queued by {})", name(state), pos.toShortString(), whose, com.claudemod.entity.ClaudeEntity.originOf(current)); failed(com.claudemod.entity.life.Attempts.Kind.BREAK, pos, com.claudemod.entity.life.Attempts.Reason.GUARD, "it's " + whose + "'s"); return exit("it's " + whose + "'s (Owners.whose)"); } }
         if (g.getTarget() instanceof net.minecraft.server.level.ServerPlayer owner
                 && com.claudemod.director.ClaudeLife.protectedBlock(g, owner, pos) && !com.claudemod.entity.life.Consent.theirWord(g, pos, "their build", "part of their build", null)) { if (ticks == 1) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] not breaking {}: it's part of their build (WorkGoal.doBreak, queued by {})", pos.toShortString(), com.claudemod.entity.ClaudeEntity.originOf(current)); return exit("part of their build (ClaudeLife.protectedBlock)"); } // (it ended with no reason: "left standing ... dropped" and the gate's "no reason given", live 17:51 12-12)
         // His pickaxe just broke (tools wear out) and this needs one: don't punch stone for nothing.
@@ -3472,7 +3473,7 @@ public class WorkGoal extends Goal {
                 || us.is(net.minecraft.world.level.block.Blocks.DIRT) || us.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK) || us.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD)
                 || us.is(net.minecraft.tags.BlockTags.OVERWORLD_CARVER_REPLACEABLES); // (the game's own list of natural ground: gravel, sand, sandstone, terracotta, calcite, all dirt. On gravel no step was cut: rehearsal 12-04 23:40, 8 s stood at -288, 67, 48 over his pile 31 down, "couldn't get to", the eyes despawned; stage 1877)
         boolean theirs = g.getTarget() instanceof net.minecraft.server.level.ServerPlayer o
-                && (com.claudemod.context.PlayerProfile.placedBy(o).contains(under) || com.claudemod.director.ClaudeLife.protectedBlock(g, o, under));
+                && (com.claudemod.entity.life.Owners.at(g.level(), under) != null || com.claudemod.director.ClaudeLife.protectedBlock(g, o, under));
         boolean tree = us.is(net.minecraft.tags.BlockTags.LEAVES) || us.is(net.minecraft.tags.BlockTags.LOGS) || g.pillarBlocks.contains(under) || spire(under); // (a 1x1 column of placed blocks under him is a pillar of his, on record or not)
         if (tree && !theirs && us.getDestroySpeed(level, under) >= 0 && !us.hasBlockEntity()) { // his own pillar, a tree: straight down it is how you get off one
             int drop = dropAt(level, under.below());
@@ -4986,7 +4987,7 @@ public class WorkGoal extends Goal {
         for (BlockPos q : known) if (isLog(level, q) && !seeds.contains(q)) seeds.add(q);
         java.util.List<BlockPos> left = new java.util.ArrayList<>(seeds);
         if (!seeds.isEmpty()) left.addAll(com.claudemod.director.ClaudeLife.wholeTree(level, b, seeds));
-        if (g.getTarget() instanceof net.minecraft.server.level.ServerPlayer o2) left.removeIf(p -> com.claudemod.context.PlayerProfile.placedBy(o2).contains(p) || com.claudemod.director.ClaudeLife.protectedBlock(g, o2, p));
+        if (g.getTarget() instanceof net.minecraft.server.level.ServerPlayer o2) left.removeIf(p -> com.claudemod.entity.life.Owners.at(g.level(), p) != null || com.claudemod.director.ClaudeLife.protectedBlock(g, o2, p));
         if (g.house != null) left.removeIf(p -> g.house.isStructure(p)); // his house's log posts beside the tree are no part of it
         known.addAll(left);
         left.sort(java.util.Comparator.comparingInt(BlockPos::getY));
@@ -5010,7 +5011,7 @@ public class WorkGoal extends Goal {
                 for (BlockPos n : BlockPos.betweenClosed(c.offset(-1, -1, -1), c.offset(1, 1, 1))) if (isLog(level, n) && seen.add(n.immutable())) todo.add(n.immutable());
             }
             looked.addAll(clump);
-            if (grounded || (g.getTarget() instanceof net.minecraft.server.level.ServerPlayer o && clump.stream().anyMatch(q -> com.claudemod.context.PlayerProfile.placedBy(o).contains(q)))) continue;
+            if (grounded || (g.getTarget() instanceof net.minecraft.server.level.ServerPlayer o && clump.stream().anyMatch(q -> com.claudemod.entity.life.Owners.at(g.level(), q) != null))) continue;
             known.addAll(clump);
             com.claudemod.ClaudeMod.LOGGER.info("[Claude life] tree at {}: {} log(s) left floating at {} (seen): his to finish", b.toShortString(), clump.size(), p.toShortString());
         }
@@ -9188,7 +9189,7 @@ public class WorkGoal extends Goal {
             if (inWay != null) {
                 BlockState w = g.level().getBlockState(inWay);
                 boolean theirs = g.getTarget() instanceof net.minecraft.server.level.ServerPlayer o
-                        && (com.claudemod.context.PlayerProfile.placedBy(o).contains(inWay) || com.claudemod.director.ClaudeLife.protectedBlock(g, o, inWay));
+                        && (com.claudemod.entity.life.Owners.at(g.level(), inWay) != null || com.claudemod.director.ClaudeLife.protectedBlock(g, o, inWay));
                 if (!theirs && w.getDestroySpeed(g.level(), inWay) >= 0 && !w.hasBlockEntity() && !w.is(net.minecraft.tags.BlockTags.LOGS) && com.claudemod.director.Structures.intactKind(w) == null) { // (never a fortress's brick: round, or through its doorway) // (never a log: a cut through a trunk to hit a mob behind it left two birches with a log gone out of the middle; round the tree instead)
                     boolean soft = w.is(net.minecraft.tags.BlockTags.LEAVES) || w.getDestroySpeed(g.level(), inWay) <= 0.6f; // (leaves over a chicken, dirt or sand: what a player knocks away for a mob; never rock between him and it)
                     boolean shell = com.claudemod.director.ClaudeLife.bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.isShell(inWay);
@@ -9544,14 +9545,14 @@ public class WorkGoal extends Goal {
         g.stopRiding(); g.rideForward = 0;
         com.claudemod.ClaudeMod.LOGGER.info("[Claude life] off the {} at {}: {} is for his own feet (WorkGoal.offMount)", net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(v.getType()).getPath(), v.blockPosition().toShortString(), why);
     }
-    /** An animal somebody keeps: tamed, saddled, on a lead or named. Null: nobody's. */
-    private static String kept(net.minecraft.world.entity.LivingEntity m) {
+    /** An animal somebody keeps: tamed, saddled, on a lead, named or shut in by their fence. Null: nobody's. */
+    private String kept(net.minecraft.world.entity.LivingEntity m) {
         if (m instanceof net.minecraft.world.entity.animal.horse.AbstractHorse ah && (ah.isTamed() || ah.isSaddled())) return ah.isSaddled() ? "tamed and saddled" : "tamed";
         if (m instanceof net.minecraft.world.entity.TamableAnimal ta && ta.isTame()) return "tamed";
         if (m instanceof net.minecraft.world.entity.Saddleable sd && sd.isSaddled()) return "saddled";
         if (m instanceof net.minecraft.world.entity.Mob mb && mb.isLeashed()) return "on a lead";
         if (m.hasCustomName() && !(m instanceof net.minecraft.world.entity.monster.Enemy)) return "named";
-        return null;
+        String whose = com.claudemod.entity.life.Owners.whose(g, m); return whose == null ? null : whose + "'s";
     }
     private final java.util.Map<java.util.UUID, BlockPos> mobWaited = new java.util.HashMap<>(); // a mob he waited out in a cell of his way: still there after the wait, waiting again is out
     /**

@@ -248,7 +248,7 @@ public final class PlaceCard {
         String line = biome + " " + match(level, all, seen, builds(level, at), alive, g.blockPosition()); ClaudeMod.LOGGER.info("[Claude hands] what is this place: {} (seen {}; {}) (PlaceCard.here)", line, names(seen, 12), alive); return line;
     }
     private static String whose(ClaudeEntity g, ServerLevel level, BlockPos q) {
-        if (Primitives.ownBuild(g, q) != null) return "his"; for (var p : level.getServer().getPlayerList().getPlayers()) if (com.claudemod.context.PlayerProfile.placedBy(p).contains(q)) return p.getName().getString(); return null;
+        if (Primitives.ownBuild(g, q) != null || com.claudemod.context.PlayerProfile.placedBy(g).contains(q)) return "his"; return com.claudemod.entity.life.Owners.at(level, q) instanceof com.claudemod.entity.life.Owners.Who w ? w.name() : null;
     }
     private static String names(Map<Block, Integer> n, int max) { return some(n.entrySet().stream().sorted(Map.Entry.<Block, Integer>comparingByValue().reversed()).map(e -> Knowledge.id(e.getKey())).toList(), max); }
     /** Bayes over the cards: each seen block weighs by how much likelier it is in that structure than in structures at large; against them stand "a player's house" and "something no card knows", which explains nothing better than that. */

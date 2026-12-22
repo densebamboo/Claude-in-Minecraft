@@ -10,6 +10,7 @@ import com.claudemod.entity.ClaudeSpawner;
 import com.claudemod.llm.PersonaLoader;
 import com.mojang.logging.LogUtils;
 
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
@@ -55,6 +56,12 @@ public class ClaudeMod {
         NeoForge.EVENT_BUS.addListener(com.claudemod.context.PlayerTrace::onLeftClickBlock); // digs started, stopped, aborted
         NeoForge.EVENT_BUS.addListener(com.claudemod.context.PlayerTrace::onStopping); // (flush and close: the buffered tail was lost on every stop)
         NeoForge.EVENT_BUS.addListener(com.claudemod.context.PlayerTrace::onChat); // "mark ..." lines: the windows to cut
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, com.claudemod.entity.life.Owners::onPlace); // whose what is: last, once nobody has called the placing or the break off
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, com.claudemod.entity.life.Owners::onBreak);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, com.claudemod.entity.life.Owners::onGrow);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, com.claudemod.entity.life.Owners::onBlast);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, com.claudemod.entity.life.Owners::onToss);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, com.claudemod.entity.life.Owners::onDeathDrops);
         NeoForge.EVENT_BUS.addListener(PlayerActivityListener::onBlockBreak);
         NeoForge.EVENT_BUS.addListener(PlayerActivityListener::onBlockPlace);
         NeoForge.EVENT_BUS.addListener(PlayerActivityListener::onCraft);

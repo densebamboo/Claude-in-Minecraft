@@ -6294,7 +6294,7 @@ public final class ClaudeBodyTest {
     private static final int[][] WB_WALL = {{8, 2, 5}, {8, 2, 4}, {8, 2, 3}, {8, 2, 2}, {8, 2, 1}, {8, 2, 0}, {7, 2, 0}}; // planks round the tower's east side; the last one behind it
     private static ItemStack wbItem(int k) { return new ItemStack(k == 0 ? Items.COBBLESTONE : k == 1 ? Items.OAK_PLANKS : k == 2 ? Items.OAK_DOOR : Items.OAK_STAIRS); }
     /** The mock puts a block in the way the game does it for a player: a right click on a neighbour's face (the place event fires). */
-    private static boolean wbPlace(ServerPlayer m, ServerLevel level, BlockPos at, ItemStack stack, float yaw) {
+    static boolean wbPlace(ServerPlayer m, ServerLevel level, BlockPos at, ItemStack stack, float yaw) {
         m.setYRot(yaw); m.setYHeadRot(yaw); m.setXRot(30f); m.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND, stack);
         for (net.minecraft.core.Direction d : new net.minecraft.core.Direction[] {net.minecraft.core.Direction.DOWN, net.minecraft.core.Direction.NORTH, net.minecraft.core.Direction.SOUTH, net.minecraft.core.Direction.EAST, net.minecraft.core.Direction.WEST, net.minecraft.core.Direction.UP}) {
             BlockPos n = at.relative(d); var ns = level.getBlockState(n);
@@ -7940,6 +7940,7 @@ public final class ClaudeBodyTest {
 
     static void pass(int[] stage, int[] t, String what) {
         ClaudeMod.LOGGER.info("[Claude test] PASS stage {}: {}", stage[0], what);
+        com.claudemod.entity.life.Owners.resetForTest(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer()); // (what this stage's players put down and said is not the next one's: 297's own pillar read as theirs, a block of 28x's there before)
         String list = System.getProperty("claude.stages"); // -Dclaude.stages=a,b,c (with startStage=a): those stages only, in that order, in one launch; the run ends after the last
         if (list != null) { int next = Integer.MAX_VALUE; /* (past any endStage: 9999 under endStage 99999 had skipGap walk ~90,000 empty numbers before ALL PASSED) */ boolean after = false; for (String x : list.split(",")) { int n = Integer.parseInt(x.trim()); if (after) { next = n; break; } after = n == stage[0]; } stage[0] = next; t[0] = 0; return; }
         stage[0]++;
@@ -11743,6 +11744,7 @@ public final class ClaudeBodyTest {
             case 2868: case 2869: case 2872: case 2873: case 2874: case 2875: case 2876: return BedStages.run(stage, t, c, h, level, mock);
             case 2877: case 2878: case 2879: return PlaceStages.run(stage, t, c, h, level, mock);
             case 2863: case 2864: case 2865: case 2866: case 2867: return GuardStages.run(stage[0], stage, t, c, h, level, mock);
+            case 2880: case 2881: case 2882: case 2883: return OwnerStages.run(stage[0], stage, t, c, h, level, mock);
             case 2841: case 2842: case 2843: case 2844: case 2845: case 2846: case 2847: case 2848: case 2849: return ChatStages.run(stage, t, c, h, level, mock);
             case 2769: case 2771: case 2772: case 2773: case 2775: case 2777: case 2779: case 2781: case 2782: case 2783: case 2784: case 2785: case 2786: case 2787: case 2788: case 2793: case 2794: case 2795: case 2791: case 2792: case 2796: case 2797: case 2798: case 2826: case 2827: case 2828: case 2829: case 2832: case 2834: case 2835: case 2836: case 2837: case 2838: case 2839: case 2840: case 2990: case 2991: case 2992: case 2993: case 2999: case 2988: case 2995: case 2996: case 2997: return RehStages.run(stage, t, c, h, level, mock);
             case 2100: return st2100(stage, t, c, h, level, mock);
@@ -41823,9 +41825,9 @@ public final class ClaudeBodyTest {
             level.setBlock(table, Blocks.CRAFTING_TABLE.defaultBlockState(), 3); level.setBlock(furnace, Blocks.FURNACE.defaultBlockState(), 3); level.setBlock(otherFurnace, Blocks.FURNACE.defaultBlockState(), 3);
             basePut(level, chestA, new ItemStack(Items.RAW_COPPER, 10)); basePut(level, chestA, new ItemStack(Items.OAK_PLANKS, 16)); basePut(level, chestA, new ItemStack(Items.DIAMOND, 6)); basePut(level, chestB, new ItemStack(Items.STRING, 4)); basePut(level, otherChest, new ItemStack(Items.IRON_INGOT, 5));
             mock[0].teleportTo(level, o.getX() + 8.5, o.getY(), o.getZ() + 1.5, 0f, 0f); mock[0].setRespawnPosition(level.dimension(), bedHead, 0f, true, false);
-            for (BlockPos q : new BlockPos[] {chestA, chestB, table}) com.claudemod.context.PlayerProfile.notePlaced(mock[0], q); // (the furnace: nobody saw it placed; it stands by their bed)
+            for (BlockPos q : new BlockPos[] {chestA, chestB, table}) com.claudemod.entity.life.Owners.put(mock[0], level, q); // (the furnace: nobody saw it placed; it stands by their bed)
             if (s2051Other == null) s2051Other = h.makeMockServerPlayerInLevel();
-            s2051Other.teleportTo(level, o.getX() - 15.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.context.PlayerProfile.notePlaced(s2051Other, otherChest); com.claudemod.context.PlayerProfile.notePlaced(s2051Other, otherFurnace);
+            s2051Other.teleportTo(level, o.getX() - 15.5, o.getY(), o.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Owners.put(s2051Other, level, otherChest); com.claudemod.entity.life.Owners.put(s2051Other, level, otherFurnace);
             c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
             for (ItemStack s : new ItemStack[] {new ItemStack(Items.STONE_SWORD), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COOKED_BEEF, 20), new ItemStack(Items.RAW_COPPER, 12), new ItemStack(Items.STRING, 6)}) c.getInventory().add(s);
             c.setHealth(20); c.getFoodData().setFoodLevel(20);
@@ -41927,7 +41929,7 @@ public final class ClaudeBodyTest {
                 level.setBlock(bedHead.south(), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 3); level.setBlock(bedHead, bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3);
                 level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3); level.setBlock(table, Blocks.CRAFTING_TABLE.defaultBlockState(), 3);
                 mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); mock[0].teleportTo(level, o.getX() + 9.5, o.getY(), o.getZ() + 1.5, 0f, 0f); mock[0].setRespawnPosition(level.dimension(), bedHead, 0f, true, false);
-                com.claudemod.context.PlayerProfile.notePlaced(mock[0], chest); com.claudemod.context.PlayerProfile.notePlaced(mock[0], table); }
+                com.claudemod.entity.life.Owners.put(mock[0], level, chest); com.claudemod.entity.life.Owners.put(mock[0], level, table); }
             case 3 -> { String line = choice.get(); // their base 10 off, base_role shared
                 check(!baseBuilding(c) && c.house == null, "their base 10 off, base_role shared: he set about a house of his own; " + line);
                 check(line.startsWith("base (role shared): chose share"), "their base 10 off: sharing not chosen: " + line);
@@ -45653,7 +45655,7 @@ public final class ClaudeBodyTest {
         if (t[0] == 1) { scenarioReset(c); s2074Ph = 0; s2074Seen = ""; }
         if (t[0] == 10) { hStart(c, h, level, mock, me); mock[0].teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() - 2.5, 0f, 0f);
             var cart = EntityType.MINECART.spawn(level, o, net.minecraft.world.entity.MobSpawnType.TRIGGERED); var v = EntityType.VILLAGER.spawn(level, o, net.minecraft.world.entity.MobSpawnType.TRIGGERED); v.startRiding(cart, true);
-            c.getInventory().add(new ItemStack(Items.LECTERN)); level.setBlock(theirs, Blocks.CRAFTING_TABLE.defaultBlockState(), 3); com.claudemod.context.PlayerProfile.notePlaced(mock[0], theirs); } // (and a table they put down)
+            c.getInventory().add(new ItemStack(Items.LECTERN)); level.setBlock(theirs, Blocks.CRAFTING_TABLE.defaultBlockState(), 3); com.claudemod.entity.life.Owners.put(mock[0], level, theirs); } // (and a table they put down)
         c.nextPlanTick = c.tickCount + 20 * 600;
         if (t[0] == 50) { c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("place_at", put, 1, "exact")); s2074At = t[0]; } // (his own plan's step, no ask of theirs standing)
         if (t[0] <= 50) return true;
@@ -45683,7 +45685,7 @@ public final class ClaudeBodyTest {
     private static boolean st2073(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos me73 = h.absolutePos(new BlockPos(5, 2, 8));
         if (t[0] == 1) scenarioReset(c);
-        if (t[0] == 3) { hStart(c, h, level, mock, me73); for (BlockPos q : new BlockPos[] {me73.north(3), me73.north(3).east()}) { level.setBlock(q, (q.equals(me73.north(3)) ? Blocks.CHEST : Blocks.CRAFTING_TABLE).defaultBlockState(), 3); com.claudemod.context.PlayerProfile.notePlaced(mock[0], q); } } // (their base: a chest and a table they put down)
+        if (t[0] == 3) { hStart(c, h, level, mock, me73); for (BlockPos q : new BlockPos[] {me73.north(3), me73.north(3).east()}) { level.setBlock(q, (q.equals(me73.north(3)) ? Blocks.CHEST : Blocks.CRAFTING_TABLE).defaultBlockState(), 3); com.claudemod.entity.life.Owners.put(mock[0], level, q); } } // (their base: a chest and a table they put down)
         if (t[0] < 5) return true;
         com.claudemod.director.Knowledge.tradeRebalance = false;
         String said = com.claudemod.director.Knowledge.named(level, "set up a librarian selling Mending at my base"), truth = com.claudemod.director.ClaudeChat.truthFor(mock[0]);
@@ -45868,7 +45870,7 @@ public final class ClaudeBodyTest {
                 plan = hSteps("until", "mending: place_at " + lec.getX() + " " + lec.getY() + " " + lec.getZ() + " lectern; wait 4; use_entity villager; gui close; dig_at " + lec.getX() + " " + lec.getY() + " " + lec.getZ(), 60); // (the dig takes its own drop up)
                 if (setup) { var cart = EntityType.MINECART.spawn(level, at, net.minecraft.world.entity.MobSpawnType.TRIGGERED); var v = EntityType.VILLAGER.spawn(level, at, net.minecraft.world.entity.MobSpawnType.TRIGGERED); v.startRiding(cart, true); // (brought in by minecart, as a player moves one: it stays where the cart sits and still takes a job block beside it; a boat's box reaches into the cells round it and no block goes down there)
                     c.getInventory().add(new ItemStack(Items.LECTERN)); c.getInventory().add(new ItemStack(Items.IRON_AXE)); c.getInventory().add(new ItemStack(Items.EMERALD, 64)); c.getInventory().add(new ItemStack(Items.BOOK, 3));
-                    for (BlockPos q : new BlockPos[] {them.west().north(), them.east().north()}) { level.setBlock(q, (q.getX() < them.getX() ? Blocks.CHEST : Blocks.CRAFTING_TABLE).defaultBlockState(), 3); com.claudemod.context.PlayerProfile.notePlaced(mock[0], q); } } // (their base, where they stand: a chest and a table they put down; by chat he asked "where's your base at?" of a bare field, 01:42 12-12)
+                    for (BlockPos q : new BlockPos[] {them.west().north(), them.east().north()}) { level.setBlock(q, (q.getX() < them.getX() ? Blocks.CHEST : Blocks.CRAFTING_TABLE).defaultBlockState(), 3); com.claudemod.entity.life.Owners.put(mock[0], level, q); } } // (their base, where they stand: a chest and a table they put down; by chat he asked "where's your base at?" of a bare field, 01:42 12-12)
                 level.setDayTime(6000); rqStdTrades(level, at); // (their working day held: a villager takes no job at night, and the pace is time worked)
                 if (rqT0 > 0 && t[0] % 20 == 0) for (var v : level.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class, new net.minecraft.world.phys.AABB(at).inflate(16))) {
                     if (v.getVillagerData().getProfession() != net.minecraft.world.entity.npc.VillagerProfession.LIBRARIAN) continue;

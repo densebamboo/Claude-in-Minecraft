@@ -10,7 +10,6 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.claudemod.ClaudeMod;
-import com.claudemod.context.PlayerProfile;
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.life.Perception;
 import com.claudemod.entity.life.Skills;
@@ -257,7 +256,7 @@ public final class Hands {
             if (item == null) return refuse("useOn", what, "no item called '" + itemName + "' in this game" + Knowledge.like(itemName));
             final Item it = item; if (g.inventory.count(x -> x.is(it)) == 0) return refuse("useOn", what, "no " + Knowledge.id(item) + " on me (get it first)");
         }
-        if (player != null && (bs.hasBlockEntity() || bs.getMenuProvider(level, p) != null) && (ClaudeLife.protectedBlock(g, player, p) || PlayerProfile.placedBy(player).contains(p)) && !theirJob(g))
+        if (player != null && (bs.hasBlockEntity() || bs.getMenuProvider(level, p) != null) && (ClaudeLife.protectedBlock(g, player, p) || com.claudemod.entity.life.Owners.at(g.level(), p) != null) && !theirJob(g))
             return refuse("useOn", what, "the " + Primitives.name(bs) + " is theirs: I open their things only on a job they gave me (ask first)");
         { S s0 = fresh(g); s0.cell = cell; s0.lowAsked = low; }
         Direction front = cell == null ? front(bs) : null; // a thing with a front is worked from its front: he comes round to it when he stands behind or beside it and the ground before it is free
@@ -350,7 +349,7 @@ public final class Hands {
         if (Primitives.knownHow(g, player, level, p) == null) return refuse("toss", what, "I can't know what's there: never seen it, not one of my builds, and nobody told me of it");
         BlockState bs = level.getBlockState(p);
         if (bs.isAir()) { if (level.getBlockState(p.below()).getCollisionShape(level, p.below()).isEmpty()) return refuse("toss", what, "nothing there or under it for it to land on"); p = p.below(); bs = level.getBlockState(p); }
-        if (player != null && bs.hasBlockEntity() && (ClaudeLife.protectedBlock(g, player, p) || PlayerProfile.placedBy(player).contains(p)) && !theirJob(g))
+        if (player != null && bs.hasBlockEntity() && (ClaudeLife.protectedBlock(g, player, p) || com.claudemod.entity.life.Owners.at(g.level(), p) != null) && !theirJob(g))
             return refuse("toss", what, "the " + Primitives.name(bs) + " is theirs: I put things in their things only on a job they gave me (ask first)");
         int n = Math.max(1, Math.min(st.count(), have));
         fresh(g).toss = true;

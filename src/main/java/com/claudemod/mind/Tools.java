@@ -1,14 +1,14 @@
 package com.claudemod.mind;
 
-import com.claudemod.context.PlayerProfile;
 import com.claudemod.director.ClaudeLife;
 import com.claudemod.director.Hands;
 import com.claudemod.director.Knowledge;
 import com.claudemod.director.Primitives;
 import com.claudemod.entity.ClaudeEntity;
-import com.claudemod.entity.life.BaseChoice;
 import com.claudemod.entity.life.Clocks;
+import com.claudemod.entity.life.Consent;
 import com.claudemod.entity.life.FarSight;
+import com.claudemod.entity.life.Owners;
 import com.claudemod.entity.life.Perception;
 import com.claudemod.entity.life.PortalMap;
 import com.claudemod.entity.life.Skills.Step;
@@ -34,7 +34,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.DoorBlock;
@@ -175,17 +174,10 @@ final class Tools {
     /** Whose block that is, as he knows it: a person's name, or null for nobody's (a village's things are the village's use, his own are his). */
     static String whose(ClaudeEntity g, BlockPos p) {
         if (g.level() instanceof ServerLevel l && ClaudeLife.bedHeadOf(l, p) instanceof BlockPos hd) return ClaudeLife.bedOwner(g, l, hd); // (a bed: the one test every rule asks)
-        var o = BaseChoice.ownerOf(g, p); if (o != null && o.dim().equals(g.level().dimension().location().toString())) return o.name();
-        ServerPlayer t = g.owner(); if (t != null && (PlayerProfile.placedBy(t).contains(p) || ClaudeLife.protectedBlock(g, t, p))) return t.getGameProfile().getName();
-        return null;
+        String who = Owners.whose(g, p); if (who != null) return who;
+        ServerPlayer t = g.owner(); return t != null && ClaudeLife.protectedBlock(g, t, p) ? t.getGameProfile().getName() : null; // (the spot they said their base or build is at)
     }
-    static String whose(ClaudeEntity g, Entity e) {
-        if (e instanceof ServerPlayer p) return p.getGameProfile().getName();
-        if (e instanceof ItemEntity i) return i.getOwner() instanceof ServerPlayer p && p != g && !g.getUUID().equals(i.getTarget()) ? p.getGameProfile().getName() : null;
-        if (e instanceof OwnableEntity o && o.getOwnerUUID() != null && !o.getOwnerUUID().equals(g.getUUID())) return name(g, o.getOwnerUUID());
-        if (e instanceof net.minecraft.world.entity.Leashable l && l.getLeashHolder() instanceof ServerPlayer p && p != g) return p.getGameProfile().getName();
-        return null;
-    }
+    static String whose(ClaudeEntity g, Entity e) { return Owners.whose(g, e); }
     /** Where a person is, as he knows it: the fact, without what the old head was told to do about it. */
     static String where(ClaudeEntity g, ServerPlayer p) { return Whereabouts.describe(g, p).replaceAll("; (assume they're still there|never say how far off).*", ""); }
     private static String name(ClaudeEntity g, java.util.UUID id) { var on = g.getServer().getPlayerList().getPlayer(id); if (on != null) return on.getGameProfile().getName(); var c = g.getServer().getProfileCache(); return c == null ? "someone" : c.get(id).map(com.mojang.authlib.GameProfile::getName).orElse("someone"); }
@@ -237,15 +229,16 @@ final class Tools {
     }
 
     private static String dig(Mind m, Mind.Call c) {
-        ClaudeEntity g = m.g; List<Step> st = new ArrayList<>(); JsonElement at = c.in.get("at"); List<String> no = new ArrayList<>(); boolean asked = false;
+        ClaudeEntity g = m.g; List<Step> st = new ArrayList<>(); JsonElement at = c.in.get("at"); List<String> no = new ArrayList<>(); List<BlockPos> theirs = new ArrayList<>();
         for (JsonElement e : at != null && at.isJsonArray() ? at.getAsJsonArray() : new JsonArray()) {
             BlockPos p = xyz(e.isJsonPrimitive() ? e.getAsString() : e.toString()); if (p == null) return "failed: `at` takes spots like \"12 64 -30\", not " + e + ".";
             String owner = whose(g, p), why = mayNot(m, owner, c.in, "What stands at " + Job.xyz(p)); if (why != null) { no.add(why); continue; }
-            asked |= owner != null; st.add(new Step("dig_at", Job.xyz(p), 1));
+            if (owner != null) theirs.add(p); st.add(new Step("dig_at", Job.xyz(p), 1));
         }
         if (!no.isEmpty()) return "failed: nothing dug. " + String.join(" ", no.subList(0, Math.min(3, no.size()))) + (no.size() > 3 ? " And " + (no.size() - 3) + " more." : "");
         if (st.isEmpty()) return "failed: no spots in `at`.";
-        return steps(m, c, asked, st.toArray(Step[]::new));
+        for (BlockPos p : theirs) Consent.given(g, p, str(c.in, "permission")); // (their own words, checked: his body asks them again without)
+        return steps(m, c, !theirs.isEmpty(), st.toArray(Step[]::new));
     }
 
     private static String use(Mind m, Mind.Call c) {

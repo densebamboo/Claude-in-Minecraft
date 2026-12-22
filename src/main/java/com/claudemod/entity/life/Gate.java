@@ -128,6 +128,8 @@ public final class Gate {
                 .map(f -> f.getDeclaringClass().getSimpleName() + "." + f.getMethodName() + ":" + f.getLineNumber()).orElse("?"));
     }
 
+    /** Their word for that job came in: what turned it away before is over (their "yes, break it" was answered "ok, breaking" and the dig refused here, stage 401). */
+    static void allow(ClaudeEntity g, Task t) { Map<Task, Rec> bk = BOOK.get(g.getUUID()); if (bk != null) bk.remove(t); }
     /** What has changed since that job ended with nothing changed; null: nothing, the record stands. */
     private static String changedSince(ClaudeEntity g, BlockPos p, Rec r) {
         Snap now0 = snap(g, p);

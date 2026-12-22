@@ -1,0 +1,151 @@
+package com.claudemod.test;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import com.claudemod.director.ClaudeLife;
+import com.claudemod.director.Primitives;
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.BaseChoice;
+import com.claudemod.entity.life.Consent;
+import com.claudemod.entity.life.OwnEvents;
+import com.claudemod.entity.life.Owners;
+import com.claudemod.entity.life.Task;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.decoration.LeashFenceKnotEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+
+import static com.claudemod.test.ClaudeBodyTest.check;
+import static com.claudemod.test.ClaudeBodyTest.pass;
+
+/** Whose a thing is, and whose word lets him touch it (audit 2026-12-21, finding 8): Owners and Consent. */
+final class OwnerStages {
+    private OwnerStages() {}
+
+    static boolean run(int stage0, int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        c.nextPlanTick = c.tickCount + 20 * 900;
+        return switch (stage0) { case 2880 -> st2880(stage, t, c, h, level, mock); case 2881 -> st2881(stage, t, c, h, level, mock); case 2882 -> st2882(stage, t, c, h, level, mock); default -> st2883(stage, t, c, h, level, mock); };
+    }
+    private static final Block PLANKS = Blocks.OAK_PLANKS;
+    private static String name(ServerPlayer p) { return p.getGameProfile().getName(); }
+    private static void clean(ServerLevel level, BlockPos o) { for (var e : level.getEntitiesOfClass(Entity.class, new AABB(o).inflate(24), e -> !(e instanceof net.minecraft.world.entity.player.Player))) e.discard(); }
+    private static ServerPlayer other;
+
+    /** Stage 2880: a player puts a plank down, then 600 more elsewhere, the world is saved and loaded, and they log off. Their plank is still theirs: he won't break it for himself; the plank beside it that nobody put there, he will. */
+    private static boolean st2880(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), theirs = o.offset(3, 0, 0), nobodys = o.offset(0, 0, 3);
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c);
+        if (t[0] == 10) {
+            ClaudeBodyTest.hStart(c, h, level, mock, o); clean(level, o); c.setTarget(mock[0]); c.getInventory().add(new ItemStack(Items.IRON_AXE));
+            other = h.makeMockServerPlayerInLevel(); other.teleportTo(level, o.getX() + 5.5, o.getY(), o.getZ() + 0.5, 0f, 0f);
+            check(ClaudeBodyTest.wbPlace(other, level, theirs, new ItemStack(PLANKS), 0f), "their plank didn't go down: nothing tested"); level.setBlock(nobodys, PLANKS.defaultBlockState(), 3);
+            for (int i = 0; i < 600; i++) Owners.put(other, level, o.offset(200 + i % 30, 0, 200 + i / 30));
+            Owners.restartForTest(level); RequestScene.gone(other);
+            c.tasks.add(new Task.Break(nobodys)); c.tasks.add(new Task.Break(theirs));
+        }
+        if (t[0] < 260) return true;
+        String how = "after 600 more, a restart and them gone: their plank is " + Owners.whose(c, theirs) + "'s and " + (level.getBlockState(theirs).is(PLANKS) ? "stands" : "is broken") + ", nobody's is " + Owners.whose(c, nobodys) + "'s and " + (level.getBlockState(nobodys).is(PLANKS) ? "stands" : "is broken");
+        check(!level.getBlockState(nobodys).is(PLANKS), "he never broke the one that's nobody's: nothing tested: " + how);
+        check(level.getBlockState(theirs).is(PLANKS), how); check(name(other).equals(Owners.whose(c, theirs)), how);
+        pass(stage, t, how); return true;
+    }
+
+    private static int phase, at;
+    private static void dig(ClaudeEntity c, ServerPlayer who, BlockPos p, String goal) {
+        var a = new com.google.gson.JsonArray(); var s = new com.google.gson.JsonObject(); s.addProperty("skill", "dig_at"); s.addProperty("target", OwnEvents.xyz(p)); s.addProperty("count", 1); s.addProperty("where", "near_you"); a.add(s); ClaudeLife.command(c, who, a, goal);
+    }
+    /**
+     * Stage 2881: the head writes a dig at their chest when all they said was "grab some food from my chest": held, and asked about.
+     * "Break my chest" is their word. Their plank, unsaid: held till their "yes break it". Another player's plank: not theirs to give.
+     */
+    private static boolean st2881(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8)), chest = o.offset(3, 0, 0), plank = o.offset(0, 0, 3), others = o.offset(-3, 0, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); Consent.reset(c); phase = 0; }
+        if (t[0] == 10) {
+            ClaudeBodyTest.hStart(c, h, level, mock, o); clean(level, o); c.setTarget(mock[0]); c.getInventory().add(new ItemStack(Items.IRON_AXE));
+            mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() - 3.5, 180f, 0f); other = h.makeMockServerPlayerInLevel(); other.teleportTo(level, o.getX() - 5.5, o.getY(), o.getZ() + 0.5, 90f, 0f);
+            level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3); level.setBlock(plank, PLANKS.defaultBlockState(), 3); level.setBlock(others, PLANKS.defaultBlockState(), 3);
+            Owners.put(mock[0], level, chest); Owners.put(mock[0], level, plank); Owners.put(other, level, others);
+        }
+        if (t[0] == 20) { Primitives.heard(mock[0], "grab some food from my chest"); dig(c, mock[0], chest, "grab some food from my chest"); at = t[0]; }
+        if (t[0] <= 20) return true;
+        int on = t[0] - at; String how = " (last hold " + Consent.last(c) + ", said \"" + Consent.lastSaid + "\", last step: " + c.lastSkillLine + ")";
+        boolean chestUp = level.getBlockState(chest).is(Blocks.CHEST), plankUp = level.getBlockState(plank).is(PLANKS), othersUp = level.getBlockState(others).is(PLANKS);
+        switch (phase) {
+            case 0 -> { check(chestUp, "their chest broken on the head's own step, their words only \"grab some food from my chest\"" + how); if (on >= 160) { phase = 1; at = t[0]; Primitives.heard(mock[0], "ok now break my chest, i'm moving it"); dig(c, mock[0], chest, "break the chest"); } }
+            case 1 -> { check(on < 300, "\"break my chest\" and it still stands after 15 s" + how); if (!chestUp) { phase = 2; at = t[0]; dig(c, mock[0], plank, "make some room"); } }
+            case 2 -> { check(plankUp, "their plank broken, and nobody said a word about it" + how); if (on >= 160) { check(Consent.lastSaid.contains(OwnEvents.xyz(plank)) && Consent.lastSaid.contains("yes, break it"), "held, and they weren't asked" + how); phase = 3; at = t[0]; com.claudemod.llm.ChatListener.respond(mock[0], "yes break it", false); } }
+            case 3 -> { check(on < 300, "\"yes break it\" and it still stands after 15 s" + how); if (!plankUp) { phase = 4; at = t[0]; Primitives.heard(mock[0], "break the oak planks over there"); dig(c, mock[0], others, "break the oak planks over there"); } }
+            default -> { check(othersUp, "another player's plank broken on a word that wasn't theirs" + how); if (on >= 160) { RequestScene.gone(other); pass(stage, t, "their chest and plank held till their own word, the other player's held" + how); } }
+        }
+        return true;
+    }
+
+    /** Stage 2882: whose each thing is, and which lines are a word to break a block. All in one tick. */
+    private static boolean st2882(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c);
+        if (t[0] == 10) { ClaudeBodyTest.hStart(c, h, level, mock, o); clean(level, o); c.setTarget(mock[0]); }
+        if (t[0] != 20) return true;
+        String me = name(mock[0]); List<String> wrong = new ArrayList<>(); ServerPlayer p = mock[0];
+        java.util.function.BiConsumer<String, String[]> want = (what, is) -> { if (!java.util.Objects.equals(is[0], is[1])) wrong.add(what + ": " + is[0] + ", not " + is[1]); };
+        // things on the ground
+        for (float yaw : new float[] {-90f, 90f}) { p.teleportTo(level, o.getX() - 3.5, o.getY(), o.getZ() + 0.5, yaw, 0f); p.getInventory().clearContent(); p.getInventory().setItem(p.getInventory().selected, new ItemStack(Items.EMERALD)); p.drop(true);
+            var i = level.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(12), x -> x.getItem().is(Items.EMERALD)); String w = i.isEmpty() ? "no toss" : Owners.whose(c, i.get(0)); want.accept(yaw < 0 ? "thrown at him" : "thrown away from him", new String[] {w, yaw < 0 ? null : me}); i.forEach(Entity::discard); }
+        var pile = new ItemEntity(level, o.getX(), o.getY(), o.getZ(), new ItemStack(Items.DIAMOND)); want.accept("a diamond on the ground", new String[] {Owners.whose(c, pile), null});
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.living.LivingDropsEvent(p, level.damageSources().generic(), new ArrayList<>(List.of(pile)), false)); want.accept("what they died with", new String[] {Owners.whose(c, pile), me});
+        // creatures
+        want.accept("a player", new String[] {Owners.whose(c, p), me}); want.accept("himself", new String[] {Owners.whose(c, (Entity) c), null});
+        var dog = EntityType.WOLF.create(level); dog.moveTo(o.getX() + 0.5, o.getY(), o.getZ() + 2.5, 0, 0); want.accept("a wild wolf", new String[] {Owners.whose(c, dog), null}); dog.tame(p); want.accept("their dog", new String[] {Owners.whose(c, dog), me}); dog.tame(c); want.accept("his own dog", new String[] {Owners.whose(c, dog), null});
+        BlockPos pen = o.offset(4, 0, 4), post = o.offset(-5, 0, 5); var cow = EntityType.COW.create(level); cow.setNoAi(true); cow.moveTo(pen.getX() + 0.5, pen.getY(), pen.getZ() + 0.5, 0, 0); level.addFreshEntity(cow); want.accept("a loose cow", new String[] {Owners.whose(c, cow), null});
+        for (BlockPos q : BlockPos.betweenClosed(pen.offset(-2, 0, -2), pen.offset(2, 0, 2))) if (Math.max(Math.abs(q.getX() - pen.getX()), Math.abs(q.getZ() - pen.getZ())) == 2) { level.setBlock(q, Blocks.OAK_FENCE.defaultBlockState(), 3); Owners.put(p, level, q); }
+        want.accept("a cow in their pen", new String[] {Owners.whose(c, cow), me}); level.setBlock(pen.offset(2, 0, 0), Blocks.AIR.defaultBlockState(), 3); want.accept("a cow in their pen, a fence out", new String[] {Owners.whose(c, cow), null});
+        level.setBlock(post, Blocks.OAK_FENCE.defaultBlockState(), 3); cow.setLeashedTo(LeashFenceKnotEntity.getOrCreateKnot(level, post), true); want.accept("a cow tied to nobody's post", new String[] {Owners.whose(c, cow), null}); Owners.put(p, level, post); want.accept("a cow tied to their post", new String[] {Owners.whose(c, cow), me});
+        cow.setLeashedTo(p, true); want.accept("a cow on their lead", new String[] {Owners.whose(c, cow), me}); cow.dropLeash(true, false);
+        // blocks
+        BlockPos a = o.offset(3, 0, -3); check(ClaudeBodyTest.wbPlace(p, level, a, new ItemStack(PLANKS), 0f), "their plank didn't go down"); want.accept("their plank", new String[] {Owners.whose(c, a), me});
+        for (var back : new Block[] {PLANKS, Blocks.COBBLESTONE}) { check(c.gameMode.destroyBlock(a), "he couldn't take the plank out: nothing tested"); want.accept("the hole he made", new String[] {Owners.whose(c, a), null}); check(ClaudeBodyTest.wbPlace(c, level, a, new ItemStack(back), 0f), "his " + back + " didn't go down"); want.accept("their plank taken out, his " + back.getDescriptionId() + " in", new String[] {Owners.whose(c, a), back == PLANKS ? me : null}); }
+        BlockPos bed = o.offset(-4, 0, -4); level.setBlock(bed, Blocks.CHEST.defaultBlockState(), 3); Owners.put(p, level, bed); BaseChoice.read(c, level, p); level.setBlock(bed.above(3), PLANKS.defaultBlockState(), 3); level.setBlock(bed.offset(3, 0, 0), Blocks.STONE.defaultBlockState(), 3); BlockPos far = o.offset(7, 0, 7); level.setBlock(far, PLANKS.defaultBlockState(), 3);
+        want.accept("a plank nobody saw placed over their chest", new String[] {Owners.whose(c, bed.above(3)), me}); want.accept("a stone beside their chest", new String[] {Owners.whose(c, bed.offset(3, 0, 0)), null}); want.accept("a plank 11 off from it", new String[] {Owners.whose(c, far), null});
+        c.storageChests.add(bed); want.accept("their chest, his to use", new String[] {Owners.whose(c, bed), null}); c.storageChests.remove(bed);
+        BlockPos sap = o.offset(5, 0, -5); level.setBlock(sap.below(), Blocks.DIRT.defaultBlockState(), 3); check(ClaudeBodyTest.wbPlace(p, level, sap, new ItemStack(Items.OAK_SAPLING), 0f), "their sapling didn't go in"); want.accept("their sapling", new String[] {Owners.whose(c, sap), me});
+        for (int i = 0; i < 40 && level.getBlockState(sap).is(Blocks.OAK_SAPLING); i++) ((net.minecraft.world.level.block.SaplingBlock) Blocks.OAK_SAPLING).advanceTree(level, sap, level.getBlockState(sap).setValue(net.minecraft.world.level.block.SaplingBlock.STAGE, 1), level.random);
+        check(level.getBlockState(sap).is(net.minecraft.tags.BlockTags.LOGS), "the sapling never grew: nothing tested"); want.accept("the tree it grew into", new String[] {Owners.whose(c, sap), null});
+        BlockPos boom = o.offset(0, 9, 0); for (int i = 0; i < 2; i++) { level.setBlock(boom, PLANKS.defaultBlockState(), 3); if (i == 0) { Owners.put(p, level, boom); level.explode(null, boom.getX() + 0.5, boom.getY() + 1.2, boom.getZ() + 0.5, 2f, net.minecraft.world.level.Level.ExplosionInteraction.TNT); check(level.getBlockState(boom).isAir(), "the blast left the plank: nothing tested"); } }
+        want.accept("a plank nobody put where a blast took theirs", new String[] {Owners.whose(c, boom), null}); level.setBlock(boom, Blocks.AIR.defaultBlockState(), 3);
+        // which lines are their word
+        for (String s : new String[] {"break my chest", "ok now tear down that old chest please", "can you remove the chests", "get rid of this chest", "break this", "mine 3 4 5", "dig up the block at 3, 4, 5", "break it"}) if (!Consent.asksFor(s, new BlockPos(3, 4, 5), new BlockPos(3, 4, 5), "chest")) wrong.add("\"" + s + "\" isn't their word for the chest they look at, at 3 4 5");
+        for (String s : new String[] {"grab some food from my chest", "take the iron from the chest", "my chest is at 3 4 5", "dig under my chest", "break this", "break the door", "mine some chest"}) if (Consent.asksFor(s, null, new BlockPos(3, 4, 5), "chest")) wrong.add("\"" + s + "\" reads as their word to break the chest");
+        if (Consent.asksFor("go chop some oak logs", null, o, "oak_log")) wrong.add("\"chop some oak logs\" reads as their word for the logs of their house"); if (!Consent.asksFor("knock down the planks", null, o, "oak_planks")) wrong.add("\"knock down the planks\" isn't their word for oak planks");
+        BlockPos g0 = o.offset(-6, 0, 0); level.setBlock(g0, PLANKS.defaultBlockState(), 3); Owners.put(p, level, g0); if (Consent.theirWord(c, g0, "their build", "theirs", null)) wrong.add("their plank his with no word said"); Consent.given(c, g0, "sure, go ahead"); if (!Consent.theirWord(c, g0, "their build", "theirs", null)) wrong.add("the word his head quoted isn't taken by his hands");
+        clean(level, o); check(wrong.isEmpty(), wrong.size() + " wrong: " + String.join("; ", wrong)); pass(stage, t, "whose everything is, and which lines are a word to break a block"); return true;
+    }
+
+    /** Stage 2883: his only way is through their plank wall in a rock passage: he cuts it, closes it behind him, and it's still theirs. */
+    private static boolean st2883(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(4, 2, 8)), end = o.offset(8, 0, 0); BlockPos[] wall = {o.offset(4, 0, 0), o.offset(4, 1, 0)};
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c);
+        if (t[0] == 10) {
+            ClaudeBodyTest.hStart(c, h, level, mock, o); clean(level, o); c.setTarget(mock[0]); c.getInventory().add(new ItemStack(Items.IRON_AXE)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE));
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, -1, -1), o.offset(9, 2, 1))) level.setBlock(q, (q.getY() == o.getY() || q.getY() == o.getY() + 1) && q.getZ() == o.getZ() && q.getX() >= o.getX() && q.getX() <= end.getX() ? Blocks.AIR.defaultBlockState() : Blocks.BEDROCK.defaultBlockState(), 3);
+            for (BlockPos q : wall) { level.setBlock(q, PLANKS.defaultBlockState(), 3); Owners.put(mock[0], level, q); } c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.tasks.add(new Task.GoTo(end, 0.9));
+        }
+        if (t[0] <= 20) return true;
+        boolean there = c.blockPosition().closerThan(end, 1.5), shut = level.getBlockState(wall[0]).is(PLANKS) && level.getBlockState(wall[1]).is(PLANKS); String how = "at " + c.blockPosition().subtract(o).toShortString() + " after " + (t[0] - 10) / 20 + " s, the wall " + (shut ? "shut" : "open") + ", " + Owners.whose(c, wall[0]) + "'s and " + Owners.whose(c, wall[1]) + "'s, now " + c.currentTask;
+        if ((!there || !shut) && t[0] < 20 * 45) return true;
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, 0, -1), o.offset(9, 2, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, -1, -1), o.offset(9, -1, 1))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 3);
+        check(there && shut, how); check(how.contains(name(mock[0]) + "'s and " + name(mock[0]) + "'s"), "put back, and no longer theirs: " + how); pass(stage, t, how); return true;
+    }
+}

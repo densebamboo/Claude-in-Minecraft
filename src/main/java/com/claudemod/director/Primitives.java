@@ -78,6 +78,7 @@ public final class Primitives {
     /** Their chat line: every "x y z" in it is a spot they told him of (dig there, put it there, the diamonds are at). */
     public static void heard(ServerPlayer p, String raw) {
         if (raw == null || p instanceof ClaudeEntity) return;
+        com.claudemod.entity.life.Consent.line(p, raw);
         Matcher m = ANY_XYZ.matcher(raw);
         while (m.find()) {
             try {
@@ -179,7 +180,8 @@ public final class Primitives {
             return "it's my house's " + g.house.roleAt(p).name().toLowerCase();
         if (s.is(net.minecraft.tags.BlockTags.BEDS) && !ClaudeLife.bedPickup(p) && !com.claudemod.entity.life.Consent.theirWord(g, p, "bed", "a bed", null)) return "it's a bed (the bed rules take a bed up, never a dig)";
         if ((s.hasBlockEntity() || s.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE)) && !ClaudeLife.isTempStation(g, p) && !ClaudeLife.stationPickup(p) && !com.claudemod.entity.life.Consent.ownWork(g, p) && !com.claudemod.entity.life.Consent.theirWord(g, p, "station", "a station or storage", null)) return "the " + name(s) + " is a station or storage (they stay put)";
-        if (player != null && (ClaudeLife.protectedBlock(g, player, p) || PlayerProfile.placedBy(player).contains(p)) && !com.claudemod.entity.life.Consent.theirWord(g, p, "their build", "part of their build", null)) return "it's part of their build";
+        { String whose = com.claudemod.entity.life.Owners.whose(g, p); if (whose != null && !com.claudemod.entity.life.Consent.theirWord(g, p, "their build", "it's " + whose + "'s", null)) return "it's " + whose + "'s: only on their word"; }
+        if (player != null && ClaudeLife.protectedBlock(g, player, p) && !com.claudemod.entity.life.Consent.theirWord(g, p, "their build", "part of their build", null)) return "it's part of their build";
         if (g.farm != null && g.farm.touches(p) && !putsBack(g, p) && !com.claudemod.entity.life.Consent.theirWord(g, p, "farm", "my farm", null)) return "it's my farm";
         return null;
     }

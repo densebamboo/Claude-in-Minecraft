@@ -59,7 +59,6 @@ public final class PlayerActivityListener {
             log(p, new ActivityEvent.Placed(blockId, pos, System.currentTimeMillis()));
             try { PlayerTrace.block(p, "place", blockId, pos); } catch (NoClassDefFoundError ignored) {}
             if (p.level() instanceof ServerLevel slw) com.claudemod.entity.life.WatchBuild.userPlaced(p, slw, e); if (p.level() instanceof ServerLevel slc) com.claudemod.entity.life.CopyMode.userPlaced(p, slc, e); // (showing him: learned if he saw it) // (a build he's watching: learned if he saw it go in)
-            com.claudemod.context.PlayerProfile.notePlaced(p, pos);
         }
     }
 

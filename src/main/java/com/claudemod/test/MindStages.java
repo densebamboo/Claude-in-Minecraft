@@ -1,7 +1,6 @@
 package com.claudemod.test;
 
 import com.claudemod.ClaudeMod;
-import com.claudemod.context.PlayerProfile;
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.life.Perception;
 import com.claudemod.entity.life.Task;
@@ -197,7 +196,7 @@ final class MindStages {
     private static boolean st2981(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = scene(t, 54750, c, h, level, mock), theirs = o.offset(3, 0, 0), box = o.offset(-6, 0, 0); String quote = "\"permission\":\"sure break it\"";
         if (t[0] == 10) {
-            level.setBlock(theirs, Blocks.STONE.defaultBlockState(), 2); PlayerProfile.notePlaced(mock[0], theirs); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE));
+            level.setBlock(theirs, Blocks.STONE.defaultBlockState(), 2); com.claudemod.entity.life.Owners.put(mock[0], level, theirs); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE));
             for (BlockPos q : BlockPos.betweenClosed(box.offset(-1, 0, -1), box.offset(1, 2, 1))) level.setBlock(q, Blocks.BRICKS.defaultBlockState(), 2); level.setBlock(box, Blocks.AIR.defaultBlockState(), 2);
             drop(level, box, Items.DIAMOND, null); drop(level, o.offset(0, 0, -4), Items.EMERALD, null); drop(level, o.offset(3, 0, -4), Items.BLAZE_ROD, mock[0]);
             var dog = net.minecraft.world.entity.EntityType.WOLF.create(level); dog.moveTo(o.getX() + 0.5, o.getY(), o.getZ() + 8.5, 0, 0); dog.setTame(true, false); dog.setOwnerUUID(mock[0].getUUID()); dog.setOrderedToSit(true); dog.setNoAi(true); level.addFreshEntity(dog);
@@ -217,7 +216,7 @@ final class MindStages {
         ClaudeBodyTest.check(t[0] < 60 + 20 * 30, "not through in 30 s; " + c.currentTask + "; told: " + all);
         return true;
     }
-    private static void drop(ServerLevel level, BlockPos p, Item it, ServerPlayer by) { var e = new ItemEntity(level, p.getX() + 0.5, p.getY() + 0.1, p.getZ() + 0.5, new ItemStack(it)); e.setDeltaMovement(0, 0, 0); if (by != null) e.setThrower(by); e.setPickUpDelay(32767); level.addFreshEntity(e); }
+    private static void drop(ServerLevel level, BlockPos p, Item it, ServerPlayer by) { var e = new ItemEntity(level, p.getX() + 0.5, p.getY() + 0.1, p.getZ() + 0.5, new ItemStack(it)); e.setDeltaMovement(0, 0, 0); if (by != null) { e.setThrower(by); e.getPersistentData().putUUID("claude:owner", by.getUUID()); /* (as a throw marks it: Owners.onToss) */ } e.setPickUpDelay(32767); level.addFreshEntity(e); }
 
     /**
      * Stage 2984 (the real model, 22:19-22:21 12-21): poisoned on a walk, he walks on (his body stood still 2 s at each tick of it, as if a bush hurt him, and the walk was over

@@ -299,8 +299,8 @@ public final class PitGuard {
         double back = com.claudemod.entity.nav.Route.walkLength(g, level, bottom, door, 3 * straight + 12, 1);
         boolean low = back >= 0; // (a walk back up from its bottom: low ground, not a hole; but his routes step into it, he fell in, or a hostile's in it: still made safe, kept small)
         // the user's own hole (their blocks in its walls or floor): theirs
-        if (g.getTarget() instanceof ServerPlayer owner) {
-            Set<BlockPos> theirs = new HashSet<>(com.claudemod.context.PlayerProfile.placedBy(owner));
+        {
+            Set<BlockPos> theirs = Owners.placed(level);
             if (!theirs.isEmpty()) for (BlockPos m : mouth) for (int dy = 0; dy <= 8; dy++) for (Direction d : Direction.values()) {
                 BlockPos n = m.below(dy).relative(d);
                 if (theirs.contains(n)) { ClaudeMod.LOGGER.info("[Claude life] the hole at {} ({}): their block at {} in its walls, their build: left open (PitGuard.close)", seed.toShortString(), why, n.toShortString()); return; }

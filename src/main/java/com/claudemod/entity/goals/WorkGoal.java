@@ -6680,7 +6680,7 @@ public class WorkGoal extends Goal {
         boolean sprint = g.getFoodData().getFoodLevel() > 6, reach = c.getBoundingBox().distanceToSqr(g.getEyePosition()) <= 9.0 && g.hasLineOfSight(c);
         boolean shield = g.getItemBySlot(EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD) && !g.getCooldowns().isOnCooldown(net.minecraft.world.item.Items.SHIELD);
         int shieldWarm = !shield ? -1 : g.isUsingItem() && g.getUseItem().is(net.minecraft.world.item.Items.SHIELD) ? Math.max(0, 5 - g.getTicksUsingItem()) : 5; // (up already: what's left of its 5)
-        ItemStack bw = bestWeapon(g); boolean swap = !bw.isEmpty() && !ItemStack.isSameItem(g.getMainHandItem(), bw); double delay = bw.isEmpty() ? g.getCurrentItemAttackStrengthDelay() : 20.0 / weaponSpeed(bw);
+        ItemStack bw = bestWeapon(g); boolean swap = !bw.isEmpty() && !ItemStack.isSameItem(g.getMainHandItem(), bw); double delay = bw.isEmpty() ? g.getCurrentItemAttackStrengthDelay() : 20.0 / weaponSpeed(g, bw);
         int charge = swap ? (int) Math.ceil(0.9 * delay) : (int) Math.ceil(Math.max(0, 0.9 - g.getAttackStrengthScale(0f)) * g.getCurrentItemAttackStrengthDelay()); // (a swap to the sword resets its swing, vanilla: "in 0 ticks" with cobblestone in hand, live 00:20:59)
         boolean first = !litFor.containsKey(c.getUUID()); if (first) litFor.put(c.getUUID(), (c.getTarget() != null ? c.getTarget() : v != null ? v : g).getUUID());
         if (first || !c.getUUID().equals(defuseFor)) { defuseFor = c.getUUID(); defusePlanned = null; defuseHitsDone = 0; }
@@ -6720,7 +6720,7 @@ public class WorkGoal extends Goal {
     /** The shooters on him he knows of within 24: a hide in one's line is no hide (CreeperDefuse.hide). */
     private java.util.List<net.minecraft.world.entity.Mob> shootersOnHim() { return com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), m -> m.isAlive() && shoots(m) && m.getTarget() == g); }
     /** Tests: his defuse move on this lit creeper as defuseCreeper picks it, nothing done: its kind and where it stands him. */
-    public String defusePlanForTest(net.minecraft.world.entity.monster.Creeper c) { boolean sprint = g.getFoodData().getFoodLevel() > 6, reach = c.getBoundingBox().distanceToSqr(g.getEyePosition()) <= 9.0 && g.hasLineOfSight(c); ItemStack bw = bestWeapon(g); boolean swap = !bw.isEmpty() && !ItemStack.isSameItem(g.getMainHandItem(), bw); double delay = bw.isEmpty() ? g.getCurrentItemAttackStrengthDelay() : 20.0 / weaponSpeed(bw); int charge = swap ? (int) Math.ceil(0.9 * delay) : (int) Math.ceil(Math.max(0, 0.9 - g.getAttackStrengthScale(0f)) * g.getCurrentItemAttackStrengthDelay()); // (as defuseCreeper: a swap to the sword resets its swing)
+    public String defusePlanForTest(net.minecraft.world.entity.monster.Creeper c) { boolean sprint = g.getFoodData().getFoodLevel() > 6, reach = c.getBoundingBox().distanceToSqr(g.getEyePosition()) <= 9.0 && g.hasLineOfSight(c); ItemStack bw = bestWeapon(g); boolean swap = !bw.isEmpty() && !ItemStack.isSameItem(g.getMainHandItem(), bw); double delay = bw.isEmpty() ? g.getCurrentItemAttackStrengthDelay() : 20.0 / weaponSpeed(g, bw); int charge = swap ? (int) Math.ceil(0.9 * delay) : (int) Math.ceil(Math.max(0, 0.9 - g.getAttackStrengthScale(0f)) * g.getCurrentItemAttackStrengthDelay()); // (as defuseCreeper: a swap to the sword resets its swing)
         var p = CreeperDefuse.plan(g, c, themBy(c), g, sprint, reach, charge, -1, delay, shootersOnHim()); return p == null ? "none" : p.kind() + " at " + String.format("%.1f %.1f", p.stand().x, p.stand().z); }
     /** A hostile heard or seen within 6: his best weapon out, unless his hand is at work (a dig, a block going in, a torch, a use); a swap later costs the swing's charge (Day to Day 12-14, World 21: cobblestone in hand when the creeper lit 1.1 off). */
     public static void drawFor(ClaudeEntity g, net.minecraft.world.entity.Entity m, double d) {
@@ -6748,13 +6748,13 @@ public class WorkGoal extends Goal {
     }
     /** What he'd swing: the most damage a second of anything he carries (swords, axes, a pickaxe too); EMPTY: bare hands. */
     /** A real weapon on him: his best one by damage a second (bestWeapon) at a stone sword's or near it (an iron or stone axe counts; a wooden or gold sword, a wooden axe, bare hands don't: the wooden sword walked into a cave with mobs killed him twice). One test for every fitness gate (D2D 164147-17: an iron axe on him, "no proper sword"; stage 1707). */
-    public static boolean properWeapon(ClaudeEntity g) { ItemStack b = bestWeapon(g); return !b.isEmpty() && weaponDamage(b) * weaponSpeed(b) >= w("fight.proper_weapon_dps", 7.0); }
+    public static boolean properWeapon(ClaudeEntity g) { ItemStack b = bestWeapon(g); return !b.isEmpty() && weaponDps(g, b) >= w("fight.proper_weapon_dps", 7.0); }
     public static ItemStack bestWeapon(ClaudeEntity g) {
         ItemStack best = ItemStack.EMPTY; double bestDps = 0;
         for (int i = 0; i < g.inventory.items.getContainerSize(); i++) {
             ItemStack s = g.inventory.items.getItem(i);
             if (s.isEmpty() || weaponDamage(s) <= 1.0) continue;
-            double dps = weaponDamage(s) * weaponSpeed(s); // damage a second: a wooden axe's 7 a hit at 0.8 swings a second loses to an iron sword's 6 at 1.6 (live 02:01 11-06, he died to an enderman swinging a wooden axe, the sword in his pack)
+            double dps = weaponDps(g, s); // damage a second, at the speed he'd have with it (where his swings are full at once the harder hit wins, the axe): a wooden axe's 7 a hit at 0.8 swings a second loses to an iron sword's 6 at 1.6 (live 02:01 11-06, he died to an enderman swinging a wooden axe, the sword in his pack)
             if (dps > bestDps) { bestDps = dps; best = s; }
         }
         return best;
@@ -6949,7 +6949,7 @@ public class WorkGoal extends Goal {
         for (var m : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Creeper.class, g.getBoundingBox().inflate(8), x -> x.isAlive() && !cantCome(x))) return null;
         int lower = heightFightLower(about); if (lower < 0) return null;
         final int lk = lower; if (about.stream().noneMatch(m -> m.getTarget() == g || reachesDown(m, lk))) return null; // (none after him and none in his reach from there: nothing to fight up here)
-        double hit = Math.max(1, g.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)) * Math.max(0.25, g.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED)), hp = 0;
+        double hit = Math.max(1, g.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE)) / hitS(g.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED)), hp = 0;
         for (var m : about) hp += m.getHealth();
         heightFightS = hp / hit + lower * 1.0;
         return about.size() + " below him, his feet a block over their heads (only the top of a jump reaches him), his reach meets them" + (lower > 0 ? " " + lower + " block(s) down his tower" : " from here") + ": ~" + Math.round(hp / hit) + " s of hits, ~0 HP";
@@ -7113,7 +7113,7 @@ public class WorkGoal extends Goal {
 
     /**
      * Fight or run, one priced choice (Decide.choose "fight.flee"), seconds of his time each:
-     * the fight is its swings (fight.swing_s each, hitsToKill) and the hits he takes till they're down, each one on him swinging
+     * the fight is its swings (hitS each, hitsToKill) and the hits he takes till they're down, each one on him swinging
      * (fight.mob_hits_per_s, its cooldown capping them: fight.mob_cooldown_s) till it's dead, a shooter's shots while he closes in;
      * the run is its time (flee.run_s), the hits he takes breaking off (flee.hits_breaking_off from each within 4) or all the way
      * from one that keeps pace (shooters, baby zombies, phantoms, anything once he can't sprint: flee.chase_hits), more in the
@@ -7199,7 +7199,7 @@ public class WorkGoal extends Goal {
         if (foe instanceof net.minecraft.world.entity.LivingEntity lf && lf.isAlive() && !them.contains(lf)) them.add(lf);
         if (them.isEmpty()) { fightOdds = "nothing on him"; return false; }
         them.sort(java.util.Comparator.comparingDouble(m -> m.distanceTo(g)));
-        double pace0 = com.claudemod.entity.life.CombatLog.secsPerSwing(g), swing = Double.isNaN(pace0) ? w("fight.swing_s", 0.6) : Math.max(w("fight.swing_s", 0.6), pace0), rate = w("fight.mob_hits_per_s", 0.8) * (armed() ? w("fight.knockback_hits_factor", 0.35) : 1), cool = w("fight.mob_cooldown_s", 1.0); // (a sword or axe knocks each one back: it walks in again before its next swing, about half the hits; HuntPatrol.fightS prices an enderman the same, 0.4. Stage 48: one zombie at 12 HP priced as 3 hits in 2.4 s, he ran) // (0.35, from the fight records 11-08: 38 won melee fights, ~0.21-0.3 hits per zombie-second armed; 0.5 priced 5 zombies in iron at 17 HP when they cost 7-11)
+        double pace0 = com.claudemod.entity.life.CombatLog.secsPerSwing(g), swing = Double.isNaN(pace0) ? hitS(g) : Math.max(hitS(g), pace0), rate = w("fight.mob_hits_per_s", 0.8) * (armed() ? w("fight.knockback_hits_factor", 0.35) : 1), cool = w("fight.mob_cooldown_s", 1.0); // (a sword or axe knocks each one back: it walks in again before its next swing, about half the hits; HuntPatrol.fightS prices an enderman the same, 0.4. Stage 48: one zombie at 12 HP priced as 3 hits in 2.4 s, he ran) // (0.35, from the fight records 11-08: 38 won melee fights, ~0.21-0.3 hits per zombie-second armed; 0.5 priced 5 zombies in iron at 17 HP when they cost 7-11)
         double spreadM = 0, spreadV = 0; // (the fight's hits as his record spreads them: their mean, and the over-spread part of their variance, mean^2/k each kind with a record of its own; CombatLog.spreadK)
         int splitBorn = 0; String unreachable = null; double tOff = 0, t = 0, hits = 0, hp = 0, runHits = 0, burnS = 0, witherF = 0, witherR = 0, poisonF = 0, poisonR = 0, blastPF = 0, blastPR = 0, blastHF = 0, blastHR = 0; int most = 0, swings = 0; boolean sprint = g.getFoodData().getFoodLevel() > 6, allBurn = true, anyPace = false; StringBuilder runTerms = new StringBuilder();
         boolean shield = g.getItemBySlot(EquipmentSlot.OFFHAND).is(net.minecraft.world.item.Items.SHIELD) && !g.getCooldowns().isOnCooldown(net.minecraft.world.item.Items.SHIELD); boolean shieldOnCreeper = false; double blastPS = 0; // (blastPS: the creepers' blast chances summed, for the mean blast)
@@ -7208,7 +7208,7 @@ public class WorkGoal extends Goal {
         for (var wt : new java.util.ArrayList<>(them)) if (wt instanceof net.minecraft.world.entity.monster.Witch) { // the witch first when that's cheaper, as an experienced player goes for her: her throws run till she's dead, the others bite meanwhile. Smith's rule on the price's own rates: her throws a second against their bites a second, each one's kill time; nearest first, a witch 10 off was killed last and her throws ran the whole fight, "fight ~2990 s (13 swings, ~28 HP of hits)" against three on him and a creeper, rehearsal s1-5c1c 13:40:28 (D2D 12-17; stage 2605)
             int i = them.indexOf(wt); if (i <= 0) continue; double before = 0, theirs = 0;
             for (int j = 0; j < i; j++) { var o = them.get(j); before += hitsToKill(o) * swing; if (!shoots(o) && !(o instanceof net.minecraft.world.entity.monster.Creeper) && !(o instanceof net.minecraft.world.entity.monster.Witch)) theirs += rate * mobHit(o); } // (a creeper's is its blast, a shooter's its arrows wherever it stands in the order)
-            double her = hitsToKill(wt) * Math.max(w("fight.swing_s", 0.6), 1 / weaponSpeed(bestWeapon(g))) + Math.max(0, wt.distanceTo(g) - w("fight.reach_blocks", 3.5)) / com.claudemod.entity.life.Decide.sprint();
+            double her = hitsToKill(wt) * hitS(g) + Math.max(0, wt.distanceTo(g) - w("fight.reach_blocks", 3.5)) / com.claudemod.entity.life.Decide.sprint();
             if (w("fight.witch_throws_per_s", 0.33) * w("fight.witch_hit_hp", 6) * before > theirs * her) { them.remove(i); them.add(0, wt); } }
         for (var m : them) {
             if (m instanceof net.minecraft.world.entity.monster.Creeper cr) { // (its blast, not a swing: the chance it goes off in the fight, armed he knocks it out of its fuse; on the run, near or lit it may still catch him. Was "armed and over 10 HP: hit it, else run", audit)
@@ -7220,7 +7220,7 @@ public class WorkGoal extends Goal {
             boolean witch = m instanceof net.minecraft.world.entity.monster.Witch; // (harming: 6 at Normal, armor no help)
             double dmg = witch ? w("fight.witch_hit_hp", 6) : mobHit(m); boolean ranged = shoots(m) || witch; // (a wither skeleton is a skeleton by class, but a sword, never a bow)
             boolean bowDuel = ranged && !witch && m instanceof net.minecraft.world.entity.monster.Enemy && m.distanceTo(g) >= 6 && m.distanceTo(g) <= 28 && canHit(m) && g.inventory.count(s0 -> s0.is(net.minecraft.world.item.Items.BOW)) > 0 && g.inventory.count(s0 -> s0.is(net.minecraft.world.item.Items.ARROW)) > 0; // (a shooter in his bow's range: doAttack shoots it from where he stands (shootAt), never the walk in under its arrows; stage 546 ran from one skeleton 9 off, bow and 16 arrows on him, priced as a sword fight)
-            int k = bowDuel ? (int) Math.ceil(m.getHealth() / w("fight.bow_arrow_hp", 6)) : hitsToKill(m); swings += k; t += k * (bowDuel ? w("fight.bow_draw_s", 1.1) : ranged ? Math.max(w("fight.swing_s", 0.6), 1 / weaponSpeed(bestWeapon(g))) : swing); // (a shooter or a witch: its shots come over his walk in, priced apart below, and his swings once in its reach, at his weapon's own charge (vanilla attack speed). His record's pace is the attack's whole time a swing over every fight, its walks in and foes out of reach with it (phantoms' dives 3-6 s a swing): the walk in counted twice and a phantom's pace pricing a witch's throws. Live 20:23:31-53 12-12 World 20, pace 2.75: one witch "fight ~1973 s (5 swings, ~25 HP of hits)" from health 20 down, he ran 28 s under her throws, 20 -> 1; stage 2315)
+            int k = bowDuel ? (int) Math.ceil(m.getHealth() / w("fight.bow_arrow_hp", 6)) : hitsToKill(m); swings += k; t += k * (bowDuel ? w("fight.bow_draw_s", 1.1) : ranged ? hitS(g) : swing); // (a shooter or a witch: its shots come over his walk in, priced apart below, and his swings once in its reach, at his weapon's own charge (vanilla attack speed). His record's pace is the attack's whole time a swing over every fight, its walks in and foes out of reach with it (phantoms' dives 3-6 s a swing): the walk in counted twice and a phantom's pace pricing a witch's throws. Live 20:23:31-53 12-12 World 20, pace 2.75: one witch "fight ~1973 s (5 swings, ~25 HP of hits)" from health 20 down, he ran 28 s under her throws, 20 -> 1; stage 2315)
             boolean walkIn = ranged && !bowDuel && m.distanceTo(g) > w("fight.reach_blocks", 3.5); if (walkIn && !canGetTo(m)) { t += w("fight.unreachable_s", 120); tOff += w("fight.unreachable_s", 120); unreachable = m.getType().getDescription().getString(); walkIn = false; } // a shooter he can't walk up to: no sword fight to be had, it shoots the while (live 11:19-11:21 11-07 death 109: a crossbow piglin 5 up on a ledge, "fight ~73 s (3 swings)" every hit, 20 -> 0; stage 1002)
             double start = !ranged && !witch && meleeDeaths.size() >= atOnce ? meleeDeaths.get(meleeDeaths.size() - atOnce) : 0; // (waits its turn for a cell on him)
             double h = bowDuel ? t * w("fight.shooter_shots_per_s", 0.5) * w("fight.shooter_hit_chance", 0.7) : witch ? (t + Math.max(0, m.distanceTo(g) - w("fight.reach_blocks", 3.5)) / com.claudemod.entity.life.Decide.sprint()) * w("fight.witch_throws_per_s", 0.33) : shoots(m) ? Math.max(w("fight.arrows_per_kill", 2.5), (t - start + (walkIn ? (m.distanceTo(g) - w("fight.reach_blocks", 3.5)) / com.claudemod.entity.life.Decide.sprint() : 0)) * shotRate(m, "fight.arrow_shots_per_s", 0.33, "fight.arrow_landed_per_shot", 0.59)) /* (no fewer than the live record's arrows a kill: one skeleton with no shield, 2.5 landed a kill (177 in 70 kills, ~17 s a kill, not his ~3 s of swings), two or more 2.1-2.4 each; the shield's share below. Its time alone read one 6 off as ~0.6, "fight ~393 s (~3 HP)" at 6 HP with no armor, an arrow 6 -> 2 and dead, stage 488 on e443d9b8) */ : (t - start) * rateFor(m, rate) + (ranged ? m.distanceTo(g) / w("fight.close_blocks_per_shot", 6) : 0); /* (its walk in at its own rate too, as the rest of the fight: a shot each 6 blocks closed, all landing, is six times a skeleton's; with the shield's real share it priced three 9-21 off at ~18 HP and he ran from them under their arrows, stage 2489) */ /* (a shooter at its own rate: a skeleton looses every 60 ticks on Normal while it sees him (20 drawn, 40 between); the live record to 12-16, 1,424 skeleton fights, 0.26-0.29 a second over whole fights, its line on him or not, 0.59 of them landing with no shield; the melee rate cut for knockback, 0.8 x 0.35, is no arrow's, stage 2488) */ // (a witch: one throw each 3 s while he closes at a sprint and swings; the skeleton's shot-per-6-blocks priced it ~2 throws before a swing) // (Normal: a skeleton draws every 2 s)
@@ -7450,14 +7450,19 @@ public class WorkGoal extends Goal {
     }
 
     /** What a swing with this does: the attack-damage modifiers only (compute() would lump attack speed in and call a stone sword a 2.6). */
-    /** Swings a second at full charge: 4 plus the item's attack speed modifier (sword 1.6, axe 0.8-1.0). */
-    public static double weaponSpeed(ItemStack s) {
-        double[] sp = {4.0};
-        s.getAttributeModifiers().forEach(EquipmentSlot.MAINHAND, (attr, mod) -> {
-            if (attr.is(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED) && mod.operation() == net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE) sp[0] += mod.amount();
-        });
-        return Math.max(0.1, sp[0]);
+    /** Swings a second at full charge with this in his hand, as the game has it for him now: his own attack speed (a haste, another mod's base), the item's part put in for the one he holds. A sword 1.6, an axe 0.8-1.0 in vanilla. */
+    public static double weaponSpeed(ClaudeEntity g, ItemStack s) {
+        var speed = net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED; var his = g.getAttribute(speed); var with = new net.minecraft.world.entity.ai.attributes.AttributeInstance(speed, x -> {}); with.replaceFrom(his);
+        g.getMainHandItem().forEachModifier(EquipmentSlot.MAINHAND, (attr, mod) -> { if (attr.is(speed)) with.removeModifier(mod.id()); });
+        s.forEachModifier(EquipmentSlot.MAINHAND, (attr, mod) -> { if (attr.is(speed)) with.addOrUpdateTransientModifier(mod); });
+        return Math.max(0.1, with.getValue());
     }
+    /** The seconds from one hit of his to the next at that many swings a second: the charge, or the half second a thing just hurt takes nothing more, whichever is longer. */
+    public static double hitS(double speed) { return Math.max(w("fight.hurt_again_s", 0.5), 1 / Math.max(0.1, speed)); }
+    /** The same with his best weapon in hand. */
+    public static double hitS(ClaudeEntity g) { return hitS(weaponSpeed(g, bestWeapon(g))); }
+    /** Damage a second with this in his hand. */
+    public static double weaponDps(ClaudeEntity g, ItemStack s) { return weaponDamage(s) / hitS(weaponSpeed(g, s)); }
     public static double weaponDamage(ItemStack s) {
         double[] dmg = {1.0};
         s.getAttributeModifiers().forEach(EquipmentSlot.MAINHAND, (attr, mod) -> {
@@ -7470,10 +7475,10 @@ public class WorkGoal extends Goal {
     private int hitsToDie(net.minecraft.world.entity.LivingEntity mob) { return (int) Math.ceil(g.getHealth() / mobHit(mob)); }
 
     /** What a hit of its does to him through his armor (vanilla armor: up to 80% off). */
-    /** Holding a gap (escape.gap_hold): they come through one at a time, so each lands its hits only while it is the one he's killing (its swings, fight.swing_s each, hitsToKill), priced at his health by hpS; against running on: flee.run_s, the hits breaking off from those within 4, then the same mobs met again at full health or kept away from (flee.avoid_s). Null: hold; else why not, with both prices. */
+    /** Holding a gap (escape.gap_hold): they come through one at a time, so each lands its hits only while it is the one he's killing (its swings, hitS each, hitsToKill), priced at his health by hpS; against running on: flee.run_s, the hits breaking off from those within 4, then the same mobs met again at full health or kept away from (flee.avoid_s). Null: hold; else why not, with both prices. */
     /** What his gap costs once he's through it: holding it one at a time (their arrows the while) and running on past it, priced as escape.gap_hold prices them; null with nothing after him. fight.flee's gap option adds the cheaper to its walk (a gap read ~3 s, its run on past it blocked each time and the gap again, 6 arrows, stage 2412). */
     private double[] gapAfter(java.util.List<? extends net.minecraft.world.entity.Mob> mobs) {
-        double pace0 = com.claudemod.entity.life.CombatLog.secsPerSwing(g), swing = Double.isNaN(pace0) ? w("fight.swing_s", 0.6) : Math.max(w("fight.swing_s", 0.6), pace0), rate = w("fight.mob_hits_per_s", 0.8) * (armed() ? w("fight.knockback_hits_factor", 0.35) : 1), cool = w("fight.mob_cooldown_s", 1.0);
+        double pace0 = com.claudemod.entity.life.CombatLog.secsPerSwing(g), swing = Double.isNaN(pace0) ? hitS(g) : Math.max(hitS(g), pace0), rate = w("fight.mob_hits_per_s", 0.8) * (armed() ? w("fight.knockback_hits_factor", 0.35) : 1), cool = w("fight.mob_cooldown_s", 1.0);
         double t = 0, hits = 0, hp = 0, offHp = 0; int most = 0, n = 0, ns = 0; java.util.List<net.minecraft.world.entity.Mob> shooters = new java.util.ArrayList<>();
         for (var m : mobs) { if (!m.isAlive() || m.getTarget() != g || m.distanceTo(g) > 24) continue;
             if (shoots(m) || m instanceof net.minecraft.world.entity.monster.Blaze || m instanceof net.minecraft.world.entity.monster.Ghast) { shooters.add(m); continue; } // (a blaze shoots, not a RangedAttackMob in the game's code: six priced as "single file" melee made his gap out of their sight cost ~4460 s against ~268 s running on; he ran past it into the open, dead in 13 s, World 20 live 12:07:03 12-13; stage 2195)
@@ -9119,8 +9124,9 @@ public class WorkGoal extends Goal {
             if (mob.getBoundingBox().distanceToSqr(g.getEyePosition()) < 2.0) g.getNavigation().stop();
             // Hit and step back, like a player: his reach (3) beats a zombie's (~2), so between swings he backs out of its bite, still facing it, and swings again as it walks back in
             boolean meleeMob = !(mob instanceof net.minecraft.world.entity.monster.Creeper) && !shoots(mob);
+            boolean always = g.getCurrentItemAttackStrengthDelay() <= 10; // (his swing is full again before what he hit can be hurt again: its hurt frames are what he waits for, never a charge, and no swing it can take is held for a jump)
             { float ch = g.getAttackStrengthScale(0f); int cj0 = critJump().getOrDefault(g.getUUID(), -100); // the crit jump timed to the charge: up while it fills, falling as it's full (a jump at full charge waited ~7 ticks for its fall)
-              if ((1 - ch) * g.getCurrentItemAttackStrengthDelay() <= w("fight.crit_jump_lead_ticks", 8) && ch < 0.95f && g.onGround() && !g.isInWater() && !g.isPassenger() && !(mob instanceof net.minecraft.world.entity.monster.Creeper) && !CombatBrain.sweepBeatsCrit(g, mob) && (mob instanceof net.minecraft.world.entity.monster.Monster || mob instanceof net.minecraft.world.entity.animal.IronGolem || mob instanceof net.minecraft.world.entity.monster.hoglin.Hoglin) && g.getHealth() > 8 && g.getFoodData().getFoodLevel() > 6 && g.tickCount - cj0 > 10) { critJump().put(g.getUUID(), g.tickCount); g.getJumpControl().jump(); } }
+              if ((always ? mob.invulnerableTime - 10 >= 7 && mob.invulnerableTime - 10 <= w("fight.crit_jump_lead_ticks", 8) : (1 - ch) * g.getCurrentItemAttackStrengthDelay() <= w("fight.crit_jump_lead_ticks", 8) && ch < 0.95f) && g.onGround() && !g.isInWater() && !g.isPassenger() && !(mob instanceof net.minecraft.world.entity.monster.Creeper) && !CombatBrain.sweepBeatsCrit(g, mob) && (mob instanceof net.minecraft.world.entity.monster.Monster || mob instanceof net.minecraft.world.entity.animal.IronGolem || mob instanceof net.minecraft.world.entity.monster.hoglin.Hoglin) && g.getHealth() > 8 && g.getFoodData().getFoodLevel() > 6 && g.tickCount - cj0 > 10) { critJump().put(g.getUUID(), g.tickCount); g.getJumpControl().jump(); } }
             if (meleeMob && g.getAttackStrengthScale(0.5f) < 0.95f && mob.distanceTo(g) < 2.6 && g.onGround()) {
                 Vec3 back = g.position().subtract(mob.position()).multiply(1, 0, 1);
                 if (back.length() > 0.01) {
@@ -9141,8 +9147,8 @@ public class WorkGoal extends Goal {
                 if (rodHold(mob)) return false; // the killing hit over lava: held till its rod lands on ground
                 reachWaitStart = -1;
                 int cj = critJump().getOrDefault(g.getUUID(), -100);
-                if (g.onGround() && !g.isInWater() && !g.isPassenger() && !(mob instanceof net.minecraft.world.entity.monster.Creeper) && !CombatBrain.sweepBeatsCrit(g, mob) && (mob instanceof net.minecraft.world.entity.monster.Monster || mob instanceof net.minecraft.world.entity.animal.IronGolem || mob instanceof net.minecraft.world.entity.monster.hoglin.Hoglin) && g.getHealth() > 8 && g.getFoodData().getFoodLevel() > 6 && g.tickCount - cj > 20) { critJump().put(g.getUUID(), g.tickCount); g.getJumpControl().jump(); return false; } // the jump first: the swing on the way down is a critical hit (x1.5), the way a player fights
-                if (!g.onGround() && (g.getDeltaMovement().y > 0.0 || g.fallDistance <= 0) && g.tickCount - cj <= 12) return false; // still going up, or at the top: vanilla crits only with a fall under him (fallDistance > 0)
+                if (!always && g.onGround() && !g.isInWater() && !g.isPassenger() && !(mob instanceof net.minecraft.world.entity.monster.Creeper) && !CombatBrain.sweepBeatsCrit(g, mob) && (mob instanceof net.minecraft.world.entity.monster.Monster || mob instanceof net.minecraft.world.entity.animal.IronGolem || mob instanceof net.minecraft.world.entity.monster.hoglin.Hoglin) && g.getHealth() > 8 && g.getFoodData().getFoodLevel() > 6 && g.tickCount - cj > 20) { critJump().put(g.getUUID(), g.tickCount); g.getJumpControl().jump(); return false; } // the jump first: the swing on the way down is a critical hit (x1.5), the way a player fights
+                if (!always && !g.onGround() && (g.getDeltaMovement().y > 0.0 || g.fallDistance <= 0) && g.tickCount - cj <= 12) return false; // still going up, or at the top: vanilla crits only with a fall under him (fallDistance > 0)
                 g.getLookControl().faceNow(mob.getBoundingBox().getCenter());
                 shieldDown(); // a swing lowers the shield (it goes back up next tick if it's still needed)
                 g.attack(mob);
@@ -9570,7 +9576,7 @@ public class WorkGoal extends Goal {
             hit = com.claudemod.entity.life.Decide.Option.of("hit it out", f[0], (int) f[3] + " calm one(s) join, ~" + Math.round(f[1]) + " s of swings, ~" + Math.round(f[2]) + " HP of hits"); }
         else if (m instanceof net.minecraft.world.entity.monster.piglin.AbstractPiglin || m instanceof net.minecraft.world.entity.animal.IronGolem || m instanceof net.minecraft.world.entity.npc.Villager)
             hit = com.claudemod.entity.life.Decide.Option.out("hit it out", "a " + what + ": hit one and the rest of them turn on him");
-        else { int k = hitsToKill(m); double t = k * w("fight.swing_s", 0.6); boolean back = m instanceof net.minecraft.world.entity.monster.Enemy || m instanceof net.minecraft.world.entity.NeutralMob;
+        else { int k = hitsToKill(m); double t = k * hitS(g); boolean back = m instanceof net.minecraft.world.entity.monster.Enemy || m instanceof net.minecraft.world.entity.NeutralMob;
             double hp = back ? t * w("fight.mob_hits_per_s", 0.8) * mobHit(m) : 0;
             String kept = kept(m); // (its kill costs what it is worth: a horse found, tamed and saddled again; a harmless animal's life against a walk round it)
             double worth = kept != null ? w("walk.mob_kept_s", 3600) : m instanceof net.minecraft.world.entity.animal.Animal && !back ? w("walk.mob_animal_s", 60) : 0;
@@ -9633,7 +9639,7 @@ public class WorkGoal extends Goal {
         if (all.isEmpty()) return false; // (none within its 24: blazeRetreat has nothing to go out of the sight of; an empty list made every cell "hidden", 763's blaze 27 off)
         var close = all.stream().filter(b -> b.distanceTo(g) <= w("fight.on_him_blocks", 3)).toList(); /* blazes in his sword's reach: the fight on them is their own swings, no walk to them; they touch him every second wherever he goes, out of the others' sight or not (D2D death 06:13:38 11-13: a blaze at 6 HP 0 off, "fight on ~917 s" priced as a fresh one far off, out of their sight ~526 s "~0 HP of fireballs", six 6.0 touches 16 -> 0, no swing; stage 1710) */
         int nearK = 0; double touch = 0; for (var b : close) { nearK += hitsToKill(b); touch = Math.max(touch, mobHit(b)); }
-        double nearS = nearK * w("fight.swing_s", 0.6), nearHp = nearS * close.size() * w("blaze.touch_hits_per_s", 1.0) * touch;
+        double nearS = nearK * hitS(g), nearHp = nearS * close.size() * w("blaze.touch_hits_per_s", 1.0) * touch;
         double restN = blz.isEmpty() ? n - close.size() : 0; for (var b : blz) if (!close.contains(b)) restN += b.getHealth() / b.getMaxHealth(); /* the rest by the health they have left: one he's hit to 0.000001 is no fresh blaze (stage 1710: knocked 3.1 off by the swing, "fight on ~868 s", out of their sight again) */
         double nowN = restN + (blz.isEmpty() ? close.size() : close.stream().mapToDouble(b -> b.getHealth() / b.getMaxHealth()).sum());
         on = (close.isEmpty() ? 0 : nearS + com.claudemod.entity.life.Decide.hpS(g, fire, nearHp, touch)) + (restN > 0 ? com.claudemod.entity.life.FortressFight.fightS(g, Math.max(0.5, g.getHealth() - fire - nearHp), armor, tough, shield, fed, 0, restN) : 0);
@@ -10229,7 +10235,7 @@ public class WorkGoal extends Goal {
         double perS = foes.size() * w("blaze.shots_per_s", 0.6) * w("blaze.shot_hit_chance", 0.5) * perB * (shield ? w("blaze.shield_factor", 0.4) : 1);
         double burn = g.isOnFire() && !g.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) ? Math.ceil(g.getRemainingFireTicks() / 20.0) : 0;
         net.minecraft.world.entity.LivingEntity prey = null; for (Task x : g.tasks) if (x instanceof Task.Attack qa && lv.getEntity(qa.target()) instanceof net.minecraft.world.entity.animal.Animal a && a.isAlive() && a.distanceTo(g) < 16) { prey = a; break; } // (the hunt the fireball swapped out: queued behind this fight)
-        double jobS = prey == null ? 0 : Math.max(0, prey.distanceTo(g) - w("fight.reach_blocks", 3.5)) / com.claudemod.entity.life.Decide.sprint() + hitsToKill(prey) * w("fight.swing_s", 0.6);
+        double jobS = prey == null ? 0 : Math.max(0, prey.distanceTo(g) - w("fight.reach_blocks", 3.5)) / com.claudemod.entity.life.Decide.sprint() + hitsToKill(prey) * hitS(g);
         String who = mob.getType().getDescription().getString(), preyName = prey == null ? "" : prey.getType().getDescription().getString();
         java.util.List<com.claudemod.entity.life.Decide.Option> opts = new java.util.ArrayList<>();
         opts.add(com.claudemod.entity.life.Decide.Option.out("go in after it", "no way in he'd take (closeOnShooter)"));

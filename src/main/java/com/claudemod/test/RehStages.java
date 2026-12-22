@@ -51,6 +51,7 @@ final class RehStages {
             case 2995: return st2995(stage, t, c, h, level, mock);
             case 2999: return st2999(stage, t, c, h, level);
             case 2988: return st3000(stage, t, c, h, level);
+            case 2996: case 2997: return st2996(stage, t, c, h, level);
             case 2993: return st2993(stage, t, c, level);
             default: return false;
         }
@@ -406,6 +407,31 @@ final class RehStages {
         String said = (s3000Part == 0 ? "a walk 1,500 off" : "his walker's alone") + ": its end " + (loaded ? "loaded " + (t[0] - s3000T) + " tick(s) in by " + s3000By : "never loaded in 10 s") + ", he's " + (int) c.position().distanceTo(o.getBottomCenter()) + " on his way, " + c.currentTask;
         com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2988 {}", said); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; check(!loaded, "the land at the walk's far end made on the server's tick: " + said);
         if (s3000Part++ == 0) { s3000T = 0; return true; } c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0, 0); com.claudemod.entity.life.Watchdog.teleported(c); pass(stage, t, said); return true;
+    }
+    /** Stages 2996 and 2997 (the user 2026-12-21: does he use a mod that takes the attack cooldown off to his advantage? On rr-audit his swings were full every tick, and he priced a fight at 0.92 s a swing over 47 prices and took the sword). Three zombies in reach, an iron sword and an iron axe on him, his record of slow fights at vanilla's speed. 2996, his attack speed raised to 1024: the price is at the half second a hurt mob takes no more, the axe in hand, all three dead in near the least time that allows. 2997, vanilla's speed: the sword, his record's pace, as before. */
+    private static int s2996T; private static String s2996Said = ""; private static final java.util.List<net.minecraft.world.entity.Mob> s2996M = new java.util.ArrayList<>();
+    private static boolean st2996(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 22, 8)); boolean fast = stage[0] == 2996; var speed = c.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2996T = 0; for (var m : s2996M) m.discard(); s2996M.clear(); level.setDayTime(6000); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] == 10) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+            for (int x = -8; x <= 8; x++) for (int z = -8; z <= 8; z++) for (int y = -1; y <= 4; y++) level.setBlock(o.offset(x, y, z), (y == -1 ? net.minecraft.world.level.block.Blocks.STONE : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2);
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE));
+            c.getInventory().items.set(0, new ItemStack(Items.IRON_SWORD)); c.getInventory().items.set(1, new ItemStack(Items.IRON_AXE)); c.getInventory().selected = 0; speed.setBaseValue(fast ? 1024 : 4);
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.fallDistance = 0; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; return true; }
+        if (t[0] == 30) {
+            com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); var L = com.claudemod.entity.life.CombatLog.class;
+            try { L.getMethod("paceForTest", ClaudeEntity.class, double.class, double.class).invoke(null, c, 1.6, 2.0); } catch (ReflectiveOperationException e) { com.claudemod.entity.life.CombatLog.paceForTest(c, 2.0); } // (his record at a sword's 1.6 a second; on the code before, one record for every speed)
+            for (int i = 0; i < 3; i++) { double a = i * 2 * Math.PI / 3; var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); z.moveTo(o.getX() + 0.5 + 2.2 * Math.cos(a), o.getY(), o.getZ() + 0.5 + 2.2 * Math.sin(a), 0, 0); z.setNoAi(true); z.setPersistenceRequired(); level.addFreshEntity(z); z.setTarget(c); s2996M.add(z); com.claudemod.entity.life.Perception.noteSeenTest(c, z); }
+            String price = c.work.fleeOddsForTest(s2996M.get(0)); String best = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(com.claudemod.entity.goals.WorkGoal.bestWeapon(c).getItem()).getPath(); double pace = com.claudemod.entity.life.CombatLog.secsPerSwing(c);
+            s2996Said = "his weapon " + best + ", his record's pace here " + pace + ", " + price; for (var m : s2996M) c.tasks.add(new Task.Attack(m.getUUID(), 20 * 30)); s2996T = t[0]; return true; }
+        if (s2996T == 0) return true;
+        int left = (int) s2996M.stream().filter(net.minecraft.world.entity.Entity::isAlive).count(); double s = (t[0] - s2996T) / 20.0; if (left > 0 && s < 40) return true;
+        s2996Said = "three zombies, " + left + " left after " + s + " s with the " + net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(c.getMainHandItem().getItem()).getPath() + "; " + s2996Said; for (var m : s2996M) m.discard(); s2996M.clear(); speed.setBaseValue(4); com.claudemod.entity.life.CombatLog.forgetRecordsForTest(c); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent(); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY);
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude test] {} {}", stage[0], s2996Said);
+        check(left == 0, "not killed: " + s2996Said); check(s2996Said.contains("his weapon " + (fast ? "iron_axe" : "iron_sword")), "the wrong weapon: " + s2996Said); check(s2996Said.contains("pace here " + (fast ? "NaN" : "2.0")), "another speed's pace in the price: " + s2996Said); check(s <= (fast ? 4.5 : 12), "slow: " + s2996Said);
+        pass(stage, t, s2996Said); return true;
     }
     /** Stage 2993 (audit 2026-12-21, finding 11: some 300 static maps hold what he knows, keyed by his id, the same in every world, and a server start cleared three things: world A's piles, portals, ore and house in world B, and saved into B's file 10 s on). Things of this world put in seven of them, a server starting: none of it is left; and his next body's clock goes on from the last one's. Run it alone or last: that next body takes this one's place in the world, and both are gone after it. */
     private static boolean st2993(int[] stage, int[] t, ClaudeEntity c, ServerLevel level) {

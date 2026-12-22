@@ -54,7 +54,7 @@ public final class CombatLog {
             weapon = BuiltInRegistries.ITEM.getKey(g.getMainHandItem().getItem()).getPath(); offhand = BuiltInRegistries.ITEM.getKey(g.getOffhandItem().getItem()).getPath();
             dim = g.level().dimension().location().getPath(); underground = g.level() instanceof net.minecraft.server.level.ServerLevel sl && com.claudemod.entity.goals.WorkGoal.underground(sl, g.blockPosition());
             night = !com.claudemod.director.ClaudeLife.dayHere(g.level()); lastPos = g.position();
-            speed = g.getAttributeValue(Attributes.ATTACK_SPEED); dps = g.getAttributeValue(Attributes.ATTACK_DAMAGE) * speed;
+            speed = g.getAttributeValue(Attributes.ATTACK_SPEED); dps = g.getAttributeValue(Attributes.ATTACK_DAMAGE) / com.claudemod.entity.goals.WorkGoal.hitS(speed);
         }
         Foe foe(LivingEntity m, ClaudeEntity g) { return foes.computeIfAbsent(m.getUUID(), k -> new Foe(m, g)); }
         String state(ClaudeEntity g) { return g.currentTask == null ? "idle" : g.currentTask.getClass().getSimpleName(); }
@@ -121,7 +121,7 @@ public final class CombatLog {
     /** A swing of his at a mob (hit or miss), before vanilla resets the charge. */
     public static void swing(ClaudeEntity g) {
         Fight f = OPEN.get(g.getUUID()); if (f == null) return;
-        if (f.swings == 0) { f.weapon = BuiltInRegistries.ITEM.getKey(g.getMainHandItem().getItem()).getPath(); f.speed = g.getAttributeValue(Attributes.ATTACK_SPEED); f.dps = g.getAttributeValue(Attributes.ATTACK_DAMAGE) * f.speed; } // what he fought with: the fight opens before equipWeapon, and the summaries read wooden_sword or cobblestone with the iron sword swinging (D2D 11-10)
+        if (f.swings == 0) { f.weapon = BuiltInRegistries.ITEM.getKey(g.getMainHandItem().getItem()).getPath(); f.speed = g.getAttributeValue(Attributes.ATTACK_SPEED); f.dps = g.getAttributeValue(Attributes.ATTACK_DAMAGE) / com.claudemod.entity.goals.WorkGoal.hitS(f.speed); } // what he fought with: the fight opens before equipWeapon, and the summaries read wooden_sword or cobblestone with the iron sword swinging (D2D 11-10)
         f.swings++; if (g.getAttackStrengthScale(0.5f) < w("combat.review.charged", 0.9)) f.weakSwings++;
     }
     /** A fight/flee/cover decision (Decide.choose): the pick, its price, the weights read since the last one; a flip when the pick changes. */
@@ -208,22 +208,29 @@ public final class CombatLog {
         for (var p : new java.nio.file.Path[] {botLog(g), g.getServer() == null ? null : g.getServer().getWorldPath(LevelResource.ROOT).resolve("claude").resolve("combat.jsonl")}) if (p != null && java.nio.file.Files.exists(p)) return java.nio.file.Files.readAllLines(p);
         return List.of();
     }
-    private static final Map<UUID, Double> PACE = new HashMap<>(); // his seconds of attacking per swing, as his fights have gone (a running mean; seeded from combat.jsonl)
-    /** His own seconds per swing in a fight, from his recorded fights: the attack time over the swings (the walk in, the chase, the cover breaks), a running mean over fights of 3+ swings, seeded at the first ask from the last 30 in combat.jsonl. NaN: none on record. The fight's price runs at this pace (WorkGoal.fleePriced): at the sword's ideal 0.6 s it priced every fight 3-7x too short, and the hits he'd take with it (live World 18 12-06: 13 magma cubes "~6 HP of hits" at 19 health, 17.9 taken, dead; 4 archers "~7 HP", 28.8 taken, dead; a wither skeleton "~5 HP", 17.5 taken, dead). Stage 1935. */
+    private static final Map<UUID, Map<Long, Double>> PACE = new HashMap<>(); // his seconds of attacking per swing, as his fights have gone, by the ticks a hit takes at the attack speed he had (a running mean; seeded from combat.jsonl)
+    private static long hitTicks(double speed) { return Math.round(20 * com.claudemod.entity.goals.WorkGoal.hitS(speed)); }
+    /** His own seconds per swing in a fight, from his recorded fights: the attack time over the swings (the walk in, the chase, the cover breaks), a running mean over fights of 3+ swings, seeded at the first ask from the last 30 in combat.jsonl, each attack speed on its own (a world or a pack where his swings are full at once says nothing of one where they aren't). NaN: none on record at the speed his best weapon has now. The fight's price runs at this pace (WorkGoal.fleePriced): at the sword's ideal 0.6 s it priced every fight 3-7x too short, and the hits he'd take with it (live World 18 12-06: 13 magma cubes "~6 HP of hits" at 19 health, 17.9 taken, dead; 4 archers "~7 HP", 28.8 taken, dead; a wither skeleton "~5 HP", 17.5 taken, dead). Stage 1935. */
     public static double secsPerSwing(ClaudeEntity g) {
-        Double v = PACE.get(g.getUUID()); if (v != null) return v;
-        double sum = 0; int n = 0;
-        try { var lines = recordLines(g);
-            if (!lines.isEmpty()) { for (int i = Math.max(0, lines.size() - 30); i < lines.size(); i++) { String l = lines.get(i);
-                var ma = java.util.regex.Pattern.compile("\"attackS\":([0-9.]+)").matcher(l); var ms = java.util.regex.Pattern.compile("\"swings\":([0-9]+)").matcher(l);
-                if (ma.find() && ms.find()) { double a = Double.parseDouble(ma.group(1)); int s = Integer.parseInt(ms.group(1)); if (s >= 3 && a > 0) { sum += Math.min(8, a / s); n++; } } } } }
-        catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude combat] couldn't read his pace from combat.jsonl: {}", e.toString()); }
-        double pace = n == 0 ? Double.NaN : sum / n; PACE.put(g.getUUID(), pace);
-        ClaudeMod.LOGGER.info("[Claude combat] his pace in a fight: {} s a swing ({} fight(s) of 3+ swings on record) (CombatLog.secsPerSwing)", n == 0 ? "none on record" : String.format("%.2f", pace), n);
-        return pace;
+        var m = PACE.computeIfAbsent(g.getUUID(), k -> seedPace(g)); Double v = m.get(hitTicks(com.claudemod.entity.goals.WorkGoal.weaponSpeed(g, com.claudemod.entity.goals.WorkGoal.bestWeapon(g))));
+        return v != null ? v : m.getOrDefault(-1L, Double.NaN);
     }
-    /** (tests) */
-    public static void paceForTest(ClaudeEntity g, double v) { PACE.put(g.getUUID(), v); }
+    private static Map<Long, Double> seedPace(ClaudeEntity g) {
+        Map<Long, double[]> sum = new TreeMap<>();
+        try { var lines = recordLines(g); var pa = java.util.regex.Pattern.compile("\"attackS\":([0-9.]+)"); var ps = java.util.regex.Pattern.compile("\"swings\":([0-9]+)"); var pv = java.util.regex.Pattern.compile("\"speed\":([0-9.]+)"); var pw = java.util.regex.Pattern.compile("\"weapon\":\"([a-z0-9_]+)\".*?\"dps\":([0-9.]+)");
+            for (int i = lines.size() - 1; i >= 0; i--) { String l = lines.get(i); var ma = pa.matcher(l); var ms = ps.matcher(l); if (!ma.find() || !ms.find()) continue;
+                double a = Double.parseDouble(ma.group(1)), speed; int s = Integer.parseInt(ms.group(1)); if (s < 3 || a <= 0) continue;
+                var mv = pv.matcher(l); var mw = pw.matcher(l); if (mv.find()) speed = Double.parseDouble(mv.group(1)); else if (mw.find()) speed = Double.parseDouble(mw.group(2)) / com.claudemod.entity.goals.WorkGoal.weaponDamage(BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.withDefaultNamespace(mw.group(1))).getDefaultInstance()); else continue; // (from before the speed was written: his damage a second over the weapon's a hit)
+                double[] n = sum.computeIfAbsent(hitTicks(speed), k -> new double[2]); if (n[1] < 30) { n[0] += Math.min(8, a / s); n[1]++; } } }
+        catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude combat] couldn't read his pace from combat.jsonl: {}", e.toString()); }
+        Map<Long, Double> m = new HashMap<>(); StringBuilder said = new StringBuilder(); sum.forEach((k, v) -> { m.put(k, v[0] / v[1]); said.append(String.format("%s%.2f s a swing where a hit takes %d ticks (%d fights)", said.length() == 0 ? "" : ", ", v[0] / v[1], k, (int) v[1])); });
+        ClaudeMod.LOGGER.info("[Claude combat] his pace in a fight: {} (fights of 3+ swings on record) (CombatLog.secsPerSwing)", said.length() == 0 ? "none on record" : said);
+        return m;
+    }
+    /** (tests) that pace in his record at that attack speed alone. */
+    public static void paceForTest(ClaudeEntity g, double speed, double v) { PACE.put(g.getUUID(), new HashMap<>(Map.of(hitTicks(speed), v))); }
+    /** (tests) that pace at any speed. */
+    public static void paceForTest(ClaudeEntity g, double v) { PACE.put(g.getUUID(), new HashMap<>(Map.of(-1L, v))); }
     private static final Map<UUID, Map<String, int[]>> HITS = new HashMap<>(); // his record per foe type, shield in hand or not: {its hits on him, his hits on it}
     /** The hits a foe of this type lands on him per hit he lands on it, as his fights have gone, with the shield in his hand or not: over the foes he hit (a run from one is no fight), the last 200 fights in combat.jsonl and each closed since. NaN under fight.record_min_swings of his hits on that type. The fight's price per melee mob (WorkGoal.fleePriced): one hit-rate weight over the fight's length at his pace priced a wither skeleton at full health, armor 17 and the shield in hand at ~13 HP and he ran (live 11:49:22 12-06); his record: wither skeletons with the shield 0.30 hits a hit of his, zombies 0.11, magma cubes 0.53, zombies with no shield 0.32 (World 17: 0.32, 0.12, 0.30, 0.30). Stage 1943. */
     public static double hitsPerSwing(ClaudeEntity g, String type, boolean shield) {
@@ -290,7 +297,7 @@ public final class CombatLog {
     public static void forgetHitsForTest(ClaudeEntity g) { FIGHTS.remove(g.getUUID()); HITS.remove(g.getUUID()); BLASTS.remove(g.getUUID()); }
     static void close(ClaudeEntity g, Fight f, String died) {
         OPEN.remove(g.getUUID()); if (CUR == f) CUR = null;
-        if (f.swings >= 3 && f.attackTicks > 0) { double one = Math.min(8, f.attackTicks / 20.0 / f.swings); Double was = PACE.get(g.getUUID()); PACE.put(g.getUUID(), was == null || was.isNaN() ? one : was * 0.8 + one * 0.2); } // (this fight's pace into his running mean)
+        if (f.swings >= 3 && f.attackTicks > 0) { double one = Math.min(8, f.attackTicks / 20.0 / f.swings); var paces = PACE.computeIfAbsent(g.getUUID(), k -> seedPace(g)); long at = hitTicks(f.speed); Double was = paces.getOrDefault(at, paces.get(-1L)); paces.put(at, was == null || was.isNaN() ? one : was * 0.8 + one * 0.2); } // (this fight's pace into his running mean)
         if (f.foes.isEmpty() && f.decs.isEmpty()) return;
         if (f.swings == 0 && f.landed == 0 && f.hitsOnHim == 0 && f.blocked == 0 && f.decs.isEmpty() && died == null) return; // (opened by a shot that missed and nothing more)
         int killed = 0; for (Foe o : f.foes.values()) if (o.killed) killed++;
@@ -319,7 +326,7 @@ public final class CombatLog {
             java.nio.file.Files.createDirectories(p.getParent());
             StringBuilder j = new StringBuilder("{");
             kv(j, "n", f.n); kv(j, "t", f.start); kv(j, "secs", secs); kv(j, "outcome", outcome); kv(j, "hp0", f.hp0); kv(j, "hp1", Math.max(0, g.getHealth())); kv(j, "hpMin", f.hpMin);
-            kv(j, "armor", f.armor); kv(j, "weapon", f.weapon); kv(j, "offhand", f.offhand); kv(j, "dim", f.dim); kv(j, "underground", f.underground); kv(j, "night", f.night); kv(j, "dps", f.dps);
+            kv(j, "armor", f.armor); kv(j, "weapon", f.weapon); kv(j, "offhand", f.offhand); kv(j, "dim", f.dim); kv(j, "underground", f.underground); kv(j, "night", f.night); kv(j, "dps", f.dps); kv(j, "speed", f.speed);
             kv(j, "dealt", f.dealt); kv(j, "landed", f.landed); kv(j, "swings", Math.max(f.swings, f.landed)); kv(j, "weakSwings", f.weakSwings); kv(j, "taken", f.taken); kv(j, "hitsOnHim", f.hitsOnHim);
             kv(j, "blocked", f.blocked); kv(j, "readyIdleS", f.readyIdle / 20.0); kv(j, "runHits", f.runHits); kv(j, "runHp", f.runHp); kv(j, "blastHp", f.blastHp); kv(j, "shotThroughShield", f.shotThroughShield);
             kv(j, "attackS", f.attackTicks / 20.0); kv(j, "fleeS", f.fleeTicks / 20.0); kv(j, "otherS", f.otherTicks / 20.0); kv(j, "moved", Math.round(f.moved)); kv(j, "flips", f.flips); j.append("\"moves\":{"); { int k = 0; for (var e : f.moves.entrySet()) j.append(k++ == 0 ? "" : ",").append(q(e.getKey())).append(':').append(e.getValue()); } j.append("},");

@@ -2477,7 +2477,7 @@ public final class ClaudeLife {
     /**
      * A swing at a calm neutral mob, priced (Decide "fight.neutral"): a zombified piglin hit calls every calm one within its
      * follow range (vanilla alertOthers: follow range across, 10 up and down), so the fight is the whole pack, each on him
-     * till it's down (fight.swing_s, fight.mob_hits_per_s, the same model as fight.flee), against leaving them be
+     * till it's down (WorkGoal.hitS, fight.mob_hits_per_s, the same model as fight.flee), against leaving them be
      * (fight.leave_neutral_s: wait for it to wander off or go round). Null when the fight goes ahead or they asked for it.
      * Live 17:10 11-06: six calm ones on his highway cell, "fight zombified_piglin x4", 20 -> 6 HP (stage 871).
      */
@@ -2488,7 +2488,7 @@ public final class ClaudeLife {
             for (var z : level.getEntitiesOfClass(net.minecraft.world.entity.monster.ZombifiedPiglin.class, net.minecraft.world.phys.AABB.unitCubeFromLowerCorner(first.position()).inflate(fr, 10, fr), e -> e.isAlive() && e != first && !e.isAngryAt(g))) pack.add(z); }
         pack.sort(Comparator.comparingDouble(m -> m.distanceTo(g)));
         double hit = 1; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { ItemStack s = g.inventory.items.getItem(i); if (s.getItem() instanceof net.minecraft.world.item.SwordItem || s.getItem() instanceof net.minecraft.world.item.AxeItem) hit = Math.max(hit, com.claudemod.entity.goals.WorkGoal.weaponDamage(s)); }
-        double swing = com.claudemod.entity.life.Weights.w("fight.swing_s", 0.6), rate = com.claudemod.entity.life.Weights.w("fight.mob_hits_per_s", 0.8) * (hit > 1 ? com.claudemod.entity.life.Weights.w("fight.knockback_hits_factor", 0.35) : 1), cool = com.claudemod.entity.life.Weights.w("fight.mob_cooldown_s", 1.0);
+        double swing = com.claudemod.entity.goals.WorkGoal.hitS(g), rate = com.claudemod.entity.life.Weights.w("fight.mob_hits_per_s", 0.8) * (hit > 1 ? com.claudemod.entity.life.Weights.w("fight.knockback_hits_factor", 0.35) : 1), cool = com.claudemod.entity.life.Weights.w("fight.mob_cooldown_s", 1.0);
         double t = 0, hits = 0, hp = 0; int most = 0;
         for (var m : pack) { t += Math.ceil(m.getHealth() / hit) * swing; double dmg = Math.max(1, com.claudemod.entity.life.Decide.throughArmor(g, m.getAttributes().hasAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) ? m.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE) : 3)); double h = t * rate; hits += h; hp += h * dmg; most += (int) Math.ceil(t / cool); }
         double perHit = hits > 0 ? hp / hits : 3; return new double[] {t + com.claudemod.entity.life.Decide.hpS(g, g.getHealth(), 0, hp, perHit, most), t, hp, pack.size()};
@@ -7994,7 +7994,7 @@ public final class ClaudeLife {
         if (dayHere(level) && !dark && !(dn != null && dn.at.equals(spot) && dn.threat > 0) && level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(spot).inflate(12), m -> m.isAlive()).isEmpty()) { // by day under the sky with nothing there and none on record, a sword buys nothing on the run (the user 11-05: "most times I'll run in there without gearing up again"; rehearsal 09:37:52 12-09: "0 mob(s) seen there: stone_sword first", its sticks 90+ off his way, the pile despawned 85 from him; stage 1967)
             ClaudeMod.LOGGER.info("[Claude decide] his pile at {}: no proper weapon on him, but day, not in a dark cave, and nothing there or on record: going as he is, no sword first (ClaudeLife.pileArm)", spot.toShortString()); return null; }
         double spare = com.claudemod.entity.life.Clocks.spare(g, level, spot), proper = com.claudemod.entity.life.Weights.w("fight.proper_weapon_dps", 7.0);
-        var box = com.claudemod.entity.life.ChestLedger.where(g, level, x -> com.claudemod.entity.goals.WorkGoal.weaponDamage(x) * com.claudemod.entity.goals.WorkGoal.weaponSpeed(x) >= proper); // (a weapon of his own in a chest he knows: seconds, where a sword made is a craft or a trip)
+        var box = com.claudemod.entity.life.ChestLedger.where(g, level, x -> com.claudemod.entity.goals.WorkGoal.weaponDps(g, x) >= proper); // (a weapon of his own in a chest he knows: seconds, where a sword made is a craft or a trip)
         if (!box.isEmpty()) {
             var b = box.get(0); String id = BuiltInRegistries.ITEM.getKey(b.item()).getPath();
             double fetchS = Math.max(0, b.dist() + Math.sqrt(b.pos().distSqr(spot)) - Math.sqrt(g.blockPosition().distSqr(spot))) / com.claudemod.entity.life.Decide.sprint() + com.claudemod.entity.life.Weights.w("recovery.chest_s", 2); // (its detour off the way there, and the chest opened)
@@ -8007,7 +8007,7 @@ public final class ClaudeLife {
         }
         if (haveFor(g, level, Items.COBBLESTONE) + haveFor(g, level, Items.COBBLED_DEEPSLATE) < 2) return null; // (nothing to make its blade from)
         boolean quick = g.inventory.count(x -> x.is(Items.STICK) || x.is(ItemTags.PLANKS) || x.is(ItemTags.LOGS)) > 0 && g.inventory.count(x -> x.is(Items.COBBLESTONE) || x.is(Items.COBBLED_DEEPSLATE)) >= 2; // (its handle and head on him: a few seconds at a table; else a trip for them)
-        String best0 = BuiltInRegistries.ITEM.getKey(g.getMainHandItem().getItem()).getPath(); { double bd = 0; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { var x = g.inventory.items.getItem(i); double d = com.claudemod.entity.goals.WorkGoal.weaponDamage(x) * com.claudemod.entity.goals.WorkGoal.weaponSpeed(x); if (!x.isEmpty() && d > bd) { bd = d; best0 = BuiltInRegistries.ITEM.getKey(x.getItem()).getPath(); } } }
+        String best0 = BuiltInRegistries.ITEM.getKey(g.getMainHandItem().getItem()).getPath(); { double bd = 0; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { var x = g.inventory.items.getItem(i); double d = com.claudemod.entity.goals.WorkGoal.weaponDps(g, x); if (!x.isEmpty() && d > bd) { bd = d; best0 = BuiltInRegistries.ITEM.getKey(x.getItem()).getPath(); } } }
         if (!quick && !level.dimensionType().natural()) { ClaudeMod.LOGGER.info("[Claude decide] his pile at {}: no proper weapon on him, and no stick or wood on him for a stone sword's handle, none growing here but in this world's forests: going as he is, with his {} (ClaudeLife.pileArm)", spot.toShortString(), best0); return null; } // (the 40 s trip for a stick is the overworld's trees: in the Nether it queued a sword that couldn't be made, round and round, stage 2463)
         { Integer asked = g.attempts.counters.get("pileArm" + spot.asLong()); if (asked != null && g.tickCount >= asked && g.tickCount - asked < 20 * 300) { ClaudeMod.LOGGER.info("[Claude decide] his pile at {}: a weapon asked for {} s ago and still none on him: going as he is, with his {} (ClaudeLife.pileArm)", spot.toShortString(), (g.tickCount - asked) / 20, best0); return null; } } // (decided once a run: the same ask again is the loop, stage 2463)
         double swordS = com.claudemod.entity.life.Weights.w(quick ? "recovery.sword_quick_s" : "recovery.pick_s", quick ? 6 : 40);
@@ -15944,8 +15944,8 @@ public final class ClaudeLife {
         if (canTier <= haveTier) return;
         // only a sword that out-hits what he'd swing already: an iron axe beats a wooden sword (live 16:39 11-12, D2D review 164147-17, stage 1750)
         ItemStack held = com.claudemod.entity.goals.WorkGoal.bestWeapon(g);
-        double heldDps = held.isEmpty() ? 0 : com.claudemod.entity.goals.WorkGoal.weaponDamage(held) * com.claudemod.entity.goals.WorkGoal.weaponSpeed(held);
-        java.util.function.Predicate<Item> beats = it -> { ItemStack s0 = new ItemStack(it); return com.claudemod.entity.goals.WorkGoal.weaponDamage(s0) * com.claudemod.entity.goals.WorkGoal.weaponSpeed(s0) > heldDps; };
+        double heldDps = held.isEmpty() ? 0 : com.claudemod.entity.goals.WorkGoal.weaponDps(g, held);
+        java.util.function.Predicate<Item> beats = it -> { ItemStack s0 = new ItemStack(it); return com.claudemod.entity.goals.WorkGoal.weaponDps(g, s0) > heldDps; };
         if (!beats.test(SWORDS[SWORDS.length - 1 - canTier])) { ClaudeMod.LOGGER.info("[Claude skill] no {} for the fight: his {} hits as hard", Crafting.name(SWORDS[SWORDS.length - 1 - canTier]), Crafting.name(held.getItem())); return; }
         // a sword takes a table: one goes down right here if he has none in reach, like a player (picked up again when he moves on)
         boolean table = ensureCraftingTable(g, level, Items.STONE_SWORD);

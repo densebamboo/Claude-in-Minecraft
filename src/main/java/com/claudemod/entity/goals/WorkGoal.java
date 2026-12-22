@@ -2067,12 +2067,19 @@ public class WorkGoal extends Goal {
     /** His step is shelter and it's dusk or night: the cover is for the night, not for a mob, so nothing about is no reason out (health 5 at dusk: in, "nothing about: out after 2 s", the plan said shelter again, in and out, review 119, stage 1228). */
     private boolean nightShelter() { long tod = g.level().getDayTime() % 24000; return g.lastStep != null && g.lastStep.skill().equals("shelter") && !g.lastStep.target().equals("heal") && tod >= 11500 && tod < 23500; }
 
+    private int coverHis = Integer.MIN_VALUE, coverOut = Integer.MIN_VALUE; // (by its digInTick: the cover his mind asked for; the one it said to come out of)
+    /** The cover his body picked by itself, by a number of its own; 0: none, or it's the shelter he asked for. */
+    public int reflexCover() { return diggingIn() && digInTick != coverHis ? digInTick : 0; }
+    /** His mind's word from in his cover: its wait is over whatever is about, and what waited behind it goes on (his walk makes its own way out). */
+    public void outOfCover() { coverOut = digInTick; }
+
     public boolean shelter() {
-        if (diggingIn()) return true;
+        if (diggingIn()) { coverHis = digInTick; return true; }
         if (current != null) { clearCrack(); g.tasks.addFirst(current); current = null; g.currentTask = null; }
         desperateNow = coverAsked = true;
         boolean r = digInFromArrows();
         desperateNow = coverAsked = false;
+        if (r) coverHis = digInTick;
         return r;
     }
 
@@ -6142,6 +6149,13 @@ public class WorkGoal extends Goal {
             if (g.getHealth() < (shutIn() ? w("cover.heal_to_hp", 18) : 16) /* (what he holds it for, he eats for: at 16 HP, food 17 and 14 rotten flesh the hold counted the flesh and this didn't, no end to it, rehearsed 12-15 12:49; stage 2418) */ && !g.isUsingItem() && ticks % 20 == 7) { var f = com.claudemod.director.ClaudeLife.foodToEat(g, true); if (f != null) { ItemStack fs = g.inventory.find(st -> st.is(f)); if (!fs.isEmpty() && g.hold(fs)) g.useHeld(); } }
             boolean weakNight = !com.claudemod.director.ClaudeLife.dayHere(g.level()) && g.level().canSeeSky(g.blockPosition()) && ((!armed() || weakKit()) || g.getHealth() < 14); // (up top: the hole holds till morning; underground the clock means nothing, the wait ends when the crowd has gone: walled in at the face 8 minutes for "night") // nothing proper to fight with or in, or hurt, and it's dark: the hole is the place till morning, whether or not a mob happens to be in range right now (he came out at 6 health when they wandered off, and got hit to 2)
             java.util.List<net.minecraft.world.entity.Mob> lately = new java.util.ArrayList<>(com.claudemod.entity.life.Perception.lately(g, 16)); lately.removeIf(WorkGoal::cantCome); // (what he sensed lately counts as still about, but for one riding something that can't come to him: under the lid the zombie on top is only heard now and then)
+            if (com.claudemod.mind.Mind.on(g) && (coverOut == digInTick || g.getHealth() > 8)) { // (in or out is his mind's over 8 health, as going in is: it hears what's about and says when. Till then he stays while something is after him, and his body prices no fight, run, tunnel or night for him: 47 such picks in an evening he never saw, 12-22; stages 2952, 2953)
+                boolean said = coverOut == digInTick, after = !hostilesNear(12).isEmpty() || shooterAbout() != null || lately.stream().anyMatch(m -> !(m instanceof net.minecraft.world.entity.monster.Phantom && armed() && !weakKit()) && (m instanceof net.minecraft.world.entity.monster.Creeper || m.distanceTo(g) <= 8)); // (one only heard behind rock and never coming holds nobody: stage 2940)
+                boolean heals = !lately.isEmpty() && g.getHealth() < w("cover.heal_to_hp", 18) && (g.getFoodData().getFoodLevel() >= 18 || com.claudemod.director.ClaudeLife.foodToEat(g, true) != null);
+                if (!said && (ticks <= 40 || after || heals || digInTick == coverHis && nightShelter())) return false;
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude life] out of his cover at {} after {} s, health {}: {} (WorkGoal.doWait)", digInAt == null ? "?" : digInAt.toShortString(), ticks / 20, (int) g.getHealth(), said ? "his mind said so" : "nothing after him any more");
+                return true;
+            }
             if (ticks % 100 == 1 && !lately.isEmpty() && hostilesNear(16).isEmpty()) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] in his cover: {} sensed lately and not since, still about to him (doWait)", lately.get(0).getType().getDescription().getString());
             boolean hurtAndHunted = ((g.getHealth() < g.getMaxHealth() && com.claudemod.director.ClaudeLife.foodToEat(g, true) == null && (!lately.isEmpty() || !(g.getBlockY() >= g.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) - 4 && !com.claudemod.director.ClaudeLife.dayHere(g.level()) ? enemiesNear(24) : hostilesNear(16)).isEmpty() || enemiesNear(16).size() >= 3)) || phantomNight || weakNight) && (ticks < 20 * 600 || !com.claudemod.director.ClaudeLife.dayHere(g.level())); // (hurt at all, not under 8: "nothing to eat" holes him up at any hurt with them within 16 and prices a 60 s wait; at 8 the wait let him out in 2 s at 14 with wither skeletons 11 off, D2D death 24, stage 1396) // the 10-minute cap is a daytime thing: at night the hole holds till morning, however long (the cap dumped him out at 6 health into the mobs) // (underground: only what's after him; a cave always has something within 24, and he sat at 2 health on his tower 4+ minutes, never healing, never going for food)
             // his own things lying out there have five minutes before they vanish: at 3 minutes, with health to run with, he goes for them whatever the night (31 stacks with iron in them vanished under a hole-wait once)

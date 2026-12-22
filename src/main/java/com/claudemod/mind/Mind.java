@@ -133,7 +133,7 @@ public final class Mind {
             event(Tools.arrival(g, them), false); } // (how things stand is no reason to speak: every restart had him greet and ask what's up)
         talk(); ClaudeLife.mindTick(g, them);
         body(them);
-        if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, safe" + Tools.dawn(g) + ". Your body climbs out by itself " + (ClaudeLife.dayHere(g.level()) ? "once what's about has gone" : "when it's light")); Job.close(g); } } // (a night in cover is no job for a pair of hands)
+        if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, safe" + Tools.dawn(g) + ". Your body climbs out by itself " + (g.reflexCover() != 0 || ClaudeLife.dayHere(g.level()) ? "once what's about has gone" : "when it's light")); Job.close(g); } } // (a night in cover is no job for a pair of hands)
         if (hands != null && hands.job.ended >= 0) end();
         while (hands == null && !line.isEmpty()) begin(line.poll());
         if (hands != null) headway(); else { along(); safe(); }
@@ -191,7 +191,15 @@ public final class Mind {
     }
     void running(Call c) { c.told = true; answer(c, c == hands ? "Job " + c.job.id + " is still running, " + (g.tickCount - c.job.began) / 20 + " s so far." + c.job.sofar() : "Not begun yet: it waits for your hands behind " + ahead(c) + ". `stop` first if it can't wait.", "running"); }
     private String ahead(Call c) { Call b = hands; for (Call x : line) { if (x == c) break; b = x; } return b == null ? "what your body is doing" : b.job != null ? "job " + b.job.id + " (" + b.job.what + ", " + (g.tickCount - b.job.began) / 20 + " s so far)" : b.says(); }
-    /** `stop`: his hands empty at once, every call before it over. */
+    /** `stop`, whole or only for the wait in his cover. */
+    void stop(Call c) { String r = Tools.str(c.in, "only").equals("cover") ? out() : stop(); answer(c, r, r.startsWith("failed") ? "failed" : null); }
+    /** Out of his cover on his word; his job goes on. */
+    private String out() {
+        if (!g.holdingCover()) return "failed: " + (g.buildingCover() ? "your cover is still going up or coming down." : "you're not shut in.");
+        if (g.reflexCover() != 0 && g.getHealth() <= 8) return "failed: at 8 health or less your body keeps you in by itself. " + Tools.you(g) + " Over 8 it's your call.";
+        g.outOfCover(); return "Your body no longer holds you in." + (hands == null ? " Go anywhere and it makes its way out." : " Job " + hands.job.id + " (" + hands.job.what + ") goes on.");
+    }
+    /** His hands empty at once, every call before it over. */
     String stop() {
         String was = hands == null ? line.isEmpty() ? null : "nothing yet" : hands.job.what;
         ClaudeLife.interrupt(g, "you stopped it", false); follow = null; List<Call> off = new ArrayList<>(line); line.clear();
@@ -211,7 +219,7 @@ public final class Mind {
 
     // ------------------------------------------------------------------ what wakes him by itself
 
-    private int reflexAt = -999;
+    private int reflexAt = -999, coverSaid, inSaid; // (the cover he was told is going up; the one he was told he's in)
     private void body(ServerPlayer them) {
         float now = g.getHealth(); int t = g.tickCount;
         if (g.justRespawned) { g.justRespawned = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + " and came back. " + Tools.you(g), true); }
@@ -222,8 +230,10 @@ public final class Mind {
             if (toldLoss == 0 ? hpFrom - now >= 6 || now <= 8 && hpFrom - now >= 2 : over ? lost > toldLoss + 0.5f : now <= 8 && toldHp > 8) {
                 event("[body] You were hurt by " + String.join(" and ", hurts.entrySet().stream().map(e -> e.getKey() + " (" + Math.max(1, Math.round(e.getValue())) + ")").toList()) + ": " + (int) Math.ceil(hpFrom) + " -> " + (int) Math.ceil(now) + " health. " + Tools.you(g), !over); toldLoss = lost; toldHp = now; }
             if (over) hurtAt = -1; }
-        var step = Job.step(g); boolean cover = (g.buildingCover() || g.holdingCover()) && (step == null || !step.skill().equals("shelter")), back = g.currentTask instanceof Task.Flee; // (a reflex took his hands: he hears it as it starts, and what set it off)
-        if ((cover || back) && t - reflexAt > 300) { reflexAt = t; event("[body] A reflex has your body: it's " + (cover ? "walling you in" : "backing off") + Tools.after(g) + ". Your job waits for it. " + Tools.you(g), true); }
+        int in = g.reflexCover(); boolean back = g.currentTask instanceof Task.Flee; String job = hands == null ? "" : " Your job waits for it."; // (a reflex took his hands: he hears it as it starts, and what set it off)
+        if ((in != 0 && in != coverSaid && in != inSaid || back) && t - reflexAt > 300) { reflexAt = t; if (in != 0) coverSaid = in; event("[body] A reflex has your body: it's " + (in != 0 ? "walling you in" : "backing off") + Tools.after(g) + "." + job + " " + Tools.you(g), true); }
+        if (in != 0 && in != inSaid && now > 8 && g.holdingCover()) { inSaid = in; String about = Tools.after(g); event("[body] You're shut in" + (about.isEmpty() ? "" : " with" + about.substring(5)) + "." + job + " When to come out is your call: `stop` with only \"cover\". Else your body comes out by itself once nothing is after you and you've healed. " + Tools.you(g), true); }
+        if (in == 0 && inSaid != 0) { inSaid = 0; if (hands == null) event("[body] Your body no longer holds you in your cover. " + Tools.you(g), true); }
         if (hurtAt == t && resting()) aloneAt = t - ALONE + 20 * 60; // (a minute to deal with it)
         if (t % 20 != 5) return;
         if (Config.MIND_ALONE.get() || g.getServer().getPlayerList().getPlayers().stream().anyMatch(p -> !(p instanceof ClaudeEntity))) aloneAt = -1;
@@ -242,7 +252,7 @@ public final class Mind {
             if (!(level.getBlockEntity(e.getKey()) instanceof AbstractFurnaceBlockEntity f)) { it.remove(); continue; }
             boolean lit = level.getBlockState(e.getKey()).getValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT);
             if (f.getItem(0).isEmpty() || !lit && f.getItem(1).isEmpty()) { it.remove(); event("[world] The furnace at " + Job.xyz(e.getKey()) + " is done with your " + e.getValue() + ": " + (f.getItem(2).isEmpty() ? "nothing in it" : Tools.stack(f.getItem(2)) + " in it") + (f.getItem(0).isEmpty() ? "." : ", and it's out of fuel with " + Tools.stack(f.getItem(0)) + " still raw."), true); } }
-        if (hands != null || !line.isEmpty() || talk.busy() || g.isSleeping() || g.holdingCover() || follow != null && lostFor < 10) { freeSince = -1; return; }
+        if (hands != null || !line.isEmpty() || talk.busy() || g.isSleeping() || g.holdingCover() && g.reflexCover() == 0 || follow != null && lostFor < 10) { freeSince = -1; return; }
         if (freeSince < 0) freeSince = t; else if (!freeSaid && t - freeSince > 1200) { freeSaid = true; event("[body] Your hands have been free for a minute. " + Tools.you(g), true); }
     }
 
@@ -258,7 +268,7 @@ public final class Mind {
         boolean gain = ground.add(BlockPos.asLong(g.getBlockX() >> 2, g.getBlockY() >> 2, g.getBlockZ() >> 2)) | j.fresh();
         for (var e : Job.pack(g).entrySet()) if (e.getValue() > most.getOrDefault(e.getKey(), 0)) { gain |= t > j.began + 10; most.put(e.getKey(), e.getValue()); }
         if (g.currentTask instanceof Task.Attack a && ((ServerLevel) g.level()).getEntity(a.target()) instanceof net.minecraft.world.entity.LivingEntity e && e.getHealth() < foe) { foe = e.getHealth(); gain = true; }
-        if (gain || g.isSleeping() || g.holdingCover()) { lastGain = t; nextSay = 600; j.lines.clear(); }
+        if (gain || g.isSleeping() || g.holdingCover() && g.getHealth() <= 8) { lastGain = t; nextSay = 600; j.lines.clear(); }
         String twice = j.twice(), why = twice != null ? twice : t - lastGain >= nextSay ? "no new ground and nothing gained for " + (t - lastGain) / 20 + " s" : j.price > 0 && !j.lateSaid && t - j.began > 40 * j.price + 300 ? "it has run " + (t - j.began) / 20 + " s, and looked like " + Math.max(1, (int) j.price) + " s when it began" : null;
         if (why == null) return;
         if (twice == null) { if (t - lastGain >= nextSay) nextSay *= 2; else j.lateSaid = true; }

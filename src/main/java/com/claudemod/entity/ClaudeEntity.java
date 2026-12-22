@@ -338,6 +338,8 @@ public class ClaudeEntity extends ServerPlayer {
     public boolean noCoverGapNow() { return work.coverGapNow(); }
     public boolean holdingCover() { return work.holdingCover(); }
     public boolean buildingCover() { return work.buildingCover(); }
+    public int reflexCover() { return work.reflexCover(); }
+    public void outOfCover() { work.outOfCover(); }
     public boolean coverCell(BlockPos p) { return work.coverCell(p); }
     public java.util.List<com.claudemod.entity.life.Task> coverTasks() { return work.coverTasks(); }
 

@@ -52,6 +52,8 @@ final class MindStages {
                 case 2973 -> st2973(stage, t, c, h, level, mock);
                 case 2959 -> st2959(stage, t, c, h, level, mock);
                 case 2951 -> st2951(stage, t, c, h, level, mock);
+                case 2952 -> st2952(stage, t, c, h, level, mock);
+                case 2953 -> st2953(stage, t, c, h, level, mock);
                 default -> st2981(stage, t, c, h, level, mock);
             };
         } catch (AssertionError e) { Mind.testHead = null; Mind.Spend.testOver = false; System.clearProperty("claude.playAlone"); AloneStages.listed(level, mock[0], true); c.mind = null; throw e; }
@@ -389,6 +391,50 @@ final class MindStages {
         if (!api.all().contains("A reflex has")) return true;
         foes.forEach(net.minecraft.world.entity.Entity::discard); foes.clear();
         done(stage, t, c, level, o, "no cover by itself at 16 health, cover at 8, and he hears whose doing it is"); return true;
+    }
+    /**
+     * Stage 2952 (body audit row 5: 47 times in one evening his body priced hold, tunnel, run and fight by itself, 44% of his working time in a hole, none of it seen by his mind).
+     * At 8 health with a zombie in sight his body walls him in: a reflex. Over 8 with it still 9 off he hears at once where he is, what's there and that coming out is his call, and he
+     * stays in till he says so (his body went out by itself, "their order waiting", 7 to 12 blocks from it). His word takes him out and his job goes on. At 8 again his word isn't enough, and he hears why.
+     */
+    private static boolean st2952(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 56250, c, h, level, mock), far = o.offset(-13, 0, 0);
+        if (t[0] == 10) { bad.clear(); at2 = at3 = -1; c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); c.getInventory().add(new ItemStack(Items.BREAD, 8)); }
+        if (t[0] == 20) lead(said -> said.contains("over there") ? call("a1", "go", "\"to\":\"" + xyz(far) + "\"") : said.contains("you coming") ? call("s1", "stop", "\"only\":\"cover\"") : said.contains("out of there") ? call("s2", "stop", "\"only\":\"cover\"") : "");
+        if (t[0] == 25) { var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); z.moveTo(o.getX() + 0.5, o.getY(), o.getZ() - 8.5, 0, 0); z.setNoAi(true); z.setPersistenceRequired(); level.addFreshEntity(z); foes.add(z); }
+        if (t[0] > 25) { foes.forEach(z -> { z.setRemainingFireTicks(0); z.setHealth(z.getMaxHealth()); z.setTarget(c); }); com.claudemod.entity.life.Perception.glance(c); }
+        if (t[0] >= 35 && t0 < 0 || at2 > 0 && t[0] >= at2 + 40 && at3 < 0) c.setHealth(8); // (held there till the walls are up: he heals past it in a second)
+        if (t[0] == 36) ChatListener.respond(mock[0], "meet me over there", false);
+        if (t[0] < 41) return true; String all = api.all();
+        if (t0 < 0 && c.holdingCover()) { t0 = t[0]; c.setHealth(16); }
+        if (t0 > 0 && t[0] == t0 + 30 && all.lines().noneMatch(x -> x.contains("You're shut in") && x.contains("zombie") && x.contains("health 1") && x.contains("your call"))) bad.add("1.5 s after his walls are up and he's at 16 health he hasn't heard it: " + all);
+        if (t0 > 0 && t[0] > t0 && t[0] < t0 + 120 && !c.isUsingItem() && !c.holdingCover()) { bad.add("his body took him out by itself after " + (t[0] - t0) / 20.0 + " s, the zombie " + (int) c.distanceTo(foes.get(0)) + " off"); throw new AssertionError(String.join(" | ", bad)); }
+        if (t0 > 0 && t[0] == t0 + 120) ChatListener.respond(mock[0], "you coming", false);
+        if (t0 > 0 && at2 < 0 && c.jobs.stream().anyMatch(j -> j.ended >= 0)) { at2 = t[0]; ClaudeBodyTest.check(c.jobs.stream().anyMatch(j -> j.result.contains("You're there.")), "his walk, once he said to come out: " + all); ClaudeBodyTest.check(at2 < t0 + 120 + 20 * 15, "out and there took " + (at2 - t0 - 120) / 20 + " s"); }
+        if (at2 > 0 && t[0] == at2 + 40) { foes.get(0).moveTo(c.getX() + 7, o.getY(), c.getZ(), 90, 0); }
+        if (at2 > 0 && t[0] > at2 + 40 && at3 < 0 && c.holdingCover()) { at3 = t[0]; ChatListener.respond(mock[0], "get out of there", false); }
+        if (at3 > 0) c.setHealth(8);
+        if (at3 > 0 && t[0] == at3 + 80) { rules(); if (!c.holdingCover()) bad.add("at " + (int) c.getHealth() + " health his word opened it"); if (!all.contains("{s2 failed}") || !all.substring(all.lastIndexOf("{s2 failed}")).contains("at 8 health or less")) bad.add("why it stays shut, as told to him: " + all);
+            ClaudeBodyTest.check(bad.isEmpty(), String.join(" | ", bad)); done(stage, t, c, level, o, "shut in by his body, told at once, out on his word in " + (at2 - t0 - 120) / 20.0 + " s and on with his walk; at 8 health it stays shut"); return true; }
+        ClaudeBodyTest.check(t[0] < 40 + 20 * 60, "not through in a minute; " + c.currentTask + ", holding " + c.holdingCover() + "; " + String.join(" | ", bad) + "; told: " + all);
+        return true;
+    }
+    private static int at2, at3;
+    /** Stage 2953: a shelter he asked for himself, at night with a zombie about. It ends as his job, "you're shut in", and nobody tells him a reflex did it; he stays in; his next walk takes him out. */
+    private static boolean st2953(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 56350, c, h, level, mock), far = o.offset(-13, 0, 0);
+        if (t[0] == 10) { bad.clear(); at2 = -1; level.setDayTime(14000); c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); }
+        if (t[0] == 20) lead(said -> said.contains("hide") ? call("a1", "skill", "\"name\":\"shelter\"") : said.contains("come out") ? call("b1", "go", "\"to\":\"" + xyz(far) + "\"") : "");
+        if (t[0] == 25) { var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); z.moveTo(o.getX() + 0.5, o.getY(), o.getZ() - 8.5, 0, 0); z.setNoAi(true); z.setPersistenceRequired(); level.addFreshEntity(z); foes.add(z); }
+        if (t[0] > 25) { foes.forEach(z -> { z.setRemainingFireTicks(0); z.setHealth(z.getMaxHealth()); }); com.claudemod.entity.life.Perception.glance(c); }
+        if (t[0] == 36) ChatListener.respond(mock[0], "hide", false);
+        if (t[0] < 41) return true; String all = api.all();
+        if (t0 < 0 && all.contains("you're shut in, safe")) t0 = t[0];
+        if (t0 > 0 && t[0] > t0 && t[0] < t0 + 120 && !c.holdingCover()) throw new AssertionError("out of the shelter he asked for by itself after " + (t[0] - t0) / 20.0 + " s: " + all);
+        if (t0 > 0 && t[0] == t0 + 120) { if (all.contains("A reflex has")) bad.add("told a reflex did what he asked for: " + all); ChatListener.respond(mock[0], "come out", false); }
+        if (all.contains("{b1}")) { rules(); if (!all.contains("You're there.")) bad.add("his walk out of it: " + all.substring(all.lastIndexOf("{b1}"))); level.setDayTime(1000); ClaudeBodyTest.check(bad.isEmpty(), String.join(" | ", bad)); done(stage, t, c, level, o, "a shelter he asked for is his own doing, and his next walk takes him out of it in " + (t[0] - t0 - 120) / 20.0 + " s"); return true; }
+        ClaudeBodyTest.check(t[0] < 40 + 20 * 60, "not through in a minute; " + c.currentTask + ", holding " + c.holdingCover() + "; told: " + all);
+        return true;
     }
     static final List<net.minecraft.world.entity.Mob> foes = new ArrayList<>(); private static final List<String> bad = new ArrayList<>();
     private static void want(boolean ok, String else_) { if (!ok) bad.add(else_); }

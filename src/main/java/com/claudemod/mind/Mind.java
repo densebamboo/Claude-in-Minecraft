@@ -194,7 +194,7 @@ public final class Mind {
         String was = hands == null ? line.isEmpty() ? null : "nothing yet" : hands.job.what;
         ClaudeLife.interrupt(g, "you stopped it", false); follow = null; List<Call> off = new ArrayList<>(line); line.clear();
         if (hands != null) end();
-        for (Call c : off) answer(c, "You stopped it before it began.", "failed");
+        for (Call c : off) answer(c, "You stopped `" + c.says() + "` before it began.", "failed");
         return was == null ? "Your hands were free already." : "Stopped: " + was + "." + (g.holdingCover() ? " You're still shut in your cover." : "");
     }
     /** Nothing on his mind: no answer awaited, no call open, nothing to send. */

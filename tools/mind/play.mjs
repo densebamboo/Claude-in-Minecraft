@@ -14,6 +14,8 @@ const [where, verb, ...words] = process.argv.slice(2);
 if (!where) { console.error('node play.mjs <claude-mind-session.json | "!command that prints it"> [ask "..."]'); process.exit(2); }
 const HOME = process.env.MIND_HOME ?? path.join(os.homedir(), '.claude-player'), ME = randomUUID();
 const CLAUDE = process.env.MIND_CLAUDE ?? 'claude';
+// A long conversation is shortened by Claude Code itself, at about 32,000 tokens (MIND_SHORTEN 40; 9 is about 7,200), also in the middle of a turn. Its own request for that is about programming; this goes with it:
+const NOTES = 'This is a game you are playing, not software work: leave out the sections asked for above and the analysis, and write your own notes, 300 words at most, as you cannot hear or answer anyone while you write. Keep: who asked for what and what you still owe them, what your hands are on, what you promised, lines where someone let you touch what is theirs (whole, word for word, with who and when), places and people worth knowing, what did not work and why. Leave out what a look tells you again.';
 const sleep = ms => new Promise(k => setTimeout(k, ms)), short = (s, n = 400) => { s = String(s).replace(/\s*\n\s*/g, ' // '); return s.length > n ? s.slice(0, n) + '...' : s; };
 let door;
 function find() {
@@ -48,10 +50,10 @@ async function sit() {
   const conf = path.join(HOME, 'game.json'); fs.rmSync(conf, { force: true });
   fs.writeFileSync(conf, JSON.stringify({ mcpServers: { game: { type: 'http', url: door.url + '/mcp', headers: { Authorization: 'Bearer ' + door.token, 'X-Player': ME }, alwaysLoad: true } } }), { mode: 0o600 });
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC|MIND_)/i.test(k) || k === 'CLAUDE_CODE_OAUTH_TOKEN'));
-  Object.assign(env, { DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', ENABLE_TOOL_SEARCH: 'false', MCP_CONNECTION_NONBLOCKING: '0' });
+  Object.assign(env, { DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', ENABLE_TOOL_SEARCH: 'false', MCP_CONNECTION_NONBLOCKING: '0', CLAUDE_CODE_AUTO_COMPACT_WINDOW: '100000', CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: process.env.MIND_SHORTEN ?? '40' });
   if (process.env.MIND_TEST_API) Object.assign(env, { CLAUDE_CONFIG_DIR: HOME, ANTHROPIC_BASE_URL: process.env.MIND_TEST_API, ANTHROPIC_API_KEY: 'none: a stand-in answers', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' }); // (the script's own test: no account, nothing sent out)
   const c = spawn(CLAUDE, ['--print', '--verbose', '--input-format', 'stream-json', '--output-format', 'stream-json', '--include-partial-messages', '--tools', '', '--strict-mcp-config', '--mcp-config', conf,
-    '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence', '--allowedTools', 'mcp__game', '--permission-mode', 'dontAsk', '--model', how.model, '--effort', how.effort, '--system-prompt', how.system], { cwd: path.join(HOME, 'empty'), env });
+    '--setting-sources', '', '--settings', JSON.stringify({ hooks: { PreCompact: [{ hooks: [{ type: 'command', command: `echo '${NOTES}'` }] }] } }), '--disable-slash-commands', '--no-session-persistence', '--allowedTools', 'mcp__game', '--permission-mode', 'dontAsk', '--model', how.model, '--effort', how.effort, '--system-prompt', how.system], { cwd: path.join(HOME, 'empty'), env });
   const log = fs.createWriteStream(LOG, { flags: 'a' }), stop = w => { if (!over) { over = true; why = w; c.kill(); turnOver?.(); } }, onEnd = () => { stop('stopped'); process.exit(0); };
   process.once('SIGINT', onEnd); process.once('SIGTERM', onEnd);
   c.on('error', e => stop('claude did not start: ' + e.message)); c.on('exit', x => stop('claude ended (' + x + ')')); c.stdin.on('error', () => { });
@@ -69,11 +71,14 @@ async function sit() {
     if (j.type === 'system' && j.subtype === 'init') { say('Claude Code', j.claude_code_version, '| tools:', j.tools.map(t => t.replace('mcp__game__', '')).join(' '), '| servers:', j.mcp_servers.map(s => s.name + ' ' + s.status).join(', '), '| signed in by:', j.apiKeySource); 
       const more = [...j.tools.filter(t => !t.startsWith('mcp__game__')), ...j.mcp_servers.map(s => s.name).filter(n => n !== 'game'), ...['plugins', 'skills', 'slash_commands'].flatMap(k => (j[k] ?? []).map(x => k + ' ' + (x.name ?? x)))];
       if (more.length) { say('stopped: it was given more than the game\'s tools: ' + more.join(', ')); c.kill(); process.exit(3); } }
+    else if (j.type === 'system' && j.subtype === 'compact_boundary') say('conversation shortened:', j.compact_metadata.pre_tokens, 'tokens ->', j.compact_metadata.post_tokens, 'in', Math.round(j.compact_metadata.duration_ms / 1000), 's');
     else if (j.type === 'assistant') for (const b of j.message.content) { if (b.type === 'thinking' && b.thinking) say('  thinks:', short(b.thinking)); if (b.type === 'text' && b.text.trim()) say('  writes:', short(b.text, 1500)); if (b.type === 'tool_use') say('  ' + b.name.replace('mcp__game__', ''), short(JSON.stringify(b.input))); }
     else if (j.type === 'user') for (const b of [].concat(j.message.content)) { if (b.type === 'tool_result') say('    ->', short([].concat(b.content).map(t => t.text ?? t).join(' '))); }
     else if (j.type === 'rate_limit_event') { const r = j.rate_limit_info; say('plan:', JSON.stringify(r)); state = r.status === 'rejected' ? 'the plan he runs on is used up till ' + new Date(r.resetsAt * 1000).toTimeString().slice(0, 5) : state; if (r.status === 'rejected') tryAt = Math.max(tryAt, Date.now() + 60_000); }
     else if (j.type === 'result') {
       if (j.is_error) { say('error:', short(j.result ?? JSON.stringify(j.errors ?? j.subtype))); if (!state) state = 'his session ran into an error'; tryAt = Date.now() + 60_000; } else state = '';
+      const t = j.modelUsage?.[model], more = t && { input_tokens: t.inputTokens - used.in, output_tokens: t.outputTokens - used.out, cache_read_input_tokens: t.cacheReadInputTokens - used.read, cache_creation_input_tokens: t.cacheCreationInputTokens - used.write1h - used.write5m };
+      if (more?.output_tokens > 0) count(model, more); // (a shortening is a request too, and only its own total knows of it)
       say('turn over |', bill(used)); turnOver?.();
     }
   }

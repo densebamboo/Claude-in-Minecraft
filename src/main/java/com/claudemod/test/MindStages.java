@@ -144,7 +144,7 @@ final class MindStages {
             if (t0 < 0) t0 = t[0]; if (t[0] < t0 + 40) return true; rules();
             ClaudeBodyTest.check(mark > 0 && all.contains("{a1 running} Job " + mark + " is still running"), "the walk he was on when they spoke: " + all);
             ClaudeBodyTest.check(all.contains("{b1 running} Not begun yet: it waits for your hands behind job " + mark), "the second walk: " + all);
-            ClaudeBodyTest.check(all.contains("{c1} Stopped: go ") && all.contains("{b1 failed} You stopped it before it began") && all.contains("{a1} Job " + mark), "stop: " + all);
+            ClaudeBodyTest.check(all.contains("{c1} Stopped: go ") && all.contains("{b1 failed} You stopped `go ") && all.contains("{a1} Job " + mark), "stop: " + all);
             ClaudeBodyTest.check(all.contains("{d1} A result arrived.") && c.blockPosition().distSqr(near) <= 9, "held till he was there: at " + xyz(c.blockPosition()) + "; " + all);
             done(stage, t, c, level, o, "told running on their word, the second walk told it waits, stopped and turned in one answer, held till there; " + api.heard.size() + " requests"); return true;
         }

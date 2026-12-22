@@ -413,7 +413,7 @@ public final class Consent {
         for (BlockPos c : new BlockPos[] {f, f.above()}) { if (lava(level, c)) { come = c; break; } for (Direction d : Direction.Plane.HORIZONTAL) if (lava(level, c.relative(d))) { come = c.relative(d).immutable(); break; } if (come != null) break; }
         if (come != null && !w.footPoured && bucket(g)) {
             w.footPoured = true; pours++;
-            String r = com.claudemod.director.Primitives.pourAt(g, owner(g), new Skills.Step("place_at", xyz(come) + " water #walked", 1, "near_you"), come, Items.WATER_BUCKET);
+            String r = com.claudemod.director.Primitives.pourAt(g, owner(g), new Skills.Step("place_at", xyz(come) + " water #walked #own", 1, "near_you"), come, Items.WATER_BUCKET); // (#own: nobody asked for this one, it's his to take up again; kept as theirs it was his only bucket of it, "no water in sight" 1 off it, stage 3017)
             ClaudeMod.LOGGER.info("[Claude consent] {}: lava at {} coming for him at {}: water on it ({}) (Consent.tick)", xyz(w.cell), xyz(come), xyz(f), r);
             return;
         }

@@ -246,6 +246,7 @@ public final class Primitives {
     /** A full bucket poured into p: in reach (else a walk there, the step again), aimed at a solid face under or beside p he can see, a right-click with it. */
     public static String pourAt(ClaudeEntity g, ServerPlayer player, Skills.Step st, BlockPos p, Item bucket) {
         ServerLevel level = (ServerLevel) g.level(); String what = "place_at " + xyz(p) + " " + (bucket == net.minecraft.world.item.Items.WATER_BUCKET ? "water" : "lava");
+        if (g.inventory.count(x -> x.is(bucket)) == 0 && st.target() != null && st.target().contains("#own")) { ClaudeMod.LOGGER.info("[Claude prim] {}: the bucket's empty since this pour was queued (it went on lava coming at him): the job behind it goes on and fills it again (Primitives.pourAt)", what); return "my bucket's water went elsewhere first: filled again, then " + what; } // (his own pour, a skill of his behind it: "failed" threw the whole job away, stage 3017)
         if (g.inventory.count(x -> x.is(bucket)) == 0) return refuse("pourAt", what, "no " + (bucket == net.minecraft.world.item.Items.WATER_BUCKET ? "water" : "lava") + " bucket on me");
         if (!level.getBlockState(p).canBeReplaced() && level.getFluidState(p).isEmpty()) return refuse("pourAt", what, "the " + name(level.getBlockState(p)) + " is in that spot (dig_at it first)");
         net.minecraft.world.phys.Vec3 aim = pourAim(g, level, g.getEyePosition(), p);

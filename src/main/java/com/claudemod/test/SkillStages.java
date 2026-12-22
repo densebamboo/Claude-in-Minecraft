@@ -36,6 +36,8 @@ final class SkillStages {
             case 3081 -> goesRound(stage, t, c, h, level, mock);
             case 3082 -> nextHerd(stage, t, c, h, level, mock);
             case 3084 -> hisCave(stage, t, c, h, level, mock);
+            case 3085 -> lavaMet(stage, t, c, h, level, mock);
+            case 3086 -> upTop(stage, t, c, h, level, mock);
             default -> false;
         };
     }
@@ -120,5 +122,45 @@ final class SkillStages {
         check(iron >= 3 || !all.contains("over after"), "out of the cave he called for: " + now + "; told: " + all);
         if (iron >= 3) { int told = all.split("By your body's sums", -1).length - 1; check(told == 1, "the sum told " + told + " time(s): " + all); done(stage, t, c, level, o, "his call, his cave: " + now + "; told the sum once"); return true; }
         check(s < 90, "no iron in 90 s: " + now + "; " + c.currentTask + " " + c.skillQueue + "; told: " + all); return true;
+    }
+
+    private static com.claudemod.entity.life.MineBlueprint mine;
+    /** His mine: a tunnel to the east of its first segment's foot, as long as `to`, all of it dug. */
+    private static void dug(ServerLevel level, com.claudemod.entity.life.MineBlueprint b, BlockPos foot, int to) {
+        b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, foot, net.minecraft.core.Direction.EAST, to - foot.getX(), null)); b.invalidate();
+        for (var r : b.rows()) for (BlockPos f : r.feet()) for (int y = 0; y < r.height(); y++) level.setBlock(f.above(y), Blocks.AIR.defaultBlockState(), 2);
+    }
+    private static void noPortal(ClaudeEntity c) { ClaudeLife.lavaSeen(c).clear(); ClaudeLife.obsTestReset(c); ClaudeLife.hisPortal.remove(c.getUUID()); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); c.house = null; }
+
+    /**
+     * Stage 3085 (05:05:51-05:11:40, 05:31:56-05:39:40): no lava known, so he digs at his diamond level till he meets some. A round of that was "one more diamond than he has": the lava his branch opened at 05:35:32 waited till 05:39:39 for the round to be over, 247 s, and on the first round 345 s.
+     * Lava 6 in on one side of his tunnel: once it's on his list, his portal's next step is there, and not the rest of the digging.
+     */
+    private static boolean lavaMet(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(57000, -58, 52000); if (t[0] == 1) shown = -1; rock(t, o, 44, c, h, level, mock);
+        if (t[0] == 9) { fill(level, o.offset(-40, -5, -40), o.offset(40, 8, 40), Blocks.DEEPSLATE); var b = new com.claudemod.entity.life.MineBlueprint(o.west(5), net.minecraft.core.Direction.EAST, 1, 3); b.segments.get(0).n = 1; b.invalidate(); dug(level, b, b.rows().get(b.rows().size() - 1).feet()[0].east(), o.getX() + 8);
+            fill(level, o.offset(-2, 0, -12), o.offset(24, 1, -7), Blocks.LAVA); mine = b; }
+        if (t[0] == 10) { noPortal(c); c.prefs.put("branch_length", "32"); c.blueprint = mine; ClaudeLife.bpSync(c);
+            pack(c, of(Items.DIAMOND_PICKAXE, 1), of(Items.STONE_PICKAXE, 1), of(Items.IRON_SWORD, 1), of(Items.WATER_BUCKET, 1), of(Items.FLINT_AND_STEEL, 1), of(Items.COBBLED_DEEPSLATE, 64), of(Items.TORCH, 48), of(Items.COOKED_BEEF, 24), of(Items.OAK_LOG, 32), of(Items.DIAMOND, 2)); }
+        if (t[0] == 20) MindStages.lead(said -> said.contains("says") ? MindStages.call("a1", "skill", "\"name\":\"build_portal\",\"for\":\"me\"") : "");
+        if (t[0] == 40) ChatListener.respond(mock[0], "make yourself a portal", false);
+        if (t[0] < 41) return true; String l = String.valueOf(c.lastSkillLine), all = MindStages.api.all(); if (at0 < 0 && l.startsWith("strip_mine")) shown = 1; if (at0 < 0 && !ClaudeLife.lavaSeen(c).isEmpty()) at0 = t[0]; int s = at0 < 0 ? 0 : (t[0] - at0) / 20;
+        check(c.getHealth() >= 15, "hurt (" + c.getHealth() + "): " + l); check(!all.contains("over after"), "over: " + l + "; told: " + all);
+        if (at0 > 0 && l.startsWith("build_portal") && !l.contains("branching")) { check(shown > 0, "the lava known before any digging: " + l); c.prefs.remove("branch_length"); noPortal(c); done(stage, t, c, level, o, "lava met " + (at0 - 40) / 20 + " s into the digging, on to it " + s + " s later: " + l); return true; }
+        check(s < 20, "lava on his list for " + s + " s at " + ClaudeLife.lavaSeen(c) + ", and he digs on: " + l + "; " + c.currentTask + ", " + c.tasks.size() + " more"); check(t[0] < 40 + 20 * 150, "no lava met in 150 s: " + l + "; " + c.currentTask + " at " + c.blockPosition().subtract(o).toShortString()); return true;
+    }
+
+    /** Stage 3086 (05:42:38, 05:44:05): ten obsidian on him at the bottom of his mine, and build_portal said it'd clear and level a spot first, and did nothing. Twelve steps up is open ground: up his stairs, and the portal lit. */
+    private static boolean upTop(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 54250, c, h, level, mock); int up = 12; if (t[0] == 1) { at0 = -1; c.prefs.put("mine_model", "blueprint"); }
+        if (t[0] == 9) { fill(level, o.offset(-44, -4, -24), o.offset(24, up - 2, 24), Blocks.DEEPSLATE); fill(level, o.offset(-44, up - 1, -24), o.offset(24, up - 1, 24), Blocks.GRASS_BLOCK); fill(level, o.offset(-44, up, -24), o.offset(24, up + 8, 24), Blocks.AIR);
+            var b = new com.claudemod.entity.life.MineBlueprint(o.offset(-4 - up, up, 0), net.minecraft.core.Direction.EAST, 1, 3); b.segments.get(0).n = up + 1; b.invalidate(); BlockPos foot = b.rows().get(b.rows().size() - 1).feet()[0].east(); check(foot.getY() == o.getY(), "the stairs end at " + foot + ", he's at " + o); dug(level, b, foot, o.getX() + 3); mine = b; }
+        if (t[0] == 10) { noPortal(c); c.blueprint = mine; ClaudeLife.bpSync(c); pack(c, of(Items.DIAMOND_PICKAXE, 1), of(Items.OBSIDIAN, 10), of(Items.FLINT_AND_STEEL, 1), of(Items.COBBLED_DEEPSLATE, 64), of(Items.TORCH, 16), of(Items.BREAD, 8)); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 90f, 0f); Watchdog.teleported(c); }
+        if (t[0] == 20) MindStages.lead(said -> said.contains("says") ? MindStages.call("a1", "skill", "\"name\":\"build_portal\",\"for\":\"me\"") : "");
+        if (t[0] == 40) ChatListener.respond(mock[0], "make yourself a portal", false);
+        if (t[0] < 41) return true; String all = MindStages.api.all(), l = String.valueOf(c.lastSkillLine); int s = (t[0] - 40) / 20; boolean lit = l.contains("portal's lit");
+        check(lit || !all.contains("over after"), "over with no portal, at " + c.blockPosition().subtract(o).toShortString() + ": " + l + "; told: " + all);
+        if (lit) { c.blueprint = null; c.prefs.put("mine_model", "legacy"); fill(level, o.offset(-44, -4, -24), o.offset(24, up + 8, 24), Blocks.AIR); noPortal(c); MindStages.rules(); MindStages.done(stage, t, c, level, o, "up his stairs with the ten and the portal lit in " + s + " s"); return true; }
+        check(s < 120, "not lit in 120 s, at " + c.blockPosition().subtract(o).toShortString() + ": " + l + "; " + c.currentTask + " " + c.skillQueue); return true;
     }
 }

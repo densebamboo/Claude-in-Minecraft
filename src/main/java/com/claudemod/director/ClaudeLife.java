@@ -2545,6 +2545,7 @@ public final class ClaudeLife {
         ClaudeMod.LOGGER.info("[Claude skill] smelt {}: none on him and nothing smelts into it; it's the smelt into the {} it cooks to (ClaudeLife smelt)", target, Crafting.name(to));
         return to;
     }
+    public static String testSkill(ClaudeEntity g, ServerPlayer player, Skills.Step st) { return runSkill(g, player, st); }
     public static String testSkill(ClaudeEntity g, ServerPlayer player, String skill, String target, int count) { return runSkill(g, player, new Skills.Step(skill, target, count)); }
 
     /** A go_to target that means them (no place named): blank, you/them/the player, their name. */
@@ -3384,9 +3385,10 @@ public final class ClaudeLife {
             }
             case "strip_mine": {
                 if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD) return "failed: my mine's in the overworld, not here in " + level.dimension().location().getPath(); /* (see ownMine) */
-                { String vis = oreInView(g, level, st, target, count); if (vis != null) return vis; }
+                final boolean round = st.where().equals("looked_at") || st.where().equals("for_lava"); // (the digging itself is what's wanted, no count of the ore)
+                { String vis = st.where().equals("for_lava") ? null : oreInView(g, level, st, target, count); if (vis != null) return vis; }
                 if (bpMode(g)) { // Live Nov 4 00:18: a trip to the ore level is progress, not completion; smelting must wait for the requested ore too.
-                    Item want = oreDrop(target); boolean countedOre = want != null && !st.where().equals("looked_at");
+                    Item want = oreDrop(target); boolean countedOre = want != null && !round;
                     if (countedOre) { String away = oreAway(g, player, level, st, target, count, want); if (away != null) return away; } // far from home: his chests, his mine or a dig here, priced (stage 1992); else "done: already have N" with enough held (bag + chests)
                     if (want != null) ClaudeMod.LOGGER.info("[Claude skill] strip_mine {} x{}: have {} (bag+chests), countedOre {}, where {}, queue {} (ClaudeLife strip_mine)", target, count, haveFor(g, level, want), countedOre, st.where(), g.skillQueue);
                     { String light = charcoalForTorches(g, level, st); if (light != null) return light; } // his light before the dig, as on the old path (live 22:23 11-06: 0 torches, no coal, 59 logs, digging on in the dark at y -58; D2D review 210, stage 881)
@@ -3400,11 +3402,11 @@ public final class ClaudeLife {
                     return "done: already have " + g.inventory.count(s0 -> rockOn(s0, target)) + (target.equals("cobbled_deepslate") ? " cobbled deepslate" : " cobblestone");
                 // already carrying what this was for (raw iron for iron ore, diamonds for diamond ore...): done, on to the next step
                 Item drop = oreDrop(target);
-                if (drop != null && !st.where().equals("looked_at") && g.inventory.count(s -> s.is(drop)) >= Math.max(1, count)) {
+                if (drop != null && !round && g.inventory.count(s -> s.is(drop)) >= Math.max(1, count)) {
                     g.autoRibs = 99; // and no more tunnelling on autopilot for it
                     return "done: already have " + g.inventory.count(s -> s.is(drop)) + " " + Crafting.name(drop);
                 }
-                if (drop != null && !st.where().equals("looked_at")) { String got = fromMyChests(g, level, s -> s.is(drop), st); if (got != null) return got; }
+                if (drop != null && !round) { String got = fromMyChests(g, level, s -> s.is(drop), st); if (got != null) return got; }
                 String kit = gearFirst(g, level, st, false); // a sword and food before a mine
                 if (kit != null) return kit;
                 // The ore is already showing right there ("lapis here"): just mine it, no expedition.
@@ -4330,7 +4332,7 @@ public final class ClaudeLife {
                             g.skillQueue.addFirst(new Skills.Step(st.skill(), "@1", count, st.where()));
                             return "lava down here and a diamond pick: the frame's obsidian made at the lava (water over it, mined), then the frame up top";
                         }
-                        if (carried && !g.commandActive && !portalSite(g, level, g.blockPosition()) && underground(g, level) && g.blueprint != null && !g.blueprint.isEmpty()) { /* (from a cave off his mine too: the obsidian made at its lava, then up by his door, never the caves explored for a flat spot; live 02:04 12-11 World 19, stage 1018) */ if (g.blueprint.touches(g.blockPosition())) bpWalkTo(g, g.blueprint.entrance); g.tasks.add(new Task.GoTo(g.blueprint.outside(), 1.5)); g.skillQueue.addFirst(new Skills.Step(st.skill(), "", count, st.where())); return "the frame's obsidian is on me: up out of the mine to build it (no 4x5 of air down here)"; }
+                        if (carried && !portalSite(g, level, g.blockPosition()) && underground(g, level) && g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.outside().distSqr(g.blockPosition()) > 8 * 8) { /* (from a cave off his mine too: the obsidian made at its lava, then up by his door, never the caves explored for a flat spot; live 02:04 12-11 World 19, stage 1018) */ if (g.blueprint.touches(g.blockPosition())) bpWalkTo(g, g.blueprint.entrance); g.tasks.add(new Task.GoTo(g.blueprint.outside(), 1.5)); g.skillQueue.addFirst(new Skills.Step(st.skill(), "", count, st.where())); return "the frame's obsidian is on me: up out of the mine to build it (no 4x5 of air down here)"; }
                         if (carried) { if (!portalSite(g, level, g.blockPosition())) return portalNoRoom(); for (int[] o : buildOrder) portalSlots.add(pcell(o[0], o[1])); ClaudeMod.LOGGER.info("[Claude life] portal: the frame's obsidian is on him: a frame near him, no lava needed"); }
                         else if (lava == null) { String go = goToLava(g, level, st); if (go != null) return go; return "failed: no lava pool in sight to cast with, none I've seen, and none found exploring for one"; }
                         else {
@@ -13518,7 +13520,9 @@ public final class ClaudeLife {
     static boolean lavaSeenGone(ClaudeEntity g, ServerLevel level, BlockPos p) { return level.isLoaded(p) && !lavaSrc(level, p) && (p.distSqr(g.blockPosition()) <= 3 * 3 || com.claudemod.entity.life.Perception.seesBlock(g, level, p)); }
     /** On his list, newest first; past 24 the one farthest from him goes, logged. */
     static void lavaNote(ClaudeEntity g, BlockPos p, String why) {
-        var seen = lavaSeen(g); seen.remove(p); seen.addFirst(p.immutable());
+        var seen = lavaSeen(g); boolean fresh = seen.stream().noneMatch(q -> q.distSqr(p) <= 8 * 8); seen.remove(p); seen.addFirst(p.immutable());
+        if (fresh && g.lastStep != null && g.lastStep.where().equals("for_lava") && !g.tasks.isEmpty()) { int n = g.tasks.size(); BlockPos me = g.blockPosition(); g.skillQueue.remove(g.lastStep); // what he was digging for: the rest of the round stays undug, but not a plug or a patch by it or by him
+            g.tasks.removeIf(x -> !(x instanceof Task.Place pl && (pl.pos().distSqr(p) <= 4 * 4 || pl.pos().distSqr(me) <= 5 * 5))); ClaudeMod.LOGGER.info("[Claude life] the digging was for lava, and there it is at {}: {} task(s) of the round dropped (ClaudeLife.lavaNote)", p.toShortString(), n - g.tasks.size()); }
         while (seen.size() > 24) { BlockPos far = null; double fd = -1; for (BlockPos q : seen) { double d = q.distSqr(g.blockPosition()); if (d > fd) { fd = d; far = q; } } lavaForget(g, far, "the list is full (24): the farthest goes"); }
         ClaudeMod.LOGGER.info("[Claude life] lava list: {} on it: {} ({} on the list) (ClaudeLife.lavaNote)", p.toShortString(), why, seen.size());
     }
@@ -13616,7 +13620,7 @@ public final class ClaudeLife {
         int w = com.claudemod.entity.life.JobSpec.get(g, "portal.width"), h = com.claudemod.entity.life.JobSpec.get(g, "portal.height"); portalSizeSet(w, h); return null; }
     static void portalSizeSet(int w, int h) { if (w != 2 || h != 3) ClaudeMod.LOGGER.info("[Claude life] portal: their size, a {} by {} opening: a {} by {} frame, {} obsidian (ClaudeLife.portalSize)", w, h, w + 2, h + 2, 2 * w + 2 * h); portalW = w; portalH = h; buildOrder = w == 2 && h == 3 ? PORTAL_ORDER : frameOrder(w, h); }
     /** No room for the frame: its size, the ground it takes. */
-    static String portalNoRoom() { return "failed: no flat spot for a " + (portalW + 2) + " wide, " + (portalH + 2) + " high frame near me (5-14 blocks off, its ground level, it and the two rows in front clear): I'd clear and level a spot that size first"; }
+    static String portalNoRoom() { return "failed: no flat spot for a " + (portalW + 2) + " wide, " + (portalH + 2) + " high frame within 14 of me: level ground, and it and the two rows in front of it clear"; }
     /** A frame that stands (a ruin, one in view, his own read back) is vanilla's 4x5. */
     static void portalSizeVanilla() { portalW = 2; portalH = 3; buildOrder = PORTAL_ORDER; }
     /** The frame he's building, its size with it. */
@@ -13899,7 +13903,7 @@ public final class ClaudeLife {
             g.skillQueue.addFirst(st);
             if (inMine && diamondPick(g) && !holding(g, Items.WATER_BUCKET) && holding(g, Items.BUCKET)) { String w0 = obsWater(g, level, () -> g.skillQueue.addFirst(st)); if (w0 != null && !w0.startsWith("failed")) { g.skillQueue.removeFirstOccurrence(st); lavaHunts.put(g.getUUID(), tries); return w0 + " before the lava hunt"; } } // (water over the lava is what makes the obsidian; the diamond level has none)
             if (inMine) { // his mine is at the diamond level, where lava pools lie every few branches: a player pushes branches there, never climbs 75 blocks to wander the surface for one
-                g.skillQueue.addFirst(new Skills.Step("strip_mine", "diamond_ore", haveFor(g, level, Items.DIAMOND) + 1)); // one more than he has: a push for 1 was "done: already have 2" before it began, went on the failed-3x skip, and burnt all 12 tries in 1.2 s (live 04:38-05:00 11-05)
+                g.skillQueue.addFirst(new Skills.Step("strip_mine", "diamond_ore", 1, "for_lava")); // a round of digging, no count of diamonds to it (stage 665), and over once he meets lava (lavaNote): "one more than he has" was 348 s and 464 s of it, 05:05:51 and 05:31:56 12-22, stage 3085
                 return "no lava in sight and none I've seen: branching at my diamond level, lava's common down there (" + (tries + 1) + " of " + cap + ")";
             }
             g.skillQueue.addFirst(new Skills.Step("explore", "", 1));

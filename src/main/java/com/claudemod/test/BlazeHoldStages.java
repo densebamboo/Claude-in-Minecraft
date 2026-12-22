@@ -27,6 +27,7 @@ final class BlazeHoldStages {
             case 3049: return st3049(stage, t, c, h, level, mock);
             case 3051: return st3051(stage, t, c, h, level, mock);
             case 3054: return st3054(stage, t, c, h, level, mock);
+            case 3066: return st3066(stage, t, c, h, level, mock);
             case 3059: return st3059(stage, t, c, h, level, mock);
             case 3058: return st3058(stage, t, c, h, level, mock);
             case 3057: return st3057(stage, t, c, h, level, mock);
@@ -568,5 +569,27 @@ final class BlazeHoldStages {
         for (BlockPos p : BlockPos.betweenClosed(old.offset(-30, -2, -30), old.offset(30, 10, 30))) nl.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
         c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.getFoodData().setFoodLevel(20); ClaudeBodyTest.nsHome(c, h, level);
         check(in, "back at the spawner whose window he shut himself last time: 30 s on no pocket with its window open, " + end); pass(stage, t, "his old window shut at the spawner: in a pocket there, its window open, after " + String.format("%.1f", n / 20.0) + " s"); return true;
+    }
+
+    private static int s3066T, s3066Open;
+    /**
+     * Stage 3066 (stage 3036 red at 12:40:51 12-22): the blaze dead at his window dropped its rod there, 1.5 off, his to have the moment it can be picked up at all. He was told that it "lies outside it", and dug at his own wall to go out for it.
+     * Here: in his pocket, a rod in the window. It's on him two seconds later, his walls never touched, and not a word of a rod outside.
+     */
+    static boolean st3066(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 61350, c, h, level, mock), cage = o.offset(-5, 0, 0); var pk = com.claudemod.entity.life.FortressFight.pocket(cage, cage.east());
+        if (t[0] == 1) { s3066T = -1; s3066Open = 0; com.claudemod.entity.life.FortressFight.reset(c); com.claudemod.entity.life.Atlas.reset(c); }
+        if (t[0] == 12) { level.setBlock(cage, Blocks.SPAWNER.defaultBlockState(), 2); for (BlockPos q : pk.walls()) level.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2); com.claudemod.entity.life.Atlas.note(c, level, "blaze_spawner", cage); var inv = c.getInventory(); inv.clearContent(); for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COOKED_BEEF, 16), new ItemStack(Items.COBBLESTONE, 64)}) inv.add(it); c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); }
+        if (t[0] == 20) MindStages.lead(said -> said.contains("some rods") ? MindStages.call("a1", "go", "\"to\":\"" + MindStages.xyz(o.offset(10, 0, 8)) + "\"") : "");
+        if (t[0] == 40) com.claudemod.llm.ChatListener.respond(mock[0], "get us some rods", false);
+        if (t[0] < 41) return true; String all = MindStages.api.all();
+        if (s3066T < 0) { check(t[0] < 40 + 20 * 10, "setup: no job after 10 s: " + all); if (!(c.currentTask instanceof Task.GoTo)) return true;
+            c.tasks.clear(); c.dropCurrent = true; c.teleportTo(level, pk.cell().getX() + 0.5, pk.cell().getY(), pk.cell().getZ() + 0.5, 90f, 0f); c.tasks.add(new Task.Pocket(cage, pk.cell(), 7, 20 * 240)); s3066T = t[0]; return true; }
+        int n = t[0] - s3066T; if (n == 40) { var rod = new net.minecraft.world.entity.item.ItemEntity(level, pk.window().getX() + 0.5, pk.window().getY(), pk.window().getZ() + 0.5, new ItemStack(Items.BLAZE_ROD)); rod.setDeltaMovement(0, 0, 0); rod.setPickUpDelay(10); level.addFreshEntity(rod); }
+        for (BlockPos q : pk.walls()) if (level.getBlockState(q).isAir()) s3066Open++;
+        if (n < 40 + 20 * 5) return true;
+        int got = c.inventory.count(x -> x.is(Items.BLAZE_ROD)); boolean word = all.contains("outside it"); String end = "5 s on " + got + " rod(s) on him, his walls open for " + s3066Open + " tick(s), " + (word ? "told of a rod outside" : "no word of one outside") + ", doing " + c.currentTask;
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setItemSlot(EquipmentSlot.OFFHAND, ItemStack.EMPTY); com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.FortressFight.reset(c);
+        check(got == 1 && s3066Open == 0 && !word, "a rod in the window of his pocket, in his reach: " + end); MindStages.rules(); MindStages.done(stage, t, c, level, o, "a rod in his pocket's window: " + end); return true;
     }
 }

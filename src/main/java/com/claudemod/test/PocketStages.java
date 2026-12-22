@@ -48,7 +48,7 @@ final class PocketStages {
 
     /**
      * 3010 (G22): six obsidian from his pocket, the water pushing at him: every tick the crack grows, his crosshair is on that block.
-     * 3012 (G23): 2 on him, 6 more asked for: six mined (seven, if the lava takes one), all of them on him, in 85 s, and the end says so.
+     * 3012 (G23): 2 on him, 6 more asked for: six mined (one more for each the lava takes), all eight on him, none left lying, in 80 s and 10 a lost one, and the end says so.
      * 3013 (G23): the one he makes them for picks up what lies out of his reach: that is theirs already, so he ends at six and says who has them.
      */
     private static boolean pocket(int n, int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -72,7 +72,9 @@ final class PocketStages {
         check(secs <= 120, "no end: " + now);
         if (idle < 20) return true;
         String end = c.lastSkillLine; check(end.contains("-> done: "), "not done: " + now);
-        check(mined.size() <= 7 && have + took >= 8, "six asked for: " + now); check(secs <= 85, "slow: " + now);
+        // a drop touches the lava beside its hole before the water's there (5 ticks) about once in ten per open lava side: chance, one more block each. What's his to get right: he stops at the eighth, none left lying
+        int lost = mined.size() - 6, lying = level.getEntitiesOfClass(ItemEntity.class, new AABB(h.absolutePos(new BlockPos(7, 1, 9))).inflate(14, 6, 14), e -> e.getItem().is(Items.OBSIDIAN)).size(); now += " (" + lying + " left lying)";
+        check(have + took >= 8 && have + took <= (n == 3012 ? 8 : 9) && lying == 0 && lost <= 4, "six asked for: " + now); check(secs <= 80 + 10 * Math.max(0, lost), "slow: " + now);
         if (n == 3012) check(have == 8 && end.contains("8 of 8"), "not all on him, or not said: " + now);
         else check(took >= 2 && end.contains(mock[0].getGameProfile().getName()), "who has them isn't said: " + now);
         mock[0].getInventory().clearContent(); pass(stage, t, now); return true;

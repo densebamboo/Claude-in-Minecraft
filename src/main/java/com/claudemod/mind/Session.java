@@ -44,7 +44,7 @@ final class Session implements Mind.Talk {
         if (m.resting()) { if (!still(c)) reply(c, "failed: nobody else is on, so you rest till someone is back. End your turn: you'll be woken then.", true); return; }
         ClaudeMod.LOGGER.info("[Claude mind] call {}: {}", asks, c.says());
         if (c.name.equals("stop")) { boolean news = m.wake; int was = toldAt; String by = toldBy; m.stop(c); if (!news) { toldAt = was; toldBy = by; } } // (how his own stop ended things is nothing to break in with: what he calls next in that answer stays open)
-        else if (c.name.equals("wait")) return;
+        else if (c.name.equals("wait")) { if (m.owed.values().stream().anyMatch(o -> o != c && o.name.equals("wait"))) reply(c, "You're waiting already: one `wait` is enough.", false); return; } // (each came back with the same words, and his next answer held one more: up to six at a time)
         else if (c.name.equals("say") && !script) { String r = Tools.run(m, c); if (!"Said.".equals(r)) m.answer(c, r, r.startsWith("failed") ? "failed" : null); }
         else if (script || Tools.hands(c.name) && (m.hands != null || !m.line.isEmpty())) { m.line.add(c); if (!script) m.running(c); }
         else m.begin(c);

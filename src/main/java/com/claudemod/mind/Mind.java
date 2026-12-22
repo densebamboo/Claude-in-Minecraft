@@ -119,9 +119,9 @@ public final class Mind {
     private static String plain(String s) { return s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim(); }
     /** A risk is told once; the same call again within two minutes is his decision. */
     public boolean warned(String key) { Integer t = warned.put(key, g.tickCount); return t != null && g.tickCount - t < 2400; }
-    /** His furnace is loaded and cooking: no job for a pair of hands. True: leave it, he hears when it's done. */
+    /** His furnace is loaded and cooking: no job for a pair of hands. True: leave it, he hears when it's done. Not while this job has a next step: that one was planned with what's cooking, and nobody else comes back for it. */
     public static boolean leaves(ClaudeEntity g, BlockPos at, AbstractFurnaceBlockEntity f) {
-        if (!on(g)) return false; Mind m = of(g);
+        if (!on(g) || !g.skillQueue.isEmpty()) return false; Mind m = of(g);
         if (m.cooking.putIfAbsent(at.immutable(), Tools.stack(f.getItem(0))) == null) Job.said(g, "loaded: " + Tools.stack(f.getItem(0)) + " in the furnace at " + Job.xyz(at) + ", " + Clocks.furnace(f, (ServerLevel) g.level()) + ". You'll hear when it's done; then take it out");
         return true;
     }
@@ -279,7 +279,7 @@ public final class Mind {
         boolean gain = ground.add(BlockPos.asLong(g.getBlockX() >> 2, g.getBlockY() >> 2, g.getBlockZ() >> 2)) | j.fresh();
         for (var e : Job.pack(g).entrySet()) if (e.getValue() > most.getOrDefault(e.getKey(), 0)) { gain |= t > j.began + 10; most.put(e.getKey(), e.getValue()); }
         if (g.currentTask instanceof Task.Attack a && ((ServerLevel) g.level()).getEntity(a.target()) instanceof net.minecraft.world.entity.LivingEntity e && e.getHealth() < foe) { foe = e.getHealth(); gain = true; }
-        if (gain || g.isSleeping() || g.holdingCover() && g.getHealth() <= 8) { lastGain = t; nextSay = 600; j.lines.clear(); }
+        if (gain || g.currentTask instanceof Task.FurnaceTake || g.isSleeping() || g.holdingCover() && g.getHealth() <= 8) { lastGain = t; nextSay = 600; j.lines.clear(); }
         String twice = j.twice(), why = twice != null ? twice : t - lastGain >= nextSay ? "no new ground and nothing gained for " + (t - lastGain) / 20 + " s" : j.price > 0 && !j.lateSaid && t - j.began > 40 * j.price + 300 ? "it has run " + (t - j.began) / 20 + " s, and looked like " + Math.max(1, (int) j.price) + " s when it began" : null;
         if (why == null) return;
         if (twice == null) { if (t - lastGain >= nextSay) nextSay *= 2; else j.lateSaid = true; }

@@ -50,6 +50,7 @@ final class MindStages {
                 case 2970 -> st2970(stage, t, c, h, level, mock);
                 case 2972 -> st2972(stage, t, c, h, level, mock);
                 case 2973 -> st2973(stage, t, c, h, level, mock);
+                case 2960 -> st2960(stage, t, c, h, level, mock);
                 case 2959 -> st2959(stage, t, c, h, level, mock);
                 case 2951 -> st2951(stage, t, c, h, level, mock);
                 case 2952 -> st2952(stage, t, c, h, level, mock);
@@ -200,6 +201,18 @@ final class MindStages {
             ClaudeBodyTest.check(all.contains("loaded: 2 raw_iron in the furnace at " + xyz(at)) && all.contains("all done in"), "the smelt's end as told to him: " + all);
             ClaudeBodyTest.check(cooked == 2 && t[0] - t0 > 20 * 8, "told it's done with " + cooked + " in it, " + (t[0] - t0) / 20 + " s after the call ended"); done(stage, t, c, level, o, "the smelt over once loaded, " + (t0 - 40) / 20 + " s in; told it was done " + (t[0] - t0) / 20 + " s later"); return true; }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 60, "no word of the furnace in a minute; " + c.currentTask + " " + c.tasks + "; told: " + all);
+        return true;
+    }
+
+    /** Stage 2960 (the dragon run of 12-22, 04:14:43: 2 salmon set to cook in the middle of gear_up, and he left for the mine with 0 meals, three of them cooked behind him; in the zombies' cave with 9 food): what a job cooks for its own next step it stands by for. */
+    private static boolean st2960(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 54850, c, h, level, mock), at = o.offset(3, 0, 0), table = o.offset(3, 0, 2);
+        if (t[0] == 10) { level.setBlock(at, Blocks.FURNACE.defaultBlockState(), 3); level.setBlock(table, Blocks.CRAFTING_TABLE.defaultBlockState(), 3); Perception.sawCell(c, level, at); Perception.sawCell(c, level, table); c.getInventory().add(new ItemStack(Items.RAW_IRON, 6)); c.getInventory().add(new ItemStack(Items.COAL, 4)); }
+        if (t[0] == 20) lead(said -> said.contains("bucket") && said.contains("says") ? call("a1", "skill", "\"name\":\"obtain\",\"target\":\"bucket\",\"count\":2,\"for\":\"" + mock[0].getGameProfile().getName() + "\"") : "");
+        if (t[0] == 40) ChatListener.respond(mock[0], "make us two buckets", false);
+        if (t[0] < 41) return true; String all = api.all(); int got = c.getInventory().countItem(Items.BUCKET);
+        if (got == 2) { rules(); ClaudeBodyTest.check(!all.contains("isn't getting on"), "he stood by the furnace, and was told it isn't getting on: " + all); done(stage, t, c, level, o, "6 raw iron to two buckets in " + (t[0] - 40) / 20 + " s"); return true; } // (60 s of cooking)
+        ClaudeBodyTest.check(t[0] < 40 + 20 * 100, got + " buckets after 100 s; " + c.currentTask + " " + c.tasks + " " + c.skillQueue + " at " + c.blockPosition() + "; told: " + all);
         return true;
     }
 

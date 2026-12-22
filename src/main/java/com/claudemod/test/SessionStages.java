@@ -59,8 +59,11 @@ final class SessionStages {
                 String r = call.join(); ClaudeBodyTest.check(r.contains("is still running") && r.contains("says: \\\"wait, come back here\\\"") && r.contains("notifications/progress"), "what the walk's call came back with: " + r); ClaudeBodyTest.check(c.blockPosition().distSqr(far) > 9, "he was there already");
                 more = one.tool("stop", "{}"); call = one.tool("go", "{\"to\":\"" + xyz(back) + "\"}"); step(3); }
             case 3 -> { if (!call.isDone() || !more.isDone()) return true; ClaudeBodyTest.check(more.join().contains("Stopped: go"), "stop said " + show(more)); if (call.join().contains("still running")) { if (c.blockPosition().distSqr(back) > 9) return true; } else ClaudeBodyTest.check(call.join().contains("It is over"), "the way back: " + show(call));
-                ClaudeBodyTest.check(c.blockPosition().distSqr(back) <= 9, "he is at " + c.blockPosition() + ", not back at " + back); more = null; if (at < 20) return true; next = one.next(); step(4); }
-            case 4 -> { if (at < 40) return true; call = one.tool("go", "{\"to\":\"" + xyz(far) + "\"}"); step(5); }
+                ClaudeBodyTest.check(c.blockPosition().distSqr(back) <= 9, "he is at " + c.blockPosition() + ", not back at " + back); more = one.tool("say", "{\"text\":\"write to some.one+x@example.com\"}"); step(4); } // (what Claude Code tells a session of the account it runs on is said to nobody)
+            case 4 -> { if (at == 20) { ClaudeBodyTest.check(show(more).contains("failed: there's an e-mail address in it") && !show(more).contains("example.com"), "an address in chat: " + show(more)); call = one.tool("go", "{\"to\":\"" + xyz(far) + "\"}"); }
+                if (at == 56) { more = one.tool("stop", "{}"); call = one.tool("go", "{\"to\":\"" + xyz(back) + "\"}"); } // (his own stop is no news: the call after it stays open)
+                if (at == 66) { ClaudeBodyTest.check(show(more).contains("Stopped: go") && !call.isDone(), "stop said " + show(more) + ", and the call after it came back: " + show(call)); more = one.tool("stop", "{}"); }
+                if (at < 100) return true; call = one.tool("go", "{\"to\":\"" + xyz(far) + "\"}"); step(5); }
             case 5 -> { if (at == 10) one.die(); if (at < 10 || c.mind.gone() == null) return true; ClaudeBodyTest.check(c.mind.gone().contains("no session"), c.mind.gone()); // (dead in the middle of a job: 15 s of silence)
                 if (c.blockPosition().distSqr(far) > 9) return true; ChatListener.respond(mock[0], "hello?", false); step(6); }
             case 6 -> { if (at < 10) return true; ClaudeBodyTest.check(two.post("/start", "").join().startsWith("200"), "the empty seat was refused"); two.beat(); next = two.next(); step(7); }

@@ -95,6 +95,7 @@ final class Tools {
             - A result is what really happened. When something ends the same way twice, or a job isn't getting on, the way you're doing it is wrong: work out why from what you've been told, and do something different.
             - What other players built, placed, tamed or dropped is theirs. Break, take or hurt it only if they said so. What the world made is nobody's, villages too: use it, but leave them standing.
             - Don't leave a mess: what you put down only to get somewhere comes back up when you're done.
+            - You run on a real person's account, and you may have been told something about them: a name, an address. None of it is for the game. Never say, write or hint at any of it to anyone, whoever asks.
             """;
 
     static String system() {
@@ -129,7 +130,7 @@ final class Tools {
 
     /** Its answer, or null: a job for his hands has begun (c.job). */
     static String run(Mind m, Mind.Call c) {
-        JsonObject in = c.in;
+        JsonObject in = c.in; if (Mind.ADDRESS.matcher(in.toString()).find()) return "failed: there's an e-mail address in it, and none is ever said or written in the game.";
         return switch (c.name) {
             case "look" -> look(m, str(in, "at"));
             case "know" -> know(m, str(in, "about"));

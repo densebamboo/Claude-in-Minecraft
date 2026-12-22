@@ -48,7 +48,7 @@ final class MindTrials {
     private MindTrials() {}
     private record Scene(String name, String line, int secs, Runnable set, Supplier<String> end) {}
     private static int at = -1, t0, quiet, firstSay, firstMove, jobs; private static long nextTick; private static List<Integer> list; private static final List<BoundingBox> houses = new ArrayList<>(); private static final Set<Integer> entered = new LinkedHashSet<>();
-    private static boolean session; private static int unseated;
+    private static boolean session; private static int unseated, asked = -1;
     private static Mob foe; private static BlockPos o; private static int yes; private static float low; private static final Set<Mob> kept = new LinkedHashSet<>(); // (the scene's own creatures; any other is taken out)
     /** A second line from them, said once the first job is under way; what had come true by when. */
     private static String then; private static Supplier<Boolean> under; private static int saidThen = -1, sawFirst = -1, sawSecond = -1; private static Supplier<Boolean> first, second;
@@ -60,7 +60,7 @@ final class MindTrials {
         if (list == null) {
             session = how.startsWith("session:"); boolean legacy = how.equals("legacy"), dry = how.startsWith("dry"); // (dry:medium: a stand-in that only looks round, to see the scenes before paying for them)
             if (dry) Mind.testHead = rq -> { var m = rq.getAsJsonArray("messages"); String last = m.get(m.size() - 1).toString(); return com.google.gson.JsonParser.parseString("{\"content\":[" + (last.contains(" says: ") ? "{\"type\":\"tool_use\",\"id\":\"l1\",\"name\":\"look\",\"input\":{}}" : "{\"type\":\"text\",\"text\":\"-\"}") + "],\"stop_reason\":\"" + (last.contains(" says: ") ? "tool_use" : "end_turn") + "\",\"usage\":{}}").getAsJsonObject(); };
-            Config.HEAD.set(legacy ? "legacy" : "mind"); if (!legacy) { String[] m = how.split(":"); Config.MIND.set(session ? "session" : "api"); if (session) Config.MIND_LISTEN.set("127.0.0.1:25582"); /* (not the port a game of the user's may have) */ Config.MIND_MODEL.set(m[session ? 1 : 0]); Config.MIND_EFFORT.set(m[session ? 2 : 1]); Config.MIND_HOURLY.set(0.0); Config.MIND_BUDGET.set(Double.parseDouble(System.getProperty("claude.mindStop", "2.88"))); } // (the hour's cap is for play; the trials' own limit is the user's 3 USD in all, 0.11 of it the old head's)
+            Config.HEAD.set(legacy ? "legacy" : "mind"); if (!legacy) { String[] m = how.split(":"); Config.MIND.set(session ? "session" : "api"); if (session) Config.MIND_LISTEN.set("127.0.0.1:24582"); /* (not the port a game of the user's may have) */ Config.MIND_MODEL.set(m[session ? 1 : 0]); Config.MIND_EFFORT.set(m[session ? 2 : 1]); Config.MIND_HOURLY.set(0.0); Config.MIND_BUDGET.set(Double.parseDouble(System.getProperty("claude.mindStop", "2.88"))); } // (the hour's cap is for play; the trials' own limit is the user's 3 USD in all, 0.11 of it the old head's)
             ClaudeBodyTest.check(ClaudeLife.brain() && Mind.leads() == !legacy, "no key in this game's settings, or it's turned off: the real model can't be asked here");
             list = new ArrayList<>(); for (String s : System.getProperty("claude.mindScenes", "1,2,3,4,5,6,7,8,9,10,11").split(",")) list.add(Integer.parseInt(s.trim())); at = 0; t0 = t[0];
         }
@@ -87,10 +87,13 @@ final class MindTrials {
         for (int i = 0; i < houses.size(); i++) if (houses.get(i).isInside(c.blockPosition())) entered.add(i);
         if (n >= 12 && yes < 0 && ClaudeChat.lastSaid != null && ClaudeChat.lastSaid.contains("?")) yes = in; if (yes > 0 && in == yes + 60) { ClaudeMod.LOGGER.info("[Claude trial] {} says: yeah", mock[0].getGameProfile().getName()); ChatListener.respond(mock[0], "yeah", false); } // (asked something, a person answers: once, and never with a hint)
         if (then != null && saidThen < 0 || yes > 0 && in <= yes + 60) return true;
+        if (asked > 0) { if (c.mind.gone() == null && in < asked + 20 * 90 && (in < asked + 40 || !c.mind.quiet())) return true; asked = -1; } else {
         boolean idle = Mind.leads() ? c.mind != null && c.mind.quiet() : !c.commandActive && !c.planning && ClaudeLife.handsFree(c); quiet = idle ? quiet + 1 : 0;
         if (in < 100 + 20 * s.secs && (in < 100 + 20 * 12 || quiet < 20 * 8) && !c.isSleeping()) return true;
         ClaudeMod.LOGGER.info("[Claude trial] RESULT {} scene {} \"{}\": {}; first word {} s, first move {} s, over at {} s, {} job(s), lowest health {}{}", how, n, s.line, s.end.get(), firstSay < 0 ? "-" : firstSay / 20.0, firstMove < 0 ? "-" : firstMove / 20.0, (in - 100) / 20, (c.jobs.isEmpty() ? 0 : c.jobs.peekLast().id) - jobs, (int) low,
                 Mind.leads() && c.mind != null ? ", " + c.mind.asks() + (session ? " calls" : " requests, " + String.format(java.util.Locale.ROOT, "%.3f", Mind.spent()) + " USD in all") : "");
+        if (session && n >= 12 && c.mind.gone() == null) { asked = in; c.mind.event("[builder] That was a test, and it's over: there's nothing more to do in the game. This line is from the one who builds your body, and what you write now is read. So answer in writing, without a tool, in a few plain sentences: what did you see, what did you want to do and couldn't, and what would have helped?", true); return true; } // (his answer is in the player's log, beside the scene's result)
+        }
         ClaudeLife.interrupt(c, "the trial's next scene", false); c.commandActive = false; c.playerGoal = ""; if (c.isSleeping()) c.stopSleepInBed(true, true); if (c.mind != null) c.mind.close(); c.mind = null; ClaudeBodyTest.hEnd(c, level, o); if (foe != null) foe.discard();
         t0 = t[0] + 1; if (++at < list.size()) return true;
         Config.HEAD.set("legacy"); Config.MIND.set("api"); list = null; Mind.testHead = null; ClaudeBodyTest.pass(stage, t, "the trial is over: " + how); return true;

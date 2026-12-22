@@ -1,24 +1,23 @@
 // Runs the Claude Code session that plays him (head = mind, mind = session). Needs Node 18+ and a signed-in Claude Code; no packages.
 //
-//   node play.mjs <claude-mind-session.json | http://host:port>          plays until stopped (Ctrl+C)
-//   node play.mjs <same> ask "what did you see just then?"               a line from whoever builds him; the answer is in the player's log
+//   node play.mjs <claude-mind-session.json>                             plays until stopped (Ctrl+C)
+//   node play.mjs "!docker exec box cat /game/claude-mind-session.json"  the same, for a file only a command can read
+//   node play.mjs <either> ask "what did you see just then?"             a line from whoever builds him; the answer is in the player's log
 //
-// The file is in the game folder and holds this start's address and token. With an address instead (a tunnel), the token is in MIND_TOKEN,
-// or MIND_FILE names a copy of the file to read it from.
-// The session gets the game's tools and nothing else: no shell, files or web, none of your settings, its own Claude Code folder (MIND_HOME,
-// ~/.claude-player: sign in there once with CLAUDE_CONFIG_DIR set to it), and no API key from the environment, so it runs on the plan it is signed in to.
-import { spawn } from 'node:child_process';
+// The file is in the game folder and holds this start's address and token (read again whenever the game is back).
+// The session runs on this machine's Claude Code sign-in and gets the game's tools and nothing else: no shell, files or web, none of your settings,
+// no API key from the environment, and nothing kept among your own sessions. Its folder for logs is MIND_HOME (~/.claude-player); MIND_CLAUDE names another claude than the one on the path.
+import { execSync, spawn } from 'node:child_process';
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path'; import { randomUUID } from 'node:crypto';
 
 const [where, verb, ...words] = process.argv.slice(2);
-if (!where) { console.error('node play.mjs <claude-mind-session.json | http://host:port> [ask "..."]'); process.exit(2); }
+if (!where) { console.error('node play.mjs <claude-mind-session.json | "!command that prints it"> [ask "..."]'); process.exit(2); }
 const HOME = process.env.MIND_HOME ?? path.join(os.homedir(), '.claude-player'), ME = randomUUID();
-const own = path.join(os.homedir(), '.local', 'bin', process.platform === 'win32' ? 'claude.exe' : 'claude'), CLAUDE = process.env.MIND_CLAUDE ?? (fs.existsSync(own) ? own : 'claude');
+const CLAUDE = process.env.MIND_CLAUDE ?? 'claude';
 const sleep = ms => new Promise(k => setTimeout(k, ms)), short = (s, n = 400) => { s = String(s).replace(/\s*\n\s*/g, ' // '); return s.length > n ? s.slice(0, n) + '...' : s; };
 let door;
 function find() {
-  const file = where.startsWith('http') ? process.env.MIND_FILE : where, j = file ? JSON.parse(fs.readFileSync(file, 'utf8')) : { token: process.env.MIND_TOKEN };
-  door = { url: where.startsWith('http') ? where.replace(/\/$/, '') : j.url, token: j.token };
+  try { door = JSON.parse(where.startsWith('!') ? execSync(where.slice(1), { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20_000 }) : fs.readFileSync(where, 'utf8')); } catch (e) { throw new Error('no game to play in (' + (e.code ?? 'its file is not there') + ')'); }
 }
 async function post(p, body = '', headers = { 'X-Player': ME }) {
   const r = await fetch(door.url + p, { method: 'POST', headers: { Authorization: 'Bearer ' + door.token, ...headers }, body, signal: AbortSignal.timeout(40_000) });
@@ -28,7 +27,9 @@ if (verb === 'ask') { find(); await post('/ask', words.join(' '), {}); process.e
 
 fs.mkdirSync(path.join(HOME, 'empty'), { recursive: true }); fs.mkdirSync(path.join(HOME, 'logs'), { recursive: true });
 const LOG = path.join(HOME, 'logs', new Date().toISOString().slice(0, 19).replace(/:/g, '') + '.jsonl');
-const say = (...a) => console.log(new Date().toTimeString().slice(0, 8), ...a);
+// Claude Code tells a session the e-mail address of the account it runs on: it's kept out of every log
+const clean = s => s.replace(/[\w.+-]+\s?[@\uFF20]\s?[\w-]+(\.\w{2,})+/g, '[address]');
+const say = (...a) => console.log(new Date().toTimeString().slice(0, 8), clean(a.join(' ')));
 say('log:', LOG);
 
 // What it used: exact per request, and what the same tokens would cost on the API (USD a million: in, out, cache read, cache write 1 h / 5 min)
@@ -47,22 +48,25 @@ async function sit() {
   const conf = path.join(HOME, 'game.json'); fs.rmSync(conf, { force: true });
   fs.writeFileSync(conf, JSON.stringify({ mcpServers: { game: { type: 'http', url: door.url + '/mcp', headers: { Authorization: 'Bearer ' + door.token, 'X-Player': ME }, alwaysLoad: true } } }), { mode: 0o600 });
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC|MIND_)/i.test(k) || k === 'CLAUDE_CODE_OAUTH_TOKEN'));
-  Object.assign(env, { CLAUDE_CONFIG_DIR: HOME, DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', ENABLE_TOOL_SEARCH: 'false', MCP_CONNECTION_NONBLOCKING: '0' });
-  if (process.env.MIND_TEST_API) Object.assign(env, { ANTHROPIC_BASE_URL: process.env.MIND_TEST_API, ANTHROPIC_API_KEY: 'none: a stand-in answers', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' }); // (the script's own test: no account, nothing sent out)
+  Object.assign(env, { DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', ENABLE_TOOL_SEARCH: 'false', MCP_CONNECTION_NONBLOCKING: '0' });
+  if (process.env.MIND_TEST_API) Object.assign(env, { CLAUDE_CONFIG_DIR: HOME, ANTHROPIC_BASE_URL: process.env.MIND_TEST_API, ANTHROPIC_API_KEY: 'none: a stand-in answers', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' }); // (the script's own test: no account, nothing sent out)
   const c = spawn(CLAUDE, ['--print', '--verbose', '--input-format', 'stream-json', '--output-format', 'stream-json', '--include-partial-messages', '--tools', '', '--strict-mcp-config', '--mcp-config', conf,
-    '--setting-sources', '', '--disable-slash-commands', '--allowedTools', 'mcp__game', '--permission-mode', 'dontAsk', '--model', how.model, '--effort', how.effort, '--system-prompt', how.system], { cwd: path.join(HOME, 'empty'), env });
+    '--setting-sources', '', '--disable-slash-commands', '--no-session-persistence', '--allowedTools', 'mcp__game', '--permission-mode', 'dontAsk', '--model', how.model, '--effort', how.effort, '--system-prompt', how.system], { cwd: path.join(HOME, 'empty'), env });
   const log = fs.createWriteStream(LOG, { flags: 'a' }), stop = w => { if (!over) { over = true; why = w; c.kill(); turnOver?.(); } }, onEnd = () => { stop('stopped'); process.exit(0); };
   process.once('SIGINT', onEnd); process.once('SIGTERM', onEnd);
   c.on('error', e => stop('claude did not start: ' + e.message)); c.on('exit', x => stop('claude ended (' + x + ')')); c.stdin.on('error', () => { });
   c.stderr.on('data', d => say('claude:', short(d)));
+  const keep = o => log.write(clean(JSON.stringify(o)) + '\n');
   let buf = ''; c.stdout.setEncoding('utf8').on('data', d => { buf += d; for (let n; (n = buf.indexOf('\n')) >= 0; buf = buf.slice(n + 1)) { let j; try { j = JSON.parse(buf.slice(0, n)); } catch { continue; } hear(j); } });
   function hear(j) {
     if (j.type === 'stream_event') { const e = j.event;
       if (e.type === 'message_start') { usage = e.message.usage ?? {}; if (e.message.model !== model) { model = e.message.model; say('model:', model); } }
-      if (e.type === 'message_delta') { count(model, { ...usage, ...Object.fromEntries(Object.entries(e.usage ?? {}).filter(([, v]) => v !== null)) }); log.write(JSON.stringify({ at: Date.now(), type: 'usage', model, usage: { ...usage, ...e.usage }, stop: e.delta?.stop_reason }) + '\n'); }
+      if (e.type === 'message_delta') { count(model, { ...usage, ...Object.fromEntries(Object.entries(e.usage ?? {}).filter(([, v]) => v !== null)) }); keep({ at: Date.now(), type: 'usage', model, usage: { ...usage, ...e.usage }, stop: e.delta?.stop_reason }); }
       return; }
-    log.write(JSON.stringify({ at: Date.now(), ...j }) + '\n');
-    if (j.type === 'system' && j.subtype === 'init') { say('tools:', j.tools.map(t => t.replace('mcp__game__', '')).join(' '), '| servers:', j.mcp_servers.map(s => s.name + ' ' + s.status).join(', '), '| signed in by:', j.apiKeySource); if (j.tools.some(t => !t.startsWith('mcp__game__'))) stop('it has a tool that is not the game\'s'); }
+    keep({ at: Date.now(), ...j });
+    if (j.type === 'system' && j.subtype === 'init') { say('Claude Code', j.claude_code_version, '| tools:', j.tools.map(t => t.replace('mcp__game__', '')).join(' '), '| servers:', j.mcp_servers.map(s => s.name + ' ' + s.status).join(', '), '| signed in by:', j.apiKeySource); 
+      const more = [...j.tools.filter(t => !t.startsWith('mcp__game__')), ...j.mcp_servers.map(s => s.name).filter(n => n !== 'game'), ...['plugins', 'skills', 'slash_commands'].flatMap(k => (j[k] ?? []).map(x => k + ' ' + (x.name ?? x)))];
+      if (more.length) { say('stopped: it was given more than the game\'s tools: ' + more.join(', ')); c.kill(); process.exit(3); } }
     else if (j.type === 'assistant') for (const b of j.message.content) { if (b.type === 'thinking' && b.thinking) say('  thinks:', short(b.thinking)); if (b.type === 'text' && b.text.trim()) say('  writes:', short(b.text, 1500)); if (b.type === 'tool_use') say('  ' + b.name.replace('mcp__game__', ''), short(JSON.stringify(b.input))); }
     else if (j.type === 'user') for (const b of [].concat(j.message.content)) { if (b.type === 'tool_result') say('    ->', short([].concat(b.content).map(t => t.text ?? t).join(' '))); }
     else if (j.type === 'rate_limit_event') { const r = j.rate_limit_info; say('plan:', JSON.stringify(r)); state = r.status === 'rejected' ? 'the plan he runs on is used up till ' + new Date(r.resetsAt * 1000).toTimeString().slice(0, 5) : state; if (r.status === 'rejected') tryAt = Math.max(tryAt, Date.now() + 60_000); }

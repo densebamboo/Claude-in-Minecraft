@@ -46,7 +46,7 @@ public final class Mind {
     static final class Call {
         final String id, name; final JsonObject in; Job job; boolean told, /* the conversation that made it is over: its end comes as a line */ loose; int at; Door.In open;
         Call(String id, String name, JsonObject in) { this.id = id; this.name = name; this.in = in; }
-        String says() { return name + (in.size() == 0 ? "" : " " + in); }
+        String says() { return name + (in.size() == 0 ? "" : " " + ADDRESS.matcher(in.toString()).replaceAll("[address]")); }
     }
 
     ClaudeEntity g;
@@ -67,6 +67,9 @@ public final class Mind {
     private Job watched; private int lastGain, nextSay; private final Set<Long> ground = new HashSet<>(); private final Map<Item, Integer> most = new HashMap<>(); private float foe;
     // the body, for its events
     private float hp = -1, hpFrom; private int hurtAt = -1, freeSince = -1; private String hurtBy = ""; private long dayTime = -1; private boolean freeSaid, begun;
+
+    /** An e-mail address, by its shape. Claude Code tells a session the one of the account it runs on: it goes in no chat, sign or log. */
+    static final java.util.regex.Pattern ADDRESS = java.util.regex.Pattern.compile("[\\w.+-]+\\s?[@\uFF20]\\s?[\\w-]+(\\.\\w{2,})+");
 
     private Mind(ClaudeEntity g) { this.g = g; }
 

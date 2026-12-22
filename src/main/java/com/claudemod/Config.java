@@ -55,8 +55,8 @@ public class Config {
             .define("mind", "api");
 
     public static final ModConfigSpec.ConfigValue<String> MIND_LISTEN = BUILDER
-            .comment("With mind = session: where that tool server listens, host:port. 127.0.0.1 is this machine only; \"private\" as the host is this machine's own address on its private network (a container's). A public address is refused. Whoever connects needs the token in claude-mind-session.json in the game folder, a new one each start.")
-            .define("mindListen", "127.0.0.1:25581");
+            .comment("With mind = session: where that tool server listens, host:port. 127.0.0.1 is this machine only; \"private\" as the host is this machine's own address on its private network (a container's). A public address is refused; a port that a container publishes would still be open to the outside, so take one it doesn't. Whoever connects needs the token in claude-mind-session.json in the game folder, a new one each start.")
+            .define("mindListen", "127.0.0.1:24581");
 
     public static final ModConfigSpec.ConfigValue<String> MIND_MODEL = BUILDER
             .comment("With head = mind: the model he thinks with.")

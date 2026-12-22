@@ -35,6 +35,7 @@ final class SkillStages {
             case 3080 -> emptyCave(stage, t, c, h, level, mock);
             case 3081 -> goesRound(stage, t, c, h, level, mock);
             case 3082 -> nextHerd(stage, t, c, h, level, mock);
+            case 3084 -> hisCave(stage, t, c, h, level, mock);
             default -> false;
         };
     }
@@ -103,5 +104,21 @@ final class SkillStages {
         check(got >= 4 || !all.contains("over after"), "over short of it: " + now + "; told: " + all);
         if (got >= 4 && ClaudeLife.handsFree(c)) { if (at0 < 0) at0 = t[0]; if (t[0] < at0 + 40) return true; check(all.contains(" Done."), "it's on him, and he heard: " + all); at0 = -1; MindStages.rules(); MindStages.done(stage, t, c, level, o, "one call, two herds, " + got + " cooked in " + s + " s"); return true; }
         check(s < 180, "not done in 180 s: " + now + "; " + c.currentTask + " " + c.skillQueue + "; told: " + all); return true;
+    }
+
+    /**
+     * Stage 3084 (04:41:56, 06:17:07): he called explore_cave, for iron, gravel and lava. By his body's sums the mine was quicker, so it walked him out, 96 blocks, and he read "failed: out of the cave" at the end of it. Hurt, in a dark cave with its iron round a bend: his call, so on he goes, and he's told the sum once.
+     */
+    private static boolean hisCave(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(56800, 20, 52000); rock(t, o, 28, c, h, level, mock);
+        if (t[0] == 9) { fill(level, o.offset(-2, 0, -2), o.offset(2, 2, 2), Blocks.AIR); fill(level, o.offset(3, 0, -1), o.offset(20, 2, 1), Blocks.AIR); fill(level, o.offset(18, 0, 2), o.offset(20, 2, 12), Blocks.AIR);
+            for (BlockPos q : new BlockPos[] {o.offset(19, 0, 13), o.offset(19, 1, 13), o.offset(20, 0, 13)}) level.setBlock(q, Blocks.IRON_ORE.defaultBlockState(), 2 | 16); }
+        if (t[0] == 10) { pack(c, of(Items.STONE_PICKAXE, 1), of(Items.STONE_PICKAXE, 1), of(Items.STONE_SWORD, 1), of(Items.TORCH, 32), of(Items.COBBLESTONE, 32)); c.setHealth(6); c.getFoodData().setFoodLevel(16); }
+        if (t[0] == 20) MindStages.lead(said -> said.contains("says") ? MindStages.call("a1", "skill", "\"name\":\"explore_cave\",\"target\":\"iron_ore\",\"count\":3") : "");
+        if (t[0] == 40) ChatListener.respond(mock[0], "have a look round that cave for iron", false);
+        if (t[0] < 41) return true; String all = MindStages.api.all(); int s = (t[0] - 40) / 20, iron = c.getInventory().countItem(Items.RAW_IRON); String now = iron + " raw iron, at " + c.blockPosition().subtract(o).toShortString() + " after " + s + " s; last: " + c.lastSkillLine;
+        check(iron >= 3 || !all.contains("over after"), "out of the cave he called for: " + now + "; told: " + all);
+        if (iron >= 3) { int told = all.split("By your body's sums", -1).length - 1; check(told == 1, "the sum told " + told + " time(s): " + all); done(stage, t, c, level, o, "his call, his cave: " + now + "; told the sum once"); return true; }
+        check(s < 90, "no iron in 90 s: " + now + "; " + c.currentTask + " " + c.skillQueue + "; told: " + all); return true;
     }
 }

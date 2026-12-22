@@ -250,7 +250,10 @@ public final class CaveMap {
         var on = caveOption(g, level, target.isBlank() ? "iron_ore" : target, count, next == null ? g.blockPosition() : next, leg, outS, "on into the cave");
         var strip = stripOption(g, level, target.isBlank() ? "iron_ore" : target, count);
         var out = Decide.Option.of("out the way I came", outS + strip.s(), Math.round(outS) + " s out, then " + strip.detail());
-        return Decide.choose(g, "cave.go_on", (target.isBlank() ? "any ore" : target) + " x" + Math.max(1, count), true, List.of(on, out));
+        var pick = Decide.choose(g, "cave.go_on", (target.isBlank() ? "any ore" : target) + " x" + Math.max(1, count), true, List.of(on, out));
+        if (pick == on || !com.claudemod.mind.Job.calls(g, "explore_cave")) return pick; // (inside another job the cheaper way; the cave he called for himself is his to leave)
+        int mobs = Decide.hostilesKnown(g); com.claudemod.mind.Question.fact(g, "the cave", "By your body's sums " + (target.isBlank() ? "ore" : Math.max(1, count) + " " + target.replace('_', ' ')) + (on.no() != null ? ": " + on.no() : " is ~" + Math.round(on.s()) + " s more in this cave (" + (int) g.getHealth() + " health, " + mobs + " mob" + (mobs == 1 ? "" : "s") + " known by you)") + ", and ~" + Math.round(out.s()) + " s out and in a mine. You called for the cave: on it goes till you stop it.");
+        return on;
     }
 
     // ---- kept across a relaunch ----

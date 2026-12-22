@@ -104,6 +104,8 @@ public final class Job {
     /** The step of this job his hands are on (null: it has none, or none yet; the one before it was another job's). */
     public static com.claudemod.entity.life.Skills.Step step(ClaudeEntity g) { Job j = on(g); return j == null ? null : j.step; }
     public static void step(ClaudeEntity g, com.claudemod.entity.life.Skills.Step st) { Job j = on(g); if (j == null) return; j.step = st; if (j.first == null) { j.first = st; Integer n = com.claudemod.director.ClaudeLife.along(g, st); j.held = n == null ? 0 : n; } }
+    /** The job in hand is his own call of that skill, not one that got to it on its own. */
+    public static boolean calls(ClaudeEntity g, String skill) { Job j = on(g); return j != null && j.first != null && j.first.skill().equals(skill); }
     /** A collect digs what is in sight and ends, an obtain cooks the one herd it found, a small step of it comes up short: with less than his call asked for it goes on, like a player asked for a stack, until two goes in a row get it no nearer, or one that ends on a no (18 calls for one stack of netherrack, 21:50 12-21; three for a pair of leggings, 10:13 12-22, stages 3081 and 3082). */
     public static com.claudemod.entity.life.Skills.Step more(ClaudeEntity g) {
         Job j = on(g); Integer now = j == null || j.first == null || !j.cut.isEmpty() || j.said.isEmpty() ? null : com.claudemod.director.ClaudeLife.along(g, j.first); if (now == null || now == Integer.MAX_VALUE) return null;

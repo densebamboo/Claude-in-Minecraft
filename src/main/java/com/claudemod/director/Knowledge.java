@@ -78,6 +78,16 @@ public final class Knowledge {
     public static Block block(String name) { Block b = find(BuiltInRegistries.BLOCK, name); return b == Blocks.AIR ? null : b; }
     public static EntityType<?> entity(String name) { return find(BuiltInRegistries.ENTITY_TYPE, name); }
 
+    /** The tags a general word names, in any namespace ("bed" -> minecraft:beds, "wool", "ore" -> c:ores): the game's own lists of a kind, every mod's things in them. */
+    static <T> List<net.minecraft.tags.TagKey<T>> tags(Registry<T> reg, String name) {
+        String t = name == null ? "" : name.trim().toLowerCase().replace(' ', '_'), w = t.substring(t.indexOf(':') + 1);
+        return w.length() < 3 ? List.of() : reg.getTagNames().filter(k -> { String p = k.location().getPath(); return p.equals(w) || p.equals(w + "s") || p.equals(w + "es"); }).toList();
+    }
+    /** What a word names: the one thing of that name, else everything in the tags of that name; null: neither (rr-audit 18:13:44 12-21: "find bed -> nothing called that in this game"). */
+    static java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> blocks(String name) { Block b = block(name); if (b != null) return s -> s.is(b); var k = tags(BuiltInRegistries.BLOCK, name); return k.isEmpty() ? null : s -> k.stream().anyMatch(s::is); }
+    static java.util.function.Predicate<net.minecraft.world.item.ItemStack> items(String name) { Item i = ClaudeLife.item(name); if (i != null) return s -> s.is(i); var k = tags(BuiltInRegistries.ITEM, name); return k.isEmpty() ? null : s -> k.stream().anyMatch(s::is); }
+    static java.util.function.Predicate<EntityType<?>> entities(String name) { EntityType<?> e = entity(name); if (e != null) return x -> x == e; var k = tags(BuiltInRegistries.ENTITY_TYPE, name); return k.isEmpty() ? null : x -> k.stream().anyMatch(x::is); }
+
     /** The name his steps use: vanilla's bare ("oak_log"), another mod's with its namespace ("create:shaft"). */
     static String id(ResourceLocation k) { return k.getNamespace().equals("minecraft") ? k.getPath() : k.toString(); }
     public static String id(Item i) { return id(BuiltInRegistries.ITEM.getKey(i)); }

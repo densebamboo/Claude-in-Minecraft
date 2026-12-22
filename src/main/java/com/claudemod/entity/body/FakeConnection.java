@@ -32,8 +32,12 @@ public final class FakeConnection extends Connection {
     @Override
     public void send(Packet<?> packet, @Nullable PacketSendListener listener, boolean flush) {}
 
+    /** The game's own login (PlayerList.placeNewPlayer) gives him a listener for a real client, and a mod's message through that throws ("may not be sent to the client"): his own goes back in its place. */
     @Override
-    public <T extends PacketListener> void setupInboundProtocol(ProtocolInfo<T> protocolInfo, T listener) {}
+    public <T extends PacketListener> void setupInboundProtocol(ProtocolInfo<T> protocolInfo, T listener) {
+        if (listener instanceof net.minecraft.server.network.ServerGamePacketListenerImpl l && !(l instanceof FakeGameListener))
+            new FakeGameListener(l.player.server, this, l.player, net.minecraft.server.network.CommonListenerCookie.createInitial(l.player.getGameProfile(), false));
+    }
 
     @Override
     public void setupOutboundProtocol(ProtocolInfo<?> protocolInfo) {}

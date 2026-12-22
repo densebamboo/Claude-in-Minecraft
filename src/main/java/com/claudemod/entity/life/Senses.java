@@ -27,18 +27,18 @@ public final class Senses {
     public static String describe(ClaudeEntity g) {
         ServerLevel level = (ServerLevel) g.level();
         BlockPos o = g.blockPosition();
-        Map<String, Integer> seen = new TreeMap<>();
+        Map<String, java.util.List<BlockPos>> about = new TreeMap<>();
         int r = 20;
         for (BlockPos p : BlockPos.betweenClosed(o.offset(-r, -10, -r), o.offset(r, 10, r))) {
             BlockState s = level.getBlockState(p);
             if (s.isAir()) continue;
             String key = category(s);
             if (key == null) continue;
-            if (key.endsWith("ore") || key.equals("stone")) {
-                if (!exposed(level, p)) continue; // a player only sees what touches air
-            }
-            seen.merge(key, 1, Integer::sum);
+            if (!exposed(level, p) || com.claudemod.director.Hands.secondHalf(s)) continue; // a player only sees what has an open face; a bed is one bed, not its two halves
+            about.computeIfAbsent(key, k -> new java.util.ArrayList<>()).add(p.immutable());
         }
+        Map<String, String> seen = new TreeMap<>(); // the ones in a clear line from his eyes, the nearest LOOKS of each kind looked at ("+": there may be more). It was every one within 20, walls or not: a bed shut in a house was "2 beds you can see" to his planner while his sleep knew of none (rr-audit 18:13-18:16 12-21, stage 2841)
+        about.forEach((k, ps) -> { ps.sort(java.util.Comparator.comparingDouble(p -> p.distSqr(o))); int n = 0; for (BlockPos p : ps.subList(0, Math.min(LOOKS, ps.size()))) if (inSight(g, level, p)) n++; if (n > 0) seen.put(k, n + (ps.size() > LOOKS ? "+" : "")); });
         StringBuilder sb = new StringBuilder();
         sb.append("within 20 blocks you can see: ");
         if (seen.isEmpty()) sb.append("nothing useful");
@@ -79,6 +79,14 @@ public final class Senses {
         return sb.toString();
     }
 
+    private static final int LOOKS = 48;
+    /** A clear line from his eyes to an open face of it, whichever way he faces (a look round where he stands). */
+    private static boolean inSight(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        var c = net.minecraft.world.phys.Vec3.atCenterOf(p); var eye = g.getEyePosition();
+        for (Direction d : Direction.values()) { if (level.getBlockState(p.relative(d)).canOcclude()) continue; var face = c.add(d.getStepX() * 0.45, d.getStepY() * 0.45, d.getStepZ() * 0.45); if (Perception.clear(level, eye, face)) return true; }
+        return false;
+    }
+
     private static String category(BlockState s) {
         if (s.is(BlockTags.LOGS)) return "trees (logs)";
         if (s.is(Blocks.CRAFTING_TABLE)) return "crafting_table";
@@ -96,7 +104,7 @@ public final class Senses {
     }
 
     private static boolean exposed(ServerLevel level, BlockPos p) {
-        for (Direction d : Direction.values()) if (level.getBlockState(p.relative(d)).isAir()) return true;
+        for (Direction d : Direction.values()) if (!level.getBlockState(p.relative(d)).canOcclude()) return true;
         return false;
     }
 

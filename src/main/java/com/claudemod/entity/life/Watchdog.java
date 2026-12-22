@@ -333,7 +333,7 @@ public final class Watchdog {
         String line = sk.replace('_', ' ') + " keeps failing: " + result.substring(result.indexOf(':') + 1).trim().split("[:;]", 2)[0].trim() + " (" + e[0] + " times in " + Math.max(1, (now(g) - e[1]) / 20) + " s" /* (the gist, as a player says it: the skill's list of what it weighed stays in his log and his planner's view; rr-audit 02:30:13 12-20 "no bed to sleep in: the free bed at 98, 68, 171: someone's in it; ... a stronghold within 5 (seen or heard) ..." in chat) */
                 + (r > 0 ? ", " + triedFirst(step.skill(), lacks) + " and it still failed" : "") + "). " + ((step.skill().equals("recover_drops") || step.skill().equals("enter_portal")) && !g.commandActive && DeathLog.of(g).stream().anyMatch(DeathLog.Death::pending) ? "I'm not leaving my things at that, I'll come back at it" : "doing something else for now") + ", could you help with that?"; // (his run's own step: it comes back as a priced choice, ClaudeLife.runBlocked)
         ClaudeMod.LOGGER.info("[Claude watchdog] TRIP {}: \"{}\" {} times: skipped, the planner told, them told (Watchdog.skillRan)", sk, result, e[0]);
-        tell(g, "skill " + sk, line);
+        tell(g, "skill " + sk, line, plain(sk, result) + (line.contains("come back at it") ? ". not leaving it at that though, i'll be back at it" : "") + (lacks != null ? ". got any?" : ". can you help me out?"));
         s.skills.remove(k);
     }
 
@@ -357,14 +357,21 @@ public final class Watchdog {
     /** Once per action, a line to them (said on the next ClaudeLife tick, which has the player). Never waits for an answer. */
     public static void tellOnce(ClaudeEntity g, String k, String line) { tell(g, k, line); }
     public static String triedForTest(ClaudeEntity g, String k) { return st(g).tried.get(k); } // (tests)
-    private static void tell(ClaudeEntity g, String k, String line) {
+    private static void tell(ClaudeEntity g, String k, String line) { tell(g, k, line, line); }
+    /** A failed step as he'd type it to a friend: what he can't do and what's missing. No step names, counts, or what he weighed (rr-audit 18:14:18 12-21: "sleep keeps failing: no bed to sleep in (2 times in 7 s, thought it through and tried another way first and it still failed)", stage 2847). */
+    public static String plain(String step, String result) {
+        String sk = step.trim().replaceAll(" x\\d+$", "").replace('_', ' '), lacks = missing(result);
+        for (String[] w : new String[][] {{"go to", "get to"}, {"obtain", "get"}, {"collect", "get"}, {"craft", "make"}, {"recover drops", "get my stuff back"}, {"enter portal", "get through the portal"}, {"use entity", "do anything with the"}, {"use on", "use the thing at"}}) if (sk.equals(w[0]) || sk.startsWith(w[0] + " ")) { sk = w[1] + sk.substring(w[0].length()); break; }
+        return "can't " + sk + ", " + (lacks != null ? "i need " + lacks.replace('_', ' ') : result.substring(result.indexOf(':') + 1).trim().split("[:;(]", 2)[0].trim().replace('_', ' '));
+    }
+    private static void tell(ClaudeEntity g, String k, String line, String say) {
         St s = st(g);
         if (s.told.contains(k)) { ClaudeMod.LOGGER.info("[Claude watchdog] {}: already told them once, not again (Watchdog.tell)", k); return; }
         if (now(g) - s.lastTellTick < 20 * 120 && s.lastTellTick > 0) { ClaudeMod.LOGGER.info("[Claude watchdog] {}: told them something {} s ago, not another line yet (at most one every 2 min): \"{}\" (Watchdog.tell)", k, (now(g) - s.lastTellTick) / 20, line); return; } // (live 06:47: 12 "stuck" lines in 2 minutes)
         s.told.add(k); s.lastTellTick = now(g);
-        s.pending = line; s.lastTold = line;
+        s.pending = say; s.lastTold = line;
         com.claudemod.director.ClaudeLife.lesson(g, line);
-        ClaudeMod.LOGGER.info("[Claude watchdog] telling them: \"{}\" (Watchdog.tell)", line);
+        ClaudeMod.LOGGER.info("[Claude watchdog] telling them: \"{}\"{} (Watchdog.tell)", line, say.equals(line) ? "" : ", as \"" + say + "\"");
     }
     /** ClaudeLife.noticeStuck: the pending line said. */
     public static void flush(ClaudeEntity g, ServerPlayer player) {

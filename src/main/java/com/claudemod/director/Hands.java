@@ -127,10 +127,11 @@ public final class Hands {
     static String asked(String t) { return t.replace(DONE, "").trim(); }
 
     /** That block where he sees it (or it's his own), nearest first. */
-    static List<BlockPos> seen(ClaudeEntity g, ServerLevel level, Block b, int r, int max) {
+    static List<BlockPos> seen(ClaudeEntity g, ServerLevel level, Block b, int r, int max) { return seen(g, level, s -> s.is(b), r, max); }
+    static List<BlockPos> seen(ClaudeEntity g, ServerLevel level, java.util.function.Predicate<BlockState> b, int r, int max) {
         BlockPos me = g.blockPosition(); List<BlockPos> out = new ArrayList<>();
         for (BlockPos q : BlockPos.betweenClosed(me.offset(-r, -8, -r), me.offset(r, 8, r)))
-            if (level.isLoaded(q) && level.getBlockState(q).is(b) && (ClaudeLife.canSee(g, level, q) || Primitives.ownBuild(g, q) != null)) out.add(q.immutable());
+            if (level.isLoaded(q) && b.test(level.getBlockState(q)) && (ClaudeLife.canSee(g, level, q) || Primitives.ownBuild(g, q) != null)) out.add(q.immutable());
         out.sort(Comparator.comparingDouble(q -> q.distSqr(me)));
         return out.size() > max ? new ArrayList<>(out.subList(0, max)) : out;
     }
@@ -234,10 +235,10 @@ public final class Hands {
         else {
             List<String> w = words(t);
             if (w.isEmpty()) return refuse("useOn", "use_on " + t, "use_on takes x y z or a block's name, then the item to use on it if any");
-            Block b = Knowledge.block(w.get(0));
+            var b = Knowledge.blocks(w.get(0));
             if (b == null) return refuse("useOn", "use_on " + t, "no block called '" + w.get(0) + "' in this game" + Knowledge.like(w.get(0)));
             List<BlockPos> near = seen(g, level, b, 16, 1);
-            if (near.isEmpty()) return refuse("useOn", "use_on " + t, "no " + Knowledge.id(b) + " in sight within 16 (go where one is first)");
+            if (near.isEmpty()) return refuse("useOn", "use_on " + t, "no " + w.get(0) + " in sight within 16 (go where one is first)");
             p = near.get(0); itemName = w.size() > 1 ? w.get(1) : null;
         }
         String what = "use_on " + Primitives.xyz(p) + (itemName == null ? "" : " " + itemName);
@@ -339,10 +340,10 @@ public final class Hands {
         if (item == null) return refuse("toss", "toss " + t, "no item called '" + w.get(0) + "' in this game" + Knowledge.like(w.get(0)));
         int have = g.inventory.count(x -> x.is(item));
         if (have == 0) return refuse("toss", "toss " + t, "no " + Knowledge.id(item) + " on me (get it first)");
-        if (p == null) { Block b = Knowledge.block(w.get(1));
+        if (p == null) { var b = Knowledge.blocks(w.get(1));
             if (b == null) return refuse("toss", "toss " + t, "no block called '" + w.get(1) + "' in this game" + Knowledge.like(w.get(1)));
             List<BlockPos> near = seen(g, level, b, 16, 1);
-            if (near.isEmpty()) return refuse("toss", "toss " + t, "no " + Knowledge.id(b) + " in sight within 16 (go where one is first)");
+            if (near.isEmpty()) return refuse("toss", "toss " + t, "no " + w.get(1) + " in sight within 16 (go where one is first)");
             p = near.get(0); }
         String what = "toss " + Knowledge.id(item) + " " + Primitives.xyz(p);
         if (!level.isLoaded(p)) return refuse("toss", what, "that spot isn't loaded (too far off to know it)");
@@ -640,18 +641,18 @@ public final class Hands {
     public static String find(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
         ServerLevel level = (ServerLevel) g.level(); List<String> w = words(target(st));
         if (w.isEmpty()) return refuse("find", "find", "find takes a block's, mob's or item's name");
-        String name = w.get(0); Block b = Knowledge.block(name); EntityType<?> et = Knowledge.entity(name); Item it = ClaudeLife.item(name);
+        String name = w.get(0); var b = Knowledge.blocks(name); var et = Knowledge.entities(name); var it = Knowledge.items(name); // (a general word, "bed", "wool", is everything the game lists under it)
         if (b == null && et == null && it == null) return refuse("find", "find " + name, "nothing called that in this game" + Knowledge.like(name));
         List<String> parts = new ArrayList<>();
         for (int pass = 0; pass < 2 && parts.isEmpty(); pass++) { // (none he knows of: a look round, as a player turns his head, and then the answer; "find villager -> none in sight within 24" twice with it 4 blocks behind him, bench 15 by chat 03:25 12-12)
         if (pass == 1) { Perception.glance(g); ClaudeMod.LOGGER.info("[Claude hands] find {}: none he knows of as he stands, a look round first (Hands.find)", name); }
-        if (b != null) { List<BlockPos> ps = seen(g, level, b, 24, 5);
-            if (!ps.isEmpty()) { StringBuilder sb = new StringBuilder(Knowledge.id(b) + " in sight at "); for (int i = 0; i < ps.size(); i++) sb.append(i > 0 ? ", " : "").append(Primitives.xyz(ps.get(i))).append(" (").append((int) Math.sqrt(ps.get(i).distSqr(g.blockPosition()))).append(" off)").append(stateOf(level.getBlockState(ps.get(i)))); parts.add(sb.toString()); } }
-        if (et != null) { List<Entity> es = new ArrayList<>(Perception.known(g, Entity.class, g.getBoundingBox().inflate(32), e -> e.getType() == et && e.isAlive() && e != g)); es.sort(Comparator.comparingDouble(g::distanceToSqr));
-            if (!es.isEmpty()) { StringBuilder sb = new StringBuilder(es.size() + " " + Knowledge.id(et) + " about, at "); for (int i = 0; i < Math.min(5, es.size()); i++) sb.append(i > 0 ? ", " : "").append(Primitives.xyz(es.get(i).blockPosition())).append(" (").append(kind(es.get(i)).isEmpty() ? "" : kind(es.get(i)).trim() + ", ").append((int) g.distanceTo(es.get(i))).append(" off)"); parts.add(sb.toString()); } }
-        if (it != null) { int on = g.inventory.count(x -> x.is(it)); if (on > 0) parts.add(on + " " + Knowledge.id(it) + " on me");
-            List<net.minecraft.world.entity.item.ItemEntity> lying = Perception.known(g, net.minecraft.world.entity.item.ItemEntity.class, g.getBoundingBox().inflate(24), e -> e.getItem().is(it));
-            if (!lying.isEmpty()) parts.add(Knowledge.id(it) + " lying at " + Primitives.xyz(lying.get(0).blockPosition())); }
+        if (b != null) { List<BlockPos> ps = seen(g, level, b.and(x -> !secondHalf(x)), 24, 5); if (ps.isEmpty()) ps = seen(g, level, b, 24, 5); // (a bed or a door is one thing, by its first half; the other when only that shows)
+            if (!ps.isEmpty()) { StringBuilder sb = new StringBuilder(); for (int i = 0; i < ps.size(); i++) sb.append(i > 0 && level.getBlockState(ps.get(i)).is(level.getBlockState(ps.get(i - 1)).getBlock()) ? ", " : (i > 0 ? "; " : "") + Knowledge.id(level.getBlockState(ps.get(i)).getBlock()) + " in sight at ").append(Primitives.xyz(ps.get(i))).append(" (").append((int) Math.sqrt(ps.get(i).distSqr(g.blockPosition()))).append(" off)").append(stateOf(level.getBlockState(ps.get(i)))); parts.add(sb.toString()); } }
+        if (et != null) { List<Entity> es = new ArrayList<>(Perception.known(g, Entity.class, g.getBoundingBox().inflate(32), e -> et.test(e.getType()) && e.isAlive() && e != g)); es.sort(Comparator.comparingDouble(g::distanceToSqr));
+            if (!es.isEmpty()) { StringBuilder sb = new StringBuilder(es.size() + " " + name + " about, at "); for (int i = 0; i < Math.min(5, es.size()); i++) sb.append(i > 0 ? ", " : "").append(Primitives.xyz(es.get(i).blockPosition())).append(" (").append(kind(es.get(i)).isEmpty() ? "" : kind(es.get(i)).trim() + ", ").append((int) g.distanceTo(es.get(i))).append(" off)"); parts.add(sb.toString()); } }
+        if (it != null) { int on = g.inventory.count(it); if (on > 0) parts.add(on + " " + name + " on me");
+            List<net.minecraft.world.entity.item.ItemEntity> lying = Perception.known(g, net.minecraft.world.entity.item.ItemEntity.class, g.getBoundingBox().inflate(24), e -> it.test(e.getItem()));
+            if (!lying.isEmpty()) parts.add(Knowledge.id(lying.get(0).getItem().getItem()) + " lying at " + Primitives.xyz(lying.get(0).blockPosition())); }
         }
         if (parts.isEmpty()) return refuse("find", "find " + name, "none in sight within 24 (look_up " + name + " says what it's made from or what drops it; else explore)");
         ClaudeMod.LOGGER.info("[Claude hands] find {}: {} (Hands.find)", name, parts);

@@ -11738,6 +11738,7 @@ public final class ClaudeBodyTest {
             case 2102: return st2102(stage, t, c, h, level, mock);
             case 2101: return st2101(stage, t, c, h, level, mock);
             case 2586: case 2587: case 2588: case 2591: case 2592: case 2593: case 2594: case 2596: case 2598: case 2599: case 2600: case 2601: case 2602: case 2606: case 2607: case 2611: case 2612: case 2613: case 2615: case 2616: case 2617: case 2618: case 2620: case 2621: case 2622: case 2625: case 2626: case 2629: case 2630: case 2633: case 2636: case 2637: case 2639: case 2643: case 2644: case 2648: case 2651: case 2652: case 2653: case 2656: case 2657: case 2662: case 2663: case 2664: case 2665: case 2666: case 2667: case 2668: case 2672: case 2673: case 2677: case 2678: case 2681: case 2684: case 2689: case 2692: case 2697: case 2698: case 2701: case 2702: case 2703: case 2704: case 2705: case 2706: case 2707: case 2708: case 2709: case 2712: case 2718: case 2719: case 2724: case 2727: case 2734: case 2735: case 2741: case 2742: case 2743: case 2750: case 2755: case 2756: case 2757: case 2758: case 2759: case 2760: case 2764: case 2765: case 2766: return KitPlugStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
+            case 2841: case 2842: case 2843: case 2844: case 2845: case 2846: case 2847: case 2848: case 2849: return ChatStages.run(stage, t, c, h, level, mock);
             case 2769: case 2771: case 2772: case 2773: case 2775: case 2777: case 2779: case 2781: case 2782: case 2783: case 2784: case 2785: case 2786: case 2787: case 2788: case 2793: case 2794: case 2795: case 2791: case 2792: case 2796: case 2797: case 2798: case 2826: case 2827: case 2828: case 2829: case 2832: case 2834: case 2835: case 2836: case 2837: case 2838: case 2839: case 2840: case 2990: return RehStages.run(stage, t, c, h, level, mock);
             case 2100: return st2100(stage, t, c, h, level, mock);
             case 1405: return st1405(stage, t, c, h, level, mock);
@@ -47471,9 +47472,9 @@ public final class ClaudeBodyTest {
 
     // ---------------------------------------------------------------- stages 2135-2139: a village's houses walked for their chests and beds
     /** Live 12:46-12:54 12-12 World 20: two 200+ block trips to one village (village_beds "no free bed in view" at its edge three times, then village_iron), "loot blacksmith -> no chest in view: walking the blacksmith" one GoTo 4 off the dirt path under his feet (5 blocks, 1.2 s), "walked the blacksmith" and the village off his iron plans: no house walked into, no chest opened, no bed found. The scene: three closed oak houses on flat grass (no windows, doors shut, none facing him: A 8 east door east, B door south, C door north), a bell by him, a wall of each seen. */
-    private static final StringBuilder sVilSaid = new StringBuilder(); private static int sVilT0 = -1, sVilWalls; private static BlockPos[] sVilIn;
+    static final StringBuilder sVilSaid = new StringBuilder(); static int sVilT0 = -1; private static int sVilWalls; static BlockPos[] sVilIn;
     /** An oak house 5x5 round its middle `in` (3x3 inside, 3 high, a plank roof, a cobble floor), its door in the wall toward `door`, its piece on the test list. */
-    private static void vilHouse(ServerLevel level, BlockPos in, net.minecraft.core.Direction door) {
+    static void vilHouse(ServerLevel level, BlockPos in, net.minecraft.core.Direction door) {
         for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) {
             boolean wall = Math.abs(dx) == 2 || Math.abs(dz) == 2;
             level.setBlock(in.offset(dx, -1, dz), Blocks.COBBLESTONE.defaultBlockState(), 2);
@@ -47485,13 +47486,13 @@ public final class ClaudeBodyTest {
         level.setBlock(d.above(), ds.setValue(net.minecraft.world.level.block.DoorBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 2);
         com.claudemod.director.Structures.testPieces().add(new com.claudemod.director.Structures.Piece("village_plains", net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(in.offset(-2, -1, -2), in.offset(2, 3, 2))));
     }
-    private static void vilTickets(GameTestHelper h, ServerLevel level) { for (int cx = -1; cx <= 2; cx++) for (int cz = -1; cz <= 2; cz++) { BlockPos q = h.absolutePos(new BlockPos(cx * 16, 3, cz * 16)); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); } }
+    static void vilTickets(GameTestHelper h, ServerLevel level) { for (int cx = -1; cx <= 2; cx++) for (int cz = -1; cz <= 2; cz++) { BlockPos q = h.absolutePos(new BlockPos(cx * 16, 3, cz * 16)); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(q), 2, q); } }
     /** The village's walls, floors and doors standing (planks, cobble, doors in the houses' boxes). */
     private static int vilWalls(ServerLevel level, int houses) { int n = 0; for (int i = 0; i < houses; i++) for (BlockPos q : BlockPos.betweenClosed(sVilIn[i].offset(-2, -1, -2), sVilIn[i].offset(2, 3, 2))) { var s = level.getBlockState(q); if (s.is(Blocks.OAK_PLANKS) || s.is(Blocks.COBBLESTONE) || s.is(Blocks.OAK_DOOR)) n++; } return n; }
-    private static void vilChest(ServerLevel level, BlockPos p, ItemStack... items) { level.setBlock(p, Blocks.CHEST.defaultBlockState(), 2); if (level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) for (int i = 0; i < items.length; i++) box.setItem(i, items[i]); }
-    private static void vilBed(ServerLevel level, BlockPos head) { var st = Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.NORTH); level.setBlock(head.south(), st.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 3); level.setBlock(head, st.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3); }
+    static void vilChest(ServerLevel level, BlockPos p, ItemStack... items) { level.setBlock(p, Blocks.CHEST.defaultBlockState(), 2); if (level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.ChestBlockEntity box) for (int i = 0; i < items.length; i++) box.setItem(i, items[i]); }
+    static void vilBed(ServerLevel level, BlockPos head) { var st = Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.NORTH); level.setBlock(head.south(), st.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.FOOT), 3); level.setBlock(head, st.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 3); }
     /** The scene (see above) with the first `houses` houses, him at (2, 2, 8) facing `yaw`. */
-    private static void vilStart(ClaudeEntity c, ServerPlayer[] mock, GameTestHelper h, ServerLevel level, int houses, float yaw) {
+    static void vilStart(ClaudeEntity c, ServerPlayer[] mock, GameTestHelper h, ServerLevel level, int houses, float yaw) {
         c.prefs.put("stay_close", "no"); c.commandActive = false; sVilSaid.setLength(0); sVilT0 = -1; com.claudemod.director.ClaudeLife.bedsSeen(c).clear();
         for (int x = -4; x <= 24; x++) for (int z = -2; z <= 22; z++) { level.setBlock(h.absolutePos(new BlockPos(x, 0, z)), Blocks.STONE.defaultBlockState(), 2); level.setBlock(h.absolutePos(new BlockPos(x, 1, z)), Blocks.GRASS_BLOCK.defaultBlockState(), 2); for (int yy = 2; yy <= 9; yy++) level.setBlock(h.absolutePos(new BlockPos(x, yy, z)), Blocks.AIR.defaultBlockState(), 2); }
         sVilIn = new BlockPos[] {h.absolutePos(new BlockPos(10, 2, 8)), h.absolutePos(new BlockPos(10, 2, 16)), h.absolutePos(new BlockPos(18, 2, 8))};
@@ -47506,12 +47507,12 @@ public final class ClaudeBodyTest {
         for (int i = 0; i < houses; i++) com.claudemod.entity.life.FarSight.testSaw(c, level, sVilIn[i].offset(-2, 1, 0)); // (a west wall of each: he has seen the house from outside)
         sVilWalls = vilWalls(level, houses);
     }
-    private static void vilSaid(ClaudeEntity c) { String l = c.lastSkillLine == null ? "" : c.lastSkillLine; if (!l.isEmpty() && !sVilSaid.toString().endsWith(l + " | ")) sVilSaid.append(l).append(" | "); }
+    static void vilSaid(ClaudeEntity c) { String l = c.lastSkillLine == null ? "" : c.lastSkillLine; if (!l.isEmpty() && !sVilSaid.toString().endsWith(l + " | ")) sVilSaid.append(l).append(" | "); }
     /** The loot step's last line said and his hands free (an idle body goes to gear_up at once). */
     private static boolean vilDone(ClaudeEntity c) { return (sVilSaid.indexOf("the village looted") >= 0 || sVilSaid.indexOf("-> failed") >= 0) && c.tasks.isEmpty() && c.currentTask == null; }
-    private static boolean vilIdle(ClaudeEntity c) { return c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty(); }
-    private static void vilQueue(ClaudeEntity c, int[] t, String skill, String target) { c.tasks.clear(); c.skillQueue.clear(); c.lastSkillLine = ""; c.skillQueue.add(new com.claudemod.entity.life.Skills.Step(skill, target, 1)); sVilT0 = t[0]; }
-    private static void vilEnd(ClaudeEntity c, GameTestHelper h, ServerLevel level) {
+    static boolean vilIdle(ClaudeEntity c) { return c.tasks.isEmpty() && c.currentTask == null && c.skillQueue.isEmpty(); }
+    static void vilQueue(ClaudeEntity c, int[] t, String skill, String target) { c.tasks.clear(); c.skillQueue.clear(); c.lastSkillLine = ""; c.skillQueue.add(new com.claudemod.entity.life.Skills.Step(skill, target, 1)); sVilT0 = t[0]; }
+    static void vilEnd(ClaudeEntity c, GameTestHelper h, ServerLevel level) {
         c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.skillQueue.clear(); c.prefs.remove("stay_close"); c.prefs.remove("village_mode");
         com.claudemod.director.Structures.testPieces().clear(); com.claudemod.director.ClaudeLife.bedsSeen(c).clear(); c.getInventory().clearContent();
         for (int x = -4; x <= 24; x++) for (int z = -2; z <= 22; z++) for (int yy = 1; yy <= 9; yy++) level.setBlock(h.absolutePos(new BlockPos(x, yy, z)), (yy == 1 ? Blocks.GRASS_BLOCK : Blocks.AIR).defaultBlockState(), 2);

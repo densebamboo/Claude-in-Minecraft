@@ -186,6 +186,7 @@ public final class ClaudeChat {
           .append(them == null ? ", and where they are you don't know" : ", " + (int) dist + " blocks from " + (sees ? "them" : "where you last knew them"))
           .append(them == null ? "" : dist < 8 && sees ? ", right next to them" : dist < 32 ? ", close by" : ", off on your own")
           .append(". Never say you are on your way if you are already there.\n");
+        sb.append("TELLING THEM WHERE YOU ARE: ").append(sees ? "you two are in sight of each other: they can see you, no directions, no \"come over\"" : "\"" + com.claudemod.entity.life.Whereabouts.placeWords(c) + "\" (from the spawn everyone knows); \"my spot\", \"my furnace\", \"back home\" alone say nothing to someone who hasn't been there").append(".\n");
         sb.append("YOUR MINE: ").append(c.mineFace == null ? "none in progress"
                 : "you have one; its face is at " + c.mineFace.toShortString() + " (y=" + c.mineFace.getY() + "), "
                         + (int) Math.sqrt(c.mineFace.distSqr(c.blockPosition())) + " blocks from you" + (c.mineIsTunnel ? ", a strip mine" : ", a staircase going down"))
@@ -200,7 +201,7 @@ public final class ClaudeChat {
         sb.append(com.claudemod.entity.life.OwnEvents.describe(c));
         sb.append(Primitives.describe(c)); // the ore he saw with its spot, and his own patch sealing it (what dig_at / place_at need) // what he did himself, as facts (03:32 he left a diamond "no way to it" and told them he'd found no more)
         sb.append(com.claudemod.entity.life.Clocks.describe(c, level)); // the timers, exact (he told them drops "vanish after 3 min": it's 5)
-        sb.append("YOUR PLACES (yours; you know where they are): ").append(places(c, level)).append(".\n");
+        sb.append("YOUR PLACES (yours; you know where they are): ").append(places(c, level)).append(".\n").append(ClaudeLife.bedsLine(c));
         sb.append(GroundBuild.waterLine(c, player)); // (the water by them: "this river", request bench 21)
         if (c.level() == level) { com.claudemod.entity.life.BaseChoice.read(c, level, player); var tb = com.claudemod.entity.life.BaseChoice.theirs(c, level, player); // (their base by his owner book: "where's your base at?" three chat runs of five, standing 3 blocks from their chest and table; bench 15, 12-12)
             if (tb == null) sb.append(buildingBy(c, level, player)); // (no base of theirs on record: the building they stand by; bench 38 by chat, "where's your base at?" a block from their house)
@@ -413,6 +414,7 @@ public final class ClaudeChat {
         java.util.List<String> gearFix = new java.util.ArrayList<>();
         try { text = gearTruth(g, text, ask, gearFix); } catch (RuntimeException ex) { ClaudeMod.LOGGER.warn("[Claude reply truth] couldn't check the gear in \"{}\" ({}) (ClaudeChat.gearTruth)", text, ex.toString()); }
         try {
+            text = placeTruth(g, p, text, ask);
             String low = text.toLowerCase().replace('\u2019', '\'');
             String action = reply != null && reply.has("action") ? reply.get("action").getAsString() : "none";
             java.util.List<com.claudemod.entity.life.Skills.Step> q = new java.util.ArrayList<>(g.skillQueue);
@@ -471,6 +473,31 @@ public final class ClaudeChat {
             ClaudeMod.LOGGER.warn("[Claude reply truth] couldn't check \"{}\" ({}): said as it came (ClaudeChat.replyTruth)", text, ex.toString());
             return text;
         }
+    }
+    private static final java.util.regex.Pattern PT_PLACE = java.util.regex.Pattern.compile("\\b(?:(?:right|back|over|down|up) )*(?:at|by|beside|near|next to|in) (?:the|my|our)(?: own)? (blast furnace|furnace|smoker|crafting table|table|chest|bed|spot|place|camp|base)s?\\b");
+    private static final java.util.regex.Pattern PT_ASK = java.util.regex.Pattern.compile("\\bwya\\b|\\bwhere(?:'?re|'?s| are| r| is)? ?(?:you|u|ya|claude)\\b"), PT_ME = java.util.regex.Pattern.compile("\\b(?:i'?m|i am|im)\\b"), PT_COOK = java.util.regex.Pattern.compile("\\b(?:cooking|smelting|baking|roasting)\\b");
+    /**
+     * The places a line puts him at, and what he cooks there, against where he stands. A furnace, chest or bed he isn't by is taken out (they see him) or said as
+     * where he is (they don't); a true one, or "my spot", to someone who can't see him gets where that is. rr-audit 12-21: "in the swamp by my furnace" said 23 off
+     * it to the player looking at him (18:13:05), "back at my spot" to one who had just joined (18:09:47); stage 2847.
+     */
+    static String placeTruth(ClaudeEntity g, ServerPlayer p, String text, String ask) {
+        var level = (ServerLevel) g.level(); boolean see = com.claudemod.entity.life.Whereabouts.seesNow(g, p), asked = ask != null && PT_ASK.matcher(ask.toLowerCase()).find(); String was = text;
+        java.util.function.BiFunction<String, Integer, net.minecraft.world.level.block.state.BlockState> by = (kind, r) -> { for (var q : net.minecraft.core.BlockPos.withinManhattan(g.blockPosition(), r, 3, r)) { var s = level.getBlockState(q); if (BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath().endsWith(kind.replace(' ', '_'))) return s; } return null; };
+        if (PT_COOK.matcher(text.toLowerCase()).find() && g.skillQueue.stream().noneMatch(s -> s.skill().matches("smelt|obtain|gear_up|cook.*")) && !(g.currentTask instanceof com.claudemod.entity.life.Task.Smelt || g.currentTask instanceof com.claudemod.entity.life.Task.FurnaceLoad || g.currentTask instanceof com.claudemod.entity.life.Task.FurnaceTake)
+                && (g.furnaceReadyAt == null || g.furnaceReadyAt.isEmpty()) && !(by.apply("furnace", 6) instanceof net.minecraft.world.level.block.state.BlockState f && f.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT) && f.getValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.LIT))) {
+            String kept = dropClauses(text, "(?!.*\\b(?:not|no|don'?t|done|was|were|later|after|gonna|going to|will|if)\\b).*" + PT_COOK.pattern() + ".*"); if (!kept.isBlank()) text = kept; }
+        String low = text.toLowerCase().replace('\u2019', '\''), words = com.claudemod.entity.life.Whereabouts.placeWords(g); StringBuilder out = new StringBuilder(); int at = 0, tell = -1; var m = PT_PLACE.matcher(low);
+        while (m.find()) {
+            String cl = gtClause(low, m.start(), m.end()), kind = m.group(1); if (RT_NEG.matcher(cl).find() || RT_LATER.matcher(cl.replace("back to", "")).find() || !asked && !PT_ME.matcher(cl).find()) continue;
+            boolean named = kind.matches("spot|place|camp|base"), there = named ? g.myStations.stream().anyMatch(q -> q.closerThan(g.blockPosition(), 16)) : by.apply(kind, 6) != null;
+            if (there) { if (!see) tell = out.length() + m.end() - at; continue; }
+            out.append(text, at, m.start()); at = m.end(); if (!see && tell < 0 && !low.contains("spawn")) { out.append(words); tell = -2; }
+        }
+        out.append(text.substring(at)); if (tell >= 0 && !low.contains("spawn") && !low.matches("(?s).*-?\\d+[ ,]+-?\\d+[ ,]+-?\\d+.*")) out.insert(tell, " (" + words + ")");
+        String line = out.toString().replaceAll("\\s+([.,!?])", "$1").replaceAll(" {2,}", " ").trim();
+        if (!line.equals(was)) ClaudeMod.LOGGER.info("[Claude reply truth] \"{}\" said as \"{}\": where he is, {}, {} (ClaudeChat.placeTruth)", was, line, g.blockPosition().toShortString(), see ? "in their sight" : "out of their sight");
+        return line;
     }
     private static void rtAdd(java.util.List<String> fix, String s) { if (!fix.contains(s)) fix.add(s); }
     private static final java.util.regex.Pattern RT_JUMP = java.util.regex.Pattern.compile("\\b(?:jumping|leaping)\\b|\\b(?:dropping|hopping|jump|drop|hop) (?:down|off|over|across)\\b");

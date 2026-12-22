@@ -201,6 +201,13 @@ public final class Whereabouts {
             case TOLD -> "they told you they're at " + at + " (" + rel + "), " + age + assume;
         };
     }
+    /** Where he is in words anyone in the world can follow: from the world's spawn, where every player starts; his coordinates when that's too far to be of use, or in another dimension. "back at my spot" to someone who had just joined for the first time (rr-audit 18:09:47 12-21, stage 2847). */
+    public static String placeWords(ClaudeEntity g) {
+        var level = (net.minecraft.server.level.ServerLevel) g.level(); BlockPos sp = level.getSharedSpawnPos(), me = g.blockPosition(); double d = Math.hypot(me.getX() - sp.getX(), me.getZ() - sp.getZ());
+        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD || d > Weights.w("chat.spawn_landmark_blocks", 500)) return "at " + me.toShortString();
+        String up = me.getY() - sp.getY() > 10 ? ", up higher" : sp.getY() - me.getY() > 10 ? level.canSeeSky(me) ? ", lower down" : ", underground" : "";
+        return (d < 15 ? "right by spawn" : "about " + Math.round(d / 10) * 10 + " blocks " + Perception.compass(Vec3.ZERO, new Vec3(me.getX() - sp.getX(), 0, me.getZ() - sp.getZ())) + " of spawn") + up;
+    }
     static String heardAs(String sound) {
         if (sound == null) return "something";
         if (sound.contains("step")) return "footsteps";

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import com.claudemod.ClaudeMod;
@@ -296,7 +297,7 @@ public final class FarSight {
             double d = com.claudemod.director.Structures.distSqrTo(s.seen(), p);
             if (d <= MERGE * MERGE && d < bd) { bd = d; best = s; }
         }
-        if (best != null) { best.add(p, now); if (sg.strong && sg.sure && !best.sure) { best.sure = true; best.block = sg.label; } return best; }
+        if (best != null) { best.add(p, now); if (sg.strong && !best.sure && (sg.sure || buildingOnly(best) && weight(g, best) == 0)) { best.sure = sg.sure; best.block = sg.label; } return best; } // (a village's path, hay or job block among walls: a sign of the village itself, no longer "a building only"; by his own chests only a sure one says so: rr-audit 17:57 12-21, 191 blocks of a village still "no village path seen", stage 2845)
         String id = sg.id, label = sg.label; boolean sure = sg.sure; List<BlockPos> with = new ArrayList<>();
         if (!sg.strong) {
             if (!sg.house || underground(level, p)) { passed(g).add(p.asLong()); return null; }
@@ -317,6 +318,37 @@ public final class FarSight {
         if (made == null) made = new HashMap<>(); made.merge(g.getUUID(), 1, Integer::sum);
         ClaudeMod.LOGGER.info("[Claude sense] saw {} at {} from {}, {} blocks off ({}): {} on record, as much of it as he saw (FarSight.addSeen)", label, p.toShortString(), g.blockPosition().toShortString(), (int) dist, how, kindName(id));
         return s;
+    }
+
+    /** Known by the blocks any building is made of, nothing else. */
+    static boolean buildingOnly(Perception.Sighting s) { return s.block() != null && s.block().endsWith("(a building)"); }
+    /** A villager seen or heard about there: where they live is a village, whatever its houses are built of. Two of them (one may be a player's, or lost), or one by houses that aren't by his own chests. rr-audit 17:56-18:13 12-21: three heard within 14 of him all along, "no bell, villager or village path seen, so no village known there" (stage 2845). */
+    static void villager(ClaudeEntity g, ServerLevel level, Vec3 at) {
+        BlockPos p = BlockPos.containing(at); double r = Weights.w("village.villager_blocks", 32); Perception.Sighting near = villageNear(g, level, p, r);
+        if (near != null && near.sure) return;
+        if ((near == null || weight(g, near) < 0) && Perception.known(g, net.minecraft.world.entity.npc.Villager.class, new net.minecraft.world.phys.AABB(p).inflate(r)).size() < 2) return;
+        isVillage(g, level, near, p, "villagers");
+    }
+    private static Perception.Sighting villageNear(ClaudeEntity g, ServerLevel level, BlockPos p, double r) {
+        Perception.Sighting best = null; double bd = r * r;
+        for (Perception.Sighting s : Perception.sightList(g)) if (s.dim() == level.dimension() && s.id().equals("village")) { double d = com.claudemod.director.Structures.distSqrTo(s.seen(), p); if (d <= bd) { bd = d; best = s; } }
+        return best;
+    }
+    private static void isVillage(ClaudeEntity g, ServerLevel level, Perception.Sighting near, BlockPos p, String by) {
+        String was = near == null ? "nothing on record there" : near.block();
+        if (near == null) Perception.sightList(g).add(new Perception.Sighting("village", level.dimension(), p, g.tickCount, by, true)); else { near.sure = true; near.block = by; near.tick = g.tickCount; }
+        ClaudeMod.LOGGER.info("[Claude sense] a village by {}: {} (it was: {}) (FarSight.isVillage)", p.toShortString(), by, was);
+    }
+    private static final Pattern TOLD = Pattern.compile("^(?:(?:hey|hi|yo|ok|okay|bro|dude|man|claude|but|well|no|nah|um|uh|lol)[ ,]+)*(you'?re|you are|ur|we'?re|we are|i'?m|i am|this is|that'?s|there'?s|there is)(?: (?:literally|already|right|still|actually|standing|now|here|just|inside|in|at|by|near|next|to|on|beside|the middle of))* (?:a|the|this|that|some)(?: \\w+)? villages?\\b(.*)$");
+    /** "you're in a village": their word is knowledge, where he stands (where he knows them to be, for "i'm in a village"). A question, an if, a "not", a "to the north" isn't. rr-audit 18:13 12-21: told so, and "no village here that i can see" (stage 2846). shortcut: villages only; another kind when a line of theirs needs it. */
+    static void told(ClaudeEntity g, ServerPlayer p, ServerLevel level, String low) {
+        for (String line : low.split("(?<=[.!?;,])\\s+")) {
+            Matcher m = TOLD.matcher(line.trim()); if (!m.find() || line.contains("?")) continue;
+            String who = m.group(1); boolean me = who.startsWith("i"), there = who.startsWith("there") || who.startsWith("that");
+            if (there && !m.group(2).matches(".*\\b(here|by you|near you|next to you|around you|behind you|in front of you)\\b.*")) continue; // (somewhere else: not where)
+            Vec3 at = me ? Whereabouts.believed(g, p) : g.position(); if (at == null) continue;
+            BlockPos c = BlockPos.containing(at); isVillage(g, level, villageNear(g, level, c, 48), c, "their word"); return;
+        }
     }
 
     // ---- the scans ----
@@ -467,7 +499,7 @@ public final class FarSight {
     }
     /** How much a sighting says "this is one": 1 a sign of the thing itself (a bell, a dirt path, nether brick), 0 only the blocks any building is made of, -1 such a building by his own chests or stations (his own place, or theirs). */
     public static int weight(ClaudeEntity g, Perception.Sighting s) {
-        if (s.block() == null || !s.block().endsWith("(a building)")) return 1;
+        if (!buildingOnly(s)) return 1;
         for (BlockPos p : g.storageChests) if (s.near(p, 16)) return -1;
         for (BlockPos p : g.myStations) if (s.near(p, 16)) return -1;
         return 0;
@@ -486,7 +518,7 @@ public final class FarSight {
         List<String> out = new ArrayList<>();
         for (Perception.Sighting s : pick) {
             BlockPos n = s.nearestCell(eye); int ago = Math.max(0, (g.tickCount - s.tick()) / 20);
-            out.add(s.block() + " (" + (!s.sure() && s.id().equals("village") ? "a building only: no bell, villager or village path seen, so no village known there (maybe a player's)" : (s.sure() ? "" : "maybe ") + kindName(s.id())) + (weight(g, s) < 0 ? ", by your own chests: your own place or theirs" : "") + ") " + where(g, n) + " (" + s.size() + " block(s) of it seen, last " + (ago < 120 ? ago + " s" : ago / 60 + " min") + " ago; nearest block of it you saw " + n.getX() + " " + n.getY() + " " + n.getZ() + ")");
+            out.add(s.block() + " (" + (buildingOnly(s) ? "a building only: no bell, villager or village path seen, so no village known there (maybe a player's)" : (s.sure() ? "" : "maybe ") + kindName(s.id())) + (weight(g, s) < 0 ? ", by your own chests: your own place or theirs" : "") + ") " + where(g, n) + " (" + s.size() + " block(s) of it seen, last " + (ago < 120 ? ago + " s" : ago / 60 + " min") + " ago; nearest block of it you saw " + n.getX() + " " + n.getY() + " " + n.getZ() + ")");
         }
         return String.join("; ", out) + ". To go to one: go_to with its kind (\"fortress\") or those coordinates";
     }
@@ -514,6 +546,7 @@ public final class FarSight {
     public static boolean heard(ClaudeEntity g, ServerPlayer p, String raw) {
         if (!(g.level() instanceof ServerLevel level) || p.level() != g.level()) return false;
         String low = raw.toLowerCase(Locale.ROOT).replace('’', '\'');
+        told(g, p, level, low);
         if (SKIP.matcher(low).find()) return false;
         if (asked == null) asked = new HashMap<>();
         Integer at = asked.get(g.getUUID()); boolean recent = at != null && g.tickCount - at <= 20 * 120 && at <= g.tickCount;

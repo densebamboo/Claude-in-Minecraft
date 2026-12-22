@@ -587,7 +587,8 @@ public class ClaudeEntity extends ServerPlayer {
         if (foe) com.claudemod.entity.life.CombatLog.swing(this);
         float hp0 = target instanceof net.minecraft.world.entity.LivingEntity l0 ? l0.getHealth() : 0; int iframes = target.invulnerableTime;
         double reach = Math.sqrt(target.getBoundingBox().distanceToSqr(getEyePosition())); boolean line = hasLineOfSight(target);
-        super.attack(target);
+        try { super.attack(target); } // another mod's listener that throws (on the hit, on the kill) doesn't cost him the swing: a player's click that throws is logged and dropped by the server too, and he plays on
+        catch (RuntimeException ex) { if (level().isClientSide) throw ex; ClaudeMod.LOGGER.warn("[Claude fight] something threw on his swing at the {} ({} HP left): the swing stands (ClaudeEntity.attack)", target.getType().getDescription().getString(), target instanceof net.minecraft.world.entity.LivingEntity l2 ? l2.getHealth() : -1, ex); }
         if (foe && target instanceof net.minecraft.world.entity.LivingEntity l1 && l1.getHealth() >= hp0) // (a swing that took nothing: why, for the fight review)
             com.claudemod.entity.life.CombatLog.missed(this, iframes > 10 ? "its hurt frames" : reach > 3.0 ? "out of reach" : !line ? "no line of sight" : l1.isBlocking() ? "its shield" : "nothing taken");
     }

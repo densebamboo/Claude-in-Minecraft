@@ -110,13 +110,13 @@ public final class BaseChoice {
     }
 
     /** A village he has seen by its own signs (a bell, a job block, its hay: not only a building's planks, a player's house is that too) within base.village_blocks (32) of p: its houses' beds and chests are the village's. */
-    static boolean inVillage(ClaudeEntity g, ServerLevel level, BlockPos p) { int r = (int) w("base.village_blocks", 32); for (var s : Perception.sightings(g)) if (s.dim() == level.dimension() && s.id().contains("village") && (s.sure || !String.valueOf(s.block()).endsWith("(a building)")) && s.near(p, r)) return true; return false; }
+    static boolean inVillage(ClaudeEntity g, ServerLevel level, BlockPos p) { int r = (int) w("base.village_blocks", 32); for (var s : Perception.sightings(g)) if (s.dim() == level.dimension() && s.id().contains("village") && FarSight.weight(g, s) > 0 && s.near(p, r)) return true; return false; }
     /** That player's base as he knows it, or null: a chest of theirs with their bed or a station of theirs within 24 of it (a lone chest out in the wild is no base). */
     public static Theirs theirs(ClaudeEntity g, ServerLevel level, ServerPlayer who) {
         if (who == null) return null;
         List<BlockPos> chests = new ArrayList<>(), stations = new ArrayList<>();
         for (var e : book(g).entrySet()) { if (!e.getValue().id().equals(who.getUUID()) || !e.getValue().dim().equals(dim(level))) continue; BlockPos p = e.getKey();
-            if (e.getValue().chest()) chests.add(p); else stations.add(p); }
+            if (e.getValue().chest()) chests.add(p); else if (!level.isLoaded(p) || !com.claudemod.director.Hands.secondHalf(level.getBlockState(p))) stations.add(p); } // (a bed is one, not its two halves)
         BlockPos bed = who.getRespawnDimension() == level.dimension() ? who.getRespawnPosition() : null;
         if (chests.isEmpty()) return null;
         BlockPos c0 = chests.get(0); boolean lived = bed != null && bed.distSqr(c0) <= 24 * 24;

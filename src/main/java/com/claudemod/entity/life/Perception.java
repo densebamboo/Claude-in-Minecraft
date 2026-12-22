@@ -117,7 +117,7 @@ public final class Perception {
         Vec3 r = f.cross(new Vec3(0, 1, 0)); r = r.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : r.normalize(); Vec3 u = r.cross(f).normalize();
         for (net.minecraft.world.entity.player.Player pl : level.players()) if (pl != g && tagSeen(level, pl, eye, f, r, u)) m.tagged.put(pl.getUUID(), new Contact(pl.getUUID(), pl.getType(), pl.position(), now, How.SEEN, "nametag"));
         for (Entity e : level.getEntities(g, g.getBoundingBox().inflate(128), e -> e.isAlive() && !(e instanceof ExperienceOrb))) {
-            if (sees(level, e, eye, f, r, u)) m.seen.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), now, How.SEEN, null));
+            if (sees(level, e, eye, f, r, u)) { m.seen.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), now, How.SEEN, null)); if (e instanceof net.minecraft.world.entity.npc.Villager) FarSight.villager(g, level, e.position()); }
             else if (e.distanceTo(g) <= TOUCH) m.felt.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), now, How.FELT, null));
         }
         for (UUID id : new ArrayList<>(m.heard.keySet())) checkSpot(level, m, id, eye, f, r, u, now);
@@ -223,6 +223,7 @@ public final class Perception {
             Mind m = mind(g); int now = g.tickCount;
             Contact c = new Contact(src0 == null ? null : src0.getUUID(), src0 == null ? null : src0.getType(), est, now, How.HEARD, id);
             if (src0 != null) m.heard.put(src0.getUUID(), c);
+            if (src0 instanceof net.minecraft.world.entity.npc.Villager) FarSight.villager(g, (ServerLevel) lv, est);
             if (src0 != null) FortressScout.heard(g, est, src0.getType(), d); // (a blaze or wither skeleton: a fortress by ear)
             m.sounds.addFirst(c); while (m.sounds.size() > 24) m.sounds.removeLast();
             heardSign(g, lv, est, d, src0, id); // (a sculk sensor's clicks, a spawner's mobs: a hazard known by ear)

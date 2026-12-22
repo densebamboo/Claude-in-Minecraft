@@ -52,7 +52,7 @@ public final class Keys {
         if (hit != null && !using && !swapped) { // (vanilla: a click while the right button is down is lost, so a hit comes the tick after it's let go; a new item's damage counts from the next tick)
             if (hit instanceof Player) hit = null; else if (sweeps(p, hit) != null) { jump = true; hit = null; } // (off the ground no sword sweeps)
             if (hit != null && reaches(p, hit)) { p.attack(hit); p.swing(InteractionHand.MAIN_HAND); } }
-        if (using && use != p.getUsedItemHand()) p.releaseUsingItem();
+        if (using && use != p.getUsedItemHand() && !((p.getUseItem().getItem() instanceof net.minecraft.world.item.ProjectileWeaponItem || p.getUseItem().getItem() instanceof net.minecraft.world.item.TridentItem) && someone(p))) p.releaseUsingItem(); // (a shot let go at a person: never, he holds it)
         else if (use != null && !using) p.gameMode.useItem(p, p.level(), p.getItemInHand(use), use);
         if (work != null && !p.isUsingItem()) work.run();
         feet(p, go ? walk : Vec3.ZERO, yaw, p.isUsingItem());
@@ -68,13 +68,15 @@ public final class Keys {
     /** The sprint key would do something for him (LocalPlayer.canStartSprinting). */
     static boolean canSprint(ServerPlayer p) { return p.getFoodData().getFoodLevel() > 6 && !p.isUsingItem() && !p.hasEffect(MobEffects.BLINDNESS); }
 
-    /** The point of its box nearest his eyes: where his crosshair goes for a hit. An enderman's legs, as low as he gets: one looked in the eyes near by is gone (EndermanLookForPlayerGoal). */
+    /** The point of its box nearest his eyes: how far his hand has to get. */
+    static Vec3 near(ServerPlayer p, Entity e) { Vec3 eye = p.getEyePosition(); var b = e.getBoundingBox().deflate(0.02); return new Vec3(Mth.clamp(eye.x, b.minX, b.maxX), Mth.clamp(eye.y, b.minY, b.maxY), Mth.clamp(eye.z, b.minZ, b.maxZ)); }
+    /** Where his crosshair goes for a hit: that point; on an enderman its legs, as low as his hand gets: one looked in the eyes from under 4 blocks is gone (EndermanLookForPlayerGoal). */
     public static Vec3 aim(ServerPlayer p, Entity e) {
-        Vec3 eye = p.getEyePosition(); var b = e.getBoundingBox().deflate(0.02); Vec3 at = new Vec3(Mth.clamp(eye.x, b.minX, b.maxX), Mth.clamp(eye.y, b.minY, b.maxY), Mth.clamp(eye.z, b.minZ, b.maxZ)); if (!(e instanceof net.minecraft.world.entity.monster.EnderMan)) return at;
-        double r = p.entityInteractionRange() - 0.05, flat = at.subtract(eye).horizontalDistance(); return flat >= r ? at : new Vec3(at.x, Mth.clamp(eye.y - Math.sqrt(r * r - flat * flat), b.minY, at.y), at.z);
+        Vec3 at = near(p, e), eye = p.getEyePosition(); if (!(e instanceof net.minecraft.world.entity.monster.EnderMan)) return at;
+        double r = p.entityInteractionRange() - 0.05, flat = at.subtract(eye).horizontalDistance(); return new Vec3(at.x, flat >= r ? e.getY() : Mth.clamp(eye.y - Math.sqrt(r * r - flat * flat), e.getY(), at.y), at.z);
     }
     /** In reach of a click, nothing solid between: the client's own rule. */
-    public static boolean reaches(ServerPlayer p, Entity e) { Vec3 at = aim(p, e); double r = p.entityInteractionRange(); return p.getEyePosition().distanceToSqr(at) <= r * r && open(p, p.getEyePosition(), at); }
+    public static boolean reaches(ServerPlayer p, Entity e) { Vec3 at = near(p, e); double r = p.entityInteractionRange(); return p.getEyePosition().distanceToSqr(at) <= r * r && open(p, p.getEyePosition(), at); }
     static boolean open(Entity p, Vec3 from, Vec3 to) { return p.level().clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS; }
 
     /** Whom a hit on that one would sweep that he isn't fighting (a person, a pet, a villager, a calm enderman); null: nobody. The game's own conditions for a sweep (Player.attack). */
@@ -86,9 +88,11 @@ public final class Keys {
     /** After him now, or a monster by nature: never a person, a pet, or a mob that only fights back and is calm. */
     static boolean foe(LivingEntity p, LivingEntity m) { return !(m instanceof Player) && !(m instanceof OwnableEntity o && o.getOwnerUUID() != null) && (m instanceof Mob a && a.getTarget() == p || m instanceof Enemy && !(m instanceof NeutralMob)); }
 
+    /** A person where he looks, within a block and a half of that line. */
+    private static boolean someone(ServerPlayer p) { Vec3 a = p.getEyePosition(), b = a.add(p.getViewVector(1).scale(64)); for (Player o : p.serverLevel().players()) if (o != p && !o.isSpectator() && o.getBoundingBox().inflate(1.5).clip(a, b).isPresent()) return true; return false; }
     /** Meeting an enderman's eyes sets it on him (vanilla: within 0.025 / distance of them, in sight): his eyes go under it. */
     private void offEndermen(ServerPlayer p) {
-        for (var e : p.level().getEntitiesOfClass(net.minecraft.world.entity.monster.EnderMan.class, p.getBoundingBox().inflate(64), e -> e.isAlive() && e.getTarget() != p)) {
+        for (var e : p.level().getEntitiesOfClass(net.minecraft.world.entity.monster.EnderMan.class, p.getBoundingBox().inflate(64), Entity::isAlive)) {
             Vec3 to = e.getEyePosition().subtract(p.getEyePosition()); double d = to.length(); if (p.getViewVector(1).dot(to.normalize()) > 1 - 0.0375 / d && p.hasLineOfSight(e)) p.setXRot(Math.min(90, p.getXRot() + 25)); }
     }
 }

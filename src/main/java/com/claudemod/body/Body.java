@@ -13,7 +13,7 @@ import net.minecraft.world.level.Level;
 /** His body: one move at a time, by a player's keys. It does what it's told, exactly, and says what came of it. */
 public final class Body {
     /** The tools of his hands, each from its own file. */
-    static final List<Act> ACTS = List.of(Walk.GO);
+    static final List<Act> ACTS = List.of(Walk.GO, Fight.FIGHT, Reflex.STANCE);
 
     /** A stage's: this body, whatever the config says. */
     public static boolean test;
@@ -22,11 +22,14 @@ public final class Body {
 
     private final ClaudeEntity g;
     private Move move;
+    public final Reflex reflex;
+    /** What was pressed last. */
+    public Keys keys;
     /** The cells he has seen in this world: all a way of his is made of. shortcut: kept till he changes worlds or the game restarts, 16 bytes a cell; a store by chunk if a long run makes it big. */
     final LongOpenHashSet seen = new LongOpenHashSet();
     private net.minecraft.resources.ResourceKey<Level> world;
 
-    private Body(ClaudeEntity g) { this.g = g; }
+    private Body(ClaudeEntity g) { this.g = g; reflex = new Reflex(g); }
 
     /** Each tick, after his mind and his senses. */
     public void tick() {
@@ -36,7 +39,7 @@ public final class Body {
             End e = move.tick(g, k);
             if (e != null) { move = null; Job j = Job.on(g); if (j != null) j.end = e; }
         } else k.look = g.getLookControl().wanted(); // (whoever speaks to him, a sound: Mind.gaze, Perception)
-        k.press(g);
+        reflex.tick(k); keys = k; k.press(g);
     }
 
     public void take(Move m) { move = m; }

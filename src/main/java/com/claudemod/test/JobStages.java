@@ -39,6 +39,7 @@ final class JobStages {
             case 2917 -> st2917(stage, t, c, h, level, mock);
             case 2931 -> st2931(stage, t, c, h, level, mock);
             case 3052 -> st3052(stage, t, c, h, level, mock);
+            case 3053 -> st3053(stage, t, c, h, level, mock);
             case 2919 -> st2919(stage, t, c, h, level, mock);
             case 2932 -> st2932(stage, t, c, h, level, mock);
             case 2921 -> st2921(stage, t, c, h, level, mock);
@@ -199,6 +200,17 @@ final class JobStages {
         ClaudeBodyTest.check(t[0] < 40 + 20 * 40, "not done in 40 s; " + c.currentTask + " " + c.tasks + "; told: " + all); return true;
     }
     private static int phaseAt = -1;
+    /** Stage 3053 (dragon run 10:41:29 12-22: "Not done: your food is 17, as before", after three porkchops and a salmon in the middle of a fight): what he ate counts, though the hunger is back where it was when he's through. */
+    private static boolean st3053(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 60750, c, h, level, mock);
+        if (t[0] == 20) MindStages.lead(said -> said.contains("have a bite") ? MindStages.call("a1", "skill", "\"name\":\"eat\",\"for\":\"me\"") : "");
+        if (t[0] == 38) { c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 2)); c.getFoodData().setFoodLevel(6); c.getFoodData().setSaturation(0); }
+        if (t[0] == 40) ChatListener.respond(mock[0], "have a bite", false);
+        if (t[0] < 41) return true; if (c.getInventory().countItem(Items.COOKED_BEEF) < 2 && c.getFoodData().getFoodLevel() > 6) { c.getFoodData().setFoodLevel(6); c.getFoodData().setSaturation(0); }
+        String all = MindStages.api.all(); ClaudeBodyTest.check(t[0] < 40 + 20 * 30, "not over in 30 s: " + c.currentTask + " " + c.tasks + "; told: " + all); if (!all.contains("{a1}")) return true;
+        int ate = 2 - c.getInventory().countItem(Items.COOKED_BEEF); String told = all.substring(all.indexOf("{a1}")); ClaudeBodyTest.check(ate > 0, "setup: he ate nothing: " + told); c.getFoodData().setFoodLevel(20); c.getInventory().clearContent();
+        ClaudeBodyTest.check(!told.contains("Not done"), ate + " steak(s) eaten, and told as: " + told); MindStages.rules(); MindStages.done(stage, t, c, level, o, ate + " eaten, told as done"); return true;
+    }
     private static int s3052Case, s3052At; private static BlockPos s3052Lay; private static ItemEntity s3052One; private static double s3052Near; private static String s3052Said;
     /**
      * Stage 3052 (dragon run 10:48:04.7-10:48:15.3 12-22, death 6): the blaze rod he was sent for in his pack, and `take` walked on for ten seconds to the cell it had lain in, among the blazes. A wool 12 off comes to him on the way (a stream, a mob's push; here by hand):

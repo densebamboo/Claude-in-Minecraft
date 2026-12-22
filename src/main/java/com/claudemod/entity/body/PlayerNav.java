@@ -119,6 +119,7 @@ public final class PlayerNav {
         }
         @Override public PathType getPathType(net.minecraft.world.level.pathfinder.PathfindingContext c, int x, int y, int z) {
             PathType t = super.getPathType(c, x, y, z);
+            if (t == PathType.DAMAGE_FIRE && mid(c.level(), new BlockPos(x, y, z)) > 0.6) return PathType.BLOCKED; // a solid block that burns (magma) is a wall: the game types it as burning before it asks whether it's solid (two minutes at one in his tunnel, stage 3055)
             if (t != PathType.OPEN && t != PathType.WALKABLE && t != PathType.TRAPDOOR) return t;
             var lv = c.level(); BlockPos q = new BlockPos(x, y, z);
             if (!lv.getBlockState(q).is(net.minecraft.tags.BlockTags.CLIMBABLE) && mid(lv, q) > 0.6) return PathType.BLOCKED; // a block in the cell's middle higher than he steps (a trapdoor shut in its top half, a table): a floor for the cell over it, no cell to walk in, whatever its type says (45 s of shuffle at a chest under a shut trapdoor, rr-audit 18:35-18:36 12-21, stage 2853)

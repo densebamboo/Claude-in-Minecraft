@@ -26,6 +26,8 @@ final class BlazeHoldStages {
             case 3048: return st3048(stage, t, c, h, level, mock);
             case 3049: return st3049(stage, t, c, h, level, mock);
             case 3051: return st3051(stage, t, c, h, level, mock);
+            case 3054: return st3054(stage, t, c, h, level, mock);
+            case 3055: return st3055(stage, t, c, h, level, mock);
             case 2093: return st2093(stage, t, c, h, level, mock);
             case 2541: return st2541(stage, t, c, h, level, mock);
             case 2542: return st2542(stage, t, c, h, level, mock);
@@ -212,6 +214,7 @@ final class BlazeHoldStages {
         check(in, "at 14 health with nothing to eat, sent for rods 16 off the spawner, he isn't walled in beside it" + (over ? " and the step is over" : "") + ": " + end); pass(stage, t, "nothing to heal on: walled in by the spawner as he is, " + end); return true;
     }
 
+
     private static int s3051T, s3051Case, s3051Mark; private static float s3051Hp; private static String s3051Said;
     /**
      * Stage 3051 (dragon run 10:48:00-10:48:17 12-22, death 6): out of his pocket for a blaze rod, a charged blaze came on to him, 0.6 to 1.3 off, and touched him nine times, 20 -> 0. A blaze that near only touches (vanilla's BlazeAttackGoal under 2 blocks) and stays lit all the while, and
@@ -220,7 +223,7 @@ final class BlazeHoldStages {
     static boolean st3051(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = MindStages.scene(t, 60550, c, h, level, mock);
         if (t[0] == 1) { s3051T = -1; s3051Case = 0; s3051Said = ""; com.claudemod.entity.life.FortressFight.reset(c); }
-        if (t[0] == 12) { var inv = c.getInventory(); inv.clearContent(); inv.add(new ItemStack(Items.DIAMOND_SWORD)); c.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); }
+        if (t[0] == 12) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-26, -1, -10), o.offset(26, -1, 10))) if (Math.abs(q.getX() - o.getX()) > 16) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2); /* (ground beyond both ends of his errand: the blaze drifted off over the edge, 6 off and no way to it, red once in five) */ var inv = c.getInventory(); inv.clearContent(); inv.add(new ItemStack(Items.DIAMOND_SWORD)); c.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); }
         if (t[0] == 20) MindStages.lead(said -> said.contains("over there") ? MindStages.call("a1", "go", "\"to\":\"" + MindStages.xyz(o.offset(12, 0, 0)) + "\"") : said.contains("back here") ? MindStages.call("a2", "go", "\"to\":\"" + MindStages.xyz(o.offset(-12, 0, 0)) + "\"") : "");
         if (t[0] == 40) { s3051Mark = t[0]; com.claudemod.llm.ChatListener.respond(mock[0], "go over there", false); }
         if (t[0] < 41) return true;
@@ -236,10 +239,59 @@ final class BlazeHoldStages {
             for (var e : MindStages.foes) e.discard(); MindStages.foes.clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.clearFire();
             if (!three) { c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); } check(three, "a charged blaze come on to him on his errand, not fought off: " + end);
             s3051Said += (s3051Said.isEmpty() ? "" : "; ") + end; if (s3051Case++ == 0) { s3051T = -1; s3051Mark = t[0]; com.claudemod.llm.ChatListener.respond(mock[0], "now back here", false); return true; }
-            c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); com.claudemod.entity.life.FortressFight.reset(c); MindStages.rules(); MindStages.done(stage, t, c, level, o, s3051Said); }
+            c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); com.claudemod.entity.life.FortressFight.reset(c); for (BlockPos q : BlockPos.betweenClosed(o.offset(-26, -1, -10), o.offset(26, -1, 10))) if (Math.abs(q.getX() - o.getX()) > 16) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); MindStages.rules(); MindStages.done(stage, t, c, level, o, s3051Said); }
         return true;
     }
 
+    private static int s3054T, s3054Case, s3054Hits, s3054Shots, s3054All; private static float s3054Hp; private static boolean s3054Was; private static String s3054Said; private static final java.util.List<String> s3054Off = new java.util.ArrayList<>();
+    /**
+     * Stage 3054 (dragon run 11:21:54 and 11:45:14 12-22, on his way with his things): a piglin 5 off with a crossbow, its arrow in him, his shield in hand and up 4 and 3 ticks when it struck (a block needs 5). A loaded crossbow looses within two seconds, and its bolt is there in 3 ticks from 5 off:
+     * the shield has to be up while it's loaded, and out of a fight nothing looked at the crossbow at all. Here he walks past one three times, 5 off, its crossbow loaded; then he's in the air over a gap of three as it gets loaded, and lands on the far side (the shield up there, he fell short).
+     */
+    static boolean st3054(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 60850, c, h, level, mock), me = o.above(6);
+        if (t[0] == 1) { s3054T = -1; s3054Case = s3054Hits = s3054Shots = s3054All = 0; s3054Said = ""; s3054Was = false; s3054Off.clear(); }
+        if (t[0] == 12) { c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            for (BlockPos q : BlockPos.betweenClosed(me.offset(-4, -1, -1), me.offset(9, -1, 1))) if (q.getX() <= me.getX() || q.getX() >= me.getX() + 4) level.setBlock(q, Blocks.NETHERRACK.defaultBlockState(), 2); level.setBlock(me.offset(2, -1, 5), Blocks.NETHERRACK.defaultBlockState(), 2); }
+        if (t[0] == 20) MindStages.lead(said -> "");
+        if (t[0] == 40) com.claudemod.llm.ChatListener.respond(mock[0], "I'm off, back soon", false);
+        if (t[0] < 60) return true;
+        boolean walk = s3054Case < 3; BlockPos at = walk ? o.offset(0, 0, 5) : me.offset(2, 0, 5);
+        if (MindStages.foes.isEmpty()) { var pg = EntityType.PIGLIN.create(level); pg.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 90, 0); pg.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.CROSSBOW)); pg.setImmuneToZombification(true); pg.setPersistenceRequired(); pg.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0); pg.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(200); pg.setHealth(200); pg.setNoAi(!walk); level.addFreshEntity(pg); MindStages.foes.add(pg);
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getNavigation().stop(); c.urgentAttacker = null; BlockPos from = walk ? o.offset(-4, 0, 0) : me.west(3); c.teleportTo(level, from.getX() + 0.5, from.getY(), from.getZ() + 0.5, -90f, 0f); c.setHealth(20); c.getFoodData().setFoodLevel(17); s3054T = -1; s3054Was = false; s3054Hp = 20; return true; }
+        var pg = (net.minecraft.world.entity.monster.piglin.Piglin) MindStages.foes.get(0); pg.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET, c); com.claudemod.entity.life.Perception.noteSeenTest(c, pg); boolean loaded = net.minecraft.world.item.CrossbowItem.isCharged(pg.getMainHandItem());
+        String end; if (walk) { if (s3054Was && !loaded) s3054Shots++; s3054Was = loaded;
+            if (s3054T < 0) { check(t[0] < 60 + 20 * 60, "setup: its crossbow never loaded"); if (!loaded) return true; s3054T = t[0]; c.tasks.add(new Task.GoTo(o.offset(12, 0, 0), 1)); }
+            if (c.getHealth() < s3054Hp - 0.5f) { s3054Hits++; c.setHealth(20); } s3054Hp = c.getHealth(); if (t[0] - s3054T < 20 * 4) return true;
+            end = "walk " + (s3054Case + 1) + " past it, 4 s: " + s3054Shots + " shots, " + s3054Hits + " in him, now at " + c.blockPosition().subtract(o).toShortString() + ", doing " + c.currentTask; s3054All += s3054Shots; if (s3054Hits > 0) s3054Off.add(end);
+        } else { BlockPos in = c.blockPosition().subtract(me); if (s3054T < 0) { s3054T = t[0]; c.tasks.add(new Task.GoTo(me.east(8), 1)); }
+            if (in.getX() >= 1 && in.getX() <= 3 && !c.onGround() && !loaded) { pg.setNoAi(false); pg.getMainHandItem().set(net.minecraft.core.component.DataComponents.CHARGED_PROJECTILES, net.minecraft.world.item.component.ChargedProjectiles.of(new ItemStack(Items.ARROW))); s3054Was = true; }
+            boolean fell = in.getY() < -1, over = in.getX() >= 4 && c.onGround(); if (!fell && !over && t[0] - s3054T < 20 * 10) return true; check(s3054Was, "setup: never in the air over the gap, at " + in.toShortString() + ", doing " + c.currentTask);
+            end = "a jump as it's loaded: " + (over ? "over" : "not over, at " + in.toShortString()); if (!over) s3054Off.add(end); }
+        s3054Said += (s3054Said.isEmpty() ? "" : "; ") + end; pg.discard(); MindStages.foes.clear(); s3054Hits = s3054Shots = 0; for (var a : level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class, new net.minecraft.world.phys.AABB(o).inflate(30))) a.discard();
+        if (s3054Case++ < 3) return true;
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); for (BlockPos q : BlockPos.betweenClosed(me.offset(-4, -1, -1), me.offset(9, -1, 5))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+        check(s3054All > 1, "setup: it hardly shot: " + s3054Said); check(s3054Off.isEmpty(), "a loaded crossbow 5 off, his shield in hand: " + String.join("; ", s3054Off)); MindStages.rules(); MindStages.done(stage, t, c, level, o, s3054Said); return true;
+    }
+    private static int s3055T;
+    /**
+     * Stage 3055 (dragon run 11:33:45 on 12-22, 75 34 31 in the Nether): in his own tunnel through a magma bed, two minutes and more on one cell, walking at the wall beside him. His plain route to the cell four on led through 76 34 30, a solid magma block: the game's path search types a block that burns before it asks whether it's solid, and his price for "burns" made it a cell to step through.
+     * The tunnel here is that one, read from the save: a step down, a step up, two on.
+     */
+    static boolean st3055(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 60950, c, h, level, mock), me = o.above(3);
+        String[][] rows = {{"######", "######", "######", "######", "####g#", "###ggg"}, {"##mm##", "##mmm#", "##mmm#", "##.mm#", "###mmm", "###mmg"}, {"#m.mm#", "#m.mm#", "#m.mmm", "#m.mmm", "##.mmm", "##.mmm"}, {"#m.mm#", "#m.mmm", "#m.mmm", "#m.mmm", "##.mmm", "##.mmm"}, {"##.m##", "##.mm#", "##.mmm", "##..mm", "##m.mm", "##m.mm"}, {"##.###", "##.###", "##.mm#", "##..m#", "#...mm", "#...mm"}}; // (y 32 to 37, z 27 to 32, x 73 to 78)
+        if (t[0] == 1) s3055T = -1;
+        if (t[0] == 12) { for (BlockPos q : BlockPos.betweenClosed(me.offset(-3, -3, -5), me.offset(4, 5, 3))) level.setBlock(q, Blocks.NETHERRACK.defaultBlockState(), 2);
+            for (int y = 0; y < 6; y++) for (int z = 0; z < 6; z++) for (int x = 0; x < 6; x++) { char b = rows[y][z].charAt(x); level.setBlock(me.offset(x - 2, y - 2, z - 4), (b == 'm' ? Blocks.MAGMA_BLOCK : b == 'g' ? Blocks.GRAVEL : b == '.' ? Blocks.AIR : Blocks.NETHERRACK).defaultBlockState(), 2); }
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); }
+        if (t[0] < 20) return true;
+        if (s3055T < 0) { c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getNavigation().stop(); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 180f, 0f); c.setHealth(20); s3055T = t[0]; return true; }
+        int n = t[0] - s3055T; if (n == 5) c.tasks.add(new Task.GoTo(me.north(4), 0.9)); BlockPos in = c.blockPosition().subtract(me); boolean there = in.getZ() <= -4; if (n < 6 || !there && n < 20 * 8) return true;
+        String end = String.format("%.1f s, at %s from where he stood, health %.0f", (n - 5) / 20.0, in.toShortString(), c.getHealth()); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
+        for (BlockPos q : BlockPos.betweenClosed(me.offset(-3, -3, -5), me.offset(4, 5, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+        check(there, "four on in his tunnel through magma, a step down and one up: " + end); MindStages.done(stage, t, c, level, o, "through his magma tunnel: " + end); return true;
+    }
     private static int s3049T;
     /**
      * Stage 3049 (dragon run 10:06:01-10:06:31 12-22): on the steps of the spawner among four blazes, breaking off the fight: "no run end he can walk to", "straight out on the best heading", "cornered: on another way", over and over for 30 s on one cell, 20 -> 16 and then 5 HP. The walker his run asks steps and doesn't jump; his own route search had the way out by then, two jumps of it. Here he stands on a 3x3 islet, the deck two blocks of air off, three blazes behind him.

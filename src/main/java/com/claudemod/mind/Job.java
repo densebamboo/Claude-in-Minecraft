@@ -211,7 +211,7 @@ public final class Job {
             case Task.Place x -> "the " + id(x.item()) + " to go down at " + xyz(x.pos());
             case Task.Attack x -> { var e = ((net.minecraft.server.level.ServerLevel) g.level()).getEntity(x.target()); yield "the fight with " + (e == null ? "one that's gone now" : "the " + e.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT)); }
             case Task.Pickup x -> "picking up what lies there";
-            case Task.Pocket x -> "the wait in your pocket by the spawner at " + xyz(x.spawner()) + " (what comes to its window is hit, their fireballs go on your shield" + (on(g) == null || g.getLastHurtMobTimestamp() <= on(g).began ? "" : "; your last hit from it " + Math.max(0, g.tickCount - g.getLastHurtMobTimestamp()) / 20 + " s ago") + ")";
+            case Task.Pocket x -> "the wait in your pocket by the spawner at " + xyz(x.spawner()) + " (what comes to its window is hit, their fireballs go on your shield" + (on(g) == null || g.getLastHurtMobTimestamp() <= on(g).began ? "" : "; your last hit from it " + Math.max(0, g.tickCount - g.getLastHurtMobTimestamp()) / 20 + " s ago") + (g.work.pocketRods().isEmpty() ? "" : "; " + g.work.pocketRods()) + ")";
             default -> { BlockPos p = Watchdog.target(t); yield t.getClass().getSimpleName().replaceAll("(?<=[a-z])(?=[A-Z])", " ").toLowerCase(java.util.Locale.ROOT) + (p == null ? "" : " at " + xyz(p)); }
         };
     }

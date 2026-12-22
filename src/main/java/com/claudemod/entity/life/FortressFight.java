@@ -328,7 +328,7 @@ public final class FortressFight {
     /** The pocket to make at this spawner: a cell beside the cage with room to stand, the cell over the cage open, every open wall cell one a block goes in; fewest blocks, then nearest him. Null: none. */
     public static Pocket pocketAt(ClaudeEntity g, ServerLevel level, BlockPos sp) {
         Pocket in = madePocket(g, level); if (in != null && in.window().below().equals(sp)) return in; // (his own, he stands in it: no way in wanted, its window shut or not; stage 3041)
-        if (!level.getBlockState(sp.above()).getCollisionShape(level, sp.above()).isEmpty()) return null;
+        if (!level.getBlockState(sp.above()).getCollisionShape(level, sp.above()).isEmpty() && (com.claudemod.entity.nav.ActionPath.structureBlock(level, sp.above()) || level.getBlockState(sp.above()).getDestroySpeed(level, sp.above()) < 0)) return null; // (a block that isn't the fortress's over the cage is a window shut last time, mostly by himself "to go": he opens it from inside; stage 3059)
         Pocket best = null; double bs = Double.MAX_VALUE;
         for (Direction e : Direction.Plane.HORIZONTAL) { BlockPos c = sp.relative(e);
             if (!open(level, c) || !open(level, c.above())) continue;

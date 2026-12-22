@@ -11502,7 +11502,7 @@ public final class ClaudeBodyTest {
             case 2545: return PileStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 2546: return PileStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 2550: return PileStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
-            case 2039, 2069, 2089, 2093, 2541, 3040, 3041, 3042, 3043, 3048, 3049, 3051, 3054, 3055: return BlazeHoldStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
+            case 2039, 2069, 2089, 2093, 2541, 3040, 3041, 3042, 3043, 3048, 3049, 3051, 3054, 3055, 3056, 3057, 3058, 3059: return BlazeHoldStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 2542: return BlazeHoldStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 2480: return DrownStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 2989: return MindTrials.run(stage, t, c, h, level, mock); // (the real model, only when asked for: -Dclaude.mindTrial)

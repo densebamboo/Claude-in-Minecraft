@@ -80,6 +80,9 @@ final class PathStages {
             case 2830: return st2830(stage, t, c, h, level, mock);
             case 2831: return st2831(stage, t, c, h, level, mock);
             case 2833: return st2833(stage, t, c, h, level, mock);
+            case 2850: case 2851: case 2852: case 2853: case 2854: case 2855: case 2857: case 2858: case 2860: case 2861: case 2862: return stHut(stage[0] - 2850, stage, t, c, h, level, mock);
+            case 2856: return st2856(stage, t, c, h, level, mock);
+            case 2859: return st2859(stage, t, c, h, level, mock);
             case 2767: return st2767(stage, t, c, h, level, mock);
             case 2737: return st2737(stage, t, c, h, level, mock);
             case 2738: return st2738(stage, t, c, h, level, mock);
@@ -2270,5 +2273,110 @@ final class PathStages {
         check(bad == null, "a put planned from his swim with nothing to set it against, at " + bad + " of the column's top: " + how);
         pass(stage, t, "every put of his plan from the swim against a real face: " + how);
         return true;
+    }
+    private static int hutBuilt = -1, hutT = -1, hutPicks, hutMost; private static java.util.UUID hutWitch; private static String hutSaid = "", hutTrail = ""; private static net.minecraft.world.level.pathfinder.Path hutPath;
+    /** Stages 2850-2855 (rr-audit 18:35-18:41 12-21, the wooden tower house at 11..30, 62..80, 230..242, cut from its save of 17:54 as rr_hut: x 8..34, y 58..83, z 224..246; its few modded blocks by vanilla ones of the same shape). Its ways up: a ladder 22, 66..71, 235, a ladder 21, 72..77, 234, a ladder 28, 63..65, 240.
+     *  2850: "lets go fuck up that witch", her 12 up on the top floor, hopping about on her carpet: "in the air out of his reach", then "out of sight 12 up for 3 s ... leaving it", 6 fights over 35 s, a tower tried under the trapdoor; never up the ladders. He goes up to her.
+     *  2851: the same asked for as the fight skill: "behind rock (under the floor or up a shaft), nothing he can get at". The same way up.
+     *  2852: 22, 66, 234 to 21, 72, 235: the plan's five ladder legs each "ends at once: Ladder is there, in reach", then the plain path off to 28, 66, 234.
+     *  2853: 27, 65, 240 to 27, 66, 239, the floor beside it, a trapdoor shut in the top half of 27, 65, 239: the plain route's node was the trapdoor's own cell, "the line to 27, 65, 239 clips a block", a spin there 9 times over. The same at 28, 66, 234 with the shut trapdoor over the chest 29, 66, 234 (45 s, several times). The plain route itself is walked here.
+     *  2854: 28, 62, 238 to 21, 72, 235 with what he had put down by then (dirt 27, 64, 240, his cover pole 29, 62..68, 240): the ladder 28, 63..65, 240 never climbed, spun at 27, 65, 240 against the trapdoor 27, 65, 239.
+     *  2862: 2851 with the witch silent, never seen or heard: he does not climb to it by knowing where it is.
+     *  2861: in the crawlspace under the floor, a tower of 5 at 28, 63, 235 (18:32:02-26, a cover to fight the witch from): the floor over his head, stripped spruce, dug out as "a trunk", twice, and left so.
+     *  2860: 28, 66, 234 toward 22, 72, 235 with 26, 65, 235 and 28, 65, 235 dug out of the floor (18:34:08-18:36:25): the one plain way on was over the chest 29, 66, 234, through the shut trapdoor's cell with a candle on it. The plain route is walked to its end.
+     *  2858: 27, 63, 240 toward 28, 66, 239 (18:37:33-54): the plain route's diagonal to 28, 63, 239 through the plate of the trapdoor hanging open there, 5 times over.
+     *  2857: down the ladder again, 21, 72, 235 to 22, 66, 234.
+     *  2855: diamonds they tossed up at 21, 72, 235 (live rotten flesh, which he leaves there now): "grabbing it" 63 times while the walk to it was still queued, 210 jobs deep. */
+    static boolean stHut(int k, int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var box = new net.minecraft.world.phys.AABB(0, 50, 215, 45, 110, 256);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); hutBuilt = -1; hutT = -1; hutPicks = 0; hutMost = 0; hutWitch = null; hutSaid = ""; hutTrail = ""; com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.body.Controls.forgetRefusedStepsForTest(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = 0; cx <= 2; cx++) for (int cz = 13; cz <= 15; cz++) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(cx, cz), 2, new BlockPos(cx * 16, 66, cz * 16));
+        if (t[0] < 20) return true;
+        if (hutBuilt < 0) { if (ClaudeBodyTest.w15Slice(level, ClaudeBodyTest.w15(level, "rr_hut"), t[0] - 20)) hutBuilt = t[0]; return true; }
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, box, m -> !m.getUUID().equals(hutWitch))) m.discard();
+        BlockPos goal = new BlockPos(21, 72, 235);
+        if (t[0] == hutBuilt + 5) {
+            level.setDayTime(6000); for (int x = 7; x <= 35; x++) for (int z = 223; z <= 247; z++) level.setBlock(new BlockPos(x, 84, z), Blocks.AIR.defaultBlockState(), 2); /* (open sky over it as live: shut in, it priced as a cave with more to come) */ level.getBlockTicks().clearArea(new net.minecraft.world.level.levelgen.structure.BoundingBox(7, 57, 223, 35, 84, 247));
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            for (var it : new ItemStack[] {new ItemStack(Items.WOODEN_SWORD), new ItemStack(Items.OAK_PLANKS, 20), new ItemStack(Items.DIRT, 3), new ItemStack(Items.OAK_LOG, 17), new ItemStack(Items.STICK, 15), new ItemStack(Items.COOKED_BEEF, 7)}) c.getInventory().add(it);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, box)) e.discard();
+            if (k == 3) for (int y = 66; y <= 71; y++) level.setBlock(new BlockPos(28, y, 239), Blocks.OAK_PLANKS.defaultBlockState(), 2);
+            if (k == 4 || k == 10) for (int x : new int[] {26, 28}) level.setBlock(new BlockPos(x, 65, 235), Blocks.AIR.defaultBlockState(), 2); /* (two floor blocks he had dug by 18:34) */
+            if (k == 3 || k == 4 || k == 8) { level.setBlock(new BlockPos(27, 64, 240), (k == 8 ? Blocks.AIR : Blocks.DIRT).defaultBlockState(), 2); level.setBlock(new BlockPos(29, 62, 240), Blocks.DIRT.defaultBlockState(), 2); for (int y = 63; y <= 68; y++) level.setBlock(new BlockPos(29, y, 240), Blocks.OAK_PLANKS.defaultBlockState(), 2); }
+            var at = k == 0 || k == 1 || k == 5 || k == 12 ? new net.minecraft.world.phys.Vec3(26.5, 66, 234.5) : k == 2 ? new net.minecraft.world.phys.Vec3(22.5, 66.1, 234.5) : k == 3 ? new net.minecraft.world.phys.Vec3(27.5, 65, 240.46) : k == 7 ? new net.minecraft.world.phys.Vec3(21.5, 72.1, 235.5) : k == 8 ? new net.minecraft.world.phys.Vec3(27.55, 63, 240.45) : k == 10 ? new net.minecraft.world.phys.Vec3(28.66, 66, 234.5) : k == 11 ? new net.minecraft.world.phys.Vec3(28.5, 63, 235.5) : new net.minecraft.world.phys.Vec3(28.5, 62, 238.5);
+            c.teleportTo(level, at.x, at.y, at.z, 90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.getNavigation().stop(); mock[0].teleportTo(level, 25.5, 67, 234.5, 0f, 0f);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.fallDistance = 0;
+            if (k <= 1 || k == 12) { var w = new net.minecraft.world.entity.monster.Witch(net.minecraft.world.entity.EntityType.WITCH, level); w.moveTo(22.5, 78.1, 234.5, 0f, 0f); w.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0); w.setPersistenceRequired(); w.setSilent(k == 12); hutWitch = w.getUUID(); level.addFreshEntity(w); }
+            if (k == 5) { var it = new net.minecraft.world.entity.item.ItemEntity(level, 21.5, 72.1, 235.5, new ItemStack(Items.DIAMOND, 3), 0, 0, 0); it.setThrower(mock[0]); it.setNoPickUpDelay(); level.addFreshEntity(it); }
+            return true; }
+        if (t[0] < hutBuilt + 25) return true;
+        c.commandActive = k != 5; /* (their order running, as live: no looks into chests on the way; a toss is only grabbed with none) */
+        if (hutT < 0) { hutT = t[0];
+            if (k == 3 || k == 8 || k == 10) { hutPath = c.getNavigation().createPath(k == 3 ? new BlockPos(27, 66, 239) : k == 8 ? new BlockPos(28, 66, 239) : new BlockPos(22, 72, 235), k == 3 ? 0 : 1); check(hutPath != null, "no plain route at all from " + c.blockPosition().toShortString()); for (int i = 0; i < hutPath.getNodeCount(); i++) hutSaid += " " + hutPath.getNode(i).x + "," + hutPath.getNode(i).y + "," + hutPath.getNode(i).z; }
+            if (k == 7) c.tasks.add(new com.claudemod.entity.life.Task.GoTo(new BlockPos(22, 66, 234), 0.9));
+            if (k == 11) c.tasks.add(new com.claudemod.entity.life.Task.Pillar(5));
+            if (k == 0) c.tasks.add(new com.claudemod.entity.life.Task.Attack(hutWitch, 600));
+            if (k == 1 || k == 12) { c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("fight", "witch", 1, "near_them")); }
+            if (k >= 2 && k <= 4) c.tasks.add(new com.claudemod.entity.life.Task.GoTo(goal, 1.0)); }
+        if ((k == 3 || k == 8 || k == 10) && c.getNavigation().isDone() && (t[0] - hutT) % 10 == 0) c.getNavigation().moveTo(hutPath, 1.3);
+        int took = t[0] - hutT; var we = hutWitch == null ? null : level.getEntity(hutWitch);
+        if (we instanceof net.minecraft.world.entity.monster.Witch w) { if (w.onGround()) w.setDeltaMovement(0, 0.42, 0); if (took % 60 == 0) w.playAmbientSound(); } /* (hopping where she stands, a floor under her all along) */
+        if (k <= 1 && t[0] % 20 == 0) c.setHealth(20);
+        if (took % 40 == 0) hutTrail += " " + c.blockPosition().toShortString().replace(", ", ",") + (c.currentTask == null ? "" : "/" + c.currentTask.getClass().getSimpleName());
+        int grabs = (int) c.tasks.stream().filter(x -> x instanceof com.claudemod.entity.life.Task.Pickup).count(); hutMost = Math.max(hutMost, grabs);
+        boolean there = k == 11 ? took >= 80 : k == 12 ? took >= 160 && c.getY() < 70 : k <= 1 ? c.getY() >= 77.5 && (we == null || !we.isAlive() || c.distanceTo(we) < 5) || we instanceof net.minecraft.world.entity.LivingEntity le && c.getY() > 74 && le.getHealth() < le.getMaxHealth() : k == 5 ? c.getInventory().countItem(Items.DIAMOND) > 0 : k == 3 ? c.getY() >= 65.9 && c.onGround() && c.getZ() < 240 : k == 8 || k == 10 ? c.blockPosition().equals(hutPath.getEndNode().asBlockPos()) : k == 7 ? c.blockPosition().distManhattan(new BlockPos(22, 66, 234)) <= 1 && c.onGround() : c.blockPosition().distManhattan(goal) <= 1 && c.getY() >= 71.9;
+        int secs = k <= 1 ? 30 : k == 2 || k == 7 ? 10 : k == 3 || k == 8 ? 5 : k == 10 ? 8 : k == 4 ? 25 : 15; /* (a player: 2.35 blocks a second up a ladder, 6 rungs a floor, the walk between) */
+        if (!there && took < 20 * secs) return true;
+        String how = String.format("%s after %.1f s at %.2f, %.2f, %.2f, %d pickup(s) queued at the most, his way:%s", there ? "there" : "not there", took / 20.0, c.getX(), c.getY(), c.getZ(), hutMost, hutTrail + (k == 3 || k == 8 || k == 10 ? "; the plain route:" + hutSaid : ""));
+        String broken = ""; { var w = ClaudeBodyTest.w15(level, "rr_hut"); for (BlockPos q : BlockPos.betweenClosed(9, 59, 225, 33, 82, 245)) { var was = w.at(q.getX(), q.getY(), q.getZ()); if (was.getCollisionShape(level, q).isEmpty() || was.is(net.minecraft.tags.BlockTags.LEAVES) /* (the brush outside it) */ || !level.getBlockState(q).isAir() || (k == 4 || k == 10) && q.getY() == 65 && q.getZ() == 235 && (q.getX() == 26 || q.getX() == 28)) continue; broken += " " + was.getBlock().getName().getString() + " " + q.toShortString().replace(", ", ","); } }
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.getInventory().clearContent(); com.claudemod.entity.body.Controls.forgetRefusedStepsForTest(c);
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, box, e -> e != c && !(e instanceof net.minecraft.world.entity.player.Player))) e.discard();
+        { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); mock[0].teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 2.5, 0f, 0f); } com.claudemod.entity.life.Watchdog.teleported(c); c.fallDistance = 0; c.setHealth(20); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(there, (k == 12 ? "up after a witch he never saw or heard: " : k <= 1 ? "never up to the witch on the top floor: " : k == 5 ? "never got what they tossed him upstairs: " : k == 3 ? "stuck on the plain route from 27, 65, 240 onto the shut trapdoor beside it: " : k == 10 ? "stuck on the plain route out of 28, 66, 234 over the chest: " : k == 8 ? "stuck on the plain route from 27, 63, 240 past the ladder's foot: " : k == 7 ? "never down the ladder to 22, 66, 234: " : "never up to 21, 72, 235: ") + how);
+        check(broken.isEmpty(), "the house broken on the way, left so:" + broken + "; " + how);
+        check(hutMost <= 2, "the same toss queued over and over: " + how);
+        pass(stage, t, how); return true;
+    }
+    /** Stage 2859 (rr-audit 18:32:57 12-21): a witch's poison ticking on him in a trapdoor's cell went on his record as the trapdoor's hurt, kept for every world after ("spruce_trapdoor ... hurt him in it (1.0 damage, magic)"). Poisoned in the cell of a trapdoor hanging open: hurt, and nothing on his record. */
+    private static float s2859Low = 20;
+    static boolean st2859(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.ContactHarm.resetForTest(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 10) { level.setBlock(at.below(), Blocks.STONE.defaultBlockState(), 2); level.setBlock(at.above(), Blocks.AIR.defaultBlockState(), 2);
+            level.setBlock(at, Blocks.SPRUCE_TRAPDOOR.defaultBlockState().setValue(net.minecraft.world.level.block.TrapDoorBlock.OPEN, true), 2); c.tasks.clear(); c.currentTask = null; c.setHealth(20); }
+        if (t[0] >= 10 && t[0] < 90) { c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); }
+        if (t[0] == 15) c.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 60, 0));
+        if (t[0] == 1 || t[0] == 15) s2859Low = 20; s2859Low = Math.min(s2859Low, c.getHealth());
+        if (t[0] < 90) return true;
+        float hp = s2859Low; double rec = com.claudemod.entity.life.ContactHarm.recordForTest(c, Blocks.SPRUCE_TRAPDOOR); com.claudemod.entity.life.ContactHarm.resetForTest(c); c.removeAllEffects(); c.setHealth(20); level.setBlock(at, Blocks.AIR.defaultBlockState(), 2);
+        check(hp < 20, "the poison never hurt him: nothing tested");
+        check(rec < 0, "the poison's tick on his record as the trapdoor's: " + rec + " HP a touch");
+        pass(stage, t, String.format("poisoned %.0f HP down in the trapdoor's cell, nothing on its record", 20 - hp)); return true;
+    }
+    private static java.util.UUID s2856Z;
+    /** Stage 2856 (rr-audit 18:36:46-49 12-21): a tower queued under the witch at 18, 63, 235, 14 up to her; a second witch's hit put a new fight in front of it and he moved off; the tower then went up where he stood by then, 11, 67, 232, 9 off from under her: a plank pole left there. Here: a zombie on a post 6 up, no way up to it, his tower queued under it, him 9 off before it starts: no block goes down out there. */
+    static boolean st2856(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos post = h.absolutePos(new BlockPos(4, 2, 4)), off = h.absolutePos(new BlockPos(13, 2, 5));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); hutT = -1; hutSaid = ""; s2856Z = null; for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) m.discard(); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 10) {
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) { h.setBlock(new BlockPos(x, 1, z), Blocks.STONE); for (int y = 2; y <= 14; y++) h.setBlock(new BlockPos(x, y, z), Blocks.AIR); }
+            level.setBlock(post.above(5), Blocks.STONE.defaultBlockState(), 2); level.setDayTime(18000);
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 20)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+            c.teleportTo(post.getX() + 1.5, post.getY(), post.getZ() + 0.5); mock[0].teleportTo(post.getX() + 0.5, post.getY() + 30, post.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null;
+            var z = new net.minecraft.world.entity.monster.Zombie(level); z.moveTo(post.getX() + 0.5, post.getY() + 6, post.getZ() + 0.5, 0f, 0f); z.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0); z.setPersistenceRequired(); s2856Z = z.getUUID(); level.addFreshEntity(z); return true; }
+        if (t[0] == 30) c.tasks.add(new com.claudemod.entity.life.Task.Attack(s2856Z, 600));
+        if (t[0] <= 30) return true;
+        if (hutT < 0) { boolean queued = c.tasks.peekFirst() instanceof com.claudemod.entity.life.Task.Pillar || c.currentTask instanceof com.claudemod.entity.life.Task.Pillar;
+            check(queued || t[0] < 230, "no tower queued under the zombie on its post in 10 s: he at " + c.blockPosition().toShortString() + " doing " + c.currentTask);
+            if (!queued) return true;
+            hutT = t[0]; c.teleportTo(off.getX() + 0.5, off.getY(), off.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); return true; }
+        int pole = 0; for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) for (int y = 0; y <= 8; y++) if (level.getBlockState(off.offset(x, y, z)).is(Blocks.OAK_PLANKS)) pole++;
+        if (pole == 0 && t[0] - hutT < 60) return true;
+        var ze = level.getEntity(s2856Z); if (ze != null) ze.discard(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getInventory().clearContent();
+        check(pole == 0, "his tower for the zombie on its post went up 9 off from under it, at " + off.toShortString() + " (" + pole + " plank(s) down after " + (t[0] - hutT) / 20.0 + " s)");
+        pass(stage, t, "no block put down away from under it in 3 s"); return true;
     }
 }

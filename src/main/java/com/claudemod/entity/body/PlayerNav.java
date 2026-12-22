@@ -95,10 +95,22 @@ public final class PlayerNav {
     private float malus(double s, double hp) { return hp > 0 && hp >= p.getHealth() ? -1f : (float) Math.min(400, s * com.claudemod.entity.life.Weights.w("path.dig_per_s", 5.6)); }
     /** Vanilla's walk types, and a cell they call plain ground that hurts on contact by his own reads (a damaging kind's class under a mod's name, his record): DAMAGE_OTHER, priced by his health as the game's own are (ContactHarm). */
     private int refusedSaid = -1000;
+    /** How high the block in this cell stands at its middle, by its real shape; -infinity nothing there. */
+    private static double mid(net.minecraft.world.level.BlockGetter lv, BlockPos q) { return lv.getBlockState(q).getCollisionShape(lv, q).max(net.minecraft.core.Direction.Axis.Y, 0.5, 0.5); }
+    /** A thin plate on a cell's edge (a trapdoor hanging open, a mod's panel) across the straight step from one node to the next, his body's width to it: vanilla reads such a cell as open and never looks at the edge between two (rr-audit 18:37:33-54 12-21: the diagonal past a ladder's foot into the plate beside it, 20 s; stage 2858). shortcut: level steps only. */
+    private static boolean plateAcross(net.minecraft.world.level.BlockGetter lv, Node a, Node b) {
+        if (a.y != b.y) return false;
+        for (int x = Math.min(a.x, b.x); x <= Math.max(a.x, b.x); x++) for (int z = Math.min(a.z, b.z); z <= Math.max(a.z, b.z); z++) for (int y = a.y; y <= a.y + 1; y++) {
+            BlockPos q = new BlockPos(x, y, z); var s = lv.getBlockState(q); var sh = s.getCollisionShape(lv, q);
+            if (sh.isEmpty() || mid(lv, q) >= 0 || s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock || s.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock) continue; // (doors and gates he opens; a block in the middle is the cell's own type)
+            for (var bb : sh.move(x, y, z).toAabbs()) { if (bb.maxY - a.y <= 0.6) continue;
+                for (double k = 0; k <= 1.001; k += 0.125) { double cx = a.x + 0.5 + (b.x - a.x) * k, cz = a.z + 0.5 + (b.z - a.z) * k; if (bb.intersects(cx - 0.29, a.y + 0.1, cz - 0.29, cx + 0.29, a.y + 1.8, cz + 0.29)) return true; } } }
+        return false;
+    }
     private final class HarmTyped extends net.minecraft.world.level.pathfinder.WalkNodeEvaluator {
         /** The steps his body refused lately left out (Controls.refusedStepWhy, 30 s), as ActionPath leaves them: the plain route heard no refusal and handed the pickup the same step off the lip over a fire 8 times, 17 s, and pile B was lost with the boots 1 off him (rehearsal s1-c976322f 00:43:38-55, stage 2799). */
         @Override public int getNeighbors(net.minecraft.world.level.pathfinder.Node[] out, net.minecraft.world.level.pathfinder.Node node) {
-            int n = super.getNeighbors(out, node);
+            int n = 0; for (int i = 0, all = super.getNeighbors(out, node); i < all; i++) if (!plateAcross(currentContext.level(), node, out[i])) out[n++] = out[i];
             var from = Controls.refusedFrom(p, 20 * 30); if (from == null || !from.contains(BlockPos.asLong(node.x, node.y, node.z))) return n;
             BlockPos a = new BlockPos(node.x, node.y, node.z); int k = 0;
             for (int i = 0; i < n; i++) { var b = out[i]; String no = Controls.refusedStepWhy(p, a, new BlockPos(b.x, b.y, b.z), 20 * 30); if (no == null) { out[k++] = b; continue; }
@@ -107,8 +119,12 @@ public final class PlayerNav {
         }
         @Override public PathType getPathType(net.minecraft.world.level.pathfinder.PathfindingContext c, int x, int y, int z) {
             PathType t = super.getPathType(c, x, y, z);
-            if (t != PathType.OPEN && t != PathType.WALKABLE) return t;
-            var lv = c.level(); BlockPos q = new BlockPos(x, y, z); com.claudemod.entity.ClaudeEntity ce = p instanceof com.claudemod.entity.ClaudeEntity c0 ? c0 : null;
+            if (t != PathType.OPEN && t != PathType.WALKABLE && t != PathType.TRAPDOOR) return t;
+            var lv = c.level(); BlockPos q = new BlockPos(x, y, z);
+            if (!lv.getBlockState(q).is(net.minecraft.tags.BlockTags.CLIMBABLE) && mid(lv, q) > 0.6) return PathType.BLOCKED; // a block in the cell's middle higher than he steps (a trapdoor shut in its top half, a table): a floor for the cell over it, no cell to walk in, whatever its type says (45 s of shuffle at a chest under a shut trapdoor, rr-audit 18:35-18:36 12-21, stage 2853)
+            if (t == PathType.TRAPDOOR) return t;
+            if (t == PathType.WALKABLE && mid(lv, q) < 0 && mid(lv, q.below()) < 0 && lv.getFluidState(q.below()).isEmpty()) return PathType.OPEN; /* nothing under its middle to stand on (a trapdoor hanging open is a plate on its edge) */
+            com.claudemod.entity.ClaudeEntity ce = p instanceof com.claudemod.entity.ClaudeEntity c0 ? c0 : null;
             if (com.claudemod.entity.life.ContactHarm.in(ce, lv, q, lv.getBlockState(q)) > 0 || t == PathType.WALKABLE && com.claudemod.entity.life.ContactHarm.on(ce, lv, q.below(), lv.getBlockState(q.below())) > 0) return PathType.DAMAGE_OTHER;
             return t;
         }

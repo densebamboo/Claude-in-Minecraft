@@ -4582,9 +4582,9 @@ public final class ClaudeLife {
                 if ((target.isBlank() || target.equals("hostile")) && mobs.isEmpty() && g.inventory.items.countItem(Items.ENDER_PEARL) + g.inventory.items.countItem(Items.ENDER_EYE) < pearlsWanted(g)) { var em = level.getEntitiesOfClass(net.minecraft.world.entity.monster.EnderMan.class, area); if (!em.isEmpty()) { mobs.addAll(em); ClaudeMod.LOGGER.info("[Claude skill] fight hostile: no angry mob, but {} enderman within 24 and pearls short: they're the quarry (ClaudeLife fight)", em.size()); } } // ponytail: live 21:35, 'there's 4 on you' became fight hostile, the neutral filter dropped the endermen and he said he couldn't see them
                 if (mobs.isEmpty() && "enderman".equals(target)) { g.skillQueue.addFirst(new Skills.Step("ender_pearls", "ender_pearl", 12)); ClaudeMod.LOGGER.info("[Claude skill] fight enderman: none within 24, the pearl hunt looks for one (ClaudeLife fight)"); return "no enderman close: looking for one"; } // ponytail: live 13:38, fight enderman failed twice in a warped forest; a hunter looks round and walks on (ender_pearls does)
                 if (mobs.isEmpty()) return "failed: no " + (target.isBlank() ? "hostile mob" : target) + " within 24 blocks of you or them" + ("spider".equals(target) ? " (string: spiders come out at night, a mineshaft's cobwebs, my chests; get_string takes what's to hand: never a daylight hunt for spiders)" : "");
-                mobs.removeIf(e -> !g.hasLineOfSight(e) && (e.getY() < g.getY() - 3 || e.getY() > g.getY() + 3)); // one under the floor or up a shaft he can't see: not a fight he can get to (he'd stand there swinging at rock)
+                outOfSightOff(g, mobs);
                 if (mobs.isEmpty() && "enderman".equals(target)) { g.skillQueue.addFirst(new Skills.Step("ender_pearls", "ender_pearl", 12)); ClaudeMod.LOGGER.info("[Claude skill] fight enderman: the ones about are behind rock, the pearl hunt looks for another (ClaudeLife fight)"); return "that enderman is behind rock: looking for another"; }
-                if (mobs.isEmpty()) return "failed: the only hostiles about are behind rock (under the floor or up a shaft), nothing he can get at";
+                if (mobs.isEmpty()) return "failed: none in sight on his level, and no way on foot he knows to one he has seen or heard on another";
                 // "this one" / "that cow": the one they're looking at comes first, then nearest to the spot
                 var looked = com.claudemod.entity.life.Whereabouts.seesNow(g, player) && g.distanceTo(player) <= 24 ? mobLookedAt(player, mobs) : null; // (their crosshair: only watching them)
                 mobs.sort(Comparator.comparingDouble(e -> e.distanceToSqr(Vec3.atCenterOf(c))));
@@ -9733,6 +9733,12 @@ public final class ClaudeLife {
     }
 
     /** Something they threw to him (dropped near him on purpose): go pick it up, like a player catching a handoff. */
+    /** The fight's picks he can get at: one out of his sight and 3+ up or down is dropped (rock between: he'd stand there swinging at it), but where that leaves none, the nearest he knows of (seen or heard) stays if there's a way to it on foot (a floor up by the ladder, stage 2851; one he never sensed is no reason to climb, 2862). */
+    private static void outOfSightOff(ClaudeEntity g, List<net.minecraft.world.entity.LivingEntity> mobs) {
+        var near = mobs.stream().filter(e -> com.claudemod.entity.life.Perception.aware(g, e)).min(Comparator.comparingDouble(e -> e.distanceToSqr(g))).orElse(null);
+        mobs.removeIf(e -> !g.hasLineOfSight(e) && Math.abs(e.getY() - g.getY()) > 3);
+        if (mobs.isEmpty() && near != null && com.claudemod.entity.goals.WorkGoal.storeyWay(g, near) != null) mobs.add(near);
+    }
     private static void grabWhatTheyTossed(ClaudeEntity g, ServerPlayer player) {
         if (g.currentTask instanceof Task.Pickup || g.tasks.peek() instanceof Task.Pickup) return;
         var tossed = ((ServerLevel) g.level()).getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, g.getBoundingBox().inflate(12, 6, 12),
@@ -9740,6 +9746,7 @@ public final class ClaudeLife {
         if (tossed.isEmpty()) return;
         var it = tossed.get(0);
         if (g.getInventory().getFreeSlot() < 0 && g.getInventory().getSlotWithRemainingSpace(it.getItem()) < 0) return; // no room for it
+        if (java.util.stream.Stream.concat(java.util.stream.Stream.ofNullable(g.currentTask), g.tasks.stream()).anyMatch(x -> x instanceof Task.GoTo go && go.pos().closerThan(it.blockPosition(), 2))) return; // on his way to it already, the walk behind its own legs in the queue (63 more of the same queued, 210 jobs deep, rr-audit 18:35 12-21, stage 2855)
         g.tasks.addFirst(new Task.Pickup(100));
         g.tasks.addFirst(new Task.GoTo(it.blockPosition(), 1.0));
         ClaudeMod.LOGGER.info("[Claude life] they tossed him {}: grabbing it", it.getItem().getHoverName().getString());
@@ -11587,7 +11594,7 @@ public final class ClaudeLife {
     /** The trees farther out (8 to {@code range}) he can walk to, the shortest walk: the ground by a treetop, or null (none, or none reachable). */
     /** A structure's own log (a village house post), which doBreak keeps intact: no tree for his pickers either (chopped at, refused, picked again, reviews 306/310/314, stage 1222). */
     /** A tree's own crown near this log: natural leaves, or a Nether fungus's wart blocks (those have no placed flag). */
-    static boolean hasCrown(ServerLevel level, BlockPos b) {
+    public static boolean hasCrown(ServerLevel level, BlockPos b) {
         for (BlockPos q : BlockPos.betweenClosed(b.offset(-3, -1, -3), b.offset(3, 6, 3))) { var ls = level.getBlockState(q);
             if (ls.is(BlockTags.WART_BLOCKS) || ls.is(BlockTags.LEAVES) && ls.hasProperty(net.minecraft.world.level.block.LeavesBlock.PERSISTENT) && !ls.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)) return true; }
         return false;

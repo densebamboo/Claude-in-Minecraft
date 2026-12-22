@@ -149,7 +149,8 @@ public final class PlaceAim {
     }
 
     public static boolean standable(ServerLevel level, BlockPos sp) {
-        return level.getBlockState(sp).getCollisionShape(level, sp).isEmpty() && level.getBlockState(sp.above()).getCollisionShape(level, sp.above()).isEmpty()
+        var in = level.getBlockState(sp).getCollisionShape(level, sp); // (a carpet, 1 px: he stands in its cell all the same; stage 2852)
+        return (in.isEmpty() || in.max(net.minecraft.core.Direction.Axis.Y) <= 0.1) && level.getBlockState(sp.above()).getCollisionShape(level, sp.above()).isEmpty()
                 && !level.getBlockState(sp.below()).getCollisionShape(level, sp.below()).isEmpty() && (fullTop(level.getBlockState(sp.below()).getCollisionShape(level, sp.below())) || lowGround(level.getBlockState(sp.below()))) && level.getFluidState(sp).isEmpty(); // (a top at the cell's full height: on a bed, a chest or a low slab his feet are below the cell he'd be walking to, and the walk never arrives: 45 s on his own bed, stage 2055)
     }
 

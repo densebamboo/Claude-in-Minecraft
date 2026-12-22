@@ -793,6 +793,12 @@ public class WorkGoal extends Goal {
             done = switch (current) {
                 case Task.GoTo t -> { if (ticks == 1) exitWhy = null; if (ticks == 1 && nightWalkHeld(t)) yield true; if (g.onGround() && t.pos().getY() >= g.getBlockY() + 2) { int k0 = 0; Task.GoTo at0 = null; for (Task nx : g.tasks) { if (!(nx instanceof Task.GoTo ng) || ++k0 > 4) break; if (Math.hypot(ng.pos().getX() + 0.5 - g.getX(), ng.pos().getZ() + 0.5 - g.getZ()) <= Math.max(ng.within(), 0.9) && Math.abs(ng.pos().getY() - g.getY()) < 1) { at0 = ng; break; } } if (at0 != null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] fallen past {} ({} up): a later step of the walk, {}, is where he stands: passed, not climbed back to (WorkGoal GoTo)", t.pos().toShortString(), t.pos().getY() - g.getBlockY(), at0.pos().toShortString()); yield true; } } /* (rehearsal s1-ca26 02:54:33: slid off the ledge at 578, 67, -241 down to 578, 65, -242, the walk's next step; the made way dug 3 cells back up to the one he'd passed; stage 2645) */ if (ticks == 1 && swimWps().contains(t) && !g.isInWater() && g.onGround() && t.pos().distSqr(g.blockPosition()) > 2 * 2 && (!g.level().getFluidState(t.pos()).isEmpty() || !g.level().getFluidState(t.pos().below()).isEmpty())) { com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] out of the water at {}: the swim waypoint {} dropped (WorkGoal GoTo)", g.blockPosition().toShortString(), t.pos().toShortString()); yield true; } /* (a swim to the shore, queued while stuck swimming, outlived his getting out: live 01:16 11-05 he dug his ceiling toward a "shore" in the flooded pocket over his mine) */ if (g.staying && t.pos().distSqr(g.blockPosition()) > 2 * 2) { if (g.tickCount % 100 < 2 || ticks == 1) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] staying put where they said: the walk to {} ({}) waits (WorkGoal)", t.pos().toShortString(), com.claudemod.entity.ClaudeEntity.originOf(t)); yield true; } // (told to stay put, every chore of his own walks him off: a stash run, a torch run, his nook; one gate at the walk, their own go_to clears staying first, 15:03)
                     if ((g.onClimbable() || g.level().getBlockState(t.pos()).is(net.minecraft.tags.BlockTags.CLIMBABLE)) && t.pos().getX() == g.getBlockX() && t.pos().getZ() == g.getBlockZ() && t.pos().getY() > g.getBlockY()) { g.getNavigation().stop(); g.getJumpControl().jump(); if (!g.level().noCollision(g, g.getBoundingBox().move(0, 0.25, 0))) g.getMoveControl().setWantedPosition(t.pos().getX() + 0.5, g.getY(), t.pos().getZ() + 0.5, 1.0); /* (head bumped: over to the column's middle, as a player shuffles; at x .76 his head hit the block beside it, 85 min live 16:22 11-29, stage 1823; unbumped he stays put, his off-centre spot is what sees the vine's face for a block off its side, stage 1815) */ if (ticks > 40) com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] climb to {} gave up at y {} after 2 s (WorkGoal GoTo climb)", t.pos().toShortString(), g.getBlockY()); yield ticks > 40; } // ponytail: hold jump till he is in the cell (live 16:21 a one-tick jump per leg ended every leg at once, a vine-column loop); 2 s a cell cap // ponytail: live 14:50 -59,5x,-909: up a free-standing twisting vine a player holds jump; the walk never did, "couldn't get to" each cell of the planned climb
+                    if (t.pos().getY() < g.getBlockY() && g.level().getBlockState(t.pos()).is(net.minecraft.tags.BlockTags.CLIMBABLE) && Math.abs(t.pos().getX() - g.getBlockX()) + Math.abs(t.pos().getZ() - g.getBlockZ()) <= 1 && ticks <= 100) { // down a ladder: over the column's middle and let go of the jump, it lets him down (its plate's edge at the top held him standing, 10 s; stage 2857)
+                        BlockPos top = new BlockPos(t.pos().getX(), g.getBlockY(), t.pos().getZ()); boolean in = g.level().getBlockState(top).is(net.minecraft.tags.BlockTags.CLIMBABLE);
+                        if (in || g.level().getBlockState(top).getCollisionShape(g.level(), top).isEmpty() && g.level().getBlockState(top.below()).is(net.minecraft.tags.BlockTags.CLIMBABLE)) { g.getNavigation().stop(); g.setSprinting(false); g.getMoveControl().setWantedPosition(top.getX() + 0.5, g.getY(), top.getZ() + 0.5, 0.6); yield false; } }
+                    if (g.onGround() && !g.onClimbable() && g.level().getBlockState(t.pos()).is(net.minecraft.tags.BlockTags.CLIMBABLE) && Math.abs(t.pos().getX() - g.getBlockX()) + Math.abs(t.pos().getZ() - g.getBlockZ()) == 1 && t.pos().getY() > g.getBlockY() && t.pos().getY() <= g.getBlockY() + 2 && ticks <= 40) { // onto a ladder from the floor beside it: into its column, up a hop where its foot hangs a cell over the floor, then the climb above (stage 2852)
+                        g.getNavigation().stop(); if (!g.level().getBlockState(new BlockPos(t.pos().getX(), g.getBlockY(), t.pos().getZ())).is(net.minecraft.tags.BlockTags.CLIMBABLE)) g.getJumpControl().jump();
+                        g.getMoveControl().setWantedPosition(t.pos().getX() + 0.5, g.getY(), t.pos().getZ() + 0.5, 1.0); yield false; }
                     if ((g.onClimbable() || t.pos().equals(climbStep)) && Math.abs(t.pos().getX() - g.getBlockX()) + Math.abs(t.pos().getZ() - g.getBlockZ()) == 1 && t.pos().getY() > g.getBlockY() - (t.pos().equals(climbStep) ? 1 : 0) && t.pos().getY() <= g.getBlockY() + 2) { // off a climb's top onto the ledge beside it: climb on pressing toward the ledge till his feet clear its floor, then over, as a player steps off a ladder's top (let go, he slid down the vines and was walked back to the lava's edge, live 15:49 11-13, stage 1717)
                         climbStep = t.pos().immutable(); g.getNavigation().stop();
                         if (g.onGround() && g.getBlockX() == t.pos().getX() && g.getBlockZ() == t.pos().getZ()) { climbStep = null; yield true; }
@@ -1361,7 +1367,10 @@ public class WorkGoal extends Goal {
         BlockPos feetCell = surfaceBob(BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ())); // (on farmland or a slab his feet sit a little down into the block: the cell he is in, not the block under him)
         boolean bobbing = !g.isInWater() && !feetCell.equals(BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ())); // (afloat at the water's top, bobbing a hair over it: in that water, his plan from its cell, never "in the air" waiting to land; stage 2768)
         double d = Math.sqrt(feetCell.distSqr(pos));
-        if (!g.level().getBlockState(pos).getCollisionShape(g.level(), pos).isEmpty() && inReach(pos) && g.tasks.peekFirst() instanceof Task.GoTo && g.level().getBlockState(pos).getDestroySpeed(g.level(), pos) >= 0
+        var legShape = g.level().getBlockState(pos).getCollisionShape(g.level(), pos);
+        boolean lowCell = within <= 1.0 && !legShape.isEmpty() && legShape.max(Direction.Axis.Y) <= 0.5 && !g.level().getBlockState(pos).is(net.minecraft.tags.BlockTags.CLIMBABLE); // (a bed or a stonecutter, 0.56 high, is walked up to, not onto)
+        boolean legIn = lowCell || within <= 1.0 && g.level().getBlockState(pos).is(net.minecraft.tags.BlockTags.CLIMBABLE); // a rung he climbs, a carpet or a slab he steps on: a leg's cell to be in, nothing in its way (five legs up a ladder "there" from the floor in a tick, the house's carpets broken to walk over; rr-audit 18:34-18:36 12-21, stage 2852)
+        if (!legIn && !g.level().getBlockState(pos).getCollisionShape(g.level(), pos).isEmpty() && inReach(pos) && g.tasks.peekFirst() instanceof Task.GoTo && g.level().getBlockState(pos).getDestroySpeed(g.level(), pos) >= 0
                 && !g.level().getBlockState(pos).is(net.minecraft.tags.BlockTags.CLIMBABLE) && !(g.level().getBlockState(pos).getBlock() instanceof DoorBlock) /* (a door is walked through, never broken: stage 2440) */ && !com.claudemod.entity.life.WatchBuild.keeps(g, (ServerLevel) g.level(), pos) /* (a ladder in the leg's cell is the way up, climbed; a block of his own build as planned is never a leg's to break: his lookout's ladder broken rung by rung as he climbed it, stage 2058) */
                 && g.tickCount - legDug().getOrDefault(pos.immutable(), -100000) > 20 * 20 && !com.claudemod.entity.life.TempLedger.built(g, pos) && !com.claudemod.entity.life.TempLedger.has(g, pos) && !com.claudemod.entity.life.PortalMap.frameBlock(g, pos)) { /* (nor a block of his put down on a way: his nerd-pole broken under him block by block, live 04:13:47, stage 796) (never his own build: a block his highway or bore put down after the route was planned stays; the re-plan goes round, live 22:57 / 23:08:22, stage 790) */ // a leg of a route whose cell has a block in it: the player's way, the block and on (reviews 110/140: one basalt, one netherrack, a diamond pick on him, the leg dropped for a re-plan); once per cell, doBreak's guards decide
             legDug().put(pos.immutable(), g.tickCount); if (legDug().size() > 64) legDug().clear();
@@ -1369,7 +1378,7 @@ public class WorkGoal extends Goal {
             com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] the walk to {}: {} in the leg's cell, in reach: breaking it and walking on (WorkGoal.walkTo)", pos.toShortString(), g.level().getBlockState(pos).getBlock().getName().getString());
             return true;
         }
-        if (!g.level().getBlockState(pos).getCollisionShape(g.level(), pos).isEmpty() && inReach(pos)) { if (g.tasks.peekFirst() instanceof Task.GoTo) com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] the walk to {} ends at once: {} is there, in reach, with more walks queued (a route cell not dug?) (WorkGoal.walkTo)", pos.toShortString(), g.level().getBlockState(pos).getBlock().getName().getString()); return true; } // a walk to a block (a trunk, ore): in reach of it is there // ponytail: live 15:35 a route walk into a cell planned dug vanished silently, 30 s stuck: logged to prove it
+        if (!g.level().getBlockState(pos).getCollisionShape(g.level(), pos).isEmpty() && inReach(pos) && !legIn) { if (g.tasks.peekFirst() instanceof Task.GoTo) com.claudemod.ClaudeMod.LOGGER.info("[Claude walk] the walk to {} ends at once: {} is there, in reach, with more walks queued (a route cell not dug?) (WorkGoal.walkTo)", pos.toShortString(), g.level().getBlockState(pos).getBlock().getName().getString()); return true; } // a walk to a block (a trunk, ore): in reach of it is there // ponytail: live 15:35 a route walk into a cell planned dug vanished silently, 30 s stuck: logged to prove it
         if (walkSince.size() > 64) { walkSince.values().removeIf(t0 -> g.tickCount - t0 > 20 * 60); walkBest.keySet().retainAll(walkSince.keySet()); }
         if (walkTask != current) { walkTask = current; walkKept.clear(); walkFor = null; } // (each job's walks start their clocks afresh)
         if (!pos.equals(walkFor)) { // a walk to another spot inside the same job (the bed's step behind its foot, then the cell beside it): its own clocks, never the last spot's
@@ -1404,7 +1413,7 @@ public class WorkGoal extends Goal {
             if (g.onGround() && g.getY() < stepUpTo.y - 0.5) g.getJumpControl().jump();
             if (g.onGround() && g.getY() >= stepUpTo.y - 0.01) { // up on it: a fresh look for a route from here, and if there's none, the next step right away
                 stepUpTick = -100;
-                BlockPos aim = standSpotBeside(pos);
+                BlockPos aim = lowCell ? pos : standSpotBeside(pos);
                 g.getNavigation().moveTo(aim.getX() + 0.5, aim.getY(), aim.getZ() + 0.5, 1.0);
                 var p = g.getNavigation().getPath();
                 routeReaches = reaches(p, aim, within) && !pathPastBreath(p, pos);
@@ -1489,7 +1498,7 @@ public class WorkGoal extends Goal {
         if (!bridging && (ticks % 20 == 1 || g.getNavigation().isDone())) {
             // Vanilla pathing turns a solid target (a log, ore in a wall) into "the first air above it": the treetop.
             // Aim for an open spot beside it instead.
-            BlockPos aim = within < 1.0 && current instanceof Task.GoTo && g.level().getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER) ? pos : standSpotBeside(pos); // (a step he is to be in, a cell of water: the cell itself. Read as a cell he can't be in, like a log or ore in a wall, its aim was the dry floored spot beside it: at the fall's foot his path finder walked him back out of the water each time it was asked, his step 579, 12, -241 and its path "for 578, 11, -239"; stage 2574's trace on main, wip/keep-2574-66d40445+wt-ways-4.log)
+            BlockPos aim = within < 1.0 && current instanceof Task.GoTo && g.level().getFluidState(pos).is(net.minecraft.tags.FluidTags.WATER) || lowCell ? pos : standSpotBeside(pos); // (a step he is to be in, a cell of water: the cell itself. Read as a cell he can't be in, like a log or ore in a wall, its aim was the dry floored spot beside it: at the fall's foot his path finder walked him back out of the water each time it was asked, his step 579, 12, -241 and its path "for 578, 11, -239"; stage 2574's trace on main, wip/keep-2574-66d40445+wt-ways-4.log)
             g.getNavigation().moveTo(aim.getX() + 0.5, aim.getY(), aim.getZ() + 0.5, 1.0); // (1.0: the walker's speed is his forward input, Controls.apply, and 0.9 had every walk a tenth slow, 5.05 blocks a second of a sprint's 5.6; stage 1880)
             var path = g.getNavigation().getPath();
             routeReaches = reaches(path, aim, within) && !pathPastBreath(path, pos);
@@ -2608,6 +2617,7 @@ public class WorkGoal extends Goal {
     private boolean treeBlockInWay(BlockPos b) {
         BlockState bs = g.level().getBlockState(b);
         if (!(bs.is(net.minecraft.tags.BlockTags.LEAVES) || bs.is(net.minecraft.tags.BlockTags.LOGS))) return false;
+        if (bs.is(net.minecraft.tags.BlockTags.LOGS) && !com.claudemod.entity.nav.ActionPath.naturalTree((ServerLevel) g.level(), b) && !com.claudemod.director.ClaudeLife.hasCrown((ServerLevel) g.level(), b)) return false; // a log with no crown over it is somebody's beam or floor (a witch hut's floor of stripped spruce dug out over his head for two towers, the holes left; rr-audit 18:32 12-21, stage 2861)
         return !(g.getTarget() instanceof net.minecraft.server.level.ServerPlayer o
                 && (com.claudemod.context.PlayerProfile.placedBy(o).contains(b) || com.claudemod.director.ClaudeLife.protectedBlock(g, o, b)));
     }
@@ -7385,11 +7395,22 @@ public class WorkGoal extends Goal {
     }
     /** A foe up in the air out of his reach that comes down to him: a flier (a phantom between its swoops dives onto its target, vanilla PhantomSweepAttackGoal; a vex), or one off the ground 2.5+ over him (falling, or a blaze or a ghast right over his head, the case the shooter rule leaves to the ledge tower). Never walked, towered or bridged after: a player holds his ground behind his shield and the sword meets it as it comes in; a bow takes it first in range (shootAt). Live World 20 12-12 17:12-17:35: doAttack's ledge tower and bridge after phantoms 6-20 up put down 71 birch logs and left him 35 up on one (stage 2314). */
     private boolean aloft(net.minecraft.world.entity.LivingEntity mob) {
-        if (mob.onGround() || mob.isInWater() || mob.isPassenger() || mob.onClimbable()) return false;
+        if (mob.onGround() || mob.isInWater() || mob.isPassenger() || mob.onClimbable() || !flies(mob) && floorUnder(mob)) return false; // (a hop on an upper floor is no flight: rr-audit 18:36 12-21, a witch 12 up, stage 2850)
         double dy = mob.getY() - g.getY();
         if (shoots(mob) || mob instanceof net.minecraft.world.entity.monster.Blaze || mob instanceof net.minecraft.world.entity.monster.Ghast) return dy > 1.5 && Math.hypot(mob.getX() - g.getX(), mob.getZ() - g.getZ()) < 3.0; // (off to the side a shooter keeps its own fight: out of its sight, closing in on foot)
         return mob instanceof net.minecraft.world.entity.FlyingMob || mob.isNoGravity() || dy > 2.5; // (2.5: past a jump and swing, so a mob hopping up a ledge is no flier)
     }
+    private static boolean flies(net.minecraft.world.entity.LivingEntity m) { return m instanceof net.minecraft.world.entity.FlyingMob || m.isNoGravity() || m instanceof net.minecraft.world.entity.monster.Blaze || m instanceof net.minecraft.world.entity.Mob mb && mb.getNavigation() instanceof net.minecraft.world.entity.ai.navigation.FlyingPathNavigation; }
+    /** Something to stand on within a jump (1.25) under its feet. */
+    private static boolean floorUnder(net.minecraft.world.entity.LivingEntity m) { var b = m.getBoundingBox(); return m.level().getBlockCollisions(m, new net.minecraft.world.phys.AABB(b.minX, b.minY - 1.3, b.minZ, b.maxX, b.minY, b.maxZ)).iterator().hasNext(); }
+    /** His way on foot (floors, stairs, ladders, doors; nothing dug or put down) to one a storey up or down: the first cell on its level, null none found. The plain path climbs no ladder. */
+    public static BlockPos storeyWay(com.claudemod.entity.ClaudeEntity g, net.minecraft.world.entity.LivingEntity mob) {
+        BlockPos at = mob.blockPosition(); var plan = com.claudemod.entity.nav.ActionPath.plan(g, (ServerLevel) g.level(), g.blockPosition(), at, 1.0, false, 2000, com.claudemod.entity.nav.ActionPath.Mode.NO_DIG, g.attempts.of(com.claudemod.entity.life.Attempts.Kind.WALK), g.tickCount);
+        if (plan == null) return null;
+        BlockPos on = null; for (var a : plan.acts()) if (a instanceof com.claudemod.entity.nav.ActionPath.Act.Walk w) { if (Math.abs(w.feet().getY() - at.getY()) > 1 || g.level().getBlockState(w.feet()).is(net.minecraft.tags.BlockTags.CLIMBABLE)) on = null; else if (on == null) on = w.feet(); }
+        return on == null ? at : on;
+    }
+    private java.util.UUID storeyNo; private int storeyNoTick; private Task ledgeTower; private java.util.UUID ledgeFoe; // (the last foe a storey off with no way to it on foot; the tower queued under one)
     private java.util.List<Task> towerQueued = java.util.List.of();
     /** Throwaway rock: a block he builds with, never wood. */
     public static boolean cupRock(ItemStack s) { return com.claudemod.entity.nav.ActionPath.moveBlock(s) && !s.is(net.minecraft.tags.ItemTags.PLANKS) && !s.is(net.minecraft.tags.ItemTags.LOGS); }
@@ -9200,6 +9221,13 @@ public class WorkGoal extends Goal {
         // Can't walk there. Up on a ledge right above him: tower up to it (once per target).
         double dy = mob.getY() - g.getY();
         double horiz = Math.sqrt(Math.pow(mob.getX() - g.getX(), 2) + Math.pow(mob.getZ() - g.getZ(), 2));
+        if (Math.abs(dy) > (g.onClimbable() ? 1 : 3) && !(mob instanceof net.minecraft.world.entity.monster.EnderMan) && !flies(mob) && com.claudemod.entity.life.Perception.aware(g, mob) && !(shoots(mob) && g.hasLineOfSight(mob)) && (g.onGround() || g.onClimbable() /* (halfway up a ladder to it: on up, not let go) */) && !(mob.getUUID().equals(storeyNo) && g.tickCount - storeyNoTick < 100)) { // a storey up or down (an Enderman has its own ways below; a shooter with a line on him is closed in on below): his walker's way, ladders and all, then the fight (rr-audit 18:36 12-21: a witch 12 up, two ladders between, "leaving it" six times; stage 2850)
+            BlockPos on = storeyWay(g, mob);
+            if (on != null) { g.setSprinting(false); g.tasks.addFirst(new Task.Attack(t.target(), Math.max(200, t.maxTicks() - ticks))); g.tasks.addFirst(new Task.GoTo(on, 0.9));
+                com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] the {} at {} is {} {}, {} off: up or down to its floor by {} on foot, then the fight (WorkGoal.doAttack)", mob.getType().getDescription().getString(), mob.blockPosition().toShortString(), (int) Math.abs(dy), dy > 0 ? "up" : "down", (int) horiz, on.toShortString()); return true; }
+            storeyNo = mob.getUUID(); storeyNoTick = g.tickCount;
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] the {} at {} is {} {}, {} off, and he finds no way to it on foot (no stairs, ladder or door he knows gets there) (WorkGoal.doAttack)", mob.getType().getDescription().getString(), mob.blockPosition().toShortString(), (int) Math.abs(dy), dy > 0 ? "up" : "down", (int) horiz);
+        }
         // No way to it on foot, and it shoots, or it's down a drop: never edge toward it (he chased a skeleton to the lip of a
         // mineshaft and went down it, 6 from the fall, then shot dead). Out of its sight, and it comes to him; a melee mob down
         // a drop can't get at him either
@@ -9250,11 +9278,13 @@ public class WorkGoal extends Goal {
             return false;
         }
         if (dy > 2.5 && horiz < 3.0 && mob instanceof net.minecraft.world.entity.monster.EnderMan) { g.getNavigation().stop(); if (((net.minecraft.world.entity.monster.EnderMan) mob).getTarget() == g) g.getLookControl().setLookAt(g.getX() + (g.getX() - mob.getX()) + 0.01, g.getEyeY(), g.getZ() + (g.getZ() - mob.getZ()) + 0.01); else g.getLookControl().setLookAt(mob); return false; } // ponytail: once it is angry at him he looks AWAY: vanilla EndermanFreezeWhenLookedAtGoal holds a stared-at enderman still (live 20:42, 7 straight up, he stared, it stood 3 fight clocks) // an enderman up a tree comes down to him once looked at (it teleports to its target); never pillar after it (live 20:09 -88,74,-890: 6 up a warped stem for one 8 up). The fight clock ends it if it never comes
-        if (dy > 1.5 && horiz < 3.0 && !mob.getUUID().equals(lastPillarMob) && g.onGround()) {
+        int rise = (int) Math.max(1, Math.round(dy) - 1); BlockPos lid = null; if (dy > 1.5 && horiz < 3.0) for (int i = 2; i <= rise + 1 && lid == null; i++) { BlockPos q = g.blockPosition().above(i); if (!g.level().getBlockState(q).getCollisionShape(g.level(), q).isEmpty()) lid = q; }
+        if (lid != null) com.claudemod.director.ClaudeLife.nookSay(g, "ledgeLid" + mob.getUUID(), "[Claude fight] no tower to the " + mob.getType().getDescription().getString() + " over him: " + name(g.level().getBlockState(lid)) + " at " + lid.toShortString() + " over his head (WorkGoal.doAttack)"); /* (its blocks put down and the climb ended under the lid: a plank left standing, rr-audit 18:36:49 12-21) */
+        if (dy > 1.5 && horiz < 3.0 && lid == null && !mob.getUUID().equals(lastPillarMob) && g.onGround()) {
             lastPillarMob = mob.getUUID();
             g.setSprinting(false);
             g.tasks.addFirst(new Task.Attack(t.target(), Math.max(100, t.maxTicks() - ticks)));
-            g.tasks.addFirst(new Task.Pillar((int) Math.max(1, Math.round(dy) - 1)));
+            ledgeTower = new Task.Pillar(rise); ledgeFoe = mob.getUUID(); g.tasks.addFirst(ledgeTower);
             return true;
         }
         // Otherwise get as close as walking allows, then bridge the rest of the way.
@@ -10775,6 +10805,8 @@ public class WorkGoal extends Goal {
     private boolean doPillar(Task.Pillar t) {
         ServerLevel level = (ServerLevel) g.level();
         if (ticks == 1) { pillarDone = 0; pillarPhase = 0; pillarStepTick = 0; }
+        if (ticks == 1 && t == ledgeTower) { ledgeTower = null; var foe = ledgeFoe == null ? null : level.getEntity(ledgeFoe); double offBy = foe == null || !foe.isAlive() ? -1 : Math.hypot(foe.getX() - g.getX(), foe.getZ() - g.getZ()); // (a tower up to one over him, something else done first: only while he's still under it, rr-audit 18:36:49 12-21, stage 2856)
+            if (offBy < 0 || offBy >= 3.0) { lastPillarMob = null; com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] the tower at {} was for one over his head, {}: no tower here (WorkGoal.doPillar)", g.blockPosition().toShortString(), offBy < 0 ? "gone now" : String.format("%.1f off to the side by now", offBy)); return true; } }
         if (ticks == 1 && t.steps() >= 2 && g.tasks.peekFirst() instanceof Task.Attack) { /* (2 up: out of their reach; a 1-up tower is for reaching up, a golem's head: stage 687) */ // a tower to fight from: 2 up from the highest floor a mob stands on beside it, not from his own cell (D2D death 11:33:46 11-12: "from 2 up a pillar" in a dip, the hoglin on the floor beside it one higher reached him, 16 -> 1; stage 1660)
             BlockPos f0 = g.blockPosition(); int beside = 0;
             for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) { if (dx == 0 && dz == 0) continue; for (int dy = 3; dy >= 1; dy--) { BlockPos n0 = f0.offset(dx, dy, dz); if (level.getBlockState(n0).getCollisionShape(level, n0).isEmpty() && !level.getBlockState(n0.below()).getCollisionShape(level, n0.below()).isEmpty()) { beside = Math.max(beside, dy); break; } } }

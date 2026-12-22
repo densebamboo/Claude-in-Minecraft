@@ -37,7 +37,7 @@ import net.minecraft.server.MinecraftServer;
  * Where a Claude Code session comes in to play him (mind = session): his tools as an MCP server, for one session at a time, to whoever has this start's token.
  * It knows nothing of the world: calls are handed to Session, which takes them on the server's thread, and a call's answer stays open till Session has one.
  *
- * /start   takes the seat: his system text, model and effort. Refused while another session has it.
+ * /start   takes the seat: his system text, model and effort. Refused while another session has it. With a body, he has notes of before: he goes on at once.
  * /mcp     the tools (MCP over HTTP).
  * /next    his turn has ended: what begins the next one, held till there is something (204 after a while: ask again).
  * /beat    every few seconds, that he's there; with words in it, why he can't think.
@@ -62,7 +62,7 @@ final class Door {
     private static final java.util.Deque<Map<String, String>> answers = new java.util.concurrent.ConcurrentLinkedDeque<>();
     private static final Queue<String> asked = new ConcurrentLinkedQueue<>();
     private static volatile HttpServer http; private static volatile String broken; private static long triedAt;
-    private static volatile String player, state = ""; private static volatile boolean fresh; private static volatile long beat, ticked, idleAt;
+    private static volatile String player, state = ""; private static volatile boolean fresh, notes; private static volatile long beat, ticked, idleAt;
     private static volatile CompletableFuture<String> next;
     private Door() { }
 
@@ -80,6 +80,7 @@ final class Door {
         calls.remove(first); return first;
     }
     /** A session has just sat down. */
+    static boolean notes() { return notes; }
     static boolean fresh() { boolean f = fresh; fresh = false; return f; }
     static List<String> asked() { List<String> l = new ArrayList<>(); for (String s; (s = asked.poll()) != null; ) l.add(s); return l; }
     /** The calls of the answer this one was in, {id: tool}; null while he's still writing it. */
@@ -126,7 +127,7 @@ final class Door {
             byte[] raw = x.getRequestBody().readNBytes(1 << 20); String body = new String(raw, StandardCharsets.UTF_8);
             if (path.equals("/ask")) { asked.add(Mind.esc(body)); send(x, 200, "{}"); return; }
             synchronized (Door.class) {
-                if (path.equals("/start") && who != null && (who.equals(player) || player == null || System.nanoTime() - beat > 15e9)) { player = who; state = ""; idleAt = 0; for (In i : open) i.cut = true; fresh = true; }
+                if (path.equals("/start") && who != null && (who.equals(player) || player == null || System.nanoTime() - beat > 15e9)) { player = who; state = ""; idleAt = 0; for (In i : open) i.cut = true; notes = !body.isEmpty(); fresh = true; }
                 if (who == null || !who.equals(player)) { send(x, 409, "{\"error\":\"another session is playing him\"}"); return; }
                 beat = System.nanoTime();
             }

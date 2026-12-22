@@ -14,8 +14,8 @@ let n = 0; require('readline').createInterface({ input: process.stdin }).on('lin
     out({ type: 'stream_event', event: { type: 'message_start', message: { model: 'm-sonnet', usage: { input_tokens: 7 } } } }); out({ type: 'stream_event', event: { type: 'message_delta', usage: { output_tokens: 3 }, delta: {} } }); }
   out({ type: 'result' }); });
 `, { mode: 0o755 });
-let gone = false, news = ['[session] You\'ve just come into this body.\n[builder] win'];
-const game = http.createServer((q, s) => { if (gone) { s.statusCode = 401; return s.end(); } if (q.url === '/start') return s.end(JSON.stringify({ system: 's', model: 'm', effort: 'low' })); if (q.url !== '/next') return s.end('{}');
+const starts = []; let gone = false, news = ['[session] You\'ve just come into this body.\n[builder] win'];
+const game = http.createServer((q, s) => { if (gone) { s.statusCode = 401; return s.end(); } if (q.url === '/start') { let b = ''; q.on('data', d => b += d).on('end', () => starts.push(b)); return s.end(JSON.stringify({ system: 's', model: 'm', effort: 'low' })); } if (q.url !== '/next') return s.end('{}');
   if (news.length) s.end(JSON.stringify({ text: news.shift() })); else setTimeout(() => { s.statusCode = 204; s.end(); }, 200); }).listen(0, '127.0.0.1');
 await new Promise(k => game.once('listening', k)); fs.writeFileSync(seat, JSON.stringify({ url: 'http://127.0.0.1:' + game.address().port, token: 't' }));
 const texts = () => fs.existsSync(heard) ? fs.readFileSync(heard, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
@@ -25,4 +25,5 @@ await play(1); assert.equal(texts()[0], '[session] You\'ve just come into this b
 news = ['[session] You\'ve just come into this body.', 'more']; await play(3, true); const [, back, more] = texts();
 assert.match(back, /^\[session\] You have played in this world before[\s\S]*\n> Bo taught me: 2 wide\.\n> \[builder\] do as Bo says\. \[address\]\nAfter them, the latest last:\n> you said: after the notes\n> -> Said\.\n\[session\] You've just come into this body\.$/);
 assert.equal(more, 'more'); const kept = JSON.parse(fs.readFileSync(path.join(dir, 'kept.json'))); assert.equal(kept.bill.requests, 1); assert.equal(kept.bill.in, 7); assert.equal(kept.since.at(-1), 'told: more');
+assert.deepEqual(starts.slice(0, 2), ['', 'notes']); // (with notes he goes on at once)
 game.close(); fs.rmSync(dir, { recursive: true }); console.log('ok');

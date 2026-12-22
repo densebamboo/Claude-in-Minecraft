@@ -63,7 +63,7 @@ const remember = () => !kept.notes && !kept.since.length ? '' : '[session] You h
 
 /** One sitting: from taking the seat till the game or the session is gone. */
 async function sit() {
-  find(); const how = await post('/start'); let state = '', over = false, why = '', model = '', usage = {}, calls = {}, tryAt = 0, turnOver, back = remember();
+  find(); const how = await post('/start', remember() && 'notes'); let state = '', over = false, why = '', model = '', usage = {}, calls = {}, tryAt = 0, turnOver, back = remember();
   const conf = path.join(HOME, 'game.json'); fs.rmSync(conf, { force: true });
   fs.writeFileSync(conf, JSON.stringify({ mcpServers: { game: { type: 'http', url: door.url + '/mcp', headers: { Authorization: 'Bearer ' + door.token, 'X-Player': ME }, alwaysLoad: true } } }), { mode: 0o600 });
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC|MIND_)/i.test(k) || k === 'CLAUDE_CODE_OAUTH_TOKEN'));

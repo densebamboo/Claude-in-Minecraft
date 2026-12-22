@@ -22,7 +22,7 @@ final class Session implements Mind.Talk {
 
     @Override public void tick() {
         Door.tick(m.g.getServer()); int t = m.g.tickCount;
-        if (Door.fresh()) { m.wake |= !unsure.isEmpty(); m.news.addAll(0, unsure); unsure.clear(); m.anew("You've just come into this body."); }
+        if (Door.fresh()) { m.wake |= !unsure.isEmpty() || Door.notes(); m.news.addAll(0, unsure); unsure.clear(); m.anew("You've just come into this body."); }
         if (m.owed.isEmpty() && Door.waiting()) unsure.clear();
         for (String s : Door.asked()) { m.stir(); m.event("[builder] " + s, true); }
         for (Door.In in; (in = Door.next()) != null; ) take(in);

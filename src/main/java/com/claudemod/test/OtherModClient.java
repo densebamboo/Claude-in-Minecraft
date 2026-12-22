@@ -33,8 +33,17 @@ final class OtherModClient {
     static void key(InputEvent.Key e) {
         var mc = Minecraft.getInstance(); if (mc.player == null) return;
         if (MARK.consumeClick() && mc.player.getMainHandItem().getItem() instanceof OtherModSends.Chart && mc.hitResult instanceof BlockHitResult hit) PacketDistributor.sendToServer(new OtherModSends.Mark(hit.getBlockPos()));
-        if (BELT.consumeClick()) PacketDistributor.sendToServer(new OtherModSends.OpenBelt(mc.player.containerMenu.getCarried()));
+        if (BELT.consumeClick()) OtherModSends.half.sender().send(mc.player.containerMenu.getCarried());
         if (CHEAT.consumeClick()) mc.setScreen(new Cheats());
+    }
+    static final class PlayerHalf extends OtherModSends.Half { @Override void open(ItemStack held) { PacketDistributor.sendToServer(new OtherModSends.OpenBelt(held)); } }
+    /** A library's list of screens: the window's kind comes as something to ask for it. */
+    interface Screens { <M extends net.minecraft.world.inventory.AbstractContainerMenu> void add(java.util.function.Supplier<net.minecraft.world.inventory.MenuType<M>> menu, Maker<M> screen); }
+    interface Maker<M extends net.minecraft.world.inventory.AbstractContainerMenu> { AbstractContainerScreen<M> make(M menu, Inventory inv, Component title); }
+    static void screens(Screens to) { to.add(OtherModSends.BELT_MENU, BeltScreen::new); }
+    static final class BeltScreen extends AbstractContainerScreen<OtherModSends.BeltMenu> {
+        BeltScreen(OtherModSends.BeltMenu m, Inventory inv, Component title) { super(m, inv, title); }
+        @Override protected void renderBg(GuiGraphics g, float part, int x, int y) { g.drawString(font, "Worn at the waist", 8, 60, -1); }
     }
     static void tick() {
         var mc = Minecraft.getInstance(); if (mc.player != null && mc.player.getVehicle() instanceof OtherModSends.Craft c && mc.player.tickCount % 5 == 0) PacketDistributor.sendToServer(new OtherModSends.Drive(c.getId(), (byte) (mc.options.keyUp.isDown() ? 1 : mc.options.keyDown.isDown() ? 2 : 0)));

@@ -63,7 +63,7 @@ public final class Window {
     static String see(ClaudeEntity g) {
         Client c = Client.of(g); AbstractContainerMenu m = g.containerMenu == g.inventoryMenu ? null : g.containerMenu; if (m == null && c.screen == null) return "";
         StringBuilder b = new StringBuilder("OPEN: "); if (c.screen != null) { List<Client.Spot> spots = new ArrayList<>(); List<String> words = c.draw(spots); b.append(words.isEmpty() ? "a screen with nothing written on it" : String.join(" | ", words).replace(Client.DARK, "?"));
-            Set<String> can = new LinkedHashSet<>(), grey = new LinkedHashSet<>(), box = new LinkedHashSet<>(); for (Client.Spot s : spots) (s.box() ? box : s.grey() ? grey : can).add(name(s, spots) + (s.box() ? ": \"" + (s.it().has.get("value") instanceof String v ? v : "") + "\"" : ""));
+            Set<String> can = new LinkedHashSet<>(), grey = new LinkedHashSet<>(), box = new LinkedHashSet<>(); for (Client.Spot s : spots) (s.box() ? box : s.grey() ? grey : can).add(row(s, spots) + (s.box() ? ": \"" + (s.it().has.get("value") instanceof String v ? v : "") + "\"" : ""));
             if (!can.isEmpty()) b.append(". TO PRESS: ").append(String.join(" | ", can)); if (c.clicks()) b.append(". What's written there can be pressed too"); if (!grey.isEmpty()) b.append(". Greyed out: ").append(String.join(" | ", grey)); if (!box.isEmpty()) b.append(". TO TYPE IN: ").append(String.join(" | ", box)); }
         else b.append(c.title == null || c.title.getString().isBlank() ? kind(m) : c.title.getString());
         if (m != null) b.append(slots(g, m)).append(more(g, m)); return b.append(". You have ").append(g.experienceLevel).append(" level(s)").toString();
@@ -71,6 +71,9 @@ public final class Window {
     private static String kind(AbstractContainerMenu m) { var t = Client.type(m); return t == null ? "a window" : net.minecraft.core.registries.BuiltInRegistries.MENU.getKey(t).getPath().replace('_', ' '); }
     /** Two of a name are told apart by their place in the row. */
     private static String name(Client.Spot s, List<Client.Spot> all) { String n = s.says().replace(Client.DARK, "?"); List<Client.Spot> same = all.stream().filter(x -> x.says().equals(s.says()) && x.box() == s.box()).toList(); return (n.isBlank() ? "(no name)" : n) + (same.size() > 1 ? " #" + (same.indexOf(s) + 1) : ""); }
+
+    /** A whole row of one name is said once. */
+    private static String row(Client.Spot s, List<Client.Spot> all) { long n = all.stream().filter(x -> x.says().equals(s.says()) && x.box() == s.box()).count(); return n > 4 && !s.box() ? name(s, all).replaceAll("#\\d+$", "#1-#" + n) : name(s, all); }
 
     private static String slots(ClaudeEntity g, AbstractContainerMenu m) {
         List<String> full = new ArrayList<>(), free = new ArrayList<>(); int a = -1, z = -1;
@@ -128,7 +131,7 @@ public final class Window {
     public static Move key(String what) {
         return new Step("the key " + what, 1, c -> { if (!c.keys()) return null; String w = flat(what); List<String> is = c.keys.keySet().stream().filter(k -> flat(k).equals(w) || flat(label(k)).equals(w)).toList(); if (is.isEmpty() && !w.isEmpty()) is = c.keys.keySet().stream().filter(k -> flat(label(k)).contains(w)).toList();
             if (is.size() != 1) return End.cant((is.isEmpty() ? w.isEmpty() ? "" : "no mod here has a key called that. " : "more than one is called that. ") + "The mods' keys: " + String.join(" | ", (is.isEmpty() ? c.keys.keySet() : is).stream().map(k -> label(k) + " (" + c.keys.get(k).getModInfos().get(0).getDisplayName() + ")").toList()));
-            String id = is.get(0); Mods.Code code = Mods.of(c.keys.get(id)); if (code == null) return null; if (code.keys().isEmpty()) return End.cant("I found nothing in that mod that listens for " + label(id)); c.key(code, id); return End.done("pressed " + label(id)); });
+            String id = is.get(0); Mods.Code code = Mods.of(c.keys.get(id)); if (code == null) return null; if (code.keys().isEmpty()) return End.cant("I found nothing in that mod that listens for " + label(id)); return c.key(code, id) ? End.done("pressed " + label(id)) : End.cant("nothing in that mod takes " + label(id) + " as things are"); });
     }
     private static String label(String key) { return Component.translatable(key).getString(); }
 

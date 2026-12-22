@@ -66,7 +66,7 @@ final class PackTry {
         3113, """
             /give @s othermod:charm
             key nonsense => no mod here has a key called that.*othermod
-            key othermod belt => Belt|belt
+            key othermod belt => Belt.*Worn at the waist
             ran open_belt
             put charm in 0 => put 1 charm in slot 0
             look => SLOTS: 0: 1 othermod:charm

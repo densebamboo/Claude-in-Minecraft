@@ -63,6 +63,12 @@ final class Paper {
         Object seen(Object o);
         /** May that be called on it (on null: a static one)? What would change something of the server's isn't. */
         boolean may(Object on, String owner, String name);
+        /** It says which screen draws which window: taken down, whoever's call it is. */
+        boolean window(Object[] a);
+        /** What his client thinks of the server's thing for itself may be kept beside it: not of what the server tells him about. */
+        boolean beside(Object on);
+        /** An empty list of the server's that his client fills for itself: his own in its place from now on. null: it's none, or not empty. */
+        Object apart(Object on);
         /** By its name it only answers. */
         boolean asks(String name);
         /** Instead of a real call; NO to make the call. */
@@ -73,8 +79,9 @@ final class Paper {
     static final Object NO = new Object();
 
     private final World w; private final ClassLoader loader = Paper.class.getClassLoader();
-    private final Map<String, Optional<ClassNode>> nodes = new HashMap<>(); private final Map<String, Boolean> only = new HashMap<>(); private final Map<String, Optional<Class<?>>> real = new HashMap<>();
+    private final Map<String, Optional<ClassNode>> nodes = new HashMap<>(); private final Map<String, Boolean> only = new HashMap<>(), drawn = new HashMap<>(); private final Map<String, Optional<Class<?>>> real = new HashMap<>();
     private final Map<String, Optional<M>> finds = new HashMap<>(); private final Map<String, Optional<Method>> methods = new HashMap<>(); private final Map<String, Object> statics = new HashMap<>(); private final Set<String> begun = new HashSet<>(); private final Map<String, Boolean> own = new HashMap<>();
+    /** What he set on things of the server's: never written there, and it counts only where the server has nothing itself. */ private final Map<Object, Map<String, Object>> beside = new com.google.common.collect.MapMaker().weakKeys().makeMap(); private final Set<String> asOne = new HashSet<>();
     private long left, until; private int deep; private String dark = ""; /** What it had to decide on without knowing it. */ final Set<String> guessed = new java.util.LinkedHashSet<>(); private final Set<String> heavy = new HashSet<>();
     Paper(World w) { this.w = w; }
 
@@ -94,6 +101,11 @@ final class Paper {
         boolean is = c.superName != null && only(c.superName); for (String i : c.interfaces) is |= only(i); for (FieldNode f : c.fields) { Type t = Type.getType(f.desc); while (t.getSort() == Type.ARRAY) t = t.getElementType(); is |= t.getSort() == Type.OBJECT && gameClient(t.getInternalName()); }
         for (var as : java.util.Arrays.asList(c.visibleAnnotations, c.invisibleAnnotations)) if (as != null) for (AnnotationNode a : as) is |= (a.desc.endsWith("/OnlyIn;") || a.desc.endsWith("/EventBusSubscriber;") || a.desc.endsWith("/Mod;")) && String.valueOf(plain(a.values)).contains("CLIENT") && !String.valueOf(plain(a.values)).contains("DEDICATED_SERVER");
         only.put(cls, is); return is;
+    }
+    /** It can be drawn: some method of it, or of what it's made from, is handed the pen. */
+    boolean drawn(String cls) {
+        Boolean had = drawn.get(cls); if (had != null) return had; drawn.put(cls, false); ClassNode c = node(cls); if (c == null) return false; boolean is = c.superName != null && drawn(c.superName); for (String i : c.interfaces) is |= drawn(i);
+        for (MethodNode m : c.methods) if (!is) for (Type t : Type.getArgumentTypes(m.desc)) is |= t.getSort() == Type.OBJECT && line(t.getInternalName()).contains("net/minecraft/client/gui/GuiGraphics"); drawn.put(cls, is); return is;
     }
     private static Object plain(Object v) { return v instanceof List<?> l ? l.stream().map(Paper::plain).toList() : v instanceof String[] s ? List.of(s) : v; }
     Class<?> real(String cls) {
@@ -119,6 +131,7 @@ final class Paper {
     // ------------------------------------------------------------------ calls
 
     Object call(int op, String owner, String name, String desc, Object on, Object[] a) {
+        if (a.length > 1 && w.window(a)) return on instanceof Thing && !desc.endsWith(")V") ? on : w.none(Type.getReturnType(desc));
         if (op == Opcodes.INVOKESTATIC) { if (runs(owner)) { begin(owner); M m = find(owner, name, desc); if (m != null) return shared(m, null, owner, name, desc, a); }
             return only(owner) ? w.client(null, owner, name, desc, a) : real(null, owner, name, desc, a); }
         if (on == null) throw new Thrown(new NullPointerException(owner + "." + name)); boolean up = op == Opcodes.INVOKESPECIAL;
@@ -177,7 +190,7 @@ final class Paper {
         if (on != null && on.getClass().isArray()) return name.equals("clone") ? copy(on) : w.none(ret);
         Class<?> k = real(owner); if (on != null && (k == null || !k.isInstance(on))) k = on.getClass(); if (k == null) return w.none(ret); Class<?> of = k;
         Method m = methods.computeIfAbsent(k.getName() + "." + name + desc, x -> Optional.ofNullable(method(of, name, desc))).orElse(null); if (m == null) return w.none(ret);
-        Object[] args = given(m.getParameterTypes(), a); if (args == null || !w.may(on, owner, name)) return w.none(ret);
+        Object[] args = given(m.getParameterTypes(), a); if (args == null) return w.none(ret); if (!w.may(on, owner, name)) { on = w.apart(on); if (on == null) return w.none(ret); m = method(on.getClass(), name, desc); if (m == null) return w.none(ret); }
         try { Object r = m.invoke(on, args); r = m.getReturnType().isPrimitive() ? whole(r) : w.seen(r); if (on == null || w.his(on) || name.startsWith("copy")) w.own(r); return r; }
         catch (InvocationTargetException e) { if (e.getCause() instanceof Thrown || e.getCause() instanceof Enough) throw (RuntimeException) e.getCause(); throw new Thrown(e.getCause()); }
         catch (IllegalAccessException | IllegalArgumentException | LinkageError e) { return w.none(ret); }
@@ -228,21 +241,32 @@ final class Paper {
         String in = declares(owner, name); Type t = Type.getType(desc);
         if (in == null) { if (only(owner)) return w.field(null, owner, name, desc); }
         else { String key = in + "." + name; if (statics.containsKey(key)) return statics.get(key); if (w.strange(in)) return w.field(null, in, name, desc); if (paperStatics(in)) { begin(in); return statics.containsKey(key) ? statics.get(key) : zero(t); } }
-        Object known = w.instead(null, owner, name, desc, null); if (known != NO) return known;
+        Object known = w.instead(null, owner, name, desc, null); if (known != NO) return known; if (in != null && sided(in, name)) return statics.get(in + "." + name);
         Class<?> k = real(in == null ? owner : in); Field f = k == null ? null : field(k, name); if (f == null) return w.none(t);
         try { Object v = f.get(null); return f.getType().isPrimitive() ? whole(v) : w.seen(v); } catch (IllegalAccessException | LinkageError e) { return w.none(t); }
+    }
+    private static final String DIST = "Lnet/neoforged/api/distmarker/Dist;"; private static final java.util.regex.Pattern SIDE = java.util.regex.Pattern.compile("(?i)is(physical|logical)?(client|server|dedicatedserver)(side|dist)?|get(environment|environmenttype|physicalside)");
+    private static boolean side(AbstractInsnNode x) { return x instanceof FieldInsnNode f && f.getOpcode() == Opcodes.GETSTATIC && f.desc.equals(DIST) || x instanceof MethodInsnNode m && m.desc.startsWith("()") && (m.desc.endsWith(DIST) || SIDE.matcher(m.name).matches()); }
+    /** A half its mod picked at the start by the side it was on (a proxy): the statement that picked it is run again here, as a player's game runs it. false: it isn't one. */
+    private boolean sided(String in, String name) {
+        String key = in + "." + name; if (!asOne.add(key)) return false; ClassNode c = node(in); Set<String> ask = new HashSet<>(); for (MethodNode m : c.methods) for (AbstractInsnNode x : m.instructions) if (side(x)) ask.add(m.name + m.desc);
+        for (MethodNode m : c.methods) for (AbstractInsnNode x : m.instructions) { if (x.getOpcode() != Opcodes.PUTSTATIC || !((FieldInsnNode) x).name.equals(name)) continue; AbstractInsnNode q = x; int back = 0;
+            while (q != null && back++ < 60 && !side(q) && !(q instanceof InvokeDynamicInsnNode d && java.util.Arrays.stream(d.bsmArgs).anyMatch(o -> o instanceof Handle h && h.getOwner().equals(in) && ask.contains(h.getName() + h.getDesc())))) q = q.getPrevious(); if (back > 60) continue;
+            while (q != null && !(q instanceof LineNumberNode)) q = q.getPrevious(); if (q == null) continue; Type[] t = Type.getArgumentTypes(m.desc); Object[] a = new Object[t.length]; for (int i = 0; i < a.length; i++) a[i] = w.none(t[i]); Thing self = new Thing(in); self.blank = true; int was = deep;
+            try { go(new M(c, m), self, a, m.instructions.indexOf(q), name); } catch (Thrown e) { deep = was; } if (statics.get(key) == null) { statics.remove(key); continue; } com.claudemod.ClaudeMod.LOGGER.info("[Claude client] {} picked as a player's game picks it: {} (Paper.sided)", key, statics.get(key) instanceof Thing v ? v.cls : statics.get(key).getClass().getSimpleName()); return true; }
+        return false;
     }
     private Object getField(Object on, String owner, String name, String desc) {
         if (on == null) throw new Thrown(new NullPointerException(owner + "." + name)); Type t = Type.getType(desc);
         if (on instanceof Thing x) { if (x.has.containsKey(name)) return x.has.get(name); boolean mine = declares(owner, name) != null; Object v = mine && !x.blank ? zero(t) : mine ? w.none(t) : w.field(x, owner, name, desc); x.has.put(name, v); return v; }
         if (on instanceof Fn) return w.none(t); Object known = w.field(on, owner, name, desc); if (known != NO) return known;
         Field f = field(on.getClass(), name); if (f == null) return w.none(t);
-        try { Object v = f.get(on); if (f.getType().isPrimitive()) return whole(v); v = w.seen(v); if (w.his(on)) w.own(v); return v; } catch (IllegalAccessException e) { return w.none(t); }
+        try { Object v = f.get(on); var mine = beside.get(on); if (mine != null && mine.containsKey(name) && (f.getType().isPrimitive() ? java.util.Objects.equals(whole(v), zero(t)) : v == null)) return mine.get(name); if (f.getType().isPrimitive()) return whole(v); v = w.seen(v); if (w.his(on)) w.own(v); return v; } catch (IllegalAccessException e) { return w.none(t); }
     }
     private void putField(Object on, String name, Object v) {
         if (on == null) throw new Thrown(new NullPointerException(name));
         if (on instanceof Thing x) { x.has.put(name, v); if (v instanceof Thing k && k.name.isEmpty()) k.name = name; return; }
-        if (!w.his(on)) return; Field f = field(on.getClass(), name); if (f == null) return; Object g = given(v, f.getType()); if (g == NO) return; // (the server's own: never written)
+        if (!w.his(on)) { if (w.beside(on)) beside.computeIfAbsent(on, k -> new HashMap<>()).put(name, v); return; } Field f = field(on.getClass(), name); if (f == null) return; Object g = given(v, f.getType()); if (g == NO) return;
         try { f.set(on, g); } catch (IllegalAccessException e) { /* (a record's, set already) */ }
     }
     private static Field field(Class<?> k, String name) { for (Class<?> c = k; c != null; c = c.getSuperclass()) try { Field f = c.getDeclaredField(name); f.setAccessible(true); return f; } catch (NoSuchFieldException e) { for (Class<?> i : c.getInterfaces()) try { return i.getField(name); } catch (NoSuchFieldException | LinkageError x) { /* (on) */ } } catch (RuntimeException | LinkageError e) { /* (one that names what no server has) */ } return null; }
@@ -256,13 +280,14 @@ final class Paper {
 
     Object run(M of, Object self, Object[] a) {
         if (++deep > 150) { deep = 0; throw new Enough(); }
-        try { return go(of, self, a); } finally { deep--; }
+        try { return go(of, self, a, 0, null); } finally { deep--; }
     }
-    private Object go(M of, Object self, Object[] a) {
+    /** till: over as soon as that static is set. */
+    private Object go(M of, Object self, Object[] a, int start, String till) {
         MethodNode m = of.m; InsnList code = m.instructions; if (code.size() == 0) return w.none(Type.getReturnType(m.desc)); Object[] l = new Object[m.maxLocals + 2]; Stack s = new Stack(m.maxStack + 4); int at = 0;
         if ((m.access & Opcodes.ACC_STATIC) == 0) l[at++] = self;
         Type[] types = Type.getArgumentTypes(m.desc); for (int i = 0; i < a.length && i < types.length; i++) { l[at] = a[i]; at += types[i].getSize(); }
-        for (int pc = 0; ; ) try {
+        for (int pc = start; ; ) try {
             while (true) {
                 if (--left < 0 || (left & 1023) == 0 && System.nanoTime() > until) throw new Enough(); AbstractInsnNode x = code.get(pc++); int op = x.getOpcode(); if (op < 0) continue;
                 switch (x.getType()) {
@@ -273,7 +298,7 @@ final class Paper {
                     case AbstractInsnNode.JUMP_INSN -> { if (op != Opcodes.GOTO && s.top() instanceof Unknown && guessed.size() < 12) guessed.add(dark + " in " + of.in.name.substring(of.in.name.lastIndexOf('/') + 1) + "." + m.name); if (jumps(op, s)) pc = code.indexOf(((JumpInsnNode) x).label); }
                     case AbstractInsnNode.TABLESWITCH_INSN -> { TableSwitchInsnNode t = (TableSwitchInsnNode) x; int n = num(s.pop()); pc = code.indexOf(n < t.min || n > t.max ? t.dflt : t.labels.get(n - t.min)); }
                     case AbstractInsnNode.LOOKUPSWITCH_INSN -> { LookupSwitchInsnNode t = (LookupSwitchInsnNode) x; int i = t.keys.indexOf(num(s.pop())); pc = code.indexOf(i < 0 ? t.dflt : t.labels.get(i)); }
-                    case AbstractInsnNode.FIELD_INSN -> { FieldInsnNode f = (FieldInsnNode) x; switch (op) { case Opcodes.GETSTATIC -> s.push(getStatic(f.owner, f.name, f.desc)); case Opcodes.PUTSTATIC -> { String in = declares(f.owner, f.name); statics.put((in == null ? f.owner : in) + "." + f.name, s.pop()); if (s.last instanceof Thing k && k.name.isEmpty()) k.name = f.name; }
+                    case AbstractInsnNode.FIELD_INSN -> { FieldInsnNode f = (FieldInsnNode) x; switch (op) { case Opcodes.GETSTATIC -> s.push(getStatic(f.owner, f.name, f.desc)); case Opcodes.PUTSTATIC -> { String in = declares(f.owner, f.name); statics.put((in == null ? f.owner : in) + "." + f.name, s.pop()); if (s.last instanceof Thing k && k.name.isEmpty()) k.name = f.name; if (f.name.equals(till)) return null; }
                         case Opcodes.GETFIELD -> s.push(getField(s.pop(), f.owner, f.name, f.desc)); default -> { Object v = s.pop(); putField(s.pop(), f.name, v); } } }
                     case AbstractInsnNode.METHOD_INSN -> { MethodInsnNode k = (MethodInsnNode) x; Object[] in = s.pop(Type.getArgumentTypes(k.desc).length); Object on = op == Opcodes.INVOKESTATIC ? null : s.pop();
                         if (k.name.equals("<init>")) { if (on instanceof Fresh f) { Object o = make(k.owner, k.desc, in, null); s.swap(f, o); for (int i = 0; i < l.length; i++) if (l[i] == f) l[i] = o; } else init(k.owner, k.desc, on, in); }

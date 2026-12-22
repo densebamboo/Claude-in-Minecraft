@@ -93,6 +93,11 @@ public final class OtherModSends {
     static final java.util.Map<UUID, net.minecraft.world.SimpleContainer> BELTS = new java.util.HashMap<>();
     static final DeferredItem<Item> CHARM = OtherMod.ITEMS.registerSimpleItem("charm");
     static final java.util.function.Supplier<net.minecraft.world.inventory.MenuType<BeltMenu>> BELT_MENU = OtherMod.MENUS.register("belt", () -> new net.minecraft.world.inventory.MenuType<>(BeltMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
+    /** Its two halves, picked by the side as it loads, as many mods do: only a player's own opens the belt, by a sender it makes the first time. */
+    static class Half { Sender sender; void open(ItemStack held) { throw new IllegalStateException("a player's half on a server"); } Sender sender() { if (sender == null) sender = new Sender(this); return sender; } }
+    static final class Sender { final Half of; Sender(Half of) { this.of = of; } void send(ItemStack held) { of.open(held); } }
+    static Half half = half(); private static Half half() { return new Half(); }
+    static { if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) half = new OtherModClient.PlayerHalf(); else half = new Half(); }
     static final class BeltMenu extends net.minecraft.world.inventory.AbstractContainerMenu {
         BeltMenu(int id, net.minecraft.world.entity.player.Inventory inv) { super(BELT_MENU.get(), id);
             addSlot(new net.minecraft.world.inventory.Slot(BELTS.computeIfAbsent(inv.player.getUUID(), k -> new net.minecraft.world.SimpleContainer(1)), 0, 20, 20) { @Override public boolean mayPlace(ItemStack s) { return s.is(CHARM.get()); } });

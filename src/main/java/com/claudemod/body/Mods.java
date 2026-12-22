@@ -49,6 +49,9 @@ final class Mods {
         IModFile f = game(cls) ? null : file(cls); if (f == null) return null;
         try { var p = f.findResource(cls + ".class"); return p != null && Files.exists(p) ? Files.readAllBytes(p) : null; } catch (IOException e) { return null; }
     }
+    /** The classes the mods' own files name for that service, as Java's ServiceLoader finds them. */
+    static List<String> services(String itf) { return named.computeIfAbsent(itf, k -> { List<String> out = new ArrayList<>(); for (var f : ModList.get().getModFiles()) try { var p = f.getFile().findResource("META-INF/services/" + k.replace('/', '.')); if (p != null && Files.exists(p)) for (String l : Files.readAllLines(p)) { String c = l.replaceAll("#.*", "").strip().replace('.', '/'); if (!c.isEmpty()) out.add(c); } } catch (IOException e) { /* (not to be read: none) */ } return out; }); }
+    private static final Map<String, List<String>> named = new HashMap<>();
     private static void later(Object what, Runnable r) { if (asked.add(what)) READER.execute(() -> { long from = System.nanoTime(); try { index(); r.run(); } catch (RuntimeException | LinkageError e) { ClaudeMod.LOGGER.warn("[Claude client] {} couldn't be read (Mods.later)", what, e); } ClaudeMod.LOGGER.info("[Claude client] {} read in {} ms (Mods.later)", what, (System.nanoTime() - from) / 1_000_000); }); }
 
     /** The code of the mod file that class is in. null: still being read, ask again. */
@@ -75,7 +78,7 @@ final class Mods {
     }
     private static Set<String> under(String cls) { Set<String> out = new HashSet<>(); Deque<String> grow = new ArrayDeque<>(List.of(cls)); while (!grow.isEmpty()) for (String k : kids.getOrDefault(grow.poll(), List.of())) if (out.add(k)) grow.add(k); return out; }
 
-    private record Meth(String in, String name, String desc, boolean stat, boolean bare, Set<String> calls) {
+    private record Meth(String in, String name, String desc, boolean stat, boolean bare, Set<String> calls, boolean[] window) {
         String key() { return in + "." + name + desc; } String[] by() { return new String[] {in, name, desc}; }
         boolean takes(String type) { for (Type t : Type.getArgumentTypes(desc)) if (t.getSort() == Type.OBJECT && t.getInternalName().startsWith(type)) return true; return false; }
         /** It writes or reads the message, or is the server's own side. */
@@ -86,10 +89,10 @@ final class Mods {
         for (var e : home.entrySet()) { if (e.getValue() != f) continue; byte[] b = bytes(e.getKey()); if (b == null) continue;
             try { new ClassReader(b).accept(new ClassVisitor(Opcodes.ASM9) { String in;
                 @Override public void visit(int v, int a, String n, String s, String up, String[] i) { in = n; if (up != null) sup.put(n, up); }
-                @Override public MethodVisitor visitMethod(int a, String n, String d, String s, String[] x) { Meth m = new Meth(in, n, d, (a & Opcodes.ACC_STATIC) != 0, (a & Opcodes.ACC_ABSTRACT) != 0, new LinkedHashSet<>()); all.put(m.key(), m);
+                @Override public MethodVisitor visitMethod(int a, String n, String d, String s, String[] x) { Meth m = new Meth(in, n, d, (a & Opcodes.ACC_STATIC) != 0, (a & Opcodes.ACC_ABSTRACT) != 0, new LinkedHashSet<>(), new boolean[1]); all.put(m.key(), m);
                     return new MethodVisitor(Opcodes.ASM9) {
                         @Override public void visitMethodInsn(int op, String o, String k, String kd, boolean itf) { m.calls.add(o + "." + k + kd); }
-                        @Override public void visitInvokeDynamicInsn(String k, String kd, Handle h, Object... args) { for (Object o : args) if (o instanceof Handle c) m.calls.add(c.getOwner() + "." + c.getName() + c.getDesc()); } }; }
+                        @Override public void visitInvokeDynamicInsn(String k, String kd, Handle h, Object... args) { for (Object o : args) if (o instanceof Handle c) { m.calls.add(c.getOwner() + "." + c.getName() + c.getDesc()); m.window[0] |= c.getDesc().contains("Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/network/chat/Component;)"); } } }; }
             }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES); } catch (RuntimeException x) { /* (a class file that can't be read: nothing in it is known) */ } }
         Map<String, Set<Meth>> callers = new HashMap<>(); for (Meth m : all.values()) for (String c : m.calls) callers.computeIfAbsent(c, k -> new HashSet<>()).add(m);
         // A message: what's handed it and isn't called by another that is; else its own methods.
@@ -100,6 +103,7 @@ final class Mods {
             hears.put(p, roots.stream().map(Meth::by).toList()); if (roots.stream().anyMatch(m -> reaches(m, all, "net/minecraft/client/Minecraft.setScreen("))) opens.add(p); }
         Set<Meth> windows = new LinkedHashSet<>(), keys = new LinkedHashSet<>();
         for (Meth m : all.values()) {
+            if (m.window[0]) { windows.add(m); windows.add(top(m, callers)); } // (it hands on what makes a screen of a window, his pack and a title)
             if (m.calls.stream().anyMatch(c -> c.contains(".register") && c.contains("Lnet/minecraft/world/inventory/MenuType;") && !c.contains("(Lnet/minecraft/world/inventory/MenuType;)"))) windows.add(top(m, callers)); // (named by the call, whoever's it is: the loader's event, the game's own list, a library's)
             if (m.takes("net/neoforged/neoforge/client/event/") && !m.takes("net/neoforged/neoforge/client/event/Register") && (reaches(m, all, ".consumeClick()Z") || reaches(m, all, "net/minecraft/client/KeyMapping.isDown()Z") || reaches(m, all, ".isActiveAndMatches(") || reaches(m, all, "net/minecraft/client/KeyMapping.matches("))) keys.add(m); }
         return new Code(f, hears, opens, windows.stream().map(Meth::by).toList(), keys.stream().map(Meth::by).toList());

@@ -11738,7 +11738,7 @@ public final class ClaudeBodyTest {
             case 2102: return st2102(stage, t, c, h, level, mock);
             case 2101: return st2101(stage, t, c, h, level, mock);
             case 2586: case 2587: case 2588: case 2591: case 2592: case 2593: case 2594: case 2596: case 2598: case 2599: case 2600: case 2601: case 2602: case 2606: case 2607: case 2611: case 2612: case 2613: case 2615: case 2616: case 2617: case 2618: case 2620: case 2621: case 2622: case 2625: case 2626: case 2629: case 2630: case 2633: case 2636: case 2637: case 2639: case 2643: case 2644: case 2648: case 2651: case 2652: case 2653: case 2656: case 2657: case 2662: case 2663: case 2664: case 2665: case 2666: case 2667: case 2668: case 2672: case 2673: case 2677: case 2678: case 2681: case 2684: case 2689: case 2692: case 2697: case 2698: case 2701: case 2702: case 2703: case 2704: case 2705: case 2706: case 2707: case 2708: case 2709: case 2712: case 2718: case 2719: case 2724: case 2727: case 2734: case 2735: case 2741: case 2742: case 2743: case 2750: case 2755: case 2756: case 2757: case 2758: case 2759: case 2760: case 2764: case 2765: case 2766: return KitPlugStages.run(stage, t, c, h, level, mock); // (their own class: this one's constant pool is full)
-            case 2769: case 2771: case 2772: case 2773: case 2775: case 2777: case 2779: case 2781: case 2782: case 2783: case 2784: case 2785: case 2786: case 2787: case 2788: case 2793: case 2794: case 2795: case 2791: case 2792: case 2796: case 2797: case 2798: case 2826: case 2827: case 2828: case 2829: case 2832: case 2834: case 2835: case 2836: case 2837: case 2838: return RehStages.run(stage, t, c, h, level, mock);
+            case 2769: case 2771: case 2772: case 2773: case 2775: case 2777: case 2779: case 2781: case 2782: case 2783: case 2784: case 2785: case 2786: case 2787: case 2788: case 2793: case 2794: case 2795: case 2791: case 2792: case 2796: case 2797: case 2798: case 2826: case 2827: case 2828: case 2829: case 2832: case 2834: case 2835: case 2836: case 2837: case 2838: case 2839: case 2840: return RehStages.run(stage, t, c, h, level, mock);
             case 2100: return st2100(stage, t, c, h, level, mock);
             case 1405: return st1405(stage, t, c, h, level, mock);
             case 1428: return st1428(stage, t, c, h, level, mock);
@@ -31366,8 +31366,8 @@ public final class ClaudeBodyTest {
             var inv = c.getInventory(); inv.clearContent();
             inv.items.set(0, new ItemStack(Items.DIAMOND_PICKAXE)); inv.selected = 0;
             inv.items.set(1, new ItemStack(Items.COBBLESTONE, 64)); inv.items.set(2, new ItemStack(Items.COBBLESTONE, 40));
-            for (int i = 3; i < 20; i++) inv.items.set(i, new ItemStack(Items.OAK_LOG, 64));
-            for (int i = 20; i < inv.items.size(); i++) inv.items.set(i, new ItemStack(Items.COOKED_BEEF, 64));
+            inv.items.set(3, new ItemStack(Items.OAK_LOG, 64)); // (one stack: logs past 64 are spare since 3b74ba55)
+            for (int i = 4; i < inv.items.size(); i++) inv.items.set(i, new ItemStack(Items.COOKED_BEEF, 64));
             BlockPos me = h.absolutePos(new BlockPos(4, 2, 8)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.setYRot(-90);
             BlockPos at = me.east(3); var it = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() + 0.5, at.getY() + 0.05, at.getZ() + 0.5, new ItemStack(Items.DIAMOND)); it.setDeltaMovement(0, 0, 0); level.addFreshEntity(it);
             c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
@@ -31375,7 +31375,7 @@ public final class ClaudeBodyTest {
         if (t[0] == 8) { c.tasks.clear(); c.tasks.add(new Task.Pickup(200)); st798T = t[0]; }
         if (st798T > 0) {
             int dia = c.inventory.count(s -> s.is(Items.DIAMOND)), logs = c.inventory.count(s -> s.is(Items.OAK_LOG)), food = c.inventory.count(s -> s.is(Items.COOKED_BEEF));
-            check(logs == 17 * 64 && food >= 64, "for room he threw out his logs or food (logs " + logs + ", food " + food + ")");
+            check(logs == 64 && food >= 64, "for room he threw out his logs or food (logs " + logs + ", food " + food + ")");
             if (dia > 0 && t[0] - st798T >= 40) { int stone = c.inventory.count(s -> s.is(Items.COBBLESTONE)); check(stone < 104, "the stone thrown for room picked back up (" + stone + ")"); for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, c.getBoundingBox().inflate(16))) e.discard(); c.getInventory().clearContent(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; pass(stage, t, "a stack of stone out for the diamond, in " + (t[0] - st798T) / 20.0 + " s, " + stone + " stone kept"); return true; }
             check(t[0] - st798T < 20 * 8, "the diamond not picked up in 8 s with a pack full of logs, stone and food (now " + c.currentTask + ")");
         }
@@ -58197,7 +58197,7 @@ public final class ClaudeBodyTest {
         if (t[0] == 10) {
             for (int x = -1; x <= 14; x++) for (int z = -1; z <= 14; z++) { level.setBlock(h.absolutePos(new BlockPos(x, 0, z)), Blocks.STONE.defaultBlockState(), 2); for (int y = 1; y <= 5; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.AIR.defaultBlockState(), 2); }
             var inv = c.getInventory(); inv.clearContent(); inv.add(new ItemStack(Items.IRON_PICKAXE)); inv.add(new ItemStack(Items.TORCH, 64)); inv.add(new ItemStack(Items.COAL, 61)); inv.add(new ItemStack(Items.FURNACE)); inv.add(new ItemStack(Items.CRAFTING_TABLE)); inv.add(new ItemStack(Items.COOKED_COD));
-            while (inv.getFreeSlot() >= 0) inv.add(new ItemStack(Items.OAK_LOG, 64));
+            inv.add(new ItemStack(Items.OAK_LOG, 63)); while (inv.getFreeSlot() >= 0) inv.add(new ItemStack(Items.BREAD, 64)); /* (one stack of logs: past 64 they are spare since 3b74ba55, the slot the helmet then took) */
             c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.attempts.clear();
             BlockPos me = h.absolutePos(new BlockPos(5, 1, 5)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true;
             BlockPos a = h.absolutePos(new BlockPos(8, 1, 5)), b = h.absolutePos(new BlockPos(11, 1, 5));
@@ -58242,9 +58242,9 @@ public final class ClaudeBodyTest {
         if (t[0] == 1) { lnReset(c); c.nextPlanTick = c.tickCount + 12000; c.commandActive = false; c.prefs.put("stay_close", "no"); st1350Start = 0; }
         if (t[0] == 10) {
             for (int x = -1; x <= 14; x++) for (int z = -1; z <= 14; z++) { level.setBlock(h.absolutePos(new BlockPos(x, 0, z)), Blocks.STONE.defaultBlockState(), 2); for (int y = 1; y <= 5; y++) level.setBlock(h.absolutePos(new BlockPos(x, y, z)), Blocks.AIR.defaultBlockState(), 2); }
-            var inv = c.getInventory(); inv.clearContent(); inv.add(new ItemStack(Items.IRON_PICKAXE)); inv.add(new ItemStack(Items.SHIELD)); inv.add(new ItemStack(Items.BLAZE_ROD, 3)); inv.add(new ItemStack(Items.COOKED_PORKCHOP, 10));
+            var inv = c.getInventory(); inv.clearContent(); inv.add(new ItemStack(Items.IRON_PICKAXE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); inv.add(new ItemStack(Items.BLAZE_ROD, 3)); /* (the shield in his off hand, where his body puts it: out of the pack it left the slot the pick then took) */ inv.add(new ItemStack(Items.COOKED_PORKCHOP, 10));
             inv.add(new ItemStack(Items.CRAFTING_TABLE)); inv.add(new ItemStack(Items.COAL, 13)); inv.add(new ItemStack(Items.TORCH, 64)); inv.add(new ItemStack(Items.WHITE_BED));
-            while (inv.getFreeSlot() >= 0) inv.add(new ItemStack(Items.OAK_LOG, 64)); // full: logs, torches and kit, no stone or junk (his pack at the pile)
+            inv.add(new ItemStack(Items.OAK_LOG, 63)); while (inv.getFreeSlot() >= 0) inv.items.set(inv.getFreeSlot(), new ItemStack(Items.TORCH, 64)); // full: his 63 logs as live (past 64 they are spare since 3b74ba55), torches and kit, no stone or junk (his pack at the pile)
             c.attempts.clear();
             BlockPos me = h.absolutePos(new BlockPos(5, 1, 5)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true;
             BlockPos at = h.absolutePos(new BlockPos(8, 1, 5)); var pick = new net.minecraft.world.entity.item.ItemEntity(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, new ItemStack(Items.DIAMOND_PICKAXE)); pick.setDeltaMovement(0, 0, 0); level.addFreshEntity(pick);
@@ -58253,7 +58253,7 @@ public final class ClaudeBodyTest {
         if (st1350Start > 0) {
             var inv = c.getInventory();
             if (c.inventory.count(s -> s.is(Items.DIAMOND_PICKAXE)) > 0) {
-                check(c.inventory.count(s -> s.is(Items.BLAZE_ROD)) == 3 && c.inventory.count(s -> s.is(Items.SHIELD)) == 1 && c.inventory.count(s -> s.is(Items.WHITE_BED)) == 1 && c.inventory.count(s -> s.is(Items.IRON_PICKAXE)) == 1, "the diamond pickaxe taken, but his blaze rods, shield, bed or iron pick went for it");
+                check(c.inventory.count(s -> s.is(Items.BLAZE_ROD)) == 3 && c.getOffhandItem().is(Items.SHIELD) && c.inventory.count(s -> s.is(Items.WHITE_BED)) == 1 && c.inventory.count(s -> s.is(Items.IRON_PICKAXE)) == 1, "the diamond pickaxe taken, but his blaze rods, shield, bed or iron pick went for it");
                 c.tasks.clear(); c.dropCurrent = true; pass(stage, t, "the diamond pickaxe taken into a pack full of logs and torches (the least of it thrown) in " + (t[0] - st1350Start) / 20 + " s"); return true; }
             check(t[0] - st1350Start < 20 * 10, "10 s and the diamond pickaxe still on the floor beside his pack of logs (doing " + c.currentTask + ")");
         }

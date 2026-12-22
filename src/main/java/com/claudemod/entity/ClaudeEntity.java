@@ -532,6 +532,8 @@ public class ClaudeEntity extends ServerPlayer {
         if (inv0 > 10 && amount <= last0) return "hurt cooldown, " + (inv0 - 10) + " ticks left, " + amount + " no more than the last hit's " + last0;
         return "dropped by vanilla: invulnerable " + isInvulnerable() + ", cooldown " + inv0 + ", last hit " + last0 + ", abilities invulnerable " + getAbilities().invulnerable + " (else his spawn guard, 3 s after a respawn)";
     }
+    /** Where a hit came from against his look: a shield stops what's within 90 of it. */
+    private String offLook(DamageSource s) { var p = s.getSourcePosition(); if (p == null) return "no side to it"; double off = Math.abs(net.minecraft.util.Mth.wrapDegrees(Math.toDegrees(Math.atan2(p.z - getZ(), p.x - getX())) - 90 - getYHeadRot())); return "it " + Math.round(off) + " off his look" + (off >= 90 ? ": behind his shield" : ""); }
     /** The last hit's outcome as his hurt line gave it (tests). */
     public String hurtSaid = "";
 
@@ -544,7 +546,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (!level().isClientSide && getHealth() < before0) com.claudemod.entity.life.ContactHarm.hit(this, source, amount, before0 - getHealth()); // (a block that hurt him on contact: on his record, priced from then on)
         if (!level().isClientSide && getHealth() < before0 && source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.SmallFireball sf) com.claudemod.entity.life.FortressFight.fireballHit(this, sf); // (a fireball that got through: his blaze cover failed him there)
         if (!level().isClientSide && amount >= 1.0f) { // every hit, mobs too, written once it's resolved (16:30: shield-blocked hits logged as damage)
-            String res0 = blocked0 ? "blocked by his shield" : getHealth() < before0 ? "health " + (int) before0 + " -> " + (int) getHealth() : took ? "no harm" : "no harm (not taken: " + notTakenWhy(source, amount, inv0, last0) + ")"; if (!blocked0 && getOffhandItem().is(net.minecraft.world.item.Items.SHIELD)) res0 += isUsingItem() && getUsedItemHand() == net.minecraft.world.InteractionHand.OFF_HAND ? " [shield up " + getTicksUsingItem() + "t, not facing it or not warm]" : " [shield down]"; hurtSaid = res0;
+            String res0 = blocked0 ? "blocked by his shield" : getHealth() < before0 ? "health " + (int) before0 + " -> " + (int) getHealth() : took ? "no harm" : "no harm (not taken: " + notTakenWhy(source, amount, inv0, last0) + ")"; if (!blocked0 && getOffhandItem().is(net.minecraft.world.item.Items.SHIELD)) res0 += isUsingItem() && getUsedItemHand() == net.minecraft.world.InteractionHand.OFF_HAND ? " [shield up " + getTicksUsingItem() + "t, " + (getTicksUsingItem() < 5 ? "not warm" : "warm") + ", " + offLook(source) + "]" : " [shield down]"; hurtSaid = res0;
             if (source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) || source.getMsgId().startsWith("explosion")) { /* the user 01:38: do ghast fireballs and soul fire set him alight like any player? his burn clock and the block he's in, on every fire hit */
                 net.minecraft.core.BlockPos fp = blockPosition();
                 String in = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level().getBlockState(fp).getBlock()).getPath(), under = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level().getBlockState(fp.below()).getBlock()).getPath();

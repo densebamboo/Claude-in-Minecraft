@@ -2155,12 +2155,19 @@ public class WorkGoal extends Goal {
         if (stepUpDir != null) ways.add(stepUpDir);
         ways.add(g.getDirection());
         ways.addAll(Direction.Plane.HORIZONTAL.stream().toList());
-        Direction dir = ways.get(0);
+        Direction dir = ways.get(0); java.util.List<Direction> ok = new java.util.ArrayList<>();
         for (Direction w : ways) {
             BlockPos fl = feet.relative(w), st = fl.above();
             boolean wet = !level.getFluidState(st).isEmpty() || !level.getFluidState(st.above()).isEmpty();
-            if (!wet && level.getBlockState(fl).isFaceSturdy(level, fl, Direction.UP) && level.getBlockState(st).getDestroySpeed(level, st) >= 0) { dir = w; break; }
+            if (!wet && level.getBlockState(fl).isFaceSturdy(level, fl, Direction.UP) && level.getBlockState(st).getDestroySpeed(level, st) >= 0 && !ok.contains(w)) ok.add(w);
         }
+        if (!ok.isEmpty()) dir = ok.get(0);
+        if (ok.size() > 1 && !com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(24), m -> m.isAlive()).isEmpty()) { // (the stair priced with where it comes out: a flight up each side, the mobs he knows by it at the shared walk price, against the longer way round. Cut straight on into a cave of four he had heard, 20 -> 6 HP: rehearsal s1-846f5d54-1 09:39:56-09:40:22, stage 2840)
+            int up = (int) w("dig.stair_look", 8); java.util.Map<String, Direction> by = new java.util.HashMap<>(); java.util.List<com.claudemod.entity.life.Decide.Option> opts = new java.util.ArrayList<>(); double near = Double.MAX_VALUE;
+            for (Direction w : ok) near = Math.min(near, Math.sqrt(feet.relative(w, up).above(up).distSqr(dest)));
+            for (Direction w : ok) { BlockPos aim = feet.relative(w, up).above(up); double round = (Math.sqrt(aim.distSqr(dest)) - near) / com.claudemod.entity.life.Decide.sprint() + (w == ok.get(0) ? 0 : w("dig.stair_turn_s", 2)); var r = com.claudemod.entity.life.Decide.walkRisk(g, level, feet, aim, up * w("dig.stair_step_s", 2), 0, g.getHealth());
+                String nm = "up " + w.getName(); by.put(nm, w); opts.add(com.claudemod.entity.life.Decide.Option.of(nm, round + r.mobs(), "~" + Math.round(round) + " s longer; " + r.said())); }
+            var pick = com.claudemod.entity.life.Decide.choose(g, "dig.stair_way", "a stair up from " + feet.toShortString() + " toward " + dest.toShortString(), true, opts); if (pick != null) dir = by.get(pick.name()); }
         stepUpDir = dir;
         BlockPos step = feet.relative(dir).above();
         List<BlockPos> dig = new java.util.ArrayList<>();
@@ -3970,6 +3977,9 @@ public class WorkGoal extends Goal {
             return "his " + i.getItem().getHoverName().getString() + " lying at " + i.blockPosition().toShortString();
         return null;
     }
+    private static final java.util.Map<java.util.UUID, net.minecraft.world.entity.item.ItemEntity> madeRoom = new java.util.HashMap<>();
+    /** The drop he last threw something out for, while it lies there near him: the slot is its slot. His 63 logs out for a diamond pickaxe, the spare iron helmet lying nearer took it and the pickaxe stayed (stage 1352). Null: none. */
+    private static net.minecraft.world.entity.item.ItemEntity madeRoomFor(com.claudemod.entity.ClaudeEntity g) { var e = madeRoom.get(g.getUUID()); if (e == null) return null; if (!e.isAlive() || e.level() != g.level() || g.isGift(e) || e.distanceToSqr(g) > 24 * 24) { madeRoom.remove(g.getUUID()); return null; } return e; }
     public static String pickupSkip(com.claudemod.entity.ClaudeEntity g, net.minecraft.world.entity.item.ItemEntity i) {
         if (!i.isAlive()) return "gone";
         if (g.isGift(i)) return "thrown out or given up on by him, or theirs"; // (his own toss read "no way to it" on the pile he made room on, rehearsal s1-2370 12-16)
@@ -3978,8 +3988,9 @@ public class WorkGoal extends Goal {
           if (p != null && p.stacks() > 0 && p.ticking() && !(com.claudemod.director.ClaudeLife.ownDrop(g, i) && i.blockPosition().distSqr(p.at()) <= 16 * 16)) {
             double walk = 2 * Math.sqrt(i.distanceToSqr(g)) / com.claudemod.entity.life.Decide.sprint() + 1, aimed = com.claudemod.entity.life.TripPlan.aimedSpare(g, lv), spare = aimed < Double.MAX_VALUE ? aimed : com.claudemod.entity.life.Clocks.spare(g, lv, p.at()); // (his plan's own read of the pile it's on its way to, one read: stage 2788)
             if (spare < walk && spare >= 0 && com.claudemod.director.ClaudeLife.worthEach(i.getItem()) * i.getItem().getCount() < com.claudemod.director.ClaudeLife.pileLostToWaitS(g, lv, walk)) return "his pile at " + p.at().toShortString() + " runs out first (" + Math.round(spare) + " s to spare, this ~" + Math.round(walk) + " s there and back)"; } }
-        if (!g.inventory.hasRoomFor(i.getItem()) && roomFor(g, i.getItem()))
-            com.claudemod.director.ClaudeLife.makeRoom(g, i.position(), i.getItem()); // ponytail: live 14:07, 3 pearls on his death pile skipped for a pack full of netherrack and spare kit; a player tosses junk for what he came for
+        { var kept = madeRoomFor(g); if (kept != null && kept != i && com.claudemod.director.ClaudeLife.freeRoom(g) <= 1 && !stacksOn(g, i.getItem())) return "the room is made for the " + kept.getItem().getHoverName().getString() + " at " + kept.blockPosition().toShortString() + ": that first"; }
+        if (!g.inventory.hasRoomFor(i.getItem()) && roomFor(g, i.getItem())) {
+            com.claudemod.director.ClaudeLife.makeRoom(g, i.position(), i.getItem()); if (g.inventory.hasRoomFor(i.getItem())) madeRoom.put(g.getUUID(), i); } // ponytail: live 14:07, 3 pearls on his death pile skipped for a pack full of netherrack and spare kit; a player tosses junk for what he came for
         if (!g.inventory.hasRoomFor(i.getItem())) return "no room for it in his pack";
         BlockPos ip = i.blockPosition();
         if (g.level().getBlockState(ip).isCollisionShapeFullBlock(g.level(), ip)) return "inside a block";
@@ -5292,7 +5303,7 @@ public class WorkGoal extends Goal {
         if (ticks == 1 && !g.level().getBlockState(t.pos()).canBeReplaced() && g.pillarBlocks.remove(t.pos())) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his pillar block at {} is where a {} is wanted: it stays, off his tower list (WorkGoal.doPlace)", t.pos().toShortString(), itemName(new ItemStack(t.item()))); // (the jump out of a hole put the patch in: never taken down as a tower over it, stage 1604)
         ServerLevel level = (ServerLevel) g.level();
         BlockPos pos = t.pos();
-        if (level.getBlockState(pos).canBeReplaced() && digInTasks != null && digInTasks.stream().anyMatch(x -> x == t)) { var in = inCells(java.util.List.of(pos)); if (in != null) { coverLost("a " + in.getType().getDescription().getString() + " stands in its wall's cell at " + pos.toShortString() + ": no block goes into a body", pos); return exit("a mob in his cover's wall cell (doPlace)"); } } // (walls round him with a zombie in one aren't cover: "placing cobblestone ... didn't take (in the way: Zombie)" twice, six hits 20 -> 5, rehearsal s1-8bb4 05:33:41-46; stage 2573)
+        if (level.getBlockState(pos).canBeReplaced() && digInTasks != null && digInTasks.stream().anyMatch(x -> x == t)) { var in = inCells(java.util.List.of(pos)); if (in != null && clearCell(in, pos)) return false; if (in != null) { coverLost("a " + in.getType().getDescription().getString() + " stands in its wall's cell at " + pos.toShortString() + ": no block goes into a body", pos); return exit("a mob in his cover's wall cell (doPlace)"); } } // (walls round him with a zombie in one aren't cover: "placing cobblestone ... didn't take (in the way: Zombie)" twice, six hits 20 -> 5, rehearsal s1-8bb4 05:33:41-46; stage 2573)
         if (ticks == 1 && level.getFluidState(pos.above()).is(net.minecraft.tags.FluidTags.LAVA) && level.getBlockState(pos).canBeReplaced() && t.item() instanceof BlockItem && g.inventory.count(x -> x.is(t.item())) >= 2) { // under falling lava: this block stops its fall and it spreads sideways from the cell over it; an open cell of that spread that runs on to him gets a block first (death 30, live 01:39 11-09: the spread came into his cell; stage 1196)
             for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos ring = pos.above().relative(d);
                 if (!level.getBlockState(ring).canBeReplaced() || !level.getFluidState(ring).isEmpty() || !spreadReaches(level, ring)) continue;
@@ -8561,6 +8572,7 @@ public class WorkGoal extends Goal {
         if (about.stream().anyMatch(m -> m instanceof net.minecraft.world.entity.monster.Blaze || m instanceof net.minecraft.world.entity.monster.Ghast || m instanceof net.minecraft.world.entity.monster.WitherSkeleton)) { shutNo = "a blaze, ghast or wither skeleton: its own fight's cover"; return null; } // (blazeRetreat, hideEscape, tallCover and the plugged gap; stages 1731, 1786)
         shutFoes = new java.util.HashSet<>(); for (var m : about) { shutFoes.add(m.blockPosition()); shutFoes.add(m.blockPosition().above()); } pocketMemo.clear();
         var chasers = about.stream().filter(m -> !shoots(m) && com.claudemod.entity.life.FortressFight.reachesHim(m, g)).toList(); var archers = about.stream().filter(m -> shoots(m)).toList(); shutPockets = !chasers.isEmpty();
+        { StringBuilder no = new StringBuilder(); for (var m : about) if (!shoots(m) && !chasers.contains(m)) no.append(no.isEmpty() ? "" : ", ").append(m.getType().getDescription().getString()).append(String.format(" %.1f off", m.distanceTo(g))); if (!no.isEmpty()) sdSay("shutLeft" + no.length(), "[Claude life] not in his shut-in's time, no way to him by its own path: {} (WorkGoal.lookShutIn)", no); }
         Vec3 from = about.stream().min(java.util.Comparator.comparingDouble(m -> m.distanceTo(g))).map(m -> m.position()).orElse(null);
         shutOnHim = about.stream().filter(m -> !shoots(m) && !(m instanceof net.minecraft.world.entity.monster.Creeper) && m.getTarget() == g && m.distanceTo(g) < 2.5 && m.hasLineOfSight(g)).sorted(java.util.Comparator.comparingDouble(m -> m.distanceTo(g))).toList();
         double bps = w("cover.run_bps", 4.5), lead = g.isInWater() ? w("cover.out_of_water_s", 0.8) : 0.2, spare = walk > 0 ? w("cover.spare_s", 0.3) : -w("cover.way_round_him_s", 0.5); // (there already: the side it comes from is shut first, the rest is a way round him)
@@ -8631,6 +8643,16 @@ public class WorkGoal extends Goal {
         return Math.max(0, at + 20 - g.tickCount);
     }
     /** His cover going up and a melee mob after him in his reach: a hit first, between two blocks (true: that tick is the hit's). With what is in his hand: any hit that does damage knocks it back the same, a swap is a tick more. Its knock-back, 2 blocks and a second or more till it is at his gap again, is the time his walls and lid need. A zombie's next swing comes 20 ticks after its bite; the hole under him took 19-20 from it (its bite's knock has him off the ground, his dig at a fifth meanwhile) and lost to that swing about half the time, 3 HP at 2 (stage 2430 red 3 of 7, 12-16 00:36-01:05; stage 2475). */
+    private int clearing = -1, clearFrom;
+    /** A mob stands in the cell his cover's next block goes in: hit back out of it, the block after it, or a moment for one passing where he can't hit it: cover.cell_clear_s in all for a cover; past that, or a creeper, the cover is lost as before (false). Given up at once with 2 of 5 blocks in for a spider in the lid's cell, he ran in the open, cornered 1.4 s on, 20 -> 6 HP: rehearsal s1-846f5d54-1 09:40:09; stage 2839. */
+    private boolean clearCell(net.minecraft.world.entity.Mob m, BlockPos cell) {
+        if (clearing != digInTick) { clearing = digInTick; clearFrom = g.tickCount; }
+        if (g.tickCount - clearFrom > 20 * w("cover.cell_clear_s", 1.5) || m instanceof net.minecraft.world.entity.monster.Creeper) return false;
+        if (m.invulnerableTime > 10 || m.getBoundingBox().distanceToSqr(g.getEyePosition()) > 9 || !g.hasLineOfSight(m) && !canHit(m)) return true; // (the last hit's knock still carrying it, or past a corner of his wall)
+        g.getLookControl().faceNow(m.getBoundingBox().getCenter()); g.attack(m); g.swing(InteractionHand.MAIN_HAND);
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] the {} in his cover's cell at {} hit back out of it with the {} in his hand, the block after it (WorkGoal.clearCell)", m.getType().getDescription().getString(), cell.toShortString(), com.claudemod.entity.life.Crafting.name(g.getMainHandItem().getItem()));
+        return true;
+    }
     private boolean fendOff() {
         for (var m : hostilesNear(4)) {
             if (shoots(m) || m instanceof net.minecraft.world.entity.monster.Creeper || m.getTarget() != g || m.distanceTo(g) >= 2.5 || m.invulnerableTime > 10 || m.getBoundingBox().distanceToSqr(g.getEyePosition()) > 9 || !g.hasLineOfSight(m) && !canHit(m)) continue;

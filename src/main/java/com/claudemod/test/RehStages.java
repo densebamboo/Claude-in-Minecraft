@@ -44,6 +44,7 @@ final class RehStages {
             case 2836: return st2836(stage, t, c, h, level, mock);
             case 2837: return st2837(stage, t, c, h, level, mock);
             case 2838: return st2838(stage, t, c, h, level, mock);
+            case 2839: case 2840: return st2839(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -230,6 +231,55 @@ final class RehStages {
         check(stems == 20, "20 stems thrown for 1 leather, logs asked for next (live 10:07:53, 10:09:09): " + said);
         pass(stage, t, said); return true;
     }
+    /**
+     * Stages 2839, 2840 (rehearsal s1-846f5d54-1 on 846f5d54, 09:39:56-09:40:22, 20 -> 6 HP): his own stair cut up through the rock into a
+     * cave floor over him, a spider, a zombie and two skeletons there, all heard before.
+     * 2839, from 09:40:07: at the stair's top under the cave's floor, "shut in ~1.4 s, the first on it (Zombie 6.2 off) in ~1.8 s" with the
+     * spider 6 off not counted; 2 of the 5 blocks in, the spider stood in the lid's cell, cover lost, run on, cornered. The spider set
+     * in the lid's cell as the walls go up: hit back out of it and the lid in, never the shelter given up; 12 s of it over 8 HP.
+     * 2840, from 09:39:56: 5 under the cave, rock all round, the four known 6-8 off to the north over him, the walk far north and up: the
+     * cutter's first step goes up a side away from them; with none known, toward where he's going.
+     */
+    private static boolean st2839(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        boolean cut = stage[0] == 2840; BlockPos o = new BlockPos(cut ? 59800 : 59700, 20, 59700), me = cut ? o.offset(0, -5, 0) : o.offset(0, -2, 0);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2839On = false; s2839In = false; s2839Low = 99; s2839Lost = ""; s2839Pick = ""; s2839Dig = ""; s2839Alone = ""; s2839M.clear(); c.prefs.put("stay_close", "no"); s2839Tap(); com.claudemod.entity.nav.Route.forgetTrail(c); com.claudemod.entity.life.CaveMap.reset(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 5 || t[0] % 100 == 0) KitPlugStages.caveTickets(level, o, o.offset(16, 0, 0), o.offset(-16, 0, 0), o.offset(0, 0, 16), o.offset(0, 0, -16));
+        if (t[0] < 20) return true;
+        if (t[0] == 20) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-22, -10, -22), o.offset(22, 14, 22))) { boolean cave = q.getY() >= o.getY() && q.getY() <= o.getY() + 4 && Math.abs(q.getX() - o.getX()) <= 9 && q.getZ() - o.getZ() <= (cut ? -2 : 9) && q.getZ() - o.getZ() >= (cut ? -14 : -9); level.setBlock(q, (cave ? net.minecraft.world.level.block.Blocks.CAVE_AIR : net.minecraft.world.level.block.Blocks.STONE).defaultBlockState(), 2 | 16); }
+            for (int k = 0; k < 4; k++) for (int y = 0; y < 3; y++) if (k > 0 || y < 2 || !cut) level.setBlock(me.offset(0, y - k, k), net.minecraft.world.level.block.Blocks.CAVE_AIR.defaultBlockState(), 2 | 16); return true; } /* (his stair behind him, up from the south) */
+        if (t[0] == 30) { ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 2))); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); level.setDayTime(18000);
+            for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(40))) m.discard();
+            KitPlugStages.caveKit(c, 64, 64); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); for (int i = 0; i < c.getInventory().items.size(); i++) if (c.getInventory().items.get(i).has(net.minecraft.core.component.DataComponents.FOOD)) c.getInventory().items.set(i, ItemStack.EMPTY); /* (0 meals on him) */
+            c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 180f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(15); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); return true; }
+        if (t[0] < 40) return true;
+        if (t[0] == 40) { Object[][] who = cut ? new Object[][] {{net.minecraft.world.entity.EntityType.SPIDER, 1, -6}, {net.minecraft.world.entity.EntityType.ZOMBIE, -1, -6}, {net.minecraft.world.entity.EntityType.SKELETON, 2, -8}, {net.minecraft.world.entity.EntityType.SKELETON, -3, -8}}
+                : new Object[][] {{net.minecraft.world.entity.EntityType.SPIDER, -5, 3}, {net.minecraft.world.entity.EntityType.ZOMBIE, 5, -1}, {net.minecraft.world.entity.EntityType.SKELETON, 6, 3}, {net.minecraft.world.entity.EntityType.SKELETON, 8, 8}};
+            for (Object[] w : who) { var m = (net.minecraft.world.entity.Mob) ((net.minecraft.world.entity.EntityType<?>) w[0]).create(level); m.moveTo(o.getX() + (int) w[1] + 0.5, o.getY(), o.getZ() + (int) w[2] + 0.5, 0, 0); m.finalizeSpawn(level, level.getCurrentDifficultyAt(m.blockPosition()), net.minecraft.world.entity.MobSpawnType.COMMAND, null); m.setPersistenceRequired(); if (m instanceof net.minecraft.world.entity.monster.Zombie z) z.setBaby(false); level.addFreshEntity(m); s2839M.add(m); if (!cut) m.setTarget(c); com.claudemod.entity.life.Perception.felt(c, m); }
+            s2839On = true; if (!cut) { c.tasks.add(new Task.GoTo(o.offset(13, 45, -87), 3.0)); return true; }
+            try { var dg = c.work.getClass().getDeclaredMethod("digStepUp", BlockPos.class, double.class); dg.setAccessible(true); dg.invoke(c.work, o.offset(13, 45, -87), 3.0); } catch (Exception e) { check(false, "setup: digStepUp " + e); } /* (the cutter itself: live the planner's own ways out had been tried 5 s before) */
+            for (Task k : c.tasks) if (k instanceof Task.Break b) s2839Dig += b.pos().subtract(me).toShortString() + "; "; c.tasks.clear();
+            for (var m : s2839M) m.discard(); com.claudemod.entity.life.Perception.reset(c); c.attempts.clear(); return true; }
+        if (cut && t[0] == 60) { try { var sd = c.work.getClass().getDeclaredField("stepUpDir"); sd.setAccessible(true); sd.set(c.work, null); var dg = c.work.getClass().getDeclaredMethod("digStepUp", BlockPos.class, double.class); dg.setAccessible(true); dg.invoke(c.work, o.offset(13, 45, -87), 3.0); } catch (Exception e) { check(false, "setup: digStepUp " + e); }
+            s2839Alone = ""; for (Task k : c.tasks) if (k instanceof Task.Break b) s2839Alone += b.pos().subtract(me).toShortString() + "; "; c.tasks.clear(); }
+        int s = t[0] - 40; s2839Low = Math.min(s2839Low, c.getHealth()); BlockPos f = c.blockPosition();
+        if (!cut && !s2839Pick.isEmpty() && !s2839In && level.getBlockState(me.above(2)).canBeReplaced()) { s2839In = true; var sp = s2839M.get(0); sp.moveTo(me.getX() + 0.5, me.getY() + 2, me.getZ() + 0.5); sp.setTarget(c); } /* (as live 1.3 s into it: the spider in the lid's cell, over his head) */
+        if (s % 20 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude test] {} {} s: at {}, {} HP, doing {}", stage[0], s / 20, f.toShortString(), c.getHealth(), c.currentTask);
+        if (c.isAlive() && s < 20 * (cut ? 2 : 12)) return true;
+        String said = String.format("%s after %d s, lowest %.1f HP; picks: %s; cover lost: %s; its digs with the four known %s with none %s", f.subtract(o).toShortString(), s / 20, s2839Low, s2839Pick, s2839Lost.isEmpty() ? "never" : s2839Lost, s2839Dig, s2839Alone);
+        s2839On = false; for (var m : s2839M) m.discard(); s2839M.clear(); c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(40))) e.discard(); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.CaveMap.reset(c); com.claudemod.entity.nav.Route.forgetTrail(c); TripStages.home(c, h, level);
+        if (cut) { check(s2839Alone.contains(", -1;"), "nothing known about: the stair toward where he's going, north, not cut: " + said); check(!s2839Dig.isEmpty() && !s2839Dig.contains(", -1;"), "his stair cut up at the four mobs he had heard, another side to hand (live 09:39:56-09:40:07): " + said); }
+        else { check(s2839In, "setup: no shut-in picked, or its lid in before the spider: " + said); check(!s2839Lost.contains("stands in its wall"), "the shelter he picked given up, part built, for a mob in one wall's cell (live 09:40:09.113, the spider, 2 of 5 in): " + said); check(s2839Low >= 8, "down to " + s2839Low + " HP at the mouth of his stair (live 20 -> 6): " + said); }
+        pass(stage, t, said); return true;
+    }
+    private static boolean s2839In;
+    private static boolean s2839On, s2839Tapped; private static float s2839Low; private static String s2839Lost = "", s2839Pick = ""; private static String s2839Dig = "", s2839Alone = ""; private static final java.util.List<net.minecraft.world.entity.Mob> s2839M = new java.util.ArrayList<>();
+    private static void s2839Tap() { if (s2839Tapped) return; s2839Tapped = true;
+        var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
+        var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2839", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { if (!s2839On) return; String m = e.getMessage().getFormattedMessage();
+            if (m.contains("(WorkGoal.coverLost)")) s2839Lost += m.substring(m.indexOf("is none ("), Math.min(m.length(), m.indexOf("is none (") + 70)) + "; "; if (m.contains("shutting himself in at")) s2839Pick += m.substring(m.indexOf("shut in ~"), m.indexOf(" HP of arrows")) + "; "; } };
+        app.start(); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
     private static String s2838Said = ""; private static int s2838Low = 999;
     private static int s2835Half = -1, s2835Built = -1, s2835Go = -1, s2835Out = -1, s2835Shaft = -1, s2835Wet = -1; private static float s2835Low = 99; private static String s2835Said = "";
     private static void loadSave(ClaudeEntity c, ServerPlayer[] mock) {

@@ -11935,6 +11935,7 @@ public final class ClaudeLife {
             double v = packWorth(st); if (v < pv) { pv = v; pick = i; } }
         return pick;
     }
+    public static int freeRoom(ClaudeEntity g) { return freeSlots(g); }
     static int freeSlots(ClaudeEntity g) { int n = 0; for (var st : g.getInventory().items) if (st.isEmpty()) n++; return n; }
     /** His pickup's reach standing at p (vanilla: his box grown 1 across, half a block up and down). */
     static net.minecraft.world.phys.AABB reachAt(ClaudeEntity g, Vec3 p) { return g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(p).inflate(1.0, 0.5, 1.0); }

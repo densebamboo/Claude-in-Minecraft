@@ -9365,7 +9365,7 @@ public final class ClaudeBodyTest {
     }
     private static String csWhy(ClaudeEntity c) { return "he's at " + c.blockPosition().toShortString() + " health " + c.getHealth() + ", now " + c.currentTask + ", tasks " + c.tasks + ", queue " + c.skillQueue + ", last " + c.lastSkillLine + ", consent: holds " + com.claudemod.entity.life.Consent.holds + " lifts " + com.claudemod.entity.life.Consent.lifts + " risks " + com.claudemod.entity.life.Consent.risks + " grants " + com.claudemod.entity.life.Consent.grants + " used " + com.claudemod.entity.life.Consent.used + " pours " + com.claudemod.entity.life.Consent.pours + ", said \"" + com.claudemod.entity.life.Consent.lastSaid + "\", last hold " + com.claudemod.entity.life.Consent.last(c); }
     private static boolean consentStages(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        if (stage[0] >= 400 && stage[0] <= 405) {
+        if (stage[0] >= 400 && stage[0] <= 405 || stage[0] == 2884) {
             if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.ExactSpot.reset(c); com.claudemod.director.Primitives.reset(c); com.claudemod.entity.life.Consent.reset(c); com.claudemod.director.ClaudeLife.lavaSeen(c).clear();
                 com.claudemod.entity.life.Consent.refused = 0; com.claudemod.entity.life.Consent.holds = 0; com.claudemod.entity.life.Consent.lifts = 0; com.claudemod.entity.life.Consent.risks = 0; com.claudemod.entity.life.Consent.grants = 0; com.claudemod.entity.life.Consent.used = 0; com.claudemod.entity.life.Consent.pours = 0; com.claudemod.entity.life.Consent.lastSaid = ""; com.claudemod.entity.life.Consent.lastLift = ""; com.claudemod.entity.life.Consent.brokeFrom = null;
                 c.planning = false; c.failCount.clear(); c.commandResults.clear(); c.commandActive = false; c.lessonOpen = ""; c.lastSkillLine = ""; c.lastStep = null; c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600; csMark = -1; }
@@ -9389,7 +9389,7 @@ public final class ClaudeBodyTest {
                         }
                         if (csMark < 0 && t[0] > 900) check(false, "lesson: the obsidian not broken in 44 s: " + csWhy(c));
                     }
-                    case 401 -> { // no lesson, his own dig of the same obsidian: held, said once with how to lift it; a plain order isn't instruction; "yes break it": broken, the go-ahead used up, unhurt
+                    case 401, 2884 -> { // (2884: the same with him flush against the obsidian and off to a side, where 1 run in 9 of 401 left him: the block over the hole hides the middle of its floor from his eye) no lesson, his own dig of the same obsidian: held, said once with how to lift it; a plain order isn't instruction; "yes break it": broken, the go-ahead used up, unhurt
                         BlockPos obs = h.absolutePos(CS_OBS), lv = h.absolutePos(CS_LAVA);
                         if (t[0] == 10) { csPool(h, level, c, mock); c.tasks.add(new Task.Break(obs)); }
                         if (t[0] == 12) {
@@ -9402,10 +9402,11 @@ public final class ClaudeBodyTest {
                             var hd = com.claudemod.entity.life.Consent.last(c);
                             check(hd != null && hd.cell.equals(obs) && hd.kind.startsWith("lava") && hd.saidAt >= 0, "consent: the hold not remembered and said: " + csWhy(c));
                             check(com.claudemod.entity.life.Consent.lastSaid.contains("yes, break it"), "consent: the hold not said with how to lift it: " + csWhy(c));
+                            if (stage[0] == 2884) { BlockPos me = h.absolutePos(CS_ME); c.setDeltaMovement(0, 0, 0); c.teleportTo(me.getX() + 0.7, me.getY(), me.getZ() + 0.3); }
                             com.claudemod.llm.ChatListener.respond(mock[0], "yes break it", false);
                             check(com.claudemod.entity.life.Consent.grants == 1, "consent: \"yes break it\" heard as no go-ahead: " + csWhy(c));
                         }
-                        if (t[0] > 80 && csMark < 0 && !level.getBlockState(obs).is(Blocks.OBSIDIAN)) csMark = t[0];
+                        if (t[0] > 80 && csMark < 0 && !level.getBlockState(obs).is(Blocks.OBSIDIAN)) { csMark = t[0]; if (stage[0] == 2884) check(obs.getX() - c.getX() < 0.32, "consent: not flush against it as it broke, " + (obs.getX() - c.getX()) + " off its face (the stage's own set-up): " + csWhy(c)); }
                         if (csMark > 0 && t[0] == csMark + 80) {
                             check(com.claudemod.entity.life.Consent.used == 1, "consent: the go-ahead not used up by the break: " + csWhy(c));
                             check(com.claudemod.entity.life.Consent.lastLift.contains("go-ahead") || com.claudemod.entity.life.Consent.lifts >= 1, "consent: the lift not logged: " + csWhy(c));
@@ -11746,6 +11747,7 @@ public final class ClaudeBodyTest {
             case 2877: case 2878: case 2879: return PlaceStages.run(stage, t, c, h, level, mock);
             case 2863: case 2864: case 2865: case 2866: case 2867: return GuardStages.run(stage[0], stage, t, c, h, level, mock);
             case 2889: case 2890: case 2891: case 2892: case 2893: case 2894: case 2895: case 2896: case 2911: case 2912: case 2913: case 2914: case 2915: return ClientStages.run(stage[0], stage, t, c, h, level, mock);
+            case 2884: return consentStages(stage, t, c, h, level, mock);
             case 2880: case 2881: case 2882: case 2883: return OwnerStages.run(stage[0], stage, t, c, h, level, mock);
             case 2841: case 2842: case 2843: case 2844: case 2845: case 2846: case 2847: case 2848: case 2849: return ChatStages.run(stage, t, c, h, level, mock);
             case 2769: case 2771: case 2772: case 2773: case 2775: case 2777: case 2779: case 2781: case 2782: case 2783: case 2784: case 2785: case 2786: case 2787: case 2788: case 2793: case 2794: case 2795: case 2791: case 2792: case 2796: case 2797: case 2798: case 2826: case 2827: case 2828: case 2829: case 2832: case 2834: case 2835: case 2836: case 2837: case 2838: case 2839: case 2840: case 2990: case 2991: case 2992: case 2993: case 2999: case 2988: case 2995: case 2996: case 2997: return RehStages.run(stage, t, c, h, level, mock);

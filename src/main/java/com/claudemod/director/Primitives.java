@@ -231,10 +231,12 @@ public final class Primitives {
     public static boolean pouredOnAsk(ClaudeEntity g, BlockPos p) { var pr = POURED.get(g.getUUID()); return pr != null && pr.contains(p); }
     /** Where to aim a bucket to pour into p from this eye: a face of a block under or beside it, in reach, that the look lands on (the game's own bucket ray: outlines, crops too). Null: none. */
     static net.minecraft.world.phys.Vec3 pourAim(ClaudeEntity g, ServerLevel level, net.minecraft.world.phys.Vec3 eye, BlockPos p) {
+        for (double[] o : new double[][] {{0, 0}, {0.3, 0.3}, {-0.3, 0.3}, {0.3, -0.3}, {-0.3, -0.3}}) /* (each face's middle first, then nearer its corners: flush against the hole, the block over it hides the floor's middle by 0.01 and shows the near part of it; no water poured, the lava on him, 20 -> 9, stage 2884) */
         for (Direction d : new Direction[] {Direction.DOWN, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) { // the face he clicks: the floor under it first, as a player pours at his feet
             BlockPos n = p.relative(d); BlockState ns = level.getBlockState(n);
             if (ns.isAir() || !ns.getFluidState().isEmpty() || ns.canBeReplaced()) continue; // nothing there to click (a bucket pours against any block's face the look lands on, the side of farmland too: the clip below is the test; as faceInSight, which picks his stand)
-            net.minecraft.world.phys.Vec3 f = net.minecraft.world.phys.Vec3.atCenterOf(n).add(d.getOpposite().getStepX() * 0.5, d.getOpposite().getStepY() * 0.5, d.getOpposite().getStepZ() * 0.5);
+            net.minecraft.world.phys.Vec3 f = net.minecraft.world.phys.Vec3.atCenterOf(n).add(d.getOpposite().getStepX() * 0.5, d.getOpposite().getStepY() * 0.5, d.getOpposite().getStepZ() * 0.5)
+                .add(d.getAxis() == Direction.Axis.X ? 0 : o[0], d.getAxis() == Direction.Axis.Y ? 0 : d.getAxis() == Direction.Axis.X ? o[0] : o[1], d.getAxis() == Direction.Axis.Z ? 0 : o[1]);
             if (f.distanceTo(eye) > 4.5) continue;
             var hit = level.clip(new net.minecraft.world.level.ClipContext(eye, f.add(d.getStepX() * 0.01, d.getStepY() * 0.01, d.getStepZ() * 0.01), net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
             if (hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && hit.getBlockPos().equals(n) && hit.getDirection() == d.getOpposite()) return f;

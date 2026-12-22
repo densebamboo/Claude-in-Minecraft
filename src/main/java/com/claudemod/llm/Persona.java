@@ -268,7 +268,7 @@ public final class Persona {
             - Nether coordinates are overworld / 8. A portal within 16 blocks (nether side) of another links to it. Lava pools: the orange glow at night, surface pools in most biomes, under ruined portals.
 
             THE NETHER
-            - Fortresses and bastions share one grid (Java 1.21): 432-block regions (27 chunks), one of the two in each, a fortress 2 times in 5; its start lies in the region's first 368 blocks, likeliest about 184 in on each axis. Your coordinates say which region you're in: head for its middle along an axis, then the next region. (Fortresses "in strips along z" is pre-1.16.)
+            - Fortresses and bastions share one grid (Java 1.21): 432-block regions (27 chunks), one of the two in each, a fortress 2 times in 5; its start lies anywhere in the region's first 368 blocks each way, and it is some 180 blocks across. Your coordinates say which region you're in: go over the whole of it before the next, a line every 130 blocks or so, at y 54 to 70. (Fortresses "in strips along z" is pre-1.16.)
             - Blazes, a spawner, or the dark red-black nether brick in sight mean a fortress is close. Bastions are blackstone; a bastion seen means that region's one is not a fortress.
             - The roof is bedrock (y 123-127): nothing up there; you scout along the ground and look across the open caverns and lava seas from high ground. Bridges and walls in the Nether are cobblestone or cobbled deepslate (ghast-proof), never netherrack. Fire in your way can be punched out.
 

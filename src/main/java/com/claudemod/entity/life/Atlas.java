@@ -34,6 +34,7 @@ public final class Atlas {
     static final class Book {
         final Map<String, Map<String, List<BlockPos>>> places = new HashMap<>(); // dim -> biome -> spots
         final Map<String, Set<Long>> covered = new HashMap<>();                  // dim -> grid cells walked
+        final Set<Long> looked = new HashSet<>();                                // nether chunks seen over from a leg's end, for a fortress
     }
     private static Map<UUID, Book> books;
     private static Map<UUID, Map<String, List<BlockPos>>> quiet; // dim -> spots of warped forest he judged a poorer bet (shortcut: not saved, a restart forgets them; save with the Book once it matters)
@@ -68,6 +69,22 @@ public final class Atlas {
         String w = words.toLowerCase(java.util.Locale.ROOT).trim().replaceFirst("^(the|a|an)\\s+", "").replace("minecraft:", "").replaceAll("[\\s-]+", "_");
         return w.replaceAll("s$", "").equals("warped_forest") ? "warped_forest" : w;
     }
+
+    /** He has turned all the way round here: the nether chunks he saw over at the height a fortress stands (y 44 to 86 with its towers), from his eyes to the first thing in the way, 96 off at most (the Nether's haze). In the rock, with nothing open but the tunnel behind him, none. */
+    static void lookOver(ClaudeEntity g, ServerLevel l) {
+        if (l.dimension() != net.minecraft.world.level.Level.NETHER) return;
+        var eye = g.getEyePosition(); Set<Long> now = new HashSet<>(); int open = 0;
+        for (int k = 0; k < 32; k++) {
+            double a = k * Math.PI / 16; var to = new net.minecraft.world.phys.Vec3(eye.x + 96 * Math.cos(a), 60, eye.z + 96 * Math.sin(a));
+            var hit = l.clip(new net.minecraft.world.level.ClipContext(eye, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g)).getLocation();
+            double n = hit.distanceTo(eye); if (n > 24) open++;
+            for (double d = 0; d <= n; d += 8) { var p = eye.add(hit.subtract(eye).scale(d / Math.max(n, 1))); if (p.y >= 44 && p.y <= 86) now.add(net.minecraft.world.level.ChunkPos.asLong(BlockPos.containing(p))); }
+        }
+        if (open >= 6) book(g).looked.addAll(now);
+    }
+    static Set<Long> looked(ClaudeEntity g) { return book(g).looked; }
+    /** The cells of his grid he has been through in this world ({x, z} in cells). */
+    static List<int[]> walked(ClaudeEntity g, ServerLevel l) { return book(g).covered.getOrDefault(dim(l), Set.of()).stream().map(c -> new int[] {(int) (c >> 32), (int) (long) c}).toList(); }
 
     /** Every 2 s from the hazard layer: his cell is covered; the biomes in view are noted. */
     public static void tick(ClaudeEntity g) {
@@ -208,10 +225,11 @@ public final class Atlas {
         b.places.forEach((d, m) -> m.forEach((bi, spots) -> { CompoundTag c = new CompoundTag(); c.putString("dim", d); c.putString("biome", bi); c.putLongArray("at", spots.stream().mapToLong(BlockPos::asLong).toArray()); ps.add(c); }));
         t.put("places", ps);
         CompoundTag cv = new CompoundTag(); b.covered.forEach((d, s) -> cv.put(d, new LongArrayTag(s.stream().mapToLong(Long::longValue).toArray()))); t.put("covered", cv);
+        t.put("looked", new LongArrayTag(b.looked.stream().mapToLong(Long::longValue).toArray()));
         return t;
     }
     public static void load(ClaudeEntity g, CompoundTag t) {
-        Book b = book(g); b.places.clear(); b.covered.clear(); int n = 0;
+        Book b = book(g); b.places.clear(); b.covered.clear(); b.looked.clear(); for (long l0 : t.getLongArray("looked")) b.looked.add(l0); int n = 0;
         for (Tag x : t.getList("places", Tag.TAG_COMPOUND)) { CompoundTag c = (CompoundTag) x; List<BlockPos> spots = new ArrayList<>(); for (long l0 : c.getLongArray("at")) spots.add(BlockPos.of(l0)); b.places.computeIfAbsent(c.getString("dim"), k -> new HashMap<>()).put(c.getString("biome"), spots); n++; }
         CompoundTag cv = t.getCompound("covered"); for (String d : cv.getAllKeys()) { Set<Long> s = new HashSet<>(); for (long l0 : cv.getLongArray(d)) s.add(l0); b.covered.put(d, s); }
         ClaudeMod.LOGGER.info("[Claude atlas] {} biome record(s) from his saved state (Atlas.load)", n);

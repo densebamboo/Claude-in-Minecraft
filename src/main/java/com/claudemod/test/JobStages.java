@@ -59,6 +59,7 @@ final class JobStages {
             case 2014 -> st2014(stage, t, c, h, level, mock);
             case 2016 -> st2016(stage, t, c, h, level, mock);
             case 2020 -> st2020(stage, t, c, h, level, mock);
+            case 2029 -> st2029(stage, t, c, h, level, mock);
             case 2937 -> st2937(stage, t, c, h, level, mock);
             case 2938 -> st2938(stage, t, c, h, level, mock);
             case 2610 -> st2610(stage, t, c, h, level, mock);
@@ -577,6 +578,26 @@ final class JobStages {
         boolean heard = all.contains("iron_chestplate"); ClaudeBodyTest.check(!queued(c, "recover_drops") && lies(level, at2), "he " + (heard ? "looked round and left his things" : "wasn't told of his things") + ", and his body went for them: " + doing(c) + "; told: " + all);
         if (t[0] >= phaseAt + 20 * 45) { MindStages.rules(); unpile(c, level, at2); ClaudeBodyTest.check(heard && all.contains("{b1}"), "not told of his things in 45 s: " + all); MindStages.done(stage, t, c, level, o, "fetched on his word, and the next left on his word"); }
         return true;
+    }
+
+    private static BlockPos s2029At; private static int s2029T, s2029Legs; private static final java.util.List<BlockPos> s2029Way = new java.util.ArrayList<>();
+    /** The share of that region's 23 x 23 start chunks his way has passed within 4 chunks of. */
+    private static double gone2029(int x0, int z0) { int n = 0; for (int i = 0; i < 23; i++) for (int j = 0; j < 23; j++) { int cx = x0 + i * 16 + 8, cz = z0 + j * 16 + 8; if (s2029Way.stream().anyMatch(p -> Math.abs(p.getX() - cx) <= 72 && Math.abs(p.getZ() - cz) <= 72)) n++; } return n / 529.0; }
+    private static void go2029(ClaudeEntity c, ServerLevel nl, BlockPos to) { BlockPos f = s2029At; int n = Math.max(1, (int) Math.sqrt(f.distSqr(to)) / 8); for (int k = 0; k <= n; k++) { BlockPos p = new BlockPos(f.getX() + (to.getX() - f.getX()) * k / n, to.getY(), f.getZ() + (to.getZ() - f.getZ()) * k / n); s2029Way.add(p); com.claudemod.entity.life.Atlas.coverTest(c, nl, p.getX(), p.getZ()); } s2029At = to.immutable(); s2029T = 0; }
+    /** Stage 2029 (BUGS G35, live 06:02-06:05:30 12-22): six legs up the west side of a region and in to 39 off its middle, most of it through rock, a third of its ground gone over: "the regions round here are scouted", 393 blocks west to the next. A region holds one complex for certain: he goes over the rest of this one first. Leg by leg as he picks them, each walked for him. */
+    private static boolean st2029(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); int x0 = 50 * 432, z0 = 30 * 432;
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 3600; com.claudemod.entity.life.FortressScout.reset(c); com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.PortalMap.net(c).segments.clear(); s2029Way.clear(); s2029Legs = 0;
+            s2029At = new BlockPos(x0 + 60, 56, z0 + 360); go2029(c, nl, new BlockPos(x0 + 60, 56, z0 + 169)); go2029(c, nl, new BlockPos(x0 + 145, 56, z0 + 175)); }
+        nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(s2029At), 6, s2029At); BlockPos at = s2029At;
+        for (int k = -80; k <= 80; k += 16) if (!nl.isLoaded(at.offset(k, 0, 0)) || !nl.isLoaded(at.offset(0, 0, k))) { ClaudeBodyTest.check(t[0] < 20 * 600, "setup: the ground round " + at + " never loaded"); return true; }
+        if (s2029T++ == 0) { for (BlockPos p : BlockPos.betweenClosed(at.offset(-1, -1, -1), at.offset(1, 2, 1))) nl.setBlock(p, p.getY() < at.getY() ? Blocks.NETHERRACK.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.getInventory().clearContent(); ClaudeBodyTest.nsKit(c); c.getInventory().add(new ItemStack(Items.NETHERRACK, 64)); c.setHealth(20); }
+        c.teleportTo(nl, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f); if (s2029T < 5) return true;
+        String r = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "find_fortress", "", 1); BlockPos to = com.claudemod.entity.life.FortressScout.legTo(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; s2029Legs++;
+        double gone = gone2029(x0, z0); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2029 leg {} from {}: {}% of the region gone over: {}", s2029Legs, at.toShortString(), (int) (100 * gone), r);
+        boolean off = to == null || r.contains("next region") || Math.floorDiv(to.getX(), 432) != 50 || Math.floorDiv(to.getZ(), 432) != 30;
+        if (off || s2029Legs >= 30) { com.claudemod.entity.life.FortressScout.reset(c); com.claudemod.entity.life.Atlas.reset(c); ClaudeBodyTest.nsHome(c, h, level); ClaudeBodyTest.check(gone >= 0.67, "he leaves the region with " + (int) (100 * gone) + "% of it gone over, after " + s2029Legs + " leg(s): " + r); ClaudeBodyTest.pass(stage, t, (int) (100 * gone) + "% of the region gone over in " + s2029Legs + " leg(s) from there before the next: " + r); return true; }
+        go2029(c, nl, to.atY(Math.max(40, Math.min(90, to.getY())))); return true;
     }
 
     /** Stage 2020 (BUGS G39, live 06:24:05-06:24:37 12-22: "waiting: 3 mob(s) still standing over my things and I've nothing proper to fight with", 32 s of their 5 minutes, after his call for them): his iron 18 off, three zombies past it, nothing on him. He has heard what stands there, what he has against it and how long his things last; he calls for them, and in he goes. */

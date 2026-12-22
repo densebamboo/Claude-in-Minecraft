@@ -44,14 +44,14 @@ public final class FortressScout {
     /** Above this the Nether is the roof's underside (bedrock from y 123): no walk or scout target goes there. */
     public static final int MAX_Y = 110;
     public static final int LEG = 64;
-    static final int REGION = 27 * 16, MIDDLE = 23 * 16 / 2; // a nether_complexes region in blocks; the middle of its possible start chunks
+    static final int REGION = 27 * 16, STARTS = 23; // a nether_complexes region in blocks; its complex starts in one of its first 23 x 23 chunks, any of them alike
     static final int WALK = 1, LOOK = 2;
 
     /** One leg he scouted: heading, from, to, what he saw from its end. */
     public record Leg(int n, Direction dir, BlockPos from, BlockPos to, String saw) {}
     static final class State {
         int phase; Direction dir, said; String why = ""; BlockPos legFrom, legTo; int legTick;
-        final List<Leg> legs = new ArrayList<>(); final Set<Long> regionsDone = new HashSet<>(); final Set<String> seenBefore = new HashSet<>(); final List<BlockPos> blocked = new ArrayList<>(); // (leg ends his walk couldn't reach: not tried again)
+        final List<Leg> legs = new ArrayList<>(); final Set<Long> bastions = new HashSet<>(); final Set<String> seenBefore = new HashSet<>(); final List<BlockPos> blocked = new ArrayList<>(); // (leg ends his walk couldn't reach: not tried again)
         BlockPos found; String foundHow = "";
         Object[] places; // knownPlaces' last answer: {tick, dim, x >> 5, z >> 5, r, list}, kept fortress.places_keep_s, dropped when he hears one
         final List<double[]> heardSpots = new ArrayList<>(); // {x, y, z, tick}: where he heard a blaze or wither skeleton, a fortress's mobs, kept fortress.heard_keep_s after his ear lets the mob go (knownPlaces)
@@ -266,15 +266,40 @@ public final class FortressScout {
 
     static long region(int rx, int rz) { return ((long) rx << 32) ^ (rz & 0xffffffffL); }
     static int regionOf(int block) { return Math.floorDiv(Math.floorDiv(block, 16), 27); }
-    static BlockPos middle(int rx, int rz, int y) { return new BlockPos(rx * REGION + MIDDLE, y, rz * REGION + MIDDLE); }
-    /** A region scouted, or holding a bastion (its one complex): his notes this trip, and what he keeps across a relaunch (the ground on his atlas about its middle, his bastion sightings). Live World 20: the relaunches at 23:18 and 23:34 12-12 cleared his notes, and he walked 13 legs back west over the line he had just scouted east (stage 2347). */
-    static boolean regionDone(ClaudeEntity g, ServerLevel level, State s, int rx, int rz) {
-        if (s.regionsDone.contains(region(rx, rz))) return true;
-        if (Atlas.coveredNear(g, level, middle(rx, rz, 0), 64)) return true;
+    /** That region's one complex is a bastion he has seen: no fortress in it. */
+    static boolean bastionIn(ClaudeEntity g, ServerLevel level, State s, int rx, int rz) {
+        if (s.bastions.contains(region(rx, rz))) return true;
         for (var sg : Perception.sightings(g)) if (sg.dim() == level.dimension() && "bastion_remnant".equals(com.claudemod.director.Structures.key(sg.id()))) { BlockPos c = sg.box().getCenter(); if (regionOf(c.getX()) == rx && regionOf(c.getZ()) == rz) return true; }
-        BlockPos m = middle(rx, rz, 0);
-        for (Leg l : s.legs) { int dx = l.to().getX() - m.getX(), dz = l.to().getZ() - m.getZ(); if (dx * dx + dz * dz <= 64 * 64) return true; }
         return false;
+    }
+    /** For each chunk that region's complex can start in, the chance he'd have missed one started there: 1 with nothing seen of it. null: a bastion known there.
+     * A fortress is ~182 blocks across. Of 3000 laid out by the game's own code, a tunnel at y 48 to 59 within 4 chunks of the start met 54 in 100, and at any height 93 in 100 stand across that line. */
+    static double[][] missed(ClaudeEntity g, ServerLevel level, State s, int rx, int rz) {
+        if (bastionIn(g, level, s, rx, rz)) return null;
+        double[][] w = new double[STARTS][STARTS]; for (double[] r : w) java.util.Arrays.fill(r, 1);
+        double by = Weights.w("scout.missed_by_tunnel", 0.46), over = Weights.w("scout.missed_in_the_open", 0.07);
+        for (int[] c : Atlas.walked(g, level)) mark(w, 2 * c[0] - 3 - rx * 27, 2 * c[0] + 4 - rx * 27, 2 * c[1] - 3 - rz * 27, 2 * c[1] + 4 - rz * 27, by);
+        for (long l : Atlas.looked(g)) { int x = net.minecraft.world.level.ChunkPos.getX(l) - rx * 27, z = net.minecraft.world.level.ChunkPos.getZ(l) - rz * 27; mark(w, x - 4, x + 4, z - 4, z + 4, over); }
+        return w;
+    }
+    private static void mark(double[][] w, int x0, int x1, int z0, int z1, double v) { for (int i = Math.max(0, x0); i <= Math.min(STARTS - 1, x1); i++) for (int j = Math.max(0, z0); j <= Math.min(STARTS - 1, z1); j++) w[i][j] = Math.min(w[i][j], v); }
+    /**
+     * Where the next look is worth the most: the chance of a fortress there for the time it takes to get there. Each region holds one complex for certain, so ground gone over with nothing on it
+     * makes the rest of its region the likelier, and he is never done with a region for having been by its middle (live 06:05:30 12-22: six legs up its west side, the last to within 64 of the middle, "the regions round here are
+     * scouted", 393 blocks west; the same again 06:08:35; stage 2029). null: nothing left to look at within two regions.
+     */
+    static BlockPos bestLook(ClaudeEntity g, ServerLevel level, State s, BlockPos me) {
+        int rx0 = regionOf(me.getX()), rz0 = regionOf(me.getZ()); double best = 0, pace = Weights.w("scout.s_per_block", 0.67); BlockPos at = null; // (the pace: 691 blocks of legs in 463 s, their looks counted in, 06:02-06:09 12-22)
+        for (int rx = rx0 - 2; rx <= rx0 + 2; rx++) for (int rz = rz0 - 2; rz <= rz0 + 2; rz++) {
+            double[][] w = missed(g, level, s, rx, rz); if (w == null) continue; double left = 0; for (double[] r : w) for (double v : r) left += v;
+            for (int i = 0; i < STARTS; i += 2) for (int j = 0; j < STARTS; j += 2) {
+                BlockPos p = new BlockPos((rx * 27 + i) * 16 + 8, me.getY(), (rz * 27 + j) * 16 + 8); double d = horiz(p, me); if (d < LEG / 2.0) continue;
+                int k = 0; for (int a = Math.max(0, i - 4); a <= Math.min(STARTS - 1, i + 4); a++) for (int b = Math.max(0, j - 4); b <= Math.min(STARTS - 1, j + 4); b++) if (w[a][b] == 1) k++;
+                if (s.dir != null && (p.getX() - me.getX()) * s.dir.getStepX() + (p.getZ() - me.getZ()) * s.dir.getStepZ() > 0) d -= 24; // (near-ties: the one on the way he's going)
+                double v = 0.4 * k / left / (Math.max(LEG, d) * pace); if (v > best) { best = v; at = p; } // (a fortress 2 times in 5)
+            }
+        }
+        return at;
     }
     /** That leg end is ground scouted already: by him now, or within 32 of a leg's end or start before. */
     static boolean scouted(State s, BlockPos to, BlockPos me) {
@@ -355,15 +380,14 @@ public final class FortressScout {
             if (sg.dim() != level.dimension() || s.seenBefore.contains(key(sg))) continue;
             String k = com.claudemod.director.Structures.key(sg.id());
             saw.add((k == null ? sg.id() : k.replace('_', ' ')) + " (" + level.getBlockState(sg.saw()).getBlock().getName().getString() + " at " + sg.saw().toShortString() + ")");
-            if ("bastion_remnant".equals(k)) { BlockPos c = sg.box().getCenter(); s.regionsDone.add(region(regionOf(c.getX()), regionOf(c.getZ()))); } // that region's one complex is a bastion: its fortress is in another region
+            if ("bastion_remnant".equals(k)) { BlockPos c = sg.box().getCenter(); s.bastions.add(region(regionOf(c.getX()), regionOf(c.getZ()))); } // that region's one complex is a bastion: its fortress is in another region
         }
         BlockPos lm = landmarkBrick(g); if (lm != null) saw.add("nether brick far off at " + lm.toShortString());
         var blazes = Perception.known(g, net.minecraft.world.entity.monster.Blaze.class, g.getBoundingBox().inflate(96));
         if (!blazes.isEmpty()) saw.add(blazes.size() + " blaze(s)");
         BlockPos sp = Perception.nearestSign(g, g.blockPosition(), 96, "a mob spawner"); if (sp != null) saw.add("a spawner about " + sp.toShortString());
         BlockPos me = g.blockPosition();
-        int rx = regionOf(me.getX()), rz = regionOf(me.getZ());
-        if (horiz(me, middle(rx, rz, me.getY())) <= 64) s.regionsDone.add(region(rx, rz));
+        Atlas.lookOver(g, level); // (he has just turned all the way round here)
         boolean there = s.legTo != null && horiz(me, s.legTo) <= 6;
         if (!there && s.legTo != null) s.blocked.add(s.legTo.immutable()); // (his walk couldn't get there: that end is off)
         if (horiz(s.legFrom, me) < 8 && saw.isEmpty()) { // no headway at all: no leg to note, only the way that's off
@@ -397,15 +421,8 @@ public final class FortressScout {
         }
         { BlockPos lead = PortalMap.roadLead(g, level, (int) Weights.w("scout.road_lead_reach", 96)); // a road someone built, running on out of sight: it goes somewhere, ahead of a guess off the region grid
           if (lead != null && !scouted(s, lead, me)) { dir[0] = Direction.getNearest(lead.getX() - me.getX(), 0, lead.getZ() - me.getZ()); why[0] = "a road someone built runs on out of sight from " + lead.toShortString() + " (" + (int) horiz(lead, me) + " blocks " + Perception.compassOf(new Vec3(lead.getX() - me.getX(), 0, lead.getZ() - me.getZ())) + "): roads lead somewhere, a portal, a fortress or a bastion, so along it first"; return lead; } }
-        // the region grid: the nearest region middle not scouted yet
-        int rx0 = regionOf(me.getX()), rz0 = regionOf(me.getZ());
-        BlockPos goal = null; int grx = 0, grz = 0; double gd = Double.MAX_VALUE;
-        for (int i = -2; i <= 2; i++) for (int j = -2; j <= 2; j++) {
-            if (regionDone(g, level, s, rx0 + i, rz0 + j)) continue;
-            BlockPos m = middle(rx0 + i, rz0 + j, me.getY()); double d = horiz(m, me);
-            if (s.dir != null && (m.getX() - me.getX()) * s.dir.getStepX() + (m.getZ() - me.getZ()) * s.dir.getStepZ() > 0) d -= 24; // (near-ties: the one on the way he's going)
-            if (d < gd) { gd = d; goal = m; grx = rx0 + i; grz = rz0 + j; }
-        }
+        // the region grid: where the next look is worth the most
+        BlockPos goal = bestLook(g, level, s, me); int rx0 = regionOf(me.getX()), rz0 = regionOf(me.getZ());
         List<Direction> order = new ArrayList<>();
         String base;
         if (goal != null) {
@@ -415,9 +432,8 @@ public final class FortressScout {
             if (s.dir != null && dx * s.dir.getStepX() + dz * s.dir.getStepZ() >= 32) order.add(s.dir); // committed: on along the axis while it still closes the distance
             if (!order.contains(major)) order.add(major);
             if (Math.abs(major.getAxis() == Direction.Axis.X ? dz : dx) >= 16 && !order.contains(minor)) order.add(minor);
-            boolean here = grx == rx0 && grz == rz0;
-            base = (here ? "fortresses and bastions share one grid of 432-block regions, one of the two in each (a fortress 2 times in 5); this region's (x " + rx0 * REGION + " to " + (rx0 * REGION + REGION - 1) + ", z " + rz0 * REGION + " to " + (rz0 * REGION + REGION - 1) + ") is likeliest about its middle, "
-                    : "the regions round here are scouted or hold a bastion; the next region's middle is ") + (int) horiz(goal, me) + " blocks " + Perception.compassOf(new Vec3(dx, 0, dz)) + ", so ";
+            int rx = regionOf(goal.getX()), rz = regionOf(goal.getZ()); double[][] w = missed(g, level, s, rx, rz); int gone = 0; if (w != null) for (double[] r : w) for (double v : r) if (v < 1) gone++;
+            base = "fortresses and bastions share one grid of 432-block regions, one of the two in each (a fortress 2 times in 5), started anywhere in its first 368 blocks each way; " + (rx == rx0 && rz == rz0 ? "this region" : "the next region") + " (x " + rx * REGION + " to " + (rx * REGION + REGION - 1) + ", z " + rz * REGION + " to " + (rz * REGION + REGION - 1) + ") is " + Math.round(100.0 * gone / (STARTS * STARTS)) + "% gone over with nothing found, and the best of the rest for the way is " + (int) horiz(goal, me) + " blocks " + Perception.compassOf(new Vec3(dx, 0, dz)) + ", so ";
         } else base = "every region round here is scouted: further out, so ";
         for (Direction d : new Direction[] {s.dir == null ? Direction.NORTH : s.dir, Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST}) if (!order.contains(d)) order.add(d); // (then any way not scouted)
         Direction first = order.get(0);
@@ -521,7 +537,7 @@ public final class FortressScout {
         return level.dimension() == net.minecraft.world.level.Level.NETHER && g.inventory.count(x -> x.getItem() instanceof net.minecraft.world.item.PickaxeItem) > 0
                 && boreBlocks(g) >= 16;
     }
-    static final int TUNNEL = 40, FORT_LO = 48, FORT_HI = 70;
+    static final int TUNNEL = 40, FORT_LO = 54, FORT_HI = 70; /* (of 1500 fortresses laid out by the game's own code a tunnel by them met 1 in 4 at y 48, 2 in 3 from 54 to 70) */
     /** A tunnel's end toward a point (a sign heard or seen): the cell up to len along the line, at the point's height, never in lava or beside it or over a 2-deep drop; nearer when that one isn't. */
     static BlockPos tunnelToward(ServerLevel level, BlockPos me, Vec3 at, int len) {
         Vec3 v = at.subtract(Vec3.atCenterOf(me)); double dh = Math.sqrt(v.x * v.x + v.z * v.z); if (dh < 1) return null;

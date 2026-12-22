@@ -30,6 +30,8 @@ final class BlazeHoldStages {
             case 3050: return st3050(stage, t, c, h, level, mock);
             case 3066: return st3066(stage, t, c, h, level, mock);
             case 3067: return st3067(stage, t, c, h, level, mock);
+            case 3095: return st3095(stage, t, c, h, level, mock);
+            case 3096: return st3096(stage, t, c, h, level, mock);
             case 3068: return st3068(stage, t, c, h, level, mock);
             case 3059: return st3059(stage, t, c, h, level, mock);
             case 3058: return st3058(stage, t, c, h, level, mock);
@@ -672,5 +674,56 @@ final class BlazeHoldStages {
         c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.urgentAttacker = null; com.claudemod.entity.life.Gate.reset(c); com.claudemod.entity.life.FortressFight.reset(c);
         for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, all, e -> !(e instanceof ServerPlayer) && e != c)) e.discard(); for (BlockPos p : BlockPos.betweenClosed(o.offset(-14, -18, -14), o.offset(14, 6, 14))) nl.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
         ClaudeBodyTest.nsHome(c, h, level); check(there && n <= 20 * 8, "a blaze 16 below, out of sight, its fight queued four times: " + end); pass(stage, t, "let go once: " + end); return true;
+    }
+
+    private static int s3095T, s3095At, s3095Ends; private static String s3095Was; private static boolean s3095Ran;
+    /**
+     * Stage 3095 (dragon run 13:14:57 and 13:15:42-13:15:48 12-22): his mind's walk out of the blazes' range, 4 health, nothing to eat. Hit by a blaze up out of his reach, his body ran, and its clock was out after 3 s with the hoglin 7 off and the blaze 17: "its fight's own cover first" in front of his walk to the portal, the hoglin on him again, the job dropped. 12 -> 4 the first time.
+     * Here two blazes high up keep 13 behind him as far as x 10, a wall 20 off to be got behind. One hit: he runs till he's clear of them, takes up no fight, and gets to where he was told to go.
+     */
+    static boolean st3095(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 61450, c, h, level, mock), to = o.offset(36, 0, -4);
+        if (t[0] == 1) { s3095T = -1; s3095At = s3095Ends = 0; s3095Was = ""; s3095Ran = false; com.claudemod.entity.life.FortressFight.reset(c); }
+        if (t[0] == 12) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -1, -10), o.offset(40, -1, 10))) level.setBlock(q, Blocks.NETHER_BRICKS.defaultBlockState(), 2); for (BlockPos q : BlockPos.betweenClosed(o.offset(20, 0, -10), o.offset(20, 9, 5))) level.setBlock(q, Blocks.NETHER_BRICKS.defaultBlockState(), 2);
+            var inv = c.getInventory(); inv.clearContent(); inv.add(new ItemStack(Items.DIAMOND_SWORD)); c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); }
+        if (t[0] == 20) MindStages.lead(said -> said.contains("get away") ? MindStages.call("a1", "go", "\"to\":\"" + MindStages.xyz(to) + "\",\"why\":\"get out of blaze range\"") : "");
+        if (t[0] == 40) com.claudemod.llm.ChatListener.respond(mock[0], "get away from there", false);
+        if (t[0] < 41) return true; String all = MindStages.api.all();
+        if (s3095T < 0) { check(t[0] < 40 + 20 * 10, "setup: no job after 10 s: " + all); if (!(c.currentTask instanceof Task.GoTo)) return true;
+            for (int k = 0; k < 2; k++) { var b = EntityType.BLAZE.create(level); b.moveTo(o.getX() - 9.5, o.getY() + 6, o.getZ() + 0.5 + 4 * k, -90, 0); b.setNoAi(true); b.setNoGravity(true); b.setPersistenceRequired(); level.addFreshEntity(b); MindStages.foes.add(b); com.claudemod.entity.life.Perception.noteSeenTest(c, b); }
+            c.setHealth(9); c.getFoodData().setFoodLevel(14); c.getFoodData().setSaturation(0); s3095T = t[0]; return true; }
+        int n = t[0] - s3095T; boolean seen = false;
+        for (int k = 0; k < 2; k++) { var b = (net.minecraft.world.entity.monster.Blaze) MindStages.foes.get(k); b.setTarget(c); b.moveTo(Math.min(o.getX() + 10.5, Math.max(b.getX(), c.getX() - 13)), b.getY(), b.getZ(), -90, 0); if (com.claudemod.entity.life.FortressFight.sees(level, b, BlockPos.containing(c.getX(), c.getY() + 0.2, c.getZ()))) { seen = true; com.claudemod.entity.life.Perception.noteSeenTest(c, b); } }
+        if (n == 5) { var b = (net.minecraft.world.entity.monster.Blaze) MindStages.foes.get(0); c.hurt(level.damageSources().fireball(new net.minecraft.world.entity.projectile.SmallFireball(level, b, new net.minecraft.world.phys.Vec3(1, 0, 0)), b), 5); }
+        String now = c.currentTask == null ? "-" : c.currentTask.getClass().getSimpleName(); s3095Ran |= c.currentTask instanceof Task.Flee; if (s3095Was.equals("Flee") && !now.equals("Flee") && seen) s3095Ends++; s3095Was = now;
+        if (c.currentTask instanceof Task.Attack || c.tasks.stream().anyMatch(q -> q instanceof Task.Attack)) s3095At++;
+        boolean there = c.blockPosition().distSqr(to) <= 4; if (!there && n < 20 * 40) return true;
+        String end = String.format("%s after %.1f s, %d time(s) a run was over with one of them still seeing him, %.2f s with a fight in hand or queued, health %.0f, doing %s", there ? "there" : "not there", n / 20.0, s3095Ends, s3095At / 20.0, c.getHealth(), c.currentTask);
+        for (var e : MindStages.foes) e.discard(); MindStages.foes.clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.clearFire(); c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); com.claudemod.entity.life.FortressFight.reset(c);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-20, -1, -10), o.offset(40, 9, 10))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+        check(s3095Ran, "setup: he never ran: " + end); check(there && n <= 20 * 20 && s3095At == 0 && s3095Ends == 0, "his walk away from blazes high up, one hit: " + end); MindStages.rules(); MindStages.done(stage, t, c, level, o, end); return true;
+    }
+
+    private static int s3096T, s3096Go;
+    /**
+     * Stage 3096 (dragon run 13:15:02-13:15:23 12-22): 4 health, food 15 and nothing to eat, his body's own fight with a blaze: "healing in cover", where nothing heals him, and his mind's `go`, away from them, behind it for 21 s till his mind gave up on it.
+     * Here: 5 health behind a wall's end, a blaze past it, that fight on; then he's told to go. He's there within 15 s.
+     */
+    static boolean st3096(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 61550, c, h, level, mock), to = o.offset(26, 0, -4);
+        if (t[0] == 1) { s3096T = s3096Go = -1; com.claudemod.entity.life.FortressFight.reset(c); }
+        if (t[0] == 12) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, -1, -10), o.offset(30, -1, 10))) level.setBlock(q, Blocks.NETHER_BRICKS.defaultBlockState(), 2); for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, 0, -10), o.offset(-2, 7, 0))) level.setBlock(q, Blocks.NETHER_BRICKS.defaultBlockState(), 2);
+            var inv = c.getInventory(); inv.clearContent(); inv.add(new ItemStack(Items.DIAMOND_SWORD)); c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); }
+        if (t[0] == 20) MindStages.lead(said -> said.contains("get away") ? MindStages.call("a1", "go", "\"to\":\"" + MindStages.xyz(to) + "\",\"why\":\"get away from blazes, low health\"") : "");
+        if (t[0] == 40) { var b = EntityType.BLAZE.create(level); b.moveTo(o.getX() - 11.5, o.getY() + 1, o.getZ() - 2.5, -90, 0); b.setNoAi(true); b.setNoGravity(true); b.setPersistenceRequired(); level.addFreshEntity(b); MindStages.foes.add(b);
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 90f, 0f); c.setHealth(5); c.getFoodData().setFoodLevel(15); c.getFoodData().setSaturation(0); com.claudemod.entity.life.Perception.noteSeenTest(c, b); c.tasks.clear(); c.work.queueOwnFight(b, 600); c.dropCurrent = true; s3096T = t[0]; }
+        if (s3096T < 0) return true; int n = t[0] - s3096T; var foe = (net.minecraft.world.entity.monster.Blaze) MindStages.foes.get(0); foe.setTarget(c); com.claudemod.entity.life.Perception.noteSeenTest(c, foe); c.getFoodData().setFoodLevel(15);
+        if (n == 60) { check(c.currentTask instanceof Task.Attack, "setup: no fight 3 s on, doing " + c.currentTask); com.claudemod.llm.ChatListener.respond(mock[0], "get away from there", false); }
+        if (s3096Go < 0 && n > 60 && com.claudemod.mind.Job.on(c) != null) s3096Go = n; if (s3096Go < 0) { check(n < 60 + 20 * 10, "setup: no job after 10 s: " + MindStages.api.all()); return true; }
+        boolean there = c.blockPosition().distSqr(to) <= 4; if (!there && n - s3096Go < 20 * 30) return true;
+        String end = String.format("%s %.1f s after he was told, health %.0f, at %s, doing %s", there ? "there" : "not there", (n - s3096Go) / 20.0, c.getHealth(), c.blockPosition().subtract(o).toShortString(), c.currentTask);
+        for (var e : MindStages.foes) e.discard(); MindStages.foes.clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.clearFire(); c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); com.claudemod.entity.life.FortressFight.reset(c);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, -1, -10), o.offset(30, 7, 10))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+        check(there && n - s3096Go <= 20 * 15, "in cover where nothing heals him, told to go: " + end); MindStages.rules(); MindStages.done(stage, t, c, level, o, end); return true;
     }
 }

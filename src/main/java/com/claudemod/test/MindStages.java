@@ -57,6 +57,7 @@ final class MindStages {
                 case 2953 -> st2953(stage, t, c, h, level, mock);
                 case 2003 -> st2003(stage, t, c, h, level, mock);
                 case 2004 -> st2004(stage, t, c, h, level, mock);
+                case 2005 -> st2005(stage, t, c, h, level, mock);
                 default -> st2981(stage, t, c, h, level, mock);
             };
         } catch (AssertionError e) { Mind.testHead = null; Mind.Spend.testOver = false; System.clearProperty("claude.playAlone"); AloneStages.listed(level, mock[0], true); c.mind = null; throw e; }
@@ -277,6 +278,31 @@ final class MindStages {
         done(stage, t, c, level, o, "let be while they only stand by, told of each once; on the one that hit them after " + (mark - hit) + " ticks; no sword made; the creeper after them met in " + (t[0] - last) + " ticks"); return true;
     }
     private static net.minecraft.world.entity.Mob foe(ServerLevel level, net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.Mob> k, BlockPos at) { var m = k.create(level); m.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 180f, 0f); m.setPersistenceRequired(); level.addFreshEntity(m); foes.add(m); return m; }
+    /**
+     * Stage 2005 (rr-audit 02:30:05 12-22, BUGS.md G9: guard took him out of his tunnel for a king crab on them, rightly, and his mind heard nothing: his next torch was meant for where he no longer stood). He digs at a wall and a zombie 8 off
+     * hits them: he goes for it, and his mind hears as it begins what for and from where, and after it that it's dead and where he is now, once each. A husk that vanishes mid-fight isn't called dead, and with his hands free he hears it at once.
+     */
+    private static boolean st2005(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 56750, c, h, level, mock); ServerPlayer p = mock[0]; String who = p.getGameProfile().getName();
+        if (t[0] == 10) { off.clear(); spots.clear(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL); p.setLastHurtByMob(null);
+            for (int k = 0; k < 8; k++) level.setBlockAndUpdate(o.offset(2, k % 2, k / 2 - 2), Blocks.STONE.defaultBlockState()); }
+        if (t[0] == 20) { String at = java.util.stream.IntStream.range(0, 8).mapToObj(k -> "\"" + xyz(o.offset(2, 1 - k % 2, k / 2 - 2)) + "\"").collect(java.util.stream.Collectors.joining(",")); lead(said -> said.contains("dig that wall") ? call("d1", "dig", "\"at\":[" + at + "]") : ""); }
+        if (t[0] == 40) ChatListener.respond(p, "dig that wall", false);
+        if (t[0] < 70) return true; p.setHealth(20); c.setHealth(20); level.setDayTime(18000); if (t[0] % 10 == 0) com.claudemod.entity.life.Perception.glance(c);
+        if (t[0] == 70) { if (com.claudemod.director.ClaudeLife.handsFree(c)) off.add("he isn't at the wall yet"); var z = foe(level, net.minecraft.world.entity.EntityType.ZOMBIE, o.offset(4, 0, 7)); z.setNoAi(true); p.setLastHurtByMob(z); return true; }
+        var m = foes.get(foes.size() - 1); boolean second = foes.size() > 1; String kind = second ? "husk" : "zombie"; int from = second ? mark : 70;
+        if (!spots.contains("on")) { spots.add(xyz(c.blockPosition())); if (c.currentTask instanceof Task.Attack a && a.target().equals(m.getUUID())) { spots.add("on"); hitAt = t[0]; } }
+        if (second && !m.isRemoved()) { m.setHealth(m.getMaxHealth()); if (spots.contains("on") && t[0] - hitAt >= 10) m.discard(); }
+        var told = api.all().lines().filter(x -> x.contains("[body]") && x.toLowerCase(java.util.Locale.ROOT).contains(kind)).distinct().toList(); // (a turn asked again with his job still running carries the same line again)
+        if ((m.isAlive() || told.size() < 2 || !com.claudemod.director.ClaudeLife.handsFree(c)) && t[0] < from + 20 * 25) return true;
+        if (!spots.contains("on")) off.add("a " + kind + " has hit them, and he never went for it"); else if (told.size() != 2) off.add("he went for the " + kind + " and is at " + xyz(c.blockPosition()) + ", was at " + spots.get(0) + ", and his mind was told of it " + told.size() + " times, not as it began and once it was over");
+        else { String a = told.get(0), b = told.get(1); if (!a.contains(who) || spots.stream().noneMatch(a::contains)) off.add("as it begins he doesn't hear for whom and from where: " + a);
+            if (b.contains("is dead") == second || spots.stream().noneMatch(b::contains)) off.add("after it he doesn't hear what became of the " + kind + " and where he was: " + b); }
+        if (!second && off.isEmpty()) { mark = t[0]; spots.clear(); var k = foe(level, net.minecraft.world.entity.EntityType.HUSK, o.offset(-4, 0, 7)); k.setNoAi(true); p.setLastHurtByMob(k); return true; }
+        foes.forEach(net.minecraft.world.entity.Entity::discard); rules(); String why = String.join("; ", off); level.setDayTime(6000); if (!off.isEmpty()) ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.check(off.isEmpty(), why + "; told: " + api.all());
+        done(stage, t, c, level, o, "told as he was pulled off, for whom and from where; told the zombie is dead, and of the husk only that it's gone"); return true;
+    }
+    private static final List<String> spots = new ArrayList<>(); private static int hitAt;
     /** What went wrong in a stage of several parts. */
     private static final List<String> off = new ArrayList<>();
 

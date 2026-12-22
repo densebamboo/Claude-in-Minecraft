@@ -29,6 +29,8 @@ final class BlazeHoldStages {
             case 3054: return st3054(stage, t, c, h, level, mock);
             case 3050: return st3050(stage, t, c, h, level, mock);
             case 3066: return st3066(stage, t, c, h, level, mock);
+            case 3067: return st3067(stage, t, c, h, level, mock);
+            case 3068: return st3068(stage, t, c, h, level, mock);
             case 3059: return st3059(stage, t, c, h, level, mock);
             case 3058: return st3058(stage, t, c, h, level, mock);
             case 3057: return st3057(stage, t, c, h, level, mock);
@@ -618,5 +620,57 @@ final class BlazeHoldStages {
         MindStages.foes.forEach(net.minecraft.world.entity.Entity::discard); MindStages.foes.clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
         check(s3050On > (back && knows ? 60 : 200), "setup: hardly at the blaze: " + end); check(back && knows, "his body at a blaze of its own accord, his `look` " + (back ? "answered" : "still open") + (knows ? "" : ", not a word that it fights") + ": " + end + "; told: " + told);
         MindStages.rules(); MindStages.done(stage, t, c, level, o, "his body's own fight told as it went on, his calls back: " + end); return true;
+    }
+
+    private static int s3067T, s3067Most, s3067Box, s3067Hits, s3067Done; private static String s3067At;
+    /**
+     * Stage 3067 (G54, stage 1714 at 12:49:52 and 12:56:59 12-22): walling himself in from the blazes, he put the fight on his queue again each tick he took to the middle of his block, and with each hit a second and third box, with its fight, over the first. The first let go, the copies began it again for minutes: no hit, no rod.
+     * Here: three blazes up, 16 health and burning, off the middle of his cell, and hit twice while the walls go up. Never two fights with the same blaze on his queue, never a wall queued twice, and he's walled in within 5 s (11.4 s: each hit took him off the half-built box on a run through their fire, to a new one).
+     */
+    static boolean st3067(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos o = new BlockPos(13420, 70, 8240); var all = new net.minecraft.world.phys.AABB(o).inflate(40);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s3067T = -1; s3067Most = s3067Box = s3067Hits = 0; s3067Done = -1; s3067At = ""; com.claudemod.entity.life.Gate.reset(c); com.claudemod.entity.life.FortressFight.reset(c); }
+        if (t[0] % 10 == 0 || t[0] < 10) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        c.nextPlanTick = c.tickCount + 20 * 600; c.skillQueue.clear();
+        if (t[0] == 5) {
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(-14, -2, -14), o.offset(14, 12, 14))) { int x = Math.abs(p.getX() - o.getX()), y = p.getY() - o.getY(), z = Math.abs(p.getZ() - o.getZ()); nl.setBlock(p, (y < 0 || y == 12 || x == 14 || z == 14 ? Blocks.NETHER_BRICKS : Blocks.AIR).defaultBlockState(), 2); }
+            ClaudeBodyTest.nsKit(c); c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 46)); c.prefs.put("stay_close", "no"); c.teleportTo(nl, o.getX() + 0.05, o.getY(), o.getZ() + 0.95, 90f, 0f); c.fallDistance = 0;
+        }
+        if (t[0] == 15) for (int k = -1; k <= 1; k++) { var bz = EntityType.BLAZE.create(nl); bz.moveTo(o.getX() - 8.5, o.getY() + 4, o.getZ() + 0.5 + k * 3, 270, 0); bz.setNoAi(true); bz.setPersistenceRequired(); nl.addFreshEntity(bz); }
+        var bs = nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, all);
+        if (t[0] == 20) { c.setHealth(16); c.setRemainingFireTicks(100); c.tasks.clear(); c.tasks.add(new Task.Attack(bs.get(0).getUUID(), 20 * 30)); s3067T = t[0]; }
+        if (s3067T < 0) return true;
+        int n = t[0] - s3067T; BlockPos f = c.blockPosition(); int walls = 0; for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) for (int y = 0; y < 2; y++) if (!nl.getBlockState(f.relative(d).above(y)).isAir()) walls++;
+        boolean shut = walls == 8 && !nl.getBlockState(f.above(2)).isAir(); if (shut && s3067Done < 0) s3067Done = n;
+        if (s3067Hits < 2 && walls >= 2 + 3 * s3067Hits) { s3067Hits++; c.invulnerableTime = 0; var b = bs.get(0); c.hurt(nl.damageSources().fireball(new net.minecraft.world.entity.projectile.SmallFireball(nl, b, new net.minecraft.world.phys.Vec3(1, 0, 0)), b), 2); }
+        int most = c.tasks.stream().filter(x -> x instanceof Task.Attack).collect(java.util.stream.Collectors.groupingBy(x -> ((Task.Attack) x).target(), java.util.stream.Collectors.counting())).values().stream().mapToInt(Long::intValue).max().orElse(0), box = c.tasks.stream().filter(x -> x instanceof Task.Place).collect(java.util.stream.Collectors.groupingBy(x -> ((Task.Place) x).pos(), java.util.stream.Collectors.counting())).values().stream().mapToInt(Long::intValue).max().orElse(0);
+        if (most > s3067Most || box > s3067Box) s3067At += " " + n + ":" + most + "/" + box; s3067Most = Math.max(s3067Most, most); s3067Box = Math.max(s3067Box, box);
+        if (n < 20 * 15 && (s3067Done < 0 || n < s3067Done + 20)) return true;
+        String end = (s3067Done < 0 ? "not walled in in 15 s" : "walled in after " + String.format("%.1f", s3067Done / 20.0) + " s") + ", hit " + s3067Hits + " time(s) in it, the same fight " + s3067Most + " time(s) on his queue, the same wall " + s3067Box + " (tick:fights/walls" + s3067At + "), health " + (int) c.getHealth();
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.urgentAttacker = null; c.clearFire(); com.claudemod.entity.life.Gate.reset(c); com.claudemod.entity.life.FortressFight.reset(c);
+        for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, all, e -> !(e instanceof ServerPlayer) && e != c)) e.discard(); for (BlockPos p : BlockPos.betweenClosed(o.offset(-14, -2, -14), o.offset(14, 12, 14))) nl.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+        ClaudeBodyTest.nsHome(c, h, level); check(s3067Done >= 0 && s3067Done <= 20 * 5 && s3067Hits > 0 && s3067Most <= 1 && s3067Box <= 1, "walling in under fire: " + end); pass(stage, t, "walling in under fire: " + end); return true;
+    }
+
+    private static int s3068T;
+    /**
+     * Stage 3068 (G54, stage 1714 at 12:49:54 12-22): a blaze 16 below, out of his sight and not after him, was let go 33 times in 4 min: the fight in hand ended, the next one with the same blaze began behind it, and his walk to the pocket waited under them.
+     * Here: such a blaze, its fight on his queue four times, a walk behind them. Let go once, and he walks.
+     */
+    static boolean st3068(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos o = new BlockPos(13420, 80, 8340); var all = new net.minecraft.world.phys.AABB(o).inflate(40);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s3068T = -1; com.claudemod.entity.life.Gate.reset(c); com.claudemod.entity.life.FortressFight.reset(c); }
+        if (t[0] % 10 == 0 || t[0] < 10) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 2, o);
+        c.nextPlanTick = c.tickCount + 20 * 600; c.skillQueue.clear();
+        if (t[0] == 5) { for (BlockPos p : BlockPos.betweenClosed(o.offset(-14, -18, -14), o.offset(14, 6, 14))) { int y = p.getY() - o.getY(); nl.setBlock(p, (y == -1 || y == -18 ? Blocks.NETHER_BRICKS : Blocks.AIR).defaultBlockState(), 2); }
+            ClaudeBodyTest.nsKit(c); c.prefs.put("stay_close", "no"); c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 90f, 0f); c.fallDistance = 0; }
+        if (t[0] == 15) { var bz = EntityType.BLAZE.create(nl); bz.moveTo(o.getX() - 8.5, o.getY() - 16, o.getZ() + 0.5, 270, 0); bz.setNoAi(true); bz.setPersistenceRequired(); nl.addFreshEntity(bz); }
+        if (t[0] == 20) { var b = nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, all).get(0).getUUID(); c.setHealth(20); c.tasks.clear(); for (int k = 0; k < 4; k++) c.tasks.addLast(new Task.Attack(b, 20 * 14 + k)); c.tasks.addLast(new Task.GoTo(o.offset(9, 0, 0), 1)); s3068T = t[0]; }
+        if (s3068T < 0) return true;
+        int n = t[0] - s3068T; boolean there = c.blockPosition().distManhattan(o.offset(9, 0, 0)) <= 2; if (!there && n < 20 * 30) return true;
+        String end = (there ? "at the walk's end after " : "not there after ") + String.format("%.1f", n / 20.0) + " s, doing " + c.currentTask;
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.urgentAttacker = null; com.claudemod.entity.life.Gate.reset(c); com.claudemod.entity.life.FortressFight.reset(c);
+        for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, all, e -> !(e instanceof ServerPlayer) && e != c)) e.discard(); for (BlockPos p : BlockPos.betweenClosed(o.offset(-14, -18, -14), o.offset(14, 6, 14))) nl.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+        ClaudeBodyTest.nsHome(c, h, level); check(there && n <= 20 * 8, "a blaze 16 below, out of sight, its fight queued four times: " + end); pass(stage, t, "let go once: " + end); return true;
     }
 }

@@ -23,6 +23,8 @@ final class BlazeHoldStages {
             case 3040, 3041: return st3040(stage, t, c, h, level, mock);
             case 3042: return st3042(stage, t, c, h, level, mock);
             case 3043: return st3043(stage, t, c, h, level, mock);
+            case 3048: return st3048(stage, t, c, h, level, mock);
+            case 3049: return st3049(stage, t, c, h, level, mock);
             case 2093: return st2093(stage, t, c, h, level, mock);
             case 2541: return st2541(stage, t, c, h, level, mock);
             case 2542: return st2542(stage, t, c, h, level, mock);
@@ -181,6 +183,55 @@ final class BlazeHoldStages {
         for (BlockPos p : BlockPos.betweenClosed(cell.offset(-12, -2, -12), cell.offset(12, 8, 12))) nl.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
         c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.getFoodData().setFoodLevel(20); ClaudeBodyTest.nsHome(c, h, level);
         check(shut, "12 s after he got the rod outside his pocket: " + end); pass(stage, t, "out of his pocket for a rod and walled in again " + String.format("%.1f", n / 20.0) + " s after he got it"); return true;
+    }
+
+    /**
+     * Stage 3048 (dragon run 10:04:11-10:04:52 12-22): 14 health, 17 food and no meal on him, 18 off the pocket: the rods step sent him into it (it heals him first only with a meal on him), the pocket sent him back, "the step heals him first", 57 times in 4 s of it, and the job was over: "40 goes at the blazes since the last rod: not getting them here". With nothing to heal on he goes in as he is.
+     */
+    static boolean st3048(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos cell = new BlockPos(21700, 70, 16300), cage = cell.south(), from = cell.north(16); var all = new net.minecraft.world.phys.AABB(cell).inflate(40);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.Gate.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.FortressFight.reset(c); }
+        if (t[0] % 10 == 0 || t[0] < 10) for (int x = -32; x <= 32; x += 16) for (int z = -32; z <= 32; z += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(cell.offset(x, 0, z)), 2, cell.offset(x, 0, z));
+        c.nextPlanTick = c.tickCount + 20 * 600; for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, all)) e.discard();
+        if (t[0] == 10) {
+            for (BlockPos p : BlockPos.betweenClosed(cell.offset(-12, -2, -22), cell.offset(12, 8, 12))) nl.setBlock(p, (p.getY() < cell.getY() ? Blocks.NETHER_BRICKS : Blocks.AIR).defaultBlockState(), 2);
+            nl.setBlock(cage, Blocks.SPAWNER.defaultBlockState(), 2); com.claudemod.entity.life.Atlas.note(c, nl, "blaze_spawner", cage);
+            var inv = c.getInventory(); inv.clearContent(); for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.COBBLESTONE, 64)}) inv.add(it);
+            c.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS)); c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); c.prefs.put("stay_close", "no"); c.pillarBlocks.clear(); c.lastStep = null;
+        }
+        if (t[0] >= 10 && t[0] < 40) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.urgentAttacker = null; c.teleportTo(nl, from.getX() + 0.5, from.getY(), from.getZ() + 0.5, 0f, 0f); c.fallDistance = 0; c.setNoGravity(false); c.setHealth(14); c.getFoodData().setFoodLevel(16); c.getFoodData().setSaturation(0); c.clearFire(); }
+        if (t[0] == 40) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("blaze_rods", "blaze_rod", 7, "near_you")); c.commandActive = t[0] >= 40; // (called for by his mind, as it was: his own idea of it would be "food first")
+        if (t[0] <= 40) return true;
+        boolean in = com.claudemod.entity.life.FortressFight.madePocket(c, nl) != null, over = c.skillQueue.isEmpty() && c.tasks.isEmpty() && c.currentTask == null; int s = (t[0] - 40) / 20; if (!in && !over && s < 40) return true;
+        String end = s + " s on, at " + c.blockPosition().subtract(cell).toShortString() + " from the cell, health " + (int) c.getHealth() + ", doing " + c.currentTask + ", then " + c.tasks.peek() + ", steps left " + c.skillQueue;
+        for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, all, e -> !(e instanceof ServerPlayer))) e.discard();
+        c.commandActive = false; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; com.claudemod.entity.life.Gate.reset(c); com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.FortressFight.reset(c);
+        for (BlockPos p : BlockPos.betweenClosed(cell.offset(-12, -2, -22), cell.offset(12, 8, 12))) nl.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+        c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.getFoodData().setFoodLevel(20); ClaudeBodyTest.nsHome(c, h, level);
+        check(in, "at 14 health with nothing to eat, sent for rods 16 off the spawner, he isn't walled in beside it" + (over ? " and the step is over" : "") + ": " + end); pass(stage, t, "nothing to heal on: walled in by the spawner as he is, " + end); return true;
+    }
+
+    private static int s3049T;
+    /**
+     * Stage 3049 (dragon run 10:06:01-10:06:31 12-22): on the steps of the spawner among four blazes, breaking off the fight: "no run end he can walk to", "straight out on the best heading", "cornered: on another way", over and over for 30 s on one cell, 20 -> 16 and then 5 HP. The walker his run asks steps and doesn't jump; his own route search had the way out by then, two jumps of it. Here he stands on a 3x3 islet, the deck two blocks of air off, three blazes behind him.
+     */
+    static boolean st3049(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 60350, c, h, level, mock), me = o.above(6); // (a miss is 6 down, 3 HP; 24 up his own search turns the jump down, and is right to)
+        if (t[0] == 1) { s3049T = -1; com.claudemod.entity.life.FortressFight.reset(c); com.claudemod.entity.life.Atlas.reset(c); }
+        if (t[0] == 12) { for (BlockPos q : BlockPos.betweenClosed(me.offset(-1, -1, -1), me.offset(1, -1, 1))) level.setBlock(q, Blocks.NETHER_BRICKS.defaultBlockState(), 2); for (BlockPos q : BlockPos.betweenClosed(me.offset(-3, -1, 4), me.offset(3, -1, 26))) level.setBlock(q, Blocks.NETHER_BRICKS.defaultBlockState(), 2);
+            var inv = c.getInventory(); inv.clearContent(); for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE)}) inv.add(it); c.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD)); }
+        if (t[0] == 20) MindStages.lead(said -> said.contains("over there") ? MindStages.call("a1", "go", "\"to\":\"" + MindStages.xyz(o.offset(10, 0, 8)) + "\"") : "");
+        if (t[0] == 40) com.claudemod.llm.ChatListener.respond(mock[0], "go over there", false);
+        if (t[0] < 41) return true;
+        if (s3049T < 0) { check(t[0] < 40 + 20 * 10, "setup: no job after 10 s: " + MindStages.api.all()); if (!(c.currentTask instanceof Task.GoTo)) return true;
+            c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.getNavigation().stop(); c.teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 0.5, 0f, 0f); c.setHealth(19); c.getFoodData().setFoodLevel(20);
+            for (int[] q : new int[][] {{0, 1, -4}, {2, 2, -4}, {-2, 2, -4}}) { var b = EntityType.BLAZE.create(level); b.moveTo(me.getX() + q[0] + 0.5, me.getY() + q[1], me.getZ() + q[2] + 0.5, 0, 0); b.setNoAi(true); b.setNoGravity(true); b.setPersistenceRequired(); level.addFreshEntity(b); MindStages.foes.add(b); b.setTarget(c); com.claudemod.entity.life.Perception.noteSeenTest(c, b); }
+            c.tasks.add(new Task.Flee(600)); s3049T = t[0]; return true; }
+        int s = (t[0] - s3049T) / 20; BlockPos at = c.blockPosition().subtract(me); boolean over = at.getZ() >= 4 && at.getY() >= -1 && c.onGround(), fell = at.getY() < -3; if (!over && !fell && s < 10) return true;
+        String end = s + " s on, at " + at.toShortString() + " from where he stood, health " + (int) c.getHealth() + ", doing " + c.currentTask + ", then " + c.tasks.peek();
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); for (BlockPos q : BlockPos.betweenClosed(me.offset(-3, -1, -1), me.offset(3, -1, 26))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+        check(over, "running from three blazes on an islet, the deck a jump of two off: " + end); MindStages.rules(); com.claudemod.entity.life.FortressFight.reset(c);
+        MindStages.done(stage, t, c, level, o, "his run took the jump off the islet: " + end); return true;
     }
 
     private static int s3042In, s3042Off;

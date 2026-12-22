@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import com.claudemod.ClaudeMod;
+import com.claudemod.body.Body;
 import com.claudemod.body.End;
 import com.claudemod.body.Keys;
 import com.claudemod.body.Move;
@@ -107,7 +108,7 @@ final class PackTry {
             /give @s wheat 45
             use mob villager => trade 1: 20 wheat -> 1 emerald.*trade 2
             press trade 1 x2 => -40 wheat, \\+2 emerald|\\+2 emerald.*-40 wheat
-            press trade 1 => not enough on me for trade 1
+            press trade 1 => not enough on you for trade 1
             press trade 2 => \\+4 apple
             press close => No window is open
             /kill @e[type=villager]
@@ -115,7 +116,7 @@ final class PackTry {
             wait 130
             use with apple => food \\d+ -> \\d+
             /give @s golden_apple
-            use with golden_apple => on me: Regeneration 2.*
+            use with golden_apple => on you: Regeneration 2.*
             /setblock ~2 ~ ~ oak_door[half=lower]
             /setblock ~2 ~1 ~ oak_door[half=upper]
             use block ~2 ~ ~ => open false -> true
@@ -125,24 +126,36 @@ final class PackTry {
             /setblock ~3 ~ ~ white_bed[part=head,facing=east]
             use block ~2 ~ ~ => You can sleep only at night
             use mob cow => no cow
-            use block ~9 ~ ~ => reach""",
+            use block ~2 ~2 ~ => there's nothing at
+            /setblock ~2 ~ ~ air
+            /setblock ~3 ~ ~ air
+            /fill ~ ~-1 ~-2 ~12 ~-1 ~2 stone
+            /fill ~8 ~ ~-1 ~8 ~2 ~1 stone
+            /setblock ~10 ~ ~ chest
+            use block ~10 ~ ~ => OPEN: Chest
+            /setblock ~-1 ~ ~ lever[face=floor]
+            use block ~-1 ~ ~ => powered false -> true
+            /give @s bucket
+            /setblock ~-1 ~-1 ~ water
+            use block ~-1 ~-1 ~ with bucket => water_bucket
+            look => No window is open""",
         // Out of what's on him, through the recipe tree: by hand, at a table, short of something, not made in a grid at all; and a furnace.
         3115, """
             craft stick => short of 2 bamboo, or 2 \\w+_planks or
             /give @s oak_log 3
             craft stick x4 => made 4 stick
-            craft iron_pickaxe => no crafting table is in my reach|short of 3 iron_ingot
+            craft iron_pickaxe => no crafting table is in your reach|short of 3 iron_ingot
             /give @s raw_iron 3
             craft iron_pickaxe => short of 3 iron_ingot
             /setblock ~2 ~ ~ furnace
-            smelt raw_iron x3 => no fuel was named.*what burns on me.*oak_planks
+            smelt raw_iron x3 => no fuel was named.*what burns on you.*oak_planks
             /setblock ~2 ~ ~ air
             /clear @s raw_iron
             /setblock ~2 ~ ~ furnace
             /give @s raw_iron 3
             /give @s coal 2
             smelt raw_iron over coal x3 => 3 of 3 raw_iron smelted
-            craft iron_pickaxe => no crafting table is in my reach
+            craft iron_pickaxe => no crafting table is in your reach
             /setblock ~-2 ~ ~ crafting_table
             craft iron_pickaxe => made 1 iron_pickaxe
             /give @s oak_log 8
@@ -168,9 +181,9 @@ final class PackTry {
 
     static boolean run(int n, int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         String own = STAGES.get(n); if (own == null && FILE == null) { ClaudeBodyTest.pass(stage, t, "nothing to try"); return true; }
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); OtherModSends.RAN.clear(); begin(own); strict = own != null; Window.on = true; c.newBody = () -> {}; }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); OtherModSends.RAN.clear(); begin(own); strict = own != null; lead(c); }
         if (t[0] == 10) { ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 8))); c.getInventory().selected = 0; }
-        if (t[0] >= 30 && !step(c)) { ClaudeBodyTest.hEnd(c, level, h.absolutePos(new BlockPos(2, 2, 8))); Window.on = false; c.newBody = null; String no = wrong.size() + " of " + steps.size() + " lines: " + String.join(" ## ", wrong); if (strict && Boolean.getBoolean("claude.goOn") && !wrong.isEmpty()) ClaudeMod.LOGGER.error("[Claude test] FAIL {}: {}", n, no); else if (strict) ClaudeBodyTest.check(wrong.isEmpty(), no); // (-Dclaude.goOn=true: the next stage is run all the same)
+        if (t[0] >= 30 && !step(c)) { ClaudeBodyTest.hEnd(c, level, h.absolutePos(new BlockPos(2, 2, 8))); Body.test = false; com.claudemod.mind.Mind.testHead = null; if (c.mind != null) c.mind.close(); c.mind = null; c.body = null; String no = wrong.size() + " of " + steps.size() + " lines: " + String.join(" ## ", wrong); if (strict && Boolean.getBoolean("claude.goOn") && !wrong.isEmpty()) ClaudeMod.LOGGER.error("[Claude test] FAIL {}: {}", n, no); else if (strict) ClaudeBodyTest.check(wrong.isEmpty(), no); // (-Dclaude.goOn=true: the next stage is run all the same)
             ClaudeBodyTest.pass(stage, t, steps.size() + " lines tried"); }
         return true;
     }
@@ -178,9 +191,11 @@ final class PackTry {
     static void asLive() { if (System.getProperty("claude.try") != null && System.getProperty("claude.stages") == null) try { var f = net.neoforged.fml.loading.FMLLoader.class.getDeclaredField("production"); f.setAccessible(true); f.setBoolean(null, true); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); } }
     static void onServerTick(ServerTickEvent.Post e) {
         if (FILE == null || !e.getServer().isDedicatedServer()) return; int n = e.getServer().getTickCount();
-        if (n == 100) { ClaudeSpawner.testing = true; Window.on = true; begin(null); him = ClaudeSpawner.joinAt(e.getServer(), e.getServer().overworld(), e.getServer().overworld().getSharedSpawnPos()); him.newBody = () -> {}; }
+        if (n == 100) { ClaudeSpawner.testing = true; begin(null); him = ClaudeSpawner.joinAt(e.getServer(), e.getServer().overworld(), e.getServer().overworld().getSharedSpawnPos()); lead(him); }
         if (n >= 200 && him != null && !step(him)) { him = null; ClaudeMod.LOGGER.info("[Claude try] over"); e.getServer().halt(false); }
     }
+    /** His new body, and a mind that says nothing: the lines here are its calls. */
+    private static void lead(ClaudeEntity c) { Body.test = true; MindStages.lead(said -> ""); if (c.mind != null) c.mind.close(); c.mind = null; c.body = null; }
     private static void begin(String own) { at = 0; since = 0; move = null; wrong.clear(); try { steps = (own != null ? own.lines() : Files.readAllLines(Path.of(FILE)).stream()).map(String::strip).filter(l -> !l.isEmpty() && !l.startsWith("#")).toList(); } catch (IOException e) { throw new IllegalStateException(e); } }
 
     /** One tick of it; false: nothing left. */
@@ -190,9 +205,13 @@ final class PackTry {
         if (s.startsWith("wait ")) return since < Integer.parseInt(s.substring(5).strip()) || next(l, "over");
         if (s.startsWith("ran")) { String want = s.substring(3).strip(), all = String.join(", ", OtherModSends.RAN); boolean ok = want.isEmpty() ? all.isEmpty() : all.contains(want); if (!ok && since < 10) return true; OtherModSends.RAN.clear(); if (!ok) wrong.add("the mod's server got \"" + all + "\", not \"" + want + "\""); return next(new String[] {s}, all); }
         if (s.startsWith("saved ")) { var all = c.saveWithoutId(new net.minecraft.nbt.CompoundTag()); all.remove("Inventory"); all.remove("SelectedItem"); String t = all.toString(); int i = t.indexOf(s.substring(6).strip()); return next(l, i < 0 ? "no" : "yes: " + t.substring(Math.max(0, i - 160), Math.min(t.length(), i + 80))); }
-        End e; try { if (move == null) { move = move(c, s); if (move == null) return next(l, "no " + s.replaceFirst("use (crouched )?mob ", "") + " near"); } Keys k = new Keys(); e = move.tick(c, k); if (e == null) k.press(c); } catch (RuntimeException | LinkageError x) { ClaudeMod.LOGGER.error("[Claude try] threw", x); e = End.cant("threw " + x); }
-        if (e == null && (since < 20 * 60 || System.nanoTime() - began < 60_000_000_000L)) return true; move = null; return next(l, e == null ? "not over after 60 s" : (e.ok() ? "" : "CAN'T: ") + e.says());
+        End e; try { if (move == null) { move = move(c, s); if (move == null) return next(l, "no " + s.replaceFirst("use (crouched )?mob ", "") + " near"); ended = null; Body.of(c).take(heard(move)); } e = ended; } catch (RuntimeException | LinkageError x) { ClaudeMod.LOGGER.error("[Claude try] threw", x); e = End.cant("threw " + x); }
+        if (e == null && (since < 20 * 60 || System.nanoTime() - began < 60_000_000_000L)) return true; move = null; Body.of(c).stop(); return next(l, e == null ? "not over after 60 s" : (e.ok() ? "" : "CAN'T: ") + e.says());
     }
+    private static End ended;
+    private static Move heard(Move m) { return new Move() {
+        @Override public End tick(ClaudeEntity g, Keys k) { try { ended = m.tick(g, k); } catch (RuntimeException | LinkageError x) { ClaudeMod.LOGGER.error("[Claude try] threw", x); ended = End.cant("threw " + x); } return ended; }
+        @Override public String now() { return m.now(); } }; }
     private static boolean next(String[] l, String what) {
         ClaudeMod.LOGGER.info("[Claude try] {} => {}", l[0], what); boolean not = l.length > 1 && l[1].startsWith("!"), ok = l.length < 2 || java.util.regex.Pattern.compile(not ? l[1].substring(1) : l[1], java.util.regex.Pattern.DOTALL).matcher(what).find() != not; if (!ok) { ClaudeMod.LOGGER.warn("[Claude try] NOT AS WANTED: {}", l[1]); wrong.add("\"" + l[0] + "\" should say \"" + l[1] + "\", it says: " + what); }
         at++; since = 0; return true;

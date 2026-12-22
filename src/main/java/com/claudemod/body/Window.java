@@ -26,15 +26,16 @@ import net.minecraft.world.item.ItemStack;
 /** Any window or screen, the game's or a mod's: what stands in it, and a hand on whatever can be pressed, typed in, taken out or put in. */
 public final class Window {
     private Window() {}
-    /** The new body is the one he has. */
-    public static volatile boolean on;
     /** What the server sends him, as his client gets it. */
     public static void heard(net.minecraft.server.level.ServerPlayer p, net.minecraft.network.protocol.Packet<?> m) {
-        if (!on) return; if (m instanceof net.minecraft.network.protocol.game.ClientboundBundlePacket b) b.subPackets().forEach(x -> heard(p, x)); else if (m instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket c) Client.heard(p, c.payload());
+        if (!Body.on()) return; if (m instanceof net.minecraft.network.protocol.game.ClientboundBundlePacket b) b.subPackets().forEach(x -> heard(p, x)); else if (m instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket c) Client.heard(p, c.payload());
         else if (m instanceof net.minecraft.network.protocol.game.ClientboundOpenScreenPacket o) Client.of(p).title = o.getTitle(); else if (m instanceof net.minecraft.network.protocol.game.ClientboundSystemChatPacket s) Client.of(p).told.add(s.content().getString()); else if (m instanceof net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket s) Client.of(p).told.add(s.text().getString());
     }
-    /** Esc, if anything is up: nobody walks with a screen open. */
-    public static void shut(ClaudeEntity g) { Client c = Client.of(g); if (c.screen != null || g.containerMenu != g.inventoryMenu) c.close(); }
+    static boolean up(ClaudeEntity g) { return g.containerMenu != g.inventoryMenu || Client.of(g).screen != null; }
+    /** Nobody walks, hits or turns his head with a screen up: any key is Esc first, his eyes stay where they are. */
+    static void keys(ClaudeEntity g, Keys k) {
+        if (!up(g)) return; if (k.walk.lengthSqr() > 1e-6 || k.jump || k.sneak || k.hit != null || k.use != null || k.work != null || k.slot >= 0) Client.of(g).close(); else k.look = null;
+    }
     /** What stands in it now. */
     public static Move look() { return new Step("looking", 1, c -> End.done("looked")); }
 
@@ -51,7 +52,7 @@ public final class Window {
             return over(g, c, done > 1 ? ", " + done + " times" : "");
         }
         private End over(ClaudeEntity g, Client c, String how) {
-            g.containerMenu.broadcastChanges(); List<String> all = new ArrayList<>(); String pack = Stacks.since(had, g); if (!pack.isEmpty()) all.add("my pack: " + pack); if (g.experienceLevel != levels) all.add("levels " + levels + " -> " + g.experienceLevel);
+            g.containerMenu.broadcastChanges(); List<String> all = new ArrayList<>(); String pack = Stacks.since(had, g); if (!pack.isEmpty()) all.add("your pack: " + pack); if (g.experienceLevel != levels) all.add("levels " + levels + " -> " + g.experienceLevel);
             for (String s : new LinkedHashSet<>(c.told)) all.add("it says: " + s); for (String s : new LinkedHashSet<>(c.sent)) if (s.startsWith("not sent") || s.startsWith("the mod's own")) all.add(s); String up = see(g);
             String out = did + how + (all.isEmpty() ? "" : " (" + String.join("; ", all) + ")") + ". " + (up.isEmpty() ? "No window is open" : up); ClaudeMod.LOGGER.info("[Claude window] {}: {} (Window.over)", now, out); return End.done(out);
         }
@@ -138,7 +139,7 @@ public final class Window {
     private static End trade(ClaudeEntity g, MerchantMenu m, int n) {
         var all = m.getOffers(); if (n < 1 || n > all.size()) return End.cant("no trade " + n + ": there are " + all.size()); var o = all.get(n - 1); if (o.isOutOfStock()) return End.cant("trade " + n + " is sold out");
         m.setSelectionHint(n - 1); m.tryMoveItems(n - 1); boolean paid = m.getSlot(2).hasItem(); if (paid) { m.clicked(2, 0, ClickType.PICKUP, g); stow(g, m); } for (int i = 0; i < 2; i++) if (m.getSlot(i).hasItem()) m.clicked(i, 0, ClickType.QUICK_MOVE, g);
-        return paid ? End.done("made trade " + n) : End.cant("not enough on me for trade " + n + ": " + Stacks.say(o.getCostA()) + (o.getCostB().isEmpty() ? "" : " + " + Stacks.say(o.getCostB())));
+        return paid ? End.done("made trade " + n) : End.cant("not enough on you for trade " + n + ": " + Stacks.say(o.getCostA()) + (o.getCostB().isEmpty() ? "" : " + " + Stacks.say(o.getCostB())));
     }
 
     public static Move craft(String item, int count) { return new Craft(item, count); }
@@ -165,14 +166,14 @@ public final class Window {
             var before = Stacks.on(g); String stuck = null; int left = count == 0 ? Integer.MAX_VALUE : count; for (int i : of) { if (left <= 0) break; Slot s = m.getSlot(i); if (!s.mayPickup(g)) { stuck = "slot " + i + " can't be taken from now"; continue; } ItemStack was = s.getItem().copy(); int had = held(g);
                 if (!s.mayPlace(was)) { if (left >= was.getMaxStackSize() && left != Integer.MAX_VALUE) m.clicked(i, 0, ClickType.QUICK_MOVE, g); else { int go = 0; do { m.clicked(i, 0, ClickType.PICKUP, g); stow(g, m); } while (left != Integer.MAX_VALUE && held(g) - had < left && s.hasItem() && ItemStack.isSameItem(s.getItem(), was) && s.mayPickup(g) && ++go < 64); } }
                 else if (left >= was.getCount()) { m.clicked(i, 0, ClickType.QUICK_MOVE, g); if (ItemStack.matches(s.getItem(), was)) { m.clicked(i, 0, ClickType.PICKUP, g); stow(g, m); } } else { m.clicked(i, 0, ClickType.PICKUP, g); for (int k = left; k < was.getCount(); k++) m.clicked(i, 1, ClickType.PICKUP, g); stow(g, m); }
-                int got = held(g) - had; if (got <= 0) stuck = "slot " + i + " keeps its " + Stacks.id(was.getItem()) + (g.getInventory().getFreeSlot() < 0 ? ": my pack is full" : ""); else if (left != Integer.MAX_VALUE) left -= got; }
+                int got = held(g) - had; if (got <= 0) stuck = "slot " + i + " keeps its " + Stacks.id(was.getItem()) + (g.getInventory().getFreeSlot() < 0 ? ": your pack is full" : ""); else if (left != Integer.MAX_VALUE) left -= got; }
             return Stacks.since(before, g).isEmpty() ? End.cant(stuck == null ? "nothing came of it" : stuck) : End.done("took " + what + (stuck == null ? "" : "; " + stuck)); });
     }
     private static int held(ClaudeEntity g) { int n = 0; for (int v : Stacks.on(g).values()) n += v; return n; }
 
     /** Out of his pack into it: a slot or a row of them (shared out), or where the window sends it; count 0: all he has. */
     public static Move put(String item, String to, int count) {
-        return new Step("putting " + item + " in", 1, c -> { var g = (ClaudeEntity) c.p; AbstractContainerMenu m = g.containerMenu; if (m == g.inventoryMenu) return End.cant("no window with slots is open"); int n = count == 0 ? count(g, item) : count; if (count(g, item) == 0) return End.cant("there's no " + item + " in my pack"); int[] r = to == null || to.isBlank() ? null : range(to); if (r != null && r[1] >= m.slots.size()) return End.cant("no slot " + to + ": it has 0-" + (m.slots.size() - 1));
+        return new Step("putting " + item + " in", 1, c -> { var g = (ClaudeEntity) c.p; AbstractContainerMenu m = g.containerMenu; if (m == g.inventoryMenu) return End.cant("no window with slots is open"); int n = count == 0 ? count(g, item) : count; if (count(g, item) == 0) return End.cant("there's no " + item + " in your pack"); int[] r = to == null || to.isBlank() ? null : range(to); if (r != null && r[1] >= m.slots.size()) return End.cant("no slot " + to + ": it has 0-" + (m.slots.size() - 1));
             List<String> in = new ArrayList<>(), no = new ArrayList<>(); int had = count(g, item);
             if (r != null) { int each = Math.max(1, n / (r[1] - r[0] + 1)); for (int i = r[0]; i <= r[1]; i++) { String did = into(g, m, item, i, each); (did.startsWith("!") ? no : in).add(did.startsWith("!") ? did.substring(1) : did); } }
             else for (int guard = 0; guard < 40 && had - count(g, item) < n; guard++) { int left = n - (had - count(g, item)), src = mine(g, m, item); if (src < 0) break; ItemStack s = m.getSlot(src).getItem(); int was = count(g, item);
@@ -183,7 +184,7 @@ public final class Window {
     private static int mine(ClaudeEntity g, AbstractContainerMenu m, String item) { for (int i = 0; i < m.slots.size(); i++) { Slot s = m.getSlot(i); if (s.container == g.getInventory() && Stacks.is(s.getItem(), item) && s.mayPickup(g)) return i; } return -1; }
     /** By hand, on that slot; "!" and why: it stayed with him. A slot that takes nothing may still mark what's clicked on it, so the click is made and looked at. */
     static String into(ClaudeEntity g, AbstractContainerMenu m, String item, int at, int n) {
-        Slot to = m.getSlot(at); if (to.container == g.getInventory()) return "!slot " + at + " is my own pack"; int had = count(g, item); String was = Stacks.say(to.getItem());
+        Slot to = m.getSlot(at); if (to.container == g.getInventory()) return "!slot " + at + " is your own pack"; int had = count(g, item); String was = Stacks.say(to.getItem());
         for (int left = n; left > 0; ) { int src = mine(g, m, item); if (src < 0) break; int k = m.getSlot(src).getItem().getCount(), before = count(g, item); m.clicked(src, 0, ClickType.PICKUP, g); if (left >= k) m.clicked(at, 0, ClickType.PICKUP, g); else for (int j = 0; j < left; j++) m.clicked(at, 1, ClickType.PICKUP, g); if (!m.getCarried().isEmpty()) m.clicked(src, 0, ClickType.PICKUP, g); stow(g, m); int went = before - count(g, item); if (went <= 0) break; left -= went; }
         int went = had - count(g, item); String is = Stacks.say(to.getItem()); return went > 0 ? "put " + went + " " + item + " in slot " + at + (is.equals(was) ? ", which used it up" : "") : !is.equals(was) ? "slot " + at + " shows " + is + " now" : "!slot " + at + " doesn't take " + item + (to.hasItem() ? ", " + is + " is in it" : "") + takers(g, m, item);
     }

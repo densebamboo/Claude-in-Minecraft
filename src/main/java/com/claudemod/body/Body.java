@@ -13,7 +13,7 @@ import net.minecraft.world.level.Level;
 /** His body: one move at a time, by a player's keys. It does what it's told, exactly, and says what came of it. */
 public final class Body {
     /** The tools of his hands, each from its own file. */
-    static final List<Act> ACTS = List.of(Walk.GO, Fight.FIGHT, Reflex.STANCE);
+    static final List<Act> ACTS = java.util.stream.Stream.concat(java.util.stream.Stream.of(Walk.GO, Fight.FIGHT, Reflex.STANCE), Hand.ACTS.stream()).toList();
 
     /** A stage's: this body, whatever the config says. */
     public static boolean test;
@@ -39,7 +39,7 @@ public final class Body {
             End e = move.tick(g, k);
             if (e != null) { move = null; Job j = Job.on(g); if (j != null) j.end = e; }
         } else k.look = g.getLookControl().wanted(); // (whoever speaks to him, a sound: Mind.gaze, Perception)
-        reflex.tick(k); keys = k; k.press(g);
+        reflex.tick(k); Window.keys(g, k); keys = k; k.press(g);
     }
 
     public void take(Move m) { move = m; }

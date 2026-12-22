@@ -36,6 +36,10 @@ public final class Job {
     /** The call itself; what of somebody's stands in its way and stopped it (Question), with whose; and the ones he has said yes to. */ com.google.gson.JsonObject call; final Map<net.minecraft.core.GlobalPos, String> open = new LinkedHashMap<>(); final java.util.Set<net.minecraft.core.GlobalPos> yes = new java.util.HashSet<>(); /** What he has heard his body would have done first (Question.asIs). */ final java.util.Set<String> asIs = new java.util.HashSet<>();
     /** What was asked, to be looked at when it ends (null: no call of his mind's), and whether it was so (null: can't be told). */ Asked.Check ask; private Boolean so;
 
+    /** Whom he has killed in it, by any means (a pocket's window, a reflex, an arrow), and how many there were as the part in hand began. */ private final Map<String, Integer> kills = new LinkedHashMap<>(); private int killsHad;
+    public static void killed(ClaudeEntity g, net.minecraft.world.entity.LivingEntity m) { Job j = on(g); if (j != null) j.kills.merge(m.getType().getDescription().getString(), 1, Integer::sum); }
+    private int felled() { return kills.values().stream().mapToInt(x -> x).sum(); }
+
     private static final String SAME = "Your pack is as it was.";
 
     private Job(ClaudeEntity g, int id, String what, boolean asked) { this.id = id; this.what = what; this.asked = asked; me = g; began = g.tickCount; pack = pack(g); before = g.currentTask; }
@@ -56,7 +60,7 @@ public final class Job {
         if (j.lines.merge(line, 1, Integer::sum) == 3) j.twice = "a step of it has said the same three times over, with nothing gained in between: \"" + line + "\""; }
 
     /** WorkGoal: a part begins ... */
-    public static void partStarted(ClaudeEntity g) { Job j = on(g); if (j == null) return; j.me = g; j.done = null; j.had = pack(g); j.from = g.blockPosition(); BlockPos p = Watchdog.target(g.currentTask); j.there = p == null ? null : g.level().getBlockState(p); }
+    public static void partStarted(ClaudeEntity g) { Job j = on(g); if (j == null) return; j.me = g; j.done = null; j.killsHad = j.felled(); j.had = pack(g); j.from = g.blockPosition(); BlockPos p = Watchdog.target(g.currentTask); j.there = p == null ? null : g.level().getBlockState(p); }
     /** ... his body says what it did, where no block shows it (a kill, a run, a pickup; "": done, nothing to add) ... */
     public static void did(ClaudeEntity g, String what) { Job j = on(g); if (j != null) j.done = what; }
     /** ... and ends. One that did what it was for is counted; one that did not is kept with its why. */
@@ -78,7 +82,7 @@ public final class Job {
     /** Parts that only look, stand or plan: what comes of them is parts of its own. */
     private static boolean looks(Task t) { return t instanceof Task.Wait || t instanceof Task.Edge || t instanceof Task.CheckForCave || t instanceof Task.MineVisibleOres || t instanceof Task.SealStep || t instanceof Task.ChopTree || t instanceof Task.FinishTree; }
     /** Something shows for the part in hand: his pack, the block it was at, or where he stands is another than when it began. */
-    private boolean shows(ClaudeEntity g, Task t) { BlockPos p = Watchdog.target(t); return had == null || !had.equals(pack(g)) || from.distSqr(g.blockPosition()) > 9 || there != null && p != null && there != g.level().getBlockState(p) || t instanceof Task.UseDoor d && there != null && there.getOptionalValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN).filter(o -> o == d.open()).isPresent(); } // (a door that stood as wanted already is done)
+    private boolean shows(ClaudeEntity g, Task t) { BlockPos p = Watchdog.target(t); return had == null || felled() > killsHad || !had.equals(pack(g)) || from.distSqr(g.blockPosition()) > 9 || there != null && p != null && there != g.level().getBlockState(p) || t instanceof Task.UseDoor d && there != null && there.getOptionalValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN).filter(o -> o == d.open()).isPresent(); } // (a door that stood as wanted already is done)
 
     private static final Map<String, String> KINDS = Map.ofEntries(Map.entry("NO_PATH", "no way there: "), Map.entry("BLOCKED_BLOCK", "in the way: "), Map.entry("BLOCKED_MOB", "in the way: "), Map.entry("BLOCKED_FLUID", "in the way: "), Map.entry("UNBREAKABLE", "in the way, and nothing breaks it: "),
             Map.entry("OUT_OF_REACH", "out of your reach: "), Map.entry("NO_FACE", "nothing to set it against: "), Map.entry("NO_TOOL", "no tool on you for it: "), Map.entry("NO_BLOCKS", "no blocks on you for it: "), Map.entry("CONTAINER", "in the way, with things in it: "), Map.entry("GUARD", "you held back: "), Map.entry("BODY_REFUSED", "your body couldn't take the step: "), Map.entry("UNKNOWN", "no cause found: "));
@@ -94,7 +98,8 @@ public final class Job {
     /** A part that has now failed twice (whatever the words: the second is often "failed a moment ago"), told once. */
     String twice() { String t = twice; twice = null; return t; }
     /** What went wrong in it so far, for a job still running. */
-    String sofar() { return Broken.of(me, broke, true) + (missed.isEmpty() ? "" : " So far " + missed.values().stream().mapToInt(x -> x).sum() + " of " + parts + " parts missed, the last: " + List.copyOf(missed.keySet()).get(missed.size() - 1) + "."); }
+    String sofar() { return Broken.of(me, broke, true) + (missed.isEmpty() ? "" : " So far " + missed.values().stream().mapToInt(x -> x).sum() + " of " + parts + " parts missed, the last: " + List.copyOf(missed.keySet()).get(missed.size() - 1) + ".")
+            + (kills.isEmpty() ? "" : " Killed in it so far: " + String.join(", ", kills.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).toList()) + "."); }
     private int held = -1, dry; com.claudemod.entity.life.Skills.Step step;
     /** The step of this job his hands are on (null: it has none, or none yet; the one before it was another job's). */
     public static com.claudemod.entity.life.Skills.Step step(ClaudeEntity g) { Job j = on(g); return j == null ? null : j.step; }
@@ -178,6 +183,7 @@ public final class Job {
             b.append(".");
         }
         if (!unsaid.isEmpty() && !Boolean.TRUE.equals(so)) b.append(" ").append(some(unsaid)).append(": over, with nothing to show for it and no word why.");
+        kills.forEach((k, n) -> feats.merge("killed the " + k, n, Math::max));
         if (!feats.isEmpty()) b.append(" You ").append(some(feats)).append(".");
         String left = Broken.left(g, true); return b.append(Broken.world(g, this)).append(left.isEmpty() ? "" : " " + left).append(" ").append(gained(g)).toString();
     }
@@ -205,7 +211,7 @@ public final class Job {
             case Task.Place x -> "the " + id(x.item()) + " to go down at " + xyz(x.pos());
             case Task.Attack x -> { var e = ((net.minecraft.server.level.ServerLevel) g.level()).getEntity(x.target()); yield "the fight with " + (e == null ? "one that's gone now" : "the " + e.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT)); }
             case Task.Pickup x -> "picking up what lies there";
-            case Task.Pocket x -> "the wait in your pocket by the spawner at " + xyz(x.spawner()) + " (what comes to its window is hit, their fireballs go on your shield" + (g.getLastHurtMob() == null ? "" : "; your last hit from it " + Math.max(0, g.tickCount - g.getLastHurtMobTimestamp()) / 20 + " s ago") + ")";
+            case Task.Pocket x -> "the wait in your pocket by the spawner at " + xyz(x.spawner()) + " (what comes to its window is hit, their fireballs go on your shield" + (on(g) == null || g.getLastHurtMobTimestamp() <= on(g).began ? "" : "; your last hit from it " + Math.max(0, g.tickCount - g.getLastHurtMobTimestamp()) / 20 + " s ago") + ")";
             default -> { BlockPos p = Watchdog.target(t); yield t.getClass().getSimpleName().replaceAll("(?<=[a-z])(?=[A-Z])", " ").toLowerCase(java.util.Locale.ROOT) + (p == null ? "" : " at " + xyz(p)); }
         };
     }

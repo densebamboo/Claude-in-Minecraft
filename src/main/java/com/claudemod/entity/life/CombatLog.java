@@ -380,7 +380,7 @@ public final class CombatLog {
     }
     public static void onDeath(net.neoforged.neoforge.event.entity.living.LivingDeathEvent e) {
         if (e.getEntity().level().isClientSide || !(e.getSource().getEntity() instanceof ClaudeEntity g)) return;
-        killed(g, e.getEntity());
+        killed(g, e.getEntity()); com.claudemod.mind.Job.killed(g, e.getEntity());
     }
     /** A shot at him: an arrow/fireball/trident from a mob whose target is him. */
     public static void onJoin(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent e) {

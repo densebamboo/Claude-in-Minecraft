@@ -37,6 +37,7 @@ final class MindStages {
         try {
             return switch (stage[0]) {
                 case 2939, 2940, 3031, 2942, 2943, 2945, 2946 -> st2945(stage, t, c, h, level, mock);
+                case 3036 -> st3036(stage, t, c, h, level, mock);
                 case 3034 -> st3034(stage, t, c, h, level, mock);
                 case 3035 -> st3035(stage, t, c, h, level, mock);
                 case 3033 -> st3033(stage, t, c, h, level, mock);
@@ -189,6 +190,24 @@ final class MindStages {
             done(stage, t, c, level, o, "3 porkchops cooked and on him in " + (mark - 40) / 20 + " s, one call"); return true; }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 60, got + " of 3 cooked in a minute; " + c.currentTask + " " + c.tasks + " " + c.skillQueue + "; told: " + all);
         return true;
+    }
+
+    /** Stage 3036 (deaths 5 and 6 of the dragon run of 12-22): in his pocket by the spawner he killed a blaze with one hit at 10:44:01.2, and at 10:44:11.2 his mind heard "nothing gained for 30 s", four times in four minutes with four of them dead; it stopped the job, and at its end that read "over, with nothing to show for it and no word why". 71 s later he was dead. The hit that kills counts, and the kills are told. */
+    private static boolean st3036(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 54450, c, h, level, mock), cage = o.offset(-5, 0, 0); var pk = com.claudemod.entity.life.FortressFight.pocket(cage, cage.east());
+        if (t[0] == 1) { com.claudemod.entity.life.FortressFight.reset(c); com.claudemod.entity.life.Atlas.reset(c); }
+        if (t[0] == 12) { level.setBlock(cage, Blocks.SPAWNER.defaultBlockState(), 2); for (BlockPos q : pk.walls()) level.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2); com.claudemod.entity.life.Atlas.note(c, level, "blaze_spawner", cage); c.getInventory().add(new ItemStack(Items.DIAMOND_SWORD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 64)); }
+        if (t[0] == 20) lead(said -> said.contains("isn't getting on: no new ground") ? call("a2", "stop", "") : said.contains("some rods") ? call("a1", "go", "\"to\":\"" + xyz(o.offset(10, 0, 8)) + "\"") : "");
+        if (t[0] == 40) ChatListener.respond(mock[0], "get us some rods", false);
+        if (t[0] < 41) return true; String all = api.all(), told = all;
+        if (mark < 0) { ClaudeBodyTest.check(t[0] < 40 + 20 * 10, "setup: no job after 10 s: " + all); if (!(c.currentTask instanceof Task.GoTo)) return true;
+            c.tasks.clear(); c.dropCurrent = true; c.teleportTo(level, pk.cell().getX() + 0.5, pk.cell().getY(), pk.cell().getZ() + 0.5, 90f, 0f); c.tasks.add(new Task.Pocket(cage, pk.cell(), 7, 20 * 240)); mark = t[0]; return true; }
+        if (t[0] == mark + 20 * 20) { var b = net.minecraft.world.entity.EntityType.BLAZE.create(level); b.moveTo(pk.window().getX() + 0.5, pk.window().getY(), pk.window().getZ() + 0.5, 0, 0); b.setHealth(5); b.setNoAi(true); b.setNoGravity(true); b.setPersistenceRequired(); foes.add(b); level.addFreshEntity(b); }
+        boolean dead = !foes.isEmpty() && !foes.get(0).isAlive(), quiet = told.contains("isn't getting on: no new ground"); if (dead && t0 < 0) t0 = t[0];
+        ClaudeBodyTest.check(!quiet || t0 > 0 && t[0] >= t0 + 20 * 28, "told he isn't getting on " + (t0 < 0 ? "with the blaze still up" : (t[0] - t0) / 20 + " s after he killed one") + ": " + told);
+        ClaudeBodyTest.check(t[0] < mark + 20 * 90, "90 s in: blaze dead " + dead + ", told " + quiet + ", doing " + c.currentTask); if (!quiet || !told.contains("[body] Job 1 ") || !told.contains("stopped before its end")) return true;
+        ClaudeBodyTest.check(told.contains("Killed in it so far: 1 Blaze"), "the kill not named while the job goes on: " + told); ClaudeBodyTest.check(told.contains("You killed the Blaze") && !told.contains("nothing to show"), "the job's end: " + told);
+        rules(); com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.FortressFight.reset(c); done(stage, t, c, level, o, "the killing hit counts: told of the quiet " + (t[0] - t0) / 20 + " s after it, with the kill named, and at the job's end"); return true;
     }
 
     /** Stage 2977: a job from start to end. They ask for two cobble off the rocks; he looks, says so, digs both, hands them over, says so, and is asked nothing more. Each call has one end, in order, with what came of it. */

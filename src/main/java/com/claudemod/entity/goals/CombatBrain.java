@@ -95,8 +95,8 @@ public final class CombatBrain {
     /** What vanilla's sword sweep would hit beside the target that isn't his foe (a calm enderman, a villager, the user), or null. The sweep: a full-charge sword hit on the ground, not sprinting, not walking (Player.attack). */
     public static LivingEntity sweepBystander(ClaudeEntity g, net.minecraft.world.entity.Entity target) {
         if (!g.getMainHandItem().canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SWORD_SWEEP) || !g.onGround() || g.isSprinting() || g.getAttackStrengthScale(0.5f) <= 0.9f || g.walkDist - g.walkDistO >= g.getSpeed()) return null;
-        for (LivingEntity m : g.level().getEntitiesOfClass(LivingEntity.class, target.getBoundingBox().inflate(1, 0.25, 1)))
-            if (m != target && m != g && m.isAlive() && !g.isAlliedTo(m) && !(m instanceof net.minecraft.world.entity.decoration.ArmorStand a && a.isMarker()) && g.distanceToSqr(m) < 9 && !foe(g, m)) return m;
+        for (LivingEntity m : g.level().getEntitiesOfClass(LivingEntity.class, g.getMainHandItem().getSweepHitBox(g, target)))
+            if (m != target && m != g && m.isAlive() && !g.isAlliedTo(m) && !(m instanceof net.minecraft.world.entity.decoration.ArmorStand a && a.isMarker()) && g.distanceToSqr(m) < net.minecraft.util.Mth.square(g.entityInteractionRange()) && (!foe(g, m) || m instanceof net.minecraft.world.entity.OwnableEntity pet && pet.getOwnerUUID() != null)) return m; // (someone's pet too, angry at him or not)
         return null;
     }
 }

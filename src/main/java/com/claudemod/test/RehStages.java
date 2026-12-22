@@ -48,6 +48,7 @@ final class RehStages {
             case 2990: return st2990(stage, t, c, h, level, mock);
             case 2991: return st2991(stage, t, c);
             case 2992: return st2992(stage, t, c, mock);
+            case 2995: return st2995(stage, t, c, h, level, mock);
             case 2993: return st2993(stage, t, c, level);
             default: return false;
         }
@@ -337,6 +338,35 @@ final class RehStages {
             java.nio.file.Files.deleteIfExists(bad); com.claudemod.context.PlayerProfile.setMine(P, was); com.claudemod.context.PlayerProfile.setInventory(P, null); c.wornChoice = ""; com.claudemod.entity.life.TempLedger.reset(c);
         } catch (java.io.IOException | RuntimeException x) { var w = x.getStackTrace(); check(false, "a bad read of his memory threw out of the load: " + x + " at " + (w.length == 0 ? "?" : w[0])); return true; }
         check(ok, "his memory of the world lost to one bad read: " + said); pass(stage, t, said); return true;
+    }
+    /** Stage 2995 (rr-audit 22:05:22 2026-12-21, "Fat_Herobrine was slain by Claude", 213,61,-91: side by side with them against Kobblins in a spot 2 high, he swung on the ground with them 0.5-1.3 off, "sweeps the Player beside it: the jump 3 ticks ago never left the ground", twice into them). A room 3 by 3 and 2 high, them at 3 health 0.8 beside him, two zombies on him, his wooden sword: they take nothing from him and both zombies die. Four times: every swing full at once, as that pack's old combat mod has it (attack speed 1024), and vanilla's cooldown; each fed at full health, then too hungry to sprint at 7. */
+    private static int s2995At, s2995Pass; private static String s2995Said = ""; private static final java.util.List<net.minecraft.world.entity.Mob> s2995M = new java.util.ArrayList<>();
+    private static boolean st2995(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = h.absolutePos(new BlockPos(8, 22, 8)); ServerPlayer P = mock[0];
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2995At = 0; s2995Pass = 0; s2995Said = ""; for (var m : s2995M) m.discard(); s2995M.clear(); level.setDayTime(6000); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] < 10) return true;
+        if (s2995At == 0) {
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) for (int y = -1; y <= 3; y++) level.setBlock(o.offset(x, y, z), (Math.abs(x) <= 1 && Math.abs(z) <= 1 && (y == 0 || y == 1) ? net.minecraft.world.level.block.Blocks.AIR : net.minecraft.world.level.block.Blocks.STONE).defaultBlockState(), 2);
+            c.getInventory().clearContent(); c.getInventory().items.set(0, new ItemStack(Items.WOODEN_SWORD)); c.getInventory().selected = 0;
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.9); c.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED).setBaseValue(s2995Pass < 2 ? 1024 : 4); c.setHealth(s2995Pass % 2 == 0 ? 20 : 7); c.getFoodData().setFoodLevel(s2995Pass % 2 == 0 ? 20 : 5); c.fallDistance = 0; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            P.setGameMode(net.minecraft.world.level.GameType.SURVIVAL); P.teleportTo(level, o.getX() + 1.3, o.getY(), o.getZ() + 0.9, 180, 0); P.setHealth(3);
+            s2995At = t[0]; return true; }
+        int in = t[0] - s2995At; if (in < 70) { P.getAbilities().invulnerable = false; level.getServer().setPvpAllowed(true); } if (in == 40) { P.setHealth(3); P.invulnerableTime = 0; try { var si = ServerPlayer.class.getDeclaredField("spawnInvulnerableTime"); si.setAccessible(true); int was = si.getInt(P); si.setInt(P, 0); boolean took = P.hurt(level.damageSources().playerAttack(c), 1); check(took && P.getHealth() < 3, "setup: a hit of his on the player beside him does nothing: took " + took + ", health " + P.getHealth() + ", just-in time " + was + ", invulnerable " + P.isInvulnerableTo(level.damageSources().playerAttack(c)) + " " + P.getAbilities().invulnerable + ", may harm " + P.canHarmPlayer(c) + ", alive " + P.isAlive() + ", removed " + P.isRemoved() + ", age " + P.tickCount + ", mode " + P.gameMode.getGameModeForPlayer()); } catch (ReflectiveOperationException x) { check(false, "setup: " + x); } }
+        if (in == 65) P.hurt(level.damageSources().generic(), 0.01f); // (the last harm on them isn't his)
+        if (in < 70) { P.setHealth(3); return true; }
+        if (in == 70) { // (the mobs only now: he goes at them by himself, and the player is back on 3 and out of the last hurt's frames)
+            for (int i = 0; i < 2; i++) { var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); z.moveTo(o.getX() + 0.9 - i * 0.9, o.getY(), o.getZ() - 0.4, 0, 0); z.setNoAi(true); z.setPersistenceRequired(); level.addFreshEntity(z); z.setTarget(c); s2995M.add(z); com.claudemod.entity.life.Perception.noteSeenTest(c, z); }
+            for (var m : s2995M) c.tasks.add(new Task.Attack(m.getUUID(), 20 * 40)); return true; }
+        boolean his = P.getLastDamageSource() != null && P.getLastDamageSource().getEntity() == c, hit = P.getHealth() < 3 || his; int left = (int) s2995M.stream().filter(net.minecraft.world.entity.Entity::isAlive).count();
+        if (!hit && left > 0 && in < 70 + 20 * 40) return true;
+        s2995Said += (s2995Pass == 0 ? "" : "; ") + (s2995Pass < 2 ? "no cooldown, " : "vanilla's, ") + (s2995Pass % 2 == 0 ? "fed: " : "hungry: ") + "them at " + P.getHealth() + " of 3" + (hit ? " (by him: " + his + ")" : "") + ", " + left + " zombie(s) left after " + (in - 70) / 20.0 + " s";
+        for (var m : s2995M) m.discard(); s2995M.clear(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
+        if (!hit && left == 0 && s2995Pass++ < 3) { s2995At = 0; return true; }
+        c.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED).setBaseValue(4);
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2995 {}", s2995Said); P.setHealth(20); P.getAbilities().invulnerable = true; P.setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.getInventory().clearContent();
+        check(!hit, "his swing hit the player beside him: " + s2995Said); check(left == 0, "the mobs weren't killed: " + s2995Said); pass(stage, t, s2995Said); return true;
     }
     /** Stage 2993 (audit 2026-12-21, finding 11: some 300 static maps hold what he knows, keyed by his id, the same in every world, and a server start cleared three things: world A's piles, portals, ore and house in world B, and saved into B's file 10 s on). Things of this world put in seven of them, a server starting: none of it is left; and his next body's clock goes on from the last one's. Run it alone or last: that next body takes this one's place in the world, and both are gone after it. */
     private static boolean st2993(int[] stage, int[] t, ClaudeEntity c, ServerLevel level) {

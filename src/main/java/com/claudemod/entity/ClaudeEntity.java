@@ -595,7 +595,6 @@ public class ClaudeEntity extends ServerPlayer {
         return took;
     }
 
-    private int sweepJumpTick = -100; // his last jump to keep a swing off a calm bystander
     private net.minecraft.world.item.Item armedItem; private int armSaidTick = -100, armWaits; // the item his attack damage belongs to (vanilla applies a new item's attributes in the next tick)
     @Override
     public void attack(net.minecraft.world.entity.Entity target) { // every swing at a mob, landed or not (the fight episode's swings)
@@ -603,10 +602,18 @@ public class ClaudeEntity extends ServerPlayer {
             armWaits++; if (tickCount - armSaidTick > 100) { armSaidTick = tickCount; ClaudeMod.LOGGER.info("[Claude fight] the swing at the {} waits a tick: the {} just came into his hand, its damage counts from the next tick ({} before; {} swing(s) held so, task {}) (ClaudeEntity.attack)", target.getType().getDescription().getString(), net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(getMainHandItem().getItem()).getPath(), armedItem == null ? "-" : net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(armedItem).getPath(), armWaits, currentTask == null ? "-" : currentTask.getClass().getSimpleName()); armWaits = 0; }
             return; }
         if (!level().isClientSide) { var by = com.claudemod.entity.goals.CombatBrain.sweepBystander(this, target); // (death 20:55:49 11-11: a ground hit on a wither skeleton swept a calm enderman beside it; stage 1075)
-            if (by != null && tickCount - sweepJumpTick > 10) { sweepJumpTick = tickCount; getJumpControl().jump();
-                ClaudeMod.LOGGER.info("[Claude fight] the swing at the {} held for a jump: on the ground it would sweep the {} {} off beside it, calm; the hit lands in the air (ClaudeEntity.attack)", target.getType().getDescription().getString(), by.getType().getDescription().getString(), String.format("%.1f", by.distanceTo(target)));
-                return; }
-            if (by != null) ClaudeMod.LOGGER.info("[Claude fight] the swing at the {} sweeps the {} beside it: the jump {} ticks ago never left the ground (ClaudeEntity.attack)", target.getType().getDescription().getString(), by.getType().getDescription().getString(), tickCount - sweepJumpTick); }
+            if (by != null) { // never onto them (rr-audit 22:05:22 12-21: the jump that kept it off them had no room, he swung anyway and killed the player beside him; stage 2995)
+                boolean sprint = getFoodData().getFoodLevel() > 6 && !isUsingItem() && !isPassenger() && !horizontalCollision && !hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
+                int plain = -1, was = getInventory().selected; if (!sprint) for (int i = 0; i < 9 && plain < 0; i++) if (!getInventory().getItem(i).canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SWORD_SWEEP)) plain = i;
+                if (tickCount - sweepSaid > 40) { sweepSaid = tickCount; ClaudeMod.LOGGER.info("[Claude fight] the swing at the {} would sweep the {} {} off him beside it: {} (ClaudeEntity.attack)", target.getType().getDescription().getString(), by.getType().getDescription().getString(), String.format("%.1f", by.distanceTo(this)), sprint ? "a sprint's hit instead, that never sweeps" : plain >= 0 ? "no sprint in him now: slot " + (plain + 1) + " picked as he clicks, only a sword sweeps" : "held, nothing but swords to hit with"); }
+                if (sprint) { setSprinting(true); try { hit(target); } finally { setSprinting(false); } } // (the sprint key in as he clicks: his whole damage, and it's knocked back off them)
+                else if (plain >= 0) { getInventory().selected = plain; try { hit(target); } finally { getInventory().selected = was; } } // (a player's hotbar key and click in one tick: the sword's damage still counts, the game takes a new item's from the next tick; the sweep asks what's in the hand)
+                return; } }
+        hit(target);
+    }
+    private int sweepSaid = -100;
+
+    private void hit(net.minecraft.world.entity.Entity target) {
         boolean foe = !level().isClientSide && target instanceof net.minecraft.world.entity.monster.Enemy;
         if (foe) com.claudemod.entity.life.CombatLog.swing(this);
         float hp0 = target instanceof net.minecraft.world.entity.LivingEntity l0 ? l0.getHealth() : 0; int iframes = target.invulnerableTime;

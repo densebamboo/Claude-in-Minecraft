@@ -37,6 +37,8 @@ final class MindStages {
         try {
             return switch (stage[0]) {
                 case 2939, 2940, 3031, 2942, 2943, 2945, 2946 -> st2945(stage, t, c, h, level, mock);
+                case 3034 -> st3034(stage, t, c, h, level, mock);
+                case 3035 -> st3035(stage, t, c, h, level, mock);
                 case 3033 -> st3033(stage, t, c, h, level, mock);
                 case 3032 -> st3032(stage, t, c, h, level, mock);
                 case 2977 -> st2977(stage, t, c, h, level, mock);
@@ -158,6 +160,34 @@ final class MindStages {
             ClaudeBodyTest.check(com.claudemod.director.ClaudeLife.knownBeds(c, nether).isEmpty(), "beds of his in the Nether: " + com.claudemod.director.ClaudeLife.knownBeds(c, nether));
             c.myStations.remove(bed); c.myStations.remove(oven); done(stage, t, c, level, o, "a bed left behind is a bed, a furnace is none, and there are none in the Nether"); return true; }
         ClaudeBodyTest.check(t[0] < mark + 20 * 15, "not through; told: " + all);
+        return true;
+    }
+
+    /** Stage 3034 (the dragon run of 12-22, 09:44:20): his raw iron set to cook, and in the same breath the shield to make of it. The furnace he had left cooking was booked as a try that did nothing: "craft shield" failed twice on it ("ended 0 s ago with nothing changed (no reason given)"), and he opened, looked in and shut it by hand, four calls for one ingot. The craft stands by till its ingot is out. */
+    private static boolean st3034(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 54450, c, h, level, mock), at = o.offset(3, 0, 0), table = o.offset(3, 0, 2);
+        if (t[0] == 10) { level.setBlock(at, Blocks.FURNACE.defaultBlockState(), 3); level.setBlock(table, Blocks.CRAFTING_TABLE.defaultBlockState(), 3); Perception.sawCell(c, level, at); Perception.sawCell(c, level, table); c.getInventory().add(new ItemStack(Items.RAW_IRON)); c.getInventory().add(new ItemStack(Items.COAL)); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8)); }
+        if (t[0] == 20) lead(said -> said.contains("{a1}") ? call("a2", "skill", "\"name\":\"craft\",\"target\":\"shield\",\"for\":\"me\"") : said.contains("shield") && said.contains("says") ? call("a1", "skill", "\"name\":\"smelt\",\"target\":\"iron_ingot\",\"count\":1,\"for\":\"me\"") : "");
+        if (t[0] == 40) ChatListener.respond(mock[0], "make yourself a shield", false);
+        if (t[0] < 41) return true; String all = api.all(); boolean got = c.getInventory().countItem(Items.SHIELD) + (c.getOffhandItem().is(Items.SHIELD) ? 1 : 0) > 0;
+        ClaudeBodyTest.check(!all.contains("no word why"), "a furnace left cooking told as nothing done: " + all); ClaudeBodyTest.check(!all.contains("{a2} failed") && !all.contains("nothing changed"), "the shield failed on a furnace still cooking: " + all);
+        if (got && com.claudemod.director.ClaudeLife.handsFree(c)) { if (mark < 0) mark = t[0]; if (t[0] < mark + 40) return true; rules(); ClaudeBodyTest.check(!all.contains("[world] The furnace"), "he took it out himself, and was told it's done: " + all); done(stage, t, c, level, o, "raw iron to a shield in " + (mark - 40) / 20 + " s, two calls"); return true; }
+        ClaudeBodyTest.check(t[0] < 40 + 20 * 40, "no shield in 40 s; " + c.currentTask + " " + c.tasks + " " + c.skillQueue + "; told: " + all);
+        return true;
+    }
+
+    /** Stage 3035 (the same run, 07:32, 07:50, 10:12): "obtain cooked_porkchop" was over with the meat still in the fire, "Not done: 0 of 10 cooked_porkchop on you". What he asked to have on him he stands by for; ten seconds in he hears how long it takes and that it cooks on without him. */
+    private static boolean st3035(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 54450, c, h, level, mock), at = o.offset(3, 0, 0);
+        if (t[0] == 10) { level.setBlock(at, Blocks.FURNACE.defaultBlockState(), 3); Perception.sawCell(c, level, at); c.getInventory().add(new ItemStack(Items.PORKCHOP, 3)); c.getInventory().add(new ItemStack(Items.COAL, 2)); }
+        if (t[0] == 20) lead(said -> said.contains("says") ? call("a1", "skill", "\"name\":\"obtain\",\"target\":\"cooked_porkchop\",\"count\":3,\"for\":\"me\"") : "");
+        if (t[0] == 40) ChatListener.respond(mock[0], "cook that meat", false);
+        if (t[0] < 41) return true; String all = api.all(); int got = c.getInventory().countItem(Items.COOKED_PORKCHOP);
+        ClaudeBodyTest.check(!all.contains("Not done"), "over with the meat still in the fire: " + all);
+        if (got == 3 && com.claudemod.director.ClaudeLife.handsFree(c)) { if (mark < 0) mark = t[0]; if (t[0] < mark + 40) return true; rules();
+            ClaudeBodyTest.check(all.contains("{a1 running}") && all.contains("You stand by the furnace at " + xyz(at) + " for this job: 2 porkchop in"), "how long he stands there, told while he does: " + all); ClaudeBodyTest.check(!all.contains("[world] The furnace"), "he took it out himself, and was told it's done: " + all);
+            done(stage, t, c, level, o, "3 porkchops cooked and on him in " + (mark - 40) / 20 + " s, one call"); return true; }
+        ClaudeBodyTest.check(t[0] < 40 + 20 * 60, got + " of 3 cooked in a minute; " + c.currentTask + " " + c.tasks + " " + c.skillQueue + "; told: " + all);
         return true;
     }
 

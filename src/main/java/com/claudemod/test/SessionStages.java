@@ -55,7 +55,7 @@ final class SessionStages {
                 call = one.tool("go", "{\"to\":\"" + xyz(far) + "\",\"why\":\"they asked\"}"); more = one.tool("look", "{}"); one.ends(); step(2); }
             case 2 -> { // the point of it all: their words in the middle of his walk
                 if (at < 20) { ClaudeBodyTest.check(!call.isDone(), "the walk's call came back at once: " + show(call)); return true; } if (at == 20) { ClaudeBodyTest.check(c.blockPosition().distSqr(o) > 4, "he hasn't set off: " + c.blockPosition()); ChatListener.respond(mock[0], "wait, come back here", false); }
-                if (!call.isDone()) { ClaudeBodyTest.check(at < 32, "their words took more than half a second to reach him"); return true; }
+                if (!call.isDone() || !more.isDone()) { ClaudeBodyTest.check(at < 32, "their words took more than half a second to reach him"); return true; } // (both: the words come with the last of the two)
                 String r = show(call) + show(more); ClaudeBodyTest.check(r.contains("is still running") && r.contains("says: \\\"wait, come back here\\\"") && r.contains("notifications/progress"), "what the walk's call came back with: " + r); ClaudeBodyTest.check(c.blockPosition().distSqr(far) > 9, "he was there already");
                 // (the dragon run of 12-22, start 7: 18 of 75 looks came back "Not begun yet", up to 31 s after he asked, most of them among blazes)
                 ClaudeBodyTest.check(show(more).contains("You're at ") && !show(more).contains("Not begun yet"), "a look behind his walk, and their words broke in: " + show(more));

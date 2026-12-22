@@ -136,6 +136,7 @@ public final class Watchdog {
         if (t instanceof Task.GoTo x) return Math.sqrt(x.pos().distToCenterSqr(g.position())) <= x.within() + 1.5 || g.work != null && g.work.inReachOf(x.pos()) && !level.getBlockState(x.pos()).getCollisionShape(level, x.pos()).isEmpty() && !com.claudemod.entity.goals.WorkGoal.legCell(level, x.pos(), x.within()); // (never a rung or a carpet he was to be in: every failed climb read as done) (a walk to a block, his furnace: in his reach is there, as walkTo ends it; 3 such ends at 5 off tripped it and a new furnace went down 2 off, live 16:28:12 11-11, D2D review 162904-23; stage 1565)
         if (t instanceof Task.Break x) { var s = level.getBlockState(x.pos()); return s.isAir() || s.canBeReplaced(); }
         if (t instanceof Task.Place x) { var b = net.minecraft.world.level.block.Block.byItem(x.item()); return b == net.minecraft.world.level.block.Blocks.AIR ? null : level.getBlockState(x.pos()).is(b) || level.getBlockState(x.pos()).getBlock().asItem() == x.item(); } // (on a wall a torch, a sign, a banner or a head is another block: 7 torches of his that were in, told as 7 failures, 00:51 12-22; stage 2923)
+        if (t instanceof Task.FurnaceTake x && com.claudemod.mind.Mind.leftCooking(g, x.pos())) return true;
         if (t instanceof Task.Leap x) return Math.abs(feet.getX() - x.land().getX()) + Math.abs(feet.getZ() - x.land().getZ()) <= 1 && Math.abs(feet.getY() - x.land().getY()) <= 1;
         return null;
     }

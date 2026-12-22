@@ -139,12 +139,20 @@ public final class Mind {
     private static String plain(String s) { return s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim(); }
     /** A risk is told once; the same call again within two minutes is his decision. */
     public boolean warned(String key) { Integer t = warned.put(key, g.tickCount); return t != null && g.tickCount - t < 2400; }
-    /** His furnace is loaded and cooking: no job for a pair of hands. True: leave it, he hears when it's done. Not while this job has a next step: that one was planned with what's cooking, and nobody else comes back for it. */
+    /** His furnace is loaded and cooking: no job for a pair of hands. True: a `smelt` leaves it, he hears when it's done. Any other job stands by: it wants what's cooking (its next step does, or he asked to have it on him), and nobody else comes back for it. */
     public static boolean leaves(ClaudeEntity g, BlockPos at, AbstractFurnaceBlockEntity f) {
-        if (!on(g) || !g.skillQueue.isEmpty()) return false; Mind m = of(g);
-        if (m.cooking.putIfAbsent(at.immutable(), Tools.stack(f.getItem(0))) == null) Job.said(g, "loaded: " + Tools.stack(f.getItem(0)) + " in the furnace at " + Job.xyz(at) + ", " + Clocks.furnace(f, (ServerLevel) g.level()) + ". You'll hear when it's done; then take it out");
+        if (!on(g)) return false; Mind m = of(g); Job j = Job.on(g); boolean first = m.cooking.putIfAbsent(at.immutable(), Tools.stack(f.getItem(0))) == null;
+        if (!g.skillQueue.isEmpty() || j != null && !j.what.startsWith("skill smelt ")) { if (j != m.standing) { m.standing = j; m.stands = 0; }
+            if (++m.stands == 200) m.event("[body] You stand by the furnace at " + Job.xyz(at) + " for this job: " + Clocks.furnace(f, (ServerLevel) g.level()) + ". `stop` leaves it cooking, and you'd hear when it's done.", true);
+            return false; }
+        if (first) Job.said(g, "loaded: " + Tools.stack(f.getItem(0)) + " in the furnace at " + Job.xyz(at) + ", " + Clocks.furnace(f, (ServerLevel) g.level()) + ". You'll hear when it's done; then take it out");
         return true;
     }
+    private Job standing; private int stands;
+    /** He left it cooking: that take did what it was for, and is no try that failed (Watchdog.achieved, stage 3034). */
+    public static boolean leftCooking(ClaudeEntity g, BlockPos at) { return on(g) && of(g).cooking.containsKey(at); }
+    /** He took out what was done himself: no news. */
+    public static void took(ClaudeEntity g, BlockPos at, AbstractFurnaceBlockEntity f) { if (on(g) && f.getItem(0).isEmpty()) of(g).cooking.remove(at); }
 
     // ------------------------------------------------------------------ each tick
 
@@ -375,6 +383,7 @@ public final class Mind {
             dayTime = d; }
         for (var it = cooking.entrySet().iterator(); it.hasNext(); ) { var e = it.next(); if (!level.isLoaded(e.getKey())) continue;
             if (!(level.getBlockEntity(e.getKey()) instanceof AbstractFurnaceBlockEntity f)) { it.remove(); continue; }
+            if (g.currentTask instanceof Task.FurnaceTake ft && ft.pos().equals(e.getKey())) continue; // (he stands at it and takes it out)
             boolean lit = level.getBlockState(e.getKey()).getValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT);
             if (f.getItem(0).isEmpty() || !lit && f.getItem(1).isEmpty()) { it.remove(); event("[world] The furnace at " + Job.xyz(e.getKey()) + " is done with your " + e.getValue() + ": " + (f.getItem(2).isEmpty() ? "nothing in it" : Tools.stack(f.getItem(2)) + " in it") + (f.getItem(0).isEmpty() ? "." : ", and it's out of fuel with " + Tools.stack(f.getItem(0)) + " still raw."), true); } }
         if (aloneAt >= 0 || hands != null || !line.isEmpty() || talk.busy() || g.isSleeping() || g.holdingCover() && g.reflexCover() == 0 && (!ClaudeLife.dayHere(g.level()) || !Tools.after(g).isEmpty()) || follow != null && lostFor < 10) { freeSince = -1; return; } // (in his own cover the night and what's about are why he sits there; by day with nothing about, a minute of it is told as anywhere: nothing else would wake him, stage 2017)

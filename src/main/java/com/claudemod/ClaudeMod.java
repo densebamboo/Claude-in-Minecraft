@@ -44,6 +44,7 @@ public class ClaudeMod {
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.Whereabouts::onPlace);
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.OwnEvents::onBreak); // his own events: what he mined, picked up, put down
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.OwnEvents::onPickup);
+        NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.LessonWords::onDrops); // the obsidian he digs, by its drop: whoever picks it up
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.OwnEvents::onGearBroke); // his gear wearing out, logged
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.OwnEvents::onPlace);
         NeoForge.EVENT_BUS.addListener(com.claudemod.director.BaseYard::onExplode); // a creeper's crater by his house, on his list to fill

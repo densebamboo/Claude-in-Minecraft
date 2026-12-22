@@ -4251,12 +4251,12 @@ public final class ClaudeLife {
                 String rM = makeObsidian(g, level, wm, againM);
                 if (rM != null) { if (rM.startsWith("failed")) { obsMaking = false; obsPutBack(g, level, "make_obsidian gave up"); } return rM; }
                 obsMaking = false; obsPutBack(g, level, "the obsidian made");
-                int haveM = g.inventory.count(s0 -> s0.is(Items.OBSIDIAN));
-                if (haveM >= wm) return "done: " + haveM + " obsidian on me";
+                int onM = g.inventory.count(s0 -> s0.is(Items.OBSIDIAN)), haveM = onM + com.claudemod.entity.life.LessonWords.theirs(g); String saidM = onM + " obsidian on me" + com.claudemod.entity.life.LessonWords.takenWords(g); // (and those the one they're for has picked up)
+                if (haveM >= wm) return "done: " + saidM;
                 for (BlockPos p0 : new ArrayList<>(lavaSeen(g))) if (p0.distSqr(g.blockPosition()) <= 72 * 72 && lavaSeenGone(g, level, p0)) lavaForget(g, p0, "make_obsidian: the lava here used up, seen gone"); // (never a blanket purge: 13:54 the surface pool went with one)
                 ClaudeMod.LOGGER.info("[Claude life] make_obsidian: the lava here is used up with {} of {} on him: more lava next (ClaudeLife make_obsidian)", haveM, wm);
                 g.skillQueue.addFirst(new Skills.Step("make_obsidian", "obsidian", wm - haveM, st.where()));
-                return "the lava here is used up (" + haveM + " obsidian on me): more lava next";
+                return "the lava here is used up (" + saidM + "): more lava next";
             }
             case "build_portal": case "complete_portal": { // a nether portal with one bucket and a lava pool: obsidian cast in place in a 4x5 frame (10, no corners), lit with flint and steel
                 boolean completing = st.skill().equals("complete_portal");
@@ -12795,7 +12795,7 @@ public final class ClaudeLife {
     private static java.util.Set<BlockPos> obsMade = new java.util.HashSet<>(); // obsidian his water made of lava he'd seen: he knows it's there out of sight
     /** Water at w: the lava he knew of (or sees) round it is obsidian now, on record. */
     static void obsNote(ClaudeEntity g, ServerLevel level, BlockPos w) { for (BlockPos q : BlockPos.betweenClosed(w.offset(-1, -1, -1), w.offset(1, 1, 1))) if (level.getBlockState(q).is(Blocks.OBSIDIAN) && (com.claudemod.entity.life.Perception.knowsLava(g, q) || canSee(g, level, q))) obsMade.add(q.immutable()); }
-    static void obsReset() { obsMade = new java.util.HashSet<>(); obsTarget = null; obsPick = null; obsSteps = 0; obsPending = null; obsPourAt = null; obsTries = 0; obsScoops = 0; obsPours = 0; obsWaterTries = 0; obsPickups = 0; obsHave = 0; obsWalks = 0; obsSkip = new java.util.HashSet<>(); }
+    static void obsReset() { com.claudemod.entity.life.LessonWords.haulReset(); obsMade = new java.util.HashSet<>(); obsTarget = null; obsPick = null; obsSteps = 0; obsPending = null; obsPourAt = null; obsTries = 0; obsScoops = 0; obsPours = 0; obsWaterTries = 0; obsPickups = 0; obsHave = 0; obsWalks = 0; obsSkip = new java.util.HashSet<>(); }
     // ---- what his objective needs (2026-10-29, the user: rules round a hazard stay, how he treats it changes when his goal needs it) ----
     public enum Want { LAVA }
     /** What his objective needs right now that a hazard rule would otherwise keep from him: the rules ask this and bend (never their core: never stood in, never opened without the water ready). */

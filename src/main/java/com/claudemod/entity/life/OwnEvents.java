@@ -102,9 +102,9 @@ public final class OwnEvents {
 
     /** What he picked up; a drop he'd left, picked back up, closes that LEFT. */
     public static void onPickup(net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Post e) {
-        if (!(e.getPlayer() instanceof ClaudeEntity g)) return;
         ItemStack orig = e.getOriginalStack(), rest = e.getCurrentStack();
         int n = orig.getCount() - (rest.isEmpty() ? 0 : rest.getCount());
+        if (!(e.getPlayer() instanceof ClaudeEntity g)) { if (e.getPlayer() instanceof net.minecraft.server.level.ServerPlayer p) LessonWords.took(p, e.getItemEntity(), n); return; }
         if (n <= 0) return;
         Watchdog.pickedUp(g, e.getItemEntity().getUUID(), orig);
         if (e.getItemEntity().getOwner() instanceof net.minecraft.server.level.ServerPlayer p && !(p instanceof ClaudeEntity)) { com.claudemod.director.Errand.handed(g, orig.getItem(), n); com.claudemod.mind.Mind.given(g, p.getGameProfile().getName(), orig.getItem(), n); } // (a player threw it: theirs, request bench 4/5 "toss me your sword" with it in his pack)

@@ -190,6 +190,36 @@ public final class LessonWords {
         ClaudeMod.LOGGER.info("[Claude lesson] dug the {} at {}: {} of {} dug by him in this lesson (LessonWords.broke)", name(t.item), xyz(at), t.dug, t.want);
     }
 
+    // ---- the obsidian of this job: what he mined, and who has it (rr-audit 03:06:52-03:10 12-22, BUGS G23: "4 of 8 on me" for three minutes and 18 more blocks: the one he made them for stood in the pool and picked them up)
+    private static final class Haul { final java.util.Set<UUID> drops = new java.util.HashSet<>(), sweptFor = new java.util.HashSet<>(); final Map<String, Integer> taken = new java.util.LinkedHashMap<>(); int mined, had = -1; }
+    private static Map<UUID, Haul> hauls;
+    private static Haul haul(ClaudeEntity g) { if (hauls == null) hauls = new HashMap<>(); return hauls.computeIfAbsent(g.getUUID(), k -> new Haul()); }
+    /** A new job for obsidian: its count from nothing. */
+    public static void haulReset() { hauls = null; }
+    public static void onDrops(net.neoforged.neoforge.event.level.BlockDropsEvent e) {
+        if (!(e.getBreaker() instanceof ClaudeEntity g)) return;
+        for (var d : e.getDrops()) if (d.getItem().is(Items.OBSIDIAN)) { haul(g).drops.add(d.getUUID()); haul(g).mined += d.getItem().getCount(); }
+    }
+    /** Somebody picked up what he mined, near enough for him to see them there and hear it go. */
+    public static void took(ServerPlayer who, net.minecraft.world.entity.item.ItemEntity it, int n) {
+        if (hauls == null || n <= 0) return;
+        for (UUID u : hauls.keySet()) if (hauls.get(u).drops.contains(it.getUUID()) && who.serverLevel().getEntity(u) instanceof ClaudeEntity g && g.distanceTo(who) <= 16) {
+            String name = who.getGameProfile().getName(); boolean first = hauls.get(u).taken.merge(name, n, Integer::sum) == n;
+            ClaudeMod.LOGGER.info("[Claude obsidian] {} picked up {} obsidian he mined at {}: {} (LessonWords.took)", name, n, xyz(it.blockPosition()), forThem(g, name) ? "it's for them, it counts" : "it's not theirs by this job, it doesn't count");
+            if (first && !forThem(g, name) && com.claudemod.mind.Mind.on(g)) com.claudemod.mind.Mind.of(g).event("[body] " + name + " is picking up the obsidian you mine. This job counts what's on you, so it digs on for each one they take.", true);
+        }
+    }
+    /** The job is obsidian for that person: they asked for it, or his mind took it on for them (not the obsidian of a portal: what they pocket fills no frame). */
+    private static boolean forThem(ClaudeEntity g, String name) {
+        var j = com.claudemod.mind.Job.on(g); boolean owner = g.owner() != null && g.owner().getGameProfile().getName().equals(name);
+        return j == null ? g.commandActive && owner && (g.playerGoal == null || !g.playerGoal.toLowerCase(Locale.ROOT).contains("portal")) : j.asked && j.what.contains("make_obsidian") && (owner || j.what.toLowerCase(Locale.ROOT).contains(name.toLowerCase(Locale.ROOT)));
+    }
+    /** How many of those he mined the one they're for has already. */
+    public static int theirs(ClaudeEntity g) { return haul(g).taken.entrySet().stream().filter(e -> forThem(g, e.getKey())).mapToInt(Map.Entry::getValue).sum(); }
+    public static String takenWords(ClaudeEntity g) { StringBuilder b = new StringBuilder(); haul(g).taken.forEach((who, n) -> b.append(", ").append(n).append(" picked up by ").append(who)); return b.toString(); }
+    /** The obsidian lying round his pocket that he hasn't gone round for yet. */
+    private static List<net.minecraft.world.entity.item.ItemEntity> lying(ClaudeEntity g, ServerLevel level, BlockPos cell) { return level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(cell).inflate(6, 2, 6), e -> e.getItem().is(Items.OBSIDIAN) && !haul(g).sweptFor.contains(e.getUUID())); }
+
     static void unpin(ClaudeEntity g, String why) {
         UUID u = g.getUUID(); Pin was = pins().remove(u); BlockPos s0 = sent().remove(u);
         if (was != null || s0 != null) ClaudeMod.LOGGER.info("[Claude lesson] {} {} no longer held ({}) (LessonWords.unpin)", was != null ? "the job's place" : "the place they sent him to", xyz(was != null ? was.cell() : s0), why);
@@ -520,8 +550,9 @@ public final class LessonWords {
     public static String fromPlace(ClaudeEntity g, ServerLevel level, ServerPlayer p, int want, Runnable again, BlockPos cell) {
         UUID u = g.getUUID();
         Tally t = tally(g); boolean byTally = t != null && t.item == Items.OBSIDIAN;
-        int have = g.inventory.count(x -> x.is(Items.OBSIDIAN));
-        String count = byTally ? t.dug + " of " + t.want + " dug by me" : have + " of " + want + " on me";
+        int have = g.inventory.count(x -> x.is(Items.OBSIDIAN)), theirs = byTally ? 0 : theirs(g);
+        Haul hl = haul(g); if (hl.had < 0) hl.had = have;
+        String count = byTally ? t.dug + " of " + t.want + " dug by me" : have + " of " + want + " on me" + takenWords(g);
         BlockPos f = ExactSpot.feet(g);
         if (!f.equals(cell) || Vec3.atBottomCenterOf(cell).distanceTo(new Vec3(g.getX(), cell.getY(), g.getZ())) > 0.6) {
             int n = enterTries().merge(u, 1, Integer::sum);
@@ -537,8 +568,10 @@ public final class LessonWords {
         var far = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, g.getBoundingBox().inflate(6, 3, 6), e -> e.getItem().is(Items.OBSIDIAN) && !e.getBoundingBox().intersects(reachBox));
         if (!far.isEmpty()) { String k = "far:" + far.size(); if (!k.equals(logOnce().get(u))) { logOnce().put(u, k); ClaudeMod.LOGGER.info("[Claude lesson] {} obsidian drop(s) out of his reach from {} (nearest at {}): they wait, he doesn't step out of the water for them (LessonWords.fromPlace)", far.size(), xyz(cell), far.get(0).blockPosition().toShortString()); } }
         if (!near.isEmpty() && g.tickCount % 2 == 0) { g.tasks.add(new Task.Wait(4, false)); again.run(); return "the obsidian by me coming into my pack (" + count + ")"; }
-        boolean done = byTally ? t.dug >= t.want : have >= want;
-        if (done) { commit().remove(u); ClaudeMod.LOGGER.info("[Claude lesson] make_obsidian from {} done: {} (LessonWords.fromPlace)", xyz(cell), count); { String sw = sweepFirst(g, level, again, cell); if (sw != null) return sw; } String back = waterBack(g, cell); return "done: " + count + " from " + xyz(cell) + ", without leaving it" + back; }
+        boolean done = byTally ? t.dug >= t.want : have + theirs >= want;
+        // with those lying about it's enough: round for them now, no more dug. makeObsidian has this rule, but from his own pocket the job comes here past it (4 on him, 4 lying, 8 wanted at 03:07:29, and he dug on; stage 3012)
+        if (!byTally && !done && have + theirs + lying(g, level, cell).stream().mapToInt(e -> e.getItem().getCount()).sum() >= want) { String sw = sweepFirst(g, level, again, cell); if (sw != null) { commit().remove(u); return sw; } }
+        if (done) { commit().remove(u); ClaudeMod.LOGGER.info("[Claude lesson] make_obsidian from {} done: {} (LessonWords.fromPlace)", xyz(cell), count); { String sw = sweepFirst(g, level, again, cell); if (sw != null) return sw; } String back = waterBack(g, cell); int gone = hl.mined - (have - hl.had) - hl.taken.values().stream().mapToInt(x -> x).sum(); return "done: " + count + " from " + xyz(cell) + ", without leaving it" + (byTally || gone <= 0 ? "" : "; " + gone + " more I dug never came to me, into the lava or off with the water") + back; }
         // the next block: obsidian in reach that his eyes see from the water cell, never the floor under him or anything lower (his water would run down into it: 15:59 "i told you not to mine the ones below you"); one the water runs into once it's out first (the user: "you want to make sure the water can flow into the block youre about to break too"), then the nearest; kept till it's out
         BlockPos o = commit().get(u);
         Vec3 eye = g.getEyePosition();
@@ -609,21 +642,20 @@ public final class LessonWords {
         return back ? "; my water back in the bucket" : "";
     }
 
-    private static Map<UUID, BlockPos> sweptAt;
     /** His own pocket done with: the obsidian lying in his water picked up once (a walk through his own water, the work over), then the water back. Null: none, or swept already. */
     static String sweepFirst(ClaudeEntity g, ServerLevel level, Runnable again, BlockPos cell) {
         if (!ownPocket(g, cell)) return null;
-        if (sweptAt == null) sweptAt = new HashMap<>();
-        if (cell.equals(sweptAt.get(g.getUUID()))) return null;
-        var drops = level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(cell).inflate(6, 2, 6), e -> e.getItem().is(Items.OBSIDIAN));
+        var drops = lying(g, level, cell);
         if (drops.isEmpty()) return null;
-        sweptAt.put(g.getUUID(), cell.immutable());
+        drops.forEach(e -> haul(g).sweptFor.add(e.getUUID()));
         int n = drops.stream().mapToInt(e -> e.getItem().getCount()).sum();
-        g.tasks.add(new Task.Pickup(120)); g.tasks.add(new Task.GoTo(cell, 0.3)); again.run();
+        g.tasks.add(new Task.Pickup(120 * drops.size())); g.tasks.add(new Task.GoTo(cell, 0.3)); again.run(); // (it ends itself with nothing left; ~50 ticks a drop against the current: 120 for three left one lying, and a block more was dug for it, stage 3012)
         ClaudeMod.LOGGER.info("[Claude obsidian] {} obsidian lying in my water round {}: picked up now the work's done, then the water back (LessonWords.sweepFirst)", n, xyz(cell));
         return "picking up the " + n + " obsidian in my water before it goes back";
     }
 
+    /** Open, or a block that comes out with no lava on it. */
+    private static boolean headRoom(ServerLevel level, BlockPos c) { if (level.getBlockState(c).getCollisionShape(level, c).isEmpty()) return true; for (Direction d : Direction.values()) if (level.getFluidState(c.relative(d)).is(FluidTags.LAVA)) return false; return level.getBlockState(c).getDestroySpeed(level, c) >= 0; }
     static boolean lavaSrc(ServerLevel level, BlockPos p) { var f = level.getFluidState(p); return f.is(FluidTags.LAVA) && f.isSource(); }
     static boolean dryStand(ServerLevel level, BlockPos c) {
         if (!level.getBlockState(c).getCollisionShape(level, c).isEmpty() || !level.getBlockState(c.above()).getCollisionShape(level, c.above()).isEmpty() || !level.getFluidState(c).isEmpty() || !level.getFluidState(c.above()).isEmpty()) return false;
@@ -658,7 +690,7 @@ public final class LessonWords {
                 if (level.getBlockState(e.below()).getCollisionShape(level, e.below()).isEmpty() || level.getFluidState(e.below()).is(FluidTags.LAVA) || level.getBlockState(e).getDestroySpeed(level, e) < 0 || level.getBlockState(e).is(Blocks.OBSIDIAN) || level.getBlockState(e.above()).getDestroySpeed(level, e.above()) < 0) continue;
                 for (Direction d2 : Direction.Plane.HORIZONTAL) for (int dy = 0; dy <= 1; dy++) {
                     BlockPos dd = e.relative(d2).above(dy);
-                    if (pool.contains(dd.below()) || !dryStand(level, dd)) continue;
+                    if (pool.contains(dd.below()) || !dryStand(level, dd) || dy == 1 && !headRoom(level, e.above(2))) continue;
                     double sc = dd.distSqr(g.blockPosition());
                     if (sc < bs) { bs = sc; bestE = e.immutable(); bestD = dd.immutable(); }
                 }
@@ -681,6 +713,7 @@ public final class LessonWords {
             g.tasks.add(new Task.GoTo(k.from(), 0.4)); again.run();
             return "over to " + xyz(k.from()) + ", beside my pocket at " + xyz(e) + " (the lava's level)";
         }
+        if (k.from().getY() > e.getY() && !level.getBlockState(e.above(2)).getCollisionShape(level, e.above(2)).isEmpty()) { g.tasks.add(new Task.Break(e.above(2).immutable())); again.run(); return "room for my head over the step down into my pocket at " + xyz(e) + " first"; } // (from a block up his head goes in at that height: 40 steps against that rock, 23 s, 03:05:58 12-22; stage 3012)
         if (!level.getBlockState(e.above()).getCollisionShape(level, e.above()).isEmpty()) { g.tasks.add(new Task.Break(e.above().immutable())); again.run(); return "the head room over my pocket at " + xyz(e) + " first"; }
         if (!level.getBlockState(e).getCollisionShape(level, e).isEmpty()) { g.tasks.add(new Task.Break(e)); again.run(); ClaudeMod.LOGGER.info("[Claude obsidian] opening my pocket {} beside the lava, the water straight in after (LessonWords.technique)", xyz(e)); return "opening my pocket at " + xyz(e) + ", the water ready"; }
         if (g.inventory.count(x -> x.is(Items.WATER_BUCKET)) == 0) return null; // (his bucket's empty: the old way fills it)

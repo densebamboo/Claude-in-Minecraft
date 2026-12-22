@@ -7,10 +7,13 @@ import com.claudemod.director.Procure;
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.life.Clocks;
 import com.claudemod.entity.life.Consent;
+import com.claudemod.entity.life.DeathLog;
 import com.claudemod.entity.life.Decide;
 import com.claudemod.entity.life.Food;
+import com.claudemod.entity.life.PortalMap;
 import com.claudemod.entity.life.Stuck;
 import com.claudemod.entity.life.Task;
+import com.claudemod.entity.life.TripPlan;
 import com.claudemod.entity.life.Weights;
 import com.claudemod.entity.nav.ActionPath;
 import com.google.gson.JsonObject;
@@ -100,6 +103,34 @@ public final class Question {
         Mind.of(g).event("[body] You set out for the Nether. " + Tools.you(g) + " On you for it: " + Kit.food(g) + " meals" + (meals > 0 ? " (" + meals + " short of a long trip)" : "") + "; armor " + g.getArmorValue() + " (" + (worn.isEmpty() ? "nothing on" : String.join(", ", worn) + (bare.isEmpty() ? "" : "; bare: " + String.join(", ", bare))) + "), so a piglin's hit of " + Math.round(hit) + " takes "
                 + String.format(java.util.Locale.ROOT, "%.1f", Decide.throughArmor(g, hit)) + "; " + (sword.isEmpty() ? "no sword" : Job.id(sword.getItem())) + "; " + (shield ? "a shield" : "no shield") + "; " + blocks + " blocks to bridge and wall with; " + (goldOn ? "gold on, so piglins leave you be till you hit one, dig gold or open a chest by them" : (gold ? "gold in your pack, not on" : "no gold on") + ": piglins that see you attack") + "."
                 + (cost.isEmpty() ? "" : " What more costs from here, by your body's sums: " + String.join("; ", cost) + ". None of it is done first unless you call for it (`obtain`): go on, or `stop` and see to it."), !cost.isEmpty());
+    }
+    /**
+     * What lies where he died, as a player weighs going back: what it is, how long it still lies there, the way, what he knows to be about, and what all of it would cost to get again. His
+     * call, never his body's (it dropped the job he was on and ran back by itself; stage 2013). Told with the death, and once more when its clock starts to run (Mind.pile).
+     */
+    static String pile(ClaudeEntity g, DeathLog.Death d) {
+        ServerLevel level = (ServerLevel) g.level(); String dim = PortalMap.dim(level); boolean here = d.dim.equals(dim); d.told = g.getServer().getTickCount(); d.toldRuns = here && level.isPositionEntityTicking(d.at);
+        double run = DeathLog.tripS(g, d.dim, d.at), there = TripPlan.leg(g, dim, g.blockPosition(), d.dim, d.at).s(); String sum = Job.words(DeathLog.lastTripSaid); d.toldThreat = d.threat;
+        int left = d.toldRuns ? DeathLog.itemsOf(g, level, d).stream().mapToInt(Clocks::left).max().orElse(6000 - d.loadedTicks) : 6000 - d.loadedTicks;
+        List<String> what = new ArrayList<>(List.of(d.what.split(", "))); what.sort(java.util.Comparator.comparingDouble(w -> -DeathLog.worthS(w)));
+        return "Your things lie where you died, at " + Job.xyz(d.at) + (here ? "" : " in the " + d.dim) + ": " + Broken.some(what, ", ", 16) + ". " + (d.burnt.isEmpty() ? "" : "Burned there already: " + Broken.some(List.of(d.burnt.split(", ")), ", ", 16) + "; what lies near it may yet. ") + Math.max(0, left / 20) + " s left on them" + (d.toldRuns ? ", and running" : "; it runs only while somebody is near them") + ". The way: ~" + Math.round(there) + " s there; there and back "
+                + (run < 1e6 ? "~" + Math.round(run) + " s" : "more than you have") + " by your body's sums, the hits it expects counted in (" + sum + "); " + DeathLog.threatNote(g, d.dim, d.at) + ". " + arms(g) + " Getting it all again: ~" + Math.round(DeathLog.worthS(d.what)) + " s. Going back is your call, and one call: `skill` recover_drops, target " + Job.xyz(d.at) + (here ? "" : " " + d.dim) + "."
+                + (d.toldRuns && DeathLog.next(g, dim) == d ? " Your body leaves you at what you're on; only with your hands free and not a word or a call from you it goes by itself." : "");
+    }
+    /** What he has on him for a fight. */
+    private static String arms(ClaudeEntity g) { return "On you for a fight: " + (com.claudemod.entity.goals.WorkGoal.properWeapon(g) ? "your " + Job.id(com.claudemod.entity.goals.WorkGoal.bestWeapon(g).getItem()) : "no proper weapon") + ", armor " + g.getArmorValue() + "."; }
+    /** ... with the death itself: what he had on him, or that nothing is left of it. "": nothing fell. */
+    static String lost(ClaudeEntity g) {
+        var l = DeathLog.of(g); var d = l.isEmpty() ? null : l.get(l.size() - 1); if (d == null || d.told >= 0 || Math.abs(g.level().getGameTime() - d.time) > 20 * 120) return "";
+        return " " + (d.pending() ? pile(g, d) : "What you had on you: " + Job.words(d.status) + ".");
+    }
+    /** What came up on a job that he should know, once a job. It goes on. */
+    public static void fact(ClaudeEntity g, String about, String line) { Job j = Job.on(g); if (j != null && j.asIs.add(about)) Mind.of(g).event("[body] " + line, true); }
+    /** On the way back to his things: more about them than he was told of. */
+    public static void guards(ClaudeEntity g, BlockPos spot) {
+        var ms = DeathLog.knownAt(g, spot, false); int was = 0; for (var d : DeathLog.of(g)) if (d.at.equals(spot)) was = d.toldThreat; if (ms.size() <= was) return;
+        Map<String, Integer> kinds = new java.util.TreeMap<>(); ms.forEach(m -> kinds.merge(m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT), 1, Integer::sum));
+        fact(g, "the pile's guards", "By your things at " + Job.xyz(spot) + " now: " + String.join(", ", kinds.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).toList()) + ". " + arms(g) + " You go in as you called: `stop` if you'd rather not. " + Tools.you(g));
     }
     /** These, from here: how long, and the trips in it. */
     private static void price(ClaudeEntity g, ServerLevel level, Map<Item, Integer> what, List<String> cost, Map<Item, Integer> all) {

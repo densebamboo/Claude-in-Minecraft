@@ -218,7 +218,23 @@ public final class Mind {
     private void safe() {
         if (talk.gone() == null) { sheltered = false; goneFor = 0; return; } if (++goneFor < 20 * 30) return; // (one failed request is no reason to dig in)
         long d = g.level().getDayTime() % 24000; if (sheltered || d < 12542 || d > 23000 || g.level().dimensionType().hasFixedTime() || follow != null || g.isSleeping() || g.holdingCover() || !line.isEmpty() || !ClaudeLife.handsFree(g)) return;
-        sheltered = true; JsonObject in = new JsonObject(); in.addProperty("name", "shelter"); in.addProperty("why", "nobody can think for you, and it's dark"); Call c = new Call("safe", "skill", in); c.loose = true; begin(c);
+        sheltered = true; own("shelter", "nobody can think for you, and it's dark");
+    }
+    /** A job his body gives itself, his hands free: its end comes to him as a line. */
+    private void own(String skill, String why) { JsonObject in = new JsonObject(); in.addProperty("name", skill); in.addProperty("why", why); Call c = new Call("own", "skill", in); c.loose = true; begin(c); }
+
+    private int spoke = -1; // (the server's tick of his last call that wasn't a wait)
+    /** A call of his has come in. */
+    void came(Call c) { c.at = g.tickCount; if (!c.name.equals("wait")) spoke = g.getServer().getTickCount(); }
+    /**
+     * His things lie where he died and their clock runs (DeathLog.tick, every 5 s). He hears it once, whatever he's at, and going back is his call. Not a word or a call from him in the 20 s
+     * after, and nothing for his hands to do: then his body goes, once, if by its own sums that's worth it.
+     */
+    public void pile(com.claudemod.entity.life.DeathLog.Death d, boolean worth) {
+        Job j = Job.on(g); if (j != null && j.step != null && j.step.skill().equals("recover_drops")) return;
+        if (!d.toldRuns) { event("[body] " + Question.pile(g, d), worth); return; }
+        if (!worth || d.went || spoke >= d.told || g.getServer().getTickCount() - d.told < 20 * 20 || hands != null || !line.isEmpty() || follow != null || g.holdingCover() || !ClaudeLife.handsFree(g) || !(quiet() || gone() != null || resting())) return;
+        d.went = true; own("recover_drops", "your things lie where you died, their clock is running, and nothing else is on");
     }
 
     /** Going along with someone: the near stretch is FollowGoal's, a longer one a walk to where he last knew them. */
@@ -295,7 +311,7 @@ public final class Mind {
     private int reflexAt = -999, coverSaid, inSaid; // (the cover he was told is going up; the one he was told he's in)
     private void body(ServerPlayer them) {
         float now = g.getHealth(); int t = g.tickCount;
-        if (g.justRespawned) { g.justRespawned = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + " and came back. " + Tools.you(g), true); }
+        if (g.justRespawned) { g.justRespawned = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + " and came back. " + Tools.you(g) + Question.lost(g), true); }
         if (hp >= 0 && now < hp - 0.01f) { if (hurtAt < 0) { hpFrom = hp; hurts.clear(); toldLoss = 0; } hurtAt = t; var src = g.getLastDamageSource();
             hurts.merge(src == null ? "something" : src.getEntity() != null ? "a " + src.getEntity().getType().getDescription().getString().toLowerCase(Locale.ROOT) : src.getMsgId(), hp - now, Float::sum); }
         hp = now;

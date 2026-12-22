@@ -55,6 +55,10 @@ final class JobStages {
             case 2007 -> st2007(stage, t, c, h, level, mock);
             case 2008 -> st2008(stage, t, c, h, level, mock);
             case 2018, 2019 -> stLavaFall(stage, t, c, h, level, mock);
+            case 2013 -> st2013(stage, t, c, h, level, mock);
+            case 2014 -> st2014(stage, t, c, h, level, mock);
+            case 2016 -> st2016(stage, t, c, h, level, mock);
+            case 2020 -> st2020(stage, t, c, h, level, mock);
             case 2937 -> st2937(stage, t, c, h, level, mock);
             case 2938 -> st2938(stage, t, c, h, level, mock);
             case 2610 -> st2610(stage, t, c, h, level, mock);
@@ -530,6 +534,78 @@ final class JobStages {
         if (out) ClaudeBodyTest.check(inLava <= 45, "in a lava fall 0.1 under a ledge he isn't out in " + n / 20.0 + " s: " + at);
         else { ClaudeBodyTest.check(inLava == 0, "the fall he shut off beside his way came down on it: " + at); ClaudeBodyTest.check(n < 20 * 40, "no way up past the fall in 40 s: " + at); }
         ClaudeBodyTest.pass(stage, t, (out ? "out of the fall in " + inLava + " ticks: " : "up past the fall in " + n / 20.0 + " s, never in it: ") + at); return true;
+    }
+
+    /** His things at p, filed as a death files them. */
+    private static java.util.List<ItemEntity> pile(ClaudeEntity c, ServerLevel level, BlockPos p, ItemStack... what) {
+        com.claudemod.entity.life.DeathLog.reset(c); java.util.List<ItemEntity> fell = new java.util.ArrayList<>();
+        for (ItemStack s : what) { ItemEntity i = new ItemEntity(level, p.getX() + 0.5, p.getY() + 0.2, p.getZ() + 0.5, s, 0, 0, 0); level.addFreshEntity(i); fell.add(i); }
+        com.claudemod.entity.life.DeathLog.died(c, level, p, fell); return fell;
+    }
+    private static boolean lies(ServerLevel level, BlockPos p) { return !level.getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(4), ItemEntity::isAlive).isEmpty(); }
+    private static void unpile(ClaudeEntity c, ServerLevel level, BlockPos p) { level.getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(6)).forEach(ItemEntity::discard); com.claudemod.entity.life.DeathLog.reset(c); for (var s : net.minecraft.world.entity.EquipmentSlot.values()) if (s.isArmor()) c.setItemSlot(s, ItemStack.EMPTY); }
+
+    /** Stage 2013: on a dig he was sent on, his iron lies where he died, 18 off, its clock running. The dig is his to finish: his body takes it off him for nothing. He hears once what lies there, how long, the way, what's known there and what it costs to get again. He says nothing: his hands free, his body goes and gets it. */
+    private static boolean st2013(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 59150, c, h, level, mock), at = o.offset(-13, 0, -13); BlockPos[] rock = {o.offset(5, 0, 1), o.offset(5, 0, 2), o.offset(5, 0, 3)};
+        if (t[0] == 12) { for (BlockPos r : rock) level.setBlock(r, Blocks.OBSIDIAN.defaultBlockState(), 2); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); }
+        if (t[0] == 20) { phaseAt = -1; MindStages.lead(said -> said.contains("dig those three") ? MindStages.call("a1", "dig", "\"at\":[\"" + xyz(rock[0]) + "\",\"" + xyz(rock[1]) + "\",\"" + xyz(rock[2]) + "\"]") : ""); }
+        if (t[0] == 40) ChatListener.respond(mock[0], "dig those three", false);
+        if (t[0] < 41) return true; String all = MindStages.api.all(); boolean dug = all.contains("{a1}");
+        if (t[0] == 70) { ClaudeBodyTest.check(Job.on(c) != null, "setup: not on the dig; told: " + all); pile(c, level, at, new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.IRON_SWORD), new ItemStack(Items.RAW_IRON, 30), new ItemStack(Items.COOKED_BEEF, 8), new ItemStack(Items.COBBLESTONE, 40)); }
+        if (t[0] < 71) return true;
+        if (!dug) ClaudeBodyTest.check(!queued(c, "recover_drops") && Job.on(c) != null && Job.on(c).cut.isEmpty(), "his dig is dropped for his things: " + (Job.last(c) == null ? "no job" : Job.last(c).cut) + "; " + doing(c) + "; told: " + all);
+        if (phaseAt < 0 && dug) { phaseAt = t[0]; for (BlockPos r : rock) ClaudeBodyTest.check(level.getBlockState(r).isAir(), "the dig is over with obsidian still at " + xyz(r) + "; told: " + all); }
+        if (dug && !lies(level, at)) { MindStages.rules(); int n = all.indexOf("Your things lie where you died"); ClaudeBodyTest.check(n >= 0, "he heard nothing of them: " + all); String s = all.substring(n).split("\n")[0];
+            for (String must : new String[] {xyz(at), "iron_chestplate", "raw_iron 30", "\\d+ s left on them", "~\\d+ s there", "nothing known there", "Getting it all again: ~\\d+ s", "recover_drops"}) ClaudeBodyTest.check(java.util.regex.Pattern.compile(must).matcher(s).find(), "of his things he isn't told \"" + must + "\": " + s);
+            ClaudeBodyTest.check(MindStages.api.heard.stream().allMatch(x -> x.indexOf("Your things lie where you died") == x.lastIndexOf("Your things lie where you died")), "told more than once: " + all);
+            unpile(c, level, at); MindStages.done(stage, t, c, level, o, "the dig done first, told of his things once, and with no word from him they're back " + (t[0] - phaseAt) / 20.0 + " s after it"); return true; }
+        ClaudeBodyTest.check(t[0] < 40 + 20 * 90, (dug ? "his hands are free, he said nothing, and his things still lie there: " : "the dig isn't over: ") + doing(c) + "; told: " + all); return true;
+    }
+
+    /** Stage 2014: he died and came back, and hears of what lies there with it. Three dirt, by his body's sums not worth the walk: he calls for them all the same, and gets them. Then his iron, 18 off: he has a look round and leaves it, and his body leaves it too. */
+    private static boolean st2014(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 59250, c, h, level, mock), at = o.offset(-13, 0, -13), at2 = at.offset(18, 0, 0);
+        if (t[0] == 20) c.getInventory().clearContent();
+        if (t[0] == 60) { phaseAt = -1; ItemEntity i = pile(c, level, at, new ItemStack(Items.DIRT, 3), new ItemStack(Items.GOLD_INGOT, 2)).get(1); i.igniteForSeconds(15); i.hurt(level.damageSources().lava(), 10); // (as the lava he died in took his boots, 06:10:00 12-22)
+            MindStages.lead(said -> said.contains("fetch it") ? MindStages.call("a1", "skill", "\"name\":\"recover_drops\"") : said.contains("iron_chestplate") ? MindStages.call("b1", "look", "") : ""); c.justRespawned = true; }
+        if (t[0] == 100) ChatListener.respond(mock[0], "fetch it", false);
+        if (t[0] < 101) return true; String all = MindStages.api.all();
+        if (phaseAt < 0) { if (all.contains("{a1}")) { ClaudeBodyTest.check(!lies(level, at) && c.getInventory().countItem(Items.DIRT) == 3, "he called for his things and his body turned him down: " + after(all, "{a1}")); int n = all.indexOf("[body] You died"); ClaudeBodyTest.check(n >= 0 && all.substring(n).split("\n")[0].contains("dirt 3"), "back from his death he isn't told what lies there: " + all); String d = all.substring(n).split("\n")[0]; ClaudeBodyTest.check(d.contains("Burned there already: gold_ingot 2") && d.indexOf("gold_ingot") == d.lastIndexOf("gold_ingot"), "two gold ingots burned where he died, told as: " + d);
+                phaseAt = t[0]; c.lastStep = null; pile(c, level, at2, new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.RAW_IRON, 30)); }
+            ClaudeBodyTest.check(t[0] < 100 + 20 * 40, "not over in 40 s: " + doing(c) + "; told: " + all); return true; }
+        boolean heard = all.contains("iron_chestplate"); ClaudeBodyTest.check(!queued(c, "recover_drops") && lies(level, at2), "he " + (heard ? "looked round and left his things" : "wasn't told of his things") + ", and his body went for them: " + doing(c) + "; told: " + all);
+        if (t[0] >= phaseAt + 20 * 45) { MindStages.rules(); unpile(c, level, at2); ClaudeBodyTest.check(heard && all.contains("{b1}"), "not told of his things in 45 s: " + all); MindStages.done(stage, t, c, level, o, "fetched on his word, and the next left on his word"); }
+        return true;
+    }
+
+    /** Stage 2020 (BUGS G39, live 06:24:05-06:24:37 12-22: "waiting: 3 mob(s) still standing over my things and I've nothing proper to fight with", 32 s of their 5 minutes, after his call for them): his iron 18 off, three zombies past it, nothing on him. He has heard what stands there, what he has against it and how long his things last; he calls for them, and in he goes. */
+    private static boolean st2020(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 59650, c, h, level, mock), at = o.offset(-13, 0, -13);
+        if (t[0] == 50) { c.getInventory().clearContent(); for (int i = 0; i < 3; i++) foe(level, EntityType.ZOMBIE, at.offset(-7, 0, -2 - 2 * i)); }
+        if (t[0] == 110) MindStages.foes.forEach(m -> com.claudemod.entity.life.Perception.noteSeenTest(c, m)); // (their chunk ticks a while after its ticket, this server far ahead of the clock: put down at once they weren't there to know of)
+        if (t[0] == 120) { ClaudeBodyTest.check(com.claudemod.entity.life.DeathLog.knownAt(c, at, true).size() == 3, "setup: he knows of " + com.claudemod.entity.life.DeathLog.knownAt(c, at, true).size() + " of the three by his things"); pile(c, level, at, new ItemStack(Items.IRON_CHESTPLATE), new ItemStack(Items.RAW_IRON, 30)); c.justRespawned = true; MindStages.lead(said -> said.contains("fetch it") ? MindStages.call("a1", "skill", "\"name\":\"recover_drops\"") : ""); }
+        if (t[0] == 160) ChatListener.respond(mock[0], "fetch it", false);
+        if (t[0] < 161) return true; String all = MindStages.api.all(); boolean has = c.getInventory().countItem(Items.RAW_IRON) == 30;
+        if (all.contains("{a1}")) { MindStages.rules(); unpile(c, level, at); int n = all.indexOf("Your things lie where you died"); String s = n < 0 ? "" : all.substring(n).split("\n")[0]; ClaudeBodyTest.check(has, "he called for his things, and it's over without them: " + after(all, "{a1}"));
+            for (String must : new String[] {"3 hostile\\(s\\) known there", "On you for a fight: no proper weapon, armor 0", "\\d+ s left on them"}) ClaudeBodyTest.check(java.util.regex.Pattern.compile(must).matcher(s).find(), "of his things he isn't told \"" + must + "\": " + all);
+            MindStages.done(stage, t, c, level, o, "told what stands there and what he has against it, and in on his word: back in " + (t[0] - 160) / 20.0 + " s"); return true; }
+        ClaudeBodyTest.check(t[0] < 160 + 20 * 30, "he called for his things, and 30 s on they " + (has ? "are on him, the call not over: " : "still lie there: ") + doing(c) + "; told: " + all); return true;
+    }
+
+    /** Stage 2016: his mind's `go` to the portal, then along with somebody who stands in it. Either way into the Nether he has heard what's on him for it first, or he stays this side: only `enter_portal` goes through. */
+    private static boolean st2016(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 59350, c, h, level, mock); String who = mock[0].getGameProfile().getName();
+        if (t[0] == 12) portal(c, level, o, true);
+        if (t[0] == 20) MindStages.lead(said -> said.contains("over to the portal") ? MindStages.call("a1", "go", "\"to\":\"my portal\"") : said.contains("with me now") ? MindStages.call("b1", "go", "\"to\":\"" + who + "\",\"follow\":true") : "");
+        if (t[0] == 40) ChatListener.respond(mock[0], "over to the portal", false);
+        if (t[0] == 40 + 20 * 15) { mock[0].teleportTo(level, o.getX() + 5.5, o.getY(), o.getZ() + 3.5, 0f, 0f); ChatListener.respond(mock[0], "come with me now", false); }
+        if (t[0] > 40 + 20 * 15 && t[0] < 40 + 20 * 30 && t[0] % 5 == 0) mock[0].teleportTo(level, o.getX() + 5.5, o.getY(), o.getZ() + 3.5, 0f, 0f);
+        if (t[0] < 41) return true; String all = MindStages.api.all(); boolean toldOf = all.contains("You set out for the Nether");
+        if (t[0] % 20 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2016 at {} s: {} {}, in the portal {}, told {}", t[0] / 20, c.level() == level ? "this side" : "the Nether", String.format(java.util.Locale.ROOT, "%.1f %.1f %.1f", c.getX(), c.getY(), c.getZ()), c.level().getBlockState(c.blockPosition()).is(Blocks.NETHER_PORTAL), toldOf);
+        if (c.level() != level) { portal(c, level, o, false); ClaudeBodyTest.check(toldOf, "through the portal by " + (t[0] < 40 + 20 * 15 ? "`go`" : "going along with somebody") + " and told nothing: " + all); MindStages.done(stage, t, c, level, o, "told before he was through"); return true; }
+        if (t[0] >= 40 + 20 * 32) { portal(c, level, o, false); MindStages.rules(); ClaudeBodyTest.check(all.contains("{a1}") && all.contains("{b1}"), "not told the ends of his calls: " + all); MindStages.done(stage, t, c, level, o, "neither `go` nor going along takes him through"); }
+        return true;
     }
 
     /** Stage 2938: done is what is so in the world. One of two digs can't be (bedrock): not done, and which still stands. A block put down: done. A turn on the spot: it can't be told. */

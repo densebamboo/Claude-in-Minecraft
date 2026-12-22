@@ -4863,7 +4863,7 @@ public final class ClaudeLife {
                 java.util.Optional<BlockPos> death = java.util.Optional.ofNullable(dn == null ? null : dn.at);
                 BlockPos spot0 = death.orElse(g.blockPosition());
                 // died twice: the last spot may hold only junk while the iron lies where he died before (the second death made him forget a pile with 21 raw iron): the nearest pile of his that's iron or better is the spot
-                boolean ironHere = false;
+                boolean ironHere = dn != null && com.claudemod.mind.Mind.on(g); // (the pile his mind called for, whatever is in it)
                 for (var it : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(spot0).inflate(12))) {
                     String id = BuiltInRegistries.ITEM.getKey(it.getItem().getItem()).getPath();
                     if (it.isAlive() && (id.equals("raw_iron") || id.startsWith("iron_") || id.contains("diamond"))) { ironHere = true; break; }
@@ -4883,9 +4883,7 @@ public final class ClaudeLife {
                 if (dn != null && spot.equals(dn.at)) for (var i : com.claudemod.entity.life.DeathLog.itemsOf(g, level, dn)) if (!drops.contains(i)) drops.add(i); // (his pile's things wherever they lie, not only round its spot: stage 2653)
                 if (drops.isEmpty() && death.isPresent() && spot.equals(death.get()) && g.blockPosition().distSqr(spot) > 48 * 48 && !level.isPositionEntityTicking(spot)) { /* (a ticking chunk with nothing in it: the pile is gone) */ // far off, its chunk unloaded: the pile can't be seen from here, so go and look (the fortress pile read "nothing left" from 300 off)
                     if (level.dimension() == net.minecraft.world.level.Level.NETHER && dn != null && dn.dim.equals(dimHere) && spot.equals(dn.at)) { // the way there as it is (walk, bridge or bore, priced like the walk itself), not a straight line, against what's in the pile (review 46, live 13:33 11-08: "~100 s" decided, the way ~998 s)
-                        com.claudemod.entity.life.FortressScout.travel(g, level, spot.immutable()); double way = com.claudemod.entity.life.FortressScout.lastTravelS; if (way != Double.MAX_VALUE) way += Math.sqrt(g.blockPosition().distSqr(spot)) / com.claudemod.entity.life.Decide.sprint(); double worth = com.claudemod.entity.life.DeathLog.worthS(dn.what);
-                        ClaudeMod.LOGGER.info("[Claude decide] the run to his pile at {}: the way there and back ~{} s ({}; back along the way made) against ~{} s to get what's in it again ({}) (ClaudeLife recover_drops)", spot.toShortString(), way == Double.MAX_VALUE ? "no way" : String.format("%.0f", way), com.claudemod.entity.life.FortressScout.lastTravel, String.format("%.0f", worth), dn.what);
-                        if (way != Double.MAX_VALUE && way > worth) { com.claudemod.entity.life.DeathLog.abandon(g, dn, "the way there and back (~" + (way == Double.MAX_VALUE ? "none" : String.format("%.0f s", way)) + ") costs more than getting it again (~" + String.format("%.0f", worth) + " s)"); return "leaving my things at " + spot.toShortString() + ": the way there and back (" + (way == Double.MAX_VALUE ? "none I can make" : "~" + String.format("%.0f", way) + " s") + ") costs more than getting them again (~" + String.format("%.0f", worth) + " s)"; } // (no price at all, no pick say: the walk as before)
+                        String fl = farPileLeft(g, level, dn, spot); if (fl != null) return fl;
                     }
                     wayTo(g, level, spot.immutable(), 6); g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1));
                     ClaudeMod.LOGGER.info("[Claude life] recover_drops: his death spot {} is {} off, out of sight: walking there to look (ClaudeLife recover_drops)", spot.toShortString(), (int) Math.sqrt(g.blockPosition().distSqr(spot)));
@@ -4898,38 +4896,10 @@ public final class ClaudeLife {
                 { String rf = recoverFromHolder(g, level, drops); if (rf != null) return rf; } // (his things on a mob against what lies on the ground: priced, not after it; stage 2672)
                 if (drops.isEmpty()) return com.claudemod.entity.life.DeathLog.nothingLeft(g, dimHere, death.isPresent()); // ponytail: live 15:06 the planner read the bare line as "my 40 stacks are already back in my pack"
                 // the run there priced (recovery.trip; was "nothing iron or better and over 12 off: abandoned"): what lies there, as the time to get it again, against the walk there and back and the hits on it (a stone-age pile 40 blocks down a cave once had him circling the cave mouth for ten minutes, then dead in it)
-                if (g.blockPosition().distSqr(spot) > 12 * 12) { // (one in reach is a pickup, not a run)
-                    double worthS = dn != null && spot.equals(dn.at) ? dn.runWorthS(g) : carryWorth(g, drops) * com.claudemod.entity.life.Weights.w("recovery.trip_s_per_point", 3), tripS = com.claudemod.entity.life.DeathLog.tripS(g, dimHere, spot); // (his pile on record: its one worth, as DeathLog re-prices it; stage 2474) // (what he can carry of it: a full pack walked 173 blocks to a pile and refused most of it, D2D review 130223-73 11-12; stage 1624)
-                    var pick = com.claudemod.entity.life.Decide.choose(g, "recovery.trip", drops.size() + " stack(s) of his at " + spot.toShortString() + ", " + (int) Math.sqrt(g.blockPosition().distSqr(spot)) + " off", true, java.util.List.of(
-                        com.claudemod.entity.life.Decide.Option.of("go for them", tripS, "the walk there and back, the hits on it (" + com.claudemod.entity.life.DeathLog.threatNote(g, dimHere, spot) + ")"), com.claudemod.entity.life.Decide.Option.of("leave them", worthS, "the time to get them again")));
-                    if (pick.name().equals("leave them")) {
-                        if (dn != null && spot.equals(dn.at) && level.isPositionEntityTicking(spot)) {
-                            com.claudemod.entity.life.DeathLog.abandon(g, dn, "looked: worth ~" + (int) worthS + " s, the run ~" + (int) tripS + " s");
-                            if (com.claudemod.entity.life.DeathLog.next(g, dimHere) != null) g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1));
-                        }
-                        return "done: what I dropped at " + spot.toShortString() + " (~" + (int) worthS + " s to get again) isn't worth the ~" + (int) tripS + " s run there and back; leaving it";
-                    }
-                }
+                { String pl = pileLeft(g, level, dn, spot, drops, dimHere); if (pl != null) return pl; }
                 String race = com.claudemod.entity.life.Clocks.race(g, player, level, spot); // the despawn clock against the run there: a race he can't win is not run (the user told him it was gone; his clock had known)
                 if (race != null) { if (g.playerGoal != null && g.playerGoal.toLowerCase().matches("(?s).*(recover|gear back|drops|death spot|old gear).*")) g.playerGoal = ""; return race; }
-                var guard = level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(spot).inflate(12), m -> m.isAlive() && !com.claudemod.director.MobCard.calm(m, g)); // what's standing over his things
-                boolean properSword = com.claudemod.entity.goals.WorkGoal.properWeapon(g);
-                java.util.function.Predicate<net.minecraft.world.entity.Mob> shoots0 = m -> com.claudemod.entity.goals.WorkGoal.shoots(m) || m instanceof net.minecraft.world.entity.monster.Blaze || m instanceof net.minecraft.world.entity.monster.Ghast; // (a blaze and a ghast shoot too, though not RangedAttackMobs in the game's code: four blazes over his pile read "4 mob(s), day", risk 4, and he left his cover for it with no shield, World 20 live 12:06:45 12-13, dead 12:07:16; stage 2194)
-                boolean shooter = guard.stream().anyMatch(shoots0); int shooters = (int) guard.stream().filter(shoots0).count(); boolean shieldOn = g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND).is(Items.SHIELD);
-                // risk against reward, the user's rule: a pile with an iron set in it is worth walking in on one zombie with a stone sword; a pile of cobble waits for them to wander off
-                int worth = dropsWorth(drops);
-                boolean creeper = guard.stream().anyMatch(m -> m instanceof net.minecraft.world.entity.monster.Creeper);
-                int risk = guard.size() * (shooter ? 2 : 1) + (shieldOn ? 0 : 2 * shooters) /* (no shield: every shot lands) */ + (creeper ? 3 : 0) + (com.claudemod.director.ClaudeLife.dayHere(level) ? 0 : 1) + (properSword ? 0 : 2) + (g.getHealth() < 10 ? 2 : 0);
-                boolean anyWeapon = false; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { var it = g.inventory.items.getItem(i).getItem(); if (it instanceof net.minecraft.world.item.SwordItem || it instanceof net.minecraft.world.item.AxeItem) { anyWeapon = true; break; } }
-                boolean worthIt = !guard.isEmpty() && worth >= 20 * risk && g.getHealth() >= 8 && (properSword || (worth >= 80 && anyWeapon && !creeper)); // never empty-handed into a guarded cave, never by a creeper without a real sword (pockets empty after a respawn, he walked into 3 mobs and a creeper for a 232 pile and blew up)
-                if (!guard.isEmpty()) ClaudeMod.LOGGER.info("[Claude life] his drops at {}: worth {} against risk {} ({} mob(s){}{}, {}, {}): {}", spot.toShortString(), worth, risk, guard.size(), shooter ? ", a shooter" : "", creeper ? ", a creeper" : "", com.claudemod.director.ClaudeLife.dayHere(level) ? "day" : "night", properSword ? "a weapon on him" : "no proper weapon", worthIt ? "going in" : "waiting");
-                if (!properSword) { String arm = pileArm(g, level, spot, st, guard.size()); if (arm != null) return arm; } // back to where something killed him, with nothing to fight with: a weapon first, like a player (live 09:41-09:44 World 17: the plan's "with a sword this time" lost to this step, 50 s "waiting: nothing proper to fight with" with cobble in his chest 9 off, then in unarmed on the clock: 7 mobs, dead)
-                if (!worthIt && !guard.isEmpty()) { String jl = junkLetGo(g, spot, drops, worth, guard.size()); if (jl != null) return jl; }
-                if (!worthIt && !guard.isEmpty()) { // (worth less than its risk with a mob on it: wait, as said; one mob with a sword in hand walked him in for 10 cobble, "waiting" and "going" in the same second, live 14:16:41 11-08, review 158, stage 1048) // walking in on them with a wooden sword and no armor is how he died twice: wait them out (or get a sword first)
-                    g.tasks.add(new Task.Wait(200, false));
-                    g.skillQueue.addFirst(st);
-                    return "waiting: " + guard.size() + " mob(s) still standing over my things at " + spot.toShortString() + (properSword ? "" : " and I've nothing proper to fight with") + "; trying again in a bit";
-                }
+                { String gu = pileGuards(g, level, spot, st, drops); if (gu != null) return gu; }
                 if (g.inventory.count(s0 -> s0.getItem() instanceof net.minecraft.world.item.PickaxeItem) == 0 && com.claudemod.entity.life.Decide.underGround(level, spot) && !pileWalk(g, level, spot)) { // (ground over it, never leaves: "no sky seen" called a pile under mangrove leaves "in the rock" a second after the run's kit said "no pick needed (an open way)", 5 min of iron and sticks first, live 16:46 12-04, stage 1851) // in the rock and no pick: the way there may need digging (live 07:11 11-05: two minutes of "no way" 20 under his pile, then it despawned)
                     String pk = pilePickOnClock(g, level, spot); // (the best his stock makes: its head is on hand, only sticks to get. 9 diamonds 11 off and "stone_pickaxe first" failed for cobblestone 3 times in 9 s, live 20:20 and 20:53 12-04, stage 1869)
                     g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("obtain", pk, 1)); // (obtain: the whole chain from nothing, tools first, or the pick itself out of his chest)
@@ -7090,7 +7060,7 @@ public final class ClaudeLife {
     static void nextPileNext(ClaudeEntity g, String dimHere, BlockPos spot) {
         onTheWay(g, spot);
         var tp = com.claudemod.entity.life.TripPlan.current(g); var nx = com.claudemod.entity.life.TripPlan.nextAfter(g, dimHere, spot);
-        if (nx == null || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops"))) return;
+        if (nx == null || g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("recover_drops")) || com.claudemod.mind.Mind.on(g) && g.lastStep != null && !g.lastStep.target().isBlank()) return; // (his mind named this one)
         g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1));
         ClaudeMod.LOGGER.info("[Claude trip] stop {} of his run's {}: recover_drops again once this pile is in hand, for {} next (ClaudeLife.nextPileNext)", tp.order().indexOf(nx), tp.order().size(), nx.at().toShortString());
     }
@@ -8023,6 +7993,54 @@ public final class ClaudeLife {
     static void staleSteps(ClaudeEntity g) {
         for (var it = g.skillQueue.iterator(); it.hasNext(); ) { var s0 = it.next(); if (s0.why() == null || s0.why().holds().test(g)) continue; it.remove();
             ClaudeMod.LOGGER.info("[Claude skill] {} {} out of his plan: it was queued for {}, and that no longer holds; on with {} (ClaudeLife.staleSteps)", s0.skill(), s0.target(), s0.why().what(), g.skillQueue.isEmpty() ? "nothing queued" : g.skillQueue.peekFirst()); }
+    }
+    /** recover_drops, a pile far off in the Nether: the way there as it is against what lies there. The line that leaves it, or null: on. Under his mind it is his call: he heard the price before he made it (Question.pile). */
+    private static String farPileLeft(ClaudeEntity g, ServerLevel level, com.claudemod.entity.life.DeathLog.Death dn, BlockPos spot) {
+        if (com.claudemod.mind.Mind.on(g)) return null;
+        com.claudemod.entity.life.FortressScout.travel(g, level, spot.immutable()); double way = com.claudemod.entity.life.FortressScout.lastTravelS; if (way != Double.MAX_VALUE) way += Math.sqrt(g.blockPosition().distSqr(spot)) / com.claudemod.entity.life.Decide.sprint(); double worth = com.claudemod.entity.life.DeathLog.worthS(dn.what);
+        ClaudeMod.LOGGER.info("[Claude decide] the run to his pile at {}: the way there and back ~{} s ({}; back along the way made) against ~{} s to get what's in it again ({}) (ClaudeLife recover_drops)", spot.toShortString(), way == Double.MAX_VALUE ? "no way" : String.format("%.0f", way), com.claudemod.entity.life.FortressScout.lastTravel, String.format("%.0f", worth), dn.what);
+        if (way != Double.MAX_VALUE && way > worth) { com.claudemod.entity.life.DeathLog.abandon(g, dn, "the way there and back (~" + (way == Double.MAX_VALUE ? "none" : String.format("%.0f s", way)) + ") costs more than getting it again (~" + String.format("%.0f", worth) + " s)"); return "leaving my things at " + spot.toShortString() + ": the way there and back (" + (way == Double.MAX_VALUE ? "none I can make" : "~" + String.format("%.0f", way) + " s") + ") costs more than getting them again (~" + String.format("%.0f", worth) + " s)"; } // (no price at all, no pick say: the walk as before)
+        return null;
+    }
+    /** recover_drops: the run there and back against getting it again. The line that leaves it, or null: on (under his mind always: as farPileLeft; stage 2014). */
+    private static String pileLeft(ClaudeEntity g, ServerLevel level, com.claudemod.entity.life.DeathLog.Death dn, BlockPos spot, List<net.minecraft.world.entity.item.ItemEntity> drops, String dimHere) {
+        if (com.claudemod.mind.Mind.on(g)) return null;
+        if (g.blockPosition().distSqr(spot) > 12 * 12) { // (one in reach is a pickup, not a run)
+            double worthS = dn != null && spot.equals(dn.at) ? dn.runWorthS(g) : carryWorth(g, drops) * com.claudemod.entity.life.Weights.w("recovery.trip_s_per_point", 3), tripS = com.claudemod.entity.life.DeathLog.tripS(g, dimHere, spot); // (his pile on record: its one worth, as DeathLog re-prices it; stage 2474) // (what he can carry of it: a full pack walked 173 blocks to a pile and refused most of it, D2D review 130223-73 11-12; stage 1624)
+            var pick = com.claudemod.entity.life.Decide.choose(g, "recovery.trip", drops.size() + " stack(s) of his at " + spot.toShortString() + ", " + (int) Math.sqrt(g.blockPosition().distSqr(spot)) + " off", true, java.util.List.of(
+                com.claudemod.entity.life.Decide.Option.of("go for them", tripS, "the walk there and back, the hits on it (" + com.claudemod.entity.life.DeathLog.threatNote(g, dimHere, spot) + ")"), com.claudemod.entity.life.Decide.Option.of("leave them", worthS, "the time to get them again")));
+            if (pick.name().equals("leave them")) {
+                if (dn != null && spot.equals(dn.at) && level.isPositionEntityTicking(spot)) {
+                    com.claudemod.entity.life.DeathLog.abandon(g, dn, "looked: worth ~" + (int) worthS + " s, the run ~" + (int) tripS + " s");
+                    if (com.claudemod.entity.life.DeathLog.next(g, dimHere) != null) g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1));
+                }
+                return "done: what I dropped at " + spot.toShortString() + " (~" + (int) worthS + " s to get again) isn't worth the ~" + (int) tripS + " s run there and back; leaving it";
+            }
+        }
+        return null;
+    }
+    /** recover_drops: what stands over his things, against what they are: a weapon first, a wait, or in (null). His mind hears of the ones it did not know of, and in he goes. */
+    private static String pileGuards(ClaudeEntity g, ServerLevel level, BlockPos spot, Skills.Step st, List<net.minecraft.world.entity.item.ItemEntity> drops) {
+        if (com.claudemod.mind.Mind.on(g)) { com.claudemod.mind.Question.guards(g, spot); return com.claudemod.entity.goals.WorkGoal.properWeapon(g) ? null : pileArm(g, level, spot, st, 0); }
+        var guard = level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(spot).inflate(12), m -> m.isAlive() && !com.claudemod.director.MobCard.calm(m, g)); // what's standing over his things
+        boolean properSword = com.claudemod.entity.goals.WorkGoal.properWeapon(g);
+        java.util.function.Predicate<net.minecraft.world.entity.Mob> shoots0 = m -> com.claudemod.entity.goals.WorkGoal.shoots(m) || m instanceof net.minecraft.world.entity.monster.Blaze || m instanceof net.minecraft.world.entity.monster.Ghast; // (a blaze and a ghast shoot too, though not RangedAttackMobs in the game's code: four blazes over his pile read "4 mob(s), day", risk 4, and he left his cover for it with no shield, World 20 live 12:06:45 12-13, dead 12:07:16; stage 2194)
+        boolean shooter = guard.stream().anyMatch(shoots0); int shooters = (int) guard.stream().filter(shoots0).count(); boolean shieldOn = g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND).is(Items.SHIELD);
+        // risk against reward, the user's rule: a pile with an iron set in it is worth walking in on one zombie with a stone sword; a pile of cobble waits for them to wander off
+        int worth = dropsWorth(drops);
+        boolean creeper = guard.stream().anyMatch(m -> m instanceof net.minecraft.world.entity.monster.Creeper);
+        int risk = guard.size() * (shooter ? 2 : 1) + (shieldOn ? 0 : 2 * shooters) /* (no shield: every shot lands) */ + (creeper ? 3 : 0) + (com.claudemod.director.ClaudeLife.dayHere(level) ? 0 : 1) + (properSword ? 0 : 2) + (g.getHealth() < 10 ? 2 : 0);
+        boolean anyWeapon = false; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { var it = g.inventory.items.getItem(i).getItem(); if (it instanceof net.minecraft.world.item.SwordItem || it instanceof net.minecraft.world.item.AxeItem) { anyWeapon = true; break; } }
+        boolean worthIt = !guard.isEmpty() && worth >= 20 * risk && g.getHealth() >= 8 && (properSword || (worth >= 80 && anyWeapon && !creeper)); // never empty-handed into a guarded cave, never by a creeper without a real sword (pockets empty after a respawn, he walked into 3 mobs and a creeper for a 232 pile and blew up)
+        if (!guard.isEmpty()) ClaudeMod.LOGGER.info("[Claude life] his drops at {}: worth {} against risk {} ({} mob(s){}{}, {}, {}): {}", spot.toShortString(), worth, risk, guard.size(), shooter ? ", a shooter" : "", creeper ? ", a creeper" : "", com.claudemod.director.ClaudeLife.dayHere(level) ? "day" : "night", properSword ? "a weapon on him" : "no proper weapon", worthIt ? "going in" : "waiting");
+        if (!properSword) { String arm = pileArm(g, level, spot, st, guard.size()); if (arm != null) return arm; } // back to where something killed him, with nothing to fight with: a weapon first, like a player (live 09:41-09:44 World 17: the plan's "with a sword this time" lost to this step, 50 s "waiting: nothing proper to fight with" with cobble in his chest 9 off, then in unarmed on the clock: 7 mobs, dead)
+        if (!worthIt && !guard.isEmpty()) { String jl = junkLetGo(g, spot, drops, worth, guard.size()); if (jl != null) return jl; }
+        if (!worthIt && !guard.isEmpty()) { // (worth less than its risk with a mob on it: wait, as said; one mob with a sword in hand walked him in for 10 cobble, "waiting" and "going" in the same second, live 14:16:41 11-08, review 158, stage 1048) // walking in on them with a wooden sword and no armor is how he died twice: wait them out (or get a sword first)
+            g.tasks.add(new Task.Wait(200, false));
+            g.skillQueue.addFirst(st);
+            return "waiting: " + guard.size() + " mob(s) still standing over my things at " + spot.toShortString() + (properSword ? "" : " and I've nothing proper to fight with") + "; trying again in a bit";
+        }
+        return null;
     }
     static String pileArm(ClaudeEntity g, ServerLevel level, BlockPos spot, Skills.Step st, int seen) {
         var dn = com.claudemod.entity.life.DeathLog.next(g, level.dimension().location().getPath());
@@ -15651,12 +15669,12 @@ public final class ClaudeLife {
     }
     /** recover_drops asked for a pile by its spot ("overworld 368 0 -246"): that pile, answered for itself, never the one next on his list. A String is the answer (no pile pending there; a loaded one not worth its run), a Death the pile to run for, null when the step names no spot. World 21 live 00:26:07 12-15: asked for the overworld pile in the cave under his base, refused with the Nether pile's prep ("still needs gear_up run first, tried 17 s ago"), the head, told nothing true of it, went for it with a bare go_to; stage 2407. */
     static Object recoverNamed(ClaudeEntity g, ServerLevel level, String target, String dimHere) {
-        java.util.regex.Matcher mt = java.util.regex.Pattern.compile("(-?\\d+)[ ,_]+(-?\\d+)[ ,_]+(-?\\d+)").matcher(target == null ? "" : target); if (!mt.find()) return null;
+        java.util.regex.Matcher mt = java.util.regex.Pattern.compile("(-?\\d+)[ ,_]+(-?\\d+)[ ,_]+(-?\\d+)").matcher(target == null ? "" : target); if (!mt.find()) return com.claudemod.mind.Mind.on(g) && com.claudemod.entity.life.DeathLog.next(g, dimHere) == null ? com.claudemod.entity.life.DeathLog.newest(g, dimHere) : null; // (his mind called for his things: the last pile there is, whatever it's worth; stage 2014)
         BlockPos ap = new BlockPos(Integer.parseInt(mt.group(1)), Integer.parseInt(mt.group(2)), Integer.parseInt(mt.group(3))); String low = target.toLowerCase(java.util.Locale.ROOT), ad = low.contains("nether") ? "the_nether" : (low.contains("the_end") || low.matches("(?s).*\\bend\\b.*")) ? "the_end" : low.contains("overworld") ? "overworld" : dimHere;
         com.claudemod.entity.life.DeathLog.Death named = null; StringBuilder pend = new StringBuilder();
         for (var d0 : com.claudemod.entity.life.DeathLog.of(g)) if (d0.pending()) { pend.append(pend.length() == 0 ? "" : ", ").append(d0.dim).append(" ").append(d0.at.toShortString()); if (d0.dim.equals(ad) && d0.at.distSqr(ap) <= 16 * 16) named = d0; }
         if (named == null) return "failed: no pile of mine is pending at " + ad + " " + ap.toShortString() + " (pending: " + (pend.length() == 0 ? "none" : pend) + ")";
-        if (named.dim.equals(dimHere) && level.isPositionEntityTicking(named.at) && !named.worth(g)) return "done: my things at " + named.at.toShortString() + " (" + named.what + ") aren't worth the run from here (~" + (int) com.claudemod.entity.life.DeathLog.worthS(named.what) + " s to get them again, ~" + (int) com.claudemod.entity.life.DeathLog.tripS(g, named.dim, named.at) + " s there and back: " + com.claudemod.entity.life.DeathLog.lastTripSaid + "): letting them go, picked up if I pass them";
+        if (named.dim.equals(dimHere) && level.isPositionEntityTicking(named.at) && !com.claudemod.mind.Mind.on(g) && !named.worth(g)) return "done: my things at " + named.at.toShortString() + " (" + named.what + ") aren't worth the run from here (~" + (int) com.claudemod.entity.life.DeathLog.worthS(named.what) + " s to get them again, ~" + (int) com.claudemod.entity.life.DeathLog.tripS(g, named.dim, named.at) + " s there and back: " + com.claudemod.entity.life.DeathLog.lastTripSaid + "): letting them go, picked up if I pass them";
         return named;
     }
     /** The run kit's 10-minute guard is the pile's whose prep was asked: another pile's ask is no refusal of this one (stage 2407). */
@@ -15665,6 +15683,7 @@ public final class ClaudeLife {
     public static java.util.List<String> stepNames(java.util.List<Skills.Step> steps) { java.util.List<String> names = new java.util.ArrayList<>(); for (var s0 : steps) names.add(s0.skill() + (s0.target().isBlank() ? "" : " " + s0.target())); return names; }
     /** A pending pile his plan goes to anyway (DeathLog.withJob): the three ways priced, and when the job's trip wins, recover_drops' answer; else null. Live 19:38:43 11-12: dead at the blaze spawner, the pile priced as a run of its own, naked, now, and written off while the rods trip went back to that spawner (stage 1691). */
     private static String pileWithJob(ClaudeEntity g, com.claudemod.entity.life.DeathLog.Death d0) {
+        if (com.claudemod.mind.Mind.on(g)) return null; // (he called for it now)
         var job = com.claudemod.entity.life.DeathLog.withJob(g, d0); BlockPos site = job == null ? null : com.claudemod.entity.life.DeathLog.jobSite(g, d0);
         if (job == null || site == null) return null;
         { double alone = com.claudemod.entity.life.DeathLog.tripS(g, d0.dim, d0.at), again = com.claudemod.entity.life.DeathLog.worthS(d0.what), with = com.claudemod.entity.life.Weights.w("recovery.on_pile_s", 15);

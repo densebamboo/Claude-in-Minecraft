@@ -125,7 +125,7 @@ final class Api implements Mind.Talk {
         boolean blocked = false;
         for (Call c : calls) m.owed.put(c.id, c); spoke = calls.stream().allMatch(c -> c.name.equals("say"));
         for (Call c : calls) {
-            c.at = m.g.tickCount;
+            m.came(c);
             if (c.name.equals("stop")) { m.stop(c); blocked = false; }
             else if (c.name.equals("wait")) continue;
             else if (blocked || Tools.hands(m, c) && (m.hands != null || !m.line.isEmpty())) { if (!blocked) m.wake = true; m.line.add(c); blocked = true; } // (behind an older job: told so at once)

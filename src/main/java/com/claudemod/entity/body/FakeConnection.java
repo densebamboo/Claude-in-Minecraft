@@ -30,7 +30,11 @@ public final class FakeConnection extends Connection {
     }
 
     @Override
-    public void send(Packet<?> packet, @Nullable PacketSendListener listener, boolean flush) {}
+    public void send(Packet<?> packet, @Nullable PacketSendListener listener, boolean flush) { if (listener != null) listener.onSuccess(); } // (dropped, and what waits on it goes on: a disconnect closes the connection once its packet is out)
+
+    FakeGameListener game; // who hears that the connection closed (the game keeps it in a private field its own setup fills)
+    @Override
+    public PacketListener getPacketListener() { return game; }
 
     /** The game's own login (PlayerList.placeNewPlayer) gives him a listener for a real client, and a mod's message through that throws ("may not be sent to the client"): his own goes back in its place. */
     @Override

@@ -99,7 +99,7 @@ public final class ClaudeSpawner {
         }
         if (real.isEmpty() && !alone()) {
             // nobody to play with: he logs off too (saved like any player) and comes back with them
-            claude.ifPresent(c -> c.connection.disconnect(Component.literal("nobody to play with")));
+            claude.ifPresent(c -> logOff(c, Component.literal("nobody to play with")));
             return;
         }
         if (claude.isPresent() || dead != null || !Config.ENABLE_SPAWN.get()) return;
@@ -113,6 +113,23 @@ public final class ClaudeSpawner {
     /** -Dclaude.playAlone=true (a server's JVM arg, off by default): he plays on his own with nobody on: not logged off, joins and respawns with no one, his own "them" (ClaudeEntity.brainTick). */
     public static boolean alone() { return Boolean.getBoolean("claude.playAlone"); }
 
+    /** The server stops: he logs off first. (Vanilla's own round of the list steps over whoever comes after him, his connection closing at once.) */
+    public static void onStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent e) {
+        ClaudeEntity.any(e.getServer()).ifPresent(c -> logOff(c, Component.translatable("multiplayer.disconnect.server_shutdown")));
+    }
+
+    /** Off the way any player goes: his data, memory and what he rides saved, the others told, other mods' log-off handlers run. One of those throwing must not end the server or leave him half in. */
+    private static void logOff(ClaudeEntity c, Component why) {
+        if (dead == c) dead = null; // (he logs back in to it: join)
+        PlayerList list = c.server.getPlayerList();
+        com.claudemod.entity.body.Guard.run("his log-off", () -> c.connection.disconnect(why));
+        if (!list.getPlayers().contains(c)) return;
+        ClaudeMod.LOGGER.warn("[Claude] his log-off stopped half way (another mod's part of it?): saved and out by hand (ClaudeSpawner.logOff)");
+        list.saveAll();
+        listed(list).remove(c);
+        c.serverLevel().removePlayerImmediately(c, net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_WITH_PLAYER);
+    }
+
     /** He died: respawn in a moment (his things stay where he fell, like any player's). */
     public static boolean pendingRespawn(ClaudeEntity c) { return dead == c; }
     static void respawnSoon(ClaudeEntity c) {
@@ -125,8 +142,9 @@ public final class ClaudeSpawner {
         dead = null;
         ServerPlayer owner = old.getTarget() instanceof ServerPlayer sp && !sp.isRemoved() ? sp
                 : server.getPlayerList().getPlayers().stream().filter(p -> !(p instanceof ClaudeEntity)).findFirst().orElse(null);
+        if (owner == null && !alone()) { logOff(old, Component.literal("nobody to play with")); return; } // (they left before he was back: saved dead, like any player who quits on the death screen; his last save had him alive with the pack that lies on the ground)
         listed(server.getPlayerList()).remove(old); old.serverLevel().removePlayerImmediately(old, net.minecraft.world.entity.Entity.RemovalReason.KILLED); // the old body out as a respawn takes it (PlayerList.respawn), not a log-off: other mods drop or save a player's own things when he leaves, and a dead player never left
-        if (owner != null || alone()) join(server, owner, old);
+        join(server, owner, old);
     }
 
     /** Brings Claude into the game near them (or back where he logged off, if that's near them). */
@@ -191,7 +209,7 @@ public final class ClaudeSpawner {
         if (respawnOf == null) { enter(server, c);
             if (saved) ClaudeMod.LOGGER.info("[Claude] join: back where he logged off, {} in {} (ClaudeSpawner.join)", c.blockPosition().toShortString(), c.level().dimension().location());
             else if (c.serverLevel() != level) c.teleportTo(level, c.getX(), c.getY(), c.getZ(), c.getYRot(), c.getXRot()); // (a player with no data starts in the overworld)
-            if (c.isDeadOrDying()) c.setHealth(c.getMaxHealth()); // logged off dead: back on his feet
+            if (c.isDeadOrDying()) respawnSoon(c); // logged off dead: the death screen, then his bed or the spawn, like any player
         } else { // the rest of a respawn, as PlayerList.respawn ends it
             byHand(list, c, level::addRespawnedPlayer);
             c.initInventoryMenu();

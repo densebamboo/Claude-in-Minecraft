@@ -672,7 +672,7 @@ public class ClaudeEntity extends ServerPlayer {
     /** Logging off / leaving the world: write down his mine first. */
     @Override
     public void remove(RemovalReason reason) {
-        if (owner != null && mineLoaded) saveMine(owner);
+        if (mineLoaded) saveMine(owner != null ? owner : this); // (nobody on, or playing alone: it's his record all the same)
         super.remove(reason);
     }
 

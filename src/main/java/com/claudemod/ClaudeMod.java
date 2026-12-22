@@ -55,6 +55,7 @@ public class ClaudeMod {
         NeoForge.EVENT_BUS.addListener(com.claudemod.context.PlayerTrace::onRightClickBlock);
         NeoForge.EVENT_BUS.addListener(com.claudemod.context.PlayerTrace::onRightClickItem);
         NeoForge.EVENT_BUS.addListener(com.claudemod.context.PlayerTrace::onLeftClickBlock); // digs started, stopped, aborted
+        NeoForge.EVENT_BUS.addListener(ClaudeSpawner::onStopping); // his log-off, before the game's own round of it
         NeoForge.EVENT_BUS.addListener(com.claudemod.context.PlayerTrace::onStopping); // (flush and close: the buffered tail was lost on every stop)
         NeoForge.EVENT_BUS.addListener(com.claudemod.context.PlayerTrace::onChat); // "mark ..." lines: the windows to cut
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, com.claudemod.entity.life.Owners::onPlace); // whose what is: last, once nobody has called the placing or the break off

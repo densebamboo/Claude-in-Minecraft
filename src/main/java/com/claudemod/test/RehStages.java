@@ -53,6 +53,7 @@ final class RehStages {
             case 2988: return st3000(stage, t, c, h, level);
             case 2947: return st2947(stage, t, c, h);
             case 2996: case 2997: return st2996(stage, t, c, h, level);
+            case 2994: return st2994(stage, t, c, level, mock);
             case 2993: return st2993(stage, t, c, level);
             default: return false;
         }
@@ -445,6 +446,46 @@ final class RehStages {
         com.claudemod.ClaudeMod.LOGGER.info("[Claude test] {} {}", stage[0], s2996Said);
         check(left == 0, "not killed: " + s2996Said); check(s2996Said.contains("his weapon " + (fast ? "iron_axe" : "iron_sword")), "the wrong weapon: " + s2996Said); check(s2996Said.contains("pace here " + (fast ? "NaN" : "2.0")), "another speed's pace in the price: " + s2996Said); check(s <= (fast ? 4.5 : 12), "slow: " + s2996Said);
         pass(stage, t, s2996Said); return true;
+    }
+    /** Stage 2994 (audit 2026-12-21, finding 14: "Fat_Herobrine left the game" 846 times in the logs, Claude never: his disconnect stopped half way, so nothing was saved on it and the server's stop took him out unseen). All in one tick, since it takes his body out (run it alone or last): in a boat with nobody of his about he is disconnected: off the list, his memory written; back in: in his boat, his pack as it was. The server stopping: off, his memory written. Dead when he logs off: he comes back to a respawn, not on his feet where he died. Dead with nobody left on: saved dead, so his pack isn't on him and on the ground both. */
+    private static boolean st2994(int[] stage, int[] t, ClaudeEntity c, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); return true; }
+        if (t[0] < 10) return true;
+        var srv = level.getServer(); var list = srv.getPlayerList(); ServerPlayer P = mock[0]; java.util.List<String> bad = new java.util.ArrayList<>(); String said = "";
+        java.util.function.Predicate<ClaudeEntity> in = x -> list.getPlayers().contains(x);
+        java.util.function.Supplier<String> worn = () -> { var m = com.claudemod.context.PlayerProfile.mine(P); return m == null ? "" : m.getString("wornChoice"); };
+        try {
+            var loaded = ClaudeEntity.class.getDeclaredField("mineLoaded"); loaded.setAccessible(true);
+            var respawn = com.claudemod.entity.ClaudeSpawner.class.getDeclaredMethod("respawn", net.minecraft.server.MinecraftServer.class); respawn.setAccessible(true);
+            java.nio.file.Path dat = srv.getWorldPath(net.minecraft.world.level.storage.LevelResource.PLAYER_DATA_DIR).resolve(c.getUUID() + ".dat");
+            // 1: a disconnect, in a boat
+            c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND, 7)); c.setTarget(null); c.wornChoice = "s2994 off"; loaded.setBoolean(c, true);
+            var boat = net.minecraft.world.entity.EntityType.BOAT.create(level); boat.moveTo(c.getX(), c.getY(), c.getZ(), 0, 0); level.addFreshEntity(boat); c.startRiding(boat, true); java.util.UUID boatId = boat.getUUID();
+            c.connection.disconnect(net.minecraft.network.chat.Component.literal("nobody to play with"));
+            boolean off = !in.test(c); said += "disconnected: off the list " + off + ", his memory written '" + worn.get() + "'"; if (!off) bad.add("a disconnect leaves him in the game"); if (!worn.get().equals("s2994 off")) bad.add("his memory isn't written as he logs off"); if (!off) list.remove(c);
+            // 2: back in, in his boat
+            ClaudeEntity n = com.claudemod.entity.ClaudeSpawner.join(srv, null, null); boolean rides = n.getVehicle() != null && n.getVehicle().getUUID().equals(boatId); int dia = n.getInventory().countItem(Items.DIAMOND);
+            said += "; back in: in his boat " + rides + ", diamonds " + dia; if (!rides) bad.add("what he rode is gone"); if (dia != 7) bad.add("his pack changed"); n.stopRiding(); for (var b : level.getEntitiesOfClass(net.minecraft.world.entity.vehicle.Boat.class, n.getBoundingBox().inflate(8))) b.discard();
+            // 3: the server stopping
+            n.wornChoice = "s2994 stop"; loaded.setBoolean(n, true); net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.server.ServerStoppingEvent(srv));
+            off = !in.test(n); said += "; the server stopping: off " + off + ", his memory written '" + worn.get() + "'"; if (!worn.get().equals("s2994 stop")) bad.add("his memory isn't written as the server stops"); if (!off) list.remove(n);
+            // 3b: the same, another mod's log-off handler throwing
+            n = com.claudemod.entity.ClaudeSpawner.join(srv, null, null); n.addTag("othermod_leaves"); n.wornChoice = "s2994 thrown"; loaded.setBoolean(n, true); n.getInventory().add(new ItemStack(Items.EMERALD, 5)); com.claudemod.entity.ClaudeSpawner.onStopping(new net.neoforged.neoforge.event.server.ServerStoppingEvent(srv));
+            var kept = net.minecraft.nbt.NbtIo.readCompressed(dat, net.minecraft.nbt.NbtAccounter.unlimitedHeap()).getList("Inventory", 10).toString().contains("emerald"); off = !in.test(n) && level.getEntity(n.getUUID()) == null;
+            said += "; a mod's handler throwing: off " + off + ", his memory '" + worn.get() + "', his pack saved " + kept; if (!off || !kept || !worn.get().equals("s2994 thrown")) bad.add("another mod's throw keeps him in");
+            // 4: dead as he logs off
+            n = com.claudemod.entity.ClaudeSpawner.join(srv, null, null); n.removeTag("othermod_leaves"); n.kill(); boolean died = n.isDeadOrDying(); n.connection.disconnect(net.minecraft.network.chat.Component.literal("nobody to play with")); if (in.test(n)) list.remove(n);
+            com.claudemod.entity.ClaudeSpawner.clear(); n = com.claudemod.entity.ClaudeSpawner.join(srv, null, null); boolean waits = n.isDeadOrDying() && com.claudemod.entity.ClaudeSpawner.pendingRespawn(n); ClaudeEntity up = n;
+            if (waits) { respawn.invoke(null, srv); up = ClaudeEntity.any(srv).orElse(null); }
+            boolean fresh = up != null && up != n && up.isAlive() && up.getInventory().countItem(Items.DIAMOND) == 0;
+            said += "; logged off dead " + died + ": back in to a respawn " + waits + ", up in a new body with an empty pack " + fresh; if (!died || !waits || !fresh) bad.add("a dead body stands up where it died"); if (up == null) up = com.claudemod.entity.ClaudeSpawner.join(srv, null, null);
+            // 5: dead, and everyone gone before he's back
+            up.getInventory().add(new ItemStack(Items.DIAMOND, 3)); list.saveAll(); for (ServerPlayer x : java.util.List.copyOf(list.getPlayers())) if (!(x instanceof ClaudeEntity)) list.remove(x);
+            up.setTarget(null); up.kill(); respawn.invoke(null, srv); var tag = net.minecraft.nbt.NbtIo.readCompressed(dat, net.minecraft.nbt.NbtAccounter.unlimitedHeap()); float hp = tag.getFloat("Health"); int stacks = tag.getList("Inventory", 10).size();
+            said += "; dead with nobody left: off " + !in.test(up) + ", saved with health " + hp + " and " + stacks + " stack(s)"; if (in.test(up) || hp > 0 || stacks > 0) bad.add("his pack saved on him and dropped on the ground");
+        } catch (ReflectiveOperationException | java.io.IOException | RuntimeException x) { var w = x.getStackTrace(); check(false, "threw: " + x + " cause " + x.getCause() + " at " + (w.length == 0 ? "?" : w[0]) + "; " + said); return true; }
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2994 {}", said);
+        check(bad.isEmpty(), String.join("; ", bad) + " | " + said); pass(stage, t, said); return true;
     }
     /** Stage 2993 (audit 2026-12-21, finding 11: some 300 static maps hold what he knows, keyed by his id, the same in every world, and a server start cleared three things: world A's piles, portals, ore and house in world B, and saved into B's file 10 s on). Things of this world put in seven of them, a server starting: none of it is left; and his next body's clock goes on from the last one's. Run it alone or last: that next body takes this one's place in the world, and both are gone after it. */
     private static boolean st2993(int[] stage, int[] t, ClaudeEntity c, ServerLevel level) {

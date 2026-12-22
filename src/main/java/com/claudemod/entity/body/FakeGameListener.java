@@ -18,6 +18,7 @@ import net.minecraft.server.network.ServerGamePacketListenerImpl;
 public final class FakeGameListener extends ServerGamePacketListenerImpl {
     public FakeGameListener(MinecraftServer server, Connection connection, ServerPlayer player, CommonListenerCookie cookie) {
         super(server, connection, player, cookie);
+        if (connection instanceof FakeConnection f) f.game = this;
     }
 
     @Override

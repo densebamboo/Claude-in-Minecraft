@@ -278,6 +278,7 @@ public final class ClaudeLife {
         com.claudemod.entity.life.MindLog.flush(); // his conflict lines, said here (never from inside the logger)
         if (g.tickCount % 20 == 11 && g.level() instanceof ServerLevel nl) sealNotches(g, nl); // his access notches: sealed once the work out past them is done
         com.claudemod.entity.life.Whereabouts.tick(g, player); // where they are, as he sees, hears or was told it
+        com.claudemod.entity.life.News.tick(g, player); // what just happened with them: his brain's, at once
         if (!g.isSleeping() && g.sleptAt != null && g.tickCount % 20 == 0 && g.level() instanceof ServerLevel wl && dayHere(wl)) { // up by the game's own night skip (all asleep: it wakes them itself), the morning below never ran: his bed out by the river stayed, live 12:28 World 17
             BlockPos bed = g.sleptAt; g.sleptAt = null;
             if (g.myStations.contains(bed) && travelBed(g, bed) && wl.getBlockState(bed).is(BlockTags.BEDS)) { g.myStations.remove(bed); takeUpBed(wl, bed); g.tasks.addFirst(new Task.Pickup(40)); g.tasks.addFirst(new Task.Break(bed)); }
@@ -319,16 +320,17 @@ public final class ClaudeLife {
             runWork(g, player);
             return;
         }
+        final boolean onTheirOrder = theirJob(g, player); // (nothing of his own starts beside their job: every round below that says so)
         if (g.tickCount % 100 == 45) sleepIfNight(g, ((ServerLevel) g.level()));
         if (g.tickCount % 20 == 11) sleepWithThem(g, (ServerLevel) g.level());
-        if (g.tickCount % 100 == 47 && g.level().dimension() == net.minecraft.world.level.Level.OVERWORLD) { // his own bed in reach and not his respawn point: he uses it, like a player clicking his base bed ("Respawn point set", day or night); after two deaths he came back at world spawn with his nook bed never set
+        if (g.tickCount % 100 == 47 && !onTheirOrder && g.level().dimension() == net.minecraft.world.level.Level.OVERWORLD) { // his own bed in reach and not his respawn point: he uses it, like a player clicking his base bed ("Respawn point set", day or night); after two deaths he came back at world spawn with his nook bed never set
             boolean spawnAtOwn = false; BlockPos rsp = g.getRespawnPosition(); if (rsp != null && g.level().isLoaded(rsp) && g.level().getBlockState(rsp).is(BlockTags.BEDS)) for (BlockPos b0 : g.myStations) if (b0.distSqr(rsp) <= 2) { spawnAtOwn = true; break; } // (his spawn is at one bed of his already: another one isn't clicked; the old lava-side bed and the nook bed took turns, a walk of 18 each time, 14:16)
             if (!spawnAtOwn) for (BlockPos b : g.myStations) { if (!g.level().isLoaded(b) || !g.level().getBlockState(b).is(BlockTags.BEDS) || b.distSqr(g.blockPosition()) > 4 * 4) continue;
                 final BlockPos hd = bedHeadOf(((ServerLevel) g.level()), b);
                 if (hd != null && !(g.getRespawnPosition() != null && g.getRespawnPosition().distSqr(hd) <= 2) && (com.claudemod.director.ClaudeLife.dayHere(g.level()) || sleepNotNow(g) != null) && !(g.currentTask instanceof Task.UseDoor) && g.tasks.stream().noneMatch(t0 -> t0 instanceof Task.UseDoor u && (u.pos().equals(hd) || u.pos().equals(b)))) { // by day: the click (the game sets the spawn); at night the sleep sets it
                     g.tasks.addFirst(new Task.UseDoor(hd, true)); ClaudeMod.LOGGER.info("[Claude life] his bed at {} isn't his spawn point: clicking it", hd.toShortString()); }
                 break; } }
-        if (g.tickCount % 100 == 85 && g.getRespawnPosition() == null) { // a bed of his standing somewhere and no spawn point set: that bed is it (two respawns into the spawn mobs in 12 s)
+        if (g.tickCount % 100 == 85 && !onTheirOrder && g.getRespawnPosition() == null) { // a bed of his standing somewhere and no spawn point set: that bed is it (two respawns into the spawn mobs in 12 s)
             for (BlockPos p : g.myStations) if (((ServerLevel) g.level()).isLoaded(p) && ((ServerLevel) g.level()).getBlockState(p).is(BlockTags.BEDS) && p.distSqr(g.blockPosition()) <= 24 * 24 && g.skillQueue.isEmpty()) { // (when he's by it with nothing on: a 90-block climb from the bottom of his mine to click it, then back down, was a loop)
                 { BlockPos hdC = bedHeadOf((ServerLevel) g.level(), p); String noC = hdC == null ? null : bedReachNo(g, (ServerLevel) g.level(), hdC, null); // (the one reach judgement: no walk to click a bed he can't get to, every 5 s, stage 2910)
                   if (noC != null) { nookSay(g, "spawnbed" + p.asLong(), "[Claude life] his bed at " + p.toShortString() + " isn't his spawn point yet, and it's out of his reach (" + bedReachSaid(noC) + "): no walk to click it (ClaudeLife)"); break; } }
@@ -364,7 +366,7 @@ public final class ClaudeLife {
         com.claudemod.entity.life.PitGuard.tick(g, ((ServerLevel) g.level())); // a fall into a hole by his door: he closes its mouth
         if (g.tickCount % 40 == 7 || g.isInWater() && g.tickCount % 5 == 0 || g.clutchAt != null) fillBucket(g, ((ServerLevel) g.level())); // (standing in the water he just threw under himself: scooped at once, before he walks off and leaves it flooding his stairs) // an empty bucket and water in reach: fill it (and take back the water he threw)
         if (g.tickCount % 100 == 0 || spareShieldDue(g)) equipArmor(g);
-        if (g.tickCount % 100 == 50) ironPiecemeal(g, ((ServerLevel) g.level())); // armor a piece at a time as the ingots come in
+        if (g.tickCount % 100 == 50 && !onTheirOrder) ironPiecemeal(g, ((ServerLevel) g.level())); // armor a piece at a time as the ingots come in
         if (g.tickCount % 20 == 13) collectMet(g, ((ServerLevel) g.level())); // the count reached mid-push: the rest of the rock left in the wall
         if (g.tickCount % 20 == 0 && g.urgentAttacker == null) guard(g, player);
         if (g.tickCount % 20 == 10) eatIfHungry(g, player);
@@ -375,11 +377,11 @@ public final class ClaudeLife {
         rememberMine(g);
         if (g.tickCount % 100 == 50 && !bpMode(g)) dropMisreadMine(g, ((ServerLevel) g.level()));
         if (g.tickCount % 100 == 0) dumpJunk(g);
-        if (g.tickCount % 20 == 7 && !bpMode(g)) lightTheMine(g, ((ServerLevel) g.level()));
-        if (g.tickCount % 20 == 11) grabWhatTheyTossed(g, player);
+        if (g.tickCount % 20 == 7 && !onTheirOrder && !bpMode(g)) lightTheMine(g, ((ServerLevel) g.level()));
+        if (g.tickCount % 20 == 11 && !onTheirOrder && !brain()) grabWhatTheyTossed(g, player); // (with a brain it's his to weigh: News)
         if (g.tickCount % 40 == 13) spotDiamonds(g, ((ServerLevel) g.level()));
-        if (g.tickCount % 100 == 37) mineSpottedOre(g, ((ServerLevel) g.level()));
-        if (g.tickCount % 200 == 71) redoSingleChest(g, ((ServerLevel) g.level()));
+        if (g.tickCount % 100 == 37 && !onTheirOrder) mineSpottedOre(g, ((ServerLevel) g.level()));
+        if (g.tickCount % 200 == 71 && !onTheirOrder) redoSingleChest(g, ((ServerLevel) g.level()));
         // the job's done and he found a mineshaft along the way: offer it, once
         if (g.tickCount % 100 == 41 && !g.mineshaftOffered && !g.spottedMineshafts.isEmpty() && (g.playerGoal.isBlank() || g.playerGoal.startsWith("done"))
                 && g.tasks.isEmpty() && g.skillQueue.isEmpty()) {
@@ -388,8 +390,8 @@ public final class ClaudeLife {
             ClaudeChat.say(player, "oh, found an old mineshaft at " + m.getX() + " " + m.getY() + " " + m.getZ() + " while digging. want to go loot it sometime?", "mineshaft offer");
         }
         if (g.tickCount % 20 == 17) noticeStuck(g, player);
-        if (g.tickCount % 100 == 23 && !bpMode(g)) frameEntrance(g, ((ServerLevel) g.level())); // (blueprint mode: the doorway is row 0's shell)
-        if (g.tickCount % 100 == 61) collectFinishedFurnaces(g, ((ServerLevel) g.level()));
+        if (g.tickCount % 100 == 23 && !onTheirOrder && !bpMode(g)) frameEntrance(g, ((ServerLevel) g.level())); // (blueprint mode: the doorway is row 0's shell)
+        if (g.tickCount % 100 == 61 && !onTheirOrder) collectFinishedFurnaces(g, ((ServerLevel) g.level()));
         if (g.tickCount % 200 == 141 && !g.commandActive) { // sundown, out in the open with no iron on: under cover BEFORE the mobs spawn, like a player on his first night (caught out at dark, he died to a drowned and a skeleton between half-built towers)
             long tod = ((ServerLevel) g.level()).getDayTime() % 24000;
             boolean onHisTower = g.pillarBlocks.contains(g.blockPosition().below()) || g.currentTask instanceof Task.Pillar || g.tasks.peek() instanceof Task.Pillar; // up his own tower (a skytower sees the sky and is still cover): sheltered already (re-sent every 10 s, he rebuilt the same tower over and over)
@@ -409,7 +411,7 @@ public final class ClaudeLife {
                     BlockPos table1 = findNear(((ServerLevel) g.level()), slept, 4, b -> b.is(Blocks.CRAFTING_TABLE)); if (table1 != null) { g.tempStations.add(table1.immutable()); }
                     ClaudeMod.LOGGER.info("[Claude life] morning: his bed at {} is out in the field, not at home: taking it up", slept.toShortString());
                 } } dawnSeen().put(g.getUUID(), day); }
-        if (g.tickCount % 600 == 77 && !bpMode(g)) checkMineAroundHim(g, ((ServerLevel) g.level()));
+        if (g.tickCount % 600 == 77 && !onTheirOrder && !bpMode(g)) checkMineAroundHim(g, ((ServerLevel) g.level()));
         if (g.tickCount % 1200 == 333) { // where he last found animals, kept in his saved state (a relaunch wiped it and he swept 350 empty blocks)
             var tag = PlayerProfile.mine(player);
             BlockPos seen = animalsSeen().get(g.getUUID());
@@ -426,7 +428,6 @@ public final class ClaudeLife {
                 else if (bridgeBlocks != null) { long[] arr = bridgeBlocks().stream().mapToLong(BlockPos::asLong).sorted().toArray(); if (!java.util.Arrays.equals(arr, tag.getLongArray("bridges"))) { tag.putLongArray("bridges", arr); PlayerProfile.setMine(player, tag); } }
             }
         }
-        boolean onTheirOrder = com.claudemod.entity.life.ExactSpot.lesson(g, player) || g.commandActive && g.lastStep != null && (g.lastStep.skill().equals("go_to") || g.lastStep.skill().equals("follow")) && player.distanceTo(g) <= 24; // (their go_to/follow with them by him: his upkeep rounds wait; "my nook plan pulled me off" in their lesson, 14:53)
         if (g.tickCount % 100 == 47) lowFoodSay(g, player, onTheirOrder || g.staying);
         if (!onTheirOrder) homeUpkeep(g, player);
         if (g.tickCount % 40 == 29 && !onTheirOrder) mineDeathRepair(g, ((ServerLevel) g.level())); // where he died in his mine: lit and walled the moment he's back by it
@@ -438,7 +439,7 @@ public final class ClaudeLife {
                 && ((g.currentTask == null && g.tasks.isEmpty()) || (g.lastStep != null && java.util.Set.of("string", "bone", "bone_meal", "arrow", "fishing_rod", "bow").contains(g.lastStep.target())))) { // the user: a distraction from the job in hand is a bug; only when idle, or when string/bones are the job (it broke off a walk to his mine for a skeleton) // the user: a player knows spiders and cobwebs mean string, skeletons bones and arrows, and takes them when they're about
             stringRound(g, ((ServerLevel) g.level()));
         }
-        if (g.tickCount % 20 == 9 && !spawnerJob(g, player) && !com.claudemod.entity.ClaudeSpawner.testing) clearOnSight(g, player);
+        if (g.tickCount % 20 == 9 && !spawnerJob(g, player) && !onTheirOrder && !com.claudemod.entity.ClaudeSpawner.testing) clearOnSight(g, player);
         if (g.tickCount % 20 == 11) unansweredBite(g);
         if (g.tickCount % 200 == 37) { // an aquifer, not a leak: 25+ water plugs in 5 minutes (40 took 7 minutes of plugging at y13) and the water still coming (every cobble he dug went straight back into it for 10 minutes); a player gives that mine up and digs a fresh one on dry ground
             BlockPos nKey = new BlockPos(0, -30010, 0), tKey = new BlockPos(0, -30011, 0);
@@ -455,12 +456,12 @@ public final class ClaudeLife {
             }
         }
         if (g.tickCount % 20 == 9) nookFocus(g, ((ServerLevel) g.level())); // the nook he's nearest by his tunnels: the one he uses (one per branch level)
-        if ((g.tickCount % 600 == 421 || (g.nook != null && g.tickCount % 40 == 21 && !com.claudemod.entity.ClaudeSpawner.testing)) && (!com.claudemod.entity.ClaudeSpawner.testing || g.nook != null)) furnaceWallUpkeep(g, ((ServerLevel) g.level())); // (his nook every 2 s: walking past it he is in range only a few seconds)
-        if (g.tickCount % 600 == 521 && !com.claudemod.entity.ClaudeSpawner.testing) groveUpkeep(g, ((ServerLevel) g.level())); // saplings on him go into his groves
-        BaseYard.passingCraters(g, (ServerLevel) g.level()); // a creeper's crater by his mine's way in or his portal's: filled passing by, when it's calm (rehearsal s1-5c1c 12-17)
-        BaseYard.leavingYard(g, (ServerLevel) g.level()); // setting off from his yard: the holes by his house filled first, the tick he sets off (once a second it fell where his walk happened to have taken him: Day to Day 12-17, stage 2213)
+        if (!onTheirOrder && (g.tickCount % 600 == 421 || (g.nook != null && g.tickCount % 40 == 21 && !com.claudemod.entity.ClaudeSpawner.testing)) && (!com.claudemod.entity.ClaudeSpawner.testing || g.nook != null)) furnaceWallUpkeep(g, ((ServerLevel) g.level())); // (his nook every 2 s: walking past it he is in range only a few seconds)
+        if (g.tickCount % 600 == 521 && !onTheirOrder && !com.claudemod.entity.ClaudeSpawner.testing) groveUpkeep(g, ((ServerLevel) g.level())); // saplings on him go into his groves
+        if (!onTheirOrder) BaseYard.passingCraters(g, (ServerLevel) g.level()); // a creeper's crater by his mine's way in or his portal's: filled passing by, when it's calm (rehearsal s1-5c1c 12-17)
+        if (!onTheirOrder) BaseYard.leavingYard(g, (ServerLevel) g.level()); // setting off from his yard: the holes by his house filled first, the tick he sets off (once a second it fell where his walk happened to have taken him: Day to Day 12-17, stage 2213)
         if (g.tickCount % 20 == 13) com.claudemod.entity.life.TempLedger.tick(g, ((ServerLevel) g.level())); // his temporary blocks (the user: a block he put down and walked away from is litter): gone ones off, failed goes noted, the idle tidy, the trees he owes, and the litter report (log, trace) for what he left behind
-        if (g.tickCount % 600 == 571 && !com.claudemod.entity.ClaudeSpawner.testing) farmUpkeep(g, ((ServerLevel) g.level())); // the farm kept, harvested, replanted // the furnace wall gets finished over time
+        if (g.tickCount % 600 == 571 && !onTheirOrder && !com.claudemod.entity.ClaudeSpawner.testing) farmUpkeep(g, ((ServerLevel) g.level())); // the farm kept, harvested, replanted // the furnace wall gets finished over time
         // Valuables in his pocket and a chest of his in reach: in it goes, like a player who's lost a stack of diamonds to a creeper once (the user's rule); a craft fetches it back out
         if (g.tickCount % 1200 == 901 && !g.commandActive && !(g.lastStep != null && g.lastStep.skill().equals("build_my_place")) && g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("build_my_place")) && !(g.currentTask instanceof Task.Attack) && !(g.currentTask instanceof Task.Flee) && !(g.currentTask instanceof Task.Wait)
                 && g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("store"))) {
@@ -1918,6 +1919,38 @@ public final class ClaudeLife {
         ClaudeMod.LOGGER.info("[Claude life] tidying up: taking down {} cover block(s) he left at {}", n, best.toShortString());
     }
 
+    /** His brain can be asked: the key's there and on, or a stage stands in for it. */
+    public static boolean brain() { return ClaudeEntity.brainDriven() || ClaudeApi.testHead != null; }
+    /**
+     * A job of theirs is in hand, open between its legs, or a lesson is on: nothing of his own starts beside it till it's done,
+     * they say otherwise or his brain picks it (the user 12-21: "lets go fuck up that witch" at 18:36:19, and 31 walks more after
+     * junk on a ledge while they died twice). His reflexes run on. In his mine its rounds are how the digging is done: they run
+     * there for a job that works in it, never on a walk, a follow or a fight of theirs.
+     */
+    public static boolean theirJob(ClaudeEntity g, ServerPlayer player) {
+        if (com.claudemod.entity.life.ExactSpot.lesson(g, player) || g.staying || waitingForAsk(g) && "yes".equals(g.prefs.get("follow_told"))) return true; // ("stay" and "follow me" are orders too, till the next one)
+        if (!g.commandActive && !(openAsks != null && openAsks.get(g.getUUID()) instanceof Object[] a && a[0].equals(g.playerGoal))) return false;
+        Skills.Step now = g.tasks.isEmpty() && g.currentTask == null && !g.skillQueue.isEmpty() ? g.skillQueue.peek() : g.lastStep;
+        return now != null && java.util.Set.of("go_to", "follow", "fight").contains(now.skill()) || !inHisMine(g, g.blockPosition());
+    }
+    /** pick_up's no: nothing lying there (what was about, on the log), or nothing his pickup would take, each with its reason (a walk there and back for nothing before). Null: these are his to get. */
+    private static String nothingToPick(ClaudeEntity g, ServerPlayer player, ServerLevel level, String target, Item want, net.minecraft.world.phys.AABB area, BlockPos c, List<net.minecraft.world.entity.item.ItemEntity> drops) {
+        if (drops.isEmpty()) { /* the user 01:30: "there were bows and arrows": the miss said nothing of what WAS there; every drop and stuck arrow round him and them, and why each was passed over */
+            var wide = new net.minecraft.world.phys.AABB(g.blockPosition()).minmax(new net.minecraft.world.phys.AABB(player.blockPosition())).inflate(24);
+            StringBuilder seen = new StringBuilder();
+            for (var i : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, wide, net.minecraft.world.entity.Entity::isAlive))
+                seen.append(String.format("%s x%d at %s (%.0f from him%s%s); ", Crafting.name(i.getItem().getItem()), i.getItem().getCount(), i.blockPosition().toShortString(), i.distanceTo(g), area.contains(i.position()) ? "" : ", outside the search", g.isGift(i) ? ", a gift he gave" : ""));
+            for (var a : level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class, wide, net.minecraft.world.entity.Entity::isAlive))
+                seen.append(String.format("a stuck arrow entity at %s (pickup %s, %.0f from him: not an item drop, pick_up never looks at these); ", a.blockPosition().toShortString(), a.pickup, a.distanceTo(g)));
+            ClaudeMod.LOGGER.info("[Claude skill] pick_up {}: nothing matched in the search ({} round {} and {}); what's about: {}", target, "16", g.blockPosition().toShortString(), c.toShortString(), seen.length() == 0 ? "no drops or arrows at all within 24" : seen);
+            return "failed: nothing " + (want == null ? "" : Crafting.name(want) + " ") + "lying on the ground near you or them";
+        }
+        java.util.Set<String> no = new java.util.LinkedHashSet<>(); int n = drops.size();
+        drops.removeIf(i -> { String why = com.claudemod.entity.goals.WorkGoal.pickupSkip(g, i); if (why != null) no.add(Crafting.name(i.getItem().getItem()) + ": " + why); return why != null; });
+        return drops.isEmpty() ? "failed: " + n + " drop(s) there, none taken: " + String.join("; ", no) : null;
+    }
+    /** What he's on is his own idea, no job of theirs, done or none: their order takes its place, it never waits behind it or goes back to it. */
+    public static boolean ownWork(ClaudeEntity g) { return !g.commandActive && (g.playerGoal == null || g.playerGoal.isBlank() || g.playerGoal.startsWith("done")); }
     /** Following by default: no request, no open-ended job, and they haven't told him to do his own thing. */
     private static boolean waitingForAsk(ClaudeEntity g) {
         if (g.getTarget() == null && com.claudemod.entity.ClaudeSpawner.alone()) return false; // playing alone with nobody on: no one to wait on or hang about, his own work
@@ -2206,7 +2239,7 @@ public final class ClaudeLife {
         final String blocked = g.blockedOn; g.blockedOn = null; // (one think-through a block, asked now whatever comes back; the same failure again is the watchdog's next rung)
         final boolean stuck = com.claudemod.entity.life.Stuck.takeReal(g); // (a real stuck: the think model past its hourly cap, ClaudeApi.stuckModel)
         final String[] known = blocked == null ? null : Lessons.worked(blocked); // (a way of his own that worked for this block before: the everyday planner takes it again, no think needed)
-        String turn = Persona.lifeTurn(player.getGameProfile().getName(), sit, skills, g.goal, stopHeld(g) ? stopNote(g) : g.playerGoal) + saidNoTurn(g) + (blocked == null ? "" : (known != null ? Persona.lessonTurn(blocked, known[0], known[1], known[2]) : Persona.blockedTurn(blocked)) + com.claudemod.entity.life.Stuck.snapshot(g) + (known != null || Lessons.failedWay(blocked) == null ? "" : "A way you tried for this before, which failed: " + Lessons.failedWay(blocked) + "\n")); // (the real picture with the think: the ground round him, what his rules refused and where, the ways out that bend one, priced) // (after their stop: what they want is nothing, said so, not "nothing in particular" with stay_close on)
+        String turn = Persona.lifeTurn(player.getGameProfile().getName(), sit, skills, g.goal, stopHeld(g) ? stopNote(g) : g.playerGoal) + com.claudemod.entity.life.News.describe(g, player) + saidNoTurn(g) + (blocked == null ? "" : (known != null ? Persona.lessonTurn(blocked, known[0], known[1], known[2]) : Persona.blockedTurn(blocked)) + com.claudemod.entity.life.Stuck.snapshot(g) + (known != null || Lessons.failedWay(blocked) == null ? "" : "A way you tried for this before, which failed: " + Lessons.failedWay(blocked) + "\n")); // (the real picture with the think: the ground round him, what his rules refused and where, the ways out that bend one, priced) // (after their stop: what they want is nothing, said so, not "nothing in particular" with stay_close on)
         final int planStarted = g.tickCount;
         java.util.concurrent.CompletableFuture<com.google.gson.JsonObject> ask;
         try {
@@ -4630,16 +4663,7 @@ public final class ClaudeLife {
                 var drops = new ArrayList<>(level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, area,
                         i -> i.isAlive() && !g.isGift(i) && (want == null || i.getItem().is(want) || (target.contains("tool") && i.getItem().getItem() instanceof net.minecraft.world.item.TieredItem))));
                 if (drops.isEmpty() && Primitives.open(g)) { ClaudeMod.LOGGER.info("[Claude prim] pick_up: nothing left lying near him after the digs, it's on him already (ClaudeLife.runSkill)"); return "nothing left lying about to pick up (it's on me already)"; } // (the patch's own pickup took it before the patch went back)
-                if (drops.isEmpty()) { /* the user 01:30: "there were bows and arrows": the miss said nothing of what WAS there; every drop and stuck arrow round him and them, and why each was passed over */
-                    var wide = new net.minecraft.world.phys.AABB(g.blockPosition()).minmax(new net.minecraft.world.phys.AABB(player.blockPosition())).inflate(24);
-                    StringBuilder seen = new StringBuilder();
-                    for (var i : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, wide, net.minecraft.world.entity.Entity::isAlive))
-                        seen.append(String.format("%s x%d at %s (%.0f from him%s%s); ", Crafting.name(i.getItem().getItem()), i.getItem().getCount(), i.blockPosition().toShortString(), i.distanceTo(g), area.contains(i.position()) ? "" : ", outside the search", g.isGift(i) ? ", a gift he gave" : ""));
-                    for (var a : level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class, wide, net.minecraft.world.entity.Entity::isAlive))
-                        seen.append(String.format("a stuck arrow entity at %s (pickup %s, %.0f from him: not an item drop, pick_up never looks at these); ", a.blockPosition().toShortString(), a.pickup, a.distanceTo(g)));
-                    ClaudeMod.LOGGER.info("[Claude skill] pick_up {}: nothing matched in the search ({} round {} and {}); what's about: {}", target, "16", g.blockPosition().toShortString(), c.toShortString(), seen.length() == 0 ? "no drops or arrows at all within 24" : seen);
-                    return "failed: nothing " + (want == null ? "" : Crafting.name(want) + " ") + "lying on the ground near you or them";
-                }
+                { String none = nothingToPick(g, player, level, target, want, area, c, drops); if (none != null) return none; }
                 drops.sort(Comparator.comparingDouble(i -> i.distanceToSqr(g)));
                 int hops = 0;
                 for (var d : drops) {
@@ -9715,7 +9739,7 @@ public final class ClaudeLife {
     private static void grabWhatTheyTossed(ClaudeEntity g, ServerPlayer player) {
         if (g.currentTask instanceof Task.Pickup || g.tasks.peek() instanceof Task.Pickup) return;
         var tossed = ((ServerLevel) g.level()).getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, g.getBoundingBox().inflate(12, 6, 12),
-                i -> i.isAlive() && !g.isGift(i) && i.getOwner() == player && !g.attempts.any.containsKey(i.blockPosition()));
+                i -> i.isAlive() && !g.isGift(i) && i.getOwner() == player && !g.attempts.any.containsKey(i.blockPosition()) && com.claudemod.entity.goals.WorkGoal.pickupSkip(g, i) == null); // (what his pickup would refuse is left: 74 walks to junk 7 up it never took, rr-audit 18:33-18:41 12-21)
         if (tossed.isEmpty()) return;
         var it = tossed.get(0);
         if (g.getInventory().getFreeSlot() < 0 && g.getInventory().getSlotWithRemainingSpace(it.getItem()) < 0) return; // no room for it
@@ -16316,6 +16340,7 @@ public final class ClaudeLife {
     /** A job's steps taken on: their order as parsed, or the job he set aside picked up again (the very steps it had left). */
     private static void commandQueue(ClaudeEntity g, ServerPlayer player, List<Skills.Step> queue, String goal, String change) {
         g.stuckNote = ""; // a new job: whatever he was stuck on is behind him
+        if (!"add_after".equals(change) && !"do_first".equals(change)) g.prefs.remove("follow_told");
         if (legRuns != null && !openingLeg) legRuns.remove(g.getUUID()); // (steps they gave: no leg of his planner's)
         jobStart().clear(); // what he carries now: the report afterwards says what really changed
         for (var it : g.getInventory().items) if (!it.isEmpty()) jobStart().merge(it.getItem(), it.getCount(), Integer::sum);
@@ -16730,7 +16755,7 @@ public final class ClaudeLife {
         endStopHold(g, "\"follow\"");
         if (player.isSpectator()) g.prefs.put("follow_spectator", "yes"); else g.prefs.remove("follow_spectator"); // (told to follow by someone spectating: he does, till "stay")
         if (com.claudemod.entity.life.Whereabouts.lookFor(g, player) == null) { // ("follow me": a look round for them first) // he doesn't know where they are: asks, keeps at his work; the idle follow picks them up once he sees, hears or is told
-            g.prefs.put("stay_close", "yes"); g.staying = false;
+            g.prefs.put("stay_close", "yes"); g.prefs.put("follow_told", "yes"); g.staying = false;
             com.claudemod.entity.life.Whereabouts.askWhere(g, player);
             ClaudeMod.LOGGER.info("[Claude command] \"follow\" but he doesn't know where they are: asked, carrying on");
             return;
@@ -16739,7 +16764,7 @@ public final class ClaudeLife {
         setAside(g, "follow me"); stopAll(g); // "follow me" means drop what you're doing and come with me
         g.playerGoal = ""; // no job now: just with them (the job's kept for "continue")
         g.prefs.remove("ongoing_job");
-        g.prefs.put("stay_close", "yes");
+        g.prefs.put("stay_close", "yes"); g.prefs.put("follow_told", "yes"); // (their word, not his habit of hanging about: his own rounds wait on it, theirJob)
         if (player.isSpectator()) g.prefs.put("follow_spectator", "yes");
         g.staying = false;
         if (toThem(g, player) > 6 && !notGearedForThere(g, player)) { Task.GoTo fw0 = new Task.GoTo(groundUnder(g, player), 4); g.tasks.add(fw0); noteFollowWalk(g, fw0, toThem(g, player), "\"follow\" (ClaudeLife.follow)"); } // (where he sees them, or last knew them; not into a place he has seen is dangerous, short of its gear: the gate says so)
@@ -16749,7 +16774,7 @@ public final class ClaudeLife {
     public static void stay(ClaudeEntity g) {
         endStopHold(g, "\"stay\"");
         g.staying = true;
-        g.prefs.remove("stay_close"); g.prefs.remove("follow_spectator");
+        g.prefs.remove("stay_close"); g.prefs.remove("follow_spectator"); g.prefs.remove("follow_told");
         clearTasks(g);
         g.skillQueue.clear();
         g.getNavigation().stop();
@@ -16855,6 +16880,7 @@ public final class ClaudeLife {
      * his next plan was "stay with Fat_Herobrine and keep out of his way", go_to and follow, "where'd you go?" with them 2 off).
      */
     public static void theyStopped(ClaudeEntity g, String words) {
+        g.prefs.remove("follow_told");
         if (words != null && words.toLowerCase().matches(".*\\b(stop moving|stand still|stay still|hold still|don'?t move|do not move|freeze|stay (there|here|put))\\b.*")) { // a stop for his body, not the job: he stands where he is ("literally stop moving": he went on chopping logs, live 00:48)
             setAside(g, words); stopAll(g); stay(g);
             ClaudeMod.LOGGER.info("[Claude command] they said \"{}\": standing still where he is till they say otherwise (ClaudeLife.theyStopped)", words);

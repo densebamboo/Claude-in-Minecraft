@@ -39,6 +39,13 @@ public final class ClaudeApi {
         return complete(player, truthBlock, Persona.CONVERSATION_GUIDE, Persona.conversationTurn(player.getGameProfile().getName(), message, directed));
     }
 
+    /** Something happened with them and nobody spoke (News): the same reply as to their chat. */
+    public static CompletableFuture<JsonObject> happened(ServerPlayer player, String what, String truthBlock) {
+        String turn = Persona.happenedTurn(player.getGameProfile().getName(), what);
+        if (testHead != null) return CompletableFuture.completedFuture(testHead.apply(truthBlock + "\n" + turn)); // (tests: the head stood in for)
+        return complete(player, truthBlock, Persona.CONVERSATION_GUIDE, turn);
+    }
+
     /** Records a line in the per-player memory Claude sees on every call. Cleared on restart. */
     public static void remember(ServerPlayer player, String speaker, String line) {
         Deque<String[]> log = memory(player);

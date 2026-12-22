@@ -22,6 +22,8 @@ final class BrainStages {
             return switch (stage[0]) {
                 case 2950 -> st2950(stage, t, c, h, level, mock);
                 case 2957 -> st2957(stage, t);
+                case 2954 -> st2954(stage, t, c, h, level, mock);
+                case 2955, 2956 -> st2955(stage, t, c, h, level, mock);
                 default -> false;
             };
         } catch (AssertionError e) { ClaudeApi.testHead = null; throw e; }
@@ -88,5 +90,90 @@ final class BrainStages {
         ClaudeBodyTest.check(!body.contains("cache_control") && body.contains("SITUATION-A") && own[0].contains("ars_nouveau"), "the think's request: " + body.substring(0, 300));
         ClaudeBodyTest.check(own[0].length() + own[1].length() < 24000, "the think's fixed part is " + (own[0].length() + own[1].length()) + " characters, under 24000 wanted (it was ~74000)");
         ClaudeBodyTest.pass(stage, t, "the strong model's think: " + (own[0].length() + own[1].length()) + " characters fixed, nothing cached, every skill named, the one in trouble in full"); return true;
+    }
+
+    /** A thing they throw him: a real drop with their name on it, lying at p. */
+    private static net.minecraft.world.entity.item.ItemEntity thrown(ServerLevel level, ServerPlayer from, net.minecraft.world.phys.Vec3 p, net.minecraft.world.item.ItemStack st) {
+        var it = new net.minecraft.world.entity.item.ItemEntity(level, p.x, p.y, p.z, st); it.setDeltaMovement(0, 0, 0); it.setThrower(from); it.setNoPickUpDelay(); level.addFreshEntity(it); return it;
+    }
+    private static com.google.gson.JsonObject reply(String text, String change, String goal, String steps) { return com.google.gson.JsonParser.parseString("{\"text\":\"" + text + "\",\"action\":\"none\",\"new_goal\":\"" + goal + "\",\"plan_change\":\"" + change + "\",\"standing\":[],\"steps\":[" + steps + "]}").getAsJsonObject(); }
+
+    /**
+     * Stage 2954 (rr-audit 18:33-18:41 12-21, BUGS row E): junk they threw onto a ledge 7 up. "they tossed him Rotten Flesh:
+     * grabbing it" each second, 74 times, his pickup leaving it each time ("the climb is worth more than it"); "lets go fuck up
+     * that witch" at 18:36:19 dropped the 169 tasks and the rule put the walks back 4 s later. They died twice. Here: the same
+     * three drops on a shelf, then the order to fight a zombie 14 off. From the order on, no walk of his goes to the junk, and the
+     * zombie is dead within 20 s. His brain was told of the junk, once, and left it. Red on main: the walk is back within a second.
+     */
+    private static int s2954T0, s2954Asked; private static java.util.UUID s2954Mob;
+    private static boolean st2954(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52954, 160, 53100), shelf = o.offset(5, 6, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2954T0 = -1; s2954Asked = 0; turns.clear(); ClaudeBodyTest.basePlatform(level, o, 16); }
+        if (t[0] <= 12) { mock[0].teleportTo(level, o.getX() - 3.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Whereabouts.toldQuiet(c, mock[0], mock[0].position()); } // (there from the first tick: he set off after them to the world's template, 15 million blocks away)
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) if (!m.getUUID().equals(s2954Mob)) m.discard();
+        if (t[0] == 10) {
+            ClaudeBodyTest.basePlatform(level, o, 16); ClaudeBodyTest.hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c);
+            for (BlockPos q : BlockPos.betweenClosed(shelf.offset(0, 0, -1), shelf.offset(2, 0, 1))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            c.prefs.put("stay_close", "yes"); // (with them, as he is by default: hanging about, no job of his own)
+            c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_SWORD));
+            ClaudeApi.testHead = turn -> { turns.add(turn); if (turn.contains("they threw you")) s2954Asked++; return turn.contains("Nobody said anything") ? reply("nah you keep that", "none", "", "") : plan("", "nothing to do", step("wait", "")); };
+        }
+        if (t[0] == 20) { int k = 0; for (var it : new net.minecraft.world.item.Item[] {net.minecraft.world.item.Items.ROTTEN_FLESH, net.minecraft.world.item.Items.BLUE_ORCHID, net.minecraft.world.item.Items.STICK}) com.claudemod.entity.life.Perception.noteSeenTest(c, thrown(level, mock[0], new net.minecraft.world.phys.Vec3(shelf.getX() + 0.5, shelf.getY() + 3, shelf.getZ() - 0.5 + k++), new net.minecraft.world.item.ItemStack(it))); }
+        if (t[0] == 20 + 20 * 8) {
+            var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); z.moveTo(o.getX() - 13.5, o.getY(), o.getZ() + 0.5, 0, 0); z.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEATHER_HELMET)); s2954Mob = z.getUUID(); level.addFreshEntity(z);
+            ClaudeLife.command(c, mock[0], com.google.gson.JsonParser.parseString("[{\"skill\":\"fight\",\"target\":\"zombie\",\"count\":1,\"where\":\"near_them\"}]").getAsJsonArray(), "zombie", "replace"); s2954T0 = t[0]; return true;
+        }
+        if (s2954T0 < 0) return true;
+        var all = new java.util.ArrayList<com.claudemod.entity.life.Task>(c.tasks); if (c.currentTask != null) all.add(c.currentTask);
+        for (var q : all) if (q instanceof com.claudemod.entity.life.Task.GoTo go && go.pos().getY() >= o.getY() + 3) {
+            ClaudeApi.testHead = null; ClaudeBodyTest.check(false, "told to fight the zombie, and " + (t[0] - s2954T0) + " ticks later a walk to the junk on the shelf is on his list: " + go + "; doing " + c.currentTask); }
+        var mob = level.getEntity(s2954Mob);
+        if (mob == null || !mob.isAlive()) {
+            int asked = s2954Asked; ClaudeApi.testHead = null; ClaudeBodyTest.hEnd(c, level, o); s2954Mob = null;
+            ClaudeBodyTest.check(asked == 1, "his brain was asked " + asked + " times about what they threw, once wanted");
+            ClaudeBodyTest.pass(stage, t, "junk on a ledge: his brain asked once and it stayed there; their fight done " + (t[0] - s2954T0) / 20 + " s after the word, no walk to the junk in it"); return true;
+        }
+        ClaudeBodyTest.check(t[0] < s2954T0 + 20 * 20, "told to fight the zombie: it's still alive after 20 s, he is at " + c.blockPosition().toShortString() + " doing " + c.currentTask);
+        return true;
+    }
+
+    /**
+     * Stages 2955 and 2956 (rr-audit 18:36:59 and 18:38:40 12-21, BUGS row H): they died beside him twice; he heard it both times
+     * and nothing was said or done. 2955: they die 6 off in his sight with a sword and bread on them. 2956: two hard blows on them in
+     * 2 s, still alive. His brain is asked within 3 s, knows what happened, and for the death where their things lie, what they
+     * are and how long they last; the word and the step it answers with are his (return_drops here, never a rule's). Red on main: nothing asks it.
+     */
+    private static int s2955T0;
+    private static boolean st2955(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        boolean death = stage[0] == 2955; BlockPos o = new BlockPos(52954, 160, death ? 53250 : 53400), them = o.offset(6, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2955T0 = -1; turns.clear(); ClaudeBodyTest.basePlatform(level, o, 14); }
+        if (t[0] <= 12) { mock[0].teleportTo(level, them.getX() + 0.5, them.getY(), them.getZ() + 0.5, 90f, 0f); com.claudemod.entity.life.Whereabouts.toldQuiet(c, mock[0], mock[0].position()); }
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+        if (t[0] == 10) {
+            ClaudeBodyTest.basePlatform(level, o, 14); ClaudeBodyTest.hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c);
+            c.prefs.put("stay_close", "yes"); mock[0].getInventory().clearContent(); mock[0].setHealth(20); mock[0].teleportTo(level, them.getX() + 0.5, them.getY(), them.getZ() + 0.5, 90f, 0f);
+            ClaudeApi.testHead = turn -> { turns.add(turn); return turn.contains("Nobody said anything") ? reply("oh no, i got your stuff", "do_first", "", death ? step("return_drops", "") : "") : plan("", "nothing to do", step("wait", "")); };
+        }
+        if (t[0] == 100) { // (their first 3 s in the world take no harm)
+            turns.clear(); s2955T0 = t[0]; mock[0].getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.IRON_SWORD)); mock[0].getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD, 5));
+            if (death) mock[0].die(level.damageSources().magic()); else { mock[0].getAbilities().invulnerable = false; mock[0].invulnerableTime = 0; mock[0].hurt(level.damageSources().magic(), 6); }
+        }
+        if (death && t[0] >= 100 && t[0] < 118) c.getLookControl().faceNow(net.minecraft.world.phys.Vec3.atCenterOf(o.offset(-10, 1, 0))); // (his back to them as they fall: he heard it, and turns to look)
+        if (!death && t[0] == 140) { mock[0].invulnerableTime = 0; mock[0].hurt(level.damageSources().magic(), 6); mock[0].getAbilities().invulnerable = true; s2955T0 = t[0]; ClaudeBodyTest.check(mock[0].getHealth() <= 8.5f, "scene: the blows did nothing to them, health " + mock[0].getHealth()); }
+        if (s2955T0 < 0 || t[0] < s2955T0 + 5) return true;
+        String told = turns.stream().filter(x -> x.contains("Nobody said anything")).findFirst().orElse(null);
+        if (told == null) { if (t[0] >= s2955T0 + 60) { ClaudeApi.testHead = null; mock[0].setHealth(20); ClaudeBodyTest.check(false, "they " + (death ? "died" : "were hurt badly") + " 6 blocks from him, and 3 s on his brain hasn't been asked a thing"); } return true; }
+        if (!death) {
+            ClaudeApi.testHead = null; mock[0].setHealth(20); mock[0].getInventory().clearContent(); ClaudeBodyTest.hEnd(c, level, o);
+            ClaudeBodyTest.check(told.contains("being hurt badly") && told.contains("2 hit(s)"), "asked, but not of the blows on them: " + told.substring(Math.max(0, told.length() - 900)));
+            ClaudeBodyTest.pass(stage, t, "two hard blows on them in his sight: his brain asked within 3 s, with what it saw"); return true;
+        }
+        if (c.lastStep == null || !c.lastStep.skill().equals("return_drops")) { if (t[0] >= s2955T0 + 100) { ClaudeApi.testHead = null; ClaudeBodyTest.check(false, "his brain said to get their things and he isn't at it: " + c.lastSkillLine + ", queue " + c.skillQueue); } return true; }
+        ClaudeApi.testHead = null; ClaudeBodyTest.hEnd(c, level, o); mock[0].setLastDeathLocation(java.util.Optional.empty());
+        String line = told.lines().filter(x -> x.startsWith("THEIR THINGS")).findFirst().orElse("(no THEIR THINGS line)");
+        ClaudeBodyTest.check(line.contains(them.toShortString()) && line.contains("Iron Sword") && line.contains("5 Bread") && line.contains("gone about 29"), "their things as his brain was told them: " + line);
+        ClaudeBodyTest.pass(stage, t, "they died in his sight: his brain asked at once, told where their things lay and how long they last, and he went for them by its word"); return true;
     }
 }

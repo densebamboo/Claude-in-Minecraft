@@ -106,6 +106,7 @@ public final class PlayerActivityListener {
 
     public static void onDeath(LivingDeathEvent e) {
         if (e.getEntity() instanceof ServerPlayer p) {
+            com.claudemod.entity.life.News.died(p, e.getSource());
             String cause = e.getSource().getMsgId();
             log(p, new ActivityEvent.Died(cause, System.currentTimeMillis()));
             return;
@@ -134,6 +135,7 @@ public final class PlayerActivityListener {
             com.claudemod.ClaudeMod.LOGGER.info("[Claude piglin] he hurt a {} for {} ({}, by {}) doing {}", pg.getType().getDescription().getString(), e.getNewDamage(), e.getSource().getMsgId(), e.getSource().getDirectEntity() == g ? "his hand" : e.getSource().getDirectEntity() == null ? "nothing" : e.getSource().getDirectEntity().getType().getDescription().getString(), g.currentTask == null ? "nothing" : g.currentTask);
         if (e.getEntity() instanceof ServerPlayer p) {
             float dmg = e.getNewDamage();
+            com.claudemod.entity.life.News.hurt(p, dmg, e.getSource());
             if (dmg >= 4.0f) {
                 // Don't log "you took damage from Claude" -- the LLM would say "you took damage from me"
                 Entity attacker = e.getSource().getEntity();

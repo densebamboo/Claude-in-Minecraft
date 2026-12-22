@@ -2244,7 +2244,7 @@ public final class ClaudeBodyTest {
     }
     private static boolean calm(net.minecraft.world.level.Level lv, BlockPos q) { var s = lv.getBlockState(q); return !(s.getBlock() instanceof net.minecraft.world.level.block.BaseFireBlock) && !s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA) && !(s.getBlock() instanceof net.minecraft.world.level.block.PowderSnowBlock); }
     static void scenarioReset(ClaudeEntity c) {
-        c.work.forgetBreathForTest();
+        c.work.forgetBreathForTest(); com.claudemod.entity.life.News.reset(c);
         com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.ContactHarm.resetForTest(c); com.claudemod.entity.life.Bestiary.forgetForTest(); // (what he saw, heard and felt, the fluids he looked at, the blocks that hurt him, the mobs' records: the last stage's world, not this one's)
         com.claudemod.entity.life.MineBlueprint.floorForTest = null; // (a stage's own mine floor, nightMine's, gone with its stage)
         com.claudemod.director.Undo.reset(c); // (the last stage's order is no job to undo here)
@@ -11503,7 +11503,7 @@ public final class ClaudeBodyTest {
             case 2541: return BlazeHoldStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 2542: return BlazeHoldStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 2480: return DrownStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
-            case 2950, 2957: return BrainStages.run(stage, t, c, h, level, mock); // (the brain leads; its own class: this one's constant pool is full)
+            case 2950, 2954, 2955, 2956, 2957: return BrainStages.run(stage, t, c, h, level, mock); // (the brain leads; its own class: this one's constant pool is full)
             case 2900: case 2901: case 2902: case 2903: case 2904: case 2905: case 2906: case 2907: case 2908: case 2909: case 2910: return AloneStages.run(stage, t, c, h, level, mock); // (playing alone, nobody on: its own class)
             case 1546: return st1546(stage, t, c, h, level, mock);
             case 1547: return st1547(stage, t, c, h, level, mock);

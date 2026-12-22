@@ -77,6 +77,14 @@ public final class Persona {
         return "%s just %s: \"%s\"\nAnswer it the way HOW TO ANSWER (at the top) says.".formatted(playerName, directed ? "typed to you" : "said in chat", message);
     }
 
+    /** Something happened with them that he saw or heard; nobody spoke (News). */
+    public static String happenedTurn(String playerName, String what) {
+        return """
+                Nobody said anything to you just now. This happened, and you saw or heard it (your friend is %s): %s.
+                What would you do, sitting there playing with them? Answer it the way HOW TO ANSWER (at the top) says, with "text" the few words you'd say out loud ("" for none). Steps only for what you'd put ahead of what you're doing now: plan_change do_first goes back to it after, replace drops it. Nothing starts by itself: what you don't plan doesn't happen, and carrying on as you were (no steps, action none) is an answer too.
+                """.formatted(playerName, what);
+    }
+
     /** The fixed planning instructions (skills, play rules): the same on every plan, so they go first in the message and are cached; the live state follows. */
     public static final String LIFE_GUIDE = """
                 HOW TO PLAN (your situation and what they want come after this)

@@ -86,6 +86,18 @@ public final class ChatListener {
         }));
     }
 
+    /** Something happened with the person he's with, and nobody said a word (News): put to his brain as their chat is, at once, so he can speak, act, both or neither. No rule acts for him. */
+    public static void happened(ServerPlayer player, String what) {
+        if (!ClaudeLife.brain() || ClaudeEntity.activeFor(player).isEmpty()) return;
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude news] {}: his brain is asked (ChatListener.happened)", what);
+        final UUID id = player.getUUID();
+        ClaudeApi.happened(player, what, ClaudeChat.truthFor(player, what)).whenComplete((reply, err) -> player.server.execute(() -> {
+            if (err != null) { ClaudeMod.LOGGER.warn("[Claude news] no answer from his brain ({}): it stays a line for his next step (ChatListener.happened)", err.getMessage()); return; }
+            ServerPlayer now = player.server.getPlayerList().getPlayer(id); // (back from their death by now: a new player object)
+            handle(now == null ? player : now, reply, reply.get("text").getAsString(), "");
+        }));
+    }
+
     /**
      * The reply applied, then its line said: act() first (the steps queued, their errand expanded), then the line checked against
      * what really got queued and his state (ClaudeChat.replyTruth), then said. (15:50 "ok, i'm in the water now, mining the
@@ -164,7 +176,7 @@ public final class ChatListener {
             }
         }
         if (reply.getAsJsonArray("steps").size() > 0) {
-            ClaudeLife.command(g, player, reply.getAsJsonArray("steps"), goal.isBlank() ? goal : goal + " (their words: \"" + rawMessage + "\")", reply.get("plan_change").getAsString()); // (their own words kept with the goal: "a stack of copper" lost "from your chest", and his own planning went back to mining it)
+            ClaudeLife.command(g, player, reply.getAsJsonArray("steps"), goal.isBlank() || rawMessage.isEmpty() ? goal : goal + " (their words: \"" + rawMessage + "\")", !rawMessage.isEmpty() && ClaudeLife.ownWork(g) ? "replace" : reply.get("plan_change").getAsString()); // (their own words kept with the goal: "a stack of copper" lost "from your chest", and his own planning went back to mining it)
         } else if (action.equals("none") && rawMessage.toLowerCase().matches(".*\\b(help|save me|hurry)\\b.*")) {
             ClaudeLife.helpThem(g, player); // a cry for help is an order even if the reply forgot to make it one
         } else if (action.equals("none") && rawMessage.toLowerCase().trim().matches("(ok |okay |yeah |yes )?(continue|keep going|carry on|resume|go on|back to it|keep at it)[^a-z]*") && ClaudeLife.resume(g, player)) { // ("continue" with a job set aside: that job, where it stood)

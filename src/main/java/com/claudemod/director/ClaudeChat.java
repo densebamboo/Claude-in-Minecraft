@@ -84,7 +84,7 @@ public final class ClaudeChat {
         var me = ClaudeEntity.activeFor(player).orElse(null);
         if (me != null && ask != null && NETHER_ASK.matcher(ask.toLowerCase()).find()) t += netherTalk(me) + "\n";
         if (me != null && ask != null && FALL_ASK.matcher(ask.toLowerCase()).find()) t += com.claudemod.entity.nav.Leaps.talk(me, player.level() == me.level() ? player.position() : null) + "\n"; // (the drops round him with their cost, worked out: "7 down is 4 HP")
-        if (me != null) t += ClaudeLife.saidNoTurn(me); // (his reply's own steps: "sleep" planned a fifth time by the chat at 18:14:10 12-21, its refusals nowhere in what it was told)
+        if (me != null) t += com.claudemod.entity.life.News.describe(me, player) + ClaudeLife.saidNoTurn(me); // (his reply's own steps: "sleep" planned a fifth time by the chat at 18:14:10 12-21, its refusals nowhere in what it was told)
         if (me != null) t += Knowledge.brewsNamed((ServerLevel) me.level(), ask);
         if (me != null) t += Knowledge.named((ServerLevel) me.level(), ask);
         if (me != null) t += com.claudemod.entity.life.FortressFight.mobFacts(me, ask); // the dragon-path mobs near him or named: exact facts, never a guess (live ~17:00 "blazes despawn fast if they wander off")

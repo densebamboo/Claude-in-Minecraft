@@ -11741,7 +11741,7 @@ public final class ClaudeBodyTest {
             case 2868: case 2869: case 2872: case 2873: case 2874: case 2875: case 2876: return BedStages.run(stage, t, c, h, level, mock);
             case 2863: case 2864: case 2865: case 2866: case 2867: return GuardStages.run(stage[0], stage, t, c, h, level, mock);
             case 2841: case 2842: case 2843: case 2844: case 2845: case 2846: case 2847: case 2848: case 2849: return ChatStages.run(stage, t, c, h, level, mock);
-            case 2769: case 2771: case 2772: case 2773: case 2775: case 2777: case 2779: case 2781: case 2782: case 2783: case 2784: case 2785: case 2786: case 2787: case 2788: case 2793: case 2794: case 2795: case 2791: case 2792: case 2796: case 2797: case 2798: case 2826: case 2827: case 2828: case 2829: case 2832: case 2834: case 2835: case 2836: case 2837: case 2838: case 2839: case 2840: case 2990: case 2991: case 2992: return RehStages.run(stage, t, c, h, level, mock);
+            case 2769: case 2771: case 2772: case 2773: case 2775: case 2777: case 2779: case 2781: case 2782: case 2783: case 2784: case 2785: case 2786: case 2787: case 2788: case 2793: case 2794: case 2795: case 2791: case 2792: case 2796: case 2797: case 2798: case 2826: case 2827: case 2828: case 2829: case 2832: case 2834: case 2835: case 2836: case 2837: case 2838: case 2839: case 2840: case 2990: case 2991: case 2992: case 2993: return RehStages.run(stage, t, c, h, level, mock);
             case 2100: return st2100(stage, t, c, h, level, mock);
             case 1405: return st1405(stage, t, c, h, level, mock);
             case 1428: return st1428(stage, t, c, h, level, mock);

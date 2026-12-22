@@ -48,6 +48,7 @@ final class RehStages {
             case 2990: return st2990(stage, t, c, h, level, mock);
             case 2991: return st2991(stage, t, c);
             case 2992: return st2992(stage, t, c, mock);
+            case 2993: return st2993(stage, t, c, level);
             default: return false;
         }
     }
@@ -286,7 +287,7 @@ final class RehStages {
     /** Stage 2990 (audit 2026-12-21, finding 16: 11 GB of traces in one instance, 91,202 incident files in one save, on by default). Without -Dclaude.record a trace line and an incident write no file; and of 7 incident files the newest 3 are kept, another file there left alone. */
     private static boolean st2990(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         var root = level.getServer().getServerDirectory(); var trace = root.resolve("claude-traces").resolve(java.time.LocalDate.now() + "-" + mock[0].getGameProfile().getName() + ".jsonl"); String mark = "s2990-" + s2990;
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2990 = System.nanoTime(); return true; }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2990 = System.nanoTime(); try (var s = java.nio.file.Files.walk(root.resolve("claude-incidents"))) { for (var p : s.filter(q -> q.getFileName().toString().contains("asked_2990")).toList()) java.nio.file.Files.delete(p); } catch (java.io.IOException e) { /* none from a run before */ } return true; }
         if (t[0] == 10) { boolean was = com.claudemod.entity.ClaudeSpawner.testing; com.claudemod.entity.ClaudeSpawner.testing = false; try { com.claudemod.context.PlayerTrace.temp(mock[0], "stage", "\"mark\":\"" + mark + "\""); com.claudemod.entity.life.Watchdog.incident(c, "STAGE 2990", "no recording asked for"); System.setProperty("claude.record", "true"); com.claudemod.entity.life.Watchdog.incident(c, "ASKED 2990", "recording asked for"); } finally { com.claudemod.entity.ClaudeSpawner.testing = was; System.clearProperty("claude.record"); } return true; }
         if (t[0] < 40) return true;
         boolean wrote; long files, asked; String kept;
@@ -336,6 +337,24 @@ final class RehStages {
             java.nio.file.Files.deleteIfExists(bad); com.claudemod.context.PlayerProfile.setMine(P, was); com.claudemod.context.PlayerProfile.setInventory(P, null); c.wornChoice = ""; com.claudemod.entity.life.TempLedger.reset(c);
         } catch (java.io.IOException | RuntimeException x) { var w = x.getStackTrace(); check(false, "a bad read of his memory threw out of the load: " + x + " at " + (w.length == 0 ? "?" : w[0])); return true; }
         check(ok, "his memory of the world lost to one bad read: " + said); pass(stage, t, said); return true;
+    }
+    /** Stage 2993 (audit 2026-12-21, finding 11: some 300 static maps hold what he knows, keyed by his id, the same in every world, and a server start cleared three things: world A's piles, portals, ore and house in world B, and saved into B's file 10 s on). Things of this world put in seven of them, a server starting: none of it is left; and his next body's clock goes on from the last one's. Run it alone or last: that next body takes this one's place in the world, and both are gone after it. */
+    private static boolean st2993(int[] stage, int[] t, ClaudeEntity c, ServerLevel level) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); return true; }
+        if (t[0] < 10) return true;
+        BlockPos p = new BlockPos(1234, 50, 4321); var L = com.claudemod.director.ClaudeLife.class; String left;
+        java.util.function.Function<String, Object> f = n -> { try { var x = L.getDeclaredField(n); x.setAccessible(true); return x.get(null); } catch (ReflectiveOperationException e) { return "no field " + n; } };
+        com.claudemod.entity.life.DeathLog.died(c, level, p, java.util.List.of(new net.minecraft.world.entity.item.ItemEntity(level, p.getX(), p.getY(), p.getZ(), new ItemStack(Items.DIAMOND_PICKAXE))));
+        com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, p, "him", "lit"); com.claudemod.director.ClaudeLife.seenOre(c).add(p); com.claudemod.director.ClaudeLife.lavaSeen(c).add(p); com.claudemod.director.ClaudeLife.bridgeBlocks().add(p); com.claudemod.director.ClaudeLife.netherPortal.put(c.getUUID(), p); com.claudemod.entity.life.TempLedger.bookForTest(c, p, "dirt", "bridge");
+        java.util.function.Supplier<String> has = () -> { StringBuilder b = new StringBuilder(); try { var a = com.claudemod.entity.life.DeathLog.class.getDeclaredField("all"); a.setAccessible(true); var m = (java.util.Map<?, ?>) a.get(null); if (m != null && m.containsKey(c.getUUID())) b.append("his piles, "); } catch (ReflectiveOperationException e) { b.append(e); }
+            if (com.claudemod.director.ClaudeLife.netherPortal.containsKey(c.getUUID())) b.append("his Nether portal, "); if (((java.util.Map<?, ?>) f.apply("seenOre")).containsKey(c.getUUID())) b.append("the ore he saw, "); if (com.claudemod.director.ClaudeLife.lavaSeen(c).contains(p)) b.append("the lava he saw, "); if (com.claudemod.director.ClaudeLife.bridgeBlocks().contains(p)) b.append("his bridge, "); if (com.claudemod.entity.life.PortalMap.net(c).portals.stream().anyMatch(q -> q.at.equals(p))) b.append("his portal map, "); if (com.claudemod.entity.life.TempLedger.has(c, p)) b.append("his temporary blocks, "); return b.toString(); };
+        String before = has.get();
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.server.ServerStartingEvent(level.getServer())); left = has.get();
+        int was = c.tickCount; ClaudeEntity n = com.claudemod.entity.ClaudeSpawner.join(level.getServer(), null, null); int now = n.tickCount; level.getServer().getPlayerList().remove(n);
+        String said = "put in: " + before + "after a server start still there: " + (left.isEmpty() ? "nothing" : left) + " the clock " + was + ", in his next body " + now;
+        com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.TempLedger.reset(c); com.claudemod.director.ClaudeLife.seenOre(c).clear(); com.claudemod.director.ClaudeLife.netherPortal.remove(c.getUUID()); com.claudemod.director.ClaudeLife.lavaSeen(c).clear(); com.claudemod.director.ClaudeLife.bridgeBlocks().clear();
+        check(before.split(", ").length == 7, "setup: " + said); check(left.isEmpty(), "one world's memory in the next: " + said); check(now >= was, "his clock back at the start with the old stamps about: " + said);
+        pass(stage, t, said); return true;
     }
     private static long s2990;
     private static String s2838Said = ""; private static int s2838Low = 999;

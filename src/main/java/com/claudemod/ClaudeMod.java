@@ -99,5 +99,6 @@ public class ClaudeMod {
         com.claudemod.context.PlayerProfile.clear();
         com.claudemod.llm.ClaudeApi.forget(); // (world A's chat lines were written into world B's memory file)
         ClaudeSpawner.clear();
+        com.claudemod.entity.ForgetWorld.all(); // (last: what the world before left in his static memory)
     }
 }

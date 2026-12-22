@@ -134,6 +134,7 @@ public final class ClaudeSpawner {
         ServerLevel level = owner != null ? owner.serverLevel() : server.overworld();
         GameProfile profile = profile();
         ClaudeEntity c = new ClaudeEntity(server, level, profile);
+        c.tickCount = Math.max(c.tickCount, clock); // (his clock goes on in any new body: the static stamps of the last one read a fresh 0 as "just now" for as long as that session ran)
         FakeConnection connection = new FakeConnection();
         PlayerList list = server.getPlayerList();
 
@@ -287,6 +288,7 @@ public final class ClaudeSpawner {
     }
 
     /** New session: he joins again. */
+    static int clock; // the highest tick count a body of his has had since the game was launched
     public static void clear() {
         FIRST_SEEN.clear();
         dead = null;

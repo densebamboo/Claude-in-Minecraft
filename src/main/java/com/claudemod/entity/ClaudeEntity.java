@@ -375,6 +375,7 @@ public class ClaudeEntity extends ServerPlayer {
     }
     @Override
     public void tick() {
+        if (!level().isClientSide && tickCount > ClaudeSpawner.clock) ClaudeSpawner.clock = tickCount;
         if (!level().isClientSide) com.claudemod.entity.life.CombatLog.tick(this);
         if (!level().isClientSide) com.claudemod.entity.life.NightSky.tick(this); // (his stretches under the night sky, measured)
         if (!level().isClientSide && tickCount % 10 == 0 && onGround() && !isInWater() && level().getFluidState(blockPosition()).isEmpty() && level().getFluidState(blockPosition().below()).isEmpty() && !level().getBlockState(blockPosition().below()).isAir()) lastLand = net.minecraft.core.GlobalPos.of(level().dimension(), blockPosition().immutable());

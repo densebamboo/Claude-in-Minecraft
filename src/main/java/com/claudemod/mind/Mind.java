@@ -280,7 +280,10 @@ public final class Mind {
     void running() {
         for (Call c : List.copyOf(owed.values())) if (c == hands || line.contains(c)) running(c);
     }
-    void running(Call c) { c.told = true; answer(c, c == hands ? "Job " + c.job.id + " is still running, " + (g.tickCount - c.job.began) / 20 + " s so far." + c.job.sofar() : "Not begun yet: it waits for your hands behind " + ahead(c) + ". `stop` first if it can't wait.", "running"); }
+    void running(Call c) {
+        if ((c.name.equals("look") || c.name.equals("know")) && line.remove(c)) { begin(c); return; } // (his answer goes back before his hands got that far: he sees what's there now, not that he'd have to stop them for it)
+        c.told = true; answer(c, c == hands ? "Job " + c.job.id + " is still running, " + (g.tickCount - c.job.began) / 20 + " s so far." + c.job.sofar() : "Not begun yet: it waits for your hands behind " + ahead(c) + ". `stop` first if it can't wait.", "running");
+    }
     private String ahead(Call c) { Call b = hands; for (Call x : line) { if (x == c) break; b = x; } return b == null ? "what your body is doing" : b.job != null ? "job " + b.job.id + " (" + b.job.what + ", " + (g.tickCount - b.job.began) / 20 + " s so far)" : b.says(); }
     /** `stop`, whole or only for the wait in his cover. */
     void stop(Call c) { String r = Tools.str(c.in, "only").equals("cover") ? out() : stop(); answer(c, r, r.startsWith("failed") ? "failed" : null); }

@@ -10712,8 +10712,9 @@ public class WorkGoal extends Goal {
             return com.claudemod.director.Hands.done(g, "used " + with + " on the " + what + now + got);
         }
         if (g.isUsingItem()) { // held down, like a player's right button: food and drink finish themselves; a bow, trident or crossbow is let go once drawn
-            g.getNavigation().stop(); ItemStack u = g.getUseItem(); int dur = u.getUseDuration(g);
+            bowAimed(); /* (his mind's draw is a draw meant: let down 3 ticks on as a stray one, and told "used the bow"; stage 2021) */ g.getNavigation().stop(); ItemStack u = g.getUseItem(); int dur = u.getUseDuration(g);
             if (t.hold() > 0 ? g.getTicksUsingItem() >= t.hold() : dur > 200 ? g.getTicksUsingItem() >= 25 : u.getItem() instanceof net.minecraft.world.item.CrossbowItem && g.getTicksUsingItem() >= dur - 2) g.releaseUsingItem();
+            if (g.heldBack() != null) return com.claudemod.director.Hands.done(g, "failed: " + g.heldBack());
             return false;
         }
         if (t.hold() > 0 ? useN > 0 && g.tickCount - useFrom >= t.hold() : useN >= t.times()) return com.claudemod.director.Hands.done(g, "used the " + with + (t.hold() > 0 ? ", the button down " + String.format(java.util.Locale.ROOT, "%.1f", (g.tickCount - useFrom) / 20.0) + " s" : "") + (useN > 1 ? " " + useN + " times" : "") + com.claudemod.director.Hands.delta(useHad, g));
@@ -10721,8 +10722,9 @@ public class WorkGoal extends Goal {
         if (t.item() == null || !g.hold(x -> x.is(t.item()))) return com.claudemod.director.Hands.done(g, useN == 0 ? "failed: no " + with + " on me" : "used the " + with + " " + useN + " time(s), then ran out" + com.claudemod.director.Hands.delta(useHad, g));
         g.getNavigation().stop();
         if (useN == 0) useFrom = g.tickCount;
-        com.claudemod.director.ClientEcho.listen(g); boolean ok = g.useHeld(); String told = com.claudemod.director.ClientEcho.heardBack(g); useN++; useAim = t.hold() > 0 ? 3 : 4; // (kept down, a player's client clicks again every 4 ticks a thing that isn't drawn or drunk)
+        com.claudemod.director.ClientEcho.listen(g); boolean ok = g.useHeld(); String told = com.claudemod.director.ClientEcho.heardBack(g); useN++; bowAimed(); useAim = t.hold() > 0 ? 3 : 4; // (kept down, a player's client clicks again every 4 ticks a thing that isn't drawn or drunk)
         if (!told.isEmpty() && t.times() == 1 && t.hold() == 0 && !g.isUsingItem() && g.containerMenu == g.inventoryMenu) { String got = com.claudemod.director.Hands.delta(useHad, g); useCame = told; useRetry = false; useNews = !got.isEmpty(); useRes = (ok ? "used the " : "right-clicked with the ") + with + got; return false; }
+        if (g.heldBack() != null) return com.claudemod.director.Hands.done(g, "failed: " + g.heldBack());
         if (!ok && !g.isUsingItem()) return com.claudemod.director.Hands.done(g, useN == 1 ? "failed: right-clicking with the " + with + " did nothing" : "used the " + with + " " + (useN - 1) + " time(s), the next did nothing" + com.claudemod.director.Hands.delta(useHad, g));
         return false;
     }
@@ -11307,7 +11309,7 @@ public class WorkGoal extends Goal {
         g.getLookControl().setLookAt(aim.x, aim.y, aim.z, 90f, 90f);
         g.getLookControl().faceNow(aim);
         if (g.getTicksUsingItem() >= 20) { // full draw: loose it (the game fires along his look, takes the arrow and wears the bow, as for any player)
-            g.releaseUsingItem();
+            g.releaseUsingItem(); if (g.heldBack() != null) return false;
             g.swing(InteractionHand.MAIN_HAND);
             var hitB = g.level().clip(new net.minecraft.world.level.ClipContext(g.getEyePosition(), aim, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g)); Vec3 want = aim.subtract(g.getEyePosition());
             com.claudemod.ClaudeMod.LOGGER.info("[Claude life] shot at a {} {} blocks off (look {}/{} vs aim {}/{}, its v {}, {}) ", mob.getType().getDescription().getString(), (int) d, (int) g.getYRot(), (int) g.getXRot(), (int) Math.toDegrees(Math.atan2(-want.x, want.z)), (int) -Math.toDegrees(Math.atan2(want.y, want.horizontalDistance())), String.format("%.2f %.2f", vel.x, vel.z), hitB.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK ? "a block in the line at " + hitB.getBlockPos().toShortString() : "line clear"); // ponytail: live 15:46, ~21 arrows at a skeleton 10 off, none landed: log the aim to prove why

@@ -754,6 +754,7 @@ public class ClaudeEntity extends ServerPlayer {
     public boolean useOnAt(BlockPos clicked, Direction face, boolean sneak, Vec3 hit) {
         if (hit.distanceTo(getEyePosition()) > 4.5 + 0.25) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] {} is out of reach to click ({} blocks from his eyes)", clicked.toShortString(), String.format("%.1f", hit.distanceTo(getEyePosition()))); return false; } // the packet handler's reach check, which a direct call skips
         if (!mayWork(clicked)) { com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the game won't let him click or place at {} (spawn protection on this server, or past the world border)", clicked.toShortString()); return false; } // (a player's click there is turned away before it reaches the block: ServerGamePacketListenerImpl.handleUseItemOn)
+        if (holdBack(com.claudemod.entity.life.Harm.click(this, new BlockHitResult(hit, face, clicked, false)), "using the " + com.claudemod.director.Knowledge.id(getMainHandItem().getItem()) + " there")) return false;
         look.faceNow(hit);
         boolean wasSneaking = isShiftKeyDown();
         setShiftKeyDown(sneak);
@@ -805,7 +806,18 @@ public class ClaudeEntity extends ServerPlayer {
     private String clickSubject; private String clickWhat; // what his click in hand is about (the held item, or a block that works when clicked) and what it is ("use on the chest", "place against the stone"), for the game's answer to it (Refusals)
     private boolean clicking; // a click of his is in mid-use: his hand keeps what it holds till the click is done, and the sounds of it are his own
     public boolean clicking() { return clicking; }
+    /** Why his hand held back this tick, in the words his step says it in, or null (Harm: it would have hurt someone). */
+    public String heldBack() { return tickCount == heldTick ? heldWhy : null; }
+    private String heldWhy; private int heldTick = -1, heldSaid = -100;
+    private boolean holdBack(net.minecraft.world.entity.LivingEntity who, String what) {
+        if (who == null) return false; heldTick = tickCount; heldWhy = what + " would hurt the " + (who instanceof net.minecraft.world.entity.player.Player ? "player " + who.getScoreboardName() : who.getType().getDescription().getString()) + " at " + who.blockPosition().toShortString() + ", " + String.format("%.1f", distanceTo(who)) + " off: held back till they're clear of it";
+        if (tickCount - heldSaid >= 40 || tickCount < heldSaid) { heldSaid = tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude fight] {} (Harm)", heldWhy); } return true;
+    }
+    /** What he has drawn let go, unless it would hit someone: then the string is let down (Harm). */
+    @Override public void releaseUsingItem() { if (holdBack(com.claudemod.entity.life.Harm.release(this), "that shot")) stopUsingItem(); else super.releaseUsingItem(); }
+
     public boolean useHeld() {
+        if (holdBack(com.claudemod.entity.life.Harm.click(this, null), "using the " + com.claudemod.director.Knowledge.id(getMainHandItem().getItem()))) return false;
         clickSubject = getMainHandItem().isEmpty() ? "his hand" : com.claudemod.director.Knowledge.id(getMainHandItem().getItem()); clickWhat = "use"; var pour = com.claudemod.mind.Broken.aim(this); clicking = true; try { return gameMode.useItem(this, serverLevel(), getMainHandItem(), InteractionHand.MAIN_HAND).consumesAction(); } finally { clicking = false; com.claudemod.mind.Broken.poured(this, pour); }
     }
 

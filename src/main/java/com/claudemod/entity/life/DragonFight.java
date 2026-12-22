@@ -454,7 +454,7 @@ public final class DragonFight {
 
     // ------------------------------------------------------------------ the bow, aimed like an expert: the arrow's own fall worked out
     /** One tick of a shot at {@code target} (moving at {@code vel} a tick): drawn, aimed with the drop and the lead, loosed at full draw. True on the loose. */
-    static boolean shoot(ClaudeEntity g, Vec3 target, Vec3 vel) {
+    public static boolean shoot(ClaudeEntity g, Vec3 target, Vec3 vel) {
         if (count(g, s -> s.is(Items.ARROW)) == 0 || count(g, s -> s.is(Items.BOW)) == 0) return false;
         g.getNavigation().stop(); g.setSprinting(false);
         if (wg != null) wg.bowAimed();
@@ -465,7 +465,7 @@ public final class DragonFight {
         if (g.tickCount % 20 == 0) ClaudeMod.LOGGER.info("[Claude dragon] drawing: {} ticks, aim {} at {} (DragonFight.shoot)", g.getTicksUsingItem(), yp == null ? "none" : (int) yp[0] + "/" + (int) yp[1], BlockPos.containing(target).toShortString());
         if (yp == null) { g.stopUsingItem(); return false; }
         g.setYRot(yp[0]); g.setXRot(yp[1]); g.yHeadRot = yp[0]; g.yBodyRot = yp[0];
-        if (g.getTicksUsingItem() >= 20) { g.releaseUsingItem(); g.swing(InteractionHand.MAIN_HAND); return true; }
+        if (g.getTicksUsingItem() >= 20) { g.releaseUsingItem(); if (g.heldBack() != null) return false; g.swing(InteractionHand.MAIN_HAND); return true; }
         return false;
     }
     /** Yaw and pitch (degrees, Minecraft's: pitch up is negative) for a full-draw arrow from {@code from} to hit {@code target} moving at {@code vel}; null: out of its range. */

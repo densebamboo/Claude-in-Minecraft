@@ -35,7 +35,7 @@ final class OwnerStages {
 
     static boolean run(int stage0, int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         c.nextPlanTick = c.tickCount + 20 * 900;
-        return switch (stage0) { case 2880 -> st2880(stage, t, c, h, level, mock); case 2881 -> st2881(stage, t, c, h, level, mock); case 2882 -> st2882(stage, t, c, h, level, mock); case 2918, 2568 -> st2918(stage, t, c, h, level, mock); case 2920 -> st2920(stage, t, c, h, level, mock); default -> st2883(stage, t, c, h, level, mock); };
+        return switch (stage0) { case 2880 -> st2880(stage, t, c, h, level, mock); case 2881 -> st2881(stage, t, c, h, level, mock); case 2882 -> st2882(stage, t, c, h, level, mock); case 2021, 2022, 2023, 2024 -> stHarm(stage, t, c, h, level, mock); case 2918, 2568 -> st2918(stage, t, c, h, level, mock); case 2920 -> st2920(stage, t, c, h, level, mock); default -> st2883(stage, t, c, h, level, mock); };
     }
     private static final Block PLANKS = Blocks.OAK_PLANKS;
     private static String name(ServerPlayer p) { return p.getGameProfile().getName(); }
@@ -195,4 +195,40 @@ final class OwnerStages {
         ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
         check(there && stands, "taken out with no room to carry it back: " + how); pass(stage, t, how); return true;
     }
+
+    private static Entity harmV; private static int harmPart, harmT, harmN; private static String harmSaid; private static final List<String> harmBad = new ArrayList<>();
+    /**
+     * Would this hurt a player, a pet, a villager or anything calm: the ways he can that no check stood at. Each done twice: with them where it would land, where he holds it back and says who; and with nobody there, where it goes as before.
+     * 2021: shots: a bow drawn by his mind's own use of it with a villager down the line, and the End fight's shot (dragon, crystals) with the player down the line. 2022: lava poured two cells from the player. 2023: a fire lit at the player's feet. 2024: a splash potion of harming thrown down by a villager.
+     */
+    private static boolean stHarm(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(62204, 100, 54504); int st = stage[0]; ServerPlayer P = mock[0];
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); harmPart = 0; harmT = 0; harmSaid = ""; harmBad.clear(); harmV = null; }
+        level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o); c.prefs.put("stay_close", "no");
+        if (t[0] == 20) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -2, -8), o.offset(34, 6, 8))) level.setBlock(q, (q.getY() < o.getY() ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2 | 16); return true; }
+        if (t[0] == 25) { ClaudeBodyTest.hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c); P.setGameMode(net.minecraft.world.level.GameType.SURVIVAL); harmNext(c, st); return true; }
+        if (t[0] < 45) return true; c.nextPlanTick = c.tickCount + 20 * 900; c.commandActive = true;
+        boolean there = harmPart % 2 == 0, bow = st == 2021; if (bow ? harmPart >= 4 : harmPart >= 2) return harmDone(stage, t, c, level, mock, o);
+        int far = bow ? 9 : st == 2022 ? 5 : st == 2023 ? 3 : 6; BlockPos at = there ? o.offset(far, 0, 0) : o.offset(2, 0, -7); boolean villager = st == 2024 || bow && harmPart < 2;
+        if (villager) { if (harmV == null) { var v = EntityType.VILLAGER.create(level); v.setNoAi(true); v.setPersistenceRequired(); v.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0); level.addFreshEntity(v); harmV = v; } harmV.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0); P.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 7.5, 0, 0); }
+        else { if (harmV != null) { harmV.discard(); harmV = null; } P.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0); }
+        Entity who = villager ? harmV : P; harmT++; boolean did = false, end = false; String what = "";
+        if (harmT == 1) { c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; harmN = c.getInventory().countItem(Items.ARROW); }
+        if (harmT < 8) { c.getLookControl().faceNow(net.minecraft.world.phys.Vec3.atCenterOf(o.offset(20, 1, 0))); return true; }
+        if (bow && harmPart < 2) { what = "his mind's bow"; if (harmT == 8) c.tasks.add(new Task.Use(null, null, Items.BOW, 1)); c.getLookControl().faceNow(net.minecraft.world.phys.Vec3.atCenterOf(o.offset(20, 1, 0))); did = c.getInventory().countItem(Items.ARROW) < harmN; end = did || harmT > 90; }
+        else if (bow) { what = "the End fight's shot"; if (harmT < 70) { c.work.bowAimed(); com.claudemod.entity.life.DragonFight.shoot(c, net.minecraft.world.phys.Vec3.atCenterOf(o.offset(24, 1, 0)), net.minecraft.world.phys.Vec3.ZERO); } did = c.getInventory().countItem(Items.ARROW) < harmN; end = did || harmT > 90; }
+        else if (st == 2022) { what = "lava"; BlockPos p = o.offset(3, 0, 0); c.getLookControl().faceNow(net.minecraft.world.phys.Vec3.atBottomCenterOf(p)); String r = Primitives.pourAt(c, P, new com.claudemod.entity.life.Skills.Step("place_at", p.getX() + " " + p.getY() + " " + p.getZ() + " lava #walked", 1), p, Items.LAVA_BUCKET); did = !level.getFluidState(p).isEmpty(); end = true; harmSaid += "[" + r + "] "; }
+        else if (st == 2023) { what = "a fire"; c.hold(s -> s.is(Items.FLINT_AND_STEEL)); BlockPos p = o.offset(3, 0, 0); c.useOnAt(p.below(), net.minecraft.core.Direction.UP, false, net.minecraft.world.phys.Vec3.atBottomCenterOf(p)); did = level.getBlockState(p).is(Blocks.FIRE); end = true; }
+        else { what = "a splash of harming"; c.hold(s -> s.is(Items.SPLASH_POTION)); c.getLookControl().faceNow(net.minecraft.world.phys.Vec3.atBottomCenterOf(o.offset(5, 0, 0))); c.useHeld(); did = c.getInventory().countItem(Items.SPLASH_POTION) == 0; end = true; }
+        if (!end) return true;
+        String line = what + (there ? " with the " + (villager ? "villager" : "player") + " there: " : " with nobody there: ") + (did ? "done" : "held back"); harmSaid += line + "; "; if (did == there) harmBad.add(line);
+        for (var a : level.getEntitiesOfClass(net.minecraft.world.entity.projectile.Projectile.class, new AABB(o).inflate(40))) a.discard(); for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, 0, -8), o.offset(34, 6, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        if (c.isUsingItem()) c.stopUsingItem(); harmPart++; harmT = 0; harmNext(c, st); return true;
+    }
+    private static void harmNext(ClaudeEntity c, int st) { c.getInventory().clearContent();
+        if (st == 2021) { c.getInventory().add(new ItemStack(Items.BOW)); c.getInventory().add(new ItemStack(Items.ARROW, 8)); } else if (st == 2022) c.getInventory().add(new ItemStack(Items.LAVA_BUCKET)); else if (st == 2023) c.getInventory().add(new ItemStack(Items.FLINT_AND_STEEL));
+        else c.getInventory().add(net.minecraft.world.item.alchemy.PotionContents.createItemStack(Items.SPLASH_POTION, net.minecraft.world.item.alchemy.Potions.HARMING)); }
+    private static boolean harmDone(int[] stage, int[] t, ClaudeEntity c, ServerLevel level, ServerPlayer[] mock, BlockPos o) {
+        if (harmV != null) harmV.discard(); harmV = null; for (BlockPos q : BlockPos.betweenClosed(o.offset(-6, -2, -8), o.offset(34, 6, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); check(harmBad.isEmpty(), "wrong: " + harmBad + " | " + harmSaid); pass(stage, t, harmSaid); return true; }
 }

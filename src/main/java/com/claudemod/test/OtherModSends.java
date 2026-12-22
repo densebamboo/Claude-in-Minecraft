@@ -154,9 +154,9 @@ public final class OtherModSends {
     record SignedUp(boolean signed) implements CustomPacketPayload { static final Type<SignedUp> TYPE = OtherModSends.type("signed_up"); static final StreamCodec<RegistryFriendlyByteBuf, SignedUp> CODEC = StreamCodec.composite(ByteBufCodecs.BOOL, SignedUp::signed, SignedUp::new); @Override public Type<SignedUp> type() { return TYPE; } }
     record Sealed(String by) implements CustomPacketPayload { static final Type<Sealed> TYPE = OtherModSends.type("sealed"); static final StreamCodec<RegistryFriendlyByteBuf, Sealed> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Sealed::by, Sealed::new); @Override public Type<Sealed> type() { return TYPE; } }
     record Hum(int beat) implements CustomPacketPayload { static final Type<Hum> TYPE = OtherModSends.type("hum"); static final StreamCodec<RegistryFriendlyByteBuf, Hum> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Hum::beat, Hum::new); @Override public Type<Hum> type() { return TYPE; } }
-    record Carry(int bags) implements CustomPacketPayload {
-        static final Type<Carry> TYPE = OtherModSends.type("carry"); static final StreamCodec<RegistryFriendlyByteBuf, Carry> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Carry::bags, Carry::new);
-        static void handle(Carry m, IPayloadContext ctx) { RAN.add("carry"); for (Porter k : ctx.player().level().getEntitiesOfClass(Porter.class, ctx.player().getBoundingBox().inflate(8))) k.setCustomName(Component.literal(m.bags + " bags")); }
+    record Carry(int bagCount) implements CustomPacketPayload {
+        static final Type<Carry> TYPE = OtherModSends.type("carry"); static final StreamCodec<RegistryFriendlyByteBuf, Carry> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Carry::bagCount, Carry::new);
+        static void handle(Carry m, IPayloadContext ctx) { RAN.add("carry"); for (Porter k : ctx.player().level().getEntitiesOfClass(Porter.class, ctx.player().getBoundingBox().inflate(8))) k.setCustomName(Component.literal(m.bagCount + " bags")); }
         @Override public Type<Carry> type() { return TYPE; } }
     record Write(BlockPos at, String line) implements CustomPacketPayload {
         static final Type<Write> TYPE = OtherModSends.type("write"); static final StreamCodec<RegistryFriendlyByteBuf, Write> CODEC = StreamCodec.composite(BlockPos.STREAM_CODEC, Write::at, ByteBufCodecs.STRING_UTF8, Write::line, Write::new);

@@ -418,6 +418,8 @@ public final class ClientEcho {
     private static final String SENDER = "(?i)(player|sender|requester)_?(uu)?id";
     /** A value that names some one thing by its number. */
     private static final String ONE = "(?i:id|.*(entity|mob|player|contraption|vehicle))|.*[a-z0-9](Id|ID|_id)";
+    /** A field that is an amount of something. A screen gives none below nothing, and a server that only checks "has he that much" pays out for one: a deposit of -5 is 5 coins made of nothing. */
+    private static final String AMOUNT = "(?i).*(coin|count|amount|money|price|cost|qty|quantity|credit|balance).*";
     private static final class No extends Exception { No(String why) { super(why); } }
 
     /** The values of one message, taken from the words he gave and held to what his client knows. */
@@ -494,6 +496,7 @@ public final class ClientEcho {
                 Object o = v.matches("\\d{1,18}") ? h.numbers.contains(Long.parseLong(v)) ? Long.valueOf(v) : null : named(v, Number.class, field); if (o != null && (e == null || !v.matches("\\d{1,9}"))) return ((Number) o).longValue();
                 throw new No("its " + field + " is some one thing's number: no " + v + " that I see and reach, and none " + mod + " told my client of"); }
             long n; try { n = Long.parseLong(v); } catch (NumberFormatException x) { Object o = named(v, Number.class, field); if (o != null) return ((Number) o).longValue(); throw new No("its " + field + " takes a number, not " + v); }
+            if (n < 0 && field.matches(AMOUNT)) throw new No("its " + field + " is an amount, never below nothing: not " + n);
             int small = Math.max(menu == null ? 0 : menu.slots.size(), 64);
             if (n >= -1 && n < small || h.numbers.contains(n) || menu != null && n == menu.containerId || told(v)) return n;
             throw new No("its " + field + " " + n + ": not a slot or a small count (0-" + (small - 1) + "), a number " + mod + " sent my client or one somebody told me");

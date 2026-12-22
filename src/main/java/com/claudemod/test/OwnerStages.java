@@ -35,7 +35,7 @@ final class OwnerStages {
 
     static boolean run(int stage0, int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         c.nextPlanTick = c.tickCount + 20 * 900;
-        return switch (stage0) { case 2880 -> st2880(stage, t, c, h, level, mock); case 2881 -> st2881(stage, t, c, h, level, mock); case 2882 -> st2882(stage, t, c, h, level, mock); default -> st2883(stage, t, c, h, level, mock); };
+        return switch (stage0) { case 2880 -> st2880(stage, t, c, h, level, mock); case 2881 -> st2881(stage, t, c, h, level, mock); case 2882 -> st2882(stage, t, c, h, level, mock); case 2918, 2568 -> st2918(stage, t, c, h, level, mock); case 2920 -> st2920(stage, t, c, h, level, mock); default -> st2883(stage, t, c, h, level, mock); };
     }
     private static final Block PLANKS = Blocks.OAK_PLANKS;
     private static String name(ServerPlayer p) { return p.getGameProfile().getName(); }
@@ -147,5 +147,52 @@ final class OwnerStages {
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, 0, -1), o.offset(9, 2, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 3);
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, -1, -1), o.offset(9, -1, 1))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 3);
         check(there && shut, how); check(how.contains(name(mock[0]) + "'s and " + name(mock[0]) + "'s"), "put back, and no longer theirs: " + how); pass(stage, t, how); return true;
+    }
+    /** Their house: walls, a roof at 7, an upper floor at 4 with a hole over the steps up along the west wall, a doorway to the south. */
+    private static boolean house2918(BlockPos o, BlockPos q) {
+        int x = q.getX() - o.getX(), y = q.getY() - o.getY(), z = q.getZ() - o.getZ(); if (y == 7) return true; if (Math.abs(x) == 5 || Math.abs(z) == 5) return !(z == 5 && x == 0 && y < 3);
+        return x == -4 && z <= 3 && z >= 0 && y <= 4 - z ? true : y == 4 && !(x == -4 && z >= 1); }
+    /** Stage 2918 (rr-audit 01:42 12-22, N32): on the roof of their house with the spot he's after upstairs right under it, its doorway at the end of a long walled path, steps inside. The search ran out of its 3000 steps with the roof the one way it had reached, and took it as "the only way". He goes round and in by the door; the roof is whole. */
+    private static int still2918;
+    /** Stage 2568: the same house, its doorway walled up: the roof is the way in, and the piece goes back. (Both say how long he stood before his first step or block.) */
+    private static boolean st2918(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(61704, 100, 53704), me = o.offset(0, 8, 0), goal = o.offset(1, 5, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.nav.Route.forgetTrail(c); } c.prefs.put("stay_close", "no");
+        if (t[0] == 20) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -2, -30), o.offset(30, 0, 30))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-5, -2, -5), o.offset(5, 7, 5))) { if (q.getY() <= o.getY()) level.setBlock(q, Blocks.BEDROCK.defaultBlockState(), 2 | 16); else if (house2918(o, q)) { level.setBlock(q, PLANKS.defaultBlockState(), 2 | 16); Owners.put(mock[0], level, q.immutable()); } }
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, -2, 6), o.offset(1, 3, 24))) if (q.getX() != o.getX() || q.getY() <= o.getY() || q.getY() == o.getY() + 3) level.setBlock(q, Blocks.BEDROCK.defaultBlockState(), 2 | 16); /* (the path to the door, walled and roofed) */
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-7, 12, -7), o.offset(7, 12, 7))) level.setBlock(q, Blocks.BEDROCK.defaultBlockState(), 2 | 16); /* (an overhang over the roof: under the sky his walks don't dig) */
+            if (stage[0] == 2568) for (BlockPos q : BlockPos.betweenClosed(o.offset(0, 1, 5), o.offset(0, 2, 6))) level.setBlock(q, Blocks.BEDROCK.defaultBlockState(), 2 | 16); /* (its doorway) */
+            ClaudeBodyTest.hStart(c, h, level, mock, me); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); return true; }
+        if (t[0] < 40) { c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); if (t[0] > 20) c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); return true; }
+        boolean shut = stage[0] == 2568; if (t[0] == 40) { c.tasks.add(new Task.GoTo(goal, 0.9)); still2918 = -1; }
+        int gone = 0; for (BlockPos q : BlockPos.betweenClosed(o.offset(-5, 1, -5), o.offset(5, 7, 5))) if (house2918(o, q) && !level.getBlockState(q).is(PLANKS)) gone++;
+        boolean there = c.blockPosition().distManhattan(goal) <= 1; if (still2918 < 0 && (gone > 0 || c.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(me)) > 0.3)) still2918 = t[0] - 40;
+        if ((shut ? !there || gone > 0 : !there && gone == 0) && t[0] < 40 + 20 * 60) return true;
+        String how = (there ? "in" : "not in") + " after " + (t[0] - 40) / 20.0 + " s, at " + c.blockPosition().subtract(o).toShortString() + ", " + gone + " of their blocks out, stood " + still2918 + " ticks first, doing " + c.currentTask;
+        c.tasks.clear(); c.currentTask = null; c.getInventory().clearContent(); for (BlockPos q : BlockPos.betweenClosed(o.offset(-30, -2, -30), o.offset(30, 12, 30))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(gone == 0 && there, (shut ? "in by the roof and the roof whole again: " : "their house has a door: ") + how); pass(stage, t, how); return true;
+    }
+
+    /** Stage 2920 (the same night: the slab of their roof never went back, his pack full): their plank across a rock passage, a way round he has to dig. With no room for the plank he can't put it back: he goes round, and it stands. */
+    private static boolean st2920(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(61904, 100, 53704), end = o.offset(8, 0, 0), plank = o.offset(4, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.nav.Route.forgetTrail(c); } c.prefs.put("stay_close", "no");
+        if (t[0] == 20) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, -1, -2), o.offset(10, 3, 18))) { int x = q.getX() - o.getX(), y = q.getY() - o.getY(), z = q.getZ() - o.getZ(); boolean open = y >= 0 && y < 2, pass = open && z == 0 && x >= 0 && x <= 8, round = open && (z > 0 && z <= 15 && (x == 1 || x == 7) || z == 15 && x > 1 && x < 7);
+                level.setBlock(q, pass ? Blocks.AIR.defaultBlockState() : round ? Blocks.DEEPSLATE.defaultBlockState() : Blocks.BEDROCK.defaultBlockState(), 2 | 16); }
+            level.setBlock(plank, PLANKS.defaultBlockState(), 2 | 16); Owners.put(mock[0], level, plank);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); while (c.getInventory().getFreeSlot() >= 0) c.getInventory().add(new ItemStack(Items.IRON_HOE)); return true; }
+        if (t[0] < 40) { c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); if (t[0] > 20) c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); return true; }
+        if (t[0] == 40) c.tasks.add(new Task.GoTo(end, 0.9));
+        boolean there = c.blockPosition().distManhattan(end) <= 1, stands = level.getBlockState(plank).is(PLANKS); if (!there && t[0] < 40 + 20 * 110) return true;
+        String how = (there ? "through" : "not through") + " after " + (t[0] - 40) / 20.0 + " s with a full pack, at " + c.blockPosition().subtract(o).toShortString() + ", their plank " + (stands ? "stands" : "is out") + ", doing " + c.currentTask;
+        c.tasks.clear(); c.currentTask = null; c.getInventory().clearContent(); for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, -1, -2), o.offset(10, 3, 18))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16); clean(level, o);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(there && stands, "taken out with no room to carry it back: " + how); pass(stage, t, how); return true;
     }
 }

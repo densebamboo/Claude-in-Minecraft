@@ -95,20 +95,32 @@ public final class BaseChoice {
         for (var it = book(g).entrySet().iterator(); it.hasNext(); ) { var e = it.next(); BlockPos p = e.getKey();
             if (!e.getValue().dim().equals(dim(level)) || !level.isLoaded(p)) continue;
             BlockState s = level.getBlockState(p);
-            if (mine(g, p) || !storage(s) && !station(s)) { it.remove(); ClaudeMod.LOGGER.info("[Claude base] {}'s {} at {} is off his book: {} (BaseChoice.read)", e.getValue().name(), e.getValue().chest() ? "chest" : "station", p.toShortString(), mine(g, p) ? "it's his own now" : "gone"); } }
+            boolean village = e.getValue().how().equals(BY_BED) && inVillage(g, level, p); // (noted while he took the houses for a player's: a night in a village bed makes nothing round it theirs; rr-audit 18:14:05 12-21, chest, furnace, table and two more beds; stage 2869)
+            if (mine(g, p) || village || !storage(s) && !station(s)) { it.remove(); ClaudeMod.LOGGER.info("[Claude base] {}'s {} at {} is off his book: {} (BaseChoice.read)", e.getValue().name(), e.getValue().chest() ? "chest" : "station", p.toShortString(), mine(g, p) ? "it's his own now" : village ? "the village's, they only slept there" : "gone"); } }
         List<ServerPlayer> people = new ArrayList<>(level.players()); if (with != null && !people.contains(with) && with.level() == level) people.add(with);
         for (ServerPlayer who : people) {
             if (ClaudeEntity.isClaude(who)) continue;
             for (BlockPos p : PlayerProfile.placedBy(who)) { if (!level.isLoaded(p)) continue; BlockState s = level.getBlockState(p); if (storage(s) || station(s)) note(g, level, p, who, "placed it"); }
             BlockPos bed = who.getRespawnDimension() == level.dimension() ? who.getRespawnPosition() : null;
             if (bed != null && level.isLoaded(bed) && bed.distSqr(g.blockPosition()) <= 64 * 64 && !inVillage(g, level, bed)) { int r = (int) w("base.by_bed_blocks", 8); // their home: what stands in the room round their bed (a bed of a village's house is a night's stay there: its chests stay the village's, rr-audit 02:29:02 12-20 "sharing Fat_Herobrine's base" in a village house)
-                for (BlockPos q : BlockPos.betweenClosed(bed.offset(-r, -2, -r), bed.offset(r, 3, r))) { BlockState s = level.getBlockState(q); if (storage(s) || station(s)) note(g, level, q, who, "by their bed"); } }
+                for (BlockPos q : BlockPos.betweenClosed(bed.offset(-r, -2, -r), bed.offset(r, 3, r))) { BlockState s = level.getBlockState(q); if (storage(s) || station(s)) note(g, level, q, who, BY_BED); } }
             if (who.containerMenu != who.inventoryMenu && who.distanceToSqr(g) <= 16 * 16) // a chest open in their hands, in his sight: theirs to use
                 for (BlockPos q : BlockPos.betweenClosed(who.blockPosition().offset(-5, -3, -5), who.blockPosition().offset(5, 3, 5)))
                     if (level.getBlockEntity(q) instanceof ChestBlockEntity && ChestBlockEntity.getOpenCount(level, q) > 0 && Perception.seesBlock(g, level, q)) note(g, level, q, who, "saw them use it");
         }
     }
 
+    private static final String BY_BED = "by their bed";
+    private static Map<UUID, long[]> spawnBeds; // each player's spawn bed as he last knew it -> {bed, the night he first knew of it} (static: fields added live start null)
+    /** The bed that's theirs by sleeping in it: their spawn point here. One of a village's houses is theirs for the night they took it and no longer. */
+    public static BlockPos theirBed(ClaudeEntity g, ServerLevel level, ServerPlayer who) {
+        BlockPos bed = who.getRespawnDimension() == level.dimension() ? who.getRespawnPosition() : null; if (bed == null) return null;
+        if (spawnBeds == null) spawnBeds = new HashMap<>(); long now = level.getDayTime(), night = ClaudeLife.nightOf(now); long[] was = spawnBeds.get(who.getUUID());
+        if (was == null || was[0] != bed.asLong()) spawnBeds.put(who.getUUID(), was = new long[] {bed.asLong(), night});
+        if (who.isSleeping() || was[1] == night || !inVillage(g, level, bed)) return bed;
+        long rested = who.getStats().getValue(net.minecraft.stats.Stats.CUSTOM.get(net.minecraft.stats.Stats.TIME_SINCE_REST)); // (slept in it again since: the game's own count of the ticks since they last lay down)
+        return ClaudeLife.nightOf(now - rested) == night ? bed : null;
+    }
     /** A village he has seen by its own signs (a bell, a job block, its hay: not only a building's planks, a player's house is that too) within base.village_blocks (32) of p: its houses' beds and chests are the village's. */
     static boolean inVillage(ClaudeEntity g, ServerLevel level, BlockPos p) { int r = (int) w("base.village_blocks", 32); for (var s : Perception.sightings(g)) if (s.dim() == level.dimension() && s.id().contains("village") && FarSight.weight(g, s) > 0 && s.near(p, r)) return true; return false; }
     /** That player's base as he knows it, or null: a chest of theirs with their bed or a station of theirs within 24 of it (a lone chest out in the wild is no base). */

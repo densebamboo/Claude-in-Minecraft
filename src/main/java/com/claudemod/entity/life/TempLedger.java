@@ -456,6 +456,7 @@ public final class TempLedger {
         int cover = 0; for (Entry e : book(g).values()) if (e.pos.distSqr(g.blockPosition()) <= 6 * 6 && g.coverCell(e.pos)) cover++;
         if (cover > 0) ClaudeMod.LOGGER.info("[Claude temp] off to {}: {} block(s) of the cover he's in left standing, the cover's own steps take them down (TempLedger.stepStart)", skill, cover);
         if (near.isEmpty()) return 0;
+        if (orderFirst(g, near.size(), near.get(0).pos, near.get(0).pos)) return 0;
         if (pileFirst(g, level, near, "off to " + skill, "stepStart")) return 0; // (as leaving has it: the step is the run to his pile, 4 blocks 3 off him taken up first in stage 2485)
         near.sort(Comparator.comparingInt((Entry e) -> -e.pos.getY()));
         { var pk = new Task.Pickup(60); g.tempPickup = pk; g.tempPickupY = g.getBlockY(); g.tasks.addFirst(pk); }
@@ -579,6 +580,7 @@ public final class TempLedger {
         Entry first = null;
         for (Entry e : book(g).values()) if (due.test(e) && (first == null || e.pos.distSqr(me) < first.pos.distSqr(me))) first = e;
         if (first == null) return false;
+        { int n = 0; for (Entry e : book(g).values()) if (due.test(e)) n++; if (orderFirst(g, n, first.pos, to)) return false; }
         { double d = Math.sqrt(first.pos.distSqr(me)), back = 2 * d * Weights.w("ways.cave_cell_s", 0.8); // back through a cave for it and here again, priced: 16 back among the zombies for one cobblestone of his box, 19 -> 14 HP on the way to the portal (rehearsed 12-15 21:29:23; stage 2455)
           if (com.claudemod.entity.nav.Route.under(g, level, first.pos) && !ClaudeLife.inHisMine(g, first.pos) && back + com.claudemod.entity.nav.WaysOut.caveS(g, level, back) > Weights.w("temp.back_under_s", 12)) {
               if (g.tickCount - underSaid > 200 || g.tickCount < underSaid) { underSaid = g.tickCount; ClaudeMod.LOGGER.info("[Claude temp] setting off for {}: {} {} back through the caves, ~{} s there and here again: left (TempLedger.leaving)", to.toShortString(), first, (int) d, Math.round(back)); } return false; } }
@@ -661,6 +663,15 @@ public final class TempLedger {
         ClaudeMod.LOGGER.info("[Claude temp] {}: {} of his temporary blocks left standing for now{}, against ~{} s of litter; weighed again in a minute (TempLedger.{})", when, batch.size(), cs, Math.round(litter), where);
         return true;
     }
+    /** An order of theirs has him on his way and these blocks would hold it up: they wait too, so each second counts tidy.their_wait times; left on his list where a walk back for them later is cheaper. rr-audit 18:17:33 12-21: "heading to you", then 13 blocks of his night cover taken up first, 18:17:58-18:18:49, them standing there (stage 2875). */
+    public static boolean orderFirst(ClaudeEntity g, int blocks, BlockPos at, BlockPos to) {
+        if (!g.commandActive || ClaudeLife.onLeg(g)) return false;
+        double doS = blocks * Weights.w("tidy.cover_block_s", 4), now = doS * Weights.w("tidy.their_wait", 3), later = doS + Math.max(Weights.w("tidy.later_back_s", 20), 2 * Math.sqrt(at.distSqr(to)) / Decide.sprint());
+        if (now <= later) return false;
+        if (g.tickCount - orderSaid > 20 * 30 || g.tickCount < orderSaid) { orderSaid = g.tickCount; ClaudeMod.LOGGER.info("[Claude temp] their order first: {} block(s) of his by {} stay up for now, ~{} s with them waiting against ~{} s to come back for them after (TempLedger.orderFirst)", blocks, at.toShortString(), Math.round(now), Math.round(later)); }
+        return true;
+    }
+    private static int orderSaid = -100000;
     /** On a walk whose end is 48+ off (he's leaving here), fit for a detour, nothing hostile he knows of within 12: the walk-time tidy may ask. The user 12-11: "he's littering a bit": a 13-block cover tower at 29,71,-63 left when gear_up sent him 293 off (a zombie 3 off when he came down, and his idle tidy never got a turn after); leaving() takes only what's in reach. Stage 2103. */
     static boolean onFarWalk(ClaudeEntity g, ServerLevel level) {
         if (!g.onGround() || g.getHealth() < 14 || g.getFoodData().getFoodLevel() < 10 || g.planning || g.holdingNight() || g.holdingCover() || g.staying || book(g).isEmpty()) return false;

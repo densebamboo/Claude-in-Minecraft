@@ -286,7 +286,7 @@ public final class ClaudeLife {
         if (!g.isSleeping() && g.sleptAt != null && g.tickCount % 20 == 0 && g.level() instanceof ServerLevel wl && dayHere(wl)) { // up by the game's own night skip (all asleep: it wakes them itself), the morning below never ran: his bed out by the river stayed, live 12:28 World 17
             BlockPos bed = g.sleptAt; g.sleptAt = null;
             if (g.myStations.contains(bed) && travelBed(g, bed) && wl.getBlockState(bed).is(BlockTags.BEDS)) { g.myStations.remove(bed); takeUpBed(wl, bed); g.tasks.addFirst(new Task.Pickup(40)); g.tasks.addFirst(new Task.Break(bed)); }
-            ClaudeMod.LOGGER.info("[Claude life] morning (the night skipped while he slept): up, his bed at {} {}", bed.toShortString(), wl.getBlockState(bed).is(BlockTags.BEDS) ? "pocketed" : "already gone");
+            ClaudeMod.LOGGER.info("[Claude life] morning (the night skipped while he slept): up, the bed at {} {}", bed.toShortString(), !wl.getBlockState(bed).is(BlockTags.BEDS) ? "already gone" : bedPickup(bed) ? "his, into his pack" : "stays where it is");
         }
         if (g.isSleeping()) { // in bed: nothing else until morning (a hit wakes him, the game's own rule)
             g.sleptAt = g.getSleepingPos().map(BlockPos::immutable).orElse(g.sleptAt);
@@ -294,7 +294,7 @@ public final class ClaudeLife {
                 BlockPos bed = g.getSleepingPos().orElse(null); g.sleptAt = null;
                 g.stopSleepInBed(true, true);
                 if (bed != null && g.myStations.contains(bed) && travelBed(g, bed)) { g.myStations.remove(bed); takeUpBed((ServerLevel) g.level(), bed); g.tasks.addFirst(new Task.Pickup(40)); g.tasks.addFirst(new Task.Break(bed)); } // his bed goes back in his pocket (taken up on purpose: the dig's bed guard refused it otherwise): it travels with him
-                ClaudeMod.LOGGER.info("[Claude life] morning: up and out of bed{}", bed != null ? ", bed pocketed" : "");
+                ClaudeMod.LOGGER.info("[Claude life] morning: up and out of bed{}", bed == null ? "" : bedPickup(bed) ? ", his bed into his pack" : ", the bed stays where it is");
             }
             return;
         }
@@ -407,7 +407,7 @@ public final class ClaudeLife {
         }
         if (g.tickCount % 200 == 61) { boolean day = com.claudemod.director.ClaudeLife.dayHere(((ServerLevel) g.level())); if (day && !dawnSeen().getOrDefault(g.getUUID(), true)) { g.failCount.clear(); ClaudeMod.LOGGER.info("[Claude life] morning: what failed in the dark gets another go");
                 BlockPos slept = g.getRespawnPosition(); BlockPos home1 = PlayerProfile.baseOrigin(player); // a bed he put down out in the field for the night: up it comes in the morning and goes with him (the user: a bed and a table left lying under a tree)
-                if (slept != null && ((ServerLevel) g.level()).getBlockState(slept).is(BlockTags.BEDS) && (home1 == null || home1.distSqr(slept) > 8 * 8) && slept.distSqr(g.blockPosition()) <= 12 * 12 && !inHisNook(g, slept) && !inHisMine(g, slept)) { // (his mine's nook bed is home too: taken up every morning, set back by the nook round, and its table marked temporary, live 11:41 and 12:29)
+                if (slept != null && hisBed(g, (ServerLevel) g.level(), slept) && (home1 == null || home1.distSqr(slept) > 8 * 8) && slept.distSqr(g.blockPosition()) <= 12 * 12 && !inHisNook(g, slept) && !inHisMine(g, slept)) { // (his mine's nook bed is home too: taken up every morning, set back by the nook round, and its table marked temporary, live 11:41 and 12:29)
                     BlockState bs1 = ((ServerLevel) g.level()).getBlockState(slept); BlockPos other = slept.relative(bs1.getValue(net.minecraft.world.level.block.BedBlock.FACING).getOpposite());
                     if (bs1.getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.FOOT) other = slept.relative(bs1.getValue(net.minecraft.world.level.block.BedBlock.FACING));
                     bedPickups().add(slept.immutable()); bedPickups().add(other.immutable());
@@ -1023,19 +1023,55 @@ public final class ClaudeLife {
         BlockPos hd = level.isLoaded(half) ? bedHeadOf(level, half) : null;
         if (hd == null) return "no bed there";
         BlockPos ft = bedFootOf(level, hd); String who = bedOwner(g, level, hd); if (who != null) return "it's " + who + "'s";
+        if (toldToLeave(g, level, hd)) return "in the building they told me to leave";
         if (level.getBlockState(hd).getValue(net.minecraft.world.level.block.BedBlock.OCCUPIED) && sleepingVillager(level, hd) == null) return "someone's in it"; // (a villager in it is no bar: his click wakes it, as the game wakes one for any player, and he lies down; the user 12-20 on rr-audit: "he should kick the villager out of the bed". A villager's claim on an empty one is none either: live 18:57 11-09 the 21 s bed "taken as he got there" by its villager, now woken; stage 1318)
         if (bedBlockedAt(level, hd, ft)) return "obstructed (a block over it)";
         String site = bedSiteBadAt(g, level, hd); if (site != null) return site;
         Integer failed = g.attempts.any.get(hd); if (failed != null && g.tickCount - failed < 20 * 300) return "couldn't get to it " + (g.tickCount - failed) / 20 + " s ago";
         return null;
     }
-    /** Whose bed it is: a player's who slept in it last (their spawn point) or put it down; null: nobody's, or his own. */
+    /** Whose bed it is, for every rule that asks: his (he put it down): null; a player's who put it down, whose spawn point it is (BaseChoice.theirBed: in a village for that night), or whose home it stands in (his book); null: nobody's. */
     static String bedOwner(ClaudeEntity g, ServerLevel level, BlockPos hd) {
-        BlockPos ft = bedFootOf(level, hd); if (g.myStations.contains(hd) || g.myStations.contains(ft) || hd.equals(g.getRespawnPosition()) || ft.equals(g.getRespawnPosition())) return null;
+        if (hisBed(g, level, hd)) return null;
+        BlockPos ft = bedFootOf(level, hd);
         for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) { if (p instanceof ClaudeEntity) continue;
-            BlockPos at = p.getRespawnDimension() == level.dimension() ? p.getRespawnPosition() : null; var put = PlayerProfile.placedBy(p);
+            BlockPos at = com.claudemod.entity.life.BaseChoice.theirBed(g, level, p); var put = PlayerProfile.placedBy(p);
             if (hd.equals(at) || ft.equals(at) || put.contains(hd) || put.contains(ft)) return p.getName().getString(); }
+        for (BlockPos p : new BlockPos[] {hd, ft}) if (com.claudemod.entity.life.BaseChoice.ownerOf(g, p) instanceof com.claudemod.entity.life.BaseChoice.Owner o) return o.name();
         return null;
+    }
+    /** His own bed: he put it down (a station of his, his house's, his nook's). Sleeping in one, or coming back at it, doesn't make it his: the user's own bed was queued to be broken at first light (rr-audit 18:20:49 12-21; stage 2868). */
+    public static boolean hisBed(ClaudeEntity g, ServerLevel level, BlockPos half) {
+        BlockPos hd = level.isLoaded(half) ? bedHeadOf(level, half) : null; if (hd == null) return false;
+        for (BlockPos p : new BlockPos[] {hd, bedFootOf(level, hd)}) if (g.myStations.contains(p) || com.claudemod.entity.life.BaseChoice.mine(g, p) || inHisNook(g, p)) return true;
+        return false;
+    }
+    /** A building he was told to leave: its cells, till the night is over, or till they ask for something else (goal null: the night) (rr-audit 18:19:39 12-21: "go to a different building", and back in the same bed 3 s after he got out of it; stage 2872). */
+    private record Left(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim, Set<BlockPos> cells, long night, String goal) {}
+    private static java.util.Map<java.util.UUID, Left> leftBuildings; // (static: fields added live start null)
+    /** The night a tick belongs to, turning over just after dawn. */
+    public static long nightOf(long dayTime) { return Math.floorDiv(dayTime - 200, 24000L); }
+    static void leaveBuilding(ClaudeEntity g, ServerLevel level, BlockPos at, String goal) {
+        if (leftBuildings == null) leftBuildings = new java.util.HashMap<>();
+        Left was = leftBuildings.get(g.getUUID()); long night = nightOf(level.getDayTime()); Set<BlockPos> cells = building(level, at);
+        if (was != null && was.dim() == level.dimension() && was.night() == night && was.goal() == null) { cells.addAll(was.cells()); goal = null; } // (told out of one, then out of the next: neither)
+        leftBuildings.put(g.getUUID(), new Left(level.dimension(), cells, night, goal));
+        ClaudeMod.LOGGER.info("[Claude life] told to leave the building at {}: no bed in it for him {} (ClaudeLife.leaveBuilding)", at.toShortString(), goal == null ? "tonight" : "while \"" + goal + "\" is on");
+    }
+    /** (tests: another stage, another village) */
+    public static void forgetBuildings(ClaudeEntity g) { if (leftBuildings != null) leftBuildings.remove(g.getUUID()); if (housesSearched != null) housesSearched.remove(g.getUUID()); }
+    static boolean toldToLeave(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        Left l = leftBuildings == null ? null : leftBuildings.get(g.getUUID()); if (l == null || l.dim() != level.dimension() || !l.cells().contains(p)) return false;
+        return l.night() == nightOf(level.getDayTime()) && (l.goal() == null || !l.goal().isBlank() && g.playerGoal != null && g.playerGoal.contains(l.goal())); // (while that's the last they asked, its steps run out or not ("done (<it>): stay with them"): a lone find was over in 0.1 s and he lay down again 0.4 s after, stage 2872)
+    }
+    /** The inside of the building at p: the cells under a roof a player walks from there without a door. shortcut: a doorway with no door and a roof over it joins two rooms, 1500 cells at most. */
+    static Set<BlockPos> building(ServerLevel level, BlockPos p) {
+        Set<BlockPos> in = new java.util.HashSet<>(); var next = new java.util.ArrayDeque<BlockPos>(); in.add(p.immutable()); next.add(p.immutable());
+        while (!next.isEmpty() && in.size() < 1500) { BlockPos c = next.poll();
+            for (Direction d : Direction.values()) { BlockPos q = c.relative(d); if (in.contains(q)) continue; BlockState s = level.getBlockState(q);
+                if (s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock || !s.is(BlockTags.BEDS) && !s.getCollisionShape(level, q).isEmpty() || !roofed(level, q)) continue;
+                in.add(q); next.add(q); } }
+        return in;
     }
     /** Every bed he knows of here, his own and the ones he has seen (head halves, a look round first), nearest first: what the sleep skill picks from, the planner and the chat are told, and "a bed's right here" is checked against. */
     static List<BlockPos> bedsHere(ClaudeEntity g, ServerLevel level) {
@@ -1255,6 +1291,10 @@ public final class ClaudeLife {
      */
     private static String sleepSkill(ClaudeEntity g, ServerPlayer player, ServerLevel level, String target) {
         if (!level.dimensionType().natural()) return "failed: beds don't work in " + level.dimension().location().getPath() + " (one set down here blows up): sleeping waits till I'm back in the overworld";
+        if (target.startsWith("another")) { // another building's bed: this one's are out for the night (the one he's in, or the one with the bed he was on his way to)
+            BlockPos here = roofed(level, g.blockPosition()) ? g.blockPosition() : nightBedHold(g, level); if (here != null && !toldToLeave(g, level, here)) leaveBuilding(g, level, here, null);
+            if (g.isSleeping()) g.stopSleepInBed(true, true);
+            return sleepSkill(g, player, level, ""); }
         if (g.isSleeping()) return "done: already in bed";
         java.util.regex.Matcher at = java.util.regex.Pattern.compile("^at_(-?\\d+)_(-?\\d+)_(-?\\d+)$").matcher(target);
         if (at.find()) { // the walk is over: into the bed, or why not
@@ -1284,9 +1324,8 @@ public final class ClaudeLife {
         List<BlockPos> mine0 = new ArrayList<>(g.myStations);
         if (g.house != null) mine0.add(g.house.bedHead());
         for (var n0 : allNooks(g)) mine0.add(n0.bedFoot()); // (every nook's bed: the walk picks the nearest)
-        if (g.getRespawnPosition() != null && g.getRespawnDimension().equals(level.dimension())) mine0.add(g.getRespawnPosition());
         for (BlockPos p : mine0) if (level.isLoaded(p) && bedHeadOf(level, p) instanceof BlockPos hd) beds.put(hd, true);
-        List<BlockPos> free = new ArrayList<>(bedsSeen(g));
+        List<BlockPos> free = new ArrayList<>(bedsSeen(g)); if (g.getRespawnPosition() != null && g.getRespawnDimension().equals(level.dimension())) free.add(g.getRespawnPosition()); // (the one he slept in: known to him, his only if he put it down)
         for (BlockPos p : findAll(level, g.blockPosition(), 24, b -> b.is(BlockTags.BEDS) && b.hasProperty(net.minecraft.world.level.block.BedBlock.PART) && b.getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.HEAD, 12))
             if (visibleBlock(g, level, p) || visibleBlock(g, level, bedFootOf(level, p))) free.add(p);
         for (BlockPos p : free) if (level.isLoaded(p) && bedHeadOf(level, p) instanceof BlockPos hd && !beds.containsKey(hd)) beds.put(hd, false); // (theirs too: bedNoGo says whose, never dropped unsaid)
@@ -1441,6 +1480,12 @@ public final class ClaudeLife {
         ClaudeMod.LOGGER.info("[Claude life] {} is in bed at night: to bed too, so the night can pass (ClaudeLife.sleepWithThem)", who.getGameProfile().getName());
         command(g, who, sleepSteps(), "sleep: " + who.getGameProfile().getName() + " is in bed, the night passes when everyone sleeps", "do_first");
     }
+    /** The nearest bed within 3 that's his to lie in, by whose it is: never theirs, nor in a building he was told to leave. */
+    private static BlockPos bedByHim(ClaudeEntity g, ServerLevel level) {
+        BlockPos me = g.blockPosition(), best = null;
+        for (BlockPos q : BlockPos.betweenClosed(me.offset(-3, -3, -3), me.offset(3, 3, 3))) if (level.getBlockState(q).is(BlockTags.BEDS) && (best == null || q.distSqr(me) < best.distSqr(me)) && bedHeadOf(level, q) instanceof BlockPos hd && bedOwner(g, level, hd) == null && !toldToLeave(g, level, hd)) best = q.immutable();
+        return best;
+    }
     private static void sleepIfNight(ClaudeEntity g, ServerLevel level) {
         if (g.isSleeping() || sleepTripOn(g)) return; // asleep already, or the sleep skill has the night in hand (its bed, its walk)
         if (!!com.claudemod.director.ClaudeLife.dayHere(level) || g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee || g.commandActive && g.currentTask != null && g.getHealth() > 10) return;
@@ -1450,7 +1495,7 @@ public final class ClaudeLife {
         { String up = upForArrows(g, level); if (up != null) { nookSay(g, "arrownight", "[Claude life] night: staying up for skeletons, not to bed (" + up + ") (ClaudeLife.sleepIfNight)"); return; } } // (stage 1888)
         if (g.inventory.count(s -> s.is(ItemTags.BEDS)) == 0) {
             BlockPos his = null; // his bed left standing somewhere near (a base, last night's spot): go to it
-            for (BlockPos p : g.myStations) if (level.isLoaded(p) && level.getBlockState(p).is(BlockTags.BEDS) && p.distSqr(g.blockPosition()) <= NIGHT_BED_RANGE * NIGHT_BED_RANGE && (his == null || p.distSqr(g.blockPosition()) < his.distSqr(g.blockPosition()))) his = p;
+            for (BlockPos p : g.myStations) if (level.isLoaded(p) && level.getBlockState(p).is(BlockTags.BEDS) && !toldToLeave(g, level, p) && p.distSqr(g.blockPosition()) <= NIGHT_BED_RANGE * NIGHT_BED_RANGE && (his == null || p.distSqr(g.blockPosition()) < his.distSqr(g.blockPosition()))) his = p;
             if (his == null && g.tickCount % 20 == 5) his = freeBedNear(g, level, 32); /* (% 40 == 0 never met the % 100 == 45 caller) */ // the user: a village bed (any free bed near, not theirs) beats a hole in the ground
             if (his != null) { BlockPos hd0 = bedHeadOf(level, his), ft0 = hd0 == null ? his : bedFootOf(level, hd0); String bad0 = bedSiteBadAt(g, level, his); // (the one site judgement: freeBedNear and the sleep skill ask it too)
                 if (bad0 != null) { // his bed stands too near what he knows (05:28: 2 from a pool he'd noted): no bed to sleep in; taken up when he's by it, and set down clear
@@ -1479,15 +1524,15 @@ public final class ClaudeLife {
                 boolean toThem = dest != null && g.getTarget() instanceof ServerPlayer o2 && o2.blockPosition().distSqr(dest) <= 8 * 8; // (a walk to them goes ahead, night or not; their dragon order kept commandActive on all night, 12:01)
                 if (dest != null && dest.distSqr(bedAt) > 16 * 16 && !toThem) {
                     if (g.currentTask instanceof Task.GoTo cur) { g.tasks.addFirst(cur); dropCurrent(g); g.getNavigation().stop(); }
-                    g.tasks.addFirst(new Task.Wait(200, false)); // (longer than the 5 s between his night checks: a 5 s wait ran out and the walk got going before the next one) if (findNear(level, g.blockPosition(), 3, b -> b.is(BlockTags.BEDS)) == null) { BlockPos st0 = bedStand(level, bedAt, g.blockPosition()); g.tasks.addFirst(new Task.GoTo(st0 != null ? st0 : bedAt, st0 != null ? 0.5 : 1.5)); } // and into bed in front of the wait (6 off it, the hold re-queued its wait every 10 s for 6 min and he never lay down: the bed walk below waits on no other walk queued, the held one was; live 07:23 11-09, D2D reviews 4/5/6, stage 1249)
+                    g.tasks.addFirst(new Task.Wait(200, false)); // (longer than the 5 s between his night checks: a 5 s wait ran out and the walk got going before the next one) if (bedByHim(g, level) == null) { BlockPos st0 = bedStand(level, bedAt, g.blockPosition()); g.tasks.addFirst(new Task.GoTo(st0 != null ? st0 : bedAt, st0 != null ? 0.5 : 1.5)); } // and into bed in front of the wait (6 off it, the hold re-queued its wait every 10 s for 6 min and he never lay down: the bed walk below waits on no other walk queued, the held one was; live 07:23 11-09, D2D reviews 4/5/6, stage 1249)
                     nookSay(g, "bedhold", "[Claude life] night: by his bed at " + bedAt.toShortString() + ", the walk to " + dest.toShortString() + " waits for the morning (ClaudeLife.sleepIfNight)");
                     return;
                 }
-                if (findNear(level, g.blockPosition(), 3, b -> b.is(BlockTags.BEDS)) == null && !lead.isEmpty()) return; // (an empty queue goes on to the last steps in below: the low-food bed rule had cleared it, Wait and all, and this return stood him 6 off his bed 8.5 min, live 22:24 11-10, D2D 8/9, stage 1442) (nothing held and the bed 3 off: on to the lying down below; returning here always stood him idle 3.2 off it at 1 health, World 15 02:25)
+                if (bedByHim(g, level) == null && !lead.isEmpty()) return; // (an empty queue goes on to the last steps in below: the low-food bed rule had cleared it, Wait and all, and this return stood him 6 off his bed 8.5 min, live 22:24 11-10, D2D 8/9, stage 1442) (nothing held and the bed 3 off: on to the lying down below; returning here always stood him idle 3.2 off it at 1 health, World 15 02:25)
             }
             if (g.staying || (g.getTarget() instanceof ServerPlayer lp && com.claudemod.entity.life.ExactSpot.lesson(g, lp))) { nookSay(g, "bedlesson", "[Claude life] night: holding where they put him / their lesson is on: no walk to his bed (ClaudeLife.sleepIfNight)"); return; } // (a sleep trip took him out of the pocket mid-lesson, 15:13)
             if (g.commandActive && g.lastStep != null && (g.lastStep.skill().equals("go_to") || g.lastStep.skill().equals("follow"))) { nookSay(g, "bedorder", "[Claude life] night: their go_to/follow order (" + g.lastStep.skill() + " " + g.lastStep.target() + ") comes before his bed (ClaudeLife.sleepIfNight)"); return; } // (they called him over at night: 4 off their spot, the walk to his nook bed took him 17 back, 14:18)
-            if (g.blockPosition().distSqr(bedAt) <= 8 * 8 && findNear(level, g.blockPosition(), 3, b -> b.is(BlockTags.BEDS)) == null) { // held by it, 4-8 off: the last steps in (the Wait held here fell through to the bed-on-him branch with none on him, or waited on the held walk to clear: 6 min by his bed at 07:23 11-09, D2D reviews 4/5/6, stage 1249)
+            if (g.blockPosition().distSqr(bedAt) <= 8 * 8 && bedByHim(g, level) == null) { // held by it, 4-8 off: the last steps in (the Wait held here fell through to the bed-on-him branch with none on him, or waited on the held walk to clear: 6 min by his bed at 07:23 11-09, D2D reviews 4/5/6, stage 1249)
                 if (g.currentTask instanceof Task.Wait w0) { g.tasks.addFirst(w0); dropCurrent(g); }
                 BlockPos st0 = bedStand(level, bedAt, g.blockPosition()); g.tasks.addFirst(new Task.GoTo(st0 != null ? st0 : bedAt, st0 != null ? 0.5 : 1.5));
                 nookSay(g, "bedsteps", "[Claude life] night: " + (int) Math.sqrt(g.blockPosition().distSqr(bedAt)) + " off his bed at " + bedAt.toShortString() + ": the last steps in to lie down (ClaudeLife.sleepIfNight)"); return; }
@@ -1500,7 +1545,7 @@ public final class ClaudeLife {
                 return;
             }
         }
-        { BlockPos b0 = findNear(level, g.blockPosition(), 3, b -> b.is(BlockTags.BEDS)); if (b0 != null && secureBedroom(g, level, b0)) return; } // the room walled and lit first, then the sleeping
+        { BlockPos b0 = bedByHim(g, level); if (b0 != null && secureBedroom(g, level, b0)) return; } // the room walled and lit first, then the sleeping
         var byBed = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(8, 5, 8), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy);
         if (!byBed.isEmpty()) { // the game won't let him sleep with them this close: deal with them here, not wander back to the job 20 blocks up (that ping-ponged bed/job every 20 s at 7 health)
             if (g.tickCount % 100 == 45 && !(g.currentTask instanceof Task.Wait) && !(g.currentTask instanceof Task.Attack) && !(g.currentTask instanceof Task.Flee)) {
@@ -1517,7 +1562,7 @@ public final class ClaudeLife {
             }
             return;
         }
-        BlockPos bed = findNear(level, g.blockPosition(), 3, b -> b.is(BlockTags.BEDS));
+        BlockPos bed = bedByHim(g, level);
         if (bed != null) noteNightBed(g, bed); // (his bed right here tonight: held to it)
         com.claudemod.entity.life.BaseNook bedNook0 = bed != null ? null : nearestNook(g, g.blockPosition(), n0 -> level.isLoaded(n0.bedFoot()) && level.getBlockState(n0.bedFoot()).is(BlockTags.BEDS)); // the nearest nook bed of his, by his tunnels
         if (bedNook0 != null && !(g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.touches(g.blockPosition())) && routeDist(g, g.blockPosition(), bedNook0.bedFoot()) > 64) { /* (down his mine it's his own lit tunnels to it, however far: only out in the open does the walk get priced, below) */ nookSay(g, "bed", "[Claude life] night: his nearest nook bed (" + bedNook0.bedFoot().toShortString() + ") is " + routeDist(g, g.blockPosition(), bedNook0.bedFoot()) + " blocks off by his tunnels: not that one tonight (ClaudeLife.sleepIfNight)"); bedNook0 = null; }
@@ -4631,6 +4676,7 @@ public final class ClaudeLife {
                 for (int i = 0; i < n; i++) g.tasks.add(new Task.Attack(mobs.get(i).getUUID(), 600));
                 return "fighting " + (n == 1 ? "a" : n) + " " + BuiltInRegistries.ENTITY_TYPE.getKey(mobs.get(0).getType()).getPath();
             }
+            case "search_houses": return searchHouses(g, level, target, st.where());
             case "sleep": return sleepSkill(g, player, level, target); // "go to bed": the nearest bed by the walk, lie down in it (or the reason he can't)
             case "eat": {
                 if (!g.getFoodData().needsFood()) return "done: not hungry (food " + g.getFoodData().getFoodLevel() + "/20): nothing to eat for, a player can't eat at full"; // (live 05:29 11-08, review 031: "eat cooked_salmon -> eating cooked_beef" at food 20 every few seconds, nothing eaten)
@@ -8255,6 +8301,7 @@ public final class ClaudeLife {
 
     public static boolean secureBedroom(ClaudeEntity g, ServerLevel level, BlockPos bed) {
         if (bed == null || !level.getBlockState(bed).is(BlockTags.BEDS) || level.canSeeSky(bed) || houseBed(g, bed)) return false;
+        if (!hisBed(g, level, bed)) { nookSay(g, "notmyroom" + bed.asLong(), "[Claude life] the bed at " + bed.toShortString() + " isn't one he put down: he sleeps in the room as it is, nothing built in it (ClaudeLife.secureBedroom)"); return false; } // (rr-audit 18:19:38 12-21: the user's room in a village house, 16 cells of it walled with dirt "his build, it stays"; stage 2876)
         if (g.tickCount - bedroomTick().getOrDefault(bed, -100000) < 20 * 20) return false;
         bedroomTick().put(bed.immutable(), g.tickCount);
         BlockPos[] box0 = bedroomBox(level, bed); BlockPos lo = box0[0], hi = box0[1]; // (both halves of the bed and 2 round them, whichever half is asked about)
@@ -10631,6 +10678,7 @@ public final class ClaudeLife {
             else if (g.distanceToSqr(Vec3.atCenterOf(top)) < 12 * 12 && headed.distSqr(top) > 16 * 16 && !com.claudemod.entity.goals.WorkGoal.walkBlock(g, top) /* (a bridge or a step of his walk: not a pillar to take down while he moves on over it, stage 2741) */
                     && com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(com.claudemod.entity.life.Weights.w("tidy.hostile_r", 12)), m -> m.isAlive()).isEmpty() // (his cover's blocks with mobs about: they wait, as its own teardown has them; out of it and back among them for 5 cobblestone, rehearsed 12-15 12:31:51 and 12:49:08)
                     && !new Task.Break(top).equals(g.currentTask) && !g.tasks.contains(new Task.Break(top)) && !(g.attempts.any.get(top) != null && g.tickCount - g.attempts.any.get(top) < 20 * 300)) { // (already on it: re-queueing it each pass burned the three tries in 2 s and left the block standing)
+                { int due = 0; for (BlockPos q : g.pillarBlocks) if (q.distSqr(top) <= 12 * 12 && !level.getBlockState(q).canBeReplaced()) due++; if (com.claudemod.entity.life.TempLedger.orderFirst(g, due, top, headed)) return; }
                 { int n = 0; for (BlockPos q : g.pillarBlocks) if (q.getX() == top.getX() && q.getZ() == top.getZ()) n++; String later = pillarLater(g, level, top, n, Math.max(0, top.getY() - g.getBlockY() - 4)); if (later != null) { g.attempts.any.put(top.immutable(), g.tickCount); ClaudeMod.LOGGER.info("[Claude life] his pillar at {} stays on his list for now: {} (ClaudeLife.pickUpTempStations)", top.toShortString(), later); return; } }
                 int tries = pillarTries().merge(top.immutable(), 1, Integer::sum);
                 if (tries > 3) { // three goes and it's still up (he isn't on it, or can't get at it): not now, not a 2-a-second loop; it stays on his list and the clean-up comes back for it (forgetting it left towers standing for good)
@@ -16340,7 +16388,8 @@ public final class ClaudeLife {
     }
     public static void command(ClaudeEntity g, ServerPlayer player, com.google.gson.JsonArray steps, String goal, String change) {
         boolean sleepAsk = steps != null && steps.toString().contains("\"sleep\"");
-        if (g.isSleeping() && !sleepAsk) { g.stopSleepInBed(true, true); ClaudeMod.LOGGER.info("[Claude life] their order (\"{}\"): out of bed for it (ClaudeLife.command)", goal); } // (17:36 "get up" ×4 and "stop sleeping": he answered "up now" and stayed in bed; a player gets up when asked)
+        boolean elsewhere = steps != null && steps.toString().contains("\"another"); // (sleep another: any bed but this building's)
+        if (g.isSleeping() && (!sleepAsk || elsewhere)) { leaveBuilding(g, (ServerLevel) g.level(), g.getSleepingPos().orElse(g.blockPosition()), elsewhere ? null : goal); g.stopSleepInBed(true, true); ClaudeMod.LOGGER.info("[Claude life] their order (\"{}\"): out of bed for it (ClaudeLife.command)", goal); } // (17:36 "get up" ×4 and "stop sleeping": he answered "up now" and stayed in bed; a player gets up when asked)
         List<String> allowed = availableSkills(g, player);
         List<Skills.Step> queue = new ArrayList<>();
         for (var el : steps) {
@@ -17880,7 +17929,7 @@ public final class ClaudeLife {
     private static boolean roofed(ServerLevel level, BlockPos p) { for (int k = 2; k <= 6; k++) { BlockPos u = p.above(k); var us = level.getBlockState(u); if (!us.getCollisionShape(level, u).isEmpty() && !(us.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock)) return true; } return false; }
     /** Its houses he hasn't walked this visit and whose walk hasn't just failed, nearest him first. */
     static List<BlockPos> housesLeft(ClaudeEntity g, ServerLevel level, List<BlockPos> houses) {
-        List<BlockPos> left = new ArrayList<>(); for (BlockPos hs : houses) if (!houseWalked(level, hs) && !g.attempts.within(com.claudemod.entity.life.Attempts.Kind.WALK, hs, g.tickCount, 20 * 300)) left.add(hs); return left;
+        List<BlockPos> left = new ArrayList<>(); for (BlockPos hs : houses) if (!houseWalked(level, hs) && !toldToLeave(g, level, hs) && !g.attempts.within(com.claudemod.entity.life.Attempts.Kind.WALK, hs, g.tickCount, 20 * 300)) left.add(hs); return left;
     }
     /**
      * loot village / loot blacksmith: a village's chests the way a player loots one: into its houses one by one (nearest next), a look
@@ -17943,6 +17992,24 @@ public final class ClaudeLife {
         var now = com.claudemod.entity.life.Decide.Option.of("walk its houses now", s + night, left.size() + " house(s), ~" + (int) walk + " blocks round them" + (night > 0 ? ", the night's price ~" + (int) night + " s" : ""));
         var leave = com.claudemod.entity.life.Decide.Option.of("leave its chests", left.size() * com.claudemod.entity.life.Weights.w("village.house_loot_s", 20), "what a house's chests are worth to him (bread, iron, tools, saplings, emeralds); coming back for them is the walk here again");
         if (com.claudemod.entity.life.Decide.choose(g, "village.loot", st.skill() + " at the village by " + g.blockPosition().toShortString(), true, List.of(now, leave)) == now) g.skillQueue.addFirst(new Skills.Step("loot", "village", 1, st.where()));
+    }
+    private static java.util.Map<java.util.UUID, Set<BlockPos>> housesSearched; // the houses this search has been in (static: fields added live start null)
+    /** search_houses <thing>: into the buildings of the village he has seen, one by one, nearest next, till the thing is in sight; a bed counts when he could lie down in it. "@on": the same search going on. (rr-audit 18:17:25 12-21, "go through the buildings and find a bed": no step for it, and it became a walk to them and a sleep; stage 2873.) */
+    private static String searchHouses(ClaudeEntity g, ServerLevel level, String target, String where) {
+        boolean on = target.endsWith("@on"); String thing = on ? target.substring(0, target.length() - 3) : target;
+        var is = thing.isEmpty() ? null : Knowledge.blocks(thing); if (is == null) return "failed: search_houses takes what to look for, a block's name or a general word (bed, chest)" + (thing.isEmpty() ? "" : "; nothing called " + thing + Knowledge.like(thing));
+        if (housesSearched == null) housesSearched = new java.util.HashMap<>(); Set<BlockPos> been = housesSearched.computeIfAbsent(g.getUUID(), k -> new java.util.HashSet<>()); if (!on) been.clear();
+        noteBeds(g, level, true);
+        List<BlockPos> found = Hands.seen(g, level, is.and(s -> !Hands.secondHalf(s)), 16, 4), all = new ArrayList<>(found);
+        if (is.test(Blocks.WHITE_BED.defaultBlockState())) for (BlockPos p : bedsHere(g, level)) if (!found.contains(p)) { found.add(p); all.add(p); } // (any bed: the ones on his record too)
+        found.removeIf(p -> level.getBlockState(p).is(BlockTags.BEDS) && bedNoGo(g, level, p) != null);
+        if (!found.isEmpty()) { BlockPos p = found.get(0); return "found " + Knowledge.id(level.getBlockState(p).getBlock()) + " at " + Primitives.xyz(p) + ", " + (int) Math.sqrt(p.distSqr(g.blockPosition())) + " off" + (been.isEmpty() ? "" : ", after " + been.size() + " house" + (been.size() == 1 ? "" : "s")); }
+        List<BlockPos> houses = villageHouses(g, level, 64), left = new ArrayList<>(houses); left.removeIf(h0 -> been.contains(h0) || toldToLeave(g, level, h0) || g.attempts.within(com.claudemod.entity.life.Attempts.Kind.WALK, h0, g.tickCount, 20 * 300));
+        StringBuilder no = new StringBuilder(); for (BlockPos p : all) if (level.getBlockState(p).is(BlockTags.BEDS) && no.length() < 200) no.append("; the bed at ").append(p.toShortString()).append(": ").append(bedNoGo(g, level, p));
+        if (left.isEmpty()) return "failed: " + (houses.isEmpty() ? "no village house I've seen to look in" : "no " + thing + " I can use in the " + been.size() + " of " + houses.size() + " house" + (houses.size() == 1 ? "" : "s") + " I looked in") + no;
+        BlockPos next = left.get(0); been.add(next); housesWalked().put(next, level.getGameTime());
+        g.tasks.add(new Task.GoTo(next, 0.8)); g.skillQueue.addFirst(new Skills.Step("search_houses", thing + "@on", 1, where));
+        return "no " + thing + " in sight yet: into the house at " + next.toShortString() + " to look (" + left.size() + " of " + houses.size() + " to go)";
     }
     /** village_beds' beds: free ones (head halves, nobody asleep in them) in view, then the ones he saw in its houses (bedsSeen, still there and free) within 48; never one they put down. */
     static List<BlockPos> villageBeds(ClaudeEntity g, ServerLevel level, ServerPlayer player) {

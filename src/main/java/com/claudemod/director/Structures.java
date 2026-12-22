@@ -152,7 +152,7 @@ public final class Structures {
         BlockPos at = g.blockPosition();
         java.util.Map<String, Integer> near = new java.util.LinkedHashMap<>(); java.util.Map<String, BlockPos> cell = new java.util.HashMap<>();
         for (var s : Perception.sightings(g)) {
-            if (s.dim() != level.dimension()) continue;
+            if (s.dim() != level.dimension() || "village".equals(key(s.id())) && com.claudemod.entity.life.FarSight.weight(g, s) <= 0) continue; // (walls alone are a building, no village: FarSight's word, for every reader; rr-audit 17:56 12-21 "saw village (0 blocks)" beside "no village known there"; stage 2869)
             int d = (int) Math.sqrt(distSqr(s.box(), at));
             if (d <= 48 && d <= near.getOrDefault(s.id(), Integer.MAX_VALUE)) { near.put(s.id(), d); cell.put(s.id(), s.saw()); }
         }

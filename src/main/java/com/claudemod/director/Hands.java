@@ -654,6 +654,9 @@ public final class Hands {
             List<net.minecraft.world.entity.item.ItemEntity> lying = Perception.known(g, net.minecraft.world.entity.item.ItemEntity.class, g.getBoundingBox().inflate(24), e -> it.test(e.getItem()));
             if (!lying.isEmpty()) parts.add(Knowledge.id(lying.get(0).getItem().getItem()) + " lying at " + Primitives.xyz(lying.get(0).blockPosition())); }
         }
+        int cut = name.lastIndexOf('_'); var kin = parts.isEmpty() && b != null && cut > 0 ? Knowledge.blocks(name.substring(cut + 1)) : null; // (the general word its name ends in: another colour of bed is still a bed; rr-audit 18:19:45 12-21 "find white_bed: none in sight" by a magenta one; stage 2874)
+        if (kin != null) { List<BlockPos> ps = seen(g, level, kin.and(x -> !secondHalf(x)), 24, 4); List<String> of = new ArrayList<>(); for (BlockPos p : ps) of.add(Knowledge.id(level.getBlockState(p).getBlock()) + " at " + Primitives.xyz(p) + " (" + (int) Math.sqrt(p.distSqr(g.blockPosition())) + " off)");
+            if (!of.isEmpty()) parts.add("no " + name + " in sight, but others of its kind: " + String.join("; ", of)); }
         if (parts.isEmpty()) return refuse("find", "find " + name, "none in sight within 24 (look_up " + name + " says what it's made from or what drops it; else explore)");
         ClaudeMod.LOGGER.info("[Claude hands] find {}: {} (Hands.find)", name, parts);
         return String.join("; ", parts);

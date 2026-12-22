@@ -51,6 +51,7 @@ final class MindStages {
                 case 2972 -> st2972(stage, t, c, h, level, mock);
                 case 2973 -> st2973(stage, t, c, h, level, mock);
                 case 2962 -> st2962(stage, t, c, h, level, mock);
+                case 2968, 2969 -> st2968(stage, t, c, h, level, mock);
                 case 2964, 2965, 2966, 2967 -> st2964(stage, t, c, h, level, mock);
                 case 2961 -> st2961(stage, t, c, h, level, mock);
                 case 2960 -> st2960(stage, t, c, h, level, mock);
@@ -244,6 +245,31 @@ final class MindStages {
         return true;
     }
     private static com.claudemod.entity.life.MineBlueprint mine;
+
+    /** Stages 2968 and 2969 (G31, the dragon run of 12-22: ten stacks of cobbled deepslate on him from 05:13 on, no slot for a stone pick, the iron one on the rock). 2968: his pack is full in the middle of a job (05:05:26, 05:13:27: he stopped jobs of 471 s to throw it out; 05:17:13: no pick made, and only the log knew): he hears what his job goes without and what fills his pack, and throws it out while the job goes on. 2969 (05:13:27, 05:15:20: 575 thrown at his feet, 511 back on him 7 s later, then 640 in 20 s): what he threw out with his hands free stays out while he works on the same spot, and `take` gets it back. */
+    private static boolean st2968(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        boolean free = stage[0] == 2969; BlockPos o = scene(t, 55150, c, h, level, mock); int deep = c.getInventory().countItem(Items.COBBLED_DEEPSLATE), tuff = c.getInventory().countItem(Items.TUFF);
+        if (t[0] == 9) for (BlockPos p : BlockPos.betweenClosed(o.offset(4, 0, -4), o.offset(9, 4, 4))) level.setBlock(p, Blocks.TUFF.defaultBlockState(), 2); // (a hill of tuff before him)
+        if (t[0] == 25) { // (his mind on since 20: before that his body throws its own junk out of a full pack)
+            c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); for (int k = 0; k < 10; k++) c.getInventory().add(new ItemStack(Items.COBBLED_DEEPSLATE, 64));
+            for (var it : new net.minecraft.world.item.Item[] {Items.TUFF, Items.BREAD, Items.STICK, Items.CRAFTING_TABLE, Items.FEATHER, Items.STRING, Items.COAL, Items.FURNACE, Items.FLINT_AND_STEEL, Items.RAW_IRON, Items.GOLD_INGOT, Items.BOW, Items.IRON_SWORD, Items.BUCKET, Items.TORCH, Items.REDSTONE, Items.BOOK, Items.PAPER, Items.LEATHER, Items.LAPIS_LAZULI, Items.FLINT, Items.GUNPOWDER, Items.BONE, Items.QUARTZ, Items.SUGAR, Items.CLAY_BALL}) c.getInventory().add(new ItemStack(it, it.getDefaultMaxStackSize() == 1 ? 1 : it == Items.STICK ? 8 : 2));
+        }
+        if (t[0] == 20) lead(said -> said.contains("some tuff") ? call("a1", "skill", "\"name\":\"collect\",\"target\":\"tuff\",\"count\":24") : said.contains("[body] No free slot") || said.contains("lighten") ? call("a2", "put", "\"what\":\"cobbled_deepslate\",\"count\":576,\"to\":\"ground\"") : said.contains("back again") ? call("a3", "take", "\"what\":\"cobbled_deepslate\"") : "");
+        if (free && t[0] < 80) { c.setYRot(-90); c.setYHeadRot(-90); c.setXRot(0); } // (his eyes on the hill, where he'll work)
+        if (t[0] == 60) { ClaudeBodyTest.check(deep == 640 && c.getInventory().getFreeSlot() < 0, "set up with " + deep + " cobbled deepslate, free slot " + c.getInventory().getFreeSlot()); ChatListener.respond(mock[0], free ? "lighten your pack" : "get me some tuff", false); }
+        if (t[0] < 61) return true; String all = api.all(), end = all.substring(Math.max(0, all.length() - 1500));
+        if (free) {
+            if (t[0] == 100) { ClaudeBodyTest.check(deep == 64, "576 thrown out, " + deep + " on him: " + end); ChatListener.respond(mock[0], "and now some tuff", false); }
+            if (mark < 0 && t[0] > 100) { ClaudeBodyTest.check(deep <= 64, "he had thrown 576 out, and at his work " + (deep - 64) + " are back on him: " + end); if (tuff >= 24) { mark = t[0]; ChatListener.respond(mock[0], "I want it back again, take it", false); } }
+            if (mark > 0 && deep >= 256) { rules(); done(stage, t, c, level, o, "576 thrown out, none back on him over " + tuff + " tuff dug on the same spot; taken back at his word: " + deep); return true; }
+            ClaudeBodyTest.check(t[0] < 60 + 20 * 90, tuff + " of 24 tuff, " + deep + " cobbled deepslate on him: " + end); return true;
+        }
+        if (mark < 0 && all.contains("{a2}")) mark = t[0];
+        if (mark > 0 && t[0] == mark + 60) { ClaudeBodyTest.check(deep <= 64, "3 s after his word to throw 576 out in the middle of the job, " + deep + " on him: " + end); ClaudeBodyTest.check(all.contains("your job would make") && all.contains("10 slots of cobbled_deepslate (640)"), "what his job goes without and what fills his pack he wasn't told: " + end); }
+        if (mark > 0 && tuff >= 24 && t[0] > mark + 60) { ClaudeBodyTest.check(c.getInventory().countItem(Items.STONE_PICKAXE) > 0, "nine slots free, and no stone pick made for the rest of the rock: " + end); ClaudeBodyTest.check(deep <= 64, "thrown out, and " + deep + " on him at the job's end: " + end); rules(); done(stage, t, c, level, o, "his pack full in the middle of a job: told what fills it, 576 thrown out while the job went on, " + tuff + " tuff in " + (t[0] - 60) / 20 + " s"); return true; }
+        ClaudeBodyTest.check(t[0] < 60 + 20 * 90, tuff + " of 24 tuff, " + deep + " cobbled deepslate on him: " + end);
+        return true;
+    }
 
     /** Stage 2960 (the dragon run of 12-22, 04:14:43: 2 salmon set to cook in the middle of gear_up, and he left for the mine with 0 meals, three of them cooked behind him; in the zombies' cave with 9 food): what a job cooks for its own next step it stands by for. */
     private static boolean st2960(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

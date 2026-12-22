@@ -127,6 +127,9 @@ final class Tools {
     }
 
     static boolean hands(String tool) { return !List.of("look", "know", "say", "stop", "wait").contains(tool); }
+    /** Does this call wait for his hands? Not a throw to the ground while they're at a job he knows is still running: nobody lays his work down to empty his pack (the dragon run of 12-22: four jobs of 170 to 471 s stopped for it, build_portal from its start again each time; stage 2968). */
+    static boolean hands(Mind m, Mind.Call c) { return hands(c.name) && !beside(m, c); }
+    private static boolean beside(Mind m, Mind.Call c) { return c.name.equals("put") && str(c.in, "to").equalsIgnoreCase("ground") && m.hands != null && m.hands != c && m.hands.told && !m.g.isSleeping(); }
 
     // ------------------------------------------------------------------ running them
 
@@ -290,7 +293,7 @@ final class Tools {
         for (ItemEntity i : there) { if (n > 0 && got >= n || ok.size() >= 16) break; String why = mayNot(m, whose(g, i), c.in, "the " + stack(i.getItem()) + " at " + Job.xyz(lies(g, i))); if (why != null) { no = why; continue; } ok.add(i); got += i.getItem().getCount(); }
         if (ok.isEmpty()) return "failed: " + no;
         if (ok.stream().noneMatch(i -> g.inventory.hasRoomFor(i.getItem()))) return "failed: your pack is full: no room for the " + String.join(", ", ok.stream().limit(4).map(i -> stack(i.getItem()) + " at " + Job.xyz(lies(g, i))).toList()) + ".";
-        begin(m, c, true, 0); { var kinds = ok.stream().map(i -> i.getItem().getItem()).collect(java.util.stream.Collectors.toSet()); int all0 = ok.stream().mapToInt(i -> i.getItem().getCount()).sum(); c.job.ask = Asked.got(kinds::contains, n > 0 ? Math.min(n, all0) : all0, kinds.size() == 1 ? Knowledge.id(kinds.iterator().next()) : "things"); }
+        ok.forEach(g::unGift); begin(m, c, true, 0); { var kinds = ok.stream().map(i -> i.getItem().getItem()).collect(java.util.stream.Collectors.toSet()); int all0 = ok.stream().mapToInt(i -> i.getItem().getCount()).sum(); c.job.ask = Asked.got(kinds::contains, n > 0 ? Math.min(n, all0) : all0, kinds.size() == 1 ? Knowledge.id(kinds.iterator().next()) : "things"); }
         Job.said(g, "to pick up " + String.join(", ", ok.stream().map(i -> stack(i.getItem()) + " at " + Job.xyz(lies(g, i))).toList()) + (no == null ? "" : " (left lying: " + no + ")"));
         BlockPos last = null; Map<ItemEntity, BlockPos> to = new LinkedHashMap<>(); for (ItemEntity i : ok) { BlockPos q = lies(g, i); to.put(i, q); if (last != null && last.distSqr(q) <= 1) continue; g.tasks.add(new Task.GoTo(q, 0.6)); last = q; }
         Job.wants(g, to);
@@ -310,7 +313,8 @@ final class Tools {
         if (tl.equals("window") || tl.matches("slot \\d+")) return steps(m, c, true, new Step("gui", "put " + id + (tl.equals("window") ? "" : " " + tl.substring(5)), n));
         if (tl.equals("hand") || tl.equals("offhand")) return steps(m, c, true, new Step("hold", id + (tl.equals("hand") ? "" : " offhand"), n));
         if (tl.equals("worn")) return steps(m, c, true, new Step("wear", id, 1));
-        if (tl.equals("ground")) { begin(m, c, false, 0); c.job.ask = Asked.gone(item, Math.min(n, have)); int left = n; for (ItemStack s = g.inventory.find(x -> x.is(item)); left > 0 && !s.isEmpty(); s = g.inventory.find(x -> x.is(item))) { ItemStack d = s.split(Math.min(left, s.getCount())); left -= d.getCount(); g.drop(d, false, true); } Job.said(g, "dropped in front of you"); return null; }
+        if (tl.equals("ground")) { boolean beside = beside(m, c); if (!beside) { begin(m, c, false, 0); c.job.ask = Asked.gone(item, Math.min(n, have)); } String way = ClaudeLife.throwOut(g, item, n);
+            if (beside) return "Dropped " + way + ": " + (have - g.inventory.count(s -> s.is(item))) + " " + id + ". Job " + m.hands.job.id + " (" + m.hands.job.what + ") goes on."; Job.said(g, "dropped " + way); return null; }
         if (xyz(to) != null) return steps(m, c, true, new Step("toss", id + " " + Job.xyz(xyz(to)), n));
         ServerPlayer p = person(g, to); if (p == null) return "failed: there's nobody called " + to + " here. `to` takes window, slot N, a person, ground, x y z, hand, offhand or worn.";
         return steps(m, c, true, new Step("give", p == g.owner() ? id : id + " to " + p.getGameProfile().getName(), n, "near_them"));

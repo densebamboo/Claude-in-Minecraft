@@ -46,7 +46,7 @@ final class Session implements Mind.Talk {
         if (c.name.equals("stop")) { boolean news = m.wake; int was = toldAt; String by = toldBy; m.stop(c); if (!news) { toldAt = was; toldBy = by; } } // (how his own stop ended things is nothing to break in with: what he calls next in that answer stays open)
         else if (c.name.equals("wait")) { if (m.owed.values().stream().anyMatch(o -> o != c && o.name.equals("wait"))) reply(c, "You're waiting already: one `wait` is enough.", false); return; } // (each came back with the same words, and his next answer held one more: up to six at a time)
         else if (c.name.equals("say") && !script) { String r = Tools.run(m, c); if (!"Said.".equals(r)) m.answer(c, r, r.startsWith("failed") ? "failed" : null); }
-        else if (script || Tools.hands(c.name) && (m.hands != null || !m.line.isEmpty())) { m.line.add(c); if (!script) m.running(c); }
+        else if (script || Tools.hands(m, c) && (m.hands != null || !m.line.isEmpty())) { m.line.add(c); if (!script) m.running(c); }
         else m.begin(c);
     }
     /** A call from the answer he was writing when he was last told something: he reads that once all of its calls are back, so none of them is held open. */

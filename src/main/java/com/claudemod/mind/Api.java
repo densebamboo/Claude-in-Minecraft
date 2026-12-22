@@ -128,7 +128,7 @@ final class Api implements Mind.Talk {
             c.at = m.g.tickCount;
             if (c.name.equals("stop")) { m.stop(c); blocked = false; }
             else if (c.name.equals("wait")) continue;
-            else if (blocked || Tools.hands(c.name) && (m.hands != null || !m.line.isEmpty())) { if (!blocked) m.wake = true; m.line.add(c); blocked = true; } // (behind an older job: told so at once)
+            else if (blocked || Tools.hands(m, c) && (m.hands != null || !m.line.isEmpty())) { if (!blocked) m.wake = true; m.line.add(c); blocked = true; } // (behind an older job: told so at once)
             else { m.begin(c); blocked = m.hands == c; }
         }
         // (a wait beside a call that came straight back isn't held: the message would hold that result up. "Said." is no news, and a call his hands are on has none yet)

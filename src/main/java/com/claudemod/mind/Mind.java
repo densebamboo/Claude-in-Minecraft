@@ -110,6 +110,18 @@ public final class Mind {
         if (given.isEmpty() || g.tickCount - givenAt < 20) return;
         given.forEach((who, what) -> event("[body] You picked up what " + who + " threw: " + String.join(", ", what.entrySet().stream().map(e -> e.getValue() + " " + com.claudemod.director.Knowledge.id(e.getKey())).toList()) + ". It's in your pack.", true)); given.clear();
     }
+    /** What takes more than one slot of his pack, the most first. */
+    private static String slots(ClaudeEntity g) {
+        Map<Item, int[]> n = new LinkedHashMap<>(); for (var s : g.getInventory().items) if (!s.isEmpty()) { int[] v = n.computeIfAbsent(s.getItem(), k -> new int[2]); v[0]++; v[1] += s.getCount(); }
+        var l = n.entrySet().stream().filter(e -> e.getValue()[0] > 1).sorted((x, y) -> y.getValue()[0] - x.getValue()[0]).limit(4).map(e -> e.getValue()[0] + " slots of " + com.claudemod.director.Knowledge.id(e.getKey()) + " (" + e.getValue()[1] + ")").toList();
+        return l.isEmpty() ? "" : ": " + String.join(", ", l);
+    }
+    private String lacked = "";
+    /** His job wanted a tool made and had no slot for it: told once a job (the dragon run of 12-22, 05:17 to 05:22: 640 cobbled deepslate on him, no stone pick made, the iron one worn on the rock, and only the log knew). */
+    public static void noSlot(ClaudeEntity g, Item tool) {
+        if (!on(g)) return; Mind m = of(g); if (m.hands == null || m.hands.job == null) return; String key = m.hands.job.id + " " + tool; if (key.equals(m.lacked)) return; m.lacked = key;
+        m.event("[body] No free slot in your pack for the " + com.claudemod.director.Knowledge.id(tool) + " your job would make: it goes on without. You carry" + slots(g).replaceFirst("^:", "") + ".", true);
+    }
     /** A line about the world or his body. wakes: he hears it now; else it rides along with the next thing sent. */
     public void event(String text, boolean wakes) {
         news.add(text); wake |= wakes;
@@ -300,7 +312,7 @@ public final class Mind {
         if (Config.MIND_ALONE.get() || g.getServer().getPlayerList().getPlayers().stream().anyMatch(p -> !(p instanceof ClaudeEntity))) aloneAt = -1;
         else if (aloneAt < 0) { aloneAt = t; event("[session] Nobody else is on now. In " + ALONE / 1200 + " minutes you rest till someone is back: you can't think or act then, and your body stays where it is.", true); }
         boolean full = g.getInventory().getFreeSlot() < 0; if (g.getInventory().items.stream().filter(net.minecraft.world.item.ItemStack::isEmpty).count() > 2) fullSaid = null; // (once a job, unless he made real room since)
-        if (full && !packFull && hands != null && hands.job != fullSaid) { fullSaid = hands.job; event("[body] Your pack is full.", true); } packFull = full;
+        if (full && !packFull && hands != null && hands.job != fullSaid) { fullSaid = hands.job; event("[body] Your pack is full" + slots(g) + ".", true); } packFull = full;
         if (follow == null) lostFor = 0; else { ServerPlayer p = g.getServer().getPlayerList().getPlayer(follow);
             if (p == null) { follow = null; event("[world] " + going + " has left the game, and you were going along with them: you go along with nobody now.", true); }
             else { going = p.getGameProfile().getName(); if (p.level() == g.level() && Whereabouts.current(g, p)) lostFor = 0; else if (++lostFor == 10) event("[body] You've lost sight of " + going + ", who you're going along with: " + Tools.where(g, p) + ". You stand where you are till you see them again or do something else.", true); } }

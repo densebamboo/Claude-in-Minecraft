@@ -42,6 +42,9 @@ public final class PlayerProfile {
     }
 
     private static final Map<UUID, Profile> PROFILES = new ConcurrentHashMap<>();
+    /** What he knows and has of the world (his mine, his base): one record of his own, whoever is on. The profiles above are about people. */
+    private static Profile him;
+    private static synchronized Profile him(ServerPlayer any) { if (him == null) { Profile p = new Profile(); loadClaude(any, p); him = p; } return him; }
 
     private PlayerProfile() {}
 
@@ -108,42 +111,44 @@ public final class PlayerProfile {
     }
 
     public static BlockPos baseOrigin(ServerPlayer player) {
-        return get(player).baseOrigin;
+        return him(player).baseOrigin;
     }
 
     public static void setBaseOrigin(ServerPlayer player, BlockPos pos) {
-        get(player).baseOrigin = pos;
+        him(player).baseOrigin = pos;
         saveClaude(player);
     }
 
     public static net.minecraft.nbt.ListTag inventory(ServerPlayer player) {
-        return get(player).inventory;
+        return him(player).inventory;
     }
 
     public static void setInventory(ServerPlayer player, net.minecraft.nbt.ListTag inv) {
-        get(player).inventory = inv;
+        him(player).inventory = inv;
         saveClaude(player);
     }
 
     public static net.minecraft.nbt.CompoundTag mine(ServerPlayer player) {
-        return get(player).mine;
+        return him(player).mine;
     }
 
     /** Stored with the inventory; saved on the next setInventory. */
     public static void setMine(ServerPlayer player, net.minecraft.nbt.CompoundTag mine) {
-        get(player).mine = mine;
+        him(player).mine = mine;
     }
 
-    /** His base and inventory live in one small NBT file next to the notes. */
+    private static Path hisFile(ServerPlayer any) { return file(any, "claude").resolveSibling(com.claudemod.entity.ClaudeSpawner.profile().getId() + "-claude.dat"); }
+
+    /** His base and mine live in one small NBT file next to the notes, under his own id. */
     private static void saveClaude(ServerPlayer player) {
-        Profile p = get(player);
+        Profile p = him(player);
         net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
         if (p.baseOrigin != null) tag.putLong("base", p.baseOrigin.asLong());
         if (p.inventory != null) tag.put("inventory", p.inventory);
         if (p.mine != null) tag.put("mine", p.mine);
-        tag.putLong("seconds", p.secondsTogether);
+        tag.putBoolean("his", true); // (written since the file is his own: an older one may be behind another player's)
         try {
-            Path f = file(player, "claude").resolveSibling(player.getUUID() + "-claude.dat");
+            Path f = hisFile(player);
             Files.createDirectories(f.getParent());
             Path tmp = f.resolveSibling(f.getFileName() + ".tmp"); // written whole, then swapped in: a crash mid-write used to leave half a file and lose his mine
             net.minecraft.nbt.NbtIo.writeCompressed(tag, tmp);
@@ -153,18 +158,31 @@ public final class PlayerProfile {
         }
     }
 
+    /** His own file; from before it was kept under his own id, the newest of the old per-player ones (each held all he knew while that player was the one he was with). */
     private static void loadClaude(ServerPlayer player, Profile p) {
-        try {
-            Path f = file(player, "claude").resolveSibling(player.getUUID() + "-claude.dat");
-            if (!Files.exists(f)) return;
-            net.minecraft.nbt.CompoundTag tag = net.minecraft.nbt.NbtIo.readCompressed(f, net.minecraft.nbt.NbtAccounter.unlimitedHeap());
-            if (tag.contains("base")) p.baseOrigin = BlockPos.of(tag.getLong("base"));
-            if (tag.contains("inventory")) p.inventory = tag.getList("inventory", net.minecraft.nbt.Tag.TAG_COMPOUND);
-            if (tag.contains("mine")) p.mine = tag.getCompound("mine");
-            p.secondsTogether = tag.getLong("seconds");
-        } catch (IOException e) {
-            ClaudeMod.LOGGER.warn("[Claude] could not load his state: {}", e.getMessage());
+        Path own = hisFile(player); net.minecraft.nbt.CompoundTag tag = read(own);
+        if (tag == null || !tag.getBoolean("his")) {
+            List<Path> old = new ArrayList<>();
+            try (var all = Files.list(own.getParent())) { all.filter(f -> f.getFileName().toString().endsWith("-claude.dat")).forEach(old::add); } catch (IOException e) { return; } // (no folder yet: a new world)
+            old.sort(java.util.Comparator.comparingLong((Path f) -> f.toFile().lastModified()).reversed()); tag = null;
+            for (Path f : old) if ((tag = read(f)) != null) { ClaudeMod.LOGGER.info("[Claude] his memory of this world: from {}, the newest of {} from before it had his own name (PlayerProfile.loadClaude)", f.getFileName(), old.size()); break; }
         }
+        if (tag == null) return;
+        if (tag.contains("base")) p.baseOrigin = BlockPos.of(tag.getLong("base"));
+        if (tag.contains("inventory")) p.inventory = tag.getList("inventory", net.minecraft.nbt.Tag.TAG_COMPOUND);
+        if (tag.contains("mine")) p.mine = tag.getCompound("mine");
+    }
+
+    private static net.minecraft.nbt.CompoundTag read(Path f) {
+        if (!Files.exists(f)) return null;
+        try { return net.minecraft.nbt.NbtIo.readCompressed(f, net.minecraft.nbt.NbtAccounter.unlimitedHeap()); }
+        catch (IOException e) { ClaudeMod.LOGGER.warn("[Claude] could not load his state from {}: {}", f.getFileName(), e.getMessage()); return null; }
+    }
+
+    /** How long they've been in the world with him: theirs, beside their notes (their old claude.dat has it from before). */
+    private static long seconds(ServerPlayer player) {
+        String s = load(player, "seconds").strip(); if (s.matches("\\d{1,18}")) return Long.parseLong(s);
+        var tag = read(file(player, "claude").resolveSibling(player.getUUID() + "-claude.dat")); return tag == null ? 0 : tag.getLong("seconds");
     }
 
     public static String loadText(ServerPlayer player, String kind) { return load(player, kind); }
@@ -179,8 +197,8 @@ public final class PlayerProfile {
 
     /** Called from the director tick: time they have spent in the world with him (saved). */
     public static void addTime(ServerPlayer player, int seconds) {
-        get(player).secondsTogether += seconds;
-        saveClaude(player);
+        Profile p = get(player);
+        save(player, "seconds", "" + (p.secondsTogether += seconds));
     }
 
     public static String stageBlock(ServerPlayer player) {
@@ -254,8 +272,7 @@ public final class PlayerProfile {
             if (!enc.isBlank()) p.encounters.addAll(enc.lines().filter(l -> !l.isBlank()).toList());
             String doings = load(player, "doings");
             if (!doings.isBlank()) p.doings.addAll(doings.lines().filter(l -> !l.isBlank()).toList());
-            loadClaude(player, p);
-            p.secondsTogether = Math.max(p.secondsTogether, Math.min(100, p.encounters.size() * 5) * 60L);
+            p.secondsTogether = Math.max(seconds(player), Math.min(100, p.encounters.size() * 5) * 60L);
             p.totalEncounters = p.encounters.size(); // ponytail: capped at MAX_ENCOUNTERS after a restart; enough for escalation
             return p;
         });
@@ -288,7 +305,7 @@ public final class PlayerProfile {
     }
 
     /** Forget cached profiles when the server stops, so switching worlds loads the right files. */
-    public static void clear() {
-        PROFILES.clear();
+    public static synchronized void clear() {
+        PROFILES.clear(); him = null;
     }
 }

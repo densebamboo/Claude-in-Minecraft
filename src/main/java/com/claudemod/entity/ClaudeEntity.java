@@ -173,6 +173,8 @@ public class ClaudeEntity extends ServerPlayer {
     public boolean commandActive = false;
     public boolean resumeAfterCommand = false;
     public final List<String> commandResults = new ArrayList<>();
+    /** His last jobs with how each really ended, the one he's on last (mind.Job). */
+    public final java.util.ArrayDeque<com.claudemod.mind.Job> jobs = new java.util.ArrayDeque<>();
     /** Their standing instructions: torches_while_digging, torch_every, torch_side, tunnel_width, stay_close, build_with. */
     public final Map<String, String> prefs = new LinkedHashMap<>();
     public String pref(String key, String fallback) { return prefs.getOrDefault(key, fallback); }

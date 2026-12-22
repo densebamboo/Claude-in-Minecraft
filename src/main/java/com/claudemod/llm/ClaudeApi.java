@@ -198,12 +198,14 @@ public final class ClaudeApi {
 
     /** One chat line Claude sends on his own (reports, remarks). Returns {text}. */
     public static CompletableFuture<JsonObject> line(ServerPlayer player, String truthBlock, String turn) {
+        if (testHead != null) return CompletableFuture.completedFuture(testHead.apply(turn)); // (tests: the head stood in for)
         return complete(Persona.systemPrompt(player.getGameProfile().getName()), contextFor(player, truthBlock, turn), LINE_SCHEMA, "high", Config.CHAT_MODEL.get())
                 .thenApply(text -> JsonParser.parseString(text).getAsJsonObject());
     }
 
     /** His report when their steps ran out and nothing they named says whether the ask is met: the line for them, and finished (false: those steps were its first part and he goes on with it). Returns {text, finished}. */
     public static CompletableFuture<JsonObject> report(ServerPlayer player, String truthBlock, String turn) {
+        if (testHead != null) return CompletableFuture.completedFuture(testHead.apply(turn)); // (tests: the head stood in for)
         return complete(Persona.systemPrompt(player.getGameProfile().getName()), contextFor(player, truthBlock, turn), REPORT_SCHEMA, "high", Config.CHAT_MODEL.get())
                 .thenApply(text -> JsonParser.parseString(text).getAsJsonObject());
     }

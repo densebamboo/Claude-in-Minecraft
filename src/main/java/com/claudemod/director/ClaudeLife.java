@@ -133,6 +133,7 @@ public final class ClaudeLife {
         if (com.claudemod.entity.life.ExactSpot.settle(g, player)) return; // an exact walk: on the cell (his feet checked), waiting beside it while they're on it, or onto it again
         if (Primitives.settle(g, player)) return;
         if (com.claudemod.entity.life.CopyMode.between(g, player)) return; // showing him: his go checked in the world, back to watching // a dig_at / place_at whose tasks are done: checked in the world (a miss is that step's failure, with the rule's own line); a finished sequence logged
+        com.claudemod.mind.Job.close(g); // (his hands are empty and what is checked in the world has been: the step's job is over)
         if (g.skillQueue.isEmpty() && g.resumeAfterCommand) {
             g.resumeAfterCommand = false;
             g.tasks.addAll(g.stashedTasks); // back to what he was doing before
@@ -159,6 +160,7 @@ public final class ClaudeLife {
             if (g.lastStep != null && g.lastStep.skill().equals("go_to")) ClaudeMod.LOGGER.info("[Claude walk] next step {} after go_to: tasks {} busy {} current {}", step.skill(), g.tasks.size(), g.busy, g.currentTask);
             g.lastStep = step;
             String prevLine = g.lastSkillLine; // (this step's own last line: a "done" right after its own progress is it finished)
+            com.claudemod.mind.Job.start(g, step.skill() + (step.target().isBlank() ? "" : " " + step.target()) + (step.count() > 1 ? " x" + step.count() : ""), g.commandActive);
             String result;
             try {
                 result = Errand.after(g, player, step, runSkill(g, player, step)); // (a make step of their errand that fails doesn't clear the delivery with it)
@@ -166,6 +168,7 @@ public final class ClaudeLife {
                 result = "failed: " + e.getClass().getSimpleName();
                 ClaudeMod.LOGGER.warn("[Claude skill] {} threw", step, e); // (the trace: "IndexOutOfBoundsException" alone said nothing of where)
             }
+            com.claudemod.mind.Job.said(g, result);
             orderStepRan(g, step, result);
             noteSaidNo(g, step, result);
             com.claudemod.entity.life.Watchdog.stepDone(g, step, result); // (a step going on for what's already in his pack: STEP_DONE_IGNORED)
@@ -1800,6 +1803,7 @@ public final class ClaudeLife {
      * wiped with it (stage 2975).
      */
     static void letGo(ClaudeEntity g, String why) {
+        com.claudemod.mind.Job.over(g, why);
         Primitives.drop(g, why); com.claudemod.entity.life.ExactSpot.drop(g, why); huntLegs().remove(g.getUUID());
         g.rideForward = 0; if (g.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat b) b.setInput(false, false, false, false);
     }
@@ -1812,6 +1816,7 @@ public final class ClaudeLife {
             var st = Thread.currentThread().getStackTrace();
             ClaudeMod.LOGGER.info("[Claude life] dropping {} queued tasks (first: {}) at {}:{}{}", g.tasks.size() - kept, g.tasks.peek().getClass().getSimpleName(), st.length > 2 ? st[2].getFileName() : "?", st.length > 2 ? st[2].getLineNumber() : 0, kept > 0 ? " (keeping " + kept + " of the cover he's in: out of it first)" : "");
         }
+        if (g.tasks.size() > kept) { var st = Thread.currentThread().getStackTrace(); com.claudemod.mind.Job.cut(g, "something of your own took the work off your hands (" + (st.length > 2 ? st[2].getFileName() + ":" + st[2].getLineNumber() : "?") + ")"); }
         if (kept == 0) g.tasks.clear(); else g.tasks.removeIf(t -> cover.stream().noneMatch(x -> x == t));
     }
 
@@ -16742,11 +16747,12 @@ public final class ClaudeLife {
             if (wanted == null) open[0] = g.playerGoal; // (a find or a look-up that was their whole ask is finished by its answer, and his report says so; one that was the first step of a job isn't: chat 15, 02:10 12-12, "going to find a villager near your base first", the find ran, the job was closed)
             g.playerGoal = "done (" + g.playerGoal + "): stay with them and wait for their next ask";
         }
+        final String trouble = com.claudemod.mind.Job.trouble(g, g.playerGoalTick); // (the steps' own lines only say how they began)
         final boolean laterLeg = open[0] != null && openAsks != null && openAsks.get(g.getUUID()) instanceof Object[] a0 && open[0].equals(a0[0]); // (a leg of an ask his report left open before)
         g.commandResults.clear();
         String truth = ClaudeChat.truthFor(player);
         String turn = Persona.lineTurn(player.getGameProfile().getName(),
-                "you just finished the thing they asked you to do. what happened: " + results
+                (trouble.isEmpty() ? "you just finished the thing they asked you to do. what happened: " : "the work on the thing they asked you to do has come to an end, and not all of it went through (how it really ended: " + trouble + "). what happened: ") + results
                         + ". what actually changed in your inventory during it: " + inventoryChange(g)
                         + ". what you handed over to them during it: " + handedOver(g)
                         + ". only claim what that shows (if what they wanted isn't in it, it didn't work: say so; \"here's your X\" only for an X handed over: one still in your pack is \"made it, want it?\" at most). tell them in one short casual chat line, like a player would (\"got 6 coal\", \"here's your pick\"). no internal details"

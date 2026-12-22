@@ -1,9 +1,11 @@
 package com.claudemod.test;
 
+import java.util.List;
 import com.claudemod.ClaudeMod;
 import com.claudemod.director.ClaudeLife;
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.llm.ClaudeApi;
+import com.claudemod.mind.Job;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -26,6 +28,7 @@ final class BrainStages {
                 case 2955, 2956 -> st2955(stage, t, c, h, level, mock);
                 case 2974 -> st2974(stage, t, c, h, level, mock);
                 case 2975 -> st2975(stage, t, c, h, level, mock);
+                case 2976 -> st2976(stage, t, c, h, level, mock);
                 default -> false;
             };
         } catch (AssertionError e) { ClaudeApi.testHead = null; throw e; }
@@ -260,5 +263,52 @@ final class BrainStages {
         String wrong = String.join("; ", s2975Wrong); c.stopRiding(); ClaudeBodyTest.hEnd(c, level, o); com.claudemod.director.Primitives.reset(c); com.claudemod.entity.life.ExactSpot.reset(c);
         ClaudeBodyTest.check(wrong.isEmpty(), "what the stopped job left behind: " + wrong);
         ClaudeBodyTest.pass(stage, t, "a dig, an exact walk and a boat cut off by their next word: the new order done at once, nothing of the old one came back, the dig set aside dug after"); return true;
+    }
+
+    // ---------------------------------------------------------------- 2976: how a job really ended
+    private static int s2976At, s2976Phase; private static final List<String> s2976Turns = new java.util.ArrayList<>(), s2976Wrong = new java.util.ArrayList<>();
+    /** (1) His work on their order is wiped on the way: he isn't told he just finished it. (2) A walk that can't be made: the job's end names it, with why. (3) Two stones dug: over, two in his pack, no trouble. */
+    private static boolean st2976(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(53054, 160, 54350), far = o.offset(-11, 0, 0), top = o.offset(8, 9, 0), rock = o.offset(3, 0, 3);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); ClaudeBodyTest.basePlatform(level, o, 14); s2976Phase = 0; s2976At = 30; s2976Wrong.clear(); s2976Turns.clear(); }
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < s2976At) return true;
+        int in = t[0] - s2976At;
+        switch (s2976Phase) {
+            case 0 -> {
+                ClaudeBodyTest.hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c); mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 6.5, 180f, 0f);
+                ClaudeApi.testHead = turn -> { s2976Turns.add(turn); var r = new com.google.gson.JsonObject(); r.addProperty("text", "k"); r.addProperty("finished", true); r.addProperty("left", ""); return r; };
+                ClaudeLife.command(c, mock[0], order("go_to", far.getX() + " " + far.getY() + " " + far.getZ()), "go over there and wait for me"); s2976Phase++; s2976At = t[0];
+            }
+            case 1 -> {
+                if (c.currentTask == null || c.blockPosition().closerThan(o, 3)) { if (in > 100) { s2976Wrong.add("scene: he never set off: " + c.lastSkillLine); s2976Phase = 3; s2976At = t[0] + 1; } return true; }
+                ClaudeLife.clearTasks(c); ClaudeLife.dropCurrent(c); c.skillQueue.clear(); s2976Turns.clear(); s2976Phase++; s2976At = t[0]; // (as the low-health walk to bed, the 90 s stuck clock and 30 other places in him do)
+            }
+            case 2 -> {
+                if (s2976Turns.isEmpty() && in < 100) return true;
+                String told = s2976Turns.isEmpty() ? "nothing" : s2976Turns.get(0); int k = told.indexOf("how it really ended");
+                if (told.contains("you just finished") || k < 0 || !told.contains("stopped before its end")) s2976Wrong.add("(1) his work wiped " + (int) Math.sqrt(c.blockPosition().distSqr(far)) + " short of there, and he's told: " + (told.contains("you just finished") ? "\"you just finished the thing they asked you to do\"" : told.substring(Math.max(0, told.length() - 200))));
+                ClaudeApi.testHead = null; ClaudeBodyTest.hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c);
+                for (int y = 0; y < 9; y++) level.setBlock(o.offset(8, y, 0), Blocks.BEDROCK.defaultBlockState(), 2);
+                Job.start(c, "up onto the pillar", true); c.tasks.add(new com.claudemod.entity.life.Task.GoTo(top, 0.5)); Job.said(c, "walking up there"); s2976Phase++; s2976At = t[0];
+            }
+            case 3 -> {
+                if (Job.on(c) != null && in < 20 * 50) return true;
+                Job j = Job.last(c); if (j == null || j.ended < 0 || !j.result.contains("the walk to " + top.getX() + " " + top.getY() + " " + top.getZ() + ": ") || j.result.contains("no reason given") || !j.trouble()) s2976Wrong.add("(2) a walk onto a bare pillar 9 up: " + (j == null ? "no job" : j.ended < 0 ? "still open" : j.result));
+                ClaudeBodyTest.hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c); level.setBlock(rock, Blocks.STONE.defaultBlockState(), 2); level.setBlock(rock.east(), Blocks.STONE.defaultBlockState(), 2);
+                c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_PICKAXE));
+                Job.start(c, "two stones", false); for (BlockPos q : List.of(rock, rock.east())) { com.claudemod.entity.life.Perception.sawCell(c, level, q); c.tasks.add(new com.claudemod.entity.life.Task.Break(q)); } c.tasks.add(new com.claudemod.entity.life.Task.Pickup(100)); Job.said(c, "digging two"); s2976Phase++; s2976At = t[0];
+            }
+            default -> {
+                if (Job.on(c) != null && in < 20 * 20) return true;
+                Job j = Job.last(c); if (j == null || j.ended < 0 || !j.result.startsWith("over after") || !j.result.contains("Got 2 cobblestone") || j.trouble()) s2976Wrong.add("(3) two stones dug: " + (j == null ? "no job" : j.ended < 0 ? "still open" : j.result));
+                String wrong = String.join("; ", s2976Wrong); ClaudeBodyTest.hEnd(c, level, o);
+                ClaudeBodyTest.check(wrong.isEmpty(), "how a job ended: " + wrong);
+                ClaudeBodyTest.pass(stage, t, "a wiped order isn't called finished; a walk that can't be made is in the job's end with why; two stones dug: " + j.result);
+            }
+        }
+        return true;
     }
 }

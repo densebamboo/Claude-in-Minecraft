@@ -313,9 +313,9 @@ public final class ExactSpot {
         if (g.currentTask == null) return;
         if (g.currentTask == j.walk && Vec3.atBottomCenterOf(j.cell).distanceTo(g.position()) < 2.0) {
             LivingEntity in = occupied(g, p, j.cell);
-            if (in != null) { g.dropCurrent = true; g.getNavigation().stop(); j.walk = null; ClaudeMod.LOGGER.info("[Claude exact] {} stepped onto {} as he came on: stopped short, no pushing (ExactSpot.tick)", in.getName().getString(), xyz(j.cell)); }
+            if (in != null) { g.dropCurrent = true; com.claudemod.mind.Job.keeps(g); g.getNavigation().stop(); j.walk = null; ClaudeMod.LOGGER.info("[Claude exact] {} stepped onto {} as he came on: stopped short, no pushing (ExactSpot.tick)", in.getName().getString(), xyz(j.cell)); }
         } else if (g.currentTask == j.beside && g.tickCount % 5 == 0 && occupied(g, p, j.cell) == null) {
-            g.dropCurrent = true; j.beside = null; ClaudeMod.LOGGER.info("[Claude exact] {} is free before he got beside it: straight onto it (ExactSpot.tick)", xyz(j.cell));
+            g.dropCurrent = true; com.claudemod.mind.Job.keeps(g); j.beside = null; ClaudeMod.LOGGER.info("[Claude exact] {} is free before he got beside it: straight onto it (ExactSpot.tick)", xyz(j.cell));
         }
     }
 

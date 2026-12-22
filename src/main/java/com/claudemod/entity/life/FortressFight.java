@@ -318,8 +318,16 @@ public final class FortressFight {
     public static List<BlockPos> pocketOpen(ServerLevel level, Pocket p) { List<BlockPos> out = new ArrayList<>(); BlockPos roof = p.cell().above(2); boolean roofIn = !level.getBlockState(roof).getCollisionShape(level, roof).isEmpty();
         for (BlockPos q : p.walls()) if (level.getBlockState(q).getCollisionShape(level, q).isEmpty() && !(roofIn && q.getY() == roof.getY())) out.add(q); // (a prop is only the roof's footing: with the roof in, none is wanted; from inside it has no face, ~30 tries in a fight, stage 1714)
         out.sort(java.util.Comparator.comparingInt(BlockPos::getY)); return out; }
+    /** The pocket he stands in beside a spawner, its walls up but for two at most that he has the blocks for; null: none. By what stands there, not by a job of his: stopped, it's his cover still (stage 3040). */
+    public static Pocket madePocket(ClaudeEntity g, ServerLevel level) {
+        BlockPos me = feet(g);
+        for (Direction e : Direction.Plane.HORIZONTAL) { if (!level.getBlockState(me.relative(e)).is(net.minecraft.world.level.block.Blocks.SPAWNER)) continue;
+            Pocket p = pocket(me.relative(e), me); int open = pocketOpen(level, p).size(); if (open == 0 || open <= 2 && wallItem(g, open) != null) return p; }
+        return null;
+    }
     /** The pocket to make at this spawner: a cell beside the cage with room to stand, the cell over the cage open, every open wall cell one a block goes in; fewest blocks, then nearest him. Null: none. */
     public static Pocket pocketAt(ClaudeEntity g, ServerLevel level, BlockPos sp) {
+        Pocket in = madePocket(g, level); if (in != null && in.window().below().equals(sp)) return in; // (his own, he stands in it: no way in wanted, its window shut or not; stage 3041)
         if (!level.getBlockState(sp.above()).getCollisionShape(level, sp.above()).isEmpty()) return null;
         Pocket best = null; double bs = Double.MAX_VALUE;
         for (Direction e : Direction.Plane.HORIZONTAL) { BlockPos c = sp.relative(e);

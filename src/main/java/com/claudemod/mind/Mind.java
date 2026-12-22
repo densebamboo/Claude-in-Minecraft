@@ -393,6 +393,7 @@ public final class Mind {
         boolean gain = ground.add(BlockPos.asLong(g.getBlockX() >> 2, g.getBlockY() >> 2, g.getBlockZ() >> 2)) | j.fresh();
         for (var e : Job.pack(g).entrySet()) if (e.getValue() > most.getOrDefault(e.getKey(), 0)) { gain |= t > j.began + 10; most.put(e.getKey(), e.getValue()); }
         if (g.currentTask instanceof Task.Attack a && ((ServerLevel) g.level()).getEntity(a.target()) instanceof net.minecraft.world.entity.LivingEntity e && e.getHealth() < foe) { foe = e.getHealth(); gain = true; }
+        gain |= g.currentTask instanceof Task.Pocket && g.getLastHurtMob() != null && g.getLastHurtMobTimestamp() > lastGain; // (each hit from his pocket by a spawner: one after another in, a blaze dead, and he heard twice that nothing was gained; stage 3042)
         if (gain || g.currentTask instanceof Task.FurnaceTake || g.isSleeping() || g.holdingCover() && g.getHealth() <= 8 && dry() == null) { lastGain = t; nextSay = 600; j.lines.clear(); }
         String twice = j.twice(), why = twice != null ? twice : t - lastGain >= nextSay ? "no new ground and nothing gained for " + (t - lastGain) / 20 + " s" : j.price > 0 && !j.lateSaid && t - j.began > 40 * j.price + 300 ? "it has run " + (t - j.began) / 20 + " s, and looked like " + Math.max(1, (int) j.price) + " s when it began" : null;
         if (why == null) return;

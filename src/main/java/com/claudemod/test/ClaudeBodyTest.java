@@ -54767,7 +54767,7 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
-    private static int st746In, st746Since; private static float st746Hp;
+    private static int st746In, st746Since, st746At; private static float st746Hp;
     private static net.minecraft.world.entity.monster.EnderMan em746;
     private static boolean st746(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) { // a fight beside two lava falls, his own cell dry (World 17 20:40:59-20:41:02, dead at 20:41:16: falls at -108,50-53,9 and -109,50-53,10 by his cell -108,50,10; "in lava at -108, 50, 10: 1.5 s and not onto -108, 50, 10" while the fight went on, "dropping in to it", "digging down to it", a 7-leg route): out of the lava and kept out, the fight waits
         if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(48))) m.discard(); }
@@ -54780,14 +54780,18 @@ public final class ClaudeBodyTest {
                 level.setBlock(src, Blocks.LAVA.defaultBlockState(), 2);
                 for (int yy = -1; yy <= 3; yy++) level.setBlock(f.above(yy), net.minecraft.world.level.material.Fluids.FLOWING_LAVA.getFlowing(8, true).createLegacyBlock(), 2); }
             c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        }
+        if (t[0] == 10) { c.prefs.put("stay_close", "no"); st746At = 100 + Math.floorMod(2 - (c.tickCount + 90), 5); } // (into the fall between two of the ticks his dry cells are noted on, every fifth: on one, his own cell went on record before the lava counted, and the stage passed; it had hung on that. And no following, or he sets off after the player between two cells, through the fall and over his own cell)
+        if (t[0] >= 10 && t[0] < st746At) { c.tasks.clear(); c.skillQueue.clear(); int k = Math.max(0, 13 - (t[0] - 10) / 6); if (t[0] % 6 == 4) c.teleportTo(me.getX() + 1.5 + k % 7, me.getY(), me.getZ() - 0.5 - k / 7); } // (13 cells stood on, the last the corner past the north fall, and never the one by the falls: the way back over its pit is no way out; till 12-22 it hung on what the stage before had left among his dry cells)
+        if (t[0] == st746At) {
             em746 = net.minecraft.world.entity.EntityType.ENDERMAN.create(level); BlockPos ep = h.absolutePos(new BlockPos(1, 2, 8)); em746.moveTo(ep.getX() + 0.5, ep.getY(), ep.getZ() + 0.5, -90, 0); em746.setNoAi(true); em746.setPersistenceRequired(); level.addFreshEntity(em746); em746.setTarget(c); // (angry, past the west fall, and it stays put)
             c.teleportTo(me.getX() + 0.15, me.getY(), me.getZ() + 0.5); c.tasks.clear(); c.skillQueue.clear(); c.tasks.addFirst(new Task.Attack(em746.getUUID(), 20 * 60)); st746In = 0; st746Since = -1; st746Hp = 20; // (up against the west fall, his body in it, the fight on)
         }
-        if (t[0] > 10) {
+        if (t[0] > 10 && t[0] > st746At) {
             if (c.isInLava()) { st746In++; if (st746Since < 0) st746Since = t[0]; }
             st746Hp = Math.min(st746Hp, c.getHealth());
             check(level.getFluidState(me).isEmpty(), "setup: his own cell took lava");
-            if (t[0] >= 10 + 200) { em746.discard(); c.clearFire(); c.tasks.clear(); c.dropCurrent = true;
+            if (t[0] >= st746At + 200) { em746.discard(); c.clearFire(); c.tasks.clear(); c.dropCurrent = true;
                 check(st746In <= 20, "a fight beside two lava falls, his own cell dry: " + st746In + " ticks in lava in 10 s (want under 1 s), low " + st746Hp + ", at " + c.blockPosition().toShortString());
                 pass(stage, t, "a fight beside two lava falls, his own cell dry: " + st746In + " ticks in lava, low " + st746Hp); }
         }

@@ -1369,9 +1369,7 @@ public class WorkGoal extends Goal {
         BlockPos feetCell = surfaceBob(BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ())); // (on farmland or a slab his feet sit a little down into the block: the cell he is in, not the block under him)
         boolean bobbing = !g.isInWater() && !feetCell.equals(BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ())); // (afloat at the water's top, bobbing a hair over it: in that water, his plan from its cell, never "in the air" waiting to land; stage 2768)
         double d = Math.sqrt(feetCell.distSqr(pos));
-        var legShape = g.level().getBlockState(pos).getCollisionShape(g.level(), pos);
-        boolean lowCell = within <= 1.0 && !legShape.isEmpty() && legShape.max(Direction.Axis.Y) <= 0.5 && !g.level().getBlockState(pos).is(net.minecraft.tags.BlockTags.CLIMBABLE); // (a bed or a stonecutter, 0.56 high, is walked up to, not onto)
-        boolean legIn = lowCell || within <= 1.0 && g.level().getBlockState(pos).is(net.minecraft.tags.BlockTags.CLIMBABLE); // a rung he climbs, a carpet or a slab he steps on: a leg's cell to be in, nothing in its way (five legs up a ladder "there" from the floor in a tick, the house's carpets broken to walk over; rr-audit 18:34-18:36 12-21, stage 2852)
+        boolean legIn = legCell(g.level(), pos, within), lowCell = legIn && !g.level().getBlockState(pos).is(net.minecraft.tags.BlockTags.CLIMBABLE);
         if (!legIn && !g.level().getBlockState(pos).getCollisionShape(g.level(), pos).isEmpty() && inReach(pos) && g.tasks.peekFirst() instanceof Task.GoTo && g.level().getBlockState(pos).getDestroySpeed(g.level(), pos) >= 0
                 && !g.level().getBlockState(pos).is(net.minecraft.tags.BlockTags.CLIMBABLE) && !(g.level().getBlockState(pos).getBlock() instanceof DoorBlock) /* (a door is walked through, never broken: stage 2440) */ && !com.claudemod.entity.life.WatchBuild.keeps(g, (ServerLevel) g.level(), pos) /* (a ladder in the leg's cell is the way up, climbed; a block of his own build as planned is never a leg's to break: his lookout's ladder broken rung by rung as he climbed it, stage 2058) */
                 && g.tickCount - legDug().getOrDefault(pos.immutable(), -100000) > 20 * 20 && !com.claudemod.entity.life.TempLedger.built(g, pos) && !com.claudemod.entity.life.TempLedger.has(g, pos) && !com.claudemod.entity.life.PortalMap.frameBlock(g, pos)) { /* (nor a block of his put down on a way: his nerd-pole broken under him block by block, live 04:13:47, stage 796) (never his own build: a block his highway or bore put down after the route was planned stays; the re-plan goes round, live 22:57 / 23:08:22, stage 790) */ // a leg of a route whose cell has a block in it: the player's way, the block and on (reviews 110/140: one basalt, one netherrack, a diamond pick on him, the leg dropped for a re-plan); once per cell, doBreak's guards decide
@@ -2376,6 +2374,11 @@ public class WorkGoal extends Goal {
         return best;
     }
     public boolean inReachOf(BlockPos pos) { return inReach(pos); }
+    /** A leg's cell to be in though it has a shape: a rung he climbs, a carpet or a slab he steps on. In reach of it isn't there (five legs up a ladder "there" from the floor in a tick, the house's carpets broken to walk over; rr-audit 18:34-18:36 12-21, stage 2852). A bed or a stonecutter, 0.56 high, is walked up to, not onto. */
+    public static boolean legCell(net.minecraft.world.level.Level lv, BlockPos pos, double within) {
+        if (within > 1.0) return false; var s = lv.getBlockState(pos); if (s.is(net.minecraft.tags.BlockTags.CLIMBABLE)) return true;
+        var sh = s.getCollisionShape(lv, pos); return !sh.isEmpty() && sh.max(Direction.Axis.Y) <= 0.5;
+    }
     /** doBreak's lava guard on a block: lava he knows of beside it (not under it) that no block of his plugs from this side. */
     /** Lava he knows of at a falling column over that block (gravel, sand): the block out, the column comes down and the lava runs in after it (D2D death-117, live 11:47 11-13; stage 1751). Null: none. */
     private BlockPos lavaOverColumn(ServerLevel level, BlockPos pos) {

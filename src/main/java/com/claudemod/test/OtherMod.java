@@ -39,6 +39,11 @@ public final class OtherMod {
         @Override public boolean hasCraftingRemainingItem(net.minecraft.world.item.ItemStack s) { return true; }
         @Override public net.minecraft.world.item.ItemStack getCraftingRemainingItem(net.minecraft.world.item.ItemStack s) { return s.copy(); } });
     public static final DeferredBlock<Block> GRINDER = BLOCKS.registerSimpleBlock("grinder", BlockBehaviour.Properties.of().strength(2f));
+    /** (stages 2790, 2870, 2871) a plant that hurts who is in it and a plate that hurts who steps on it, by a damage type that names neither and nothing said to a path finder. */
+    public static final DeferredBlock<Block> THORN = BLOCKS.register("thorn", () -> new Block(BlockBehaviour.Properties.of().noCollission().noOcclusion()) {
+        @Override protected void entityInside(net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.level.Level l, net.minecraft.core.BlockPos p, net.minecraft.world.entity.Entity e) { if (!l.isClientSide) e.hurt(l.damageSources().generic(), 1f); } });
+    public static final DeferredBlock<Block> HOT_PLATE = BLOCKS.register("hot_plate", () -> new Block(BlockBehaviour.Properties.of().strength(2f)) {
+        @Override public void stepOn(net.minecraft.world.level.Level l, net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.entity.Entity e) { if (!l.isClientSide) e.hurt(l.damageSources().generic(), 1f); super.stepOn(l, p, s, e); } });
     public static final DeferredItem<BlockItem> GRINDER_ITEM = ITEMS.registerSimpleBlockItem("grinder", GRINDER);
     // (stage 2140) an altar whose window works as some mods' do: slot 0 only marks what it is set to (a click with a thing shows a copy; nothing can be taken from it), slot 1 burns what is put in (it is gone from the slot), slot 2 gives 4 of the marked thing for each one burnt
     static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS = DeferredRegister.create(net.minecraft.core.registries.Registries.MENU, ID);

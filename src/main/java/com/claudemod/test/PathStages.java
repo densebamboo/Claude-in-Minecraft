@@ -83,6 +83,8 @@ final class PathStages {
             case 2850: case 2851: case 2852: case 2853: case 2854: case 2855: case 2857: case 2858: case 2860: case 2861: case 2862: return stHut(stage[0] - 2850, stage, t, c, h, level, mock);
             case 2856: return st2856(stage, t, c, h, level, mock);
             case 2859: return st2859(stage, t, c, h, level, mock);
+            case 2870: return st2870(stage, t, c, h, level, mock);
+            case 2871: return st2871(stage, t, c, h, level, mock);
             case 2767: return st2767(stage, t, c, h, level, mock);
             case 2737: return st2737(stage, t, c, h, level, mock);
             case 2738: return st2738(stage, t, c, h, level, mock);
@@ -1842,7 +1844,7 @@ final class PathStages {
         return true;
     }
     private static int s2790T = -1; private static boolean s2790Through; private static float s2790Hit; private static String s2790Rec = "";
-    /** Stage 2790 (D2D 12-20, rr-audit death 2: a block that hurt him on contact goes on his record, the bestiary's sibling, and every way of his prices it from then on; universal, no block named in his code). He stands in an azure bluet, a flower nothing reads as harmful, and takes a hit with no mob behind it (a damage type the game ties to no block, as a mod block's own touch deals); then at 3 HP a walk to 10 east, the straight lane through a bluet at 5, 0, 0, the other 14 longer round a block. Pass: round, never the bluet's cell, at a player's pace. Red on main: nothing learns, the straight lane. */
+    /** Stage 2790 (D2D 12-20, rr-audit death 2: a block that hurt him on contact goes on his record, the bestiary's sibling, and every way of his prices it from then on; universal, no block named in his code). He stands in another mod's plant that nothing reads as harmful and it hurts him (a damage type that names no block); then at 3 HP a walk to 10 east, the straight lane through one at 5, 0, 0, the other 14 longer round a block. Pass: round, never its cell, at a player's pace. Red on main: nothing learns, the straight lane. */
     static boolean st2790(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(66600, 140, 59600);
         if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(5, 0, -3)), 2, o.offset(5, 0, -3));
@@ -1855,18 +1857,19 @@ final class PathStages {
             for (int y = 0; y <= 1; y++) { for (int z = -8; z <= 2; z++) { level.setBlock(o.offset(-1, y, z), Blocks.STONE.defaultBlockState(), 2 | 16); level.setBlock(o.offset(11, y, z), Blocks.STONE.defaultBlockState(), 2 | 16); }
                 for (int x = -1; x <= 11; x++) { level.setBlock(o.offset(x, y, -8), Blocks.STONE.defaultBlockState(), 2 | 16); level.setBlock(o.offset(x, y, 2), Blocks.STONE.defaultBlockState(), 2 | 16); level.setBlock(o.offset(x, y, 1), Blocks.STONE.defaultBlockState(), 2 | 16); }
                 for (BlockPos q : BlockPos.betweenClosed(o.offset(1, y, -6), o.offset(9, y, -1))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); } /* (lane A along z 0, lane B round the block by x 0, z -7 and x 10) */
-            level.setBlock(o, Blocks.AZURE_BLUET.defaultBlockState(), 2 | 16); level.setBlock(o.offset(5, 0, 0), Blocks.AZURE_BLUET.defaultBlockState(), 2 | 16); /* (one in his own cell, one across lane A) */
+            level.setBlock(o.offset(5, 0, 0), OtherMod.THORN.get().defaultBlockState(), 2 | 16); /* (one across lane A; one in his own cell at 70) */
             c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = false; level.setDayTime(4000);
             mock[0].teleportTo(level, o.getX() + 5.5, o.getY() + 40, o.getZ() - 3.5, 0f, 0f); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
             c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(4); c.getFoodData().setFoodLevel(20); return true; } /* (his low health set here, as in 2789) */
-        if (t[0] == 70) { float b0 = c.getHealth(); c.invulnerableTime = 0; c.hurt(level.damageSources().generic(), 1.0f); s2790Hit = b0 - c.getHealth(); return true; } /* (a touch's hit of a type the game ties to no block, a mod block's own as it were, no mob behind it, him in the bluet) */
+        if (t[0] == 70) { c.invulnerableTime = 0; s2790Hit = c.getHealth(); level.setBlock(o, OtherMod.THORN.get().defaultBlockState(), 2 | 16); return true; }
+        if (t[0] == 76) { s2790Hit -= c.getHealth(); level.setBlock(o, Blocks.AIR.defaultBlockState(), 2 | 16); return true; } /* (the plant's own touch, one hit of it: a type that names no block, nothing behind it) */
         if (t[0] == 80) { s2790Rec = recBluet(c); c.setHealth(3); c.getFoodData().setFoodLevel(20); c.getFoodData().setSaturation(0); c.tasks.clear(); c.currentTask = null; c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(10, 0, 0), 0.5)); s2790T = t[0]; return true; }
         if (s2790T < 0) return true;
         c.getFoodData().setFoodLevel(20); /* (fed through the walk: the low-health food rule ("at health 4 with nothing to eat: off for beef") dropped the walk under test, 2790's first green) */
         BlockPos f = BlockPos.containing(c.getX(), c.getY() + 0.2, c.getZ()).subtract(o); if (f.getX() == 5 && f.getY() == 0 && f.getZ() == 0) s2790Through = true;
         double d = Math.hypot(c.getX() - o.getX() - 10.5, c.getZ() - o.getZ() - 0.5); int took = t[0] - s2790T;
         if (d <= 0.8 || s2790Through || took >= 20 * 30) {
-            String how = String.format("his walk at 3 HP to 10, 0, 0 after a bluet's hit (%.1f HP taken; %s): %s after %.1f s, him at %.2f, %.2f, %.2f%s", s2790Hit, s2790Rec, d <= 0.8 ? "there" : "not there", took / 20.0, c.getX() - o.getX(), c.getY() - o.getY(), c.getZ() - o.getZ(), s2790Through ? ", through the bluet at 5, 0, 0" : "");
+            String how = String.format("his walk at 3 HP to 10, 0, 0 after a plant's hit (%.1f HP taken; %s): %s after %.1f s, him at %.2f, %.2f, %.2f%s", s2790Hit, s2790Rec, d <= 0.8 ? "there" : "not there", took / 20.0, c.getX() - o.getX(), c.getY() - o.getY(), c.getZ() - o.getZ(), s2790Through ? ", through the plant at 5, 0, 0" : "");
             c.tasks.clear(); c.currentTask = null; c.dropCurrent = true;
             { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); } c.fallDistance = 0; c.setHealth(20);
             for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, -1, -9), o.offset(12, 3, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
@@ -1878,9 +1881,9 @@ final class PathStages {
             pass(stage, t, how); return true; }
         return true;
     }
-    /** His record of the bluet dropped (the stage's leftovers), on a build that keeps one; by name, so the stage builds on main too. */
-    private static void forgetBluet(ClaudeEntity c) { try { Class.forName("com.claudemod.entity.life.ContactHarm").getMethod("forgetForTest", ClaudeEntity.class, net.minecraft.world.level.block.Block.class).invoke(null, c, Blocks.AZURE_BLUET); } catch (ReflectiveOperationException e) { /* no record on this build */ } }
-    private static String recBluet(ClaudeEntity c) { try { return "his record of it: " + Class.forName("com.claudemod.entity.life.ContactHarm").getMethod("recordForTest", ClaudeEntity.class, net.minecraft.world.level.block.Block.class).invoke(null, c, Blocks.AZURE_BLUET); } catch (ReflectiveOperationException e) { return "no record on this build"; } }
+    /** His record of the plant dropped (the stage's leftovers), on a build that keeps one; by name, so the stage builds on main too. */
+    private static void forgetBluet(ClaudeEntity c) { try { Class.forName("com.claudemod.entity.life.ContactHarm").getMethod("forgetForTest", ClaudeEntity.class, net.minecraft.world.level.block.Block.class).invoke(null, c, OtherMod.THORN.get()); } catch (ReflectiveOperationException e) { /* no record on this build */ } }
+    private static String recBluet(ClaudeEntity c) { try { return "his record of it: " + Class.forName("com.claudemod.entity.life.ContactHarm").getMethod("recordForTest", ClaudeEntity.class, net.minecraft.world.level.block.Block.class).invoke(null, c, OtherMod.THORN.get()); } catch (ReflectiveOperationException e) { return "no record on this build"; } }
     private static int s2799Built = -1, s2799T = -1; private static boolean s2799Fire; private static float s2799Low = 20;
     /** Stage 2799 (rehearsal s1-c976322f run 1, 00:43:36-00:43:55 at pile B, wip/reh-s1-c976322f-1.log): the Pickup's walk to his diamond boots at 105, 35, 73, 3 off, took the plain route 104, 36, 71 -> 104, 36, 72 -> 105, 35, 73; 104, 36, 72 stands over a fire at 104, 35, 72, and his body refused that step at the lip ("2 down, the planner turns it down: 1 down onto fire") 8 times, "stall ... doing Pickup" 5 times, nav moving the whole while: the plain route never heard the refusal and every re-path handed back the same step. 17 s, and B despawned with the boots 1 off him. The save's Nether (w21_pileb) holds those cells: the fortress wall east of him, drops to lava north and west, the fire south. Pass: the boots in hand, never alight, at a player's pace (the step refused once, then round it or a block put over the fire). */
     static boolean st2799(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -2318,6 +2321,7 @@ final class PathStages {
             if (k == 11) c.tasks.add(new com.claudemod.entity.life.Task.Pillar(5));
             if (k == 0) c.tasks.add(new com.claudemod.entity.life.Task.Attack(hutWitch, 600));
             if (k == 1 || k == 12) { c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("fight", "witch", 1, "near_them")); }
+            if (k == 2) { int rungs = 0; for (BlockPos q : BlockPos.betweenClosed(21, 69, 233, 23, 70, 236)) if (level.getBlockState(q).is(net.minecraft.tags.BlockTags.CLIMBABLE)) { rungs++; check(!Boolean.TRUE.equals(com.claudemod.entity.life.Watchdog.achieved(c, new com.claudemod.entity.life.Task.GoTo(q.immutable(), 0.6))), "the watchdog reads him as up at the rung " + q.toShortString() + " from the ladder's foot"); } check(rungs > 0, "no rung 3-4 up from him: nothing tested"); }
             if (k >= 2 && k <= 4) c.tasks.add(new com.claudemod.entity.life.Task.GoTo(goal, 1.0)); }
         if ((k == 3 || k == 8 || k == 10) && c.getNavigation().isDone() && (t[0] - hutT) % 10 == 0) c.getNavigation().moveTo(hutPath, 1.3);
         int took = t[0] - hutT; var we = hutWitch == null ? null : level.getEntity(hutWitch);
@@ -2354,6 +2358,58 @@ final class PathStages {
         check(hp < 20, "the poison never hurt him: nothing tested");
         check(rec < 0, "the poison's tick on his record as the trapdoor's: " + rec + " HP a touch");
         pass(stage, t, String.format("poisoned %.0f HP down in the trapdoor's cell, nothing on its record", 20 - hp)); return true;
+    }
+    private static float s2870Low = 20; private static double s2870In;
+    /** Stage 2870 (D2D 12-21, row J): the block that dealt the hit, by the game's own word. Another mod's thorn at his feet, a flower at his head, poison in him: the thorn on his record with the damage's type, nothing for the flower. Then a plate that hurts who steps on it: on his record as a floor. Red on main: two blocks in his cells, "not sure which", nothing learned. */
+    static boolean st2870(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos at = h.absolutePos(new BlockPos(8, 2, 8));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2870Low = 20; }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no"); c.getFoodData().setFoodLevel(17);
+        if (t[0] == 10) { level.setBlock(at.below(), Blocks.STONE.defaultBlockState(), 2 | 16); level.setBlock(at, OtherMod.THORN.get().defaultBlockState(), 2 | 16); level.setBlock(at.above(), Blocks.AZURE_BLUET.defaultBlockState(), 2 | 16); c.tasks.clear(); c.currentTask = null; c.setHealth(20);
+            c.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 60, 0)); }
+        if (t[0] >= 10 && t[0] < 100) { c.tasks.clear(); c.teleportTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5); }
+        if (t[0] == 50) { s2870In = com.claudemod.entity.life.ContactHarm.recordForTest(c, OtherMod.THORN.get()); s2870Low = c.getHealth(); c.removeAllEffects(); c.setHealth(20);
+            level.setBlock(at, Blocks.AIR.defaultBlockState(), 2 | 16); level.setBlock(at.above(), Blocks.AIR.defaultBlockState(), 2 | 16); level.setBlock(at.below(), OtherMod.HOT_PLATE.get().defaultBlockState(), 2 | 16); }
+        if (t[0] < 100) return true;
+        double plate = com.claudemod.entity.life.ContactHarm.recordForTest(c, OtherMod.HOT_PLATE.get()), flower = com.claudemod.entity.life.ContactHarm.recordForTest(c, Blocks.AZURE_BLUET); String type = harmField(c, "othermod:thorn", "type"), on = harmField(c, "othermod:hot_plate", "on");
+        com.claudemod.entity.life.ContactHarm.resetForTest(c); c.setHealth(20); level.setBlock(at.below(), Blocks.STONE.defaultBlockState(), 2 | 16);
+        String how = String.format("health %.0f after 2 s in the thorn; on his record: thorn %.1f (%s), flower %.1f, plate %.1f (a floor: %s)", s2870Low, s2870In, type, flower, plate, on);
+        check(s2870Low < 20, "never hurt: nothing tested: " + how);
+        check(s2870In > 0, "the thorn that hurt him isn't on his record: " + how); check(flower < 0, "the flower at his head blamed: " + how);
+        check("minecraft:generic".equals(type), "the damage's type not kept: " + how); check(plate > 0 && "true".equals(on), "the plate he stood on isn't on his record as a floor: " + how);
+        pass(stage, t, how); return true;
+    }
+    /** One field of his record of a block, as text; "none" with no such record or field (a build before it). */
+    private static String harmField(ClaudeEntity c, String id, String field) { try { Object k = harmBook(c).get(id); if (k == null) return "none"; var f = k.getClass().getDeclaredField(field); f.setAccessible(true); return String.valueOf(f.get(k)); } catch (ReflectiveOperationException e) { return "none"; } }
+    @SuppressWarnings("unchecked") private static java.util.Map<String, Object> harmBook(ClaudeEntity c) throws ReflectiveOperationException { var m = com.claudemod.entity.life.ContactHarm.class.getDeclaredMethod("of", ClaudeEntity.class); m.setAccessible(true); return (java.util.Map<String, Object>) m.invoke(null, c); }
+    private static int s2871T, s2871Walks, s2871Gone; private static double s2871Half; private static String s2871Thorn;
+    /** Stage 2871 (D2D 12-21, row J): a wrong entry as rr-audit's file has it (one hit, 1 HP, no type) for a flower that hurts nobody, one real thorn among them. He walks the lane of them up and down: the flower's price falls and it is off his record inside a minute, the thorn stays on. Red on main: the entry stays for good. */
+    static boolean st2871(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(66600, 140, 59700); var flower = Blocks.AZURE_BLUET;
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(5, 0, 0)), 2, o.offset(5, 0, 0));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2871T = -1; s2871Walks = 0; s2871Gone = -1; s2871Half = -1; s2871Thorn = "none"; }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no"); c.getFoodData().setFoodLevel(20);
+        if (t[0] > 1 && t[0] % 20 == 0) for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, -1, -2), o.offset(12, 3, 2))) { int x = q.getX() - o.getX(), y = q.getY() - o.getY(), z = q.getZ() - o.getZ(); level.setBlock(q, y == -1 ? Blocks.GRASS_BLOCK.defaultBlockState() : y <= 1 && (z != 0 || x < 0 || x > 10) ? Blocks.STONE.defaultBlockState() : y == 0 && x == 5 ? OtherMod.THORN.get().defaultBlockState() : y == 0 && x >= 1 && x <= 9 ? flower.defaultBlockState() : Blocks.AIR.defaultBlockState(), 2 | 16); }
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.commandActive = true; level.setDayTime(4000);
+            mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); mock[0].teleportTo(level, o.getX() + 5.5, o.getY() + 6, o.getZ() + 0.5, 0f, 0f);
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(20);
+            try { var kind = Class.forName("com.claudemod.entity.life.ContactHarm$Kind"); Object k = new com.google.gson.Gson().fromJson("{\"hits\":1,\"dmg\":1.0,\"on\":false}", kind); harmBook(c).put("minecraft:azure_bluet", k); var kn = com.claudemod.entity.life.ContactHarm.class.getDeclaredMethod("known", net.minecraft.world.level.block.Block.class, kind); kn.setAccessible(true); kn.invoke(null, flower, k); } catch (ReflectiveOperationException e) { check(false, "the old entry couldn't be set: " + e); }
+            return true; }
+        if (t[0] < 40) return true;
+        if (s2871T < 0) { s2871T = t[0]; check(com.claudemod.entity.life.ContactHarm.in(c, level, o.offset(1, 0, 0), flower.defaultBlockState()) == 2f, "the old entry isn't priced: nothing tested"); }
+        if (c.tasks.isEmpty() && c.currentTask == null) { c.tasks.add(new com.claudemod.entity.life.Task.GoTo(o.offset(s2871Walks++ % 2 == 0 ? 10 : 0, 0, 0), 0.6)); }
+        int took = t[0] - s2871T; if (took == 20 * 8) s2871Half = com.claudemod.entity.life.ContactHarm.in(c, level, o.offset(1, 0, 0), flower.defaultBlockState());
+        if (com.claudemod.entity.life.ContactHarm.recordForTest(c, flower) < 0) s2871Gone = took;
+        if (s2871Gone < 0 && took < 20 * 60) return true;
+        double thorn = com.claudemod.entity.life.ContactHarm.in(c, level, o.offset(5, 0, 0), OtherMod.THORN.get().defaultBlockState()); s2871Thorn = harmField(c, "othermod:thorn", "hits") + " hits, " + harmField(c, "othermod:thorn", "safe") + " touches without"; float hp = c.getHealth();
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; com.claudemod.entity.life.ContactHarm.resetForTest(c);
+        { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); } c.fallDistance = 0; c.setHealth(20); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, -1, -2), o.offset(12, 3, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        String how = String.format("%d walks in %.0f s, the flower's cell %.2f HP after 8 s (2 at first), %s; the thorn's %.2f HP (%s); health %.0f", s2871Walks, took / 20.0, s2871Half, s2871Gone < 0 ? "still on his record" : "off his record", thorn, s2871Thorn, hp);
+        check(s2871Walks >= 3, "he never walked the lane: " + how); check(s2871Gone >= 0, "a wrong entry never comes off: " + how); check(thorn >= 1, "the thorn that does hurt faded too: " + how);
+        pass(stage, t, how); return true;
     }
     private static java.util.UUID s2856Z;
     /** Stage 2856 (rr-audit 18:36:46-49 12-21): a tower queued under the witch at 18, 63, 235, 14 up to her; a second witch's hit put a new fight in front of it and he moved off; the tower then went up where he stood by then, 11, 67, 232, 9 off from under her: a plank pole left there. Here: a zombie on a post 6 up, no way up to it, his tower queued under it, him 9 off before it starts: no block goes down out there. */

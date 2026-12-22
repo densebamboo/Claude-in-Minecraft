@@ -4,7 +4,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 import com.claudemod.ClaudeMod;
 import com.claudemod.entity.ClaudeEntity;
@@ -15,9 +14,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
@@ -39,9 +36,10 @@ import net.minecraft.world.level.pathfinder.PathType;
  *   wither rose, dripstone, magma underfoot);
  * - the game's word: the path type the block declares (NeoForge's getBlockPathType, a mod's own answer: Ars Nouveau's sourceberry
  *   bush says DAMAGE_OTHER) and its burning;
- * - his record: a block that hurt him on contact (a hit with no mob behind it, the block his body was in or stood on), kept per
- *   bot outside the world as the bestiary is (config/claude/learned/<bot>/records/blocks.json), so the next world or pack starts
- *   knowing it. Under the game-test server it is kept in memory only.
+ * - his record: a block that hurt him on contact, by the game's own word for whose touch it was (it runs each block he is in or
+ *   steps on in turn: ClaudeEntity's checkInsideBlocks and move), kept per bot outside the world as the bestiary is
+ *   (config/claude/learned/<bot>/records/blocks.json), so the next world or pack starts knowing it. Priced by the share of his
+ *   touches that hurt, so a wrong entry fades as he goes through it unharmed. Under the game-test server it is kept in memory only.
  * A price, never a refusal: the HP a cell takes as sure damage at his health (Decide.hpS), cheap at full health, the under-the-floor
  * price once it would leave him under danger.min_hp_left, death's at 0. rr-audit 12-20 18:13: ActionPath and Route read only
  * vanilla's own blocks, walked him through a sourceberry bush six times from 6 HP to 0.8; at 0.8 the plain route's flat 8 a cell
@@ -50,8 +48,10 @@ import net.minecraft.world.level.pathfinder.PathType;
 public final class ContactHarm {
     private ContactHarm() {}
 
-    /** One kind's record: hits it dealt him, the most one took, and whether he stood on it (magma's way) or was in it. */
-    static final class Kind { int hits; double dmg; boolean on; }
+    /** One kind's record: hits it dealt him, touches since that didn't hurt, the most one took, whether he stood on it (magma's way) or was in it, and the damage type of its first hit (a wrong entry told from a right one). */
+    static final class Kind { int hits, safe; double dmg; boolean on; String type; transient long at = Long.MIN_VALUE / 2;
+        /** HP a touch of it costs him as far as he has seen: its worst hit by the share of his touches that hurt. */
+        double now() { return dmg * hits / (hits + safe); } }
     private static final Map<String, Map<String, Kind>> BOTS = new HashMap<>(); // bot -> block id -> record
     private static final Map<Block, Kind> KNOWN = new HashMap<>(); // every loaded bot's record by block: the planners' read (one bot a server in practice; the most of them if more)
     private static final Map<String, Long> savedAt = new HashMap<>();
@@ -99,7 +99,7 @@ public final class ContactHarm {
         if (s.isAir() || s.getBlock() instanceof LiquidBlock || s.getBlock() instanceof PowderSnowBlock) return 0; // (lava and water are their own reads; powder snow a trap the planners refuse)
         if (g != null) of(g);
         boolean[] burns = {false}; float hit = hitOf(lv, p, s, burns);
-        Kind k = KNOWN.get(s.getBlock()); if (k != null && !k.on) hit = Math.max(hit, (float) k.dmg);
+        Kind k = KNOWN.get(s.getBlock()); if (k != null && !k.on) hit = Math.max(hit, (float) k.now());
         return cross(hit, burns[0]);
     }
     /** HP standing on this block takes from him: magma's stepOn, a block whose top is under his feet' cell (a lit campfire, cactus: he stands inside it), the game's word for a floor, his record of one; 0 when none. */
@@ -110,7 +110,7 @@ public final class ContactHarm {
         if (!sh.isEmpty() && sh.max(Direction.Axis.Y) < 1.0) { float i = in(g, lv, p, s); if (i > 0) return i; } // (its top under a full block: he stands in its cell, its touch is his body's)
         float hit = s.getBlock() instanceof MagmaBlock ? 1 : 0;
         if (hit == 0) { PathType t = null; try { t = s.getBlockPathType(lv, p, null); } catch (RuntimeException e) { /* as in hitOf */ } if (t == PathType.DAMAGE_FIRE || t == PathType.DAMAGE_OTHER) hit = 1; }
-        Kind k = KNOWN.get(s.getBlock()); if (k != null && k.on) hit = Math.max(hit, (float) k.dmg);
+        Kind k = KNOWN.get(s.getBlock()); if (k != null && k.on) hit = Math.max(hit, (float) k.now());
         return cross(hit, false);
     }
 
@@ -119,31 +119,45 @@ public final class ContactHarm {
     /** Seconds for a cell beside one that hurts (vanilla's DANGER_ types): his box may brush it, contact.brush_chance of its HP, a chance (at 1 HP a death's chance). */
     public static double brushS(ClaudeEntity g, double hp) { if (hp <= 0) return 0; double ch = Weights.w("contact.brush_chance", 0.1); return g == null ? ch * hp * Weights.w("contact.hp_s", 4) : Decide.hpS(g, 0, ch * hp, hp); }
 
+    /** A hit dealt by a block's own touch, the game running that block on him at the time (ClaudeEntity.onInsideBlock, move): it goes on his record. What the class or the game's word says already is left to them. */
+    public static void touched(ClaudeEntity g, BlockState s, BlockPos where, boolean on, DamageSource src, float amount) {
+        Block b = s.getBlock(); boolean[] burns = {false}; if (amount <= (on ? hitOfOn(g.level(), where, b) : hitOf(g.level(), where, s, burns))) return;
+        Kind k = of(g).computeIfAbsent(id(b), x -> new Kind()); boolean first = k.hits == 0; k.hits++; k.dmg = Math.max(k.dmg, amount); k.on |= on; k.at = g.level().getGameTime();
+        if (k.type == null) k.type = src.typeHolder().unwrapKey().map(t -> t.location().toString()).orElse(src.getMsgId());
+        known(b, k); save(g, first); if (!first) return;
+        ClaudeMod.LOGGER.info("[Claude contact] {} at {} hurt him {} it ({} damage, {}): on his record, priced on every way of his from now on (ContactHarm.touched)", id(b), where.toShortString(), on ? "standing on" : "in", String.format("%.1f", amount), k.type);
+        g.getNavigation().stop(); ClaudeMod.LOGGER.info("[Claude contact] his walk in hand planned again with {} known (ContactHarm.touched)", id(b)); // (its way was made with the block read as harmless)
+    }
+
     /**
-     * A hit with no mob or shot behind it (ClaudeEntity.hurt, every hit that took HP): the block he touched that dealt it goes on his
-     * record. Which block: one whose name the damage type carries (the floor or one in his box); else the one block his body is in. Vanilla's own block types are left to the class read.
-     * Not sure which (two in his box, no name): nothing is written, it's said why.
+     * A touch of a block on his record that did nothing: its price falls with it, and once a hit is that rare it comes off, as a
+     * player works out that it was something else (the witch's poison put down to a trapdoor, rr-audit 18:32:57 12-21). One a hurt
+     * cooldown at most, and only when a hit would have landed: him moving (a berry bush leaves one standing still alone), off the
+     * cooldown, nothing on him that stops it.
      */
-    public static void hit(ClaudeEntity g, DamageSource src, float amount, float lost) {
-        if (g.level().isClientSide || lost <= 0 || src.getEntity() != null || src.getDirectEntity() != null) return;
-        if (src.is(DamageTypeTags.IS_FALL) || src.is(DamageTypeTags.IS_DROWNING) || src.is(DamageTypes.LAVA) || src.is(DamageTypes.ON_FIRE) || src.is(DamageTypes.IN_WALL) || src.is(DamageTypes.STARVE)
-            || src.is(DamageTypes.FELL_OUT_OF_WORLD) || src.is(DamageTypes.WITHER) || src.is(DamageTypes.MAGIC) || src.is(DamageTypes.CRAMMING) || src.is(DamageTypes.FLY_INTO_WALL) || src.is(DamageTypes.LIGHTNING_BOLT)
-            || src.is(DamageTypes.DRY_OUT) || src.is(DamageTypes.OUTSIDE_BORDER) || src.is(DamageTypes.GENERIC_KILL) || src.is(DamageTypes.FREEZE)
-            || src.is(net.neoforged.neoforge.common.Tags.DamageTypes.IS_POISON) || src.is(net.neoforged.neoforge.common.Tags.DamageTypes.IS_WITHER) /* (NeoForge's own type for a poison tick, no MAGIC by its key: a witch's poison put "spruce trapdoor" on his record for good, rr-audit 18:32:57 12-21, stage 2859) */) return; // (no block's touch: a fall, his air, lava's own read, burning on, hunger, an effect, the world)
-        if (src.is(DamageTypes.SWEET_BERRY_BUSH) || src.is(DamageTypes.CACTUS) || src.is(DamageTypes.HOT_FLOOR) || src.is(DamageTypes.IN_FIRE) || src.is(DamageTypes.CAMPFIRE) || src.is(DamageTypes.STALAGMITE)) return; // (vanilla's block types name blocks his class read knows already; one with none of them in his box is no block to learn, the grass a stage's berry-bush hit found him in, 2909. What learning is for: a type the game ties to no block he knows, a mod's own)
-        var lv = g.level(); var bb = g.getBoundingBox().deflate(1.0E-5); Map<Block, BlockPos> cellOf = new LinkedHashMap<>(); // (the blocks his body's cells hold, the game's entityInside reach: each kind's first cell)
-        for (BlockPos q : BlockPos.betweenClosed(BlockPos.containing(bb.minX, bb.minY, bb.minZ), BlockPos.containing(bb.maxX, bb.maxY, bb.maxZ))) { BlockState s = lv.getBlockState(q); if (s.isAir() || s.getBlock() instanceof LiquidBlock) continue; cellOf.putIfAbsent(s.getBlock(), q.immutable()); }
-        Set<Block> in = cellOf.keySet();
-        BlockPos fp = BlockPos.containing(g.getX(), g.getY() - 0.2, g.getZ()); Block floor = lv.getBlockState(fp).getBlock();
-        String msg = src.getMsgId().toLowerCase(Locale.ROOT).replaceAll("[^a-z]", ""); // (the damage type's own name: a mod's thorn bush says what it is)
-        Block b = null; boolean on = false; BlockPos where = null;
-        if (named(floor, msg) && in.stream().noneMatch(x -> named(x, msg))) { b = floor; on = true; where = fp; }
-        else { for (Block x : in) if (named(x, msg)) { b = x; break; } if (b == null && in.size() == 1) b = in.iterator().next(); if (b != null) where = cellOf.get(b); }
-        if (b == null) { ClaudeMod.LOGGER.info("[Claude contact] {} damage ({}) with no mob behind it at {}: not sure which block ({}; on {}), none written (ContactHarm.hit)", String.format("%.1f", amount), src.getMsgId(), g.blockPosition().toShortString(), in.isEmpty() ? "nothing in his cells" : String.join(", ", in.stream().map(ContactHarm::id).toList()), id(floor)); return; }
-        boolean[] burns = {false}; boolean read = (on ? hitOfOn(lv, where, b) : hitOf(lv, where, lv.getBlockState(where), burns)) > 0; // (the class or the game knew it already: the record only adds)
-        Kind k = of(g).computeIfAbsent(id(b), x -> new Kind()); boolean first = k.hits == 0; k.hits++; k.dmg = Math.max(k.dmg, amount); k.on |= on; known(b, k); save(g, first);
-        if (first) ClaudeMod.LOGGER.info("[Claude contact] {} at {} hurt him {} it ({} damage, {}){}: on his record, priced on every way of his from now on (ContactHarm.hit)", id(b), where.toShortString(), on ? "standing on" : "in", String.format("%.1f", amount), src.getMsgId(), read ? ", the game's word or its kind said so already" : "");
-        if (first && !read) { g.getNavigation().stop(); ClaudeMod.LOGGER.info("[Claude contact] his walk in hand planned again with {} known (ContactHarm.hit)", id(b)); } // (its way was made with the block read as harmless)
+    public static void harmless(ClaudeEntity g, Block b, boolean on) {
+        if (KNOWN.isEmpty() || KNOWN.get(b) == null) return;
+        Kind k = of(g).get(id(b)); long now = g.level().getGameTime();
+        if (k == null || k.on != on || Math.abs(now - k.at) < 10 || g.invulnerableTime > 10 || g.isInvulnerable() || g.getAbilities().invulnerable || g.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE)
+            || (on ? g.isSteppingCarefully() : Math.abs(g.getX() - g.xOld) < 0.003 && Math.abs(g.getZ() - g.zOld) < 0.003)) return;
+        k.at = now; k.safe++; boolean off = k.hits <= Weights.w("contact.forget_share", 0.05) * (k.hits + k.safe);
+        if (off) { of(g).remove(id(b)); KNOWN.remove(b); for (var m : BOTS.values()) { Kind o = m.get(id(b)); if (o != null) known(b, o); }
+            ClaudeMod.LOGGER.info("[Claude contact] {} did nothing to him {} touches since its {} hit(s) ({}, {} damage): it wasn't the block, off his record (ContactHarm.harmless)", id(b), k.safe, k.hits, k.type == null ? "no type kept" : k.type, String.format("%.1f", k.dmg)); }
+        save(g, off);
+    }
+
+    /**
+     * A hit with no mob or shot behind it, outside any block's touch: his own body's (poison, hunger, air, a fall) or something
+     * working from its own tick. Only a block whose name the damage type carries is taken for it (a mod's grinder that hurts who
+     * stands in it); the game's own types and any mod's magic and effects name none.
+     */
+    public static void hit(ClaudeEntity g, DamageSource src, float amount) {
+        if (src.getEntity() != null || src.getDirectEntity() != null || src.is(net.neoforged.neoforge.common.Tags.DamageTypes.IS_MAGIC) || src.is(net.neoforged.neoforge.common.Tags.DamageTypes.IS_TECHNICAL)
+            || src.typeHolder().unwrapKey().map(t -> t.location().getNamespace().equals("minecraft")).orElse(true)) return;
+        var lv = g.level(); var bb = g.getBoundingBox().deflate(1.0E-5); String msg = src.getMsgId().toLowerCase(Locale.ROOT).replaceAll("[^a-z]", "");
+        for (BlockPos q : BlockPos.betweenClosed(BlockPos.containing(bb.minX, bb.minY, bb.minZ), BlockPos.containing(bb.maxX, bb.maxY, bb.maxZ))) { BlockState s = lv.getBlockState(q); if (!s.isAir() && named(s.getBlock(), msg)) { touched(g, s, q.immutable(), false, src, amount); return; } }
+        BlockPos fp = g.getOnPosLegacy(); if (named(lv.getBlockState(fp).getBlock(), msg)) { touched(g, lv.getBlockState(fp), fp, true, src, amount); return; }
+        ClaudeMod.LOGGER.info("[Claude contact] {} damage ({}) with no mob behind it at {}, in no block's touch and naming none there: none written (ContactHarm.hit)", String.format("%.1f", amount), src.getMsgId(), g.blockPosition().toShortString());
     }
     private static float hitOfOn(BlockGetter lv, BlockPos p, Block b) { BlockState s = lv.getBlockState(p); return s.getBlock() != b ? 0 : b instanceof MagmaBlock ? 1 : hitOf(lv, p, s, new boolean[1]); }
     private static boolean named(Block b, String msg) { String p = BuiltInRegistries.BLOCK.getKey(b).getPath().toLowerCase(Locale.ROOT).replaceAll("[^a-z]", ""); return !msg.isEmpty() && !p.isEmpty() && (msg.contains(p) || p.contains(msg)); }

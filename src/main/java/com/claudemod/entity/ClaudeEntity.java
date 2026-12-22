@@ -305,7 +305,10 @@ public class ClaudeEntity extends ServerPlayer {
         if (getServer() != null) for (ServerPlayer p : getServer().getPlayerList().getPlayers()) if (!(p instanceof ClaudeEntity) && (p == owner || p.getUUID().equals(ownerId))) com.claudemod.llm.ClaudeApi.remember(p, "a server message to you", text);
         ClaudeMod.LOGGER.info("[Claude hear] the game told him: \"{}\" (ClaudeEntity.heard)", text.length() > 200 ? text.substring(0, 200) : text);
     }
-    private boolean mineLoaded = false;
+    private boolean mineLoaded = false, mineTried; // (loaded only once all of it is: half a memory is never saved over the whole one)
+    private boolean badParts; // (a part of it couldn't be read this time: the file as it was is kept as .bad, the rest is loaded)
+    private void part(String key, Runnable read) { try { read.run(); } catch (RuntimeException e) { badPart(key, e); } }
+    private void badPart(String key, Exception e) { badParts = true; com.claudemod.ClaudeMod.LOGGER.warn("[Claude] the \"{}\" part of his memory of this world couldn't be read ({}): the rest is loaded (ClaudeEntity.loadMine)", key, e.toString()); }
     private boolean brainCrashed = false;
     // holding left click on a block (real survival mining through the game's own block-breaking code)
     @Nullable private BlockPos digging;
@@ -480,8 +483,8 @@ public class ClaudeEntity extends ServerPlayer {
         unstick();
         ServerPlayer them = owner != null ? owner : ClaudeSpawner.alone() ? this : null; // playing alone with nobody on: he is his own "them" (his profile, mine and base kept under his own name)
         if (them != null) {
-            if (!mineLoaded) { mineLoaded = true; loadMine(them); }
-            if (tickCount % 200 == 0) saveMine(them); // every 10s: where his mine is and its shape survive anything
+            if (!mineLoaded && !mineTried) { mineTried = true; loadMine(them); mineLoaded = true; }
+            if (tickCount % 200 == 0 && mineLoaded) saveMine(them); // every 10s: where his mine is and its shape survive anything
             ClaudeLife.tick(this, them);
         }
         // his two ways of being: playing (task queue) or hanging out
@@ -640,7 +643,7 @@ public class ClaudeEntity extends ServerPlayer {
         ClaudeLife.lesson(this, "died to " + source.getMsgId() + (source.getEntity() == null ? "" : " (" + source.getEntity().getType().getDescription().getString() + ")")
                 + " while " + (currentTask == null ? "idle" : currentTask.getClass().getSimpleName().toLowerCase()) + (lastStep == null ? "" : " on " + lastStep.skill())
                 + " at " + blockPosition().toShortString() + ", armor " + getArmorValue() + ", " + (inventory.count(s -> s.getItem() instanceof net.minecraft.world.item.SwordItem || s.getItem() instanceof net.minecraft.world.item.AxeItem) > 0 || getMainHandItem().getItem() instanceof net.minecraft.world.item.SwordItem || getMainHandItem().getItem() instanceof net.minecraft.world.item.AxeItem ? "armed" : "unarmed"));
-        if (owner != null) saveMine(owner);
+        if (owner != null && mineLoaded) saveMine(owner);
         abortDig();
         tasks.clear();
         skillQueue.clear();
@@ -821,20 +824,20 @@ public class ClaudeEntity extends ServerPlayer {
 
     public void loadMineTest(ServerPlayer owner) { loadMine(owner); } // (tests)
     private void loadMine(ServerPlayer owner) {
-        var mine = PlayerProfile.mine(owner);
+        var mine = PlayerProfile.mine(owner); badParts = false;
         if (mine != null) recoverPending = mine.getBoolean("recoverPending"); // (a restart while he waited out the mobs on his drops forgot them: a diamond chestplate despawned; read with no mine too)
         ironSetMade = mine != null && mine.contains("ironSetMade") ? mine.getBoolean("ironSetMade") : com.claudemod.entity.life.DeathLog.of(this).stream().anyMatch(d -> d.what.contains("iron_chestplate")); // (a save from before the flag: an iron chestplate lost in a death says the set was made)
         if (!recoverPending) for (var d : com.claudemod.entity.life.DeathLog.of(this)) if (d.pending() && d.worth(this)) { recoverPending = true; com.claudemod.ClaudeMod.LOGGER.info("[Claude deaths] a pile still pending on his checklist at {} {} ({}): the run to it is back on after the restart", d.dim, d.at.toShortString(), d.what); break; } // his checklist, not his queue, says what's left lying (live 11:22 11-07: a restart mid-run forgot his Nether pile, gear_up from nothing instead, stage 899)
         if (mine != null && mine.contains("house")) {
             try { house = com.claudemod.entity.life.HouseBlueprint.fromNbt(mine.getCompound("house")); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] house on file: {}", house); }
-            catch (Exception e) { house = null; com.claudemod.ClaudeMod.LOGGER.warn("[Claude life] couldn't read the house on file: {}", e.toString()); }
+            catch (Exception e) { badPart("house", e); house = null; com.claudemod.ClaudeMod.LOGGER.warn("[Claude life] couldn't read the house on file: {}", e.toString()); }
         }
         if (mine != null && mine.contains("farm")) {
-            try { farm = com.claudemod.entity.life.FarmBlueprint.fromNbt(mine.getCompound("farm")); } catch (Exception e) { farm = null; com.claudemod.ClaudeMod.LOGGER.warn("[Claude life] couldn't read the farm on file: {}", e.toString()); }
+            try { farm = com.claudemod.entity.life.FarmBlueprint.fromNbt(mine.getCompound("farm")); } catch (Exception e) { badPart("farm", e); farm = null; com.claudemod.ClaudeMod.LOGGER.warn("[Claude life] couldn't read the farm on file: {}", e.toString()); }
         }
-        if (mine != null && mine.contains("nookOld")) { try { nookOld = com.claudemod.entity.life.BaseNook.fromNbt(mine.getCompound("nookOld")); } catch (Exception e) { nookOld = null; } }
+        if (mine != null && mine.contains("nookOld")) { try { nookOld = com.claudemod.entity.life.BaseNook.fromNbt(mine.getCompound("nookOld")); } catch (Exception e) { badPart("nookOld", e); nookOld = null; } }
         if (mine != null && mine.contains("nook")) {
-            try { nook = com.claudemod.entity.life.BaseNook.fromNbt(mine.getCompound("nook")); } catch (Exception e) { nook = null; com.claudemod.ClaudeMod.LOGGER.warn("[Claude life] couldn't read the base nook on file: {}", e.toString()); }
+            try { nook = com.claudemod.entity.life.BaseNook.fromNbt(mine.getCompound("nook")); } catch (Exception e) { badPart("nook", e); nook = null; com.claudemod.ClaudeMod.LOGGER.warn("[Claude life] couldn't read the base nook on file: {}", e.toString()); }
         }
         if (mine != null) { // his nooks: the list, the old single key folded in; the one he was using is his current one
             nooks = new java.util.ArrayList<>(com.claudemod.entity.life.BaseNook.readAll(mine));
@@ -844,23 +847,23 @@ public class ClaudeEntity extends ServerPlayer {
         }
         if (mine != null && mine.contains("blueprint")) {
             try { blueprint = com.claudemod.entity.life.MineBlueprint.fromNbt(mine.getCompound("blueprint")); ClaudeLife.bpSync(this); com.claudemod.ClaudeMod.LOGGER.info("[Claude life] blueprint on file: {}", blueprint); }
-            catch (Exception e) { blueprint = null; com.claudemod.ClaudeMod.LOGGER.warn("[Claude life] couldn't read the blueprint on file: {}", e.toString()); }
+            catch (Exception e) { badPart("blueprint", e); blueprint = null; com.claudemod.ClaudeMod.LOGGER.warn("[Claude life] couldn't read the blueprint on file: {}", e.toString()); }
         }
-        if (mine != null && mine.contains("deaths")) ClaudeLife.loadDeathSpots(this, mine.getLongArray("deaths"));
-        if (mine != null && mine.contains("whereabouts")) com.claudemod.entity.life.Whereabouts.load(this, mine.getCompound("whereabouts"));
-        if (mine != null && mine.contains("eyeHunt")) com.claudemod.entity.life.EyeHunt.load(this, mine.getCompound("eyeHunt"));
-        if (mine != null && mine.contains("atlas")) com.claudemod.entity.life.Atlas.load(this, mine.getCompound("atlas"));
-        if (mine != null && mine.contains("trails")) com.claudemod.entity.nav.Route.load(this, mine.getCompound("trails"));
+        if (mine != null && mine.contains("deaths")) part("deaths", () -> ClaudeLife.loadDeathSpots(this, mine.getLongArray("deaths")));
+        if (mine != null && mine.contains("whereabouts")) part("whereabouts", () -> com.claudemod.entity.life.Whereabouts.load(this, mine.getCompound("whereabouts")));
+        if (mine != null && mine.contains("eyeHunt")) part("eyeHunt", () -> com.claudemod.entity.life.EyeHunt.load(this, mine.getCompound("eyeHunt")));
+        if (mine != null && mine.contains("atlas")) part("atlas", () -> com.claudemod.entity.life.Atlas.load(this, mine.getCompound("atlas")));
+        if (mine != null && mine.contains("trails")) part("trails", () -> com.claudemod.entity.nav.Route.load(this, mine.getCompound("trails")));
         if (mine != null && mine.contains("seenOre")) for (long l0 : mine.getLongArray("seenOre")) ClaudeLife.seenOre(this).add(BlockPos.of(l0));
-        if (mine != null && mine.contains("caveMap")) com.claudemod.entity.life.CaveMap.load(this, mine.getCompound("caveMap"));
-        if (mine != null && mine.contains("signs")) com.claudemod.entity.life.Perception.loadSigns(this, mine.getCompound("signs"));
-        if (mine != null && mine.contains("sightings")) com.claudemod.entity.life.Perception.loadSightings(this, mine.getList("sightings", 10));
-        if (mine != null && mine.contains("lava")) ClaudeLife.loadLavaMemory(this, mine.getLongArray("lava"));
-        if (mine != null && mine.contains("lavaN")) ClaudeLife.loadLavaSizes(this, mine.getLongArray("lavaN"));
-        if (mine != null && mine.contains("lavaNether")) ClaudeLife.loadLavaList(this, net.minecraft.world.level.Level.NETHER, mine.getLongArray("lavaNether"));
+        if (mine != null && mine.contains("caveMap")) part("caveMap", () -> com.claudemod.entity.life.CaveMap.load(this, mine.getCompound("caveMap")));
+        if (mine != null && mine.contains("signs")) part("signs", () -> com.claudemod.entity.life.Perception.loadSigns(this, mine.getCompound("signs")));
+        if (mine != null && mine.contains("sightings")) part("sightings", () -> com.claudemod.entity.life.Perception.loadSightings(this, mine.getList("sightings", 10)));
+        if (mine != null && mine.contains("lava")) part("lava", () -> ClaudeLife.loadLavaMemory(this, mine.getLongArray("lava")));
+        if (mine != null && mine.contains("lavaN")) part("lavaN", () -> ClaudeLife.loadLavaSizes(this, mine.getLongArray("lavaN")));
+        if (mine != null && mine.contains("lavaNether")) part("lavaNether", () -> ClaudeLife.loadLavaList(this, net.minecraft.world.level.Level.NETHER, mine.getLongArray("lavaNether")));
         if (mine != null && mine.contains("netherPortal")) ClaudeLife.netherPortal.put(getUUID(), BlockPos.of(mine.getLong("netherPortal")));
-        if (mine != null && mine.contains("portalMap")) com.claudemod.entity.life.PortalMap.load(this, mine.getCompound("portalMap")); else if (mine != null) com.claudemod.entity.life.PortalMap.adopt(this, ClaudeLife.hisPortal.get(getUUID()), ClaudeLife.netherPortal.get(getUUID())); // (a world saved before the portal map: the stopgap's two spots)
-        if (mine != null && mine.contains("lessons")) { var ls = mine.getList("lessons", net.minecraft.nbt.Tag.TAG_STRING); java.util.List<String> saved = new java.util.ArrayList<>(); for (int i = 0; i < ls.size(); i++) saved.add(ls.getString(i)); ClaudeLife.loadLessons(this, saved); }
+        if (mine != null && mine.contains("portalMap")) part("portalMap", () -> com.claudemod.entity.life.PortalMap.load(this, mine.getCompound("portalMap"))); else if (mine != null) com.claudemod.entity.life.PortalMap.adopt(this, ClaudeLife.hisPortal.get(getUUID()), ClaudeLife.netherPortal.get(getUUID())); // (a world saved before the portal map: the stopgap's two spots)
+        if (mine != null && mine.contains("lessons")) part("lessons", () -> { var ls = mine.getList("lessons", net.minecraft.nbt.Tag.TAG_STRING); java.util.List<String> saved = new java.util.ArrayList<>(); for (int i = 0; i < ls.size(); i++) saved.add(ls.getString(i)); ClaudeLife.loadLessons(this, saved); });
         if (mine != null && mine.contains("face")) {
             mineFace = BlockPos.of(mine.getLong("face"));
             mineDir = Direction.from3DDataValue(mine.getInt("dir"));
@@ -888,16 +891,17 @@ public class ClaudeEntity extends ServerPlayer {
         if (mine != null) for (long p : mine.getLongArray("cells")) mineCells.add(BlockPos.of(p));
         if (mine != null) for (long p : mine.getLongArray("stations")) myStations.add(BlockPos.of(p));
         if (mine != null) for (long p : mine.getLongArray("storage")) storageChests.add(BlockPos.of(p));
-        if (mine != null && mine.contains("owners")) com.claudemod.entity.life.BaseChoice.load(this, mine.getCompound("owners"));
-        if (mine != null && mine.contains("craters")) com.claudemod.director.BaseYard.load(this, mine.getCompound("craters"));
-        if (mine != null) { if (mine.contains("ledger")) com.claudemod.entity.life.ChestLedger.load(this, mine.getCompound("ledger")); else { java.util.Set<BlockPos> s0 = new java.util.HashSet<>(storageChests); s0.addAll(myStations); com.claudemod.entity.life.ChestLedger.seedFrom(this, s0); } } // what's in his chests as of his last look (a save from before the ledger: read once as each loads)
+        if (mine != null && mine.contains("owners")) part("owners", () -> com.claudemod.entity.life.BaseChoice.load(this, mine.getCompound("owners")));
+        if (mine != null && mine.contains("craters")) part("craters", () -> com.claudemod.director.BaseYard.load(this, mine.getCompound("craters")));
+        if (mine != null) { if (mine.contains("ledger")) part("ledger", () -> com.claudemod.entity.life.ChestLedger.load(this, mine.getCompound("ledger"))); else { java.util.Set<BlockPos> s0 = new java.util.HashSet<>(storageChests); s0.addAll(myStations); com.claudemod.entity.life.ChestLedger.seedFrom(this, s0); } } // what's in his chests as of his last look (a save from before the ledger: read once as each loads)
         if (mine != null) { long[] pe = mine.getLongArray("pastMines"); int[] pd = mine.getIntArray("pastDirs");
             for (int i = 0; i < Math.min(pe.length, pd.length); i++) { pastMineEntrances.add(BlockPos.of(pe[i])); pastMineDirs.add(Direction.from3DDataValue(pd[i])); } }
         if (mine != null) for (long p : mine.getLongArray("spine")) mineSpine.add(BlockPos.of(p));
         if (mine != null) for (long p : mine.getLongArray("landings")) landingCells.add(BlockPos.of(p));
-        if (mine != null) { if (mine.contains("temps")) com.claudemod.entity.life.TempLedger.load(this, mine.getCompound("temps")); else com.claudemod.entity.life.TempLedger.seedFrom(this, serverLevel()); } // his temporary blocks (a save from before the ledger: his old take-down lists)
+        if (mine != null) { if (mine.contains("temps")) part("temps", () -> com.claudemod.entity.life.TempLedger.load(this, mine.getCompound("temps"))); else com.claudemod.entity.life.TempLedger.seedFrom(this, serverLevel()); } // his temporary blocks (a save from before the ledger: his old take-down lists)
         if (mine != null && mine.contains("standing")) try { ClaudeLife.loadStanding(this, owner, mine.getCompound("standing")); } // (last: their order goes on from here, with all he knows back)
-        catch (Exception e) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude command] couldn't read what they told him on file: {} (ClaudeEntity.loadMine)", e.toString()); }
+        catch (Exception e) { badPart("standing", e); com.claudemod.ClaudeMod.LOGGER.warn("[Claude command] couldn't read what they told him on file: {} (ClaudeEntity.loadMine)", e.toString()); }
+        if (badParts) PlayerProfile.keepBad(owner);
     }
 
     /** His mine in progress (his inventory and position are saved by the game, like any player's). */
@@ -995,7 +999,7 @@ public class ClaudeEntity extends ServerPlayer {
         mineCells.addAll(old.mineCells); mineSpine.addAll(old.mineSpine); landingCells.addAll(old.landingCells);
         pillarBlocks.addAll(old.pillarBlocks);
         setLastDeathLocation(old.getLastDeathLocation()); // so he knows where his things are
-        mineLoaded = true;
+        mineLoaded = old.mineLoaded; mineTried = old.mineTried;
     }
 
     // ------------------------------------------------------------------ lookups

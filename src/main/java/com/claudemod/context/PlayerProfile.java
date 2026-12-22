@@ -152,6 +152,7 @@ public final class PlayerProfile {
             Files.createDirectories(f.getParent());
             Path tmp = f.resolveSibling(f.getFileName() + ".tmp"); // written whole, then swapped in: a crash mid-write used to leave half a file and lose his mine
             net.minecraft.nbt.NbtIo.writeCompressed(tag, tmp);
+            if (Files.exists(f)) Files.move(f, beside(f, ".old"), java.nio.file.StandardCopyOption.REPLACE_EXISTING); // (the one before it, read when this one can't be)
             Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             ClaudeMod.LOGGER.warn("[Claude] could not save his state: {}", e.getMessage());
@@ -161,6 +162,7 @@ public final class PlayerProfile {
     /** His own file; from before it was kept under his own id, the newest of the old per-player ones (each held all he knew while that player was the one he was with). */
     private static void loadClaude(ServerPlayer player, Profile p) {
         Path own = hisFile(player); net.minecraft.nbt.CompoundTag tag = read(own);
+        if (tag == null && (tag = read(beside(own, ".old"))) != null) ClaudeMod.LOGGER.warn("[Claude] his memory of this world: from {}, the one saved before it (PlayerProfile.loadClaude)", beside(own, ".old").getFileName());
         if (tag == null || !tag.getBoolean("his")) {
             List<Path> old = new ArrayList<>();
             try (var all = Files.list(own.getParent())) { all.filter(f -> f.getFileName().toString().endsWith("-claude.dat")).forEach(old::add); } catch (IOException e) { return; } // (no folder yet: a new world)
@@ -173,10 +175,14 @@ public final class PlayerProfile {
         if (tag.contains("mine")) p.mine = tag.getCompound("mine");
     }
 
+    private static Path beside(Path f, String end) { return f.resolveSibling(f.getFileName() + end); }
+    /** His memory file as it stands, kept as .bad: something in it couldn't be read, and the next save goes over it. */
+    public static void keepBad(ServerPlayer any) { Path f = hisFile(any); try { if (Files.exists(f)) { Files.copy(f, beside(f, ".bad"), java.nio.file.StandardCopyOption.REPLACE_EXISTING); ClaudeMod.LOGGER.warn("[Claude] {} kept as {} (PlayerProfile.keepBad)", f.getFileName(), beside(f, ".bad").getFileName()); } } catch (IOException e) { ClaudeMod.LOGGER.warn("[Claude] couldn't keep the damaged {}: {}", f.getFileName(), e.toString()); } }
+
     private static net.minecraft.nbt.CompoundTag read(Path f) {
         if (!Files.exists(f)) return null;
         try { return net.minecraft.nbt.NbtIo.readCompressed(f, net.minecraft.nbt.NbtAccounter.unlimitedHeap()); }
-        catch (IOException e) { ClaudeMod.LOGGER.warn("[Claude] could not load his state from {}: {}", f.getFileName(), e.getMessage()); return null; }
+        catch (IOException | RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude] could not load his state from {}: {}", f.getFileName(), e.toString()); try { Files.move(f, beside(f, ".bad"), java.nio.file.StandardCopyOption.REPLACE_EXISTING); } catch (IOException x) { ClaudeMod.LOGGER.warn("[Claude] couldn't keep the damaged {}: {}", f.getFileName(), x.toString()); } return null; } // (moved: the next save must not make it the .old)
     }
 
     /** How long they've been in the world with him: theirs, beside their notes (their old claude.dat has it from before). */

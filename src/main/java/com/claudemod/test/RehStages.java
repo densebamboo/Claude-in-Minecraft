@@ -47,6 +47,7 @@ final class RehStages {
             case 2839: case 2840: return st2839(stage, t, c, h, level, mock);
             case 2990: return st2990(stage, t, c, h, level, mock);
             case 2991: return st2991(stage, t, c);
+            case 2992: return st2992(stage, t, c, mock);
             default: return false;
         }
     }
@@ -316,6 +317,25 @@ final class RehStages {
             check(one && three && now.contains("way first") && now.contains("way third") && kept && !tmp, "one bad line and lessons gone: " + said);
         } catch (java.io.IOException | ReflectiveOperationException e) { check(false, "setup: " + e); return true; }
         pass(stage, t, said); return true;
+    }
+    /** Stage 2992 (audit 2026-12-21, finding 12). His memory file cut short on the disk: the one before it is read, the damaged one kept as .bad; a blank memory was saved over it 10 s on. And one part of it that can't be read (his temporary blocks', a world id that is none): the rest is all loaded, and the file as it was kept as .bad; everything after it stayed blank and was saved blank. */
+    private static boolean st2992(int[] stage, int[] t, ClaudeEntity c, ServerPlayer[] mock) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); return true; }
+        if (t[0] < 10) return true;
+        var P = mock[0]; String said; boolean ok; var was = com.claudemod.context.PlayerProfile.mine(P);
+        var f = P.server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("claude").resolve(com.claudemod.entity.ClaudeSpawner.profile().getId() + "-claude.dat"); var bad = f.resolveSibling(f.getFileName() + ".bad");
+        try { java.nio.file.Files.deleteIfExists(bad);
+            var m = new net.minecraft.nbt.CompoundTag(); m.putString("wornChoice", "s2992 before"); com.claudemod.context.PlayerProfile.setMine(P, m); com.claudemod.context.PlayerProfile.setInventory(P, null);
+            m = new net.minecraft.nbt.CompoundTag(); m.putString("wornChoice", "s2992 last"); com.claudemod.context.PlayerProfile.setMine(P, m); com.claudemod.context.PlayerProfile.setInventory(P, null);
+            byte[] all = java.nio.file.Files.readAllBytes(f); java.nio.file.Files.write(f, java.util.Arrays.copyOf(all, all.length / 2)); com.claudemod.context.PlayerProfile.clear();
+            String read; try { var back = com.claudemod.context.PlayerProfile.mine(P); read = back == null ? "nothing" : back.getString("wornChoice"); } catch (RuntimeException x) { read = "thrown out of the load, " + x; } boolean kept = java.nio.file.Files.exists(bad) && java.nio.file.Files.size(bad) == all.length / 2;
+            m = new net.minecraft.nbt.CompoundTag(); var temps = new net.minecraft.nbt.CompoundTag(); var e = new net.minecraft.nbt.ListTag(); var one = new net.minecraft.nbt.CompoundTag(); one.putLong("p", BlockPos.ZERO.asLong()); one.putString("i", "dirt"); one.putString("w", "bridge"); one.putString("dim", "NOT A WORLD"); e.add(one); temps.put("e", e); m.put("temps", temps); m.putString("wornChoice", "s2992 part"); var st = new net.minecraft.nbt.CompoundTag(); m.put("standing", st); m.putLongArray("landings", new long[] {BlockPos.ZERO.above(77).asLong()});
+            com.claudemod.context.PlayerProfile.setMine(P, m); com.claudemod.context.PlayerProfile.setInventory(P, null); java.nio.file.Files.deleteIfExists(bad); String threw = "no"; try { c.loadMineTest(P); } catch (RuntimeException x) { threw = x.getClass().getSimpleName(); } c.saveMine(P); var now = java.nio.file.Files.exists(bad) ? net.minecraft.nbt.NbtIo.readCompressed(bad, net.minecraft.nbt.NbtAccounter.unlimitedHeap()).getCompound("mine") : new net.minecraft.nbt.CompoundTag();
+            boolean part = now.getCompound("temps").toString().contains("NOT A WORLD");
+            said = "the file cut short: read " + read + ", the damaged one kept " + kept + "; a part that can't be read: loading threw " + threw + ", what's round it loaded " + c.wornChoice + ", the file as it was kept " + part; ok = read.startsWith("s2992") && kept && threw.equals("no") && c.wornChoice.equals("s2992 part") && part;
+            java.nio.file.Files.deleteIfExists(bad); com.claudemod.context.PlayerProfile.setMine(P, was); com.claudemod.context.PlayerProfile.setInventory(P, null); c.wornChoice = ""; com.claudemod.entity.life.TempLedger.reset(c);
+        } catch (java.io.IOException | RuntimeException x) { var w = x.getStackTrace(); check(false, "a bad read of his memory threw out of the load: " + x + " at " + (w.length == 0 ? "?" : w[0])); return true; }
+        check(ok, "his memory of the world lost to one bad read: " + said); pass(stage, t, said); return true;
     }
     private static long s2990;
     private static String s2838Said = ""; private static int s2838Low = 999;

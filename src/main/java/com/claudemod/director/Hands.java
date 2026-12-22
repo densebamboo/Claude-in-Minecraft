@@ -551,7 +551,8 @@ public final class Hands {
         String pearl = item == net.minecraft.world.item.Items.ENDER_PEARL ? pearl(g, t) : "";
         if (pearl.startsWith("failed")) return pearl;
         fresh(g);
-        g.tasks.add(new Task.Use(null, null, item, Math.max(1, Math.min(64, st.count()))));
+        Matcher held = Pattern.compile("\\bhold ([0-9]{1,2}(?:[.][0-9]+)?)").matcher(t); int hold = held.find() ? (int) Math.round(Math.min(60, Double.parseDouble(held.group(1))) * 20) : 0; // ("use_item horn hold 3": the button kept down 3 s, then let go)
+        g.tasks.add(new Task.Use(null, null, item, Math.max(1, Math.min(64, st.count())), false, hold));
         g.skillQueue.addFirst(new Skills.Step(st.skill(), t + " " + DONE, st.count(), st.where()));
         return "using the " + Knowledge.id(item) + pearl;
     }

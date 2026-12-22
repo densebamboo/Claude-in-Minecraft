@@ -40,7 +40,7 @@ final class ClientStages {
         c.nextPlanTick = c.tickCount + 20 * 600; if (t[0] == 1 && stage0 != 2896) { ClaudeBodyTest.scenarioReset(c); ClientEcho.reset(c); OtherModSends.RAN.clear(); lines.clear(); last = null; done = 0; }
         if (t[0] > 30 && c.lastSkillLine != null && !c.lastSkillLine.isEmpty() && !c.lastSkillLine.equals(last)) lines.add(last = c.lastSkillLine);
         return switch (stage0) { case 2889 -> st2889(stage, t, c, h, level, mock); case 2890 -> st2890(stage, t, c, h, level, mock); case 2891 -> st2891(stage, t, c, h, level, mock); case 2892 -> st2892(stage, t, c, h, level, mock);
-            case 2893 -> st2893(stage, t, c, h, level, mock); case 2894 -> st2894(stage, t, c, h, level, mock); case 2895 -> st2895(stage, t, c, h, level, mock); case 2911 -> st2911(stage, t, c, h, level, mock); case 2912 -> st2912(stage, t, c, h, level, mock); default -> st2896(stage, t, c, h, level, mock); };
+            case 2893 -> st2893(stage, t, c, h, level, mock); case 2894 -> st2894(stage, t, c, h, level, mock); case 2895 -> st2895(stage, t, c, h, level, mock); case 2911 -> st2911(stage, t, c, h, level, mock); case 2912 -> st2912(stage, t, c, h, level, mock); case 2913 -> st2913(stage, t, c, h, level, mock); default -> st2896(stage, t, c, h, level, mock); };
     }
     private static BlockPos at(GameTestHelper h, int x, int y, int z) { return h.absolutePos(new BlockPos(x, y, z)); }
     private static void start(ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, Item hand) { ClaudeBodyTest.hStart(c, h, level, mock, at(h, 2, 2, 8)); c.getInventory().selected = 0; if (hand != null) c.getInventory().items.set(0, new ItemStack(hand)); }
@@ -178,6 +178,16 @@ final class ClientStages {
         check(told.contains("drive (craftId: "), "asked about the craft he isn't told he can drive it: " + told);
         pass(stage, t, "a held key's message sent 8 times over 2 s drove the craft " + String.format("%.1f", went) + " blocks, then it stood"); return true;
     }
+    /** Stage 2913: a use held as long as he says. The lance charges till it's let go: "hold 3" lets go at 3 s (his fixed hold was 1.25 s), and with no time given it's as before. The sprayer puffs once a click: held 2 s it puffs every 4 ticks, as with a player's button kept down. In 20 s. */
+    private static boolean st2913(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 10) { start(c, h, level, mock, OtherModSends.LANCE.get()); c.getInventory().items.set(1, new ItemStack(OtherModSends.SPRAYER.get())); }
+        if (t[0] == 30) order(c, mock, "charge the lance for three seconds, then spray for two", "use_item", "othermod:lance hold 3", "use_item", "othermod:sprayer hold 2");
+        if (t[0] <= 30 || !over(t, c)) return true;
+        int charge = count(c, OtherModSends.LANCE.get()), puffs = count(c, OtherModSends.SPRAYER.get()); end(c, level, h);
+        check(charge >= 58 && charge <= 64, "the lance was let go after " + charge + " ticks, 60 asked for: " + lines); check(puffs >= 8 && puffs <= 12, "the sprayer puffed " + puffs + " times in 2 s, about 10 wanted: " + lines);
+        pass(stage, t, "the lance let go at " + charge + " ticks, " + puffs + " puffs in 2 s"); return true;
+    }
+    private static int count(ClaudeEntity c, Item i) { var d = c.inventory.find(s -> s.is(i)).get(DataComponents.CUSTOM_MODEL_DATA); return d == null ? 0 : d.value(); }
     private static OtherModSends.Craft craft; private static double stood; private static int rest;
 
     /** Stage 2896: the new head does it from its own look. Told to set the dial to 90, he looks at it, hears he can also set it, and does: the dial stands at 90. In 30 s. */

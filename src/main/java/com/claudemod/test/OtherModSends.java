@@ -105,6 +105,15 @@ public final class OtherModSends {
         static final Type<OpenBelt> TYPE = OtherModSends.type("open_belt"); static final StreamCodec<RegistryFriendlyByteBuf, OpenBelt> CODEC = StreamCodec.composite(ItemStack.OPTIONAL_STREAM_CODEC, OpenBelt::carried, OpenBelt::new);
         static void handle(OpenBelt m, IPayloadContext ctx) { RAN.add("open_belt"); Player p = ctx.player(); ItemStack had = p.isCreative() ? m.carried : p.containerMenu.getCarried(); p.containerMenu.setCarried(ItemStack.EMPTY); p.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> new BeltMenu(id, inv), Component.literal("Belt"))); if (!had.isEmpty()) p.containerMenu.setCarried(had); }
         @Override public Type<OpenBelt> type() { return TYPE; } }
+    /** Things a player keeps the button down on: a lance that charges till it's let go, and a sprayer that puffs with every click. Each keeps its count on itself. */
+    static final class Lance extends Item { Lance(Properties p) { super(p); }
+        @Override public int getUseDuration(ItemStack st, net.minecraft.world.entity.LivingEntity e) { return 72000; }
+        @Override public InteractionResultHolder<ItemStack> use(Level level, Player p, InteractionHand hand) { p.startUsingItem(hand); return InteractionResultHolder.consume(p.getItemInHand(hand)); }
+        @Override public void releaseUsing(ItemStack st, Level level, net.minecraft.world.entity.LivingEntity e, int left) { st.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(getUseDuration(st, e) - left)); } }
+    static final class Sprayer extends Item { Sprayer(Properties p) { super(p); }
+        @Override public InteractionResultHolder<ItemStack> use(Level level, Player p, InteractionHand hand) { ItemStack st = p.getItemInHand(hand); var was = st.get(DataComponents.CUSTOM_MODEL_DATA); st.set(DataComponents.CUSTOM_MODEL_DATA, new CustomModelData(was == null ? 1 : was.value() + 1)); return InteractionResultHolder.success(st); } }
+    static final DeferredItem<Lance> LANCE = OtherMod.ITEMS.registerItem("lance", Lance::new);
+    static final DeferredItem<Sprayer> SPRAYER = OtherMod.ITEMS.registerItem("sprayer", Sprayer::new);
     /** A craft that goes only while its rider's client says the key is down: 0.1 a tick for the 6 ticks after each word of it. */
     static final java.util.function.Supplier<net.minecraft.world.entity.EntityType<Craft>> CRAFT = OtherMod.MOBS.register("craft", () -> net.minecraft.world.entity.EntityType.Builder.<Craft>of(Craft::new, net.minecraft.world.entity.MobCategory.MISC).sized(1.4f, 0.6f).build("craft"));
     static final class Craft extends net.minecraft.world.entity.Entity { private int left, way;

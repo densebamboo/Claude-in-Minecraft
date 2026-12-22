@@ -10457,6 +10457,7 @@ public class WorkGoal extends Goal {
      * a player. What came of it (a window opened, the block's state changed, his pack changed, nothing) is Hands.done's to keep
      * for the step's result.
      */
+    private int useFrom;
     private boolean doUse(Task.Use t) {
         ServerLevel level = (ServerLevel) g.level();
         if (ticks == 1) { useN = 0; useAim = 0; useSpots = 0; useSaid = null; useHad = com.claudemod.director.Hands.counts(g); useBefore = null; }
@@ -10535,14 +10536,15 @@ public class WorkGoal extends Goal {
         }
         if (g.isUsingItem()) { // held down, like a player's right button: food and drink finish themselves; a bow, trident or crossbow is let go once drawn
             g.getNavigation().stop(); ItemStack u = g.getUseItem(); int dur = u.getUseDuration(g);
-            if (dur > 200 ? g.getTicksUsingItem() >= 25 : u.getItem() instanceof net.minecraft.world.item.CrossbowItem && g.getTicksUsingItem() >= dur - 2) g.releaseUsingItem();
+            if (t.hold() > 0 ? g.getTicksUsingItem() >= t.hold() : dur > 200 ? g.getTicksUsingItem() >= 25 : u.getItem() instanceof net.minecraft.world.item.CrossbowItem && g.getTicksUsingItem() >= dur - 2) g.releaseUsingItem();
             return false;
         }
-        if (useN >= t.times()) return com.claudemod.director.Hands.done(g, "used the " + with + (useN > 1 ? " " + useN + " times" : "") + com.claudemod.director.Hands.delta(useHad, g));
+        if (t.hold() > 0 ? useN > 0 && g.tickCount - useFrom >= t.hold() : useN >= t.times()) return com.claudemod.director.Hands.done(g, "used the " + with + (t.hold() > 0 ? ", the button down " + String.format(java.util.Locale.ROOT, "%.1f", (g.tickCount - useFrom) / 20.0) + " s" : "") + (useN > 1 ? " " + useN + " times" : "") + com.claudemod.director.Hands.delta(useHad, g));
         if (useAim-- > 0) return false;
         if (t.item() == null || !g.hold(x -> x.is(t.item()))) return com.claudemod.director.Hands.done(g, useN == 0 ? "failed: no " + with + " on me" : "used the " + with + " " + useN + " time(s), then ran out" + com.claudemod.director.Hands.delta(useHad, g));
         g.getNavigation().stop();
-        boolean ok = g.useHeld(); useN++; useAim = 4;
+        if (useN == 0) useFrom = g.tickCount;
+        boolean ok = g.useHeld(); useN++; useAim = t.hold() > 0 ? 3 : 4; // (kept down, a player's client clicks again every 4 ticks a thing that isn't drawn or drunk)
         if (!ok && !g.isUsingItem()) return com.claudemod.director.Hands.done(g, useN == 1 ? "failed: right-clicking with the " + with + " did nothing" : "used the " + with + " " + (useN - 1) + " time(s), the next did nothing" + com.claudemod.director.Hands.delta(useHad, g));
         return false;
     }

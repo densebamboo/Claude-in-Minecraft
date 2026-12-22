@@ -153,7 +153,7 @@ public final class Mind {
             event(Tools.arrival(g, them), false); } // (how things stand is no reason to speak: every restart had him greet and ask what's up)
         talk(); ClaudeLife.mindTick(g, them);
         body(them); given(); watch(); gazing = gaze(them);
-        if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, safe" + Tools.dawn(g) + ". Your body climbs out by itself " + (g.reflexCover() != 0 || ClaudeLife.dayHere(g.level()) ? "once what's about has gone" : "when it's light")); Job.close(g); } } // (a night in cover is no job for a pair of hands)
+        if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, safe" + Tools.dawn(g) + (g.coverStays() ? ". You stay in there till you say otherwise: go anywhere, or `stop` with only \"cover\"" : ". Your body climbs out by itself " + (g.reflexCover() != 0 ? "once what's about has gone" : "when it's light"))); Job.close(g); } } // (a night in cover is no job for a pair of hands)
         if (hands != null && hands.job.ended >= 0) end();
         while (hands == null && !line.isEmpty()) begin(line.poll());
         if (hands != null) headway(); else { along(); safe(); }
@@ -325,7 +325,7 @@ public final class Mind {
             if (!(level.getBlockEntity(e.getKey()) instanceof AbstractFurnaceBlockEntity f)) { it.remove(); continue; }
             boolean lit = level.getBlockState(e.getKey()).getValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT);
             if (f.getItem(0).isEmpty() || !lit && f.getItem(1).isEmpty()) { it.remove(); event("[world] The furnace at " + Job.xyz(e.getKey()) + " is done with your " + e.getValue() + ": " + (f.getItem(2).isEmpty() ? "nothing in it" : Tools.stack(f.getItem(2)) + " in it") + (f.getItem(0).isEmpty() ? "." : ", and it's out of fuel with " + Tools.stack(f.getItem(0)) + " still raw."), true); } }
-        if (aloneAt >= 0 || hands != null || !line.isEmpty() || talk.busy() || g.isSleeping() || g.holdingCover() && g.reflexCover() == 0 || follow != null && lostFor < 10) { freeSince = -1; return; }
+        if (aloneAt >= 0 || hands != null || !line.isEmpty() || talk.busy() || g.isSleeping() || g.holdingCover() && g.reflexCover() == 0 && (!ClaudeLife.dayHere(g.level()) || !Tools.after(g).isEmpty()) || follow != null && lostFor < 10) { freeSince = -1; return; } // (in his own cover the night and what's about are why he sits there; by day with nothing about, a minute of it is told as anywhere: nothing else would wake him, stage 2017)
         if (freeSince < 0) freeSince = t; else if (!freeSaid && t - freeSince > 1200) { freeSaid = true; event("[body] Your hands have been free for a minute. " + Tools.you(g), true); }
     }
 

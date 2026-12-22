@@ -343,6 +343,7 @@ public class ClaudeEntity extends ServerPlayer {
     public boolean noCoverGapNow() { return work.coverGapNow(); }
     public boolean holdingCover() { return work.holdingCover(); }
     public boolean shutPocket() { return work.shutPocket(); }
+    public boolean coverStays() { return work.coverStays(); }
     public boolean buildingCover() { return work.buildingCover(); }
     public int reflexCover() { return work.reflexCover(); }
     public void outOfCover() { work.outOfCover(); }

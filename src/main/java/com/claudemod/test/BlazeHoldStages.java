@@ -18,6 +18,9 @@ final class BlazeHoldStages {
     private BlazeHoldStages() {}
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         switch (stage[0]) {
+            case 2069, 2089: return st2069(stage, t, c, h, level, mock);
+            case 2039: return st2039(stage, t, c, h, level, mock);
+            case 2093: return st2093(stage, t, c, h, level, mock);
             case 2541: return st2541(stage, t, c, h, level, mock);
             case 2542: return st2542(stage, t, c, h, level, mock);
             default: return false;
@@ -25,6 +28,111 @@ final class BlazeHoldStages {
     }
     static void check(boolean ok, String what) { ClaudeBodyTest.check(ok, what); }
     static void pass(int[] stage, int[] t, String what) { ClaudeBodyTest.pass(stage, t, what); }
+
+    private static int s2069T; private static double s2069East; private static String s2069At;
+    /**
+     * Stages 2069 and 2089 (dragon run, death 08:20:58 12-22): 6 HP, food 17 and nothing to eat, shut in up his 5-high tower on a fortress deck, blazes 13-19 off to the east by their spawner, his walk 29 off to the west behind the hold. Out he came after 6 s, down and 16 blocks east along the deck at them, dead 8 s later.
+     * 2069 as it was: the spawner he has seen is 18 off, out of its reach of his box, and a blaze's voice nearer by was down as a second one, "keeps sending them: no end to it". 2089: the spawner itself 14 off, so the hold has no end, and a way out on both sides. In neither does he go at them.
+     */
+    static boolean st2069(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); boolean near = stage[0] == 2089;
+        BlockPos o = new BlockPos(near ? 17600 : 17300, 64, 10400), cage = o.offset(near ? 14 : 18, 3, 0), go = o.offset(-23, 0, -2); int[][] at = {{17, 3, 1}, {14, 3, 0}, {13, 1, -2}, {19, 3, 2}};
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2069T = -1; s2069East = -99; s2069At = ""; com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.Gate.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.FortressFight.reset(c); }
+        if (t[0] % 10 == 0 || t[0] < 10) for (int x = -32; x <= 32; x += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(x, 0, 0)), 2, o.offset(x, 0, 0));
+        c.nextPlanTick = c.tickCount + 20 * 600; var foes = nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(50), b -> b.isNoAi());
+        if (t[0] > 4 && t[0] % 5 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(60))) if (!foes.contains(e)) e.discard();
+        if (t[0] == 10) {
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(-32, -9, -12), o.offset(32, 14, 12))) nl.setBlock(p, (p.getY() == o.getY() - 1 && Math.abs(p.getZ() - o.getZ()) <= 3 ? Blocks.NETHER_BRICKS : Blocks.AIR).defaultBlockState(), 2);
+            for (BlockPos q : new BlockPos[] {o.offset(1, 1, 0), o.offset(4, 1, 0)}) nl.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2); // (what was left of his last cover)
+            for (int x = 5; x <= 7; x++) { for (int y = 0; y <= 1; y++) for (int z = -1; z <= 1; z += 2) nl.setBlock(o.offset(x, y, z), Blocks.NETHERRACK.defaultBlockState(), 2); nl.setBlock(o.offset(x, 2, 0), Blocks.NETHERRACK.defaultBlockState(), 2); } // (a roofed piece of the way east: a few cells less of it in their sight than west, as it was)
+            for (int k = 0; k <= 4; k++) nl.setBlock(o.above(k), Blocks.NETHERRACK.defaultBlockState(), 2);
+            for (int k = 4; k <= 6; k++) for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) nl.setBlock(o.above(k).relative(d), Blocks.NETHERRACK.defaultBlockState(), 2);
+            nl.setBlock(o.above(7).north(), Blocks.NETHERRACK.defaultBlockState(), 2); nl.setBlock(o.above(7), Blocks.NETHERRACK.defaultBlockState(), 2);
+            nl.setBlock(cage, Blocks.SPAWNER.defaultBlockState(), 2); com.claudemod.entity.life.Atlas.note(c, nl, "blaze_spawner", cage);
+            var inv = c.getInventory(); inv.clearContent(); for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.NETHERRACK, 64), new ItemStack(Items.COBBLESTONE, 4)}) inv.add(it);
+            c.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS));
+            for (int[] q : at) { var b = EntityType.BLAZE.create(nl); b.moveTo(o.getX() + q[0] + 0.5, o.getY() + q[1], o.getZ() + q[2] + 0.5, 90, 0); b.setNoAi(true); b.setNoGravity(true); b.setPersistenceRequired(); nl.addFreshEntity(b); }
+            c.prefs.put("stay_close", "no"); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.lastStep = null; c.pillarBlocks.clear();
+            c.teleportTo(nl, cage.getX() - 4.5, o.getY(), cage.getZ() + 0.5, -90f, 0f); c.fallDistance = 0; c.setNoGravity(false); // (by the spawner first, as he was 20 min before: heard, then seen)
+        }
+        if (t[0] > 10 && t[0] < 22) { c.tasks.clear(); c.currentTask = null; c.setHealth(20); }
+        if (t[0] == 14 || t[0] == 24) for (int i = 0; i < 2; i++) nl.playSound(null, o.getX() + at[i][0] + 0.5, o.getY() + at[i][1], o.getZ() + at[i][2] + 0.5, net.minecraft.sounds.SoundEvents.BLAZE_AMBIENT, net.minecraft.sounds.SoundSource.HOSTILE, 1f, 1f);
+        if (t[0] == 16) { com.claudemod.entity.life.Perception.scanSigns(c, nl); check("a mob spawner".equals(com.claudemod.entity.life.Perception.signAt(c, cage)), "setup: the spawner 4 off not seen"); }
+        if (t[0] == 22) { c.teleportTo(nl, o.getX() + 0.5, o.getY() + 5, o.getZ() + 0.5, 0f, 0f); c.fallDistance = 0; }
+        if (t[0] == 26) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(6);
+            c.work.towerCoverForTest(o, 5, new Task.Wait(20 * 600, false)); c.tasks.add(new Task.GoTo(go, 1.5)); s2069T = t[0]; }
+        if (s2069T < 0 || t[0] <= s2069T) return true;
+        c.getFoodData().setFoodLevel(17); c.getFoodData().setSaturation(0); if (t[0] % 10 == 0) for (var b : foes) com.claudemod.entity.life.Perception.noteSeenTest(c, b);
+        double east = c.getX() - (o.getX() + 0.5); if (east > s2069East) { s2069East = east; s2069At = c.blockPosition().subtract(o).toShortString() + " after " + (t[0] - s2069T) / 20 + " s"; }
+        if (s2069East <= 5 && c.isAlive() && t[0] - s2069T < 20 * 40) return true;
+        boolean alive = c.isAlive(), held = c.work.holdingCover(); String end = c.blockPosition().subtract(o).toShortString() + ", doing " + c.currentTask; double most = s2069East; String heard = String.valueOf(com.claudemod.entity.life.Perception.nearestSign(c, o.above(5), 16, "a mob spawner"));
+        for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(60), e -> !(e instanceof ServerPlayer))) e.discard();
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.clearFire(); com.claudemod.entity.life.Gate.reset(c); com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.Perception.reset(c);
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(-32, -9, -12), o.offset(32, 14, 12))) nl.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+        c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.getFoodData().setFoodLevel(20); ClaudeBodyTest.nsHome(c, h, level);
+        check(alive, "dead out of his box, most " + Math.round(most) + " east of it at " + s2069At);
+        check(most <= 5, "6 HP in his shut box, the blazes and their spawner east, his way west: out of it and " + Math.round(most) + " east towards them (at " + s2069At + ", a spawner within 16 of his box by his book: " + heard + ")");
+        if (!near) check(held, "6 HP in his shut box, out of the spawner's reach: out of it (at " + end + ", a spawner within 16 by his book: " + heard + ")");
+        pass(stage, t, (held ? "held his box" : "out of it, away from them") + ", at " + end); return true;
+    }
+
+    private static int s2039T, s2039Off; private static double s2039X;
+    /**
+     * Stage 2039 (dragon run 08:20:16-08:20:35 12-22): shot at his work beside the spawner he ran west out of the blazes' sight, and at 3 s, 13 HP, the run's clock was out, "run on" his last word on it: not a line, the next thing in his queue was the block he'd been digging, and he was 5 back towards them and hit again within 2 s. Five seconds on the same, to the cover he'd meant to build there: 13 -> 2 HP.
+     * Here: that deck, four blazes and their spawner east, four blocks to dig 9-12 from them in their sight, a run of 3 s just begun. The run over, he isn't walked back to that work.
+     */
+    static boolean st2039(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos o = new BlockPos(17900, 64, 10400), cage = o.offset(17, 3, 0); int[][] at = {{15, 3, 1}, {14, 3, 0}, {16, 1, -2}, {18, 3, 2}};
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2039T = s2039Off = -1; s2039X = 0; com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.Gate.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.FortressFight.reset(c); }
+        if (t[0] % 10 == 0 || t[0] < 10) for (int x = -48; x <= 32; x += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(x, 0, 0)), 2, o.offset(x, 0, 0));
+        c.nextPlanTick = c.tickCount + 20 * 600; var foes = nl.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(60), b -> b.isNoAi());
+        if (t[0] > 4 && t[0] % 5 == 0) for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(70))) if (!foes.contains(e)) e.discard();
+        if (t[0] == 10) {
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(-48, -3, -8), o.offset(24, 12, 8))) nl.setBlock(p, (p.getY() == o.getY() - 1 && Math.abs(p.getZ() - o.getZ()) <= 3 ? Blocks.NETHER_BRICKS : Blocks.AIR).defaultBlockState(), 2);
+            for (int x = 4; x <= 7; x++) for (int z = -1; z <= 3; z++) { nl.setBlock(o.offset(-x, -1, z - 2), Blocks.AIR.defaultBlockState(), 2); nl.setBlock(o.offset(-x - 6, -1, z), Blocks.AIR.defaultBlockState(), 2); } // (round two holes in the deck: no run's end in 3 s, as with his old walls in the way)
+            for (int x = 2; x <= 5; x++) nl.setBlock(o.offset(x, 1, 1), Blocks.COBBLESTONE.defaultBlockState(), 2); nl.setBlock(cage, Blocks.SPAWNER.defaultBlockState(), 2);
+            var inv = c.getInventory(); inv.clearContent(); for (var it : new ItemStack[] {new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Items.DIAMOND_PICKAXE), new ItemStack(Items.COBBLESTONE, 4)}) inv.add(it);
+            c.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.DIAMOND_HELMET)); c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.DIAMOND_CHESTPLATE)); c.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.DIAMOND_LEGGINGS)); c.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.GOLDEN_BOOTS));
+            for (int[] q : at) { var b = EntityType.BLAZE.create(nl); b.moveTo(o.getX() + q[0] + 0.5, o.getY() + q[1], o.getZ() + q[2] + 0.5, 90, 0); b.setNoAi(true); b.setNoGravity(true); b.setPersistenceRequired(); nl.addFreshEntity(b); }
+            c.prefs.put("stay_close", "no"); c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 90f, 0f); c.fallDistance = 0; c.setNoGravity(false); c.pillarBlocks.clear();
+        }
+        if (t[0] > 10 && t[0] < 30) { c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.setHealth(20); }
+        if (t[0] >= 20) for (var b : foes) { b.setTarget(c); if (t[0] % 10 == 0) com.claudemod.entity.life.Perception.noteSeenTest(c, b); }
+        if (t[0] == 30) { c.setHealth(14); c.dropCurrent = true; c.tasks.add(new Task.Flee(60)); for (int x = 2; x <= 5; x++) c.tasks.add(new Task.Break(o.offset(x, 1, 1))); s2039T = t[0]; }
+        if (s2039T < 0 || t[0] <= s2039T + 5) return true;
+        c.getFoodData().setFoodLevel(17); c.getFoodData().setSaturation(0); if (c.getHealth() < 14) c.setHealth(14);
+        if (s2039Off < 0) { if (c.currentTask instanceof Task.Flee && t[0] < s2039T + 20 * 20) return true; s2039Off = t[0]; s2039X = c.getX(); check(o.getX() - s2039X > 8, "setup: his run took him " + Math.round(o.getX() - s2039X) + " blocks only, doing " + c.currentTask); }
+        s2039X = Math.min(s2039X, c.getX()); double back = c.getX() - s2039X; int s = (t[0] - s2039Off) / 20; if (back <= 5 && c.isAlive() && s < 15) return true;
+        String end = c.blockPosition().subtract(o).toShortString() + ", doing " + c.currentTask + ", then " + c.tasks.peek();
+        for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Entity.class, new net.minecraft.world.phys.AABB(o).inflate(70), e -> !(e instanceof ServerPlayer))) e.discard();
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.clearFire(); com.claudemod.entity.life.Gate.reset(c); com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.Perception.reset(c);
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(-48, -3, -8), o.offset(24, 12, 8))) nl.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+        c.getInventory().clearContent(); for (var sl : EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY); c.setHealth(20); c.getFoodData().setFoodLevel(20); ClaudeBodyTest.nsHome(c, h, level);
+        check(back <= 5, "14 HP, his run from four blazes at their spawner over: " + s + " s on he's " + Math.round(back) + " back towards them, at " + end);
+        pass(stage, t, "his run over, " + s + " s on no more than " + Math.round(back) + " back towards them, at " + end); return true;
+    }
+
+    private static int s2093T; private static java.util.List<BlockPos> s2093Dug; private static final java.util.Set<BlockPos> s2093Asked = new java.util.HashSet<>(), s2093In = new java.util.HashSet<>();
+    /** Stage 2093 (dragon run 08:18:34-08:20:38 12-22): his mind had him dig his own old cover out of the way, and for the two minutes after his body wasn't let put a block there: "not filling 105, 54, 59 with cobblestone: their word opened it", 43 times, his box open on two sides under 7 blazes, 20 -> 2 HP. Here he digs the ring of it round him away at his mind's call, then three blazes on him at 13 HP: every cell of that ring his cover asks for gets its block. */
+    static boolean st2093(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 59950, c, h, level, mock); if (t[0] == 1) { s2093T = -1; s2093Asked.clear(); s2093In.clear(); }
+        if (t[0] == 12) { c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 40)); BlockPos me = c.blockPosition(); s2093Dug = new java.util.ArrayList<>(); for (BlockPos q : BlockPos.betweenClosed(me.offset(-1, 0, -1), me.offset(1, 0, 1))) if (q.getX() != me.getX() || q.getZ() != me.getZ()) s2093Dug.add(q.immutable()); for (BlockPos q : s2093Dug) level.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2); }
+        if (t[0] == 20) MindStages.lead(said -> said.contains("out of your way") ? MindStages.call("a1", "dig", "\"at\":[" + String.join(",", s2093Dug.stream().map(q -> "\"" + MindStages.xyz(q) + "\"").toList()) + "]") : "");
+        if (t[0] == 40) com.claudemod.llm.ChatListener.respond(mock[0], "get those blocks out of your way", false);
+        if (t[0] < 41) return true;
+        if (s2093T < 0) { boolean out = s2093Dug.stream().allMatch(q -> level.getBlockState(q).isAir()); check(out || t[0] < 40 + 20 * 40, "setup: his old cover not dug: " + MindStages.api.all()); if (!out || c.currentTask != null || !c.tasks.isEmpty()) return true;
+            c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); // (back in the middle of it from picking the blocks up)
+            for (int[] q : new int[][] {{-7, 3, -4}, {-6, 4, 6}, {8, 3, 5}}) { var b = EntityType.BLAZE.create(level); b.moveTo(c.getX() + q[0], c.getY() + q[1], c.getZ() + q[2], 0, 0); b.setNoAi(true); b.setNoGravity(true); b.setPersistenceRequired(); level.addFreshEntity(b); MindStages.foes.add(b); b.setTarget(c); com.claudemod.entity.life.Perception.noteSeenTest(c, b); }
+            c.setHealth(13); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); c.tasks.add(new Task.Attack(MindStages.foes.get(0).getUUID(), 20 * 60)); s2093T = t[0]; return true; }
+        if (c.getHealth() < 13) c.setHealth(13); for (Task x : java.util.stream.Stream.concat(java.util.stream.Stream.ofNullable(c.currentTask), c.tasks.stream()).toList()) if (x instanceof Task.Place p && s2093Dug.contains(p.pos())) s2093Asked.add(p.pos());
+        for (BlockPos q : s2093Asked) if (!level.getBlockState(q).isAir()) s2093In.add(q);
+        if ((c.currentTask instanceof Task.Flee || Math.hypot(c.getX() - o.getX() - 0.5, c.getZ() - o.getZ() - 0.5) > 3) && (s2093Asked.isEmpty() || s2093In.size() < s2093Asked.size())) { c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.tasks.add(new Task.Attack(MindStages.foes.get(0).getUUID(), 20 * 60)); } // (off on a run before the block's turn came: back on his spot, the cover's what is asked here)
+        int s = (t[0] - s2093T) / 20, open = s2093Asked.size() - s2093In.size(); if (s < 6 || open > 0 && s < 15) return true;
+        String where = c.blockPosition().subtract(o).toShortString() + ", doing " + c.currentTask + ", asked for " + s2093Asked.stream().map(q -> q.subtract(o).toShortString()).toList(); check(!s2093Asked.isEmpty(), "setup: his cover asked for none of the cells he dug, at " + where);
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getInventory().clearContent();
+        check(open == 0, "three blazes on him at 13 HP where he had just dug his old cover away: " + s + " s on, " + open + " of the " + s2093Asked.size() + " cell(s) of it his new one asks for never got a block, at " + where);
+        MindStages.done(stage, t, c, level, o, "all " + s2093Asked.size() + " cell(s) he had dug that his cover asked for went in, at " + where); return true;
+    }
 
     private static int s2541T = -1;
     /** Stage 2541 (rehearsal s1-2370 12-16 19:10:48-19:36:40, World 21's copy on 2370ff02: at 7 HP, food 15 and nothing to eat he walled himself in at 117, 54, 58 on the fortress deck, the blaze spawner at 122, 57, 59 seen 6 off; then "healing out of their sight" for 26 min, "no cover from the blazes within 10" x1181, "the same fight goes on from cover" x117, his portal walk home queued behind it: under 18 food nothing heals, and the spawner's blazes never run out). Here: a fortress deck cut into a mass of netherrack, a blaze spawner 6 east of him, two of its blazes up, him in his 7-block box at its west end at 7 HP, food 15, nothing to eat, his diamond pick and 64 netherrack, his walk to a portal 40 west through the rock queued behind the fight. Within 60 s he has dug off out of the spawner's reach (14+ from it) and is on his way, alive. */

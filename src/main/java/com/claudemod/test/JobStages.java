@@ -60,6 +60,8 @@ final class JobStages {
             case 2016 -> st2016(stage, t, c, h, level, mock);
             case 2020 -> st2020(stage, t, c, h, level, mock);
             case 2029 -> st2029(stage, t, c, h, level, mock);
+            case 2031 -> st2031(stage, t, c, h, level, mock);
+            case 2032 -> st2032(stage, t, c, h, level, mock);
             case 2937 -> st2937(stage, t, c, h, level, mock);
             case 2938 -> st2938(stage, t, c, h, level, mock);
             case 2610 -> st2610(stage, t, c, h, level, mock);
@@ -598,6 +600,76 @@ final class JobStages {
         boolean off = to == null || r.contains("next region") || Math.floorDiv(to.getX(), 432) != 50 || Math.floorDiv(to.getZ(), 432) != 30;
         if (off || s2029Legs >= 30) { com.claudemod.entity.life.FortressScout.reset(c); com.claudemod.entity.life.Atlas.reset(c); ClaudeBodyTest.nsHome(c, h, level); ClaudeBodyTest.check(gone >= 0.67, "he leaves the region with " + (int) (100 * gone) + "% of it gone over, after " + s2029Legs + " leg(s): " + r); ClaudeBodyTest.pass(stage, t, (int) (100 * gone) + "% of the region gone over in " + s2029Legs + " leg(s) from there before the next: " + r); return true; }
         go2029(c, nl, to.atY(Math.max(40, Math.min(90, to.getY())))); return true;
+    }
+
+    /**
+     * Stage 2031 (dragon run, 08:00:12-08:02:59 12-22 at the blaze spawner at 122 57 59): on his look along the deck blazes shot him, self-defence took the fight, the rest of the look queued behind it, and armed it again 15 times in 2 min 44 s: 38 fireballs on his shield, one hit in,
+     * no kill, 3 blazes grown to 12. The rods skill, which knows the pocket, the crowd let be and its own cover, was never asked. A spawner with 8 blazes about it on his way, a wall to get behind; one with a line on him shoots each 1.5 s. The skill is asked, and he's out of their sight.
+     */
+    private static final java.util.List<net.minecraft.world.entity.monster.Blaze> s2031B = new java.util.ArrayList<>(); private static int s2031Hit, s2031Ask, s2031Clear, s2031N; private static String s2031Said;
+    private static boolean st2031(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos o = new BlockPos(13000, 70, 9400), sp = o.offset(20, 1, 6);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.Atlas.reset(c); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.FortressFight.reset(c); com.claudemod.entity.life.FortressFight.crowdForgetTest(c); com.claudemod.entity.life.Perception.reset(c); s2031B.clear(); s2031Hit = s2031Ask = s2031Clear = s2031N = 0; s2031Said = null; }
+        if (t[0] > 10 && t[0] % 10 == 0) for (var e : nl.getEntitiesOfClass(Mob.class, new net.minecraft.world.phys.AABB(o).inflate(70))) if (!s2031B.contains(e)) e.discard(); // (his own blazes stay)
+        if (t[0] % 10 == 0 || t[0] < 10) for (int x = -32; x <= 64; x += 16) for (int z = -48; z <= 48; z += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(x, 0, z)), 1, o.offset(x, 0, z));
+        if (t[0] == 10) {
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(-30, -2, -46), o.offset(44, 8, 46))) nl.setBlock(p, (p.getY() < o.getY() ? Blocks.NETHER_BRICKS : Blocks.AIR).defaultBlockState(), 2);
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(2, 0, -30), o.offset(2, 8, 30))) if (Math.abs(p.getZ() - o.getZ()) > 1) nl.setBlock(p, Blocks.NETHER_BRICKS.defaultBlockState(), 2); // (a wall 18 back from the spawner, the doorway he comes through in it)
+            nl.setBlock(sp, Blocks.SPAWNER.defaultBlockState(), 2);
+            for (var e : nl.getEntitiesOfClass(Mob.class, new net.minecraft.world.phys.AABB(o).inflate(70))) e.discard();
+            ClaudeBodyTest.nsKit(c); c.getInventory().clearContent(); for (var i : new ItemStack[] {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.COOKED_BEEF, 23), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.SHIELD)}) c.getInventory().add(i);
+            c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.prefs.put("stay_close", "no"); c.teleportTo(nl, o.getX() - 6.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.fallDistance = 0; c.setHealth(20); c.getFoodData().setFoodLevel(20); c.tasks.clear(); c.skillQueue.clear();
+        }
+        c.nextPlanTick = c.tickCount + 20 * 600; if (t[0] < 30) return true;
+        if (t[0] == 30) for (int i = 0; i < 8; i++) { var b = EntityType.BLAZE.create(nl); double a = i * Math.PI / 4; b.moveTo(sp.getX() + 0.5 + 3.5 * Math.cos(a), sp.getY() + i % 3, sp.getZ() + 0.5 + 3.5 * Math.sin(a), 90, 0); b.setNoAi(true); b.setNoGravity(true); b.setPersistenceRequired(); nl.addFreshEntity(b); s2031B.add(b); }
+        if (t[0] == 40) { c.lastSkillLine = ""; c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("blaze_rods", "blaze_rod", 7, "near_you")); c.tasks.add(new Task.GoTo(o.offset(24, 0, 0), 1.0)); } // (the skill's look along the deck, under way)
+        if (t[0] <= 40) return true;
+        var on = s2031B.stream().filter(b -> b.isAlive() && b.distanceTo(c) < 40 && b.hasLineOfSight(c)).min(java.util.Comparator.comparingDouble(b -> b.distanceTo(c))).orElse(null);
+        s2031Clear = on == null ? s2031Clear + 1 : 0;
+        if (on != null && t[0] % 30 == 0) { s2031N++; if (s2031Hit == 0) s2031Hit = t[0]; on.setTarget(c); var f = new net.minecraft.world.entity.projectile.SmallFireball(nl, on, c.position().subtract(on.position()).normalize()); f.setPos(on.getX(), on.getEyeY(), on.getZ()); c.hurt(nl.damageSources().fireball(f, on), 5f); c.setHealth(20); c.clearFire(); }
+        if (s2031Hit == 0) { ClaudeBodyTest.check(t[0] < 40 + 20 * 30, "setup: no blaze had a line on him on his look, at " + c.blockPosition().toShortString()); return true; }
+        if (s2031Ask == 0 && c.lastSkillLine != null && c.lastSkillLine.contains("blaze_rods")) { s2031Ask = t[0]; s2031Said = c.lastSkillLine; }
+        int s = (t[0] - s2031Hit) / 20; boolean out = s2031Ask > 0 && s2031Clear >= 20 * 5;
+        if (t[0] % 100 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2031 {} s after the first shot: {} shot(s), at {}, doing {}, {} queued, the skill {}", s, s2031N, c.blockPosition().toShortString(), c.currentTask, c.tasks.size(), s2031Ask > 0 ? "asked after " + (s2031Ask - s2031Hit) / 20 + " s: " + s2031Said : "not asked");
+        boolean late = s2031Ask == 0 && s >= 20; if (!out && !late && s < 60) return true;
+        String at = c.blockPosition().toShortString(), doing = c.currentTask + ", " + c.tasks.size() + " queued"; int n = s2031N, ask = (s2031Ask - s2031Hit) / 20;
+        for (var b : s2031B) b.discard(); s2031B.clear(); com.claudemod.entity.life.FortressFight.crowdForgetTest(c); com.claudemod.entity.life.FortressFight.reset(c); com.claudemod.entity.life.Atlas.reset(c); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl != net.minecraft.world.entity.EquipmentSlot.MAINHAND) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().clearContent();
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(-30, -2, -46), o.offset(44, 8, 46))) nl.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+        ClaudeBodyTest.nsHome(c, h, level);
+        ClaudeBodyTest.check(!late, "shot at on his look for blazes, 8 of them at a spawner: " + s + " s and " + n + " shot(s) on, the rods skill hasn't been asked: at " + at + ", " + doing);
+        ClaudeBodyTest.check(out, "the rods skill asked after " + ask + " s (" + s2031Said + "), and " + s + " s and " + n + " shot(s) on he's still in their sight: at " + at + ", " + doing);
+        ClaudeBodyTest.pass(stage, t, "the rods skill asked " + ask + " s after the first shot (" + s2031Said + "), out of their sight after " + (s - 5) + " s and " + n + " shot(s), at " + at); return true;
+    }
+
+    /**
+     * Stage 2032 (dragon run, 07:55:03 12-22): the fortress found, one brick of it at the end of his own tunnel, and blaze_rods asked that second: "no part of the fortress i've seen left to look in". Its wall seen from outside counted as looked in. His tunnel in the rock ending at a pier, the cavern with the deck behind it: he goes on past the wall, sees the deck and is on it.
+     */
+    private static int s2032T;
+    private static boolean st2032(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos o = new BlockPos(13400, 64, 8100);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.FortressFight.reset(c); com.claudemod.entity.life.FortressScout.deckReset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.Atlas.reset(c); s2032T = -1; }
+        ClaudeBodyTest.nsTick(nl, c, o, t); if (t[0] % 10 == 0 || t[0] < 10) for (int x = -16; x <= 64; x += 16) for (int z = -16; z <= 16; z += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(x, 0, z)), 1, o.offset(x, 0, z));
+        if (t[0] == 10) {
+            for (var e : nl.getEntitiesOfClass(Mob.class, new net.minecraft.world.phys.AABB(o).inflate(64))) e.discard();
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(-8, -3, -12), o.offset(60, 14, 12))) { int x = p.getX() - o.getX(), y = p.getY() - o.getY(), z = p.getZ() - o.getZ();
+                boolean tunnel = z == 0 && y >= 0 && y <= 1 && x >= 0 && x <= 6, pier = x >= 7 && x <= 9 && Math.abs(z) <= 1, cavern = x >= 14 && x <= 58 && y >= 0 && y <= 12 && Math.abs(z) <= 10, deck = x >= 22 && x <= 58 && y == -1 && Math.abs(z) <= 1;
+                nl.setBlock(p, (tunnel || cavern ? Blocks.AIR : pier || deck ? Blocks.NETHER_BRICKS : Blocks.NETHERRACK).defaultBlockState(), 2); }
+            ClaudeBodyTest.nsKit(c); c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); c.getInventory().add(new ItemStack(Items.NETHERRACK, 64)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+            c.prefs.put("stay_close", "no"); c.teleportTo(nl, o.getX() + 3.5, o.getY(), o.getZ() + 0.5, -90f, 0f); c.fallDistance = 0; c.tasks.clear(); c.skillQueue.clear();
+        }
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 20) { c.setYRot(-90f); c.setYHeadRot(-90f); c.setXRot(0f); com.claudemod.entity.life.FarSight.scan(c, nl, true); }
+        if (t[0] == 30) { int n = 0; for (var s : com.claudemod.entity.life.Perception.sightings(c)) if (s.dim() == nl.dimension() && s.id().contains("fortress")) n++;
+            ClaudeBodyTest.check(n > 0, "setup: the pier at the end of his tunnel not seen as a fortress"); c.lastSkillLine = ""; c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("blaze_rods", "blaze_rod", 7, "near_you")); s2032T = t[0]; }
+        if (s2032T < 0 || t[0] <= s2032T) return true;
+        boolean on = com.claudemod.entity.life.FortressScout.onFortress(c) && c.getX() >= o.getX() + 21, failed = c.lastSkillLine != null && c.lastSkillLine.contains("blaze_rods") && c.lastSkillLine.contains("failed"); int s = (t[0] - s2032T) / 20;
+        if (!on && !failed && s < 60) return true;
+        String at = c.blockPosition().toShortString(), line = c.lastSkillLine; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+        for (BlockPos p : BlockPos.betweenClosed(o.offset(-8, -3, -12), o.offset(60, 14, 12))) nl.setBlock(p, Blocks.AIR.defaultBlockState(), 2);
+        ClaudeBodyTest.nsHome(c, h, level); ClaudeBodyTest.check(on, "a fortress of which he's seen its wall, the deck behind it: " + (failed ? "given up" : "not on it") + " after " + s + " s, at " + at + " (" + line + ")");
+        ClaudeBodyTest.pass(stage, t, "past the wall and on the deck in " + s + " s, at " + at); return true;
     }
 
     /** Stage 2020 (BUGS G39, live 06:24:05-06:24:37 12-22: "waiting: 3 mob(s) still standing over my things and I've nothing proper to fight with", 32 s of their 5 minutes, after his call for them): his iron 18 off, three zombies past it, nothing on him. He has heard what stands there, what he has against it and how long his things last; he calls for them, and in he goes. */

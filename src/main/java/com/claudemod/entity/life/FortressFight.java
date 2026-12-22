@@ -105,6 +105,28 @@ public final class FortressFight {
             com.claudemod.mind.Job.cut(g, "a blaze " + (int) b.distanceTo(g) + " off on the walk to " + end.toShortString() + ": it stopped there"); g.tasks.clear(); g.dropCurrent = true; return;
         }
     }
+    /**
+     * Of a fortress he has seen nothing but wall, nothing of it to stand on, and he's outside it: that's not looked in. 24 blocks on past it, the way he sees it from, once for each piece; what he sees from there is walked like any deck. (One brick at 59 49 57 at the end of his tunnel, "no part of the fortress i've seen left to look in" the second it was found: dragon run 07:55:03 12-22, stage 2032.) Null: there's deck to walk, or he has been past it.
+     */
+    private static BlockPos pastWall(ClaudeEntity g, ServerLevel level) {
+        if (FortressScout.onFortress(g)) return null; BlockPos wall = null;
+        for (var s : Perception.sightings(g)) { if (s.dim() != level.dimension() || !s.id().contains("fortress")) continue; boolean been = false; BlockPos near = null;
+            for (BlockPos c : s.cells()) { if (level.isLoaded(c) && FortressScout.stand(level, c.above())) return null; been |= Math.abs(g.tickCount - g.attempts.counters.getOrDefault("fortressWall:" + c.asLong(), -20 * 600)) < 20 * 300; if (near == null || c.distSqr(g.blockPosition()) < near.distSqr(g.blockPosition())) near = c; }
+            if (!been && near != null && (wall == null || near.distSqr(g.blockPosition()) < wall.distSqr(g.blockPosition()))) wall = near; }
+        if (wall == null) return null; double dx = wall.getX() + 0.5 - g.getX(), dz = wall.getZ() + 0.5 - g.getZ(), d = Math.hypot(dx, dz); if (d < 0.5) return null;
+        g.attempts.counters.put("fortressWall:" + wall.asLong(), g.tickCount); BlockPos to = BlockPos.containing(wall.getX() + 0.5 + dx / d * 24, g.getY(), wall.getZ() + 0.5 + dz / d * 24);
+        ClaudeMod.LOGGER.info("[Claude fight] only the fortress's wall seen, at {}, nothing of it to stand on: on past it to {}, and a look from there (FortressFight.pastWall)", wall.toShortString(), to.toShortString()); return to;
+    }
+    /**
+     * A blaze has shot him on the rods step's own way (its look along the deck, a wait, a step to a rod): that way is over and the step is asked again, with the blazes it was looking for in view: its pocket, the crowd let be, its cover, its fight. True: his tasks are dropped for it.
+     * A fight of self-defence's own put the rest of the look behind it and armed itself again at each shot: 15 times in 2 min 44 s at the spawner, 38 fireballs on his shield, 3 blazes grown to 12, the step never asked (dragon run 08:00:15-08:02:59 12-22). Not where the step's own fight is queued already, nor on his way off a crowd.
+     */
+    public static boolean toStep(ClaudeEntity g, Blaze b) {
+        var head = g.skillQueue.peekFirst(); if (head == null || !"blaze_rods".equals(head.skill()) || crowdLeft(g) != null || g.tasks.stream().anyMatch(t -> t instanceof Task.Attack || t instanceof Task.Pocket)) return false;
+        noteBlaze(g, b.blockPosition()); String was = g.currentTask == null ? "nothing" : g.currentTask.getClass().getSimpleName();
+        ClaudeMod.LOGGER.info("[Claude fight] blaze_rods: shot at by a blaze {} off (health {}), doing {}, {} task(s) queued: that way's over, the rods step weighs the blazes (FortressFight.toStep)", (int) b.distanceTo(g), (int) g.getHealth(), was, g.tasks.size());
+        com.claudemod.mind.Job.cut(g, "a blaze " + (int) b.distanceTo(g) + " off shot at you: what you were on for the rods stopped there, the blazes first"); g.tasks.clear(); return true;
+    }
     static boolean byCrowd(ClaudeEntity g, BlockPos p) { BlockPos c = crowdLeft(g); double r = Weights.w("blaze.crowd_keep_away_blocks", 32); return c != null && c.distSqr(p) <= r * r; }
     /** A cell to stand on about 40 off the crowd, out of their sight, the nearest to him; null: none. */
     static BlockPos awayFrom(ClaudeEntity g, ServerLevel level, BlockPos crowd, List<Blaze> them) {
@@ -735,6 +757,7 @@ public final class FortressFight {
                 double d = c.distSqr(g.blockPosition()); if (d < bd && d > 6 * 6) { bd = d; best = c.immutable(); }
             }
             if (best == null && com.claudemod.director.Structures.testPiece != null && !g.attempts.within(Attempts.Kind.WALK, com.claudemod.director.Structures.testPiece, g.tickCount, 20 * 300)) best = com.claudemod.director.Structures.testPiece;
+            if (best == null) best = pastWall(g, level);
             if (best == null) { long[] last = blazeLast().get(g.getUUID()); // where he saw blazes last, however long ago: their spawner or their spawning ground is round there (D2D 171: five fought round 300-319,60,487-515 50 min before "nothing left to look in")
                 if (last != null && last[2] < Weights.w("blaze.last_spot_waits", 6)) { BlockPos lastAt = BlockPos.of(last[0]); double far = Math.sqrt(lastAt.distSqr(g.blockPosition())), age = (serverT(g) - last[1]) / 20.0;
                     if (far > 8) g.tasks.add(new Task.GoTo(lastAt, 4.0)); else { last[2]++; g.tasks.add(new Task.Wait(20 * 10, false)); } g.skillQueue.addFirst(again);

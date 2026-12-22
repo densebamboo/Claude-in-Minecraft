@@ -652,6 +652,7 @@ public final class Perception {
             if (hz == null && !m.containsKey(q)) continue;
             if (!seesBlock(g, level, q)) continue;
             if (hz == null) { m.remove(q); continue; }
+            if ("a mob spawner".equals(hz)) heardSigns(g).entrySet().removeIf(e -> hz.equals(e.getValue()) && e.getKey().distSqr(q) <= 12 * 12); /* (the one he had by ear only: the same one, 4 off it and his ear's error) */
             if (m.put(q.immutable(), hz) == null) com.claudemod.ClaudeMod.LOGGER.info("[Claude sense] saw {} at {} from {}: {} (Perception.scanSigns)", level.getBlockState(q).getBlock().getName().getString(), q.toShortString(), c.toShortString(), hz);
         }
         if (m.size() > 4096) { m.keySet().removeIf(q -> q.distSqr(g.blockPosition()) > 64 * 64); if (m.size() > 4096) m.clear(); } // (far ones first)
@@ -662,7 +663,7 @@ public final class Perception {
         if (what == null && src instanceof net.minecraft.world.entity.monster.Enemy) {
             BlockPos sp = null, sc = src.blockPosition();
             for (BlockPos q : BlockPos.betweenClosed(sc.offset(-4, -4, -4), sc.offset(4, 4, 4))) if (lv.getBlockState(q).is(net.minecraft.world.level.block.Blocks.SPAWNER)) { sp = q.immutable(); break; }
-            if (sp == null) return;
+            if (sp == null || "a mob spawner".equals(seenSigns(g).get(sp))) return; /* (one he has seen: its blaze's voice 7 off it went down as a second spawner, "keeps sending them: no end to it" by a box that was out of the real one's reach, and out he came at 6 HP: death 08:20:58 12-22, stage 2069) */
             if (spawnerEars == null) spawnerEars = new HashMap<>();
             var ears = spawnerEars.computeIfAbsent(g.getUUID(), k -> new HashMap<>()).computeIfAbsent(sp, k -> new HashMap<>());
             int now = g.tickCount; ears.values().removeIf(t0 -> now - t0 > 20 * 60 || t0 > now); ears.put(src.getUUID(), now);

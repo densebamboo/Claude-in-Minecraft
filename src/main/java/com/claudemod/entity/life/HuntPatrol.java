@@ -165,7 +165,7 @@ public final class HuntPatrol {
     static double hostileS(ClaudeEntity g, ServerLevel level, int n, double s) { if (n <= 0) return 0; double perHit = com.claudemod.entity.life.Decide.throughArmor(g, Decide.hitHp()); return Decide.hpS(g, 0, Decide.danger(g, level, level.getDayTime() % 24000, Math.min(s, w("pearls.hostile_exposure_s", 20)), n), perHit); }
 
     /** His melee: {damage a swing, seconds a swing} with the best sword on him (a fist: 1 a swing). */
-    static double[] melee(ClaudeEntity g) {
+    public static double[] melee(ClaudeEntity g) {
         double dmg = 1; for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { var it = g.inventory.items.getItem(i);
             double d = it.is(net.minecraft.world.item.Items.NETHERITE_SWORD) ? 8 : it.is(net.minecraft.world.item.Items.DIAMOND_SWORD) ? 7 : it.is(net.minecraft.world.item.Items.IRON_SWORD) ? 6 : it.is(net.minecraft.world.item.Items.STONE_SWORD) ? 5 : it.is(net.minecraft.world.item.Items.WOODEN_SWORD) || it.is(net.minecraft.world.item.Items.GOLDEN_SWORD) ? 4 : 1; dmg = Math.max(dmg, d); }
         return new double[] {dmg, dmg > 1 ? 0.625 : 0.25};

@@ -187,6 +187,8 @@ public final class FarSight {
         if (bl == Blocks.IRON_BARS) return weak(nice, false, "stronghold");
         return NONE;
     }
+    /** How much a block says "that kind of structure", by a player's signs: 3 no doubt, 1 a sign, 0.3 one that only goes with it, 0 nothing. */
+    public static double signOf(Block b, String key) { Sign s = base(b.defaultBlockState()); if (s == NONE) return 0; return key.equals(s.id()) ? s.sure() ? 3 : 1 : List.of(s.extend()).contains(key) ? 0.3 : 0; }
     /** The sign at that cell, with what the place says (stone bricks deep down: a stronghold; bone blocks: the Nether's fossils or the Overworld's). */
     static Sign sign(ServerLevel level, BlockPos p, BlockState st) {
         Sign s = base(st); if (s == NONE) return null;
@@ -371,6 +373,13 @@ public final class FarSight {
         var s = surfaces.computeIfAbsent(g.getUUID(), k -> new it.unimi.dsi.fastutil.longs.LongOpenHashSet());
         if (s.size() > 400_000) s.clear(); // shortcut: forgets all at the cap; keep the near ones if long Nether trips need more
         s.add(p.asLong());
+    }
+    /** The cells of these within r he has seen: on his record, or in his sight now (glass, fences, beds and lanterns a ray goes past, within 16). */
+    public static List<BlockPos> builtSeen(ClaudeEntity g, ServerLevel level, int r, java.util.function.Predicate<BlockState> is) {
+        java.util.Set<BlockPos> out = new java.util.LinkedHashSet<>(); BlockPos me = g.blockPosition(); var s = surfaces == null ? null : surfaces.get(g.getUUID());
+        if (s != null) for (var it = s.iterator(); it.hasNext(); ) { BlockPos q = BlockPos.of(it.nextLong()); if (q.distSqr(me) <= (long) r * r && level.isLoaded(q) && is.test(level.getBlockState(q))) out.add(q); }
+        for (BlockPos q : BlockPos.betweenClosed(me.offset(-16, -8, -16), me.offset(16, 8, 16))) { if (!level.isLoaded(q)) continue; BlockState b = level.getBlockState(q); if (!b.canOcclude() && is.test(b) && !out.contains(q) && seeCell(g, level, q) != null) out.add(q.immutable()); }
+        return new ArrayList<>(out);
     }
     public static void forgetSurfaces(ClaudeEntity g) { if (surfaces != null) surfaces.remove(g.getUUID()); if (opens != null) opens.remove(g.getUUID()); } // (another dimension)
     private static Map<UUID, it.unimi.dsi.fastutil.longs.LongOpenHashSet> opens; // (static: fields added live start null) the air his look-all-round rays crossed before they hit: seen open (Day to Day 15:17 11-05: the void over a lava sea he stood looking across read as "unseen, netherrack" and the route tunnelled through it)

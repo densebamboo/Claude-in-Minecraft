@@ -674,8 +674,9 @@ public final class Hands {
 
     /** look_up <thing>: what the game's own data says of it (Knowledge.card). */
     public static String lookUp(ClaudeEntity g, Skills.Step st) {
+        if (PlaceCard.asksHere(asked(target(st)))) return PlaceCard.here(g, (ServerLevel) g.level());
         List<String> w = words(target(st));
-        if (w.isEmpty()) return refuse("lookUp", "look_up", "look_up takes an item's, block's or mob's name");
+        if (w.isEmpty()) return refuse("lookUp", "look_up", "look_up takes the name of an item, a block, a mob, a structure or a biome, or \"this place\"");
         String name = String.join("_", w), card = Knowledge.card((ServerLevel) g.level(), name); // ("nether portal": the thing of that name)
         if (card == null && w.size() > 1) { name = w.get(0); card = Knowledge.card((ServerLevel) g.level(), name); // (no thing of the whole name: the game's text with those words, and the first word's thing if there is one)
             String said = Lore.search(w); if (!said.isEmpty()) { name = String.join(" ", w); card = said + (card == null ? "" : " " + card); } }

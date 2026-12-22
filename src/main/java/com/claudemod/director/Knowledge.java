@@ -503,7 +503,7 @@ public final class Knowledge {
         Item item = item(name); Block block = block(name); EntityType<?> mob = entity(name);
         if (item == null && block != null && block.asItem() != Items.AIR) item = block.asItem();
         if (block == null && item instanceof BlockItem bi) block = bi.getBlock();
-        if (item == null && block == null && mob == null) { if (asksMods(name)) { String r = roster(level.getServer()); return r.isEmpty() ? "no mods: this is a vanilla game" : r.trim(); } String mc = modCard(level, name); if (mc != null) return mc; String e = enchant(level, name); return e != null ? e : job(level, name); } // (no thing of that name: the mod list, a mod, an enchantment, a villager's trade)
+        if (item == null && block == null && mob == null) { if (asksMods(name)) { String r = roster(level.getServer()); return r.isEmpty() ? "no mods: this is a vanilla game" : r.trim(); } String place = PlaceCard.about(level, name); if (place != null) return place; String mc = modCard(level, name); if (mc != null) return mc; String e = enchant(level, name); return e != null ? e : job(level, name); } // (no thing of that name: the mod list, a mod, an enchantment, a villager's trade)
         index(level);
         StringBuilder sb = new StringBuilder();
         if (item != null) {

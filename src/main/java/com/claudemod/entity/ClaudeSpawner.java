@@ -229,6 +229,7 @@ public final class ClaudeSpawner {
      */
     private static void enter(MinecraftServer server, ClaudeEntity c) {
         PlayerList list = server.getPlayerList();
+        com.claudemod.director.PlaceCard.ready(list.getServer()); // (the structures' cards read in the background while he settles in)
         try { list.placeNewPlayer(new FakeConnection(), c, CommonListenerCookie.createInitial(c.getGameProfile(), false)); }
         catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude] a mod's part of his login failed: in by hand from there (ClaudeSpawner.enter)", e); }
         if (!list.getPlayers().contains(c) || c.serverLevel().getEntity(c.getUUID()) != c) byHand(list, c, c.serverLevel()::addNewPlayer);

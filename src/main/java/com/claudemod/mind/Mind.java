@@ -8,17 +8,9 @@ import com.claudemod.entity.life.Clocks;
 import com.claudemod.entity.life.Task;
 import com.claudemod.entity.life.Whereabouts;
 import com.google.gson.JsonArray;
-import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import com.google.gson.JsonParser;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -29,7 +21,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
 import java.util.function.Function;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -49,34 +40,28 @@ import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 public final class Mind {
     /** Stages: stands in for the API; takes the request body, gives a response body. Set, it also turns the mind on. */
     public static Function<JsonObject, JsonObject> testHead;
-    private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-    private static final String MORE = " If a message from a person follows that you have not answered and it needs a tool call, make that call now. Do not call wait in that response.";
     static final int WAIT_MAX = 600;
 
     /** One tool call of his. */
     static final class Call {
-        final String id, name; final JsonObject in; Job job; boolean told; int at;
+        final String id, name; final JsonObject in; Job job; boolean told, /* the conversation that made it is over: its end comes as a line */ loose; int at; Door.In open;
         Call(String id, String name, JsonObject in) { this.id = id; this.name = name; this.in = in; }
         String says() { return name + (in.size() == 0 ? "" : " " + in); }
     }
 
     ClaudeEntity g;
-    private final JsonArray messages = new JsonArray();
-    private final Map<String, Call> owed = new LinkedHashMap<>();            // his last answer's calls with no result yet
-    private final Map<String, JsonObject> results = new LinkedHashMap<>();   // results to send
-    private final List<String> news = new ArrayList<>();                     // lines to send after them
-    private final ArrayDeque<Call> line = new ArrayDeque<>();                // calls waiting for his hands, in order
-    private Call hands;                                                      // the call his hands are on
-    private boolean wake, late, asking, person; private int retryAt = -1, fails, asks, gen;
+    final Map<String, Call> owed = new LinkedHashMap<>();                    // his calls with no result yet
+    final List<String> news = new ArrayList<>();                     // lines to send after them
+    final ArrayDeque<Call> line = new ArrayDeque<>();                // calls waiting for his hands, in order
+    Call hands;                                                              // the call his hands are on
+    boolean wake, late, person; private Talk talk;                           // (talk: the API, or a session)
     public UUID follow;
-    private boolean packFull, /* his last answer was words alone: "Said." is no reason to ask him again */ spoke;
+    private boolean packFull, sheltered;
     /** The spots his looks named: seen. */
     public final it.unimi.dsi.fastutil.longs.LongOpenHashSet shown = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(); String window = "";
     private final List<String[]> heard = new ArrayList<>();                  // what people really said: {name, words}
     private final Map<String, Integer> warned = new HashMap<>(), told = new LinkedHashMap<>(); // (told: the game's lines, when each last came)
     private int aloneAt = -1;                                                // when the last other player left (-1: somebody is on)
-    /** A line only the game or a person sends, in his own writing. */
-    private static final java.util.regex.Pattern MADE_UP = java.util.regex.Pattern.compile("(?m)^\\s*(\\[[^\\]\\n]{2,40}] |\\S+(, [^:\\n]*)? says( to you)?: \")");
     private final Map<BlockPos, String> cooking = new LinkedHashMap<>();
     // the watch on the job in hand
     private Job watched; private int lastGain, nextSay; private final Set<Long> ground = new HashSet<>(); private final Map<Item, Integer> most = new HashMap<>(); private float foe;
@@ -88,8 +73,10 @@ public final class Mind {
     /** The new head leads (the setting, with a key to ask with; or a stage's stand-in). */
     public static boolean leads() {
         if (testHead != null) return true;
-        return "mind".equalsIgnoreCase(Config.HEAD.get()) && Config.ENABLE_LLM.get() && !Config.ANTHROPIC_API_KEY.get().isBlank();
+        return "mind".equalsIgnoreCase(Config.HEAD.get()) && Config.ENABLE_LLM.get() && (session() || !Config.ANTHROPIC_API_KEY.get().isBlank());
     }
+    /** A Claude Code session is his mind (the setting, read each tick), not the API. */
+    public static boolean session() { return testHead == null && "session".equalsIgnoreCase(Config.MIND.get()); }
     public static boolean on(ClaudeEntity g) { return g != null && leads(); }
     public static Mind of(ClaudeEntity g) { if (g.mind == null) g.mind = new Mind(g); g.mind.g = g; return g.mind; }
 
@@ -102,7 +89,7 @@ public final class Mind {
             m.heard.add(new String[] {who, words}); if (m.heard.size() > 200) m.heard.remove(0);
             com.claudemod.entity.life.Perception.glance(c); String at = Tools.gaze(c, from); // (he turns to whoever speaks)
             m.person = true; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + " says" + (directed ? " to you" : "") + ": \"" + esc(words) + "\"", true);
-            if (Spend.over()) from.sendSystemMessage(Component.literal(g(c) + " can't think or answer " + Spend.till() + ".").withStyle(net.minecraft.ChatFormatting.GRAY));
+            String no = m.talk().gone(); if (no != null) from.sendSystemMessage(Component.literal(g(c) + " can't think or answer " + no + ".").withStyle(net.minecraft.ChatFormatting.GRAY));
         }
     }
     /** A line the game put in his chat or over his hotbar, word for word: read with the next thing sent, never a reason to ask him. Not his own, and not one that is still coming (a bar's changing numbers are the same line). */
@@ -139,25 +126,32 @@ public final class Mind {
     public void tick(ServerPlayer them) {
         if (!begun) { begun = true; ClaudeLife.interrupt(g, "your new head takes over", false); g.playerGoal = ""; g.commandActive = false; g.staying = false;
             event(Tools.arrival(g, them), false); } // (how things stand is no reason to speak: every restart had him greet and ask what's up)
-        ClaudeLife.mindTick(g, them);
+        talk(); ClaudeLife.mindTick(g, them);
         body(them);
         if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, safe" + Tools.dawn(g) + ". Your body climbs out by itself when it's light"); Job.close(g); } } // (a night in cover is no job for a pair of hands)
         if (hands != null && hands.job.ended >= 0) end();
         while (hands == null && !line.isEmpty()) begin(line.poll());
-        if (hands != null) headway(); else along();
+        if (hands != null) headway(); else { along(); safe(); }
         for (Call c : List.copyOf(owed.values())) if (c.name.equals("wait") && g.tickCount - c.at >= 20 * Math.min(WAIT_MAX, Tools.num(c.in, "timeout_seconds", WAIT_MAX)))
             answer(c, "No news. The wait ended after " + (g.tickCount - c.at) / 20 + " seconds.", null);
-        send();
+        talk.tick();
     }
 
     /** The other head takes over (the setting changed while he plays): his hands empty, this conversation over. */
     public void leave() { close(); stop(); g.mind = null; ClaudeMod.LOGGER.info("[Claude mind] his old head has him again (Mind.leave)"); }
     /** Nobody else is on and he has had his five minutes: he isn't asked till someone is back or something hurts him. His hands finish what they're on. */
-    private boolean resting() { return aloneAt >= 0 && g.tickCount - aloneAt > ALONE; }
+    boolean resting() { return aloneAt >= 0 && g.tickCount - aloneAt > ALONE; }
     private static final int ALONE = 20 * 300;
 
     /** Sat in his cover with nothing else left to do. */
     private boolean onlyCover() { var cover = g.coverTasks(); return g.holdingCover() && g.skillQueue.isEmpty() && g.tasks.stream().allMatch(t -> cover.stream().anyMatch(x -> x == t)); }
+
+    /** Nobody can think for him (no session, the money's hour is up): his hands finish what they're on, and at night he shuts himself in, once. */
+    private void safe() {
+        if (talk.gone() == null) { sheltered = false; return; }
+        long d = g.level().getDayTime() % 24000; if (sheltered || d < 12542 || d > 23000 || g.level().dimensionType().hasFixedTime() || follow != null || g.isSleeping() || g.holdingCover() || !line.isEmpty() || !ClaudeLife.handsFree(g)) return;
+        sheltered = true; JsonObject in = new JsonObject(); in.addProperty("name", "shelter"); in.addProperty("why", "nobody can think for you, and it's dark"); Call c = new Call("safe", "skill", in); c.loose = true; begin(c);
+    }
 
     /** Going along with someone: the near stretch is FollowGoal's, a longer one a walk to where he last knew them. */
     private void along() {
@@ -175,18 +169,23 @@ public final class Mind {
         freeSince = g.tickCount; freeSaid = false;
     }
     /** One call of his, its turn come. */
-    private void begin(Call c) {
+    void begin(Call c) {
         String r;
         try { r = Tools.run(this, c); }
         catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude mind] {} threw", c.says(), e); r = "failed: the tool broke (" + e.getClass().getSimpleName() + "). That's a fault in it, not in what you asked."; }
         if (r != null) { answer(c, r, r.startsWith("failed") ? "failed" : null); return; }
         hands = c; watched = null;
     }
-    private void answer(Call c, String text, String status) {
-        JsonObject b = new JsonObject(); b.addProperty("type", "tool_result"); b.addProperty("tool_use_id", c.id); b.addProperty("content", esc(text)); if (status != null) b.addProperty("status", status);
-        results.put(c.id, b); owed.remove(c.id); if (c.told && !"running".equals(status)) { wake = true; late = true; }
-        ClaudeMod.LOGGER.info("[Claude mind] {} -> {}{}", c.says(), status == null ? "" : "(" + status + ") ", text.replace("\n", " // "));
+    void answer(Call c, String text, String status) {
+        owed.remove(c.id); ClaudeMod.LOGGER.info("[Claude mind] {} -> {}{}", c.says(), status == null ? "" : "(" + status + ") ", text.replace("\n", " // "));
+        if (c.loose) event("[body] " + text, true); else talk.answer(c, text, status);
     }
+    /** The open calls come back "running" (something he has to hear breaks in): each one's end follows later. */
+    void running() {
+        for (Call c : List.copyOf(owed.values())) if (c == hands || line.contains(c)) running(c);
+    }
+    void running(Call c) { c.told = true; answer(c, c == hands ? "Job " + c.job.id + " is still running, " + (g.tickCount - c.job.began) / 20 + " s so far." + c.job.sofar() : "Not begun yet: it waits for your hands behind " + ahead(c) + ". `stop` first if it can't wait.", "running"); }
+    private String ahead(Call c) { Call b = hands; for (Call x : line) { if (x == c) break; b = x; } return b == null ? "what your body is doing" : b.job != null ? "job " + b.job.id + " (" + b.job.what + ", " + (g.tickCount - b.job.began) / 20 + " s so far)" : b.says(); }
     /** `stop`: his hands empty at once, every call before it over. */
     String stop() {
         String was = hands == null ? line.isEmpty() ? null : "nothing yet" : hands.job.what;
@@ -196,11 +195,13 @@ public final class Mind {
         return was == null ? "Your hands were free already." : "Stopped: " + was + "." + (g.holdingCover() ? " You're still shut in your cover." : "");
     }
     /** Nothing on his mind: no answer awaited, no call open, nothing to send. */
-    public boolean quiet() { return !asking && retryAt < 0 && hands == null && line.isEmpty() && owed.isEmpty() && (results.isEmpty() || spoke) && !wake; }
-    public int asks() { return asks; }
+    public boolean quiet() { return hands == null && line.isEmpty() && !wake && talk().quiet(); }
+    public int asks() { return talk().asks(); }
+    /** Why he can't think now, or null. */
+    public String gone() { return talk().gone(); }
     public JsonArray toolList() { return Tools.schemas(); }
     /** Done with this conversation: an answer still on its way is dropped. */
-    public void close() { gen++; }
+    public void close() { if (talk != null) talk.close(); }
     public static double spent() { return Spend.total(); }
 
     // ------------------------------------------------------------------ what wakes him by itself
@@ -228,7 +229,7 @@ public final class Mind {
             if (!(level.getBlockEntity(e.getKey()) instanceof AbstractFurnaceBlockEntity f)) { it.remove(); continue; }
             boolean lit = level.getBlockState(e.getKey()).getValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT);
             if (f.getItem(0).isEmpty() || !lit && f.getItem(1).isEmpty()) { it.remove(); event("[world] The furnace at " + Job.xyz(e.getKey()) + " is done with your " + e.getValue() + ": " + (f.getItem(2).isEmpty() ? "nothing in it" : Tools.stack(f.getItem(2)) + " in it") + (f.getItem(0).isEmpty() ? "." : ", and it's out of fuel with " + Tools.stack(f.getItem(0)) + " still raw."), true); } }
-        if (hands != null || !line.isEmpty() || asking || !owed.isEmpty() || g.isSleeping() || g.holdingCover() || follow != null) { freeSince = -1; return; }
+        if (hands != null || !line.isEmpty() || talk.busy() || g.isSleeping() || g.holdingCover() || follow != null) { freeSince = -1; return; }
         if (freeSince < 0) freeSince = t; else if (!freeSaid && t - freeSince > 1200) { freeSaid = true; event("[body] Your hands have been free for a minute. " + Tools.you(g), true); }
     }
 
@@ -251,104 +252,34 @@ public final class Mind {
         event("[body] Job " + j.id + " (" + j.what + ") isn't getting on: " + why + ". Right now: " + (g.currentTask == null && g.tasks.peek() != null ? "about to begin " + Job.say(g, g.tasks.peek()) : Job.say(g, g.currentTask)) + "." + j.sofar() + " It goes on unless you stop it. " + Tools.you(g), true);
     }
 
-    // ------------------------------------------------------------------ the conversation
+    // ------------------------------------------------------------------ how he is reached
 
-    private void send() {
-        if (asking || g.tickCount < retryAt) return;
-        boolean again = retryAt >= 0;
-        boolean waited = !owed.isEmpty() && hands == null && line.isEmpty() && owed.values().stream().allMatch(c -> c.name.equals("wait")); if (waited) late = true; // (what he waited for is done)
-        if (!again && !wake && (!owed.isEmpty() && !waited || results.isEmpty() || spoke)) return; // (his answer's calls still at work are held open; nothing new to say otherwise)
-        if (resting()) return;
-        if (Spend.over()) { if (!Spend.said) { Spend.said = true; ClaudeMod.LOGGER.warn("[Claude mind] {} USD spent, {} of it this hour: he isn't asked {}", Spend.total(), Spend.hour(), Spend.till()); } return; }
-        Spend.said = false;
-        retryAt = -1; spoke = false;
-        boolean alone = late && person && Config.MIND_MODEL.get().contains("haiku"); // (it passes over a late result more often with a person's words in the same message)
-        for (Call c : List.copyOf(owed.values())) {
-            if (c.name.equals("wait")) answer(c, (late ? "A result arrived." : "No news. The wait ended after " + (g.tickCount - c.at) / 20 + " seconds.") + (person && !alone && (hands != null || !line.isEmpty()) ? MORE : ""), null);
-            else { answer(c, c == hands ? "Job " + c.job.id + " is still running, " + (g.tickCount - c.job.began) / 20 + " s so far." + c.job.sofar() : "Not begun yet: it waits for your hands behind " + ahead(c) + ". `stop` first if it can't wait.", "running"); c.told = true; }
-        }
-        JsonArray add = new JsonArray(); results.values().forEach(add::add); results.clear(); late = false;
-        if (!alone) { for (String n : news) { JsonObject b = new JsonObject(); b.addProperty("type", "text"); b.addProperty("text", n); add.add(b); } news.clear(); person = false; }
-        wake = alone;
-        merge(add);
-        if (messages.isEmpty()) return;
-        asking = true; asks++; int mine = ++gen; long t0 = System.nanoTime(); JsonObject body = body(); var server = g.getServer();
-        ClaudeMod.LOGGER.info("[Claude mind] ask {} ({} messages)", asks, messages.size());
-        ask(body).whenComplete((r, err) -> { if (server.isStopped() || !server.isRunning()) { ClaudeMod.LOGGER.info("[Claude mind] an answer came after the server stopped: dropped"); return; }
-            server.execute(() -> { if (mine == gen) got(r, err, (System.nanoTime() - t0) / 1e9); }); });
+    /** The way to him: what he hears and what his calls came to go out by it, his calls come in. */
+    interface Talk {
+        /** Each tick, when his body has had its turn. */
+        void tick();
+        /** What came of a call; status "running", "failed" or null. */
+        void answer(Call c, String text, String status);
+        /** He's at it: thinking, or a call of his still open that isn't just waiting. */
+        boolean busy();
+        /** Nothing more comes of him until something happens. */
+        boolean quiet();
+        /** He can't think now: till when or why, for whoever speaks to him. Null: he can. */
+        String gone();
+        void close();
+        /** Requests so far (a session: calls). */
+        int asks();
     }
-    private String ahead(Call c) { Call b = hands; for (Call x : line) { if (x == c) break; b = x; } return b == null ? "what your body is doing" : b.job != null ? "job " + b.job.id + " (" + b.job.what + ", " + (g.tickCount - b.job.began) / 20 + " s so far)" : b.says(); }
-
-    /** The next message: a new one after his answer; into the last one when that has had none (a failed or an empty response). */
-    private void merge(JsonArray add) {
-        JsonObject last = messages.isEmpty() ? null : messages.get(messages.size() - 1).getAsJsonObject();
-        if (last == null || !last.get("role").getAsString().equals("user")) { if (add.isEmpty()) return; JsonObject m = new JsonObject(); m.addProperty("role", "user"); m.add("content", add); messages.add(m); return; }
-        JsonArray res = new JsonArray(), txt = new JsonArray(); Map<String, JsonObject> byId = new LinkedHashMap<>();
-        for (JsonArray a : List.of(last.getAsJsonArray("content"), add)) for (JsonElement e : a) { JsonObject b = e.getAsJsonObject(); if (b.has("tool_use_id")) byId.put(b.get("tool_use_id").getAsString(), b); else txt.add(b); }
-        byId.values().forEach(res::add); res.addAll(txt); last.add("content", res);
+    /** The setting's way to him. Changed while he plays, the other one starts afresh: his hands carry on, and what he was told and hadn't heard goes to the new one. */
+    Talk talk() {
+        if (talk != null && talk instanceof Session == session()) return talk;
+        if (talk != null) { talk.close(); anew("Another mind had your body till now."); }
+        return talk = session() ? new Session(this) : new Api(this);
     }
-
-    private JsonObject body() {
-        JsonObject b = new JsonObject(); b.addProperty("model", Config.MIND_MODEL.get()); b.addProperty("max_tokens", 16000);
-        JsonObject hour = new JsonObject(); hour.addProperty("type", "ephemeral"); hour.addProperty("ttl", "1h"); b.add("cache_control", hour);
-        JsonObject sys = new JsonObject(); sys.addProperty("type", "text"); sys.addProperty("text", Tools.system()); sys.add("cache_control", hour.deepCopy()); JsonArray s = new JsonArray(); s.add(sys); b.add("system", s);
-        JsonObject th = new JsonObject(); th.addProperty("type", "adaptive"); th.addProperty("display", "summarized"); b.add("thinking", th);
-        JsonObject oc = new JsonObject(); oc.addProperty("effort", Config.MIND_EFFORT.get()); b.add("output_config", oc);
-        b.add("tools", Tools.schemas()); b.add("messages", messages.deepCopy());
-        return b;
-    }
-
-    private static CompletableFuture<JsonObject> ask(JsonObject body) {
-        if (testHead != null) try { return CompletableFuture.completedFuture(testHead.apply(body)); } catch (RuntimeException e) { return CompletableFuture.failedFuture(e); }
-        HttpRequest rq = HttpRequest.newBuilder(URI.create("https://api.anthropic.com/v1/messages")).timeout(Duration.ofSeconds(120)).header("x-api-key", Config.ANTHROPIC_API_KEY.get())
-                .header("anthropic-version", "2026-10-21").header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8)).build();
-        return HTTP.sendAsync(rq, HttpResponse.BodyHandlers.ofString()).thenApply(r -> {
-            if (r.statusCode() != 200) throw new Refused(r.statusCode(), r.body().length() > 600 ? r.body().substring(0, 600) : r.body(), r.headers().firstValue("retry-after").orElse(""));
-            return JsonParser.parseString(r.body()).getAsJsonObject(); });
-    }
-    private static final class Refused extends RuntimeException { final int code; final String after; Refused(int code, String body, String after) { super(code + ": " + body); this.code = code; this.after = after; } }
-
-    /** His answer. */
-    private void got(JsonObject r, Throwable err, double secs) {
-        asking = false;
-        if (err != null) { Throwable c = err.getCause() != null ? err.getCause() : err; fails++; int wait = 5 * (1 << Math.min(fails, 6));
-            if (c instanceof Refused f) { if (f.code == 400) { ClaudeMod.LOGGER.warn("[Claude mind] the request was refused, a fresh conversation from the next thing he hears: {}", f.getMessage()); fresh(); return; }
-                try { wait = Math.max(1, Integer.parseInt(f.after.trim())); } catch (NumberFormatException e) { /* no retry-after */ } }
-            retryAt = g.tickCount + 20 * wait; ClaudeMod.LOGGER.warn("[Claude mind] no answer ({}): again in {} s", c.getMessage(), wait); return; }
-        String stop = r.has("stop_reason") && !r.get("stop_reason").isJsonNull() ? r.get("stop_reason").getAsString() : "end_turn"; double usd = r.has("usage") ? Spend.add(Config.MIND_MODEL.get(), r.getAsJsonObject("usage")) : 0;
-        JsonArray content = r.getAsJsonArray("content"); List<Call> calls = new ArrayList<>(); StringBuilder text = new StringBuilder(), thought = new StringBuilder();
-        for (JsonElement e : content) { JsonObject b = e.getAsJsonObject(); switch (b.get("type").getAsString()) {
-            case "tool_use" -> calls.add(new Call(b.get("id").getAsString(), b.get("name").getAsString(), b.getAsJsonObject("input")));
-            case "text" -> text.append(b.get("text").getAsString()); case "thinking" -> thought.append(b.get("thinking").getAsString()); default -> { } } }
-        ClaudeMod.LOGGER.info("[Claude mind] answer {} in {} s ({}{}): {}{}{}", asks, String.format(Locale.ROOT, "%.1f", secs), stop, usd == 0 ? "" : String.format(Locale.ROOT, ", %.4f USD, %.3f in all; %s", usd, Spend.total(), r.get("usage")),
-                calls.isEmpty() ? "no call" : String.join(" | ", calls.stream().map(Call::says).toList()), text.isEmpty() ? "" : " | wrote: " + text, thought.isEmpty() ? "" : " | thought: " + thought);
-        if (!stop.equals("tool_use") && !stop.equals("end_turn")) { // cut off, refused, not to its schema: left out of the conversation, none of its calls run; asked again unless it was a refusal
-            if (!stop.equals("refusal") && ++fails <= 3) retryAt = g.tickCount + 20; else ClaudeMod.LOGGER.warn("[Claude mind] left at that ({}): he goes on from the next thing he hears", stop); return; }
-        if (calls.isEmpty() && MADE_UP.matcher(text).find()) { // 13 times in 179 answers of Opus, 12-21: "[world] test-mock-player broke grass_block", which nobody did; kept, he would believe it later
-            ClaudeMod.LOGGER.warn("[Claude mind] he wrote a line only the game or a person sends: left out of the conversation"); if (++fails <= 2) retryAt = g.tickCount + 20; return; }
-        String near = Spend.near(); if (near != null) event(near, false);
-        fails = 0;
-        if (content.isEmpty()) return; // (nothing to add: the next message goes into the last one)
-        JsonObject m = new JsonObject(); m.addProperty("role", "assistant"); m.add("content", content); messages.add(m);
-        if (!stop.equals("tool_use")) return;
-        boolean blocked = false;
-        for (Call c : calls) owed.put(c.id, c); spoke = calls.stream().allMatch(c -> c.name.equals("say"));
-        for (Call c : calls) {
-            c.at = g.tickCount;
-            if (c.name.equals("stop")) { answer(c, stop(), null); blocked = false; }
-            else if (c.name.equals("wait")) continue;
-            else if (blocked || Tools.hands(c.name) && (hands != null || !line.isEmpty())) { if (!blocked) wake = true; line.add(c); blocked = true; } // (behind an older job: told so at once)
-            else { begin(c); blocked = hands == c; }
-        }
-        // (a wait beside a call that came straight back isn't held: the message would hold that result up. "Said." is no news, and a call his hands are on has none yet)
-        boolean idle = hands == null && line.isEmpty(), news = calls.stream().anyMatch(x -> results.containsKey(x.id) && !x.name.equals("say"));
-        for (Call c : calls) if (c.name.equals("wait") && (idle || news)) answer(c, idle ? "No call is running." : "No news. The wait ended after 0 seconds.", null);
-    }
-    /** The conversation can't go on: a new one, his hands and what he was told still there. */
-    private void fresh() {
-        while (!messages.isEmpty()) messages.remove(0); owed.clear(); results.clear(); wake = false; late = false; line.clear();
-        if (hands != null) { ClaudeLife.interrupt(g, "his conversation was lost", false); hands = null; } g.commandActive = false;
-        news.add(0, "[session] Your conversation up to here was lost; this is a new one. " + Tools.arrival(g, g.owner())); gen++;
+    /** A new conversation in the middle of his day: how things stand, and what his hands are on. */
+    void anew(String why) {
+        for (Call c : owed.values()) c.loose = true; for (Call c : line) c.loose = true; if (hands != null) hands.loose = true; owed.values().removeIf(c -> true);
+        news.removeIf(n -> n.startsWith("[session] ") && n.contains("You're in the game.")); news.add(0, "[session] " + why + " " + Tools.arrival(g, g.owner()).substring(10) + (hands == null ? "" : " Your hands are on job " + hands.job.id + " (" + hands.job.what + "), " + (g.tickCount - hands.job.began) / 20 + " s so far: it goes on unless you stop it."));
     }
 
     /** A line of his in chat, as a player's: everyone on the server reads it. */

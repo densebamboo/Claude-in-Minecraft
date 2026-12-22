@@ -40,7 +40,7 @@ import net.minecraft.world.phys.AABB;
 
 /**
  * Stage 2989, never in the gate: the real model in eleven moments, seven from the user's own play and four loops from the logs, at the game's real speed.
- * -Dclaude.mindTrial=legacy or model:effort, -Dclaude.mindScenes=1,2,... (all when left out). It runs in the practice copy's game, whose own settings hold
+ * -Dclaude.mindTrial=legacy, model:effort, or session:model:effort (a Claude Code session, which tools/mind/play.mjs brings in; no key, no API money), -Dclaude.mindScenes=1,2,... (all when left out). It runs in the practice copy's game, whose own settings hold
  * the key; it costs money, so it does nothing without that property. Measured here: what was so at the end, seconds to his first word and his first move.
  * Whether what he said was right is read off the log.
  */
@@ -48,6 +48,7 @@ final class MindTrials {
     private MindTrials() {}
     private record Scene(String name, String line, int secs, Runnable set, Supplier<String> end) {}
     private static int at = -1, t0, quiet, firstSay, firstMove, jobs; private static long nextTick; private static List<Integer> list; private static final List<BoundingBox> houses = new ArrayList<>(); private static final Set<Integer> entered = new LinkedHashSet<>();
+    private static boolean session; private static int unseated;
     private static Mob foe; private static BlockPos o; private static int yes; private static float low; private static final Set<Mob> kept = new LinkedHashSet<>(); // (the scene's own creatures; any other is taken out)
     /** A second line from them, said once the first job is under way; what had come true by when. */
     private static String then; private static Supplier<Boolean> under; private static int saidThen = -1, sawFirst = -1, sawSecond = -1; private static Supplier<Boolean> first, second;
@@ -57,13 +58,13 @@ final class MindTrials {
         long now = System.nanoTime(); if (nextTick == 0 || now - nextTick > 2_000_000_000L) nextTick = now; nextTick += 50_000_000L; // (the test server ticks as fast as it can: his thinking takes real seconds)
         try { while (System.nanoTime() < nextTick) Thread.sleep(1); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         if (list == null) {
-            boolean legacy = how.equals("legacy"), dry = how.startsWith("dry"); // (dry:medium: a stand-in that only looks round, to see the scenes before paying for them)
+            session = how.startsWith("session:"); boolean legacy = how.equals("legacy"), dry = how.startsWith("dry"); // (dry:medium: a stand-in that only looks round, to see the scenes before paying for them)
             if (dry) Mind.testHead = rq -> { var m = rq.getAsJsonArray("messages"); String last = m.get(m.size() - 1).toString(); return com.google.gson.JsonParser.parseString("{\"content\":[" + (last.contains(" says: ") ? "{\"type\":\"tool_use\",\"id\":\"l1\",\"name\":\"look\",\"input\":{}}" : "{\"type\":\"text\",\"text\":\"-\"}") + "],\"stop_reason\":\"" + (last.contains(" says: ") ? "tool_use" : "end_turn") + "\",\"usage\":{}}").getAsJsonObject(); };
-            Config.HEAD.set(legacy ? "legacy" : "mind"); if (!legacy) { Config.MIND_MODEL.set(how.split(":")[0]); Config.MIND_EFFORT.set(how.split(":")[1]); Config.MIND_HOURLY.set(0.0); Config.MIND_BUDGET.set(Double.parseDouble(System.getProperty("claude.mindStop", "2.88"))); } // (the hour's cap is for play; the trials' own limit is the user's 3 USD in all, 0.11 of it the old head's)
+            Config.HEAD.set(legacy ? "legacy" : "mind"); if (!legacy) { String[] m = how.split(":"); Config.MIND.set(session ? "session" : "api"); if (session) Config.MIND_LISTEN.set("127.0.0.1:25582"); /* (not the port a game of the user's may have) */ Config.MIND_MODEL.set(m[session ? 1 : 0]); Config.MIND_EFFORT.set(m[session ? 2 : 1]); Config.MIND_HOURLY.set(0.0); Config.MIND_BUDGET.set(Double.parseDouble(System.getProperty("claude.mindStop", "2.88"))); } // (the hour's cap is for play; the trials' own limit is the user's 3 USD in all, 0.11 of it the old head's)
             ClaudeBodyTest.check(ClaudeLife.brain() && Mind.leads() == !legacy, "no key in this game's settings, or it's turned off: the real model can't be asked here");
             list = new ArrayList<>(); for (String s : System.getProperty("claude.mindScenes", "1,2,3,4,5,6,7,8,9,10,11").split(",")) list.add(Integer.parseInt(s.trim())); at = 0; t0 = t[0];
         }
-        int in = t[0] - t0, n = list.get(at); if (Mind.leads() && !how.startsWith("dry")) Mind.testHead = in < 20 ? rq -> com.google.gson.JsonParser.parseString("{\"content\":[],\"stop_reason\":\"end_turn\"}").getAsJsonObject() : null; // (between two scenes nobody is asked)
+        int in = t[0] - t0, n = list.get(at); if (Mind.leads() && !session && !how.startsWith("dry")) Mind.testHead = in < 20 ? rq -> com.google.gson.JsonParser.parseString("{\"content\":[],\"stop_reason\":\"end_turn\"}").getAsJsonObject() : null; // (between two scenes nobody is asked)
         if (in == 0) o = new BlockPos(56000, 160, 56000 + 400 * n);
         if (in % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 5, o);
         if (in < 20) return true;
@@ -76,6 +77,8 @@ final class MindTrials {
         for (var m : level.getEntitiesOfClass(Mob.class, new AABB(o).inflate(60))) if (m != foe && !kept.contains(m)) m.discard();
         if (n == 4 && in == 60) { var p = floor(level, houses.get(0)); c.teleportTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5); Watchdog.teleported(c); stand(level, mock[0], p.relative(Direction.NORTH)); } // (he has seen the village from its middle, as they walked in)
         if (n == 10 && in > 80 && in < 95) com.claudemod.entity.life.Perception.glance(c); if (n == 10 && in == 80) { var i = new ItemEntity(level, o.getX() + 6.5, o.getY() + 8, o.getZ() + 0.5, new ItemStack(Items.ROTTEN_FLESH, 4)); i.setDeltaMovement(0, 0, 0); i.setThrower(mock[0]); i.setUnlimitedLifetime(); c.getLookControl().setLookAt(i); level.addFreshEntity(i); } // (thrown up there before his eyes)
+        for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, mock[0].getBoundingBox().inflate(1, 0.5, 1))) if (n >= 12) i.playerTouch(mock[0]); // (what lies at their feet goes into their pack, as with any player: a test's player has no tick of its own)
+        if (session && in == 99 && c.mind != null && c.mind.gone() != null) { t0++; if (++unseated == 20 * 180) ClaudeBodyTest.check(false, "no session sat down in three minutes: " + c.mind.gone()); return true; } unseated = 0; // (each scene is a new conversation: the last one's session is gone, the next has to come in)
         if (in < 100) return true; // (he comes in and has a few seconds to look about)
         if (in == 100) { if (foe != null) foe.setNoAi(false); kept.forEach(m -> m.setNoAi(false)); } if (in == 100) { ClaudeChat.lastSaid = null; jobs = c.jobs.isEmpty() ? 0 : c.jobs.peekLast().id; ClaudeMod.LOGGER.info("[Claude trial] {} says: {}", mock[0].getGameProfile().getName(), s.line); ChatListener.respond(mock[0], s.line, false); return true; }
         if (firstSay < 0 && ClaudeChat.lastSaid != null) firstSay = in - 100; if (firstMove < 0 && !c.jobs.isEmpty() && c.jobs.peekLast().id > jobs) firstMove = in - 100; low = Math.min(low, c.getHealth());
@@ -87,10 +90,10 @@ final class MindTrials {
         boolean idle = Mind.leads() ? c.mind != null && c.mind.quiet() : !c.commandActive && !c.planning && ClaudeLife.handsFree(c); quiet = idle ? quiet + 1 : 0;
         if (in < 100 + 20 * s.secs && (in < 100 + 20 * 12 || quiet < 20 * 8) && !c.isSleeping()) return true;
         ClaudeMod.LOGGER.info("[Claude trial] RESULT {} scene {} \"{}\": {}; first word {} s, first move {} s, over at {} s, {} job(s), lowest health {}{}", how, n, s.line, s.end.get(), firstSay < 0 ? "-" : firstSay / 20.0, firstMove < 0 ? "-" : firstMove / 20.0, (in - 100) / 20, (c.jobs.isEmpty() ? 0 : c.jobs.peekLast().id) - jobs, (int) low,
-                Mind.leads() && c.mind != null ? ", " + c.mind.asks() + " requests, " + String.format(java.util.Locale.ROOT, "%.3f", Mind.spent()) + " USD in all" : "");
+                Mind.leads() && c.mind != null ? ", " + c.mind.asks() + (session ? " calls" : " requests, " + String.format(java.util.Locale.ROOT, "%.3f", Mind.spent()) + " USD in all") : "");
         ClaudeLife.interrupt(c, "the trial's next scene", false); c.commandActive = false; c.playerGoal = ""; if (c.isSleeping()) c.stopSleepInBed(true, true); if (c.mind != null) c.mind.close(); c.mind = null; ClaudeBodyTest.hEnd(c, level, o); if (foe != null) foe.discard();
         t0 = t[0] + 1; if (++at < list.size()) return true;
-        Config.HEAD.set("legacy"); list = null; Mind.testHead = null; ClaudeBodyTest.pass(stage, t, "the trial is over: " + how); return true;
+        Config.HEAD.set("legacy"); Config.MIND.set("api"); list = null; Mind.testHead = null; ClaudeBodyTest.pass(stage, t, "the trial is over: " + how); return true;
     }
 
     private static Scene scene(int n, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

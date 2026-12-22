@@ -70,6 +70,10 @@ public final class ClaudeCommands {
                     .requires(src -> src.hasPermission(2))
                     .then(Commands.literal("mind").executes(ctx -> head(ctx.getSource(), "mind")))
                     .then(Commands.literal("legacy").executes(ctx -> head(ctx.getSource(), "legacy"))))
+                .then(Commands.literal("mind") // (the API or a session, changed while he plays: Mind.session is read each tick)
+                    .requires(src -> src.hasPermission(2))
+                    .then(Commands.literal("api").executes(ctx -> mind(ctx.getSource(), "api")))
+                    .then(Commands.literal("session").executes(ctx -> mind(ctx.getSource(), "session"))))
                 .then(Commands.literal("context")
                     .requires(src -> src.hasPermission(2))
                     .executes(ctx -> {
@@ -84,6 +88,12 @@ public final class ClaudeCommands {
         com.claudemod.Config.HEAD.set(which); com.claudemod.Config.HEAD.save();
         boolean on = which.equals("legacy") || com.claudemod.mind.Mind.leads(); // (the new one needs the key and enableLlm)
         src.sendSuccess(() -> Component.literal("claude's head: " + which + (on ? "" : ", but it has no key to think with: the old one still has him")).withStyle(ChatFormatting.GRAY), true);
+        return 1;
+    }
+
+    private static int mind(CommandSourceStack src, String which) {
+        com.claudemod.Config.MIND.set(which); com.claudemod.Config.MIND.save();
+        src.sendSuccess(() -> Component.literal("claude's mind: " + which + (com.claudemod.mind.Mind.leads() ? "" : ", once his head is mind")).withStyle(ChatFormatting.GRAY), true);
         return 1;
     }
 

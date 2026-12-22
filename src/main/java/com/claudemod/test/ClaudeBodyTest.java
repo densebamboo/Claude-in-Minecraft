@@ -11505,6 +11505,7 @@ public final class ClaudeBodyTest {
             case 2542: return BlazeHoldStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 2480: return DrownStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 2989: return MindTrials.run(stage, t, c, h, level, mock); // (the real model, only when asked for: -Dclaude.mindTrial)
+            case 2958: return SessionStages.run(stage, t, c, h, level, mock); // (a session is his mind)
             case 2977, 2978, 2979, 2980, 2981, 2982, 2983, 2984, 2985, 2986, 2987, 2970, 2971, 2972, 2973: return MindStages.run(stage, t, c, h, level, mock); // (his one mind)
             case 2950, 2954, 2955, 2956, 2957, 2974, 2975, 2976: return BrainStages.run(stage, t, c, h, level, mock); // (the brain leads; its own class: this one's constant pool is full)
             case 2900: case 2901: case 2902: case 2903: case 2904: case 2905: case 2906: case 2907: case 2908: case 2909: case 2910: return AloneStages.run(stage, t, c, h, level, mock); // (playing alone, nobody on: its own class)

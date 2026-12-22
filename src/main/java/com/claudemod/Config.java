@@ -50,6 +50,14 @@ public class Config {
             .comment("What thinks for him. \"legacy\": his rules and planner. \"mind\": one running conversation that plays the body through tools (new, being tested).")
             .define("head", "legacy");
 
+    public static final ModConfigSpec.ConfigValue<String> MIND = BUILDER
+            .comment("With head = mind: who his mind is. \"api\": the API, with the key above. \"session\": a Claude Code session that plays him through a small tool server in the mod (tools/mind/play.mjs starts one). Read while he plays.")
+            .define("mind", "api");
+
+    public static final ModConfigSpec.ConfigValue<String> MIND_LISTEN = BUILDER
+            .comment("With mind = session: where that tool server listens, host:port. 127.0.0.1 is this machine only; \"private\" as the host is this machine's own address on its private network (a container's). A public address is refused. Whoever connects needs the token in claude-mind-session.json in the game folder, a new one each start.")
+            .define("mindListen", "127.0.0.1:25581");
+
     public static final ModConfigSpec.ConfigValue<String> MIND_MODEL = BUILDER
             .comment("With head = mind: the model he thinks with.")
             .define("mindModel", "claude-opus-5-6");

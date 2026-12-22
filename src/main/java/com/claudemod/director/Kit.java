@@ -268,7 +268,7 @@ public final class Kit {
         if (i instanceof net.minecraft.world.item.PickaxeItem) return w(i == Items.DIAMOND_PICKAXE ? "kit.diamond_pick_s" : "kit.iron_pick_s", 900); // (diamonds and gold need iron, obsidian diamond: the goal waits on it)
         if (i instanceof net.minecraft.world.item.SwordItem sw) {
             double best = 1; for (int k = 0; k < g.inventory.items.getContainerSize(); k++) if (g.inventory.items.getItem(k).getItem() instanceof net.minecraft.world.item.SwordItem o) best = Math.max(best, 4 + o.getTier().getAttackDamageBonus());
-            double nw = 4 + sw.getTier().getAttackDamageBonus(), mob = w("kit.mob_hp", 20), swing = w("kit.swing_s", 0.625);
+            double nw = 4 + sw.getTier().getAttackDamageBonus(), mob = w("kit.mob_hp", 20), swing = com.claudemod.entity.goals.WorkGoal.hitS(com.claudemod.entity.goals.WorkGoal.weaponSpeed(g, new ItemStack(sw))); // (the speed the game gives him with it, as his fights are priced: on rr-audit a hurt mob's half second is all he waits; stage 2947)
             double saved = w("kit.trip_kills", 15) * Math.max(0, (Math.ceil(mob / best) - Math.ceil(mob / nw)) * swing);
             return saved + saved * w("kit.fight_hits_per_s", 0.4) * dmg * (1 - red(a, t, dmg)) * hpS;
         }

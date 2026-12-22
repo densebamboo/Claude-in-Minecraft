@@ -89,7 +89,7 @@ public final class Enchanting {
     /** Seconds a trip's fights save with extra damage a hit on that weapon (share: of the trip's kills it counts on). */
     static double swingsSaved(ClaudeEntity g, ItemStack on, double extra, double share) {
         double base = on.getItem() instanceof net.minecraft.world.item.SwordItem sw ? 4 + sw.getTier().getAttackDamageBonus() : on.getItem() instanceof net.minecraft.world.item.AxeItem ax ? 7 + ax.getTier().getAttackDamageBonus() : 1;
-        double mob = w("kit.mob_hp", 20), swing = w("kit.swing_s", 0.625), hpS = w("kit.hp_s", 6), dmg = Decide.hitHp();
+        double mob = w("kit.mob_hp", 20), swing = com.claudemod.entity.goals.WorkGoal.hitS(com.claudemod.entity.goals.WorkGoal.weaponSpeed(g, on)), hpS = w("kit.hp_s", 6), dmg = Decide.hitHp();
         double saved = share * w("kit.trip_kills", 15) * Math.max(0, (Math.ceil(mob / base) - Math.ceil(mob / (base + extra))) * swing);
         return saved + saved * w("kit.fight_hits_per_s", 0.4) * Decide.throughArmor(g, dmg) * hpS; // (fewer swings, fewer hits taken: Kit.worth's sword)
     }

@@ -51,6 +51,7 @@ final class RehStages {
             case 2995: return st2995(stage, t, c, h, level, mock);
             case 2999: return st2999(stage, t, c, h, level);
             case 2988: return st3000(stage, t, c, h, level);
+            case 2947: return st2947(stage, t, c, h);
             case 2996: case 2997: return st2996(stage, t, c, h, level);
             case 2993: return st2993(stage, t, c, level);
             default: return false;
@@ -407,6 +408,18 @@ final class RehStages {
         String said = (s3000Part == 0 ? "a walk 1,500 off" : "his walker's alone") + ": its end " + (loaded ? "loaded " + (t[0] - s3000T) + " tick(s) in by " + s3000By : "never loaded in 10 s") + ", he's " + (int) c.position().distanceTo(o.getBottomCenter()) + " on his way, " + c.currentTask;
         com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2988 {}", said); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; check(!loaded, "the land at the walk's far end made on the server's tick: " + said);
         if (s3000Part++ == 0) { s3000T = 0; return true; } c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0, 0); com.claudemod.entity.life.Watchdog.teleported(c); pass(stage, t, said); return true;
+    }
+    /** Stage 2947: iron on him but for his head, no sword and no pick. At vanilla's speed a sword's fights saved are worth more an ingot than the pick (0.625 s a swing); at rr-audit's, where a hurt mob's half second is all he waits, the pick is: with three ingots that's what he makes. */
+    private static boolean st2947(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); return true; } if (t[0] < 10) return true;
+        var speed = c.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_SPEED); boolean set = c.ironSetMade; c.ironSetMade = false; c.getInventory().clearContent();
+        for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY);
+        c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+        if (t[0] < 30) return true; // (the armor's points are on him a tick after)
+        String[] said = new String[2]; for (int k = 0; k < 2; k++) { speed.setBaseValue(k == 0 ? 4 : 1024); var l = new java.util.ArrayList<>(com.claudemod.director.Kit.missing(c, true).keySet()); said[k] = l.stream().map(i -> net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).getPath()).filter(n -> n.equals("iron_sword") || n.equals("iron_pickaxe")).toList().toString(); }
+        speed.setBaseValue(4); c.ironSetMade = set; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) c.setItemSlot(sl, ItemStack.EMPTY);
+        String how = "armor " + c.getArmorValue() + ", at vanilla's speed " + said[0] + ", at 1024 " + said[1];
+        check(said[0].equals("[iron_sword, iron_pickaxe]") && said[1].equals("[iron_pickaxe, iron_sword]"), "the kit's order doesn't read his swing: " + how); pass(stage, t, how); return true;
     }
     /** Stages 2996 and 2997 (the user 2026-12-21: does he use a mod that takes the attack cooldown off to his advantage? On rr-audit his swings were full every tick, and he priced a fight at 0.92 s a swing over 47 prices and took the sword). Three zombies in reach, an iron sword and an iron axe on him, his record of slow fights at vanilla's speed. 2996, his attack speed raised to 1024: the price is at the half second a hurt mob takes no more, the axe in hand, all three dead in near the least time that allows. 2997, vanilla's speed: the sword, his record's pace, as before. */
     private static int s2996T; private static String s2996Said = ""; private static final java.util.List<net.minecraft.world.entity.Mob> s2996M = new java.util.ArrayList<>();

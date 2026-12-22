@@ -107,11 +107,14 @@ public final class NetherRoute {
             com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: his trail comes within {} of the goal at {}, not by his own steps from here: {}; along it as far as {} (NetherRoute.trail)", from.toShortString(), to.toShortString(), (int) Math.sqrt(db), tr.get(ib).toShortString(), q == null ? "no step of his joins the two walks" : "the walk that reaches it comes nearest at " + q.toShortString() + ", " + (int) Math.sqrt(qd) + " from " + e0.toShortString() + " (a death, a portal or ground he never walked between them)", end == null || end.equals(tr.get(ia)) ? "nowhere: no nearer by it" : end.toShortString() + ", " + (int) Math.sqrt(end.distSqr(to)) + " off the goal"); }
         if (end == null || end.equals(tr.get(ia))) return null;
         List<BlockPos> path = new ArrayList<>(); for (BlockPos q = end; ; q = prev.get(q)) { path.add(q); if (q.equals(tr.get(ia))) break; } java.util.Collections.reverse(path);
-        int climb = 0, since = 0; double s = Math.sqrt(da) * WALK + dist.get(end) + (whole ? 0 : offS(g, reader(g), end, to)); List<BlockPos> legs = new ArrayList<>(); BlockPos at = path.get(0), lastEnd = at;
+        Reader rd = reader(g); int climb = 0, since = 0; double s = Math.sqrt(da) * WALK + dist.get(end) + (whole ? 0 : offS(g, rd, end, to)); List<BlockPos> legs = new ArrayList<>(); BlockPos at = path.get(0), lastEnd = at;
+        double hits = 0, blazeS = 0, fortS = 0, risk = 0; if (rd != null) { rd.to = to; // (what lives along it, priced as the search beside it prices its own way: by his steps alone his old way past the spawner was "~50 s" against the search's ~207, and at 9 health with nothing to eat it took him back among its blazes, death 7, dragon run 13:42:31-13:44:15 12-22; stage 3105)
+            for (int i = 1; i < path.size(); i++) { BlockPos q = path.get(i); if (!rd.loaded(q.getX(), q.getZ())) continue; double st = dist.get(q) - dist.get(path.get(i - 1)); hits += st * rd.rate(q.getX(), q.getY(), q.getZ()); blazeS += st * rd.blazesSee(q.getX(), q.getY(), q.getZ()); if (rd.fortGround(q.getX(), q.getY(), q.getZ())) fortS += st; }
+            risk = rd.riskS(hits, blazeS, fortS); s += risk; }
         for (int i = 1; i < path.size(); i++) { BlockPos q = path.get(i); climb += Math.max(0, q.getY() - at.getY());
             if (++since >= 8 || i == path.size() - 1 || Math.abs(q.getY() - lastEnd.getY()) >= 2) { legs.add(q); lastEnd = q; since = 0; }
             at = q; }
-        if (!quiet) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: along his trail, {} cells, {} legs, ~{} s{} (the straight sprint ~{} s; {} ms) (NetherRoute.trail)", from.toShortString(), to.toShortString(), path.size() - 1, legs.size(), (int) s, whole ? "" : ", part way: to " + end.toShortString() + ", the " + (int) Math.sqrt(end.distSqr(to)) + " past it as ground off his roads", (int) h(from.getX(), from.getY(), from.getZ(), to), (System.nanoTime() - t0) / 1000000);
+        if (!quiet) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] Nether {} -> {}: along his trail, {} cells, {} legs, ~{} s{}{} (the straight sprint ~{} s; {} ms) (NetherRoute.trail)", from.toShortString(), to.toShortString(), path.size() - 1, legs.size(), (int) s, risk < 1 ? "" : ", ~" + (int) risk + " of it for what's along it (" + (int) blazeS + " s in blazes' sight, " + (int) fortS + " s on fortress ground)", whole ? "" : ", part way: to " + end.toShortString() + ", the " + (int) Math.sqrt(end.distSqr(to)) + " past it as ground off his roads", (int) h(from.getX(), from.getY(), from.getZ(), to), (System.nanoTime() - t0) / 1000000);
         return new Plan(legs, !whole, s, 0, 0, climb, 0, (System.nanoTime() - t0) / 1000000);
     }
 
@@ -566,6 +569,8 @@ public final class NetherRoute {
             return fortGroundMemo.computeIfAbsent(key(x >> 2, y >> 2, z >> 2), k -> { double r = com.claudemod.entity.life.Weights.w("netherroute.fortress_r", 16), vy = com.claudemod.entity.life.Weights.w("netherroute.fortress_dy", 10);
                 for (BlockPos q : fortPlaces) { double dx = q.getX() - x, dz = q.getZ() - z; if (dx * dx + dz * dz <= r * r && Math.abs(q.getY() - y) <= vy) return true; } return false; });
         }
+        /** What a way's hits, its seconds in blazes' sight (each blaze its own) and its seconds on a fortress's ground come to, as his time: one price for the search's ways and his own trail. */
+        double riskS(double hits, double blazeS, double fortS) { return hits * hitS() + (blazeS > 0 ? blazeS * blazeSecS() : 0) + (fortS > 0 ? fortS * com.claudemod.entity.life.Weights.w("netherroute.fortress_meet_s", 0.05) * fortMeetS() : 0); }
         double minRate() { return Math.min(com.claudemod.entity.life.Weights.w("netherroute.hits_s_warped", 0.001), com.claudemod.entity.life.Weights.w("netherroute.hits_s_wastes", 0.003)); }
         /** One expected hit (a hoglin's, through his armor) at his health and food now, the rods and pearls on him in its death price: a few seconds fed and whole, most of an hour at 5 HP with nothing to eat. */
         double lavaDeath = -1; double lavaDeathS() { if (lavaDeath < 0) lavaDeath = com.claudemod.entity.life.Decide.lavaDeathS(g); return lavaDeath; } // (his death in lava with all he has, once a search)
@@ -653,7 +658,7 @@ public final class NetherRoute {
                 boolean sheer = true; for (int yy = ny + 1; yy <= y; yy++) if (solid(cx, yy, cz)) { sheer = false; break; }
                 if (sheer) { float hp = -dy - 3; if (Leaps.health(g) - hp < Leaps.margin(g)) { why = "a sheer fall of " + (-dy) + " past his HP margin"; return null; } sec += 1 + hp * 1.5 * Leaps.hpPrice(g); why = "a sheer fall of " + (-dy) + ", " + (int) hp + " HP at x" + String.format("%.1f", Leaps.hpPrice(g)); }
             }
-            sec += hits * hitS() + (blazeS > 0 ? blazeS * blazeSecS() : 0) + (fortS > 0 ? fortS * com.claudemod.entity.life.Weights.w("netherroute.fortress_meet_s", 0.05) * fortMeetS() : 0);
+            sec += riskS(hits, blazeS, fortS);
             return new double[] {sec, digs, puts};
         }
     }

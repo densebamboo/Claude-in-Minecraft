@@ -24,6 +24,7 @@ final class BrainStages {
                 case 2957 -> st2957(stage, t);
                 case 2954 -> st2954(stage, t, c, h, level, mock);
                 case 2955, 2956 -> st2955(stage, t, c, h, level, mock);
+                case 2974 -> st2974(stage, t, c, h, level, mock);
                 default -> false;
             };
         } catch (AssertionError e) { ClaudeApi.testHead = null; throw e; }
@@ -175,5 +176,37 @@ final class BrainStages {
         String line = told.lines().filter(x -> x.startsWith("THEIR THINGS")).findFirst().orElse("(no THEIR THINGS line)");
         ClaudeBodyTest.check(line.contains(them.toShortString()) && line.contains("Iron Sword") && line.contains("5 Bread") && line.contains("gone about 29"), "their things as his brain was told them: " + line);
         ClaudeBodyTest.pass(stage, t, "they died in his sight: his brain asked at once, told where their things lay and how long they last, and he went for them by its word"); return true;
+    }
+
+    /**
+     * Stage 2974 (the 12-21 audit, finding 3): three rules read their raw words after his brain had answered them and acted on their own. "dont forget your
+     * stuff" gave up every pile he'd dropped, "don't break the other chests" queued breaking every chest within 32, "loot the chest at 120 64 -30" made that
+     * spot his storage. His brain answers each with words alone here: nothing of his or theirs changes. Then its own word that he leave his things: they're
+     * given up. Red on main: all three set off.
+     */
+    private static boolean st2974(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52954, 160, 54050), chest = o.offset(5, 0, 0), pile = o.offset(-9, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); ClaudeBodyTest.basePlatform(level, o, 14); }
+        if (t[0] == 10) {
+            ClaudeBodyTest.basePlatform(level, o, 14); ClaudeBodyTest.hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c); c.prefs.put("stay_close", "yes"); c.prefs.remove("storage_at"); c.nextPlanTick = c.tickCount + 20 * 600;
+            level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2);
+            var e = new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_CHESTPLATE)); e.setDeltaMovement(0, 0, 0); level.addFreshEntity(e);
+            ClaudeLife.ownAgain(c, java.util.List.of(e)); com.claudemod.entity.life.DeathLog.died(c, level, pile, java.util.List.of(e));
+        }
+        if (t[0] < 20) return true;
+        var piles = com.claudemod.entity.life.DeathLog.of(c); var mine = piles.get(piles.size() - 1); String was = mine.status; java.util.List<String> wrong = new java.util.ArrayList<>();
+        com.claudemod.llm.ChatListener.respond(mock[0], "dont forget your stuff", false);
+        if (!mine.pending()) { wrong.add("\"dont forget your stuff\" and his pile is " + mine.status); mine.status = "pending"; }
+        com.claudemod.llm.ChatListener.handle(mock[0], reply("ok, leaving them alone", "none", "", ""), "ok, leaving them alone", "don't break the other chests");
+        if (c.tasks.stream().anyMatch(q -> q instanceof com.claudemod.entity.life.Task.Break b && b.pos().equals(chest))) { wrong.add("\"don't break the other chests\" and breaking the one at " + chest.toShortString() + " is on his list"); c.tasks.clear(); }
+        com.claudemod.llm.ChatListener.handle(mock[0], reply("sure, later", "none", "", ""), "sure, later", "loot the chest at 120 64 -30");
+        if (!c.pref("storage_at", "").isEmpty()) wrong.add("\"loot the chest at 120 64 -30\" and his storage goes at " + c.pref("storage_at", ""));
+        var leave = reply("ok, leaving it", "none", "", ""); leave.add("standing", com.google.gson.JsonParser.parseString("[{\"key\":\"dropped_things\",\"value\":\"leave\"}]"));
+        com.claudemod.llm.ChatListener.handle(mock[0], leave, "ok, leaving it", "nah leave your stuff, i'll make you new armor"); boolean gone = !mine.pending() && !c.prefs.containsKey("dropped_things");
+        c.prefs.remove("storage_at"); level.setBlock(chest, Blocks.AIR.defaultBlockState(), 2); String end = mine.status; mine.status = "abandoned: stage over"; ClaudeBodyTest.hEnd(c, level, o);
+        ClaudeBodyTest.check(was.equals("pending"), "scene: no pile of his to forget: " + was); ClaudeBodyTest.check(wrong.isEmpty(), "his brain only spoke, and a rule acted on their words: " + String.join("; ", wrong));
+        ClaudeBodyTest.check(gone, "his brain said to leave his things and the pile is " + end);
+        ClaudeBodyTest.pass(stage, t, "their words set off nothing his brain didn't say; its word to leave his things gave the pile up"); return true;
     }
 }

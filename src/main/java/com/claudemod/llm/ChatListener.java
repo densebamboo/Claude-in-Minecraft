@@ -34,8 +34,6 @@ public final class ChatListener {
         var heard = ClaudeEntity.activeFor(player); // "it despawned": his own clock on his things answers that, exactly (gone: he agrees and stops; time left: he says how much)
         if (heard.isPresent()) com.claudemod.entity.life.ExactSpot.heardEnd(heard.get(), rawMessage);
         var mine = com.claudemod.entity.life.Whereabouts.claudeOf(player); // (activeFor is empty while they spectate)
-        if (mine != null && rawMessage.matches("(?is).*\\b(skip|leave|forget|abandon|ditch|never ?mind)\\b.*\\b(drops?|piles?|stuff|things|items|loot)\\b.*")) // they said so: his pending death piles are given up
-            for (var d : com.claudemod.entity.life.DeathLog.of(mine)) if (d.pending()) com.claudemod.entity.life.DeathLog.abandon(mine, d, "they said to leave it");
         if (heard.isPresent()) com.claudemod.entity.life.ExactSpot.heardStart(heard.get(), rawMessage); // ("treat this as a lesson": the lesson opens on their word, not the chat model's goal) // ("lesson over": the lesson he's in ends)
         if (heard.isPresent() && com.claudemod.entity.life.Consent.heard(heard.get(), player, rawMessage)) return; // "yes break it": their go-ahead for the hold he just said
         if (heard.isPresent() && com.claudemod.entity.life.Clocks.heardDespawn(heard.get(), player, rawMessage) != null) return;
@@ -149,22 +147,10 @@ public final class ChatListener {
             if (at != null) { g.adoptMineAt = at.immutable(); g.prefs.put("new_mine", "yes"); }
             else ClaudeChat.say(player, "which one? i can't see you from here, send me its coords", "adopt mine: can't see them");
         }
-        // "break the chests that aren't in your storage": done, not discussed
         String low = rawMessage.toLowerCase();
-        if (low.matches(".*(break|get rid of|pick up|remove|take).*chests?.*(aren'?t|not in|outside|other|extra|stray).*")
-                || low.matches(".*(break|get rid of|pick up|remove|take).*(other|extra|stray|random|leftover).*chests?.*")) {
-            com.claudemod.ClaudeMod.LOGGER.info("[Claude command] {}", ClaudeLife.breakStrayChests(g, player));
-            return;
-        }
         if (g.prefs.containsKey("storage_at") && low.matches(".*(fill|finish|complete|add|place|put|another|3rd|third|more).*(chest|row|layer|storage|stack|it in).*")
                 && !low.matches(".*(break|get rid of|remove|take).*") && !low.matches(".*-?[0-9]+[ ,]+-?[0-9]+[ ,]+-?[0-9]+.*")) { // filling in his storage (not a new spot): done, not discussed
             com.claudemod.ClaudeMod.LOGGER.info("[Claude command] {}", ClaudeLife.fillStorageNow(g, player));
-            return;
-        }
-        // "put your storage chests at x y z": that's where his storage goes, set up there now (not a chest dropped next to them)
-        var storage = java.util.regex.Pattern.compile("(?:storage|chests?)[^0-9-]*?(-?[0-9]+)[ ,]+(-?[0-9]+)[ ,]+(-?[0-9]+)").matcher(rawMessage.toLowerCase());
-        if (storage.find()) {
-            ClaudeLife.setUpStorageNow(g, player, new net.minecraft.core.BlockPos(Integer.parseInt(storage.group(1)), Integer.parseInt(storage.group(2)), Integer.parseInt(storage.group(3))));
             return;
         }
         if (ClaudeLife.bedtimeWords(rawMessage) && !action.equals("stop")) { // "go to bed claude": the sleep step (the reply made it go_to home, his unfinished door, for 10 minutes)

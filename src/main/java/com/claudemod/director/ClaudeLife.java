@@ -6309,15 +6309,6 @@ public final class ClaudeLife {
     }
 
     /** Down at the mining level: a chest in the wall there (his stash), and the loot goes in it, sorted. Back to it when he's nearly full. */
-    /** They told him where his storage goes: set it up there now (and use it from then on). */
-    public static void setUpStorageNow(ClaudeEntity g, ServerPlayer player, BlockPos at) {
-        g.prefs.put("storage_at", at.getX() + " " + at.getY() + " " + at.getZ());
-        clearTasks(g); g.skillQueue.clear();
-        toWork(g);
-        String r = stashAtLevel(g, ((ServerLevel) g.level()));
-        ClaudeMod.LOGGER.info("[Claude command] storage goes at {}: {}", at.toShortString(), r);
-    }
-
     private static String stashAtLevel(ClaudeEntity g, ServerLevel level) {
         BlockPos chest = null;
         BlockPos askedAt = storageAt(g);
@@ -8456,23 +8447,6 @@ public final class ClaudeLife {
         String r = runSkill(g, player, new Skills.Step("place", "chest", 2));
         ClaudeMod.LOGGER.info("[Claude command] fill in the storage: {}", r);
         return r;
-    }
-
-    /** "Break the chests that aren't in your storage": every chest of his within 32 outside the storage (never theirs), broken and picked up. */
-    public static String breakStrayChests(ClaudeEntity g, ServerPlayer player) {
-        ServerLevel level = ((ServerLevel) g.level());
-        List<BlockPos> found = findAll(level, g.blockPosition(), 32, b -> b.is(Blocks.CHEST), 60);
-        StringBuilder why = new StringBuilder();
-        for (BlockPos q : found) why.append(q.toShortString()).append(isStorageSpot(g, q) ? " storage" : isStoragePair(level, g, q) ? " storage-pair" : PlayerProfile.placedBy(player).contains(q) ? " theirs" : " stray").append("; ");
-        ClaudeMod.LOGGER.info("[Claude command] chests within 32 of {}: {}", g.blockPosition().toShortString(), why);
-        found.removeIf(q -> isStorageSpot(g, q) || isStoragePair(level, g, q)); // they asked: every chest but the storage (theirs too)
-        if (found.isEmpty()) return "no chests left outside the storage";
-        g.skillQueue.clear();
-        toWork(g);
-        for (BlockPos q : found) { g.tempStations.add(q.immutable()); g.myStations.remove(q); g.tasks.add(new Task.Break(q)); }
-        g.tasks.add(new Task.Pickup(120));
-        ClaudeMod.LOGGER.info("[Claude command] breaking {} chests outside his storage: {}", found.size(), found);
-        return "breaking " + found.size() + " chests outside the storage";
     }
 
     /** A walkway cell of his mine (not the storage notch). */
@@ -16260,6 +16234,7 @@ public final class ClaudeLife {
             g.awaitingAnswerUntil = 0; // an answer (like "3 wide 4 tall"): stop waiting and get on with it
             String k = o.get("key").getAsString();
             String bad = com.claudemod.entity.life.JobSpec.check(k, v); if (bad != null) { com.claudemod.entity.life.JobSpec.refused(g, bad); continue; } v = com.claudemod.entity.life.JobSpec.norm(k, v); // (a value his builder can't build is said, never kept and built as the default)
+            if (k.equals("dropped_things")) { if (v.equals("leave")) for (var d : com.claudemod.entity.life.DeathLog.of(g)) if (d.pending()) com.claudemod.entity.life.DeathLog.abandon(g, d, "they said to leave it"); continue; } // (done here, no standing word: his next pile is his again)
             String before = g.prefs.get(k);
             if (v.isEmpty() || v.equals("none") || v.equals("off")) g.prefs.remove(k);
             else g.prefs.put(k, v);

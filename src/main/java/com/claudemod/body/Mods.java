@@ -1,0 +1,111 @@
+package com.claudemod.body;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassVisitor;
+import org.objectweb.asm.Handle;
+import org.objectweb.asm.MethodVisitor;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
+
+import com.claudemod.ClaudeMod;
+
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforgespi.locating.IModFile;
+
+/** The mods' own class files: where a mod's client takes a message, a window or a key. Read on a thread of its own, one mod at a time and only when something of it comes up. */
+final class Mods {
+    private Mods() {}
+    private static final String[] GAME = {"net/minecraft/", "net/neoforged/", "com/mojang/", "java/", "javax/", "jdk/", "sun/", "[", "it/unimi/", "com/google/", "io/netty/", "org/slf4j/", "org/apache/", "org/joml/", "org/lwjgl/", "org/spongepowered/", "org/objectweb/", "org/jetbrains/"};
+    /** The game's, the loader's or a library's they ship: never a mod's. */
+    static boolean game(String cls) { for (String g : GAME) if (cls.startsWith(g)) return true; return false; }
+
+    /** What one mod file's client code takes, each a method {class, name, descriptor}: hears: the server's messages, by their class; opens: those of them that put a screen up; windows: where it says which screen draws which window; keys: what listens for one. */
+    record Code(IModFile file, Map<String, List<String[]>> hears, Set<String> opens, List<String[]> windows, List<String[]> keys) {}
+
+    private static volatile Map<String, IModFile> home; private static Map<String, List<String>> kids; private static volatile Map<IModFile, List<String>> binders;
+    private static final Map<IModFile, Code> read = new ConcurrentHashMap<>(); private static final Set<Object> asked = ConcurrentHashMap.newKeySet();
+    private static final ExecutorService READER = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "claude-mods-reader"); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); return t; });
+
+    /** The mod file that class is in; null: none of them, or not known yet. */
+    static IModFile file(String cls) { var h = home; return h == null ? null : h.get(cls); }
+    static byte[] bytes(String cls) {
+        IModFile f = game(cls) ? null : file(cls); if (f == null) return null;
+        try { var p = f.findResource(cls + ".class"); return p != null && Files.exists(p) ? Files.readAllBytes(p) : null; } catch (IOException e) { return null; }
+    }
+    private static void later(Object what, Runnable r) { if (asked.add(what)) READER.execute(() -> { long from = System.nanoTime(); try { index(); r.run(); } catch (RuntimeException | LinkageError e) { ClaudeMod.LOGGER.warn("[Claude client] {} couldn't be read (Mods.later)", what, e); } ClaudeMod.LOGGER.info("[Claude client] {} read in {} ms (Mods.later)", what, (System.nanoTime() - from) / 1_000_000); }); }
+
+    /** The code of the mod file that class is in. null: still being read, ask again. */
+    static Code of(String cls) {
+        if (home == null) { later("the mods' class names", () -> {}); return null; } IModFile f = file(cls); return f == null ? NONE : of(f);
+    }
+    static Code of(IModFile f) {
+        Code c = read.get(f); if (c != null) return c;
+        later(f, () -> { Code r = NONE; try { r = read(f); } finally { read.put(f, r); } }); return null;
+    }
+    private static final Code NONE = new Code(null, Map.of(), Set.of(), List.of(), List.of());
+    /** The mod files with keys of their own, each with the classes that name one. null: still being read. */
+    static Map<IModFile, List<String>> binders() {
+        if (binders == null) later("which mods have keys", () -> { Map<IModFile, List<String>> out = new LinkedHashMap<>(); byte[] word = "net/minecraft/client/KeyMapping".getBytes(StandardCharsets.UTF_8); for (var e : home.entrySet()) if (!game(e.getKey())) { byte[] b = bytes(e.getKey()); if (b != null && holds(b, word)) out.computeIfAbsent(e.getValue(), k -> new ArrayList<>()).add(e.getKey()); } binders = out; });
+        return binders;
+    }
+    private static boolean holds(byte[] in, byte[] word) { outer: for (int i = 0; i <= in.length - word.length; i++) { for (int j = 0; j < word.length; j++) if (in[i + j] != word[j]) continue outer; return true; } return false; }
+
+    private static void index() {
+        if (home != null) return; Map<String, IModFile> in = new HashMap<>(); kids = new HashMap<>();
+        for (var f : ModList.get().getModFiles()) for (var c : f.getFile().getScanResult().getClasses()) { String n = c.clazz().getInternalName(); if (game(n) || in.putIfAbsent(n, f.getFile()) != null) continue;
+            if (c.parent() != null) kids.computeIfAbsent(c.parent().getInternalName(), k -> new ArrayList<>()).add(n); for (var i : c.interfaces()) kids.computeIfAbsent(i.getInternalName(), k -> new ArrayList<>()).add(n); }
+        home = in;
+    }
+    private static Set<String> under(String cls) { Set<String> out = new HashSet<>(); Deque<String> grow = new ArrayDeque<>(List.of(cls)); while (!grow.isEmpty()) for (String k : kids.getOrDefault(grow.poll(), List.of())) if (out.add(k)) grow.add(k); return out; }
+
+    private record Meth(String in, String name, String desc, boolean stat, boolean bare, Set<String> calls) {
+        String key() { return in + "." + name + desc; } String[] by() { return new String[] {in, name, desc}; }
+        boolean takes(String type) { for (Type t : Type.getArgumentTypes(desc)) if (t.getSort() == Type.OBJECT && t.getInternalName().startsWith(type)) return true; return false; }
+        /** It writes or reads the message, or is the server's own side. */
+        boolean other() { for (Type t : Type.getArgumentTypes(desc)) if (t.getDescriptor().matches(".*(ByteBuf|/ServerPlayer|/ServerLevel|/MinecraftServer|/ServerGamePacketListenerImpl);")) return true; return bare || name.equals("<init>") || !desc.endsWith(")V"); } }
+
+    private static Code read(IModFile f) {
+        Map<String, Meth> all = new HashMap<>(); Map<String, String> sup = new HashMap<>(); Set<String> msgs = under("net/minecraft/network/protocol/common/custom/CustomPacketPayload");
+        for (var e : home.entrySet()) { if (e.getValue() != f) continue; byte[] b = bytes(e.getKey()); if (b == null) continue;
+            try { new ClassReader(b).accept(new ClassVisitor(Opcodes.ASM9) { String in;
+                @Override public void visit(int v, int a, String n, String s, String up, String[] i) { in = n; if (up != null) sup.put(n, up); }
+                @Override public MethodVisitor visitMethod(int a, String n, String d, String s, String[] x) { Meth m = new Meth(in, n, d, (a & Opcodes.ACC_STATIC) != 0, (a & Opcodes.ACC_ABSTRACT) != 0, new LinkedHashSet<>()); all.put(m.key(), m);
+                    return new MethodVisitor(Opcodes.ASM9) {
+                        @Override public void visitMethodInsn(int op, String o, String k, String kd, boolean itf) { m.calls.add(o + "." + k + kd); }
+                        @Override public void visitInvokeDynamicInsn(String k, String kd, Handle h, Object... args) { for (Object o : args) if (o instanceof Handle c) m.calls.add(c.getOwner() + "." + c.getName() + c.getDesc()); } }; }
+            }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES); } catch (RuntimeException x) { /* (a class file that can't be read: nothing in it is known) */ } }
+        Map<String, Set<Meth>> callers = new HashMap<>(); for (Meth m : all.values()) for (String c : m.calls) callers.computeIfAbsent(c, k -> new HashSet<>()).add(m);
+        // A message: what's handed it and isn't called by another that is; else its own methods.
+        Map<String, List<Meth>> takes = new HashMap<>(); for (Meth m : all.values()) if (!m.other()) for (Type t : Type.getArgumentTypes(m.desc)) if (t.getSort() == Type.OBJECT && msgs.contains(t.getInternalName()) && !(m.in.equals(t.getInternalName()) && !m.stat)) takes.computeIfAbsent(t.getInternalName(), k -> new ArrayList<>()).add(m);
+        Map<String, List<String[]>> hears = new HashMap<>(); Set<String> opens = new HashSet<>();
+        for (String p : msgs) { if (file(p) != f) continue; List<Meth> c = new ArrayList<>(takes.getOrDefault(p, List.of())); Set<String> had = new HashSet<>(); for (String n = p; n != null; n = sup.get(n)) for (Meth m : all.values()) if (m.in.equals(n) && !m.stat && !m.other() && !m.name.startsWith("lambda$") && had.add(m.name + m.desc)) c.add(m);
+            List<Meth> roots = c.stream().filter(m -> callers.getOrDefault(m.key(), Set.of()).stream().noneMatch(k -> k != m && c.contains(k))).toList(); if (roots.isEmpty()) continue;
+            hears.put(p, roots.stream().map(Meth::by).toList()); if (roots.stream().anyMatch(m -> reaches(m, all, "net/minecraft/client/Minecraft.setScreen("))) opens.add(p); }
+        Set<Meth> windows = new LinkedHashSet<>(), keys = new LinkedHashSet<>();
+        for (Meth m : all.values()) {
+            if (m.calls.stream().anyMatch(c -> c.contains(".register") && c.contains("Lnet/minecraft/world/inventory/MenuType;") && !c.contains("(Lnet/minecraft/world/inventory/MenuType;)"))) windows.add(top(m, callers)); // (named by the call, whoever's it is: the loader's event, the game's own list, a library's)
+            if (m.takes("net/neoforged/neoforge/client/event/") && !m.takes("net/neoforged/neoforge/client/event/Register") && (reaches(m, all, ".consumeClick()Z") || reaches(m, all, "net/minecraft/client/KeyMapping.isDown()Z") || reaches(m, all, ".isActiveAndMatches(") || reaches(m, all, "net/minecraft/client/KeyMapping.matches("))) keys.add(m); }
+        return new Code(f, hears, opens, windows.stream().map(Meth::by).toList(), keys.stream().map(Meth::by).toList());
+    }
+    private static Meth top(Meth m, Map<String, Set<Meth>> callers) { Set<Meth> been = new HashSet<>(); while (been.add(m)) { Meth at = m; Meth up = callers.getOrDefault(m.key(), Set.of()).stream().filter(k -> !been.contains(k) && !k.name.equals("<init>") && !k.name.equals("<clinit>")).findFirst().orElse(null); if (up == null || at.takes("net/neoforged/neoforge/client/event/Register")) return at; m = up; } return m; }
+    private static boolean reaches(Meth m, Map<String, Meth> all, String what) {
+        Set<Meth> been = new HashSet<>(List.of(m)); List<Meth> now = List.of(m); for (int deep = 0; deep < 8 && !now.isEmpty(); deep++) { List<Meth> next = new ArrayList<>(); for (Meth k : now) for (String c : k.calls) { if (c.contains(what)) return true; Meth to = all.get(c); if (to != null && been.add(to)) next.add(to); } now = next; } return false;
+    }
+}

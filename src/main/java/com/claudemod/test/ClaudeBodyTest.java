@@ -11755,6 +11755,7 @@ public final class ClaudeBodyTest {
             case 3037: return PlaceStages.st3037(stage, t, c, h, level, mock);
             case 2887: case 2888: case 2936: return ShownStages.run(stage, t, c, h, level, mock);
             case 2863: case 2864: case 2865: case 2866: case 2867: return GuardStages.run(stage[0], stage, t, c, h, level, mock);
+            case 3112: case 3113: case 3114: case 3115: case 3129: return PackTry.run(stage[0], stage, t, c, h, level, mock);
             case 2889: case 2890: case 2891: case 2892: case 2893: case 2894: case 2895: case 2896: case 2911: case 2912: case 2913: case 2914: case 2915: return ClientStages.run(stage[0], stage, t, c, h, level, mock);
             case 2884: return consentStages(stage, t, c, h, level, mock);
             case 2880: case 2881: case 2882: case 2883: case 2021: case 2022: case 2023: case 2024: case 2918: case 2920: case 2568: return OwnerStages.run(stage[0], stage, t, c, h, level, mock);

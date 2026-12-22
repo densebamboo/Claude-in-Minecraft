@@ -1,0 +1,33 @@
+package com.claudemod.body;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+
+/** Items in words, both ways. */
+final class Stacks {
+    private Stacks() {}
+    static String id(Item i) { ResourceLocation k = BuiltInRegistries.ITEM.getKey(i); return k.getNamespace().equals("minecraft") ? k.getPath() : k.toString(); }
+    /** As a player reads it off its name and tooltip. */
+    static String say(ItemStack s) {
+        if (s.isEmpty()) return "empty"; List<String> more = new ArrayList<>(); if (s.has(DataComponents.CUSTOM_NAME)) more.add("named \"" + s.getHoverName().getString() + "\"");
+        var pot = s.get(DataComponents.POTION_CONTENTS); if (pot != null) pot.potion().flatMap(p -> p.unwrapKey()).ifPresent(k -> more.add(k.location().getPath()));
+        for (var kind : List.of(DataComponents.ENCHANTMENTS, DataComponents.STORED_ENCHANTMENTS)) { var all = s.get(kind); if (all != null) for (var e : all.entrySet()) more.add(e.getKey().unwrapKey().map(k -> k.location().getPath()).orElse("an enchantment") + " " + e.getIntValue()); }
+        if (s.isDamaged()) more.add((s.getMaxDamage() - s.getDamageValue()) + " uses left"); return s.getCount() + " " + id(s.getItem()) + (more.isEmpty() ? "" : " (" + String.join(", ", more) + ")");
+    }
+    private static String flat(String s) { return s.toLowerCase().replaceAll("[ _'-]+", ""); }
+    /** Called that: its id, with or without its mod, or the name on it. */
+    static boolean is(ItemStack s, String name) { if (s.isEmpty()) return false; ResourceLocation k = BuiltInRegistries.ITEM.getKey(s.getItem()); String n = flat(name); return n.equals(flat(k.toString())) || n.equals(flat(k.getPath())) || n.equals(flat(s.getHoverName().getString())); }
+    /** All he has on him, by item. */
+    static Map<Item, Integer> on(Player p) { Map<Item, Integer> m = new LinkedHashMap<>(); for (int i = 0; i < p.getInventory().getContainerSize(); i++) { ItemStack s = p.getInventory().getItem(i); if (!s.isEmpty()) m.merge(s.getItem(), s.getCount(), Integer::sum); } return m; }
+    /** What came and went since; "" for nothing. */
+    static String since(Map<Item, Integer> before, Player p) { Map<Item, Integer> now = on(p); List<String> out = new ArrayList<>(); var all = new java.util.LinkedHashSet<>(before.keySet()); all.addAll(now.keySet()); for (Item i : all) { int d = now.getOrDefault(i, 0) - before.getOrDefault(i, 0); if (d != 0) out.add((d > 0 ? "+" : "") + d + " " + id(i)); } return String.join(", ", out); }
+}

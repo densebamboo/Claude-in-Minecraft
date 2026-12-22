@@ -1,0 +1,114 @@
+package com.claudemod.body;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
+import com.claudemod.ClaudeMod;
+import com.claudemod.entity.ClaudeEntity;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.inventory.CraftingContainer;
+import net.minecraft.world.inventory.ResultSlot;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.CraftingRecipe;
+import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.ShapedRecipe;
+import net.minecraft.world.level.block.CraftingTableBlock;
+
+/** A thing made in a crafting grid out of what's on him, and all that goes into it made first: any mod's, by the game's own recipes. What's missing it says, and gets nothing. */
+final class Craft implements Move {
+    private final String name; private final int count;
+    private List<Go> plan; private Item what; private int at, had, wait; private Move sub; private boolean opened;
+    /** One filling of the grid, done that many times: the thing in each cell (null: none), row by row, that wide. */
+    private record Go(Item makes, int per, int wide, Item[] cells, int times) { boolean big() { return wide > 2 || cells.length > wide * 2; } }
+    Craft(String name, int count) { this.name = name; this.count = Math.max(1, count); }
+    @Override public String now() { return "crafting " + count + " " + name; }
+
+    @Override public End tick(ClaudeEntity g, Keys k) {
+        if (plan == null) { Object p = plan(g); if (p instanceof String no) return End.cant(no); had = Stacks.on(g).getOrDefault(what, 0); }
+        if (at >= plan.size()) { if (opened) Client.of(g).close(); int made = Stacks.on(g).getOrDefault(what, 0) - had; String out = "made " + made + " " + Stacks.id(what) + (plan.size() > 1 ? ", by way of " + plan.stream().limit(plan.size() - 1).map(x -> x.times * x.per + " " + Stacks.id(x.makes)).collect(Collectors.joining(", then ")) : ""); ClaudeMod.LOGGER.info("[Claude craft] {} (Craft.tick)", out); return End.done(out); }
+        Go go = plan.get(at); AbstractContainerMenu m = g.containerMenu; int[] grid = grid(m, go);
+        if (sub != null) { End e = sub.tick(g, k); if (e == null) return null; sub = null; opened = grid(g.containerMenu, go) != null; return opened ? null : End.cant("the crafting table opened no 3x3 grid: " + e.says()); }
+        if (grid == null && m != g.inventoryMenu) { Client.of(g).close(); return null; }
+        if (grid == null) { BlockPos t = table(g); if (t == null) return End.cant(Stacks.id(go.makes) + " takes a 3x3 grid, and no crafting table is in my reach" + (Stacks.on(g).keySet().stream().anyMatch(i -> i instanceof net.minecraft.world.item.BlockItem b && b.getBlock() instanceof CraftingTableBlock) ? "; there's one on me" : "")); sub = new Use(t, null, null, false, 1, 0); return null; }
+        String no = fill(g, m, grid, go); if (no != null) { if (opened) Client.of(g).close(); return End.cant(no); } at++; return null;
+    }
+    private static BlockPos table(ClaudeEntity g) {
+        int r = (int) Math.ceil(g.blockInteractionRange()); return BlockPos.betweenClosedStream(g.blockPosition().offset(-r, -r, -r), g.blockPosition().offset(r, r + 1, r)).filter(p -> g.level().getBlockState(p).getBlock() instanceof CraftingTableBlock || g.level().getBlockState(p).is(net.neoforged.neoforge.common.Tags.Blocks.PLAYER_WORKSTATIONS_CRAFTING_TABLES)).map(BlockPos::immutable).filter(p -> Use.sight(g, p) != null).min(Comparator.comparingDouble(p -> p.distSqr(g.blockPosition()))).orElse(null);
+    }
+
+    /** The window's slots for that filling's cells, the result's slot last; null: it has no such grid. */
+    private static int[] grid(AbstractContainerMenu m, Go go) {
+        int out = -1; Map<Integer, Integer> cell = new java.util.HashMap<>(); int wide = 0, high = 0; for (int i = 0; i < m.slots.size(); i++) { Slot s = m.getSlot(i); if (s instanceof ResultSlot) out = i; else if (s.container instanceof CraftingContainer c) { cell.put(s.getContainerSlot(), i); wide = c.getWidth(); high = c.getHeight(); } }
+        int rows = (go.cells.length + go.wide - 1) / go.wide; if (out < 0 || wide < go.wide || high < rows) return null; int[] r = new int[go.cells.length + 1]; for (int i = 0; i < go.cells.length; i++) { Integer s = cell.get(i / go.wide * wide + i % go.wide); if (s == null) return null; r[i] = s; } r[go.cells.length] = out; return r;
+    }
+    /** Fills it by hand and takes what comes out; what went wrong, or null. */
+    private String fill(ClaudeEntity g, AbstractContainerMenu m, int[] grid, Go go) {
+        for (int i = 0; i < m.slots.size(); i++) if (m.getSlot(i).container instanceof CraftingContainer && m.getSlot(i).hasItem()) m.clicked(i, 0, ClickType.QUICK_MOVE, g); int before = Stacks.on(g).getOrDefault(go.makes, 0), used = (int) Arrays.stream(go.cells).filter(x -> x == go.makes).count() * go.times;
+        for (int i = 0; i < go.cells.length; i++) for (int left = go.cells[i] == null ? 0 : go.times; left > 0; ) { int src = -1; for (int j = 0; j < m.slots.size() && src < 0; j++) { Slot s = m.getSlot(j); if (s.container == g.getInventory() && s.getItem().is(go.cells[i]) && plain(s.getItem())) src = j; } if (src < 0) return "ran out of " + Stacks.id(go.cells[i]) + " with the grid half filled";
+                int n = m.getSlot(src).getItem().getCount(); m.clicked(src, 0, ClickType.PICKUP, g); if (n <= left) m.clicked(grid[i], 0, ClickType.PICKUP, g); else for (int j = 0; j < left; j++) m.clicked(grid[i], 1, ClickType.PICKUP, g); if (!m.getCarried().isEmpty()) m.clicked(src, 0, ClickType.PICKUP, g); left -= Math.min(n, left); }
+        int out = grid[go.cells.length]; ItemStack shows = m.getSlot(out).getItem(); String no = shows.is(go.makes) ? null : "the grid makes " + (shows.isEmpty() ? "nothing" : Stacks.say(shows)) + " out of that, not " + Stacks.id(go.makes); if (no == null) m.clicked(out, 0, ClickType.QUICK_MOVE, g);
+        for (int i = 0; i < go.cells.length; i++) if (m.getSlot(grid[i]).hasItem()) m.clicked(grid[i], 0, ClickType.QUICK_MOVE, g); m.broadcastChanges(); int made = Stacks.on(g).getOrDefault(go.makes, 0) - before + used; return no != null ? no : made < go.times * go.per ? "only " + made + " of " + go.times * go.per + " " + Stacks.id(go.makes) + " came out" + (g.getInventory().getFreeSlot() < 0 ? ": my pack is full" : "") : null;
+    }
+
+    // ------------------------------------------------------------------ the plan
+
+    /** Nothing done to it since it was made: what's enchanted, named or filled isn't used up for a craft. */
+    private static boolean plain(ItemStack s) { return s.getComponentsPatch().isEmpty(); }
+    private record R(ItemStack makes, int wide, List<Set<Item>> cells) {}
+    private static Object of; private static Map<Item, List<R>> made; private static final Map<Ingredient, Set<Item>> OPTIONS = new IdentityHashMap<>();
+    private static Map<Item, List<R>> recipes(ClaudeEntity g) {
+        var rm = g.getServer().getRecipeManager(); if (of == rm.getRecipes() && made != null) return made; Map<Item, List<R>> all = new LinkedHashMap<>(); OPTIONS.clear();
+        for (RecipeHolder<CraftingRecipe> h : rm.getAllRecipesFor(RecipeType.CRAFTING)) { CraftingRecipe r = h.value(); ItemStack out = r.getResultItem(g.registryAccess()); var in = r.getIngredients(); if (r.isSpecial() || out.isEmpty() || in.isEmpty() || in.size() > 9) continue; int wide = r instanceof ShapedRecipe s ? s.getWidth() : in.size() <= 4 ? 2 : 3;
+            List<Set<Item>> cells = in.stream().map(i -> i.isEmpty() ? null : OPTIONS.computeIfAbsent(i, x -> Arrays.stream(x.getItems()).map(ItemStack::getItem).collect(Collectors.toCollection(java.util.LinkedHashSet::new)))).toList(); if (cells.stream().anyMatch(c -> c != null && c.isEmpty())) continue; all.computeIfAbsent(out.getItem(), k -> new ArrayList<>()).add(new R(out, wide, cells)); } // (one with an empty tag in it can't be made)
+        of = rm.getRecipes(); return made = all;
+    }
+
+    /** Fills in the plan; or a String: why there's none. */
+    private Object plan(ClaudeEntity g) {
+        var all = recipes(g); Map<Item, Integer> stock = new LinkedHashMap<>(); for (ItemStack s : g.getInventory().items) if (!s.isEmpty() && plain(s)) stock.merge(s.getItem(), s.getCount(), Integer::sum);
+        List<Item> named = BuiltInRegistries.ITEM.stream().filter(i -> Stacks.is(new ItemStack(i), name)).toList(); if (named.isEmpty()) return "nothing in this game is called " + name; List<Item> can = named.stream().filter(all::containsKey).toList();
+        if (can.isEmpty()) return Stacks.id(named.get(0)) + " isn't made in a crafting grid" + ways(g, named.get(0)); if (can.size() > 1) return "more than one is called " + name + ": " + can.stream().map(Stacks::id).collect(Collectors.joining(", "));
+        what = can.get(0); Set<Item> reach = new HashSet<>(stock.keySet()); for (boolean more = true; more; ) { more = false; for (var e : all.entrySet()) if (!reach.contains(e.getKey()) && e.getValue().stream().anyMatch(r -> r.cells.stream().allMatch(c -> c == null || c.stream().anyMatch(reach::contains)))) more |= reach.add(e.getKey()); } // (what can be made at all out of what's on him)
+        left = 20_000; List<Go> steps = new ArrayList<>(); if (!make(all, reach, what, count, stock, new HashSet<>(), steps).isEmpty()) return "for " + count + " " + Stacks.id(what) + " I'm short of " + short_.stream().sorted(Comparator.comparingInt(Craft::sum)).limit(3).map(l -> l.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).collect(Collectors.joining(" + "))).distinct().collect(Collectors.joining(", or ")) + ways(g, what); plan = steps; return null;
+    }
+    private int left; /** What each of its own recipes lacks. */ private final List<Map<String, Integer>> short_ = new ArrayList<>();
+    /** Adds to steps what makes n more of it, taking from stock; what's missing for that, by the recipe that lacks the least. */
+    private Map<String, Integer> make(Map<Item, List<R>> all, Set<Item> reach, Item it, int n, Map<Item, Integer> stock, Set<Item> path, List<Go> steps) {
+        Map<String, Integer> best = null; Map<Item, Integer> bestStock = null; List<Go> bestSteps = null; if (!path.add(it)) return Map.of(Stacks.id(it), n);
+        for (R r : all.getOrDefault(it, List.of())) { if (--left < 0 && best != null) break; int per = r.makes.getCount(), times = (n + per - 1) / per; Map<Item, Integer> st = new LinkedHashMap<>(stock); List<Go> go = new ArrayList<>(); Map<String, Integer> lack = new LinkedHashMap<>(); Map<Set<Item>, List<Integer>> cells = new LinkedHashMap<>(); for (int i = 0; i < r.cells.size(); i++) if (r.cells.get(i) != null) cells.computeIfAbsent(r.cells.get(i), k -> new ArrayList<>()).add(i);
+            Item[][] lay = new Item[times][r.cells.size()];
+            for (var e : cells.entrySet().stream().sorted(Comparator.comparingInt(e -> e.getKey().size())).toList()) { int want = times * e.getValue().size(); List<Item> got = new ArrayList<>(); takes(e.getKey(), st, got, want);
+                if (got.size() < want) for (Item o : e.getKey()) { if (!reach.contains(o) || !all.containsKey(o) || path.contains(o)) continue; Map<Item, Integer> st2 = new LinkedHashMap<>(st); List<Go> go2 = new ArrayList<>(); int more = want - got.size(); if (!make(all, reach, o, more, st2, path, go2).isEmpty()) continue; st = st2; go.addAll(go2); takes(Set.of(o), st, got, want); break; }
+                if (got.size() < want) { Set<Item> o = e.getKey(); lack.merge(o.size() == 1 ? Stacks.id(o.iterator().next()) : o.stream().limit(3).map(Stacks::id).collect(Collectors.joining(" or ")) + (o.size() > 3 ? " (or " + (o.size() - 3) + " more)" : ""), want - got.size(), Integer::sum); continue; }
+                for (int i = 0; i < want; i++) lay[i % times][e.getValue().get(i / times)] = got.get(i); }
+            if (lack.isEmpty()) { int max = Arrays.stream(lay).flatMap(Arrays::stream).filter(java.util.Objects::nonNull).mapToInt(i -> new ItemStack(i).getMaxStackSize()).min().orElse(64); for (int i = 0; i < times; ) { int j = i; while (j < times && j - i < max && Arrays.equals(lay[j], lay[i])) j++; go.add(new Go(it, per, r.wide, lay[i], j - i)); i = j; } st.merge(it, times * per, Integer::sum); }
+            if (path.size() == 1) short_.add(lack); if (best == null || sum(lack) < sum(best) || lack.isEmpty() && best.isEmpty() && go.size() < bestSteps.size()) { best = lack; bestStock = st; bestSteps = go; } }
+        path.remove(it); if (best == null) return Map.of(Stacks.id(it), n); if (best.isEmpty()) { stock.clear(); stock.putAll(bestStock); steps.addAll(bestSteps); } return best;
+    }
+    private static int sum(Map<String, Integer> m) { return m.values().stream().mapToInt(Integer::intValue).sum(); }
+    /** Out of stock into got, till there are that many: what he has the most of first. */
+    private static void takes(Set<Item> of, Map<Item, Integer> stock, List<Item> got, int want) { for (Item i : of.stream().filter(stock::containsKey).sorted(Comparator.comparing((Item x) -> -stock.get(x))).toList()) { int n = Math.min(want - got.size(), stock.get(i)); for (int j = 0; j < n; j++) got.add(i); stock.merge(i, -n, (a, b) -> a + b == 0 ? null : a + b); if (got.size() >= want) return; } }
+
+    /** What else makes it: the other kinds of recipe the game and its mods have, with what goes in. */
+    static String ways(ClaudeEntity g, Item it) {
+        List<String> out = new ArrayList<>(); for (RecipeHolder<?> h : g.getServer().getRecipeManager().getRecipes()) { var r = h.value(); if (r instanceof CraftingRecipe) continue; ItemStack res; try { res = r.getResultItem(g.registryAccess()); } catch (RuntimeException e) { continue; } if (res == null || !res.is(it)) continue; // (a mod's that has no plain result)
+            String in = r.getIngredients().stream().filter(i -> !i.isEmpty()).map(i -> i.getItems().length == 0 ? "?" : Stacks.id(i.getItems()[0].getItem())).distinct().collect(Collectors.joining(" + ")); var type = BuiltInRegistries.RECIPE_TYPE.getKey(r.getType()); String s = (type == null ? "another way" : type.getNamespace().equals("minecraft") ? type.getPath() : type.toString()) + (in.isEmpty() ? "" : " of " + in); if (!out.contains(s)) out.add(s); }
+        return out.isEmpty() ? "" : ". Other ways to it: " + String.join("; ", out.subList(0, Math.min(8, out.size()))) + (out.size() > 8 ? " and " + (out.size() - 8) + " more" : "");
+    }
+}

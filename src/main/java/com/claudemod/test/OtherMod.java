@@ -221,6 +221,7 @@ public final class OtherMod {
     static final java.util.Map<java.util.UUID, Integer> KILLS = new java.util.HashMap<>();
     static boolean open, asks; // (its data is loaded; it looks up a player who dies)
     public static void register(IEventBus bus) { OtherModSends.things(); BLOCKS.register(bus); ITEMS.register(bus); MENUS.register(bus);
+        PackTry.asLive(); net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(PackTry::onServerTick);
         bus.addListener((net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent e) -> { var r = e.registrar("1"); r.playToServer(Pick.TYPE, Pick.CODEC, OtherMod::onPick); r.playToClient(VaultList.TYPE, VaultList.CODEC, (m, ctx) -> {}); OtherModSends.register(r); }); TYPES.register(bus); SERIALIZERS.register(bus); SHOWS.register(bus); MOBS.register(bus);
         bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> { OtherModSends.folk(e); e.put(RUBY_CRAWLER.get(), net.minecraft.world.entity.monster.Zombie.createAttributes().build());
             e.put(FROST_CASTER.get(), net.minecraft.world.entity.monster.Monster.createMonsterAttributes().add(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, 20).add(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED, 0.25).add(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE, 32).build());

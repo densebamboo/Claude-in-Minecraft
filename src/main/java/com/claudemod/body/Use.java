@@ -1,0 +1,86 @@
+package com.claudemod.body;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+
+import com.claudemod.ClaudeMod;
+import com.claudemod.entity.ClaudeEntity;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/** The right button: on a block, on a creature, or just with what's in his hand; held as long as the thing wants it. It tells what the game made of it. */
+final class Use implements Move {
+    private final BlockPos block; private final Entity who; private final String with; private final boolean crouch; private final int hold; private int times;
+    private int at, held, done, since = -1; private boolean clicked; private String what; private BlockState was; private Map<Item, Integer> had; private ItemStack stack; private float health; private int food, levels; private Map<Holder<MobEffect>, Integer> effects; private Entity rode; private boolean slept, took; private List<String> all = new ArrayList<>();
+
+    /** block or who: what the click goes on; neither: the thing in his hand. with: what's in that hand; null: as it is, "": nothing. hold: ticks to keep one down that has no end of its own (a bow). */
+    Use(BlockPos block, Entity who, String with, boolean crouch, int times, int hold) { this.block = block; this.who = who; this.with = with; this.crouch = crouch; this.times = Math.max(1, times); this.hold = hold <= 0 ? 20 : hold; }
+
+    @Override public String now() { return "using " + what; }
+    @Override public End tick(ClaudeEntity g, Keys k) {
+        k.sneak = crouch; Client c = Client.of(g);
+        if (had == null) { what = who != null ? who.getName().getString() : block != null ? BuiltInRegistries.BLOCK.getKey(g.level().getBlockState(block).getBlock()).getPath() + " at " + block.toShortString() : with == null || with.isEmpty() ? "what's in my hand" : with; note(g); c.sent.clear(); c.told.clear(); }
+        if (g.isUsingItem() && clicked) { ItemStack s = g.getUseItem(); boolean own = s.getUseDuration(g) < 72000; if (own ? !s.useOnRelease() || g.getUseItemRemainingTicks() > 0 : held < hold) { k.use = g.getUsedItemHand(); held++; } since = 0; return null; } // (let go by leaving the key alone)
+        if (since < 0) {
+            if (with != null) { int slot = slot(g); if (slot < 0) return End.cant(with.isEmpty() ? "both my hands and my pack are full: no empty hand" : "there's no " + with + " on me"); if (slot != g.getInventory().selected) { k.slot = slot; return null; } }
+            HitResult hit = null; if (who != null) { if (!who.isAlive()) return End.cant(what + " is gone"); k.look = Keys.aim(g, who); if (!Keys.reaches(g, who)) return End.cant(what + " is out of my reach, " + far(g, k.look)); }
+            else if (block != null) { BlockHitResult b = sight(g, block); if (b == null) return End.cant("no side of " + what + " is in my reach from here, " + far(g, Vec3.atCenterOf(block))); k.look = b.getLocation(); hit = b; }
+            k.exact = k.look != null; if (at++ < 1) return null; HitResult on = hit; k.work = () -> { took |= click(g, on); clicked = true; }; since = 0; return null; // (his eyes and his crouch first, the click a tick later)
+        }
+        if (!c.sync() || ++since < (times > 1 ? 4 : 5)) return null; done++; if (--times > 0) { since = -1; at = 0; held = 0; clicked = false; return null; } // (four ticks between two clicks: the game's own pace for a button held)
+        return over(g, c);
+    }
+    private static String far(ClaudeEntity g, Vec3 p) { return String.format("%.1f blocks from my eyes", g.getEyePosition().distanceTo(p)); }
+
+    private int slot(ClaudeEntity g) {
+        var inv = g.getInventory(); if (with.isEmpty()) { if (inv.getSelected().isEmpty()) return inv.selected; for (int i = 0; i < 36; i++) if (inv.items.get(i).isEmpty()) return i; return -1; }
+        if (Stacks.is(inv.getSelected(), with)) return inv.selected; for (int i = 0; i < 36; i++) if (Stacks.is(inv.items.get(i), with)) return i; return -1;
+    }
+    /** A point of that block his crosshair can be on, nothing between; null: none in reach. */
+    static BlockHitResult sight(ClaudeEntity g, BlockPos p) {
+        Vec3 eye = g.getEyePosition(); double r = g.blockInteractionRange(); BlockHitResult best = null; var shape = g.level().getBlockState(p).getShape(g.level(), p, net.minecraft.world.phys.shapes.CollisionContext.of(g));
+        for (AABB b : shape.isEmpty() ? List.of(new AABB(0, 0, 0, 1, 1, 1)) : shape.toAabbs()) for (double x : new double[] {0.5, 0.1, 0.9}) for (double y : new double[] {0.5, 0.1, 0.9}) for (double z : new double[] {0.5, 0.1, 0.9}) {
+            Vec3 to = new Vec3(p.getX() + b.minX + x * b.getXsize(), p.getY() + b.minY + y * b.getYsize(), p.getZ() + b.minZ + z * b.getZsize()); BlockHitResult h = g.level().clip(new ClipContext(eye, to.add(to.subtract(eye).normalize()), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, g));
+            if (h.getType() == HitResult.Type.BLOCK && h.getBlockPos().equals(p) && h.getLocation().distanceToSqr(eye) <= r * r) { if (x == 0.5 && y == 0.5 && z == 0.5) return h; if (best == null) best = h; } }
+        return best;
+    }
+    /** One right-click as the game's client makes it: a hand after the other, the thing aimed at first, then what's in the hand. */
+    private boolean click(ClaudeEntity g, HitResult hit) {
+        for (InteractionHand hand : InteractionHand.values()) {
+            if (who != null) { Vec3 spot = Keys.aim(g, who).subtract(who.position()); InteractionResult r = who.interactAt(g, spot, hand); if (!r.consumesAction()) r = g.interactOn(who, hand); if (r.consumesAction()) { if (r.shouldSwing()) g.swing(hand); return true; } }
+            else if (hit instanceof BlockHitResult b) { InteractionResult r = g.gameMode.useItemOn(g, g.level(), g.getItemInHand(hand), hand, b); if (r.consumesAction()) { if (r.shouldSwing()) g.swing(hand); return true; } if (r == InteractionResult.FAIL) return false; }
+            if (!g.getItemInHand(hand).isEmpty()) { InteractionResult r = g.gameMode.useItem(g, g.level(), g.getItemInHand(hand), hand); if (r.consumesAction()) { if (r.shouldSwing()) g.swing(hand); return true; } } }
+        return false;
+    }
+
+    // ------------------------------------------------------------------ what came of it
+
+    private void note(ClaudeEntity g) { had = Stacks.on(g); stack = g.getMainHandItem().copy(); health = g.getHealth(); food = g.getFoodData().getFoodLevel(); levels = g.experienceLevel; effects = effects(g); rode = g.getVehicle(); slept = g.isSleeping(); was = block == null ? null : g.level().getBlockState(block); }
+    private static Map<Holder<MobEffect>, Integer> effects(ClaudeEntity g) { Map<Holder<MobEffect>, Integer> m = new HashMap<>(); g.getActiveEffects().forEach(e -> m.put(e.getEffect(), e.getAmplifier())); return m; }
+    private End over(ClaudeEntity g, Client c) {
+        if (block != null) { BlockState is = g.level().getBlockState(block); if (is.getBlock() != was.getBlock()) all.add("it's " + (is.isAir() ? "gone" : BuiltInRegistries.BLOCK.getKey(is.getBlock()).getPath()) + " now"); else for (var p : was.getProperties()) if (!was.getValue(p).equals(is.getValue(p))) all.add(p.getName() + " " + was.getValue(p) + " -> " + is.getValue(p)); }
+        String pack = Stacks.since(had, g); if (!pack.isEmpty()) all.add("my pack: " + pack); else if (with != null && !with.isEmpty() && !ItemStack.isSameItemSameComponents(stack, g.getMainHandItem()) && Stacks.is(stack, with)) all.add("it's another now: " + Stacks.say(g.getMainHandItem()));
+        if (g.getFoodData().getFoodLevel() != food) all.add("food " + food + " -> " + g.getFoodData().getFoodLevel()); if (Math.abs(g.getHealth() - health) > 0.01) all.add(String.format("health %.1f -> %.1f", health, g.getHealth())); if (g.experienceLevel != levels) all.add("levels " + levels + " -> " + g.experienceLevel);
+        g.getActiveEffects().forEach(e -> { if (!Integer.valueOf(e.getAmplifier()).equals(effects.get(e.getEffect()))) all.add("on me: " + e.getEffect().value().getDisplayName().getString() + " " + (e.getAmplifier() + 1) + " for " + e.getDuration() / 20 + " s"); });
+        if (g.getVehicle() != rode) all.add(g.getVehicle() == null ? "I got off" : "I'm in the " + g.getVehicle().getName().getString()); if (g.isSleeping() != slept) all.add(g.isSleeping() ? "I'm in the bed" : "I'm up"); for (String s : new LinkedHashSet<>(c.told)) all.add("it says: " + s);
+        String up = Window.see(g), out = "right-clicked " + what + (done > 1 ? " " + done + " times" : "") + (all.isEmpty() ? "" : ": " + String.join("; ", all)) + (up.isEmpty() ? "" : ". " + up); ClaudeMod.LOGGER.info("[Claude use] {} (Use.over)", out);
+        return !took && all.isEmpty() && up.isEmpty() ? End.cant("the game does nothing with a right-click on " + what + " with " + (g.getMainHandItem().isEmpty() ? "an empty hand" : Stacks.id(g.getMainHandItem().getItem())) + (crouch ? ", crouched" : "")) : End.done(out);
+    }
+}

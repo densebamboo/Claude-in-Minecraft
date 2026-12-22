@@ -58,6 +58,7 @@ final class OtherModClient {
     }
     static final class PorterScreen extends Screen {
         final OtherModSends.Porter porter; PorterScreen(OtherModSends.Porter porter) { super(Component.literal("Porter")); this.porter = porter; }
+        @Override public void render(GuiGraphics g, int x, int y, float part) { super.render(g, x, y, part); for (int i = 0; i < 5; i++) g.drawString(font, i + " bags", 10, i * 20, -1); }
         @Override public boolean mouseClicked(double x, double y, int button) { PacketDistributor.sendToServer(new OtherModSends.Carry((int) y / 20)); return true; }
     }
     static final class LedgerScreen extends Screen {
@@ -70,6 +71,7 @@ final class OtherModClient {
     }
     static final class StationList extends Screen {
         final OtherModSends.Stations list; StationList(OtherModSends.Stations list) { super(Component.literal("Stations")); this.list = list; }
+        @Override public void render(GuiGraphics g, int x, int y, float part) { super.render(g, x, y, part); int at = 0; for (var s : list.all()) g.drawString(font, s.name(), 10, 20 * at++, -1); }
         @Override public boolean mouseClicked(double x, double y, int button) { if (minecraft.player.getMainHandItem().getItem() instanceof OtherModSends.Radio) PacketDistributor.sendToServer(new OtherModSends.Tune(list.all().get((int) y / 20).id())); return true; }
     }
     static final class Cheats extends Screen {

@@ -1,0 +1,365 @@
+package com.claudemod.body;
+
+import java.lang.reflect.Array;
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.Proxy;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Handle;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.*;
+
+/**
+ * Runs a mod's client code on paper, instruction by instruction, from its class files. A server has no screens and can't load a mod's, but a player's game would run exactly this code: what stands on the screen, which button does
+ * what and what it sends to the server all come out as they would there. What the game has on a server too (items, texts, lists) is the real thing; what only a player's game has is a Thing, and World says how it behaves.
+ */
+final class Paper {
+    /** Something only a player's game has, or an object of a mod's client code: what was set on it, what was put on it, what a click on it runs, and the last words it was given. */
+    static final class Thing {
+        String cls, says = "", name = ""; boolean blank; final Map<String, Object> has = new HashMap<>(); final List<Object> kids = new ArrayList<>(); final Map<String, Fn> clicks = new LinkedHashMap<>();
+        Thing(String cls) { this.cls = cls; }
+        @Override public String toString() { return cls.substring(cls.lastIndexOf('/') + 1); }
+    }
+    /** A piece of code handed on, to be run later: a button's click. */
+    static final class Fn { final String itf, sam; final Type as; final Handle body; final Object[] held; Object proxy; Fn(String itf, String sam, Type as, Handle body, Object[] held) { this.itf = itf; this.sam = sam; this.as = as; this.body = body; this.held = held; } }
+    /** A number nobody here knows. As a condition it counts as 0; sums with it stay unknown. */
+    record Unknown(char kind) { static final Unknown I = new Unknown('I'), J = new Unknown('J'), F = new Unknown('F'), D = new Unknown('D'); static Unknown of(char k) { return k == 'J' ? J : k == 'F' ? F : k == 'D' ? D : I; } }
+    static final class Thrown extends RuntimeException { final Object what; Thrown(Object what) { super(String.valueOf(what), what instanceof Throwable t ? t : null, false, false); this.what = what; } }
+    /** Its time is up. */
+    static final class Enough extends RuntimeException { Enough() { super("too much to run", null, false, false); } }
+    private record Fresh(String cls, Object[] id) {} // (made by NEW, its constructor still to come)
+    record M(ClassNode in, MethodNode m) { boolean is(int flag) { return (m.access & flag) != 0; } }
+
+    /** What lies around the code: the class files, and the player's game as far as he has one. */
+    interface World {
+        /** A mod's class file; null for the game's, the loader's, or none there. */
+        byte[] bytes(String cls);
+        /** Another mod's client class: not run, its things only remember. */
+        boolean strange(String cls);
+        /** A call on what only a player's game has. on null: a static one. */
+        Object client(Thing on, String owner, String name, String desc, Object[] a);
+        /** A field of it nobody set. */
+        Object field(Object on, String owner, String name, String desc);
+        /** What stands in for a value nobody here knows. */
+        Object none(Type t);
+        /** The same thing as his client has it: never the server's own. */
+        Object seen(Object o);
+        /** May that be called on it (on null: a static one)? What would change something of the server's isn't. */
+        boolean may(Object on, String owner, String name);
+        /** By its name it only answers. */
+        boolean asks(String name);
+        /** Instead of a real call; NO to make the call. */
+        Object instead(Object on, String owner, String name, String desc, Object[] a);
+        /** It's his client's own: made here, or his copy. */
+        boolean his(Object o); void own(Object o);
+    }
+    static final Object NO = new Object();
+
+    private final World w; private final ClassLoader loader = Paper.class.getClassLoader();
+    private final Map<String, Optional<ClassNode>> nodes = new HashMap<>(); private final Map<String, Boolean> only = new HashMap<>(); private final Map<String, Optional<Class<?>>> real = new HashMap<>();
+    private final Map<String, Optional<M>> finds = new HashMap<>(); private final Map<String, Optional<Method>> methods = new HashMap<>(); private final Map<String, Object> statics = new HashMap<>(); private final Set<String> begun = new HashSet<>(); private final Map<String, Boolean> own = new HashMap<>();
+    private long left, until; private int deep; private String dark = ""; /** What it had to decide on without knowing it. */ final Set<String> guessed = new java.util.LinkedHashSet<>(); private final Set<String> heavy = new HashSet<>();
+    Paper(World w) { this.w = w; }
+
+    /** From here on it may run that long, on the server's own thread. */
+    void budget(int ms) { guessed.clear(); left = 20_000_000; until = System.nanoTime() + ms * 1_000_000L; deep = 0; }
+
+    // ------------------------------------------------------------------ classes
+
+    ClassNode node(String cls) {
+        return nodes.computeIfAbsent(cls, k -> { byte[] b = k.startsWith("[") ? null : w.bytes(k); if (b == null) return Optional.empty(); ClassNode c = new ClassNode(); try { new ClassReader(b).accept(c, ClassReader.SKIP_FRAMES); } catch (RuntimeException e) { return Optional.empty(); } return Optional.of(c); }).orElse(null);
+    }
+    /** The game's own packages that a server doesn't have. */
+    static boolean gameClient(String c) { return c.startsWith("net/minecraft/client/") || c.startsWith("com/mojang/blaze3d/") || c.startsWith("net/neoforged/neoforge/client/") || c.startsWith("com/mojang/realmsclient/") || c.startsWith("org/lwjgl/"); }
+    /** Only a player's game has it. */
+    boolean only(String cls) {
+        if (gameClient(cls)) return true; Boolean had = only.get(cls); if (had != null) return had; only.put(cls, false); ClassNode c = node(cls); if (c == null) return false;
+        boolean is = c.superName != null && only(c.superName); for (String i : c.interfaces) is |= only(i); for (FieldNode f : c.fields) { Type t = Type.getType(f.desc); while (t.getSort() == Type.ARRAY) t = t.getElementType(); is |= t.getSort() == Type.OBJECT && gameClient(t.getInternalName()); }
+        for (var as : java.util.Arrays.asList(c.visibleAnnotations, c.invisibleAnnotations)) if (as != null) for (AnnotationNode a : as) is |= (a.desc.endsWith("/OnlyIn;") || a.desc.endsWith("/EventBusSubscriber;") || a.desc.endsWith("/Mod;")) && String.valueOf(plain(a.values)).contains("CLIENT") && !String.valueOf(plain(a.values)).contains("DEDICATED_SERVER");
+        only.put(cls, is); return is;
+    }
+    private static Object plain(Object v) { return v instanceof List<?> l ? l.stream().map(Paper::plain).toList() : v instanceof String[] s ? List.of(s) : v; }
+    Class<?> real(String cls) {
+        var had = real.get(cls); if (had != null) return had.orElse(null); Class<?> c = null;
+        if (cls.startsWith("[")) { Type t = Type.getObjectType(cls), e = t.getElementType(); Class<?> k = e.getSort() == Type.OBJECT ? real(e.getInternalName()) : prim(e); if (k != null) c = Array.newInstance(k, new int[t.getDimensions()]).getClass(); }
+        else if (!only(cls)) try { c = Class.forName(cls.replace('/', '.'), false, loader); } catch (Exception | Error e) { if (e instanceof VirtualMachineError v) throw v; /* (none on a server; mixin answers with an Error of its own) */ }
+        real.put(cls, Optional.ofNullable(c)); return c;
+    }
+    private static Class<?> prim(Type t) { return switch (t.getSort()) { case Type.INT -> int.class; case Type.BOOLEAN -> boolean.class; case Type.LONG -> long.class; case Type.FLOAT -> float.class; case Type.DOUBLE -> double.class; case Type.BYTE -> byte.class; case Type.CHAR -> char.class; case Type.SHORT -> short.class; default -> void.class; }; }
+    /** Its class and those it extends, as far as they can be read; the last is the game's, or another mod's client class. */
+    List<String> line(String cls) { List<String> out = new ArrayList<>(); for (String n = cls; n != null; ) { out.add(n); ClassNode c = node(n); n = c == null ? null : c.superName; } return out; }
+    private boolean runs(String cls) { return node(cls) != null && !w.strange(cls); }
+    /** The method that runs for a call on that class; null when it isn't in code that's run here. */
+    M find(String cls, String name, String desc) {
+        return finds.computeIfAbsent(cls + "." + name + desc, k -> {
+            Deque<String> itfs = new ArrayDeque<>(); String n = cls;
+            for (; n != null && runs(n); n = node(n).superName) { for (MethodNode m : node(n).methods) if (m.name.equals(name) && m.desc.equals(desc) && (m.access & Opcodes.ACC_ABSTRACT) == 0) return Optional.of(new M(node(n), m)); itfs.addAll(node(n).interfaces); }
+            Set<String> been = new HashSet<>();
+            while (!itfs.isEmpty()) { String i = itfs.poll(); if (!been.add(i) || !runs(i)) continue; for (MethodNode m : node(i).methods) if (m.name.equals(name) && m.desc.equals(desc) && (m.access & Opcodes.ACC_ABSTRACT) == 0) return Optional.of(new M(node(i), m)); itfs.addAll(node(i).interfaces); }
+            return Optional.empty(); }).orElse(null);
+    }
+
+    // ------------------------------------------------------------------ calls
+
+    Object call(int op, String owner, String name, String desc, Object on, Object[] a) {
+        if (op == Opcodes.INVOKESTATIC) { if (runs(owner)) { begin(owner); M m = find(owner, name, desc); if (m != null) return shared(m, null, owner, name, desc, a); }
+            return only(owner) ? w.client(null, owner, name, desc, a) : real(null, owner, name, desc, a); }
+        if (on == null) throw new Thrown(new NullPointerException(owner + "." + name)); boolean up = op == Opcodes.INVOKESPECIAL;
+        if (on instanceof Fn f) { if (name.equals(f.sam)) return apply(f, a, Type.getReturnType(desc)); M m = find(f.itf, name, desc); if (m != null) return run(m, f, a); Object p = proxy(f); return p == null ? w.none(Type.getReturnType(desc)) : real(p, owner, name, desc, a); }
+        if (on instanceof Thing t) { M m = find(up ? owner : t.cls, name, desc); if (m != null) return run(m, t, a); Object o = any(on, name, desc, a); if (o == NO) o = peep(t, owner, name, desc, a); return o != NO ? o : w.client(t, owner, name, desc, a); }
+        M m = owner.startsWith("[") || on.getClass().isArray() ? null : find(up ? owner : Type.getInternalName(on.getClass()), name, desc);
+        return m != null && !m.is(Opcodes.ACC_NATIVE) ? shared(m, on, owner, name, desc, a) : real(on, owner, name, desc, a);
+    }
+    /** Code the server has too. It's run on paper, as his client's; a mere question that takes too long that way (one asked of every item there is) is asked for real. */
+    private Object shared(M m, Object on, String owner, String name, String desc, Object[] a) {
+        if (desc.endsWith(")V") || on instanceof Thing || real(owner) == null || !w.asks(name)) return run(m, on, a); String key = owner + "." + name + desc; if (heavy.contains(key)) return real(on, owner, name, desc, a);
+        long had = left, some = Math.min(had, 400_000); int was = deep; left = some; try { Object r = run(m, on, a); left += had - some; return r; } catch (Enough e) { deep = was; if (some == had || System.nanoTime() > until) throw e; left = had - some; heavy.add(key); com.claudemod.ClaudeMod.LOGGER.info("[Claude client] {}.{} is long: asked of the server's own code (Paper.shared)", owner, name); return real(on, owner, name, desc, a); }
+    }
+    /** A mod's peephole into another class (mixin's Accessor and Invoker): the field or the method it stands for. */
+    private Object peep(Thing on, String owner, String name, String desc, Object[] a) {
+        ClassNode c = gameClient(owner) ? null : node(owner); if (c == null || (c.access & Opcodes.ACC_INTERFACE) == 0) return NO;
+        for (MethodNode m : c.methods) if (m.name.equals(name) && m.desc.equals(desc) && m.visibleAnnotations != null) for (AnnotationNode n : m.visibleAnnotations) {
+            boolean field = n.desc.endsWith("/gen/Accessor;"); if (!field && !n.desc.endsWith("/gen/Invoker;")) continue; int v = n.values == null ? -1 : n.values.indexOf("value"); String of = v < 0 ? "" : String.valueOf(n.values.get(v + 1));
+            if (of.isEmpty()) { of = name.replaceFirst("^(.*\\$)?(get|is|set|invoke|call)(?=[A-Z])", ""); of = Character.toLowerCase(of.charAt(0)) + of.substring(1); }
+            if (!field) return call(Opcodes.INVOKEVIRTUAL, on.cls, of, desc, on, a); if (a.length == 0) return getField(on, on.cls, of, Type.getReturnType(desc).getDescriptor()); putField(on, of, a[0]); return null; }
+        return NO;
+    }
+    private static Object any(Object on, String name, String desc, Object[] a) {
+        return switch (name + desc) { case "equals(Ljava/lang/Object;)Z" -> on == a[0] ? 1 : 0; case "hashCode()I" -> System.identityHashCode(on); case "toString()Ljava/lang/String;" -> on.toString(); case "getClass()Ljava/lang/Class;" -> new Thing("java/lang/Class"); default -> NO; };
+    }
+    /** Runs a piece of code that was handed on. as: what its caller takes back. */
+    Object apply(Fn f, Object[] a, Type as) {
+        Type[] had = f.as.getArgumentTypes(), body = Type.getArgumentTypes(f.body.getDesc()); int tag = f.body.getTag(); boolean on = tag != Opcodes.H_INVOKESTATIC && tag != Opcodes.H_NEWINVOKESPECIAL; List<Object> all = new ArrayList<>(); for (Object o : f.held) all.add(o);
+        for (int i = 0; i < a.length; i++) { int at = all.size() - (on ? 1 : 0); all.add(at >= 0 && at < body.length ? fit(a[i], i < had.length ? had[i] : null, body[at]) : a[i]); }
+        Object self = on ? all.remove(0) : null; Object[] in = all.toArray();
+        if (tag == Opcodes.H_NEWINVOKESPECIAL) return make(f.body.getOwner(), f.body.getDesc(), in, null);
+        Object r = call(tag == Opcodes.H_INVOKESTATIC ? Opcodes.INVOKESTATIC : tag == Opcodes.H_INVOKESPECIAL ? Opcodes.INVOKESPECIAL : Opcodes.INVOKEVIRTUAL, f.body.getOwner(), f.body.getName(), f.body.getDesc(), self, in);
+        return fit(r, Type.getReturnType(f.body.getDesc()), as);
+    }
+    /** Boxed or unboxed on the way, as the compiler's own bridge does it: here a number is one thing either way, a boolean and a letter aren't. */
+    private static Object fit(Object v, Type from, Type to) {
+        if (v == null || from == null || to == null) return v; boolean ref = to.getSort() >= Type.ARRAY;
+        if (ref && v instanceof Integer n) return switch (from.getSort()) { case Type.BOOLEAN -> n != 0; case Type.CHAR -> (char) (int) n; case Type.BYTE -> (byte) (int) n; case Type.SHORT -> (short) (int) n; default -> v; };
+        return ref ? v : whole(v);
+    }
+    private static Object whole(Object v) { return v instanceof Boolean b ? (Object) (b ? 1 : 0) : v instanceof Character c ? (Object) (int) c : v instanceof Byte || v instanceof Short ? (Object) ((Number) v).intValue() : v; }
+
+    private Object proxy(Fn f) {
+        if (f.proxy != null) return f.proxy; Class<?> k = real(f.itf); if (k == null || !k.isInterface()) return null;
+        InvocationHandler h = (self, m, a) -> { a = a == null ? new Object[0] : a;
+            if (m.getDeclaringClass() == Object.class) return switch (m.getName()) { case "equals" -> self == a[0]; case "hashCode" -> System.identityHashCode(self); default -> f.itf; };
+            if (!m.getName().equals(f.sam)) return m.isDefault() ? InvocationHandler.invokeDefault(self, m, a) : null;
+            for (int i = 0; i < a.length; i++) if (m.getParameterTypes()[i].isPrimitive()) a[i] = whole(a[i]);
+            Object r = apply(f, a, Type.getType(m.getReturnType())); return m.getReturnType() == void.class ? null : given(r, m.getReturnType()) instanceof Object g && g != NO ? g : null; };
+        return f.proxy = Proxy.newProxyInstance(k.getClassLoader() == null ? loader : k.getClassLoader(), new Class<?>[] {k}, h);
+    }
+
+    /** A call into what the server has too. */
+    private Object real(Object on, String owner, String name, String desc, Object[] a) {
+        Type ret = Type.getReturnType(desc); Object in = w.instead(on, owner, name, desc, a); if (in != NO) return in;
+        if (on != null && on.getClass().isArray()) return name.equals("clone") ? copy(on) : w.none(ret);
+        Class<?> k = real(owner); if (on != null && (k == null || !k.isInstance(on))) k = on.getClass(); if (k == null) return w.none(ret); Class<?> of = k;
+        Method m = methods.computeIfAbsent(k.getName() + "." + name + desc, x -> Optional.ofNullable(method(of, name, desc))).orElse(null); if (m == null) return w.none(ret);
+        Object[] args = given(m.getParameterTypes(), a); if (args == null || !w.may(on, owner, name)) return w.none(ret);
+        try { Object r = m.invoke(on, args); r = m.getReturnType().isPrimitive() ? whole(r) : w.seen(r); if (on == null || w.his(on) || name.startsWith("copy")) w.own(r); return r; }
+        catch (InvocationTargetException e) { if (e.getCause() instanceof Thrown || e.getCause() instanceof Enough) throw (RuntimeException) e.getCause(); throw new Thrown(e.getCause()); }
+        catch (IllegalAccessException | IllegalArgumentException | LinkageError e) { return w.none(ret); }
+    }
+    private static Object copy(Object arr) { int n = Array.getLength(arr); Object r = Array.newInstance(arr.getClass().getComponentType(), n); System.arraycopy(arr, 0, r, 0, n); return r; }
+    private static Method method(Class<?> k, String name, String desc) {
+        Deque<Class<?>> todo = new ArrayDeque<>(); Set<Class<?>> been = new HashSet<>(); for (Class<?> c = k; c != null; c = c.getSuperclass()) todo.add(c); if (k.isInterface()) todo.add(Object.class);
+        while (!todo.isEmpty()) { Class<?> c = todo.poll(); if (!been.add(c)) continue;
+            try { for (Method m : c.getDeclaredMethods()) if (m.getName().equals(name) && Type.getMethodDescriptor(m).equals(desc)) { if (!(Modifier.isPublic(m.getModifiers()) && Modifier.isPublic(c.getModifiers()) && c.getModule().isExported(c.getPackageName()))) try { m.setAccessible(true); } catch (RuntimeException e) { continue; } return m; } }
+            catch (LinkageError | RuntimeException e) { /* (a class that names something no server has) */ }
+            todo.addAll(List.of(c.getInterfaces())); }
+        return null;
+    }
+    private Object[] given(Class<?>[] types, Object[] a) { Object[] out = new Object[a.length]; for (int i = 0; i < a.length; i++) if ((out[i] = given(a[i], types[i])) == NO) return null; return out; }
+    /** A value of this code as real code takes it; NO when it can't. */
+    private Object given(Object v, Class<?> t) {
+        if (v == null) return t.isPrimitive() ? NO : null; if (v instanceof Unknown) return NO;
+        if (t.isPrimitive()) { if (!(whole(v) instanceof Number n)) return NO; return t == boolean.class ? (Object) (n.intValue() != 0) : t == char.class ? (Object) (char) n.intValue() : t == byte.class ? (Object) n.byteValue() : t == short.class ? (Object) n.shortValue() : t == int.class ? (Object) n.intValue() : t == long.class ? (Object) n.longValue() : t == float.class ? (Object) n.floatValue() : (Object) n.doubleValue(); }
+        if (v instanceof Fn f && t != Object.class) { Object p = proxy(f); return p != null && t.isInstance(p) ? p : NO; }
+        return t.isInstance(v) ? v : NO;
+    }
+    /** new: the real thing where the server has its class and takes these values, else a Thing its constructor is run on. */
+    Object make(String cls, String desc, Object[] a, Thing t) {
+        Class<?> k = t != null ? null : real(cls);
+        if (k != null) try { for (Constructor<?> c : k.getDeclaredConstructors()) { if (!Type.getConstructorDescriptor(c).equals(desc)) continue; Object[] args = given(c.getParameterTypes(), a); if (args == null || !w.may(null, cls, "<init>")) break;
+                if (!(Modifier.isPublic(c.getModifiers()) && Modifier.isPublic(k.getModifiers()))) c.setAccessible(true); Object o = c.newInstance(args); w.own(o); return o; } }
+            catch (InvocationTargetException e) { if (!(e.getCause() instanceof LinkageError || String.valueOf(e.getCause().getMessage()).startsWith("Attempted to load class"))) throw new Thrown(e.getCause()); } catch (ReflectiveOperationException | LinkageError | RuntimeException e) { if (e instanceof Thrown || e instanceof Enough) throw (RuntimeException) e; } // (one that needs what no server has: made on paper)
+        if (t == null) t = new Thing(cls); init(cls, desc, t, a); return t;
+    }
+    private void init(String owner, String desc, Object on, Object[] a) {
+        M m = null; if (runs(owner)) for (MethodNode x : node(owner).methods) if (x.name.equals("<init>") && x.desc.equals(desc)) m = new M(node(owner), x);
+        if (m != null) run(m, on, a); else if (on instanceof Thing t && !owner.equals("java/lang/Object") && !owner.equals("java/lang/Record")) w.client(t, owner, "<init>", desc, a);
+    }
+
+    // ------------------------------------------------------------------ fields
+
+    /** Its own statics are his client's: run once, here. The server's are read as they stand, and never written. */
+    @SuppressWarnings("removal") private boolean paperStatics(String cls) { return own.computeIfAbsent(cls, x -> { Class<?> k = real(cls); return k == null || UNSAFE.shouldBeInitialized(k); }); }
+    void begin(String cls) {
+        if (begun.contains(cls) || !runs(cls) || !paperStatics(cls)) return; begun.add(cls); ClassNode c = node(cls); if (c.superName != null) begin(c.superName);
+        for (FieldNode f : c.fields) if ((f.access & Opcodes.ACC_STATIC) != 0 && f.value != null) statics.put(cls + "." + f.name, f.value);
+        for (MethodNode m : c.methods) if (m.name.equals("<clinit>")) try { run(new M(c, m), null, new Object[0]); } catch (Thrown e) { com.claudemod.ClaudeMod.LOGGER.info("[Claude client] {} didn't start up on paper: {} (Paper.begin)", cls, e.what); }
+    }
+    private String declares(String cls, String name) {
+        Deque<String> todo = new ArrayDeque<>(List.of(cls)); while (!todo.isEmpty()) { String n = todo.poll(); ClassNode c = node(n); if (c == null) continue; for (FieldNode f : c.fields) if (f.name.equals(name)) return n; if (c.superName != null) todo.add(c.superName); todo.addAll(c.interfaces); } return null;
+    }
+    private Object getStatic(String owner, String name, String desc) {
+        String in = declares(owner, name); Type t = Type.getType(desc);
+        if (in == null) { if (only(owner)) return w.field(null, owner, name, desc); }
+        else { String key = in + "." + name; if (statics.containsKey(key)) return statics.get(key); if (w.strange(in)) return w.field(null, in, name, desc); if (paperStatics(in)) { begin(in); return statics.containsKey(key) ? statics.get(key) : zero(t); } }
+        Object known = w.instead(null, owner, name, desc, null); if (known != NO) return known;
+        Class<?> k = real(in == null ? owner : in); Field f = k == null ? null : field(k, name); if (f == null) return w.none(t);
+        try { Object v = f.get(null); return f.getType().isPrimitive() ? whole(v) : w.seen(v); } catch (IllegalAccessException | LinkageError e) { return w.none(t); }
+    }
+    private Object getField(Object on, String owner, String name, String desc) {
+        if (on == null) throw new Thrown(new NullPointerException(owner + "." + name)); Type t = Type.getType(desc);
+        if (on instanceof Thing x) { if (x.has.containsKey(name)) return x.has.get(name); boolean mine = declares(owner, name) != null; Object v = mine && !x.blank ? zero(t) : mine ? w.none(t) : w.field(x, owner, name, desc); x.has.put(name, v); return v; }
+        if (on instanceof Fn) return w.none(t); Object known = w.field(on, owner, name, desc); if (known != NO) return known;
+        Field f = field(on.getClass(), name); if (f == null) return w.none(t);
+        try { Object v = f.get(on); if (f.getType().isPrimitive()) return whole(v); v = w.seen(v); if (w.his(on)) w.own(v); return v; } catch (IllegalAccessException e) { return w.none(t); }
+    }
+    private void putField(Object on, String name, Object v) {
+        if (on == null) throw new Thrown(new NullPointerException(name));
+        if (on instanceof Thing x) { x.has.put(name, v); if (v instanceof Thing k && k.name.isEmpty()) k.name = name; return; }
+        if (!w.his(on)) return; Field f = field(on.getClass(), name); if (f == null) return; Object g = given(v, f.getType()); if (g == NO) return; // (the server's own: never written)
+        try { f.set(on, g); } catch (IllegalAccessException e) { /* (a record's, set already) */ }
+    }
+    private static Field field(Class<?> k, String name) { for (Class<?> c = k; c != null; c = c.getSuperclass()) try { Field f = c.getDeclaredField(name); f.setAccessible(true); return f; } catch (NoSuchFieldException e) { for (Class<?> i : c.getInterfaces()) try { return i.getField(name); } catch (NoSuchFieldException | LinkageError x) { /* (on) */ } } catch (RuntimeException | LinkageError e) { /* (one that names what no server has) */ } return null; }
+    private static Object zero(Type t) { return switch (t.getSort()) { case Type.LONG -> 0L; case Type.FLOAT -> 0f; case Type.DOUBLE -> 0d; case Type.ARRAY, Type.OBJECT, Type.METHOD, Type.VOID -> null; default -> 0; }; }
+    @SuppressWarnings("removal") private static final sun.misc.Unsafe UNSAFE; static { try { var f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); f.setAccessible(true); UNSAFE = (sun.misc.Unsafe) f.get(null); } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); } }
+
+    // ------------------------------------------------------------------ the instructions
+
+    private static int num(Object o) { return o instanceof Unknown ? 0 : ((Number) whole(o)).intValue(); }
+    private static boolean wide(Object o) { return o instanceof Long || o instanceof Double || o instanceof Unknown u && (u.kind == 'J' || u.kind == 'D'); }
+
+    Object run(M of, Object self, Object[] a) {
+        if (++deep > 150) { deep = 0; throw new Enough(); }
+        try { return go(of, self, a); } finally { deep--; }
+    }
+    private Object go(M of, Object self, Object[] a) {
+        MethodNode m = of.m; InsnList code = m.instructions; if (code.size() == 0) return w.none(Type.getReturnType(m.desc)); Object[] l = new Object[m.maxLocals + 2]; Stack s = new Stack(m.maxStack + 4); int at = 0;
+        if ((m.access & Opcodes.ACC_STATIC) == 0) l[at++] = self;
+        Type[] types = Type.getArgumentTypes(m.desc); for (int i = 0; i < a.length && i < types.length; i++) { l[at] = a[i]; at += types[i].getSize(); }
+        for (int pc = 0; ; ) try {
+            while (true) {
+                if (--left < 0 || (left & 1023) == 0 && System.nanoTime() > until) throw new Enough(); AbstractInsnNode x = code.get(pc++); int op = x.getOpcode(); if (op < 0) continue;
+                switch (x.getType()) {
+                    case AbstractInsnNode.INT_INSN -> { int n = ((IntInsnNode) x).operand; if (op == Opcodes.NEWARRAY) { int size = num(s.pop()); s.push(Array.newInstance(switch (n) { case Opcodes.T_BOOLEAN -> boolean.class; case Opcodes.T_CHAR -> char.class; case Opcodes.T_FLOAT -> float.class; case Opcodes.T_DOUBLE -> double.class; case Opcodes.T_BYTE -> byte.class; case Opcodes.T_SHORT -> short.class; case Opcodes.T_LONG -> long.class; default -> int.class; }, size)); w.own(s.top()); } else s.push(n); }
+                    case AbstractInsnNode.VAR_INSN -> { int v = ((VarInsnNode) x).var; if (op <= Opcodes.ALOAD) s.push(l[v]); else l[v] = s.pop(); }
+                    case AbstractInsnNode.IINC_INSN -> { IincInsnNode i = (IincInsnNode) x; if (!(l[i.var] instanceof Unknown)) l[i.var] = num(l[i.var]) + i.incr; }
+                    case AbstractInsnNode.LDC_INSN -> { Object c = ((LdcInsnNode) x).cst; s.push(c instanceof Type t ? cls(t) : c instanceof Handle || c instanceof org.objectweb.asm.ConstantDynamic ? null : c); }
+                    case AbstractInsnNode.JUMP_INSN -> { if (op != Opcodes.GOTO && s.top() instanceof Unknown && guessed.size() < 12) guessed.add(dark + " in " + of.in.name.substring(of.in.name.lastIndexOf('/') + 1) + "." + m.name); if (jumps(op, s)) pc = code.indexOf(((JumpInsnNode) x).label); }
+                    case AbstractInsnNode.TABLESWITCH_INSN -> { TableSwitchInsnNode t = (TableSwitchInsnNode) x; int n = num(s.pop()); pc = code.indexOf(n < t.min || n > t.max ? t.dflt : t.labels.get(n - t.min)); }
+                    case AbstractInsnNode.LOOKUPSWITCH_INSN -> { LookupSwitchInsnNode t = (LookupSwitchInsnNode) x; int i = t.keys.indexOf(num(s.pop())); pc = code.indexOf(i < 0 ? t.dflt : t.labels.get(i)); }
+                    case AbstractInsnNode.FIELD_INSN -> { FieldInsnNode f = (FieldInsnNode) x; switch (op) { case Opcodes.GETSTATIC -> s.push(getStatic(f.owner, f.name, f.desc)); case Opcodes.PUTSTATIC -> { String in = declares(f.owner, f.name); statics.put((in == null ? f.owner : in) + "." + f.name, s.pop()); if (s.last instanceof Thing k && k.name.isEmpty()) k.name = f.name; }
+                        case Opcodes.GETFIELD -> s.push(getField(s.pop(), f.owner, f.name, f.desc)); default -> { Object v = s.pop(); putField(s.pop(), f.name, v); } } }
+                    case AbstractInsnNode.METHOD_INSN -> { MethodInsnNode k = (MethodInsnNode) x; Object[] in = s.pop(Type.getArgumentTypes(k.desc).length); Object on = op == Opcodes.INVOKESTATIC ? null : s.pop();
+                        if (k.name.equals("<init>")) { if (on instanceof Fresh f) { Object o = make(k.owner, k.desc, in, null); s.swap(f, o); for (int i = 0; i < l.length; i++) if (l[i] == f) l[i] = o; } else init(k.owner, k.desc, on, in); }
+                        else { Object r = call(op, k.owner, k.name, k.desc, on, in); if (!k.desc.endsWith(")V")) s.push(r); if (r instanceof Unknown) dark = k.owner.substring(k.owner.lastIndexOf('/') + 1) + "." + k.name; } }
+                    case AbstractInsnNode.INVOKE_DYNAMIC_INSN -> s.push(dynamic((InvokeDynamicInsnNode) x, s, self));
+                    case AbstractInsnNode.TYPE_INSN -> { String t = ((TypeInsnNode) x).desc; switch (op) {
+                        case Opcodes.NEW -> { begin(t); s.push(real(t) == null ? new Thing(t) : new Fresh(t, new Object[0])); }
+                        case Opcodes.ANEWARRAY -> { Class<?> k = real(t); s.push(Array.newInstance(k == null ? Object.class : k, num(s.pop()))); w.own(s.top()); }
+                        case Opcodes.CHECKCAST -> s.push(cast(s.pop(), t)); default -> s.push(is(s.pop(), t) ? 1 : 0); } }
+                    case AbstractInsnNode.MULTIANEWARRAY_INSN -> { MultiANewArrayInsnNode n = (MultiANewArrayInsnNode) x; int[] d = new int[n.dims]; for (int i = n.dims - 1; i >= 0; i--) d[i] = num(s.pop()); Class<?> k = real(n.desc); for (int i = 0; i < n.dims && k != null; i++) k = k.getComponentType(); s.push(Array.newInstance(k == null ? Object.class : k, d)); }
+                    default -> { if (op >= Opcodes.IRETURN && op <= Opcodes.ARETURN) return s.pop(); if (op == Opcodes.RETURN) return null; if (op == Opcodes.ATHROW) { Object e = s.pop(); throw new Thrown(e == null ? new NullPointerException() : e); } plain(op, s); }
+                }
+            }
+        } catch (Thrown | ClassCastException | ArithmeticException | IndexOutOfBoundsException | NegativeArraySizeException | ArrayStoreException e) {
+            Object what = e instanceof Thrown t ? t.what : e; TryCatchBlockNode to = null; int from = pc - 1;
+            for (TryCatchBlockNode b : m.tryCatchBlocks) if (from >= code.indexOf(b.start) && from < code.indexOf(b.end) && (b.type == null || (what instanceof Thing t ? line(t.cls).contains(b.type) || b.type.endsWith("/Throwable") || b.type.endsWith("/Exception") : real(b.type) != null && real(b.type).isInstance(what)))) { to = b; break; }
+            if (to == null) throw e instanceof Thrown ? e : new Thrown(e); s.n = 0; s.push(what); pc = code.indexOf(to.handler);
+        }
+    }
+
+    private static final class Stack { Object[] v; int n; Object last; Stack(int size) { v = new Object[size]; }
+        void push(Object o) { v[n++] = o; } Object pop() { return last = v[--n]; } Object top() { return v[n - 1]; }
+        Object[] pop(int k) { Object[] out = new Object[k]; for (int i = k - 1; i >= 0; i--) out[i] = pop(); return out; }
+        void swap(Object from, Object to) { for (int i = 0; i < n; i++) if (v[i] == from) v[i] = to; } }
+
+    private static boolean jumps(int op, Stack s) {
+        if (op == Opcodes.GOTO) return true; if (op == Opcodes.IFNULL) return s.pop() == null; if (op == Opcodes.IFNONNULL) return s.pop() != null;
+        if (op >= Opcodes.IFEQ && op <= Opcodes.IFLE) { int n = num(s.pop()); return holds(op - Opcodes.IFEQ, n, 0); }
+        Object b = s.pop(), a = s.pop(); if (op == Opcodes.IF_ACMPEQ) return a == b; if (op == Opcodes.IF_ACMPNE) return a != b; return holds(op - Opcodes.IF_ICMPEQ, num(a), num(b));
+    }
+    private static boolean holds(int how, int a, int b) { return switch (how) { case 0 -> a == b; case 1 -> a != b; case 2 -> a < b; case 3 -> a >= b; case 4 -> a > b; default -> a <= b; }; }
+
+    private void plain(int op, Stack s) {
+        if (op == Opcodes.NOP) return; if (op == Opcodes.ACONST_NULL) { s.push(null); return; } if (op <= Opcodes.ICONST_5) { s.push(op - Opcodes.ICONST_0); return; } if (op <= Opcodes.LCONST_1) { s.push((long) (op - Opcodes.LCONST_0)); return; } if (op <= Opcodes.FCONST_2) { s.push((float) (op - Opcodes.FCONST_0)); return; } if (op <= Opcodes.DCONST_1) { s.push((double) (op - Opcodes.DCONST_0)); return; }
+        if (op >= Opcodes.IALOAD && op <= Opcodes.SALOAD) { int i = num(s.pop()); Object arr = s.pop(); if (arr == null) throw new Thrown(new NullPointerException()); if (!arr.getClass().isArray()) { s.push(w.none(Type.getObjectType("java/lang/Object"))); return; } Object v = Array.get(arr, i); s.push(op == Opcodes.AALOAD ? w.seen(v) : whole(v)); return; }
+        if (op >= Opcodes.IASTORE && op <= Opcodes.SASTORE) { Object v = s.pop(); int i = num(s.pop()); Object arr = s.pop(); if (arr == null) throw new Thrown(new NullPointerException()); if (!arr.getClass().isArray() || !w.his(arr)) return; Object g = given(v instanceof Unknown ? 0 : v, arr.getClass().getComponentType()); if (g != NO) Array.set(arr, i, g); return; }
+        switch (op) {
+            case Opcodes.POP -> s.pop(); case Opcodes.POP2 -> { if (!wide(s.pop())) s.pop(); } case Opcodes.DUP -> s.push(s.top()); case Opcodes.SWAP -> { Object b = s.pop(), a = s.pop(); s.push(b); s.push(a); }
+            case Opcodes.DUP_X1 -> { Object b = s.pop(), a = s.pop(); s.push(b); s.push(a); s.push(b); }
+            case Opcodes.DUP_X2 -> { Object c = s.pop(), b = s.pop(); if (wide(b)) { s.push(c); s.push(b); s.push(c); } else { Object a = s.pop(); s.push(c); s.push(a); s.push(b); s.push(c); } }
+            case Opcodes.DUP2 -> { Object b = s.pop(); if (wide(b)) { s.push(b); s.push(b); } else { Object a = s.pop(); s.push(a); s.push(b); s.push(a); s.push(b); } }
+            case Opcodes.DUP2_X1 -> { Object c = s.pop(), b = s.pop(); if (wide(c)) { s.push(c); s.push(b); s.push(c); } else { Object a = s.pop(); s.push(b); s.push(c); s.push(a); s.push(b); s.push(c); } }
+            case Opcodes.DUP2_X2 -> { Object d = s.pop(), c = s.pop(); if (wide(d)) { if (wide(c)) { s.push(d); s.push(c); s.push(d); } else { Object b = s.pop(); s.push(d); s.push(b); s.push(c); s.push(d); } } else { Object b = s.pop(); if (wide(b)) { s.push(c); s.push(d); s.push(b); s.push(c); s.push(d); } else { Object a = s.pop(); s.push(c); s.push(d); s.push(a); s.push(b); s.push(c); s.push(d); } } }
+            case Opcodes.ARRAYLENGTH -> { Object arr = s.pop(); if (arr == null) throw new Thrown(new NullPointerException()); s.push(arr.getClass().isArray() ? (Object) Array.getLength(arr) : Unknown.I); }
+            case Opcodes.MONITORENTER, Opcodes.MONITOREXIT -> s.pop();
+            case Opcodes.INEG, Opcodes.LNEG, Opcodes.FNEG, Opcodes.DNEG -> { Object v = s.pop(); s.push(v instanceof Unknown ? v : v instanceof Integer i ? (Object) (-i) : v instanceof Long j ? (Object) (-j) : v instanceof Float f ? (Object) (-f) : (Object) (-(Double) v)); }
+            case Opcodes.I2L, Opcodes.F2L, Opcodes.D2L -> { Object v = s.pop(); s.push(v instanceof Unknown ? Unknown.J : (Object) ((Number) v).longValue()); }
+            case Opcodes.I2F, Opcodes.L2F, Opcodes.D2F -> { Object v = s.pop(); s.push(v instanceof Unknown ? Unknown.F : (Object) ((Number) v).floatValue()); }
+            case Opcodes.I2D, Opcodes.L2D, Opcodes.F2D -> { Object v = s.pop(); s.push(v instanceof Unknown ? Unknown.D : (Object) ((Number) v).doubleValue()); }
+            case Opcodes.L2I, Opcodes.F2I, Opcodes.D2I -> { Object v = s.pop(); s.push(v instanceof Unknown ? Unknown.I : (Object) (v instanceof Float f ? (int) (float) f : v instanceof Double d ? (int) (double) d : (int) (long) (Long) v)); }
+            case Opcodes.I2B, Opcodes.I2C, Opcodes.I2S -> { Object v = s.pop(); if (v instanceof Unknown) s.push(v); else { int n = num(v); s.push((Object) (op == Opcodes.I2B ? (int) (byte) n : op == Opcodes.I2C ? (int) (char) n : (int) (short) n)); } }
+            case Opcodes.LCMP, Opcodes.FCMPL, Opcodes.FCMPG, Opcodes.DCMPL, Opcodes.DCMPG -> { Object b = s.pop(), a = s.pop(); if (a instanceof Unknown || b instanceof Unknown) { s.push(Unknown.I); return; } if (a instanceof Long i) { s.push(Long.compare(i, (Long) b)); return; } double p = ((Number) a).doubleValue(), q = ((Number) b).doubleValue(); s.push(p > q ? 1 : p < q ? -1 : p == q ? 0 : op == Opcodes.FCMPG || op == Opcodes.DCMPG ? 1 : -1); }
+            default -> { Object b = s.pop(), a = s.pop(); s.push(sum(op, a, b)); }
+        }
+    }
+    private static Object sum(int op, Object a, Object b) {
+        char kind = op < Opcodes.ISHL ? "IJFD".charAt((op - Opcodes.IADD) % 4) : (op & 1) == 0 ? 'I' : 'J'; if (a instanceof Unknown || b instanceof Unknown) return Unknown.of(kind); int how = op < Opcodes.ISHL ? (op - Opcodes.IADD) / 4 : 6 + (op - Opcodes.ISHL) / 2; Number x = (Number) whole(a), y = (Number) whole(b);
+        return switch (kind) {
+            case 'I' -> { int p = x.intValue(), q = y.intValue(); yield switch (how) { case 0 -> p + q; case 1 -> p - q; case 2 -> p * q; case 3 -> p / q; case 4 -> p % q; case 6 -> p << q; case 7 -> p >> q; case 8 -> p >>> q; case 9 -> p & q; case 10 -> p | q; default -> p ^ q; }; }
+            case 'J' -> { long p = x.longValue(), q = y.longValue(); yield switch (how) { case 0 -> p + q; case 1 -> p - q; case 2 -> p * q; case 3 -> p / q; case 4 -> p % q; case 6 -> p << q; case 7 -> p >> q; case 8 -> p >>> q; case 9 -> p & q; case 10 -> p | q; default -> p ^ q; }; }
+            case 'F' -> { float p = x.floatValue(), q = y.floatValue(); yield switch (how) { case 0 -> p + q; case 1 -> p - q; case 2 -> p * q; case 3 -> p / q; default -> p % q; }; }
+            default -> { double p = x.doubleValue(), q = y.doubleValue(); yield switch (how) { case 0 -> p + q; case 1 -> p - q; case 2 -> p * q; case 3 -> p / q; default -> p % q; }; } };
+    }
+
+    private Object cls(Type t) { if (t.getSort() == Type.METHOD) return null; Class<?> k = t.getSort() == Type.OBJECT || t.getSort() == Type.ARRAY ? real(t.getInternalName()) : prim(t); if (k != null) return k; Thing c = new Thing("java/lang/Class"); c.has.put("of", t.getInternalName()); return c; }
+    /** What the server has must really be one. What only a player's game has is taken at the code's word. */
+    private Object cast(Object o, String t) {
+        if (o == null || o instanceof Fn) return o; Class<?> k = real(t);
+        if (o instanceof Thing x) { if (x.blank && (gameClient(t) || k != null)) { Object v = w.none(Type.getObjectType(t)); if (v != null && !(v instanceof Thing)) return v; if (v instanceof Thing y && !y.blank) return y; x.cls = t; } return o; }
+        if (k != null && !k.isInstance(o)) throw new Thrown(new ClassCastException(o.getClass().getName() + " is no " + t)); return o;
+    }
+    boolean is(Object o, String t) {
+        if (o == null) return false; if (o instanceof Fn f) return f.itf.equals(t);
+        if (o instanceof Thing x) { if (x.blank || t.equals("java/lang/Object")) return x.cls.equals(t); Deque<String> todo = new ArrayDeque<>(line(x.cls)); Set<String> been = new HashSet<>(); while (!todo.isEmpty()) { String n = todo.poll(); if (n.equals(t) || gameClient(n) && gameClient(t) && w.client(null, n, "instanceof", t, new Object[0]) == Boolean.TRUE) return true; if (been.add(n) && node(n) != null) todo.addAll(node(n).interfaces); } return false; }
+        Class<?> k = real(t); return k != null ? k.isInstance(o) : gameClient(t) && w.client(null, t, "instanceof", Type.getInternalName(o.getClass()), new Object[] {o}) == Boolean.TRUE;
+    }
+
+    private Object dynamic(InvokeDynamicInsnNode x, Stack s, Object self) {
+        Type[] in = Type.getArgumentTypes(x.desc); Object[] a = s.pop(in.length); Type ret = Type.getReturnType(x.desc);
+        switch (x.bsm.getOwner()) {
+            case "java/lang/invoke/LambdaMetafactory": return new Fn(ret.getInternalName(), x.name, (Type) x.bsmArgs[0], (Handle) x.bsmArgs[1], a);
+            case "java/lang/invoke/StringConcatFactory": { StringBuilder b = new StringBuilder(); String recipe = x.name.equals("makeConcat") ? "\1".repeat(a.length) : (String) x.bsmArgs[0]; int i = 0, c = 1; for (char ch : recipe.toCharArray()) if (ch == '\1') { b.append(text(a[i], in[i])); i++; } else if (ch == '\2') b.append(x.bsmArgs[c++]); else b.append(ch); return b.toString(); }
+            case "java/lang/runtime/ObjectMethods": { if (self instanceof Thing t) return switch (x.name) { case "equals" -> a[1] instanceof Thing o && o.cls.equals(t.cls) && Objects.equals(o.has, t.has) ? 1 : 0; case "hashCode" -> t.has.hashCode(); default -> t.toString(); }; return switch (x.name) { case "equals" -> self.equals(a[1]) ? 1 : 0; case "hashCode" -> self.hashCode(); default -> self.toString(); }; }
+            case "java/lang/runtime/SwitchBootstraps": { if (a[0] == null) return -1; for (int i = num(a[1]); i < x.bsmArgs.length; i++) { Object l = x.bsmArgs[i]; if (l instanceof Type t ? is(a[0], t.getInternalName()) : l instanceof String n ? a[0] instanceof Enum<?> e ? e.name().equals(n) : n.equals(a[0]) : l.equals(whole(a[0]))) return i; } return x.bsmArgs.length; }
+            default: return w.none(ret);
+        }
+    }
+    private Object text(Object v, Type t) { return v == null ? "null" : v instanceof Unknown || v instanceof Thing || v instanceof Fn ? w.none(Type.getObjectType("java/lang/String")) : t.getSort() == Type.BOOLEAN ? num(v) != 0 : t.getSort() == Type.CHAR ? (Object) (char) num(v) : v; }
+}

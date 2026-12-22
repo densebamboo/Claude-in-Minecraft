@@ -1,0 +1,214 @@
+package com.claudemod.test;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import com.claudemod.ClaudeMod;
+import com.claudemod.body.End;
+import com.claudemod.body.Keys;
+import com.claudemod.body.Move;
+import com.claudemod.body.Window;
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.ClaudeSpawner;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/**
+ * The new body's right button and windows, line by line and with no model: what he does and what he must be told of it. A line is "/command" (the server's, where he stands; ~ is his place), "wait ticks", "ran name" (the stand-in mod's
+ * server got that one; "ran" alone: nothing), "saved text" (it's in what is saved of him, his pack left out), or a move: "use [crouched] [mob type | block x y z | item] [with thing]", "look", "press x", "shift x", "type text", "key name", "take what [xN]", "put item [in slot] [xN]".
+ * " => pattern" after it: what he's told must have that in it ("!" first: must not). Stages 3112-3115 try the stand-in mod and the game's own windows. 3129 (-Dclaude.try=file) is for a copy of a pack: as a stage, or on a dedicated server, where he's
+ * let in alone at the world's spawn and the server stops after the last line; there a line that fails is logged and the next one tried.
+ */
+final class PackTry {
+    private PackTry() {}
+    private static final String FILE = System.getProperty("claude.try");
+    private static final java.util.Map<Integer, String> STAGES = java.util.Map.of(
+        // The clerk's desk (a button, a name typed on the screen it puts up, Esc sends it), the porter's list and the radio's (clicked where it's drawn), the ledger (closing it is what sends).
+        3112, """
+            /summon othermod:clerk ~2 ~ ~ {NoAI:1b}
+            use mob othermod:clerk => Clerk.*TO PRESS: Sign
+            press Sign => Name
+            type Testy => typed
+            press close => No window is open
+            ran sign
+            /tag @e[type=othermod:clerk,name=Testy] add signed
+            use mob othermod:clerk => TO PRESS: Sign
+            press Seal => nothing here is called
+            press close => No window is open
+            ran
+            /kill @e[type=othermod:clerk]
+            /summon othermod:porter ~2 ~ ~ {NoAI:1b}
+            use mob othermod:porter => 3 bags
+            press 3 bags => clicked on
+            ran carry
+            look => Porter
+            press close => No window is open
+            /kill @e[type=othermod:porter]
+            /item replace entity @s hotbar.4 with othermod:radio
+            use with othermod:radio => Home Base.*Quarry
+            press Quarry => clicked on
+            ran tune
+            press close => No window is open
+            /setblock ~2 ~ ~ othermod:ledger
+            use block ~2 ~ ~ => Ledger
+            press close => No window is open
+            ran write""",
+        // A mod's key: its window opens, the charm goes in its slot. Another key's screen could give, set and jump: his client could send all four, and none goes out.
+        3113, """
+            /give @s othermod:charm
+            key nonsense => no mod here has a key called that.*othermod
+            key othermod belt => Belt|belt
+            ran open_belt
+            put charm in 0 => put 1 charm in slot 0
+            look => SLOTS: 0: 1 othermod:charm
+            take charm => \\+1 othermod:charm
+            press close => No window is open
+            key othermod cheat => Cheats
+            type rsgj => not sent.*set_rule.*not sent.*set_speed.*not sent.*grant.*not sent.*jump
+            ran
+            press close => No window is open
+            /item replace entity @s weapon.mainhand with othermod:chart
+            /setblock ~2 ~1 ~ stone
+            use block ~2 ~1 ~ with othermod:chart
+            key othermod mark
+            ran mark""",
+        // The game's own: a chest, a furnace, a villager, food, a bed by day, a door crouched and not.
+        3114, """
+            /setblock ~2 ~ ~ chest
+            /item replace block ~2 ~ ~ container.0 with bread 5
+            /item replace block ~2 ~ ~ container.3 with coal 8
+            use block ~2 ~ ~ => 0: 5 bread \\| 3: 8 coal
+            take bread x2 => \\+2 bread
+            take 3 => \\+8 coal
+            put bread in 7 x1 => put 1 bread in slot 7
+            put bread => -1 bread
+            take diamond => there's no diamond in it
+            press close => No window is open
+            /setblock ~2 ~ ~ furnace
+            /give @s raw_iron 3
+            use block ~2 ~ ~ => No fire
+            put raw_iron => put 3 raw_iron
+            put coal in 1 x1 => put 1 coal in slot 1
+            wait 230
+            look => Fire lit
+            take iron_ingot => \\+1 iron_ingot
+            press close => No window is open
+            /setblock ~2 ~ ~ air
+            /summon villager ~2 ~ ~ {NoAI:1b,VillagerData:{profession:farmer,level:2,type:plains},Offers:{Recipes:[{buy:{id:wheat,count:20},sell:{id:emerald,count:1},maxUses:16,rewardExp:0b},{buy:{id:emerald,count:1},sell:{id:apple,count:4},maxUses:16,rewardExp:0b}]}}
+            /give @s wheat 45
+            use mob villager => trade 1: 20 wheat -> 1 emerald.*trade 2
+            press trade 1 x2 => -40 wheat, \\+2 emerald|\\+2 emerald.*-40 wheat
+            press trade 1 => not enough on me for trade 1
+            press trade 2 => \\+4 apple
+            press close => No window is open
+            /kill @e[type=villager]
+            /effect give @s hunger 6 200 true
+            wait 130
+            use with apple => food \\d+ -> \\d+
+            /give @s golden_apple
+            use with golden_apple => on me: Regeneration 2.*
+            /setblock ~2 ~ ~ oak_door[half=lower]
+            /setblock ~2 ~1 ~ oak_door[half=upper]
+            use block ~2 ~ ~ => open false -> true
+            use block ~2 ~ ~ x2 => 2 times
+            /setblock ~2 ~1 ~ air
+            /setblock ~2 ~ ~ white_bed[part=foot,facing=east]
+            /setblock ~3 ~ ~ white_bed[part=head,facing=east]
+            use block ~2 ~ ~ => You can sleep only at night
+            use mob cow => no cow
+            use block ~9 ~ ~ => reach""",
+        // Out of what's on him, through the recipe tree: by hand, at a table, short of something, not made in a grid at all; and a furnace.
+        3115, """
+            craft stick => short of 2 bamboo, or 2 \\w+_planks or
+            /give @s oak_log 3
+            craft stick x4 => made 4 stick
+            craft iron_pickaxe => no crafting table is in my reach|short of 3 iron_ingot
+            /give @s raw_iron 3
+            craft iron_pickaxe => short of 3 iron_ingot
+            /setblock ~2 ~ ~ furnace
+            smelt raw_iron x3 => no fuel was named.*what burns on me.*oak_planks
+            /setblock ~2 ~ ~ air
+            /clear @s raw_iron
+            /setblock ~2 ~ ~ furnace
+            /give @s raw_iron 3
+            /give @s coal 2
+            smelt raw_iron over coal x3 => 3 of 3 raw_iron smelted
+            craft iron_pickaxe => no crafting table is in my reach
+            /setblock ~-2 ~ ~ crafting_table
+            craft iron_pickaxe => made 1 iron_pickaxe
+            /give @s oak_log 8
+            /give @s birch_log 3
+            craft chest x3 => made 3 chest
+            /give @s coal 2
+            craft torch x8 => made 8 torch
+            craft iron_ingot => short of 1 iron_block, or 9 iron_nugget.*smelting
+            craft glass => glass isn't made in a crafting grid.*smelting of sand
+            craft nosuchthing => nothing in this game is called
+            /give @s milk_bucket
+            /give @s milk_bucket
+            /give @s milk_bucket
+            /give @s sugar 2
+            /give @s egg
+            /give @s wheat 3
+            craft cake => made 1 cake
+            /clear @s iron_ingot
+            /give @s oak_planks[custom_name='"Mine"'] 8
+            craft oak_button x400 => short of""");
+
+    private static List<String> steps; private static int at, since; private static Move move; private static ClaudeEntity him; private static boolean strict; private static long began; private static final List<String> wrong = new ArrayList<>();
+
+    static boolean run(int n, int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        String own = STAGES.get(n); if (own == null && FILE == null) { ClaudeBodyTest.pass(stage, t, "nothing to try"); return true; }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); OtherModSends.RAN.clear(); begin(own); strict = own != null; Window.on = true; c.newBody = () -> {}; }
+        if (t[0] == 10) { ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 8))); c.getInventory().selected = 0; }
+        if (t[0] >= 30 && !step(c)) { ClaudeBodyTest.hEnd(c, level, h.absolutePos(new BlockPos(2, 2, 8))); Window.on = false; c.newBody = null; String no = wrong.size() + " of " + steps.size() + " lines: " + String.join(" ## ", wrong); if (strict && Boolean.getBoolean("claude.goOn") && !wrong.isEmpty()) ClaudeMod.LOGGER.error("[Claude test] FAIL {}: {}", n, no); else if (strict) ClaudeBodyTest.check(wrong.isEmpty(), no); // (-Dclaude.goOn=true: the next stage is run all the same)
+            ClaudeBodyTest.pass(stage, t, steps.size() + " lines tried"); }
+        return true;
+    }
+    /** With -Dclaude.try on a pack's own server: what a library only refuses while its mod is being written (Registrate: a callback nobody used) is a line in the log, as on the live one. */
+    static void asLive() { if (System.getProperty("claude.try") != null && System.getProperty("claude.stages") == null) try { var f = net.neoforged.fml.loading.FMLLoader.class.getDeclaredField("production"); f.setAccessible(true); f.setBoolean(null, true); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); } }
+    static void onServerTick(ServerTickEvent.Post e) {
+        if (FILE == null || !e.getServer().isDedicatedServer()) return; int n = e.getServer().getTickCount();
+        if (n == 100) { ClaudeSpawner.testing = true; Window.on = true; begin(null); him = ClaudeSpawner.joinAt(e.getServer(), e.getServer().overworld(), e.getServer().overworld().getSharedSpawnPos()); him.newBody = () -> {}; }
+        if (n >= 200 && him != null && !step(him)) { him = null; ClaudeMod.LOGGER.info("[Claude try] over"); e.getServer().halt(false); }
+    }
+    private static void begin(String own) { at = 0; since = 0; move = null; wrong.clear(); try { steps = (own != null ? own.lines() : Files.readAllLines(Path.of(FILE)).stream()).map(String::strip).filter(l -> !l.isEmpty() && !l.startsWith("#")).toList(); } catch (IOException e) { throw new IllegalStateException(e); } }
+
+    /** One tick of it; false: nothing left. */
+    private static boolean step(ClaudeEntity c) {
+        if (at >= steps.size()) return false; c.nextPlanTick = c.tickCount + 20 * 600; String[] l = steps.get(at).split(" => ", 2); if (since++ == 0) began = System.nanoTime(); String s = l[0];
+        if (s.startsWith("/")) { var out = new ArrayList<String>(); c.getServer().getCommands().performPrefixedCommand(new net.minecraft.commands.CommandSourceStack(new net.minecraft.commands.CommandSource() { @Override public void sendSystemMessage(net.minecraft.network.chat.Component m) { out.add(m.getString()); } @Override public boolean acceptsSuccess() { return true; } @Override public boolean acceptsFailure() { return true; } @Override public boolean shouldInformAdmins() { return false; } }, c.position(), c.getRotationVector(), (ServerLevel) c.level(), 4, "try", c.getDisplayName(), c.getServer(), c), s.substring(1)); return next(l, String.join(" ", out)); }
+        if (s.startsWith("wait ")) return since < Integer.parseInt(s.substring(5).strip()) || next(l, "over");
+        if (s.startsWith("ran")) { String want = s.substring(3).strip(), all = String.join(", ", OtherModSends.RAN); boolean ok = want.isEmpty() ? all.isEmpty() : all.contains(want); if (!ok && since < 10) return true; OtherModSends.RAN.clear(); if (!ok) wrong.add("the mod's server got \"" + all + "\", not \"" + want + "\""); return next(new String[] {s}, all); }
+        if (s.startsWith("saved ")) { var all = c.saveWithoutId(new net.minecraft.nbt.CompoundTag()); all.remove("Inventory"); all.remove("SelectedItem"); String t = all.toString(); int i = t.indexOf(s.substring(6).strip()); return next(l, i < 0 ? "no" : "yes: " + t.substring(Math.max(0, i - 160), Math.min(t.length(), i + 80))); }
+        End e; try { if (move == null) { move = move(c, s); if (move == null) return next(l, "no " + s.replaceFirst("use (crouched )?mob ", "") + " near"); } Keys k = new Keys(); e = move.tick(c, k); if (e == null) k.press(c); } catch (RuntimeException | LinkageError x) { ClaudeMod.LOGGER.error("[Claude try] threw", x); e = End.cant("threw " + x); }
+        if (e == null && (since < 20 * 60 || System.nanoTime() - began < 60_000_000_000L)) return true; move = null; return next(l, e == null ? "not over after 60 s" : (e.ok() ? "" : "CAN'T: ") + e.says());
+    }
+    private static boolean next(String[] l, String what) {
+        ClaudeMod.LOGGER.info("[Claude try] {} => {}", l[0], what); boolean not = l.length > 1 && l[1].startsWith("!"), ok = l.length < 2 || java.util.regex.Pattern.compile(not ? l[1].substring(1) : l[1], java.util.regex.Pattern.DOTALL).matcher(what).find() != not; if (!ok) { ClaudeMod.LOGGER.warn("[Claude try] NOT AS WANTED: {}", l[1]); wrong.add("\"" + l[0] + "\" should say \"" + l[1] + "\", it says: " + what); }
+        at++; since = 0; return true;
+    }
+
+    private static Move move(ClaudeEntity c, String line) {
+        var n = java.util.regex.Pattern.compile("^(.*?) x(\\d+)$").matcher(line); int times = n.matches() ? Integer.parseInt(n.group(2)) : 0; String s = times > 0 ? n.group(1) : line; String[] w = s.split(" ", 2); String rest = w.length > 1 ? w[1] : "";
+        switch (w[0]) {
+            case "look": return Window.look(); case "press": return Window.press(rest, false, times); case "shift": return Window.press(rest, true, times); case "type": return Window.type(rest, null); case "key": return Window.key(rest); case "take": return Window.take(rest, times);
+            case "put": { String[] p = rest.split(" in ", 2); return Window.put(p[0], p.length > 1 ? p[1] : null, times); }
+            case "craft": return Window.craft(rest, times); case "smelt": { String[] p = rest.split(" over ", 2); return Window.smelt(p[0], times, p.length > 1 ? p[1] : null); }
+            case "use": { boolean crouch = rest.startsWith("crouched"); rest = rest.replaceFirst("^crouched ?", ""); String[] p = (" " + rest).split(" with ", 2); String on = p[0].strip(), with = p.length > 1 ? p[1].strip() : on.startsWith("item") ? null : "";
+                if (on.startsWith("mob ")) { Entity e = c.level().getEntities(c, c.getBoundingBox().inflate(16), x -> x.isAlive() && (BuiltInRegistries.ENTITY_TYPE.getKey(x.getType()).toString().equals(on.substring(4)) || BuiltInRegistries.ENTITY_TYPE.getKey(x.getType()).getPath().equals(on.substring(4)))).stream().min(java.util.Comparator.comparingDouble(c::distanceToSqr)).orElse(null); return e == null ? null : Window.use(null, e, with, crouch, times, 0); }
+                if (on.startsWith("block ")) { String[] x = on.substring(6).split(" "); int[] at = new int[3]; for (int i = 0; i < 3; i++) at[i] = (x[i].startsWith("~") ? c.blockPosition().get(net.minecraft.core.Direction.Axis.values()[i]) : 0) + (x[i].equals("~") ? 0 : Integer.parseInt(x[i].replace("~", ""))); return Window.use(new BlockPos(at[0], at[1], at[2]), null, with, crouch, times, 0); }
+                return Window.use(null, null, with, crouch, times, 0); }
+            default: throw new IllegalArgumentException("no such line: " + line);
+        }
+    }
+}

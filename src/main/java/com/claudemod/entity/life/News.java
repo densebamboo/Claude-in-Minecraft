@@ -55,11 +55,12 @@ public final class News {
         ClaudeMod.LOGGER.info("[Claude news] they died ({}), {}: his brain hears it (News.died)", how, at == null ? "he doesn't know where" : "at " + at.toShortString() + " as he knows it");
     }
 
-    /** Blows he saw or heard them take: half a health bar's worth in ten seconds is trouble (never their health itself: he can't see that). */
+    /** Blows he saw or heard them take: half a health bar's worth in ten seconds is trouble (never their health itself: he can't see that). A blow behind his back is heard within 16, the hurt sound's own reach: the game plays it after this event, so the first one there was never counted (stage 2956). */
     public static void hurt(ServerPlayer p, float dmg, DamageSource src) {
-        ClaudeEntity g = Whereabouts.claudeOf(p); if (g == null || src.getEntity() == g || p.level() != g.level() || p.distanceTo(g) > 32 || !Whereabouts.aware(g, p)) return;
+        ClaudeEntity g = Whereabouts.claudeOf(p); if (g == null || src.getEntity() == g || p.level() != g.level()) return;
+        boolean knew = Whereabouts.aware(g, p); if (p.distanceTo(g) > (knew ? 32 : 16)) return;
         var hits = HITS.computeIfAbsent(g.getUUID(), k -> new ArrayDeque<>());
-        hits.add(new Hit(g.tickCount, dmg, src.getEntity() != null ? src.getEntity().getType().getDescription().getString() : src.getMsgId()));
+        hits.add(new Hit(g.tickCount, dmg, !knew ? "something you didn't see" : src.getEntity() != null ? src.getEntity().getType().getDescription().getString() : src.getMsgId()));
         hits.removeIf(h -> Math.abs(g.tickCount - h.tick) > 200);
         float sum = 0; Set<String> by = new LinkedHashSet<>(); for (Hit h : hits) { sum += h.dmg; by.add(h.by); }
         if (sum < 10 || Math.abs(g.tickCount - HURT_SAID.getOrDefault(g.getUUID(), -100000)) < 20 * 60) return;

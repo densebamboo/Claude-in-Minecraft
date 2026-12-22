@@ -53,7 +53,7 @@ final class Asked {
                 return (x, j) -> { int has = ClaudeLife.collectGot(x, to); return has >= 0 ? amount(has, n, to, "on you") : to.matches("(\\w+_)?(logs?|wood)") ? amount(gained(x, j, i -> new ItemStack(i).is(ItemTags.LOGS)), n, to, "came into your pack") : CANT; }; }
             case "make_obsidian": return got(i -> i == net.minecraft.world.item.Items.OBSIDIAN, n, "obsidian");
             case "obtain", "blaze_rods", "ender_pearls": { var items = k.equals("obtain") ? named : Knowledge.itemsNamed(k.replaceAll("s$", "")); if (items.isEmpty()) break;
-                return (x, j) -> amount(x.inventory.count(s -> items.contains(s.getItem())), n, Knowledge.id(items.get(0)), "on you"); }
+                return (x, j) -> amount(onHim(Job.pack(x), items::contains), n, Knowledge.id(items.get(0)), "on you"); }
             case "craft", "take_from_chest", "barter": if (named.isEmpty()) break; return got(named::contains, n, word);
             case "give", "toss": if (named.isEmpty()) break; return (x, j) -> amount(-gained(x, j, named::contains), n, word, "left your pack");
             case "hold": if (named.isEmpty()) break; return (x, j) -> named.contains((to.endsWith(" offhand") ? x.getOffhandItem() : x.getMainHandItem()).getItem()) ? new Said(true, "") : new Said(false, "it isn't in your hand");
@@ -69,5 +69,7 @@ final class Asked {
         return (x, j) -> CANT;
     }
     private static Said amount(int has, int n, String what, String how) { return has >= n ? new Said(true, "") : new Said(false, Math.max(0, has) + " of " + n + " " + what + " " + how); }
-    private static int gained(ClaudeEntity g, Job j, Predicate<Item> what) { return Job.pack(g).entrySet().stream().filter(e -> what.test(e.getKey())).mapToInt(e -> e.getValue()).sum() - j.pack.entrySet().stream().filter(e -> what.test(e.getKey())).mapToInt(e -> e.getValue()).sum(); }
+    private static int gained(ClaudeEntity g, Job j, Predicate<Item> what) { return onHim(Job.pack(g), what) - onHim(j.pack, what); }
+    /** Worn and in his other hand too: his body puts a new shield or boots on by itself (stage 3032). */
+    private static int onHim(java.util.Map<Item, Integer> pack, Predicate<Item> what) { return pack.entrySet().stream().filter(e -> what.test(e.getKey())).mapToInt(e -> e.getValue()).sum(); }
 }

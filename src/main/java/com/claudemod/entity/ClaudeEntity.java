@@ -380,6 +380,8 @@ public class ClaudeEntity extends ServerPlayer {
         tasks.addFirst(new Task.GoTo(out, 0.4)); dropCurrent = true;
         ClaudeMod.LOGGER.info("[Claude portal] in the portal at {} with no step through it (task {}): stepping out to {} (ClaudeEntity.stepOutOfPortal)", f.toShortString(), currentTask, out.toShortString());
     }
+    /** (the game's own word for it, for a shield and armor too: PlayerDestroyItemEvent never comes for those) */
+    @Override public void onEquippedItemBroken(net.minecraft.world.item.Item item, net.minecraft.world.entity.EquipmentSlot slot) { super.onEquippedItemBroken(item, slot); if (mind != null) mind.broke(item, slot); }
     @Override
     public boolean hasLineOfSight(net.minecraft.world.entity.Entity e) { // ponytail: the user 14:25 "he should be able to see past transparent blocks": vanilla's COLLIDER clip stops at glass/leaves/fences; his eyes use Perception.clear (eye to eye) like everything else he sees
         if (e.level() != level() || e.distanceToSqr(this) > 128 * 128 || !(level() instanceof net.minecraft.server.level.ServerLevel sl)) return super.hasLineOfSight(e);

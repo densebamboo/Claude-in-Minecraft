@@ -37,6 +37,7 @@ final class MindStages {
         try {
             return switch (stage[0]) {
                 case 2939, 2940, 3031, 2942, 2943, 2945, 2946 -> st2945(stage, t, c, h, level, mock);
+                case 3032 -> st3032(stage, t, c, h, level, mock);
                 case 2977 -> st2977(stage, t, c, h, level, mock);
                 case 2978 -> st2978(stage, t, c, h, level, mock);
                 case 2979 -> st2979(stage, t, c, h, level, mock);
@@ -119,6 +120,29 @@ final class MindStages {
     static void lead(Function<String, String> head) { api = new Api(head); Mind.testHead = api; }
     static void rules() { ClaudeBodyTest.check(api.wrong.isEmpty(), "the API would turn that away: " + String.join("; ", api.wrong)); }
     static void done(int[] stage, int[] t, ClaudeEntity c, ServerLevel level, BlockPos o, String what) { Mind.testHead = null; c.mind = null; ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.pass(stage, t, what); }
+
+    /** Stage 3032 (the dragon run of 12-22, BUGS G43): 08:32:41 his new shield went into his other hand by itself, and he heard "Not done: 0 of 1 shield on you", then "you have no shield on you"; `look at me` had it twice, once like a spare, and no word of its wear;
+     *  two were blocked to pieces among the blazes (08:03:10, 08:10:07) and he wasn't told. One made here is done, is where it is, and he hears when it's nearly through and when it's gone; a worn pick with a fresh one beside it is no news. */
+    private static boolean st3032(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 54450, c, h, level, mock); var off = net.minecraft.world.entity.EquipmentSlot.OFFHAND;
+        if (t[0] == 10) { for (ItemStack s : new ItemStack[] {new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.IRON_INGOT), new ItemStack(Items.OAK_PLANKS, 6), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_PICKAXE)}) c.getInventory().add(s);
+            for (int i = 0; i < 9; i++) if (c.getInventory().getItem(i).is(Items.STONE_PICKAXE)) { c.getInventory().selected = i; c.getInventory().getItem(i).setDamageValue(126); break; } }
+        if (t[0] == 20) lead(said -> said.contains("make a shield") ? call("a1", "skill", "\"name\":\"obtain\",\"target\":\"shield\",\"count\":1,\"for\":\"me\"") : said.contains("{a1}") ? call("b1", "put", "\"what\":\"shield\",\"to\":\"offhand\"") + "," + call("b2", "look", "\"at\":\"me\"") : said.contains("nearly worn out") ? call("c1", "look", "\"at\":\"me\"") : "");
+        if (t[0] == 60) ChatListener.respond(mock[0], "make a shield", false);
+        if (t[0] < 61) return true; String all = api.all(); ItemStack held = c.getItemBySlot(off);
+        if (mark < 0 && all.contains("{b2}")) { rules(); mark = t[0];
+            ClaudeBodyTest.check(held.is(Items.SHIELD) && c.getInventory().items.stream().noneMatch(s -> s.is(Items.SHIELD)), "setup: the one shield isn't in his other hand: " + held + "; " + all);
+            ClaudeBodyTest.check(!all.contains("Not done: 0 of 1 shield"), "the shield is in his other hand, and he heard: " + all);
+            ClaudeBodyTest.check(all.contains("{b1}") && !all.contains("no shield on you"), "into the hand it's in: " + all);
+            String me = all.substring(all.indexOf("{b2}")); ClaudeBodyTest.check(me.contains("other hand: 1 shield") && me.indexOf("1 shield") == me.lastIndexOf("1 shield"), "one shield, and he saw: " + me);
+            ClaudeBodyTest.check(!all.contains("worn out"), "a fresh shield and two picks: " + all); held.setDamageValue(held.getMaxDamage() - 30); }
+        if (mark > 0 && all.contains("{c1}")) {
+            if (!held.isEmpty()) { ClaudeBodyTest.check(all.substring(all.indexOf("{c1}")).contains("1 shield (30 of 336 uses left)"), "its wear, as he saw it: " + all); held.hurtAndBreak(40, c, off); mark = t[0]; return true; }
+            if (all.contains("wore out")) { ClaudeBodyTest.check(all.contains("Your shield wore out") && !all.contains("stone_pickaxe is nearly"), "what he heard of his gear: " + all);
+                done(stage, t, c, level, o, "a shield made is a shield on him, once and with its wear; nearly through and gone, he hears it, and of no pick with a spare"); return true; } }
+        ClaudeBodyTest.check(t[0] < (mark < 0 ? 60 + 20 * 60 : mark + 20 * 10), "not through: other hand " + held + ", " + c.currentTask + "; told: " + all);
+        return true;
+    }
 
     /** Stage 2977: a job from start to end. They ask for two cobble off the rocks; he looks, says so, digs both, hands them over, says so, and is asked nothing more. Each call has one end, in order, with what came of it. */
     private static boolean st2977(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

@@ -309,6 +309,7 @@ final class Tools {
         ClaudeEntity g = m.g; String what = str(c.in, "what").toLowerCase(Locale.ROOT).replace(' ', '_'), to = str(c.in, "to"), tl = to.toLowerCase(Locale.ROOT); int n = num(c.in, "count", 0);
         var all = Knowledge.itemsNamed(what); if (all.isEmpty()) return "failed: no item called " + what + " in this game."; var item = all.stream().filter(i -> g.inventory.count(s -> s.is(i)) > 0).findFirst().orElse(all.get(0));
         int have = g.inventory.count(s -> s.is(item)); String id = Knowledge.id(item); boolean mine = have > 0 || tl.equals("hand") || tl.equals("worn");
+        if (!mine) for (EquipmentSlot s : EquipmentSlot.values()) if (s != EquipmentSlot.MAINHAND && all.contains(g.getItemBySlot(s).getItem())) return (s == EquipmentSlot.OFFHAND && tl.equals("offhand") ? "Your " : "failed: your only ") + Knowledge.id(g.getItemBySlot(s).getItem()) + (s == EquipmentSlot.OFFHAND ? " is in your other hand" : " is worn") + (tl.equals("offhand") && s == EquipmentSlot.OFFHAND ? " already." : ", not in your pack.");
         if (!mine) return "failed: you have no " + names(all) + " on you."; if (n <= 0) n = have;
         if (tl.equals("window") || tl.matches("slot \\d+")) return steps(m, c, true, new Step("gui", "put " + id + (tl.equals("window") ? "" : " " + tl.substring(5)), n));
         if (tl.equals("hand") || tl.equals("offhand")) return steps(m, c, true, new Step("hold", id + (tl.equals("hand") ? "" : " offhand"), n));
@@ -454,7 +455,7 @@ final class Tools {
 
     private static String me(Mind m, ServerLevel level) {
         ClaudeEntity g = m.g; StringBuilder b = new StringBuilder(you(g)); List<String> pack = new ArrayList<>(), worn = new ArrayList<>(), places = new ArrayList<>();
-        pack.addAll(pack(g)); for (EquipmentSlot s : EquipmentSlot.values()) if (s != EquipmentSlot.MAINHAND && !g.getItemBySlot(s).isEmpty()) worn.add(stack(g.getItemBySlot(s)));
+        pack.addAll(pack(g)); worn.addAll(worn(g));
         b.append("\nOn you: ").append(pack.isEmpty() ? "nothing" : String.join(", ", pack)).append(". Empty slots: ").append(g.getInventory().items.stream().filter(ItemStack::isEmpty).count()).append(".\nWorn and in your other hand: ").append(worn.isEmpty() ? "nothing" : String.join(", ", worn)).append(".");
         for (var e : g.getActiveEffects()) b.append("\nOn you: ").append(e.getEffect().value().getDisplayName().getString()).append(", ").append(e.getDuration() / 20).append(" s.");
         if (g.house != null) places.add("your house at " + Job.xyz(g.house.outside())); if (g.farm != null) places.add("your farm at " + Job.xyz(g.farm.outside())); if (g.nook != null) places.add("your chests at " + Job.xyz(g.nook.mouth())); if (g.blueprint != null && !g.blueprint.isEmpty()) places.add("your mine at " + Job.xyz(g.blueprint.outside()));
@@ -474,9 +475,15 @@ final class Tools {
     static String dawn(ClaudeEntity g) { long t = g.level().getDayTime() % 24000; return g.level().dimensionType().hasFixedTime() || t < 12542 || t > 23460 ? "" : "; it's light in " + (23460 - t) / 20 + " s"; }
     /** What he carries, each kind once; a used tool with the wear its bar shows. */
     private static List<String> pack(ClaudeEntity g) {
-        List<String> out = new ArrayList<>();
-        Job.pack(g).forEach((i, n) -> { int left = g.getInventory().items.stream().filter(s -> s.is(i) && s.isDamaged()).mapToInt(s -> s.getMaxDamage() - s.getDamageValue()).min().orElse(-1);
+        List<String> out = new ArrayList<>(); Map<net.minecraft.world.item.Item, Integer> has = new LinkedHashMap<>(); for (ItemStack s : g.getInventory().items) if (!s.isEmpty()) has.merge(s.getItem(), s.getCount(), Integer::sum);
+        has.forEach((i, n) -> { int left = g.getInventory().items.stream().filter(s -> s.is(i) && s.isDamaged()).mapToInt(s -> s.getMaxDamage() - s.getDamageValue()).min().orElse(-1);
             out.add(n + " " + Knowledge.id(i) + (left < 0 ? "" : " (" + (n > 1 ? "the most worn: " : "") + left + " of " + new ItemStack(i).getMaxDamage() + " uses left)")); });
+        return out;
+    }
+    /** What he wears and what's in his other hand, with its wear: no part of his pack, or it reads like a spare (stage 3032). */
+    private static List<String> worn(ClaudeEntity g) {
+        List<String> out = new ArrayList<>();
+        for (EquipmentSlot e : EquipmentSlot.values()) { ItemStack s = g.getItemBySlot(e); if (e != EquipmentSlot.MAINHAND && !s.isEmpty()) out.add(stack(s) + (s.isDamaged() ? " (" + (s.getMaxDamage() - s.getDamageValue()) + " of " + s.getMaxDamage() + " uses left)" : "")); }
         return out;
     }
     static String stack(ItemStack s) { return s.getCount() + " " + Knowledge.id(s.getItem()); }
@@ -489,6 +496,6 @@ final class Tools {
     /** How things stand as his conversation begins. */
     static String arrival(ClaudeEntity g, ServerPlayer them) {
         boolean alone = them == null || them == g; long day = g.level().getDayTime() / 24000 + 1;
-        return "[session] You're in the game" + (alone ? ", with nobody else on" : ". The person you're with is " + them.getGameProfile().getName() + ": " + where(g, them)) + ". It's day " + day + ". " + you(g) + " On you: " + (pack(g).isEmpty() ? "nothing" : String.join(", ", pack(g))) + ".";
+        return "[session] You're in the game" + (alone ? ", with nobody else on" : ". The person you're with is " + them.getGameProfile().getName() + ": " + where(g, them)) + ". It's day " + day + ". " + you(g) + " On you: " + (pack(g).isEmpty() ? "nothing" : String.join(", ", pack(g))) + "." + (worn(g).isEmpty() ? "" : " Worn and in your other hand: " + String.join(", ", worn(g)) + ".");
     }
 }

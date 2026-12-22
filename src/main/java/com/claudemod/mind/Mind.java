@@ -152,7 +152,7 @@ public final class Mind {
         if (!begun) { begun = true; ClaudeLife.interrupt(g, "your new head takes over", false); g.playerGoal = ""; g.commandActive = false; g.staying = false;
             event(Tools.arrival(g, them), false); } // (how things stand is no reason to speak: every restart had him greet and ask what's up)
         talk(); ClaudeLife.mindTick(g, them);
-        body(them); given(); watch(); gazing = gaze(them);
+        body(them); wear(); given(); watch(); gazing = gaze(them);
         if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, " + (gap(g).isEmpty() ? "safe" : "but" + gap(g)) + Tools.dawn(g) + (g.coverStays() ? ". You stay in there till you say otherwise: go anywhere, or `stop` with only \"cover\"" : ". Your body climbs out by itself " + (g.reflexCover() != 0 ? "once what's about has gone" : "when it's light"))); Job.close(g); } } // (a night in cover is no job for a pair of hands)
         if (hands != null && hands.job.ended >= 0) end();
         while (hands == null && !line.isEmpty()) begin(line.poll());
@@ -327,6 +327,21 @@ public final class Mind {
     /** He said to come out: that stands a minute or till something hurts him (5 blocks on his body walled him in again for the same zombie; stage 3030). */
     public static boolean saidOut(ClaudeEntity g) { return on(g) && g.mind != null && g.tickCount - g.mind.outAt < 20 * 60; }
     private int reflexAt = -999, coverSaid, inSaid; // (the cover he was told is going up; the one he was told he's in)
+    private final Set<Item> low = new HashSet<>(); // (told of as nearly worn out)
+    /** The bar under what he holds and wears, once it's nearly down and he has no other: two shields went among the blazes with no word of it (the dragon run of 12-22, stage 3032). */
+    private void wear() {
+        if (g.tickCount % 10 != 6) return;
+        for (var s : net.minecraft.world.entity.EquipmentSlot.values()) {
+            var i = g.getItemBySlot(s); if (!i.isDamageableItem()) continue; int left = i.getMaxDamage() - i.getDamageValue();
+            if (left * 10 > i.getMaxDamage()) low.remove(i.getItem());
+            else if (Job.pack(g).getOrDefault(i.getItem(), 0) < 2 && low.add(i.getItem())) event("[body] Your " + Job.id(i.getItem()) + " is nearly worn out: " + left + " of " + i.getMaxDamage() + " uses left, and you have no other on you.", s != net.minecraft.world.entity.EquipmentSlot.MAINHAND); // (a tool's next is his body's to make: he hears of it with the next thing)
+        }
+    }
+    /** Something he wore or held is used up. A tool with a spare is no news. */
+    public void broke(Item i, net.minecraft.world.entity.EquipmentSlot s) {
+        int more = Job.pack(g).getOrDefault(i, 0); boolean tool = s == net.minecraft.world.entity.EquipmentSlot.MAINHAND; if (tool && more > 0) return;
+        event("[body] Your " + Job.id(i) + " wore out" + (more > 0 ? "; " + more + " more on you." : ", and you have no other on you."), !tool && more == 0);
+    }
     private void body(ServerPlayer them) {
         float now = g.getHealth(); int t = g.tickCount;
         if (g.justRespawned) { g.justRespawned = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + " and came back. " + Tools.you(g) + Question.lost(g), true);

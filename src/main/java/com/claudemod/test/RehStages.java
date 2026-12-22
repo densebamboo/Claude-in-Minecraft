@@ -54,6 +54,7 @@ final class RehStages {
             case 2947: return st2947(stage, t, c, h);
             case 2996: case 2997: return st2996(stage, t, c, h, level);
             case 2994: return st2994(stage, t, c, level, mock);
+            case 2998: return st2998(stage, t, c, h, level);
             case 2993: return st2993(stage, t, c, level);
             default: return false;
         }
@@ -486,6 +487,30 @@ final class RehStages {
         } catch (ReflectiveOperationException | java.io.IOException | RuntimeException x) { var w = x.getStackTrace(); check(false, "threw: " + x + " cause " + x.getCause() + " at " + (w.length == 0 ? "?" : w[0]) + "; " + said); return true; }
         com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2994 {}", said);
         check(bad.isEmpty(), String.join("; ", bad) + " | " + said); pass(stage, t, said); return true;
+    }
+    /** Stage 2998 (rr-audit 22:44:31-22:49 2026-12-21, alone at 42,64,222 inside the server's spawn protection, no op): a tower, then "two down and a lid" there, every dig and block turned away by the game, "his cover is none", the same hole again, 850 times in 5 min. At night with one zombie he knows of 12 off, the ground within 6 of him protected (here a cancelled break or place, and what he can know of it), dirt all round: he is down his hole outside it inside 30 s, and dug in once. */
+    private static BlockPos s2998O; private static int s2998T; private static boolean s2998Listen; private static java.util.function.Predicate<BlockPos> s2998Prot; private static int s2998Turned; private static net.minecraft.world.entity.Mob s2998Z;
+    private static boolean st2998(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2998T = 0; s2998Turned = 0; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no"); if (t[0] < 10) return true;
+        BlockPos o = h.absolutePos(new BlockPos(16, 22, 16));
+        if (t[0] == 10) { s2998O = o; level.setDayTime(14000);
+            for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) e.discard();
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, -6, -16), o.offset(16, 8, 16))) { int y = q.getY() - o.getY(); level.setBlock(q, (y >= 0 ? net.minecraft.world.level.block.Blocks.AIR : y == -1 ? net.minecraft.world.level.block.Blocks.GRASS_BLOCK : y >= -4 ? net.minecraft.world.level.block.Blocks.DIRT : net.minecraft.world.level.block.Blocks.STONE).defaultBlockState(), 2); }
+            s2998Prot = q -> Math.abs(q.getX() - o.getX()) <= 6 && Math.abs(q.getZ() - o.getZ()) <= 6; ClaudeEntity.protectedForTest = s2998Prot;
+            if (!s2998Listen) { s2998Listen = true; net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) -> { if (s2998Prot != null && s2998Prot.test(e.getPos())) { e.setCanceled(true); s2998Turned++; } }); net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent e) -> { if (s2998Prot != null && s2998Prot.test(e.getPos())) { e.setCanceled(true); s2998Turned++; } }); }
+            c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() || sl == net.minecraft.world.entity.EquipmentSlot.OFFHAND) c.setItemSlot(sl, ItemStack.EMPTY); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 12)); c.getInventory().add(new ItemStack(Items.WOODEN_PICKAXE)); c.getInventory().add(new ItemStack(Items.STONE_SWORD));
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); com.claudemod.entity.life.Watchdog.teleported(c); c.setHealth(18); c.getFoodData().setFoodLevel(15); c.fallDistance = 0; c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true;
+            s2998Z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); s2998Z.moveTo(o.getX() + 0.5, o.getY(), o.getZ() - 12.5, 0, 0); s2998Z.setNoAi(true); s2998Z.setPersistenceRequired(); level.addFreshEntity(s2998Z); return true; }
+        com.claudemod.entity.life.Perception.noteSeenTest(c, s2998Z);
+        if (t[0] == 30) { c.lastStep = new com.claudemod.entity.life.Skills.Step("shelter", "", 1); c.work.shelter(); s2998T = t[0]; return true; }
+        if (s2998T == 0) return true;
+        double s = (t[0] - s2998T) / 20.0; boolean in = c.getY() <= o.getY() - 1.9 && !level.getBlockState(c.blockPosition().above(2)).isAir(); if (!in && s < 30) return true;
+        if (in && s2998Turned == 0 && t[0] % 100 != 0) return true; // (a few seconds more in it: it holds)
+        String said = (in ? "down his hole" : "no cover") + " at " + c.blockPosition().subtract(o).toShortString() + " from where he stood after " + s + " s, " + s2998Turned + " dig(s) and block(s) turned away, " + c.currentTask;
+        s2998Prot = null; ClaudeEntity.protectedForTest = null; s2998Z.discard(); c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.lastStep = null; c.getInventory().clearContent(); level.setDayTime(6000); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5);
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 2998 {}", said);
+        check(in, "no cover made where the game lets him work: " + said); pass(stage, t, said); return true;
     }
     /** Stage 2993 (audit 2026-12-21, finding 11: some 300 static maps hold what he knows, keyed by his id, the same in every world, and a server start cleared three things: world A's piles, portals, ore and house in world B, and saved into B's file 10 s on). Things of this world put in seven of them, a server starting: none of it is left; and his next body's clock goes on from the last one's. Run it alone or last: that next body takes this one's place in the world, and both are gone after it. */
     private static boolean st2993(int[] stage, int[] t, ClaudeEntity c, ServerLevel level) {

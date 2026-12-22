@@ -791,6 +791,8 @@ public class WorkGoal extends Goal {
         com.claudemod.entity.nav.NetherRoute.tickPending(g); // (his pile walk's search on as he takes the straight line: routeOut)
         ticks++;
         maybeStandUp();
+        if (coverTo != null && g.onGround() && g.blockPosition().equals(coverTo)) { coverTo = null; // (at the ground where the game lets him dig: the cover it couldn't be back there)
+            if (!diggingIn()) { if (current != null) { clearCrack(); g.tasks.addFirst(current); } desperateNow = true; boolean dug = digInFromArrows(); desperateNow = false; if (dug) { current = null; g.currentTask = null; return; } if (current != null) g.tasks.pollFirst(); } }
         if (landCover > 0 && (g.onGround() || g.isInWater())) { int since = g.tickCount - landCover; landCover = 0; boolean picked = landDesperate; landDesperate = false;
             if (since <= 40 && !diggingIn()) { desperateNow = picked || com.claudemod.director.ClaudeLife.nightOutsideNo(g, (ServerLevel) g.level(), g.blockPosition()) != null; boolean again = digInFromArrows(); desperateNow = false;
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude life] landed {} tick(s) after his cover was lost in the air: {} (WorkGoal.tick)", since, again ? "cover again from here" : "no cover from here (" + shutNo + "): the fight or the run");
@@ -8541,6 +8543,20 @@ public class WorkGoal extends Goal {
         for (Task x : steps) if (x instanceof Task.Place || x instanceof Task.Break) com.claudemod.entity.life.Gate.shelter(g, x);
         for (int i = steps.size() - 1; i >= 0; i--) g.tasks.addFirst(steps.get(i));
     }
+    private BlockPos coverTo; // (the ground his cover waits for, on his way there)
+    /** No cover can be finished where he stands (rr-audit 22:44 12-21: the same hole begun 850 times in 5 min inside the server's spawn protection; stage 2998): why, and a walk to the nearest ground in reach where one can, the cover from there. */
+    private boolean coverElsewhere(ServerLevel lv, BlockPos feet, String why) {
+        if (coverTo != null && java.util.stream.Stream.concat(java.util.stream.Stream.ofNullable(current), g.tasks.stream()).anyMatch(x -> x instanceof Task.GoTo go && go.pos().equals(coverTo))) return noCover("on his way to the ground at " + coverTo.toShortString() + ", where it can be finished");
+        coverTo = null; java.util.Set<BlockPos> seen = new java.util.HashSet<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>(); q.add(feet); seen.add(feet); var them = enemiesNear(24); BlockPos near = null;
+        while (!q.isEmpty() && seen.size() < 6000) { BlockPos c = q.poll();
+            boolean ok = !c.equals(feet); for (int k = 1; k <= 3 && ok; k++) ok = diggable(lv, c.below(k)) && !com.claudemod.entity.life.Watchdog.off(g, new Task.Break(c.below(k))); for (Direction d : Direction.Plane.HORIZONTAL) ok = ok && g.mayWork(c.relative(d)); // (its walls and lid are clicked on the cells round it)
+            if (ok && g.mayWork(c)) { if (near == null) near = c; if (them.stream().noneMatch(m -> m.position().distanceTo(Vec3.atBottomCenterOf(c)) < 14)) { coverTo = c; break; } } // (clear of the ones he hides from, a hole needs 12+ to get dug; else the nearest)
+            for (Direction d : Direction.Plane.HORIZONTAL) for (int dy = 1; dy >= -3; dy--) { BlockPos n = c.relative(d).above(dy); if (!standable(lv, n) || dy == 1 && solidAt(lv, c.above(2)) || dy < 0 && solidAt(lv, c.relative(d).above())) continue; if (seen.add(n)) q.add(n); break; } }
+        if (coverTo == null) coverTo = near;
+        if (coverTo == null) return noCover(why + ", and no ground in reach where a cover can be finished (" + seen.size() + " cells looked at)");
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude life] no cover at {}: {}; the nearest ground in reach where it can be finished is {}, {} off: over there, the cover from there (WorkGoal.coverElsewhere)", feet.toShortString(), why, coverTo.toShortString(), (int) Math.sqrt(coverTo.distSqr(feet)));
+        g.tasks.addFirst(new Task.Wait(10, false)); g.tasks.addFirst(new Task.GoTo(coverTo, 0.5)); return true; // (the wait: his queue may be empty there, and the cover is asked for as he stands on it, in tick)
+    }
     /** This cover is none: he's out of it, or a wall of it won't go in. Its steps go, and what to do is priced again from where he stands: another cell (never by that wall for a while), the fight or the run. */
     private void coverLost(String why, BlockPos wall) {
         com.claudemod.ClaudeMod.LOGGER.info("[Claude life] his cover at {} is none ({}; he's at {}): that wait's over, cover, fight or run again from here (WorkGoal.coverLost)", digInAt == null ? "?" : digInAt.toShortString(), why, g.blockPosition().toShortString());
@@ -8777,7 +8793,7 @@ public class WorkGoal extends Goal {
             boolean held = false; for (Direction e : Direction.values()) { BlockPos n = q.relative(e); held |= !n.equals(cell) && !n.equals(cell.above()) && (puts.contains(n) || solidAt(lv, n)); }
             if (!held) { if (i < 8) return null; puts.add(lid.relative(dirs.get(dirs.size() - 1)).immutable()); } // (nothing over him: a block on a wall's top to hang the lid off)
             puts.add(q.immutable()); }
-        if (puts.size() > have.size()) return null;
+        if (puts.size() > have.size() || in && !(g.mayWork(cell) && g.mayWork(cell.above())) || !puts.stream().allMatch(g::mayWork)) return null; // (a block or a dig the game turns away is no wall)
         for (int i = 0; i < puts.size(); i++) steps.add(new Task.Place(puts.get(i), have.get(i)));
         return new ShutIn(cell.immutable(), stand.immutable(), steps, digs, puts.size(), 0, work + puts.size() * w("cover.shut_place_s", 0.25) + 0.1, 0, "", 0); // (a block each 5 ticks, measured 12-15)
     }
@@ -8926,6 +8942,7 @@ public class WorkGoal extends Goal {
         if ((shooters.isEmpty() && !swarmed && phantoms.isEmpty() && !desperate && !desperateNow && !hurtRun) || g.isInWater() && !cave) return noCover(g.isInWater() ? "in the water" : "nothing calls for it (no shooter on him, " + crowd + " hostile(s) within 14, no phantoms)");
         { java.util.List<net.minecraft.world.entity.Mob> on = new java.util.ArrayList<>(shooters); for (var m : hostilesNear(14)) if (!on.contains(m)) on.add(m); BlockPos in = houseCover(level, feet, on); // his house in his yard: its walls and roof are his cover, never a hole or a tower in his yard (rehearsal s1-2812 15:28:35)
           if (in != null) return g.house.roleAt(feet) == com.claudemod.entity.life.HouseBlueprint.Role.INTERIOR ? noCover("in his house: its walls and roof are his cover") : noCoverGap("his house is right there, in by his door to " + in.toShortString() + ": that's his cover"); }
+        for (int k = 1; k <= 3; k++) { BlockPos q = feet.below(k); boolean no = !g.mayWork(q); if (no || !diggingIn() && solidAt(level, q) && com.claudemod.entity.life.Watchdog.off(g, new Task.Break(q))) return coverElsewhere(level, feet, no ? "the game lets him neither dig nor build at " + q.toShortString() + " (spawn protection on this server, or the world border)" : "his dig at " + q.toShortString() + " was refused and written off"); }
         if (!desperate && !desperateNow && !diggingIn()) { // (a cover is a wait, and on the run to his pile with its clock running the wait has that price: cover.pile, stage 1875)
             double waitS = w("cover.wait_out_s", 60), lostS = com.claudemod.director.ClaudeLife.pileLostToWaitS(g, level, waitS);
             if (lostS > 0) { int n = Math.max(1, Math.max(crowd, shooters.size()) + phantoms.size()); double on = backAmongS(n);

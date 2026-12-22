@@ -706,7 +706,7 @@ public final class Route {
         if (legs.isEmpty() && boats.isEmpty()) return null;
         com.claudemod.entity.life.PitGuard.planned(g, level, path.subList(0, cut)); // (a hole by his door this way skirts: noted, the second time closed)
         int swim = 0; for (int i = 1; i < cut; i++) if (path.get(i)[3] == 0 && col(level, cache, (int) path.get(i)[0], (int) path.get(i)[1], (int) path.get(i)[2]).water) swim++;
-        if (!boats.isEmpty()) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] land plan {} -> {}: by boat {} ({} his; launch {} s, out {} s, a swim {} b/s): {} (Route.surface)", from.toShortString(), to.toShortString(), boats.stream().map(b -> b.shore().toShortString() + " -> " + b.landing().toShortString() + " (" + b.way().size() + " points)").toList(), hasBoat ? "a boat of" : "one made from wood of", String.format("%.1f", launchCost / U), String.format("%.1f", outCost / U), String.format("%.1f", U / swimPB));
+        if (!boats.isEmpty()) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] land plan {} -> {}: by boat {} ({} his; launch {} s, out {} s, a swim {} b/s) (Route.surface)", from.toShortString(), to.toShortString(), boats.stream().map(b -> b.shore().toShortString() + " -> " + b.landing().toShortString() + " (" + b.way().size() + " points)").toList(), hasBoat ? "a boat of" : "one made from wood of", String.format("%.1f", launchCost / U), String.format("%.1f", outCost / U), String.format("%.1f", U / swimPB));
         return new Surface(legs, partial, goalG, cut, swim, boats, boat);
     }
     /** The nearest ring round the spot (1 = its 3x3, up to 4) with a column he can stand in within 2 of its height; -1: none within 4. */

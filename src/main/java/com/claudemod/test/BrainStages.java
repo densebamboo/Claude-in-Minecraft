@@ -25,6 +25,7 @@ final class BrainStages {
                 case 2954 -> st2954(stage, t, c, h, level, mock);
                 case 2955, 2956 -> st2955(stage, t, c, h, level, mock);
                 case 2974 -> st2974(stage, t, c, h, level, mock);
+                case 2975 -> st2975(stage, t, c, h, level, mock);
                 default -> false;
             };
         } catch (AssertionError e) { ClaudeApi.testHead = null; throw e; }
@@ -209,5 +210,55 @@ final class BrainStages {
         ClaudeBodyTest.check(was.equals("pending"), "scene: no pile of his to forget: " + was); ClaudeBodyTest.check(wrong.isEmpty(), "his brain only spoke, and a rule acted on their words: " + String.join("; ", wrong));
         ClaudeBodyTest.check(gone, "his brain said to leave his things and the pile is " + end);
         ClaudeBodyTest.pass(stage, t, "their words set off nothing his brain didn't say; its word to leave his things gave the pile up"); return true;
+    }
+
+    /**
+     * Stage 2975 (the 12-21 audit, finding 6; live 11-03 00:31:28): what a stopped or replaced job leaves behind. Their "go mine at -58" was taken, and
+     * 15 ms later the dig_at it had replaced was judged "still there" and the new order's steps went with it. Four in a row here: (1) a dig_at replaced
+     * by an order on his way to it; (2) the same dig_at with an order to do first; (3) an exact walk replaced; (4) "stop" in a rowed boat. The new order
+     * is done at once each time, the old job says nothing more, the dig set aside is still dug after, the boat stops. Red on main: all four.
+     */
+    private static int s2975Phase, s2975At; private static String s2975Old; private static net.minecraft.world.entity.vehicle.Boat s2975Boat; private static final java.util.List<String> s2975Wrong = new java.util.ArrayList<>();
+    private static boolean st2975(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(52954, 160, 54350), rock = o.offset(11, 0, 0), far = o.offset(-11, 0, 0), wet = o.offset(0, -1, 9); var sticks = net.minecraft.world.item.Items.STICK;
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); ClaudeBodyTest.basePlatform(level, o, 14); s2975Phase = 0; s2975At = 30; s2975Wrong.clear(); }
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(48))) m.discard();
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] < s2975At) return true;
+        int ph = s2975Phase / 3, in = t[0] - s2975At; String[] what = {"a dig_at replaced", "a dig_at with an order to do first", "an exact walk replaced", "stop in a rowed boat"};
+        if (ph < 3) {
+            String xyz = (ph == 2 ? far : rock).getX() + " " + rock.getY() + " " + rock.getZ();
+            if (s2975Phase % 3 == 0) { // their first order, begun
+                ClaudeBodyTest.hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c); com.claudemod.director.Primitives.reset(c); com.claudemod.entity.life.ExactSpot.reset(c); mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 6.5, 180f, 0f);
+                level.setBlock(rock, Blocks.STONE.defaultBlockState(), 2); com.claudemod.entity.life.Perception.sawCell(c, level, rock);
+                c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.OAK_PLANKS, 8)); c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_PICKAXE));
+                var first = order(ph == 2 ? "go_to" : "dig_at", xyz); if (ph == 2) first.get(0).getAsJsonObject().addProperty("where", "exact");
+                ClaudeLife.command(c, mock[0], first, ph == 2 ? "stand on that block" : "dig that stone out"); s2975Phase++; s2975At = t[0]; return true;
+            }
+            if (s2975Phase % 3 == 1) { // on his way: the second
+                if (c.currentTask == null || c.blockPosition().closerThan(o, 2)) { if (in > 100) { s2975Wrong.add("scene: he never set off for " + what[ph] + ": " + c.lastSkillLine); s2975Phase += 2; s2975At = t[0] + 1; } return true; }
+                ClaudeLife.command(c, mock[0], com.google.gson.JsonParser.parseString("[{\"skill\":\"craft\",\"target\":\"stick\",\"count\":4,\"where\":\"near_you\"}]").getAsJsonArray(), "make me sticks", ph == 1 ? "do_first" : "replace");
+                s2975Old = ""; s2975Phase++; s2975At = t[0]; return true;
+            }
+            boolean made = c.getInventory().countItem(sticks) > 0, done = made && (ph != 1 || level.getBlockState(rock).isAir());
+            if (c.lastSkillLine.startsWith(ph == 2 ? "go_to" : "dig_at") && c.lastSkillLine.contains("failed")) s2975Old = c.lastSkillLine;
+            if (ph == 2 && !made && c.blockPosition().equals(far)) s2975Old = "he walked on to " + xyz + " first";
+            if (!done && in < 20 * (ph == 1 ? 15 : 5) && s2975Old.isEmpty()) return true;
+            if (!done || !s2975Old.isEmpty()) s2975Wrong.add("(" + (ph + 1) + ") " + what[ph] + ": sticks " + (made ? "made" : "not made") + " after " + in / 20.0 + " s" + (ph == 1 ? ", the stone " + (level.getBlockState(rock).isAir() ? "dug" : "still there") : "") + (s2975Old.isEmpty() ? "" : ", the old job came back: " + s2975Old));
+            s2975Phase++; s2975At = t[0] + 5; return true;
+        }
+        if (s2975Phase == 9) {
+            ClaudeBodyTest.hStart(c, h, level, mock, o); mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 3.5, 0f, 0f);
+            for (BlockPos q : BlockPos.betweenClosed(wet.offset(-12, 0, -3), wet.offset(12, 0, 3))) level.setBlock(q, Blocks.WATER.defaultBlockState(), 2 | 16);
+            s2975Boat = new net.minecraft.world.entity.vehicle.Boat(level, wet.getX() - 9.5, wet.getY() + 0.95, wet.getZ() + 0.5); s2975Boat.setYRot(-90); level.addFreshEntity(s2975Boat); c.startRiding(s2975Boat, true); s2975Phase++; s2975At = t[0]; return true;
+        }
+        if (in < 10) return true;
+        if (in <= 25) { s2975Boat.setInput(false, false, true, false); if (in == 25) { s2975Old = String.valueOf(s2975Boat.getX()); ClaudeLife.stopAll(c); } return true; }
+        double from = Double.parseDouble(s2975Old), went = s2975Boat.getX() - from; if (in < 65) return true;
+        if (from - (wet.getX() - 9.5) < 0.5) s2975Wrong.add("scene: the boat never got under way, " + from); else if (went > 5) s2975Wrong.add(String.format("(4) %s: the boat went on %.1f blocks in the 2 s after", what[3], went)); // (vanilla glides on about 3 from there)
+        String wrong = String.join("; ", s2975Wrong); c.stopRiding(); ClaudeBodyTest.hEnd(c, level, o); com.claudemod.director.Primitives.reset(c); com.claudemod.entity.life.ExactSpot.reset(c);
+        ClaudeBodyTest.check(wrong.isEmpty(), "what the stopped job left behind: " + wrong);
+        ClaudeBodyTest.pass(stage, t, "a dig, an exact walk and a boat cut off by their next word: the new order done at once, nothing of the old one came back, the dig set aside dug after"); return true;
     }
 }

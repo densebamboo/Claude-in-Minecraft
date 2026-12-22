@@ -531,7 +531,7 @@ public final class ClaudeLife {
             g.recoverPending = false;
             g.justRespawned = false;
             clearTasks(g);
-            g.skillQueue.clear(); runAsksDropped(g); // (the run's food went out with it: "asked 38 s ago, this is what came of it", rehearsed 12-15 21:14:39; stage 2449)
+            g.skillQueue.clear(); letGo(g, "he died"); runAsksDropped(g); // (the run's food went out with it: "asked 38 s ago, this is what came of it", rehearsed 12-15 21:14:39; stage 2449)
             g.skillQueue.add(new Skills.Step("recover_drops", "", 1));
             if (!com.claudemod.director.ClaudeLife.dayHere(((ServerLevel) g.level()))) g.skillQueue.addFirst(new Skills.Step("shelter", "", 1)); // the night respawn's shelter goes back in ahead of the pile: the clear above took it out, and he went for logs in the dark with nothing (live 01:12-01:18 11-08, dead twice)
             { BlockPos sb = g.getRespawnPosition(); ServerLevel lv0 = ((ServerLevel) g.level()); // back at his bed: it's made safe before he goes (lit, walled from the dark), the drops after
@@ -1782,6 +1782,26 @@ public final class ClaudeLife {
             var st = Thread.currentThread().getStackTrace();
             ClaudeMod.LOGGER.info("[Claude life] dropping the current task ({}) at {}:{}", g.currentTask == null ? "-" : g.currentTask.getClass().getSimpleName(), st.length > 2 ? st[2].getFileName() : "?", st.length > 2 ? st[2].getLineNumber() : 0);
         }
+    }
+
+    /**
+     * The one way a job is stopped or another put in its place: its tasks, its steps, what it had set aside and what it keeps beside them (letGo) go
+     * together, so nothing of it comes back on the next one. The cover he's sitting in stays, its way out first; its wait ends unless keepWait.
+     */
+    public static void interrupt(ClaudeEntity g, String why, boolean keepWait) {
+        boolean inCover = g.currentTask != null && g.coverTasks().stream().anyMatch(x -> x == g.currentTask);
+        clearTasks(g); g.skillQueue.clear(); g.stashedTasks.clear(); g.resumeAfterCommand = false;
+        if (g.currentTask != null && (!inCover || g.currentTask instanceof Task.Wait && !keepWait)) { dropCurrent(g); g.getNavigation().stop(); }
+        letGo(g, why);
+    }
+    /**
+     * What a job keeps outside his queue, let go with it: a dig or place still to be checked in the world, a walk onto an exact cell, the legs of an animal
+     * search, the oars. Live 11-03 00:31:28: "go mine at -58" taken, and 15 ms later the dig_at it had replaced was judged "still there" and the new steps
+     * wiped with it (stage 2975).
+     */
+    static void letGo(ClaudeEntity g, String why) {
+        Primitives.drop(g, why); com.claudemod.entity.life.ExactSpot.drop(g, why); huntLegs().remove(g.getUUID());
+        g.rideForward = 0; if (g.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat b) b.setInput(false, false, false, false);
     }
 
     /** Wipes his queued work, saying so in the log with the line that did it (silent wipes cost hours of reading). */
@@ -16365,12 +16385,15 @@ public final class ClaudeLife {
         switch (change) {
             case "add_after" -> g.skillQueue.addAll(queue);                // finish what he's doing, then this
             case "do_first" -> {                                            // this now, then back to the job
+                boolean again = g.lastStep != null && (Primitives.waiting(g) && Set.of("dig_at", "place_at").contains(g.lastStep.skill()) || com.claudemod.entity.life.ExactSpot.open(g) && g.lastStep.skill().equals("go_to")); // (a step that is checked in the world once its tasks have run out: with those set aside the check came due at once, failed, and took this order with it, stage 2975. That step is asked again whole after it)
+                if (again) { g.skillQueue.addFirst(g.lastStep); letGo(g, "their order to do first; asked again after it"); }
                 for (int i = queue.size() - 1; i >= 0; i--) g.skillQueue.addFirst(queue.get(i));
                 // keep anything already set aside: an interruption of an interruption still gets back to the job
                 var keep = new java.util.ArrayDeque<Task>(g.tasks);
                 boolean curCover = g.currentTask != null && g.coverTasks().stream().anyMatch(x -> x == g.currentTask);
                 if (curCover && g.currentTask instanceof Task.Wait && !nightHold) g.dropCurrent = true; // their order ends the cover's wait (it runs till dawn); the way out, queued, still comes first (live 02:33 11-06: "go sleep in the village lol", 20+ s more in his hole)
                 if (g.currentTask != null && !curCover) { keep.addFirst(g.currentTask); g.dropCurrent = true; } // (the walk he was on is set aside too: at 04:31 it kept him walking 23 s away from them before their "give me a pick")
+                if (again) keep.clear(); // (its tasks are made anew with it)
                 keep.addAll(g.stashedTasks);
                 g.stashedTasks.clear();
                 g.stashedTasks.addAll(keep);
@@ -16379,9 +16402,8 @@ public final class ClaudeLife {
             }
             default -> { // a new job: the old one is dropped for good, not resumed later
                 List<Skills.Step> owed = Errand.queued(g, queue); // (what they asked him to hand over isn't the old job: it stays ahead)
-                clearTasks(g); g.skillQueue.clear(); g.skillQueue.addAll(owed); g.skillQueue.addAll(queue);
-                if (g.currentTask != null && (g.coverTasks().stream().noneMatch(x -> x == g.currentTask) || g.currentTask instanceof Task.Wait && !nightHold)) g.dropCurrent = true; // (the old job's task in hand stops too; in his cover, its wait: their order ends it, the way out still first)
-                g.stashedTasks.clear(); g.resumeAfterCommand = false;
+                interrupt(g, "their new order", nightHold); // (the old job's task in hand stops too; in his cover, its wait: their order ends it, the way out still first)
+                g.skillQueue.addAll(owed); g.skillQueue.addAll(queue);
             }
         }
         // what they want now (so his own planning doesn't drift back to an older ask like "get lapis")
@@ -16790,8 +16812,7 @@ public final class ClaudeLife {
         endStopHold(g, "\"stay\"");
         g.staying = true;
         g.prefs.remove("stay_close"); g.prefs.remove("follow_spectator"); g.prefs.remove("follow_told");
-        clearTasks(g);
-        g.skillQueue.clear();
+        interrupt(g, "\"stay\"", true); // (his cover's wait is staying too)
         g.getNavigation().stop();
     }
 
@@ -16835,11 +16856,8 @@ public final class ClaudeLife {
     /** They gave an order but the chat reply attached no job: drop the current one and plan straight from their words. */
     public static void orderFromWords(ClaudeEntity g, ServerPlayer player, String words) {
         ClaudeMod.LOGGER.info("[Claude command] order with no steps attached (\"{}\"): replanning from their words", words);
-        clearTasks(g);
-        g.skillQueue.clear();
-        dropCurrent(g);
+        interrupt(g, "their new order, planned from their words", false); dropCurrent(g);
         g.stoppedTick = g.tickCount; // a plan being thought up for the old job is stale
-        if (com.claudemod.entity.life.ExactSpot.target(g) != null || com.claudemod.entity.life.ExactSpot.approaching(g)) { com.claudemod.entity.life.ExactSpot.reset(g); ClaudeMod.LOGGER.info("[Claude command] their new order ends the walk onto an exact spot (ClaudeLife.orderFromWords)"); } // ponytail: live 13:32, the old go_to 70 68 65 job re-armed itself after their new order ("onto it again, try 2")
         g.commandActive = false;
         g.staying = false; // an order ends a "wait here", whatever the goal was before
         g.stuckNote = "";
@@ -17037,12 +17055,8 @@ public final class ClaudeLife {
         if (orders().remove(g.getUUID()) != null) ClaudeMod.LOGGER.info("[Claude command] stop: their order is dropped too");
         g.prefs.remove("ongoing_job"); // "stop" ends an open-ended job too
         g.awaitingAnswerUntil = 0;
-        clearTasks(g);
-        g.skillQueue.clear();
-        g.stashedTasks.clear();
+        interrupt(g, "they said stop, or a new order took everything", false);
         dropCurrent(g); // and what he's in the middle of (a long walk) stops too
-        g.getNavigation().stop();
-        g.resumeAfterCommand = false;
         g.commandActive = false;
         g.commandResults.clear();
         g.goal = "";

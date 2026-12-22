@@ -66,6 +66,11 @@ public final class Primitives {
     /** A sequence of primitives is under way (its last step not yet checked, or more of it queued). */
     public static boolean open(ClaudeEntity g) { return seqs().containsKey(g.getUUID()); }
 
+    /** Its last dig or place is still to be checked in the world. */
+    static boolean waiting(ClaudeEntity g) { Seq s = seqs().get(g.getUUID()); return s != null && s.pendingAt != null; }
+    /** Its tasks are gone, stopped or replaced: no check of them is due any more (ClaudeLife.letGo). */
+    static void drop(ClaudeEntity g, String why) { Seq s = seqs().get(g.getUUID()); if (s != null) close(g, s, "cut" + (s.pendingAt == null ? "" : " at " + s.pendingLine) + ": " + why); }
+
     static Seq seq(ClaudeEntity g) { return seqs().computeIfAbsent(g.getUUID(), k -> new Seq(g.commandActive && !g.playerGoal.isBlank() ? g.playerGoal : g.goal, g.tickCount)); }
     static String xyz(BlockPos p) { return OwnEvents.xyz(p); }
     static String name(BlockState s) { return s.getBlock().getName().getString().toLowerCase(); }

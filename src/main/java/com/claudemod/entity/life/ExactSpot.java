@@ -77,6 +77,10 @@ public final class ExactSpot {
     public static String lastLine = "";
 
     public static void reset(ClaudeEntity g) { if (trail != null) trail.remove(g.getUUID()); asks().remove(g.getUUID()); jobs().remove(g.getUUID()); dones().remove(g.getUUID()); lastLine = ""; }
+    /** A walk onto an exact cell is under way or waiting for it to come free. */
+    public static boolean open(ClaudeEntity g) { return jobs().containsKey(g.getUUID()); }
+    /** That walk stopped or replaced: it isn't taken up again (ClaudeLife.letGo). What they asked and the cell he got onto last stay known. */
+    public static void drop(ClaudeEntity g, String why) { Job j = jobs().remove(g.getUUID()); if (j != null) ClaudeMod.LOGGER.info("[Claude exact] the walk onto {} is off: {} (ExactSpot.drop)", xyz(j.cell), why); }
     public static Ask ask(ClaudeEntity g) { return asks().get(g.getUUID()); }
     /** The exact cell he's walking onto (or waiting by), or null. */
     public static BlockPos target(ClaudeEntity g) { Job j = jobs().get(g.getUUID()); return j == null || j.near || j.approach ? null : j.cell; }

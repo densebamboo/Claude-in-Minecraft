@@ -43,12 +43,7 @@ public final class ClaudeCommands {
                     .executes(ctx -> {
                         ServerPlayer player = ctx.getSource().getPlayerOrException();
                         ClaudeEntity.activeFor(player).ifPresent(g -> {
-                            g.tasks.clear();
-                            g.skillQueue.clear();
-                            g.commandActive = false;
-                            g.playerGoal = "";
-                            g.goal = "";
-                            g.getNavigation().stop();
+                            ClaudeLife.stopAll(g);
                         });
                         gray(player, "claude stopped what he was doing");
                         return 1;

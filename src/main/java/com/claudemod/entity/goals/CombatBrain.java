@@ -88,6 +88,7 @@ public final class CombatBrain {
 
     /** A mob he's fighting: hostile, and a neutral one (enderman, zombified piglin, golem, wolf, bee) only once it's angry at him. */
     static boolean foe(ClaudeEntity g, LivingEntity m) {
+        if (com.claudemod.director.MobCard.modded(m)) return com.claudemod.director.MobCard.threat(m, g);
         if (m instanceof net.minecraft.world.entity.NeutralMob nm) return nm.isAngryAt(g);
         return m instanceof Enemy;
     }

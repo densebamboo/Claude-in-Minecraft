@@ -157,7 +157,7 @@ public final class HuntPatrol {
     /** The hostiles he knows of (seen or heard, Perception) within r of a spot: enemies, neutrals only when angry, piglins not with gold on him (Leaps.threats' test, round the spot). */
     static int hostilesAt(ClaudeEntity g, BlockPos at, double r) {
         boolean gold = false; for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor() && (g.getItemBySlot(sl).is(net.minecraft.world.item.Items.GOLDEN_HELMET) || g.getItemBySlot(sl).is(net.minecraft.world.item.Items.GOLDEN_CHESTPLATE) || g.getItemBySlot(sl).is(net.minecraft.world.item.Items.GOLDEN_LEGGINGS) || g.getItemBySlot(sl).is(net.minecraft.world.item.Items.GOLDEN_BOOTS))) gold = true; final boolean gold0 = gold;
-        int n = 0; for (var m : Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(at).inflate(r + 16), x -> x.isAlive() && x instanceof net.minecraft.world.entity.monster.Enemy && !(x instanceof net.minecraft.world.entity.NeutralMob nm && !nm.isAngry()) && !(gold0 && x instanceof net.minecraft.world.entity.monster.piglin.Piglin))) {
+        int n = 0; for (var m : Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(at).inflate(r + 16), x -> x.isAlive() && com.claudemod.director.MobCard.threat(x, g) && !(gold0 && x instanceof net.minecraft.world.entity.monster.piglin.Piglin))) {
             var b = Perception.believedAt(g, m); if ((b == null ? m.position() : b).distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(at)) <= r * r) n++; }
         return n;
     }

@@ -364,7 +364,7 @@ public final class CombatLog {
     /** He hit this mob within {@code ticks}: its hurt frames are his own (a same-weapon swing into them takes nothing). */
     public static boolean hitWithin(LivingEntity m, int ticks) { Integer t = hitAt.get(m.getUUID()); return t != null && m.tickCount - t <= ticks; }
     public static void onDamage(net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Post e) {
-        if (e.getEntity().level().isClientSide) return;
+        if (e.getEntity().level().isClientSide) return; if (e.getEntity() instanceof net.minecraft.world.entity.player.Player hurt) Bestiary.onPerson(hurt, e.getSource());
         if (!(e.getSource().getEntity() instanceof ClaudeEntity) && e.getEntity() instanceof Enemy) // what else is hurting his foes (fire, their own, another mob): the fight review names it
             for (Fight f : OPEN.values()) if (f.foes.containsKey(e.getEntity().getUUID())) f.foeHurtBy.merge(e.getSource().getMsgId(), 1, Integer::sum);
         if (!(e.getSource().getEntity() instanceof ClaudeEntity g) || e.getEntity() == g) return;

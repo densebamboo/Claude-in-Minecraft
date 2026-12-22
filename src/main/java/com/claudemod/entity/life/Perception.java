@@ -98,7 +98,7 @@ public final class Perception {
         if (now % 20 == 7) scanSigns(g, level); // (the hazard blocks he can see, each second)
         if (now % 20 == 17) earLava(g, level); // (the lava he can hear, each second: the client's own sampling)
         if (now % 4 != 0) return;
-        lookNow(g);
+        lookNow(g); if (now % 20 == 0) for (Contact c : new ArrayList<>(m.seen.values())) if (now - c.tick <= 8 && level.getEntity(c.id) instanceof net.minecraft.world.entity.Mob mob) Bestiary.watch(g, mob);
         if (now % 200 == 0) { int keep = (int) (20 * Math.max(60, Weights.w("perception.creeper_memory_s", 120))); m.seen.values().removeIf(c -> now - c.tick > (c.type() == EntityType.CREEPER ? keep : 20 * 60)); m.heard.values().removeIf(c -> now - c.tick > (c.type() == EntityType.CREEPER ? keep : 20 * 60)); m.felt.values().removeIf(c -> now - c.tick > 20 * 60); m.lookedEmpty.values().removeIf(k -> now - k > keep); }
     }
 
@@ -232,10 +232,7 @@ public final class Perception {
             if (src0 != null) FortressScout.heard(g, est, src0.getType(), d); // (a blaze or wither skeleton: a fortress by ear)
             m.sounds.addFirst(c); while (m.sounds.size() > 24) m.sounds.removeLast();
             heardSign(g, lv, est, d, src0, id); // (a sculk sensor's clicks, a spawner's mobs: a hazard known by ear)
-            boolean hostile = src0 instanceof net.minecraft.world.entity.monster.Enemy
-                    && !(src0 instanceof net.minecraft.world.entity.NeutralMob nm0 && !nm0.isAngryAt(g)) // (zombified piglins, endermen: no threat till angry at him)
-                    && !(src0 instanceof net.minecraft.world.entity.monster.piglin.AbstractPiglin ap0 && !(src0 instanceof net.minecraft.world.entity.monster.piglin.PiglinBrute) && ap0.getTarget() != g
-                         && net.minecraft.world.entity.monster.piglin.PiglinAi.isWearingGold(g)); // (gold on: a piglin's no threat unless it's after him)
+            boolean hostile = com.claudemod.director.MobCard.threat(src0, g); // (zombified piglins, endermen, a mod's that starts nothing, a piglin with gold on him: no threat till after someone)
             boolean seenNow = src0 != null && m.seen.containsKey(src0.getUUID()) && now - m.seen.get(src0.getUUID()).tick <= 8;
             if (src0 != null && seenNow) m.lookedFor.remove(src0.getUUID()); // (seen: the next time it's out of sight is news again)
             double[] lf = src0 == null ? null : m.lookedFor.get(src0.getUUID());
@@ -261,10 +258,9 @@ public final class Perception {
      */
     public static List<net.minecraft.world.entity.Mob> lately(ClaudeEntity g, double r) {
         Mind m = mind(g); int now = g.tickCount; List<net.minecraft.world.entity.Mob> out = new ArrayList<>();
-        for (Entity e : g.level().getEntities(g, g.getBoundingBox().inflate(r + 16), x -> x.isAlive() && x instanceof net.minecraft.world.entity.Mob && x instanceof net.minecraft.world.entity.monster.Enemy)) {
+        for (Entity e : g.level().getEntities(g, g.getBoundingBox().inflate(r + 16), x -> x.isAlive() && com.claudemod.director.MobCard.threat(x, g))) {
             net.minecraft.world.entity.Mob mob = (net.minecraft.world.entity.Mob) e; Contact last = null;
-            if (mob instanceof net.minecraft.world.entity.NeutralMob nm && !nm.isAngryAt(g)) continue; // (a calm zombified piglin or enderman is no threat: World 17 05:31, 3+ min in his hole at 2 HP for one heard 7 off, stage 764)
-            if (mob instanceof net.minecraft.world.entity.monster.Spider && mob.getTarget() != g && mob.getLightLevelDependentMagicValue() >= 0.5f) continue; // (a spider in the light starts nothing, vanilla's own 0.5: World 17 04:24, 16 min on his tower at 3 HP for one wandering in the sun, STUCK 04:27, stage 1031)
+            // (a calm zombified piglin or enderman, a spider in the light, is no threat: World 17 05:31, 3+ min in his hole at 2 HP for one heard 7 off, stage 764; 04:24, 16 min on his tower at 3 HP for a spider wandering in the sun, stage 1031)
             for (Contact c : new Contact[] {m.seen.get(e.getUUID()), m.heard.get(e.getUUID()), m.felt.get(e.getUUID())}) if (c != null && (last == null || c.tick > last.tick)) last = c;
             boolean silent = mob instanceof net.minecraft.world.entity.monster.Creeper; // (no sound standing: three quiet ambient intervals say nothing about it leaving; World 17 02:50 11-09, forgotten 12 s after it was heard at his pillar's foot, he dug down onto it; stage 1148)
             if (silent && last != null && m.lookedEmpty.getOrDefault(e.getUUID(), -1) > last.tick) continue; // (its spot seen empty since: gone)
@@ -311,7 +307,7 @@ public final class Perception {
      * position after only hearing it knows a little more than the ear says; believedAt() is there for the rules that aim.
      */
     public static <T extends Entity> List<T> known(ClaudeEntity g, Class<T> cls, AABB box, Predicate<? super T> p) {
-        return g.level().getEntitiesOfClass(cls, box, e -> p.test(e) && aware(g, e) && !caveBelow(g, e, believedAt(g, e)));
+        return g.level().getEntitiesOfClass(cls, box, e -> p.test(e) && (cls != net.minecraft.world.entity.monster.Monster.class || com.claudemod.director.MobCard.threat(e, g)) && /* ("monsters about?": one that starts nothing on him is none, whatever its class; stage 2885. Ask for Mob to find a calm one) */ aware(g, e) && !caveBelow(g, e, believedAt(g, e)));
     }
     /** By day, up top: a hostile he only hears, in the ground under him (deeper than his ear could be wrong by), has to find a cave's way up into the sun first: no threat out here till he sees it, as a player on the surface lets cave sounds be (live 09:10-09:55 11-29 World 17: the whole day in dirt covers for zombies and skeletons heard 5-13 down, none ever seen; stage 1817). */
     static boolean caveBelow(ClaudeEntity g, Entity e, Vec3 at) {

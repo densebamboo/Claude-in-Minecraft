@@ -96,14 +96,14 @@ public final class Leaps {
     /** Hostiles he knows of (seen or heard) within 24: a calm zombified piglin is none, a piglin is one only when he wears no gold. */
     static int threats(ClaudeEntity g) {
         boolean gold = wearsGold(g);
-        return com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), m -> hostile(m, gold)).size();
+        return com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), m -> hostile(g, m, gold)).size();
     }
     static boolean wearsGold(ClaudeEntity g) { for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) if (sl.isArmor()) { var it = g.getItemBySlot(sl); if (it.is(net.minecraft.world.item.Items.GOLDEN_HELMET) || it.is(net.minecraft.world.item.Items.GOLDEN_CHESTPLATE) || it.is(net.minecraft.world.item.Items.GOLDEN_LEGGINGS) || it.is(net.minecraft.world.item.Items.GOLDEN_BOOTS)) return true; } return false; }
-    static boolean hostile(net.minecraft.world.entity.Mob m, boolean gold) { return m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy && !(m instanceof net.minecraft.world.entity.NeutralMob nm && !nm.isAngry()) && !(gold && m instanceof net.minecraft.world.entity.monster.piglin.Piglin); }
+    static boolean hostile(ClaudeEntity g, net.minecraft.world.entity.Mob m, boolean gold) { return m.isAlive() && com.claudemod.director.MobCard.threat(m, g) && !(gold && m instanceof net.minecraft.world.entity.monster.piglin.Piglin); }
     /** The crowd at a drop's landing, read as the engagement rule reads one (ClaudeLife.crowdFit): 2+ hostiles he knows of within leap.crowd_r of it, while he's short of iron+ armor, food or health or a creeper is by it. A drop is one way: he comes down among them with no step back up (World 21 death, live 23:45:24 12-14: "17 down into water is 0 HP, I'm at 20 (keep 10, a hostile about)", two skeletons, a creeper, zombies and a witch round the pool; stage 2410). Null: no crowd there, or he's fit for it. */
     public static String crowdAt(ClaudeEntity g, BlockPos land) {
         double r = com.claudemod.entity.life.Weights.w("leap.crowd_r", 8); Vec3 c = Vec3.atBottomCenterOf(land); boolean gold = wearsGold(g);
-        var them = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(land).inflate(r), m -> hostile(m, gold) && !(m instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon) && m.position().distanceTo(c) <= r); // (the dragon is the fight's own, not a crowd at a landing)
+        var them = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(land).inflate(r), m -> hostile(g, m, gold) && !(m instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon) && m.position().distanceTo(c) <= r); // (the dragon is the fight's own, not a crowd at a landing)
         if (them.size() < 2) return null;
         boolean creeper = them.stream().anyMatch(m -> m instanceof net.minecraft.world.entity.monster.Creeper && m.position().distanceTo(c) < 6);
         if (com.claudemod.director.ClaudeLife.crowdFit(g) && !creeper) return null;
@@ -121,7 +121,7 @@ public final class Leaps {
     }
     static boolean hostileAbout(ClaudeEntity g) {
         for (var m : g.level().getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(16), x -> x.isAlive())) {
-            if (m instanceof net.minecraft.world.entity.NeutralMob nm && !nm.isAngry()) continue; // (a zombified piglin minding its own business)
+            if (com.claudemod.director.MobCard.calm(m, g)) continue; // (a zombified piglin minding its own business)
             if (m.distanceTo(g) < 8 || g.hasLineOfSight(m)) return true;
         }
         return false;

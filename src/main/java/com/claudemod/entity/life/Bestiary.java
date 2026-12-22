@@ -33,6 +33,7 @@ public final class Bestiary {
     static final class Kind {
         int hits, shotHits, shotsSeen, fights, kills, deaths, his; double dmg, shotDmg, farHit, killS; String proj, effects; // (effects: what its hits leave on him, comma-joined: sets you alight, freezes, a status effect by name)
         int shotsAt, gaps; double gapS; // (shots he saw it loose at him; the times between one shooter's shots at him under 10 s, their count and sum)
+        int left, started; transient java.util.Map<java.util.UUID, Integer> by; // (ones he saw stand by a person and leave them alone; ones that hit a person nobody had hit them for; each one's seconds by a person so far, -1 counted as leaving them, -2 as starting)
         transient java.util.Map<java.util.UUID, Integer> lastAt; // (each shooter's last shot at him, by the tick)
         transient java.util.UUID lastShot; // (the last shot of its kind that hurt him: a second hurt from the same one is that shot's blast or burn, the same shot)
     }
@@ -85,6 +86,25 @@ public final class Bestiary {
             if (first) { ClaudeMod.LOGGER.info("[Claude bestiary] saw a {} {} off fire a {} at {}: its kind shoots, in every fight with one from now on (Bestiary.shot)", type, (int) g.distanceTo(m), k.proj, m.getTarget() == g ? "him" : m.getTarget() == null ? "nothing" : m.getTarget().getType().getDescription().getString()); save(g, true); }
         }
     }
+    /** Once a second (Perception.tick): a mob in his sight whose data can't say if it goes for players (MobCard.unsure), by a person it can see, not going at them: 8 s of that and its kind leaves people alone, as far as he has seen (the user 12-21: "one that walks past people isn't after them"; stage 2886). */
+    static void watch(ClaudeEntity g, Mob m) {
+        if (!com.claudemod.director.MobCard.unsure(m)) return; Kind k = kind(g, id(m.getType())); if (k.by == null) k.by = new HashMap<>(); int s = k.by.getOrDefault(m.getUUID(), 0); if (s < 0) return;
+        boolean by = !m.isAggressive() && m.level().players().stream().anyMatch(p -> p.canBeSeenAsEnemy() && m.distanceTo(p) < 8 && m.hasLineOfSight(p) && (p == g || Perception.aware(g, p)));
+        if (!by) { k.by.remove(m.getUUID()); return; } if (s < 7) { k.by.put(m.getUUID(), s + 1); return; }
+        k.by.put(m.getUUID(), -1); k.left++; ClaudeMod.LOGGER.info("[Claude bestiary] a {} was by people 8 s and left them alone: {} so far, {} started on one (Bestiary.watch)", id(m.getType()), k.left, k.started); save(g, true);
+    }
+    /** A mob hurt a person (CombatLog.onDamage): one nobody had hit started it, and each of him who sees it knows. */
+    static void onPerson(net.minecraft.world.entity.player.Player p, DamageSource src) {
+        if (!(src.getEntity() instanceof Mob m) || m.getLastHurtByMob() != null || !com.claudemod.director.MobCard.unsure(m)) return;
+        for (var pl : p.level().players()) if (pl instanceof ClaudeEntity g && (g == p || Perception.aware(g, m))) started(g, m, p);
+    }
+    /** He saw one go for a person nobody had hit it for, its blow landed or not (stage 2886: he cut it down on its way in, and his record said its kind leaves people alone). Each one once. */
+    public static void started(ClaudeEntity g, Mob m, net.minecraft.world.entity.player.Player p) {
+        if (m.getLastHurtByMob() != null || !com.claudemod.director.MobCard.unsure(m)) return; Kind k = kind(g, id(m.getType())); if (k.by == null) k.by = new HashMap<>(); Integer was = k.by.put(m.getUUID(), -2); if (was != null && was == -2) return;
+        if (k.started++ == 0) ClaudeMod.LOGGER.info("[Claude bestiary] a {} started on {}: its kind goes for people, from now on (Bestiary.started)", id(m.getType()), p == g ? "him" : p.getGameProfile().getName()); save(g, true);
+    }
+    /** Any of him has seen this kind leave people alone, and none start on one. */
+    public static boolean leaves(EntityType<?> t) { String type = id(t); boolean left = false; for (var m : BOTS.values()) { Kind k = m.get(type); if (k == null) continue; if (k.started > 0) return false; left |= k.left > 0; } return left; }
     /** A foe's part in a fight that just closed (CombatLog.close): killed or not, his hits on it, the fight's seconds. */
     static void fought(ClaudeEntity g, String type, boolean killed, int his, double secs) {
         Kind k = kind(g, type); k.fights++; k.his += his; if (killed) { k.kills++; k.killS += secs; }
@@ -104,8 +124,9 @@ public final class Bestiary {
     public static double shotHp(ClaudeEntity g, EntityType<?> t, double dflt) { Kind k = of(g).get(id(t)); return k == null || k.shotHits == 0 ? dflt : k.shotDmg / k.shotHits; }
     /** What he has seen of this kind, for its card ("" when nothing). */
     public static String line(ClaudeEntity g, EntityType<?> t) {
-        Kind k = of(g).get(id(t)); if (k == null || k.hits + k.shotsSeen + k.fights + k.deaths == 0) return "";
+        Kind k = of(g).get(id(t)); if (k == null || k.hits + k.shotsSeen + k.fights + k.deaths + k.left + k.started == 0) return "";
         StringBuilder sb = new StringBuilder("your record of it:");
+        if (k.started > 0) sb.append(" started on people unprovoked ").append(k.started).append(k.started == 1 ? " time," : " times,"); else if (k.left > 0) sb.append(" ").append(k.left).append(" seen by people, left people alone,");
         if (k.fights > 0) sb.append(" ").append(k.fights).append(" fought, ").append(k.kills).append(" killed").append(k.kills > 0 ? String.format(Locale.ROOT, " (~%.0f s a fight won)", k.killS / k.kills) : "").append(",");
         if (k.deaths > 0) sb.append(" killed you ").append(k.deaths).append(k.deaths == 1 ? " time," : " times,");
         if (k.hits > 0) sb.append(String.format(Locale.ROOT, " %d hit(s) on you, %.1f each before armor,", k.hits, k.dmg / k.hits));

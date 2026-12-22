@@ -50,6 +50,8 @@ final class CompanionStages {
             case 2819: return st2819(stage, t, c, h, level, mock);
             case 2820: return st2820(stage, t, c, h, level, mock);
             case 2821: return st2821(stage, t, c, h, level, mock);
+            case 2885: return st2885(stage, t, c, h, level, mock);
+            case 2886: return st2886(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -111,6 +113,79 @@ final class CompanionStages {
         c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.setHealth(20); c.getFoodData().setFoodLevel(20);
     }
     private static final java.util.List<net.minecraft.world.entity.Entity> mobs = new java.util.ArrayList<>();
+
+    /**
+     * Stage 2885 (rr-audit 21:43:11, 21:51:10 12-21: the card said "divinerpg:cyclops: hostile ... notices you within 20", and he "protected"
+     * the user from one that starts nothing). A mod's Monsters that only strike back, one by the game's word for it (NeutralMob) and one
+     * without, walk past the player and him: left alone, no monsters about, and the card says so. The player hits one: now it is after
+     * them, and he helps. A mod's biter that goes on sight is still fought.
+     */
+    private static boolean st2885(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(50800, 140, 40000); int s = t[0];
+        if (s == 1 || s % 20 == 0) hold(level, o);
+        if (s == 1) { tapOn(); ClaudeBodyTest.scenarioReset(c); mobs.clear(); s85Fought = null; s85Counted = null; s85Card = null; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (s < 5) return true;
+        if (s == 5) { pad(level, o, 12, 8); start(c, level, o.offset(-2, 0, 0), -90f); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000); said.clear(); return true; }
+        mock[0].setHealth(20); c.setHealth(20);
+        if (s == 30) noMonsters(level, o);
+        for (int i = 0; i < 2; i++) { // (each walks past, 3 off them, about 9 s)
+            int at = 40 + i * 240; if (s == at) { var m = (i == 0 ? OtherMod.STONE_GIANT : OtherMod.MOSS_HULK).get().create(level); m.moveTo(o.getX() - 9.5, o.getY(), o.getZ() + 3.5, -90f, 0f); m.setPersistenceRequired(); level.addFreshEntity(m); mobs.add(m); }
+            if (s > at && s < at + 230 && mobs.get(i) instanceof net.minecraft.world.entity.Mob m) {
+                if (s % 10 == 0) m.getNavigation().moveTo(o.getX() + 9.5, o.getY(), o.getZ() + 3.5, 0.8);
+                if (m.getHealth() < m.getMaxHealth() || c.currentTask instanceof Task.Attack a && a.target().equals(m.getUUID()) || m.getUUID().equals(c.urgentAttacker)) s85Fought = s85Fought == null ? "he goes for the " + m.getType().getDescriptionId() + " " + (s - at) + " ticks into its walk past" : s85Fought;
+                if (m.distanceTo(c) < 6 && com.claudemod.entity.life.Perception.known(c, net.minecraft.world.entity.monster.Monster.class, c.getBoundingBox().inflate(16)).contains(m)) s85Counted = "the " + m.getType().getDescriptionId() + " counts as a monster about him"; }
+            if (s == at + 230 && i == 0) mobs.get(0).moveTo(o.getX() + 11.5, o.getY(), o.getZ() - 11.5, 0f, 0f);
+        }
+        if (s < 510) return true;
+        var giant = (net.minecraft.world.entity.Mob) mobs.get(0);
+        if (s == 510) { s85Card = com.claudemod.director.Hands.lookUp(c, new com.claudemod.entity.life.Skills.Step("look_up", "othermod:stone_giant", 1)) + " | " + com.claudemod.director.Hands.lookUp(c, new com.claudemod.entity.life.Skills.Step("look_up", "othermod:moss_hulk", 1)) + " | " + com.claudemod.director.Hands.lookUp(c, new com.claudemod.entity.life.Skills.Step("look_up", "othermod:ice_brute", 1));
+            mobs.get(1).discard(); giant.moveTo(o.getX() + 3.5, o.getY(), o.getZ() + 0.5, 90f, 0f); giant.hurt(level.damageSources().playerAttack(mock[0]), 1f); s85Helped = 0; return true; }
+        if (s85Helped == 0) { if (giant.getHealth() < 33 || giant.getUUID().equals(c.urgentAttacker)) s85Helped = s; else if (s < 510 + 20 * 10) return true; else s85Helped = -1; }
+        if (mobs.size() == 2) { giant.discard(); c.urgentAttacker = null; c.dropCurrent = true; var b = OtherMod.ICE_BRUTE.get().create(level); b.moveTo(o.getX() + 7.5, o.getY(), o.getZ() + 0.5, 90f, 0f); level.addFreshEntity(b); mobs.add(b); s85At = s; s85Bit = false; return true; }
+        var brute = (net.minecraft.world.entity.Mob) mobs.get(2); if (brute.getHealth() < 35 || !brute.isAlive() || brute.getUUID().equals(c.urgentAttacker)) s85Bit = true; if (!s85Bit && s < s85At + 20 * 10) return true;
+        clean(c, h, level, mock, mobs);
+        String how = "card: " + s85Card + " | " + first("protecting them from");
+        check(s85Fought == null, s85Fought + ": " + how);
+        check(s85Counted == null, s85Counted + ": " + how);
+        check(s85Card.split(" \\| ").length == 3 && s85Card.split(" \\| ")[0].contains("leaves players alone") && s85Card.split(" \\| ")[1].contains("leaves players alone") && s85Card.split(" \\| ")[2].contains("goes for players on sight"), "the cards don't say who starts it: " + how);
+        String mod = com.claudemod.director.Hands.lookUp(c, new com.claudemod.entity.life.Skills.Step("look_up", "othermod", 1)); String sight = mod.replaceAll("(?s).*go for players on sight: ([^.]*)\\..*", "$1"), let = mod.replaceAll("(?s).*till one hits them: ([^.]*)\\..*", "$1");
+        check(sight.contains("ice_brute") && !sight.contains("moss_hulk") && let.contains("moss_hulk") && let.contains("stone_giant") && !mod.contains("Hostile"), "the mod's own card on its monsters: " + mod);
+        check(s85Helped > 0, "the player hit the giant, it is after them, and he stood by for 10 s: " + how);
+        check(s85Bit, "a biter that goes on sight is left alone too: " + how);
+        pass(stage, t, "both walk past, he helps " + (s85Helped - 510) + " ticks after the player's own hit, the biter fought; " + how); return true;
+    }
+    private static String s85Fought, s85Counted, s85Card; private static int s85Helped, s85At; private static boolean s85Bit;
+
+    /**
+     * Stage 2886 (the same gap, for a mob whose data can't settle it: "if he can't tell from the data, the card says so, and what he sees
+     * then teaches him: one that walks past people isn't after them"). One that goes for players on a condition of its own stands about
+     * by the player: the card says it can't tell; not charged at; after a while by them his record says it leaves people alone, and it
+     * is no monster about any more. Then one of them does start on the player: he fights it, and the record says that.
+     */
+    private static boolean st2886(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(51200, 140, 40000); int s = t[0];
+        if (s == 1 || s % 20 == 0) hold(level, o);
+        if (s == 1) { tapOn(); ClaudeBodyTest.scenarioReset(c); mobs.clear(); com.claudemod.entity.life.Bestiary.forgetForTest(); s85Fought = null; s85Card = null; s85Helped = 0; }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (s < 5) return true;
+        if (s == 5) { pad(level, o, 12, 8); start(c, level, o.offset(-6, 0, 0), -90f); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000); said.clear(); return true; }
+        mock[0].setHealth(20); c.setHealth(20);
+        if (s == 30) { noMonsters(level, o); s85Card = com.claudemod.director.Hands.lookUp(c, new com.claudemod.entity.life.Skills.Step("look_up", "othermod:ash_watcher", 1)); var m = OtherMod.ASH_WATCHER.get().create(level); m.moveTo(o.getX() + 4.5, o.getY(), o.getZ() + 1.5, 90f, 0f); m.setPersistenceRequired(); level.addFreshEntity(m); mobs.add(m); }
+        if (s < 40) return true; var m = (OtherMod.AshWatcher) mobs.get(0);
+        if (s < 40 + 20 * 14) { if (s85Fought == null && (m.getHealth() < 35 || m.getUUID().equals(c.urgentAttacker) || c.currentTask instanceof Task.Attack a && a.target().equals(m.getUUID()))) s85Fought = "he goes for one that stands about, " + (s - 40) + " ticks in"; return true; }
+        if (s == 40 + 20 * 14) { s85Counted = com.claudemod.director.Hands.lookUp(c, new com.claudemod.entity.life.Skills.Step("look_up", "othermod:ash_watcher", 1)) + (com.claudemod.entity.life.Perception.known(c, net.minecraft.world.entity.monster.Monster.class, c.getBoundingBox().inflate(16)).contains(m) ? " STILL COUNTED" : ""); m.hungry = true; return true; }
+        if (s85Helped == 0) { if (m.getHealth() < 35 || m.getUUID().equals(c.urgentAttacker)) s85Helped = s; else if (s < 40 + 20 * 26) return true; else s85Helped = -1; }
+        if (s < s85Helped + 60) return true; String last = com.claudemod.director.Hands.lookUp(c, new com.claudemod.entity.life.Skills.Step("look_up", "othermod:ash_watcher", 1));
+        clean(c, h, level, mock, mobs);
+        String how = "first: " + s85Card + " | after 14 s by them: " + s85Counted + " | after it started: " + last;
+        check(s85Fought == null, s85Fought + ": " + how);
+        check(s85Card.contains("can't be told"), "the card doesn't say it can't tell: " + how);
+        check(s85Counted.contains("left people alone") && !s85Counted.contains("STILL COUNTED"), "what he saw taught him nothing: " + how);
+        check(s85Helped > 0, "one starts on the player and he stands by: " + how);
+        check(last.contains("started on"), "his record doesn't say one started on them: " + how);
+        pass(stage, t, how); return true;
+    }
 
     /**
      * Stage 2800 (rr-audit 02:24:53-02:25:14 at 49, 66, 163, a snowy plains village): surface stone bricks read as "a stronghold"
@@ -633,7 +708,7 @@ final class CompanionStages {
             core = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "look_up", "othermod:era_core", 1), sys = com.claudemod.llm.Persona.systemPrompt("Steve");
         int at = sys.indexOf("MODS IN THIS GAME"); String inSys = at < 0 ? "none" : sys.substring(at, Math.min(sys.length(), at + 400));
         clean(c, h, level, mock, mobs);
-        check(mods != null && mods.contains("othermod") && mods.contains("4 mobs"), "look_up mods: the stand-in mod and its 4 mobs not in it: " + mods);
+        check(mods != null && mods.contains("othermod") && mods.contains(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.keySet().stream().filter(k -> k.getNamespace().equals("othermod")).count() + " mobs"), "look_up mods: the stand-in mod and its mobs, counted, not in it: " + mods);
         check(mod != null && mod.contains("frost_caster") && mod.contains("ice_brute"), "look_up othermod: its mobs not named: " + mod);
         check(at >= 0 && inSys.contains("othermod"), "the planner's system prompt has no mod roster with the stand-in mod: " + inSys);
         check(core != null && core.contains("haven't reached the age of cores"), "look_up othermod:era_core: the game's refusal of its use not on its card: " + core + " (heard: " + first("[Claude refusal]") + ")");

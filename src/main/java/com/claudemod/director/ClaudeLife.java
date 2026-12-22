@@ -520,7 +520,7 @@ public final class ClaudeLife {
             }
             if (death.isPresent()) {
                 BlockPos at = death.get().pos();
-                var mobs = ((ServerLevel) g.level()).getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(at).inflate(12), m -> m.isAlive());
+                var mobs = ((ServerLevel) g.level()).getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(at).inflate(12), m -> m.isAlive() && !com.claudemod.director.MobCard.calm(m, g));
                 boolean ranged = mobs.stream().anyMatch(m -> com.claudemod.entity.goals.WorkGoal.shoots(m)
                         || (m instanceof net.minecraft.world.entity.monster.Drowned && m.getMainHandItem().is(Items.TRIDENT)));
                 boolean armed = com.claudemod.entity.goals.WorkGoal.properWeapon(g); // (a wooden sword is not "armed" for a cave with mobs in it: that walk-in killed him twice)
@@ -539,7 +539,7 @@ public final class ClaudeLife {
             if (!com.claudemod.director.ClaudeLife.dayHere(((ServerLevel) g.level()))) g.skillQueue.addFirst(new Skills.Step("shelter", "", 1)); // the night respawn's shelter goes back in ahead of the pile: the clear above took it out, and he went for logs in the dark with nothing (live 01:12-01:18 11-08, dead twice)
             { BlockPos sb = g.getRespawnPosition(); ServerLevel lv0 = ((ServerLevel) g.level()); // back at his bed: it's made safe before he goes (lit, walled from the dark), the drops after
               if (sb != null && lv0.isLoaded(sb) && lv0.getBlockState(sb).is(BlockTags.BEDS) && sb.distSqr(g.blockPosition()) <= 5 * 5 && bedUnsafe(g, lv0, sb) != null
-                      && com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(8), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).isEmpty()) {
+                      && com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(8), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, g)).isEmpty()) {
                   String why0 = bedUnsafe(g, lv0, sb); if (secureBedroom(g, lv0, sb)) ClaudeMod.LOGGER.info("[Claude life] respawned at his bed at {}: {}: making it safe first", sb.toShortString(), why0); } }
             if (!g.playerGoal.isBlank() && !g.playerGoal.startsWith("done")) g.nextPlanTick = g.tickCount; // and then their request again
             ClaudeMod.LOGGER.info("[Claude life] respawned: going back for his things first");
@@ -564,13 +564,13 @@ public final class ClaudeLife {
             else { g.foodHuntTick = g.tickCount - 20 * 60 + 1; eatIfHungry(g, player); } // (the hunt check right now, its usual once-a-minute wait skipped)
         }
         boolean underground = !((ServerLevel) g.level()).canSeeSky(g.blockPosition().above());
-        boolean mobsAbout = (g.getHealth() < 10 || g.getFoodData().getFoodLevel() <= 6) && g.tickCount % 20 == 19 && !com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).isEmpty();
+        boolean mobsAbout = (g.getHealth() < 10 || g.getFoodData().getFoodLevel() <= 6) && g.tickCount % 20 == 19 && !com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, g)).isEmpty();
         // Fresh off a respawn, empty-handed, with mobs closing: the first half minute is for getting clear (up his stairs into daylight), not for a job.
         // Five deaths in two minutes at his bed came from "collect logs" walking him into the zombies that had just killed him.
         int sinceSpawn = Math.abs(g.tickCount - respawnTicks().getOrDefault(g.getUUID(), -100000));
         if (sinceSpawn < 20 * 30 && g.tickCount % 20 == 7 && !(g.currentTask instanceof Task.Flee) && !(g.currentTask instanceof Task.Wait) && !(g.currentTask instanceof Task.Attack)
                 && g.inventory.count(x -> (x.getItem() instanceof net.minecraft.world.item.SwordItem && !x.is(Items.WOODEN_SWORD)) || (x.getItem() instanceof net.minecraft.world.item.AxeItem && !x.is(Items.WOODEN_AXE))) == 0
-                && !com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(16), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).isEmpty()
+                && !com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(16), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, g)).isEmpty()
                 && !(g.lastStep != null && g.lastStep.skill().equals("shelter") && !g.tasks.isEmpty()) // digging in already: that goes on (the two took turns cancelling each other at the spawn and a skeleton shot him from 20 to 1 with neither done)
                 && Math.abs(g.tickCount - spawnRunTicks().getOrDefault(g.getUUID(), -100000)) > 20 * 10) {
             spawnRunTicks().put(g.getUUID(), g.tickCount);
@@ -585,7 +585,7 @@ public final class ClaudeLife {
         // His bed (his spawn point) kept safe by what the spot is, not by how often he died near it: by it and nothing hostile on him, a dark ring round it or a room open to the dark gets walled and lit
         BlockPos bedNow = g.getRespawnPosition();
         if (bedNow != null && g.tickCount % 100 == 13 && ((ServerLevel) g.level()).isLoaded(bedNow) && ((ServerLevel) g.level()).getBlockState(bedNow).is(BlockTags.BEDS) && g.blockPosition().distSqr(bedNow) <= 4 * 4
-                && com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(8), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).isEmpty()) {
+                && com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(8), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, g)).isEmpty()) {
             String unsafe = bedUnsafe(g, ((ServerLevel) g.level()), bedNow);
             if (unsafe != null && secureBedroom(g, ((ServerLevel) g.level()), bedNow)) ClaudeMod.LOGGER.info("[Claude life] his bed at {}: {}: making it safe", bedNow.toShortString(), unsafe);
         }
@@ -844,7 +844,7 @@ public final class ClaudeLife {
         if (dest == null || inMineSide(g, dest) || cut.distSqr(dest) > 16 * 16) return false; // (only a way out to work near the cut; into his mine it's a patch as before)
         if (pocket) pocketNotches().add(cut.asLong()); else pocketNotches().remove(cut.asLong());
         if (!pocket && !returnQueued(g, g.tasks)) return false; // (no way back into his mine queued: he isn't coming back through it soon, it's put back behind him as before, stage 935)
-        int mobs = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(cut).inflate(16), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).size();
+        int mobs = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(cut).inflate(16), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, g)).size();
         var pick = com.claudemod.entity.life.Decide.choose(g, "mine.notch", cut.toShortString() + " to " + dest.toShortString(), true, List.of(
             com.claudemod.entity.life.Decide.Option.of("patch it now", com.claudemod.entity.life.Weights.w("mine.notch_reopen_s", 6) * trips, "the way back cuts it again and puts it back again (" + trips + " way(s) through here in 2 min)"),
             com.claudemod.entity.life.Decide.Option.of("hold it open", com.claudemod.entity.life.Weights.w("mine.notch_open_s", 3) + mobs * com.claudemod.entity.life.Weights.w("mine.notch_mob_s", 4), "a hole in his shell while he's out, " + mobs + " hostile(s) within 16, sealed after")));
@@ -1197,7 +1197,9 @@ public final class ClaudeLife {
     /** Hostiles he knows of that would keep him out of a bed at p (the game's box: 8 across, 5 up or down). */
     static List<net.minecraft.world.entity.monster.Monster> knownAtBed(ClaudeEntity g, BlockPos p) {
         Vec3 c = Vec3.atBottomCenterOf(p);
-        return com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(c.x - 8, c.y - 5, c.z - 8, c.x + 8, c.y + 5, c.z + 8), m -> m.isAlive() && m.isPreventingPlayerRest(g));
+        List<net.minecraft.world.entity.monster.Monster> by = new ArrayList<>(); // (the calm ones too: the game's own rule for a bed counts the class)
+        for (var e : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(c.x - 8, c.y - 5, c.z - 8, c.x + 8, c.y + 5, c.z + 8), e -> e.isAlive())) if (e instanceof net.minecraft.world.entity.monster.Monster m && m.isPreventingPlayerRest(g)) by.add(m);
+        return by;
     }
 
     /** Lies down in the bed the way a player clicks it (the game sets the spawn point, then checks the hour and the monsters). */
@@ -1505,7 +1507,7 @@ public final class ClaudeLife {
             if (g.blockPosition().distSqr(bedAt) > 3 * 3 && bedHeadOf(level, bedAt) instanceof BlockPos hdR) { String noR = bedReachNo(g, level, hdR, null); // the sleep skill's own reach judgement: a bed he can't get to is never walked at; the night hold is the pick
                 if (noR != null) { nookSay(g, "bedreach" + bedAt.asLong(), "[Claude life] night: the bed at " + bedAt.toShortString() + " is out of his reach (" + bedReachSaid(noR) + "): no walk to it, the night where he is (ClaudeLife.sleepIfNight)"); return; } }
             if (g.currentTask instanceof Task.GoTo go1 && go1.pos().distSqr(bedAt) <= 4 || g.tasks.stream().anyMatch(t -> t instanceof Task.GoTo go && go.pos().distSqr(bedAt) <= 4)) { /* (a walk to the cell beside it is the bed walk too: stage 1249) */ noteNightBed(g, bedAt); // the walk is under way or queued already (the walk he was on wasn't counted: "back to his bed" pushed another every 5 s while he walked the last leg, 05:30) // the walk is queued already: a wait in front of it gives way when nothing hostile is close
-                if (g.currentTask instanceof Task.Wait && com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(10), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).isEmpty()) { dropCurrent(g); ClaudeMod.LOGGER.info("[Claude life] night: leaving the wait for his bed at {}", bedAt.toShortString()); }
+                if (g.currentTask instanceof Task.Wait && com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(10), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, g)).isEmpty()) { dropCurrent(g); ClaudeMod.LOGGER.info("[Claude life] night: leaving the wait for his bed at {}", bedAt.toShortString()); }
                 return;
             }
             if (g.getBlockY() < level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) - 8
@@ -1534,7 +1536,7 @@ public final class ClaudeLife {
                 nookSay(g, "bedsteps", "[Claude life] night: " + (int) Math.sqrt(g.blockPosition().distSqr(bedAt)) + " off his bed at " + bedAt.toShortString() + ": the last steps in to lie down (ClaudeLife.sleepIfNight)"); return; }
             if (g.blockPosition().distSqr(bedAt) > 8 * 8) { // (8: by his nook bed at 6.1 off, the portal walk and "back to his bed" took turns, 14:12; 6: his house bed, his walk ended 4.2 off it by the door, 12:48; 4: his nook bed sits in the pocket, his walk ends 3.2 off it and "back to his bed" went out every 5 s, live 11:56)
                 noteNightBed(g, bedAt); g.tasks.addFirst(new Task.Wait(200, false)); { BlockPos st0 = bedStand(level, bedAt, g.blockPosition()); g.tasks.addFirst(new Task.GoTo(st0 != null ? st0 : bedAt, st0 != null ? 0.5 : 1.5)); } /* (beside it, not the bed block: the walker dug at the bed, "a job wanted the bed broken", stage 1249) */ nookSay(g, "bedwalk", "[Claude life] night: walking to his bed at " + bedAt.toShortString() + " from " + g.blockPosition().toShortString() + " (ClaudeLife.sleepIfNight)"); // the wait holds the day queue behind the bed walk: it ended at once 3 off his bed and the stash walk took him 50 deep into the mine at night (01:18); by the bed, the next check holds it till morning
-                boolean quiet = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(10), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).isEmpty();
+                boolean quiet = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(10), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, g)).isEmpty();
                 if (quiet && g.currentTask instanceof Task.Wait) dropCurrent(g); // sat waiting out the night 15 blocks from his bed: the wait gives way to the walk (nothing hostile close)
                 boolean mineWalk = g.blueprint != null && !g.blueprint.isEmpty() && g.blueprint.touches(bedAt) && g.blueprint.touches(g.blockPosition()); // (where the walk goes, said: the reviewer read his walk down his own lit mine to his nook bed as 65 blocks across the dark, D2D review 246 11-10)
                 ClaudeMod.LOGGER.info("[Claude life] night: back to his bed at {}, {} off{}{}", bedAt.toShortString(), (int) Math.sqrt(g.blockPosition().distSqr(bedAt)), mineWalk ? ": his nook bed, the walk down his own mine, under cover the whole way" : g.blueprint != null && g.blueprint.touches(bedAt) ? ": his nook bed, in his mine" : "", quiet && g.currentTask instanceof Task.Wait ? " (leaving the wait for it)" : "");
@@ -1542,7 +1544,7 @@ public final class ClaudeLife {
             }
         }
         { BlockPos b0 = bedByHim(g, level); if (b0 != null && secureBedroom(g, level, b0)) return; } // the room walled and lit first, then the sleeping
-        var byBed = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(8, 5, 8), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy);
+        var byBed = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(8, 5, 8), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy); // (calm or not: the game's own rule for a bed counts the class)
         if (!byBed.isEmpty()) { // the game won't let him sleep with them this close: deal with them here, not wander back to the job 20 blocks up (that ping-ponged bed/job every 20 s at 7 health)
             if (g.tickCount % 100 == 45 && !(g.currentTask instanceof Task.Wait) && !(g.currentTask instanceof Task.Attack) && !(g.currentTask instanceof Task.Flee)) {
                 byBed.sort(Comparator.comparingDouble(m -> m.distanceToSqr(g)));
@@ -1935,7 +1937,7 @@ public final class ClaudeLife {
         if (com.claudemod.entity.ClaudeSpawner.testing) return; // (the test box is a small structure in open air: every wall of a mine in it "touches a cave")
         if (g.mineCells.isEmpty() || !inHisMine(g, me) || !isMineCell(g, me) || g.isSleeping() || g.getHealth() < 10) return; // (off a mine cell he's in an ore pocket or a side trip: patching then walled him in, "boxed in: breaking through")
         if (g.currentTask instanceof Task.Flee || g.currentTask instanceof Task.Attack) return;
-        if (!com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(10), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).isEmpty()) return; // the mob first; patching with a zombie on him is how he dies
+        if (!com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(10), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, g)).isEmpty()) return; // the mob first; patching with a zombie on him is how he dies
         List<BlockPos> holes = new ArrayList<>();
         int dugTo = Integer.MIN_VALUE; for (BlockPos sp : g.mineSpine) dugTo = dugTo == Integer.MIN_VALUE ? sp.getY() : Math.min(dugTo, sp.getY());
         for (BlockPos c : g.mineCells) {
@@ -1984,11 +1986,11 @@ public final class ClaudeLife {
             return sides >= 3;
         });
         g.pillarBlocks.removeIf(q -> { if (!level.isLoaded(q) || !com.claudemod.entity.life.TempLedger.hisBuild(g, level, q)) return false; ClaudeMod.LOGGER.info("[Claude life] the block at {} he put down to stand on is in a cell of his build (mine, house, nook, farm): his build now, off his take-down list (ClaudeLife.tidyLitter)", q.toShortString()); return true; }); // (a step into a hole in his mine's floor: its dig queued 7 times, each refused by the shell guard, live 04:39-04:52 11-11, D2D review 185, stage 1502)
-        { int r = (int) com.claudemod.entity.life.Weights.w("tidy.hostile_r", 12); if (g.urgentAttacker != null || !g.pillarBlocks.isEmpty() && !com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(r), x -> x.isAlive() && x instanceof net.minecraft.world.entity.monster.Enemy).isEmpty()) return; } // (hostiles he knows of round him, or one on him: no tidying, wherever the blocks are; the cover teardown stopped for a skeleton's arrows and this queued it again at once, stage 1131)
+        { int r = (int) com.claudemod.entity.life.Weights.w("tidy.hostile_r", 12); if (g.urgentAttacker != null || !g.pillarBlocks.isEmpty() && !com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(r), x -> x.isAlive() && com.claudemod.director.MobCard.threat(x, g)).isEmpty()) return; } // (hostiles he knows of round him, or one on him: no tidying, wherever the blocks are; the cover teardown stopped for a skeleton's arrows and this queued it again at once, stage 1131)
         BlockPos best = null; double bd = 48 * 48;
         for (BlockPos q : g.pillarBlocks) {
             if (!level.isLoaded(q) || pillarTries().getOrDefault(q, 0) > 3) continue;
-            int r = (int) com.claudemod.entity.life.Weights.w("tidy.hostile_r", 12); var near = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(q).inflate(r), x -> x.isAlive() && x instanceof net.minecraft.world.entity.monster.Enemy); // (every hostile: a hoglin is no Monster, 14 off his way, live 16:21 11-12, D2D 162249-77)
+            int r = (int) com.claudemod.entity.life.Weights.w("tidy.hostile_r", 12); var near = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(q).inflate(r), x -> x.isAlive() && com.claudemod.director.MobCard.threat(x, g)); // (every hostile: a hoglin is no Monster, 14 off his way, live 16:21 11-12, D2D 162249-77)
             if (!near.isEmpty()) { if (Math.abs(g.tickCount - tidyWaitLog) >= 200) { tidyWaitLog = g.tickCount; ClaudeMod.LOGGER.info("[Claude life] the cover block at {} waits: {} hostile(s) he knows of within {} of it (first {}): a block's tidying isn't worth their hits (ClaudeLife.tidyLitter)", q.toShortString(), near.size(), r, near.get(0).getType().getDescription().getString()); } continue; } // (death 01:57 11-12: the planner thinking, he walked 22 into 4 blazes for one cover block, stage 1079)
             double dd = q.distSqr(g.blockPosition());
             if (dd < bd) { bd = dd; best = q; }
@@ -2189,7 +2191,7 @@ public final class ClaudeLife {
         BlockPos near = null; double bd = 48 * 48; for (BlockPos q : g.pillarBlocks) { if (!level.isLoaded(q)) continue; double d = q.distSqr(g.blockPosition()); if (d < bd) { bd = d; near = q; } }
         if (near == null) return true;
         Vec3 a = g.position(), b = Vec3.atCenterOf(near); int r = (int) com.claudemod.entity.life.Weights.w("tidy.hostile_r", 12);
-        var foes = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(a, b).inflate(r), x -> x.isAlive() && x instanceof net.minecraft.world.entity.monster.Enemy && x.position().distanceTo(nearestOn(a, b, x.position())) <= r);
+        var foes = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(a, b).inflate(r), x -> x.isAlive() && com.claudemod.director.MobCard.threat(x, g) && x.position().distanceTo(nearestOn(a, b, x.position())) <= r);
         double walkS = Math.sqrt(bd) / com.claudemod.entity.life.Decide.sprint();
         var now = foes.isEmpty() ? com.claudemod.entity.life.Decide.Option.of("take them up now", Math.max(0, 2 * walkS - com.claudemod.entity.life.Weights.w("plan.think_s", 4)), "~" + Math.round(2 * walkS) + " s there and back, the plan thinking meanwhile")
                 : com.claudemod.entity.life.Decide.Option.out("take them up now", "a " + foes.get(0).getType().getDescription().getString() + " " + Math.round(foes.get(0).distanceTo(g)) + " off along the way");
@@ -2299,7 +2301,7 @@ public final class ClaudeLife {
     private static boolean fetchOwnDrops(ClaudeEntity g, ServerLevel level) {
         var mine = new ArrayList<>(ownDropsNear(g, level, 24));
         mine.removeIf(i -> !com.claudemod.entity.life.Clocks.canMake(g, i)); // (a pile with less time on it than the run is not run for)
-        if (mine.isEmpty() || !com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(12), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).isEmpty()) return false;
+        if (mine.isEmpty() || !com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(12), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, g)).isEmpty()) return false;
         if (carryWorth(g, mine) == 0) { Integer said = g.attempts.counters.get("ownDropsNoRoom"); if (said == null || g.tickCount - said > 20 * 60) { g.attempts.counters.put("ownDropsNoRoom", g.tickCount); ClaudeMod.LOGGER.info("[Claude life] his own stuff lying at {} ({} piles): nothing of it he has room for or would swap for, left (ClaudeLife.fetchOwnDrops)", mine.get(0).blockPosition().toShortString(), mine.size()); } return false; } // (a full pack walked to a pile and refused it, D2D review 130223-73; stage 1624)
         { int n0 = mine.size(); mine.removeIf(i -> com.claudemod.entity.life.TripPlan.rank(g, i) < 0); if (mine.size() < n0) { Integer said = g.attempts.counters.get("ownDropsLeftOut"); if (said == null || g.tickCount - said > 20 * 60 || g.tickCount < said) { g.attempts.counters.put("ownDropsLeftOut", g.tickCount); ClaudeMod.LOGGER.info("[Claude life] {} stack(s) of his own left lying: at a pile his run's plan left out ({}) (ClaudeLife.fetchOwnDrops)", n0 - mine.size(), com.claudemod.entity.life.TripPlan.current(g) == null ? "" : String.join("; ", com.claudemod.entity.life.TripPlan.current(g).left().values())); } }
           if (mine.isEmpty()) return false; }
@@ -3773,7 +3775,7 @@ public final class ClaudeLife {
                     if (ok && (soft == null || q.distSqr(g.blockPosition()) < soft.distSqr(g.blockPosition()))) soft = q.immutable();
                 }
                 BlockPos theirs0 = groundUnder(g, player); // (where he knows them to be: not knowing, there's no running to them)
-                boolean theirSpotHot = theirs0 == null || !com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(theirs0).inflate(12), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).isEmpty(); // a patrol camped on an AFK player: running there is running into it
+                boolean theirSpotHot = theirs0 == null || !com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(theirs0).inflate(12), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, g)).isEmpty(); // a patrol camped on an AFK player: running there is running into it
                 if ((soft == null || soft.distSqr(g.blockPosition()) <= 2) && player.isAlive() && !theirSpotHot && (toThem(g, player) < 96 || inHisMine(g, g.blockPosition()))) { // (dirt to dig into nearby comes first: running 67 blocks to an AFK player at night, naked, ran him through a skeleton and two zombies) // nothing to make cover with: to them, like any player in trouble (they can deal with it); from down his mine, out by his stairs first
                     clearTasks(g); dropCurrent(g);
                     if (toThem(g, player) >= 96) routeOutOfMine(g, level);
@@ -4695,7 +4697,7 @@ public final class ClaudeLife {
                 var area = new net.minecraft.world.phys.AABB(g.blockPosition()).minmax(new net.minecraft.world.phys.AABB(c)).inflate(24);
                 var mobs = level.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, area,
                         e -> e.isAlive() && e != g && !(e instanceof net.minecraft.world.entity.player.Player) && !(e instanceof ClaudeEntity)
-                                && (target.isBlank() || target.equals("hostile") ? e instanceof net.minecraft.world.entity.monster.Monster
+                                && (target.isBlank() || target.equals("hostile") ? e instanceof net.minecraft.world.entity.monster.Monster && com.claudemod.director.MobCard.threat(e, g)
                                         && !(e instanceof net.minecraft.world.entity.NeutralMob nm && !nm.isAngryAt(g)) // (zombified piglins, endermen: neutral till angry at him; 16:30 one swing set a whole pack on him)
                                         && !(e instanceof net.minecraft.world.entity.monster.piglin.Piglin pg && !(pg.getTarget() == g))
                                     : BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath().equals(target) || BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).toString().equals(target))); // (by its full id too: "fight divinerpg:crab" found none with six of them on him, the pack benchmark, request 108)
@@ -4719,7 +4721,7 @@ public final class ClaudeLife {
                 // picking a fight (not self-defence) takes food for the regen it costs, and a crowd takes iron: a player with an empty belly or a stone sword walks round a group
                 int foodOn = g.inventory.count(x -> x.getItem().getFoodProperties(x, g) != null && !x.is(Items.ROTTEN_FLESH) && !x.is(Items.SPIDER_EYE));
                 if (!g.commandActive && g.getFoodData().getFoodLevel() < 18 && foodOn == 0) return "failed: not picking a fight with nothing to eat afterwards (hunger " + g.getFoodData().getFoodLevel() + ", no food on me): food first, fights later";
-                long crowd = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(16), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).size();
+                long crowd = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(16), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, g)).size();
                 boolean ironUp = g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.IRON_CHESTPLATE) || g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.DIAMOND_CHESTPLATE) || g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).is(Items.NETHERITE_CHESTPLATE);
                 if (!g.commandActive && crowd > 3 && !(ironUp && foodOn >= 4)) return "failed: " + crowd + " hostiles about, too many to take on without iron armor and a stack of food: leave that area alone till geared";
                 String neutralNo = calmNeutralFight(g, level, mobs.get(0)); if (neutralNo != null) return neutralNo;
@@ -4888,7 +4890,7 @@ public final class ClaudeLife {
                 }
                 String race = com.claudemod.entity.life.Clocks.race(g, player, level, spot); // the despawn clock against the run there: a race he can't win is not run (the user told him it was gone; his clock had known)
                 if (race != null) { if (g.playerGoal != null && g.playerGoal.toLowerCase().matches("(?s).*(recover|gear back|drops|death spot|old gear).*")) g.playerGoal = ""; return race; }
-                var guard = level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(spot).inflate(12), m -> m.isAlive()); // what's standing over his things
+                var guard = level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(spot).inflate(12), m -> m.isAlive() && !com.claudemod.director.MobCard.calm(m, g)); // what's standing over his things
                 boolean properSword = com.claudemod.entity.goals.WorkGoal.properWeapon(g);
                 java.util.function.Predicate<net.minecraft.world.entity.Mob> shoots0 = m -> com.claudemod.entity.goals.WorkGoal.shoots(m) || m instanceof net.minecraft.world.entity.monster.Blaze || m instanceof net.minecraft.world.entity.monster.Ghast; // (a blaze and a ghast shoot too, though not RangedAttackMobs in the game's code: four blazes over his pile read "4 mob(s), day", risk 4, and he left his cover for it with no shield, World 20 live 12:06:45 12-13, dead 12:07:16; stage 2194)
                 boolean shooter = guard.stream().anyMatch(shoots0); int shooters = (int) guard.stream().filter(shoots0).count(); boolean shieldOn = g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND).is(Items.SHIELD);
@@ -7987,7 +7989,7 @@ public final class ClaudeLife {
     static String pileArm(ClaudeEntity g, ServerLevel level, BlockPos spot, Skills.Step st, int seen) {
         var dn = com.claudemod.entity.life.DeathLog.next(g, level.dimension().location().getPath());
         boolean dark = com.claudemod.entity.life.DeathLog.darkCave(level, spot); // (a dark cave spawns its own by day as by night: live 21:16:35 12-12 World 20, "day and nothing there or on record: going as he is" for a pile 33 down a dark cave, the stone axe left in the chest he took his pick from, a skeleton and a creeper on the way in, dead 30 short of it; stage 2317)
-        if (dayHere(level) && !dark && !(dn != null && dn.at.equals(spot) && dn.threat > 0) && level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(spot).inflate(12), m -> m.isAlive()).isEmpty()) { // by day under the sky with nothing there and none on record, a sword buys nothing on the run (the user 11-05: "most times I'll run in there without gearing up again"; rehearsal 09:37:52 12-09: "0 mob(s) seen there: stone_sword first", its sticks 90+ off his way, the pile despawned 85 from him; stage 1967)
+        if (dayHere(level) && !dark && !(dn != null && dn.at.equals(spot) && dn.threat > 0) && level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(spot).inflate(12), m -> m.isAlive() && !com.claudemod.director.MobCard.calm(m, g)).isEmpty()) { // by day under the sky with nothing there and none on record, a sword buys nothing on the run (the user 11-05: "most times I'll run in there without gearing up again"; rehearsal 09:37:52 12-09: "0 mob(s) seen there: stone_sword first", its sticks 90+ off his way, the pile despawned 85 from him; stage 1967)
             ClaudeMod.LOGGER.info("[Claude decide] his pile at {}: no proper weapon on him, but day, not in a dark cave, and nothing there or on record: going as he is, no sword first (ClaudeLife.pileArm)", spot.toShortString()); return null; }
         double spare = com.claudemod.entity.life.Clocks.spare(g, level, spot), proper = com.claudemod.entity.life.Weights.w("fight.proper_weapon_dps", 7.0);
         var box = com.claudemod.entity.life.ChestLedger.where(g, level, x -> com.claudemod.entity.goals.WorkGoal.weaponDps(g, x) >= proper); // (a weapon of his own in a chest he knows: seconds, where a sword made is a craft or a trip)
@@ -8221,7 +8223,7 @@ public final class ClaudeLife {
     static void mineDeathRepair(ClaudeEntity g, ServerLevel level) {
         List<MineDeath> list = mineDeaths(g);
         if (list.isEmpty() || g.isSleeping() || g.getHealth() < 10 || g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee) return;
-        if (!com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(10), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).isEmpty()) return; // (mobs on him: the fight rules first)
+        if (!com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(10), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, g)).isEmpty()) return; // (mobs on him: the fight rules first)
         for (MineDeath m : new ArrayList<>(list)) {
             if (!level.isLoaded(m.at()) || m.at().distSqr(g.blockPosition()) > 12 * 12) continue;
             List<BlockPos> open = mineOpenings(g, level, m.at(), 6), dark = darkMineCells(g, level, m.at(), 4);
@@ -10661,7 +10663,7 @@ public final class ClaudeLife {
             bridgeBlocks().removeIf(p -> level.isLoaded(p) && (level.getBlockState(p).isAir() || isMineCell(g, p.above()))); // (a block under his mine's walkway is the floor across a cavern, the user's rule: level across, then the stairs resume; never cleaned up) (far ones stay on the list: "forget it past 64 blocks" is how the sea got its causeways)
             BlockPos nearest = bridgeBlocks().stream().filter(p -> level.isLoaded(p) && g.distanceToSqr(Vec3.atCenterOf(p)) <= 64 * 64).min(java.util.Comparator.comparingDouble(p -> g.distanceToSqr(Vec3.atCenterOf(p)))).orElse(null);
             List<BlockPos> near = nearest == null ? List.of() : bridgeBlocks().stream().filter(p -> p.distSqr(nearest) <= 40 * 40).sorted(java.util.Comparator.comparingDouble(p -> p.distSqr(nearest))).toList(); // the whole bridge, from the near end
-            var loud = nearest == null ? null : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(nearest).inflate(16), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).stream().findFirst().orElse(null);
+            var loud = nearest == null ? null : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(nearest).inflate(16), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, g)).stream().findFirst().orElse(null);
             if (loud != null) { if (g.tickCount - bridgeQuietSaid > 20 * 30 || g.tickCount < bridgeQuietSaid) { bridgeQuietSaid = g.tickCount; ClaudeMod.LOGGER.info("[Claude life] his bridge blocks by {} wait: a {} {} off them, not quiet yet (ClaudeLife.pickUpTempStations)", nearest.toShortString(), loud.getType().getDescription().getString(), (int) Math.sqrt(loud.distanceToSqr(Vec3.atCenterOf(nearest)))); } near = List.of(); } // (an escape plug is on this list "once all is quiet": idle by day with the four he ran from 4-8 off across it, the chore dug it straight out; live 04:41 11-11, stage 1501)
             if (!near.isEmpty()) {
                 g.tasks.add(new Task.GoTo(nearest, 3));
@@ -10690,7 +10692,7 @@ public final class ClaudeLife {
                 if (g.tickCount - g.tablePlacedTick < 20 * 5) break; // a table he just put down is for the craft in hand (picked straight back up, the craft put down another: four times over)
                 if (g.distanceToSqr(Vec3.atCenterOf(p)) > 32 * 32 || Math.abs(p.getY() - g.getBlockY()) > 8 || leaveBe.test(p)) continue;
                 if (!com.claudemod.director.ClaudeLife.dayHere(level) && level.canSeeSky(p.above())) continue; // out in the open at night: it waits for daylight
-                boolean mobsBy = false; for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(p).inflate(12))) if (m.isAlive() && !(m instanceof net.minecraft.world.entity.NeutralMob nm && !nm.isAngry())) { mobsBy = true; nookSay(g, "stationMobs", "[Claude life] his " + Crafting.name(level.getBlockState(p).getBlock().asItem()) + " at " + p.toShortString() + " waits where it stands: a " + m.getType().getDescription().getString() + " by it (ClaudeLife.pickUpTempStations)"); break; } /* (a calm enderman or zombified piglin is no danger at his station, and the Nether is full of them: live 03:30 12-12 World 19 his furnace stayed in the warped forest with the hunt's endermen round it, said by no line; 15 s on "hunt hoglins out: no furnace within 16, none on him", then home at 2 meals; stage 2118) */
+                boolean mobsBy = false; for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(p).inflate(12))) if (m.isAlive() && !com.claudemod.director.MobCard.calm(m, g)) { mobsBy = true; nookSay(g, "stationMobs", "[Claude life] his " + Crafting.name(level.getBlockState(p).getBlock().asItem()) + " at " + p.toShortString() + " waits where it stands: a " + m.getType().getDescription().getString() + " by it (ClaudeLife.pickUpTempStations)"); break; } /* (a calm enderman or zombified piglin is no danger at his station, and the Nether is full of them: live 03:30 12-12 World 19 his furnace stayed in the warped forest with the hunt's endermen round it, said by no line; 15 s on "hunt hoglins out: no furnace within 16, none on him", then home at 2 meals; stage 2118) */
                 if (mobsBy) continue;
                 g.attempts.any.put(p, g.tickCount); // one go at it every 5 minutes (it may be somewhere he can't get to)
                 if (!backForStation(g, level, p)) continue;
@@ -10749,7 +10751,7 @@ public final class ClaudeLife {
             if (g.distanceToSqr(Vec3.atCenterOf(p)) > 12 * 12 || headed.distSqr(p) <= 16 * 16) continue; // not leaving it
             if (furnaceJobQueued(g, p)) { nookSay(g, "stationOwnJob" + p.asLong(), "[Claude life] his furnace at " + p.toShortString() + " stays as he walks off: its own job is still in his queue, he comes back to it (ClaudeLife.pickUpTempStations)"); continue; } // (a side job while it cooks is no leaving: read as one, this pass spent its one go on it and it stood for good, or with a walk to it came up with its fish half cooked; World 21's copy 12-17 03:56:19, stage 2558)
             if (leaveBe.test(p)) continue;
-            boolean mobsBy = false; for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(p).inflate(12))) if (m.isAlive() && !(m instanceof net.minecraft.world.entity.NeutralMob nm && !nm.isAngry())) { mobsBy = true; nookSay(g, "stationMobs", "[Claude life] his " + Crafting.name(level.getBlockState(p).getBlock().asItem()) + " at " + p.toShortString() + " waits where it stands: a " + m.getType().getDescription().getString() + " by it (ClaudeLife.pickUpTempStations)"); break; } /* (a calm enderman or zombified piglin is no danger at his station, and the Nether is full of them: live 03:30 12-12 World 19 his furnace stayed in the warped forest with the hunt's endermen round it, said by no line; 15 s on "hunt hoglins out: no furnace within 16, none on him", then home at 2 meals; stage 2118) */
+            boolean mobsBy = false; for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(p).inflate(12))) if (m.isAlive() && !com.claudemod.director.MobCard.calm(m, g)) { mobsBy = true; nookSay(g, "stationMobs", "[Claude life] his " + Crafting.name(level.getBlockState(p).getBlock().asItem()) + " at " + p.toShortString() + " waits where it stands: a " + m.getType().getDescription().getString() + " by it (ClaudeLife.pickUpTempStations)"); break; } /* (a calm enderman or zombified piglin is no danger at his station, and the Nether is full of them: live 03:30 12-12 World 19 his furnace stayed in the warped forest with the hunt's endermen round it, said by no line; 15 s on "hunt hoglins out: no furnace within 16, none on him", then home at 2 meals; stage 2118) */
             if (mobsBy) continue; // a table among the mobs that just killed him: it waits (he went back for it unarmed and died again)
             g.attempts.any.put(p, g.tickCount); // one go at it per minute
             BlockPos face = null; for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) { BlockPos n = p.relative(d); if (level.getBlockState(n).getCollisionShape(level, n).isEmpty() && (face == null || n.distSqr(g.blockPosition()) < face.distSqr(g.blockPosition()))) face = n; } // (the cell at an open face of it: where a hand reaches it from)
@@ -14892,7 +14894,7 @@ public final class ClaudeLife {
     static void bpIntegrity(ClaudeEntity g, ServerLevel level) {
         MineBlueprint b = g.blueprint;
         if (b == null || b.isEmpty() || g.isSleeping() || g.getHealth() < 10 || g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee) return;
-        if (!com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(10), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).isEmpty()) return;
+        if (!com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(10), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, g)).isEmpty()) return;
         int r = b.rowOf(g.blockPosition()); if (r < 0) r = b.rowOf(g.blockPosition().above()); if (r < 0) return;
         if (b.rows().get(r).first().getY() < MineBlueprint.floorY(level)) { // a row of his under his mine's floor (-58): off his plan, the face up to the last row at or above it, no upkeep down there (live 15:31-15:37 12-12 World 20: his face at -60 and a flat on at -60, bedrock specks trimming it again and again; stage 2308)
             final int r0 = r; boolean cut = b.trimToDug(level); if (cut) bpSync(g); nookSay(g, "floorTrim" + r0, "[Claude life] his mine's row " + r0 + " is under his mine's floor y " + MineBlueprint.floorY(level) + ": " + (cut ? "the blueprint ends above it (" : "not trimmed (") + b.lastTrimWhy + "), no upkeep there (ClaudeLife.bpIntegrity)");
@@ -16871,14 +16873,15 @@ public final class ClaudeLife {
     private static void guard(ClaudeEntity g, ServerPlayer player) {
         if (player == g) return; // (alone he is his own "them" (ClaudeEntity.brainTick): what is on him is his own fight, priced by WorkGoal; this armed a fight with any monster within 5 of him each second, "protecting them from a glacon" over his own choices, rr-audit 17:25-18:14 12-20)
         if (player.isSpectator() || !com.claudemod.entity.life.Whereabouts.aware(g, player) || g.distanceTo(player) > 32) return; // (a spectator can't be hurt: he went after creepers by them at night) (them out of sight and earshot: nothing he can see coming at them)
-        var threats = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, player.getBoundingBox().inflate(14),
-                m -> m.isAlive()
+        var threats = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, player.getBoundingBox().inflate(14),
+                m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Monster && com.claudemod.director.MobCard.threat(m, player) // (one that starts nothing is let be: rr-audit 21:51:10 12-21, a cyclops walking past them; stage 2885)
+                        && !(com.claudemod.director.MobCard.unsure(m) && !m.isAggressive() && m.getTarget() != player) // (a kind he can't tell about: once it's at them; stage 2886)
                         && !(m.getUUID().equals(g.lastGuardTarget) && g.tickCount - g.lastGuardTick < 600) // couldn't get it last time
                         && (m.distanceTo(player) < 5 || (m instanceof net.minecraft.world.entity.monster.Creeper && m.distanceTo(player) < 7))); // (what he sees or hears on them, not a mob's AI target)
         if (threats.isEmpty()) return;
         threats.sort(Comparator.comparingDouble(player::distanceTo));
         g.lastGuardTarget = threats.get(0).getUUID();
-        g.lastGuardTick = g.tickCount;
+        g.lastGuardTick = g.tickCount; com.claudemod.entity.life.Bestiary.started(g, threats.get(0), player);
         craftSwordIfCan(g, ((ServerLevel) g.level())); // a sword first, like any player going into a fight
         if (g.inventory.find(s -> s.getItem() instanceof net.minecraft.world.item.SwordItem || s.getItem() instanceof net.minecraft.world.item.AxeItem).isEmpty()) {
             ClaudeMod.LOGGER.info("[Claude life] a {} on them but he's bare-handed: not charging in (a sword first)", BuiltInRegistries.ENTITY_TYPE.getKey(threats.get(0).getType()).getPath());
@@ -17207,8 +17210,8 @@ public final class ClaudeLife {
     public static void fightNear(ClaudeEntity g, ServerPlayer player, String mobType) {
         String want = mobType == null ? "" : mobType.toLowerCase().replace("minecraft:", "").trim().replace(' ', '_');
         BlockPos round = theirOr(g, player); // (round them as he knows where they are; else round him)
-        var mobs = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(round).inflate(24),
-                m -> m.isAlive()
+        var mobs = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(round).inflate(24),
+                m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Monster && (com.claudemod.director.MobCard.threat(m, g) || !want.isBlank()) // (a calm one only by name)
                         && (want.isBlank() || BuiltInRegistries.ENTITY_TYPE.getKey(m.getType()).getPath().contains(want)));
         if (mobs.isEmpty()) return;
         mobs.sort(Comparator.comparingDouble(m -> m.distanceToSqr(Vec3.atCenterOf(round))));
@@ -17569,7 +17572,7 @@ public final class ClaudeLife {
         if (prey == null) return;
         { String stands = g.work == null ? null : g.work.coverChoiceStands(); if (stands != null) { if (onSightSaid == null) onSightSaid = new java.util.HashSet<>(); if (onSightSaid.add(prey.getUUID())) ClaudeMod.LOGGER.info("[Claude fight] a {} {} blocks off in sight: let be, {} (ClaudeLife.clearOnSight)", prey.getType().getDescription().getString(), (int) Math.sqrt(pd), stands); return; } }
         if (com.claudemod.entity.life.PortalMap.steppingIn(g)) { if (onSightSaid == null) onSightSaid = new java.util.HashSet<>(); if (onSightSaid.add(prey.getUUID())) ClaudeMod.LOGGER.info("[Claude fight] a {} {} blocks off in sight: let be, he's stepping into a portal (through in 4 s; it hitting him is the reflex's) (ClaudeLife.clearOnSight)", prey.getType().getDescription().getString(), (int) Math.sqrt(pd)); return; } // (live 16:52:32 11-11, D2D review 165406-141: after a zombie 8 off from the portal's middle; stage 1569)
-        int inSight = 0; for (var m : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(16, 5, 16), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy && !(m instanceof net.minecraft.world.entity.monster.ZombifiedPiglin) && g.hasLineOfSight(m))) inSight++;
+        int inSight = 0; for (var m : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(16, 5, 16), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, g) && !(m instanceof net.minecraft.world.entity.monster.ZombifiedPiglin) && g.hasLineOfSight(m))) inSight++;
         final net.minecraft.world.entity.Mob prey0 = prey; boolean creeperBy = !com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Creeper.class, prey.getBoundingBox().inflate(6), m -> m.isAlive() && m.distanceTo(prey0) < 6).isEmpty(); // (a creeper by it: iron takes little off a point-blank blast; stage 515 red since da18992, live 04:54 11-08 a fight beside one, 22.1 at 20 HP)
         boolean crowdFit = crowdFit(g) && !creeperBy; // (the user's rule: crowds are left alone unless iron+ and food; in diamond with 41 meals he let a skeleton and zombies be, ran in 3 s hops for 17 s and met a creeper, 24.6 damage, live 00:17)
         String unfit = inSight >= 2 && !crowdFit ? inSight + " hostiles in sight (" + (creeperBy ? "a creeper by it: never gone in beside one" : "crowds are left alone without iron+ armor and food") + ")" : unfitForDrops(g, lv); // (the user's engagement rule: on sight only one on its own)
@@ -17595,7 +17598,7 @@ public final class ClaudeLife {
         if (g.getHealth() < 10) return "health " + (int) g.getHealth();
         if (Kit.food(g) == 0 && g.getFoodData().getFoodLevel() < 18) return "nothing to eat after it";
         if (nightOutsideNo(g, level, g.blockPosition()) != null) return "night and not geared for the open";
-        long crowd = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(10), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy).size();
+        long crowd = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(10), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, g)).size();
         if (crowd > 2) return crowd + " hostiles about";
         return null;
     }
@@ -17811,8 +17814,8 @@ public final class ClaudeLife {
             g.tasks.addFirst(new Task.Pickup(40)); g.tasks.addFirst(new Task.Break(web.immutable()));
             ClaudeMod.LOGGER.info("[Claude life] a cobweb at {} in sight and {} string on him: cutting it with his sword for the string (ClaudeLife.stringRound)", web.toShortString(), string);
         } else if ((wantString || wantBones || wantArrows) && !hasQueuedAttack(g)) { // (one chase at a time: it queued "attack, pickup" every 2 s behind a walk, four deep)
-            net.minecraft.world.entity.monster.Monster prey = null; double pd = 16 * 16;
-            for (var m : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(16, 6, 16), m -> m.isAlive() && g.hasLineOfSight(m)))
+            net.minecraft.world.entity.Mob prey = null; double pd = 16 * 16;
+            for (var m : com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(16, 6, 16), m -> m.isAlive() && g.hasLineOfSight(m)))
                 if (((wantString && m instanceof net.minecraft.world.entity.monster.Spider) || ((wantBones || wantArrows) && m instanceof net.minecraft.world.entity.monster.AbstractSkeleton)) && g.distanceToSqr(m) < pd) { pd = g.distanceToSqr(m); prey = m; }
             if (prey == null) return;
             String unfit = unfitForDrops(g, lv);

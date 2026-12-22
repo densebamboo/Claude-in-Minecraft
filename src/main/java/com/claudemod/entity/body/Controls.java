@@ -109,7 +109,7 @@ public final class Controls {
     public static boolean hitOffLip(Player p, int fall) {
         if (p.getHealth() - Math.max(0, fall - 3) >= 4) return false;
         if (p.hurtTime > 0 || p.getLastHurtByMob() != null && p.tickCount - p.getLastHurtByMobTimestamp() < 60) return true;
-        return p instanceof com.claudemod.entity.ClaudeEntity ce && !com.claudemod.entity.life.Perception.known(ce, net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(24), m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Enemy && m.hasLineOfSight(p)).isEmpty();
+        return p instanceof com.claudemod.entity.ClaudeEntity ce && !com.claudemod.entity.life.Perception.known(ce, net.minecraft.world.entity.Mob.class, p.getBoundingBox().inflate(24), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, p) && m.hasLineOfSight(p)).isEmpty();
     }
     /** The lip guard refused this node again: held on the same node 20+ ticks, logged once with what made the path (review 42/51: a node 4 down held him and no line could say why the path had it). */
     private static int lipHeld(Player p, net.minecraft.world.level.pathfinder.Node n, PlayerNav nav) {

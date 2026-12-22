@@ -40,6 +40,7 @@ import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * What his mind can do: each tool's description for the API and the code that runs it. A tool gives its answer at once (a String), or begins a job for his
@@ -105,7 +106,7 @@ final class Tools {
     }
 
     private static final String SCHEMAS = """
-            [{"name":"look","description":"See what's there: your surroundings, yourself, a person, a thing or a spot. Use it when someone means something near you, before acting on what you haven't seen, and after you've got somewhere new. Costs no time.","input_schema":{"type":"object","properties":{"at":{"type":"string","description":"\\"around\\" (default), \\"me\\" (your pack, what you wear, your places, your open window), a person's name (where they are, what they hold and look at), the name of a block, mob or item (a block out of sight: where you last saw one), or x y z"}}}},
+            [{"name":"look","description":"See what's there: your surroundings, yourself, a person, a thing or a spot. Use it when someone means something near you, before acting on what you haven't seen, and after you've got somewhere new. Your head turns to who or what you name, if your hands are free. Costs no time.","input_schema":{"type":"object","properties":{"at":{"type":"string","description":"\\"around\\" (default), \\"me\\" (your pack, what you wear, your places, your open window), a person's name (where they are, what they hold and look at), the name of a block, mob or item (a block out of sight: where you last saw one), or x y z"}}}},
             {"name":"know","description":"What the game and you know about something: how an item is made or got, what a mob does, what a kind of structure or biome looks like and holds, what the place you see looks like, which mod a thing is from, what a skill does and what its count means. Use it instead of guessing, above all for things from mods.","input_schema":{"type":"object","properties":{"about":{"type":"string","description":"an item, block, mob, structure or biome, \\"this place\\", a skill's name, or \\"mods\\""}},"required":["about"]}},
             {"name":"say","description":"Say something in chat. The only way anyone hears you. An answer with nothing but say in it ends your turn, so what you do next goes in the same answer.","input_schema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}},
             {"name":"stop","description":"Drop what your hands are doing and everything waiting behind it. Also ends going along with someone.","input_schema":{"type":"object","properties":{"only":{"type":"string","enum":["cover"],"description":"cover: just the wait in a cover your body built. It lets you out and your job goes on"}}}},
@@ -133,7 +134,7 @@ final class Tools {
     static String run(Mind m, Mind.Call c) {
         JsonObject in = c.in; if (Mind.ADDRESS.matcher(in.toString()).find()) return "failed: there's an e-mail address in it, and none is ever said or written in the game.";
         return switch (c.name) {
-            case "look" -> look(m, str(in, "at"));
+            case "look" -> looked(m, in);
             case "know" -> know(m, str(in, "about"));
             case "say" -> { String t = str(in, "text"); if (t.isEmpty()) yield "failed: no words in it."; m.speak(t); yield "Said."; }
             case "go" -> go(m, c);
@@ -327,6 +328,13 @@ final class Tools {
         if (SKILLS.containsKey(k)) { StringBuilder b = new StringBuilder(k + ": " + SKILLS.get(k) + "."); for (String l : Persona.LIFE_GUIDE.split("\n")) if (l.trim().matches("- " + k + "\\b.*")) b.append(" In full: ").append(l.trim().substring(2)); return b.toString(); }
         ServerPlayer p = person(g, about); if (p != null) return look(m, about);
         return Hands.lookUp(g, new Step("look_up", about, 1));
+    }
+
+    /** The look itself, and his head turned to it: to a person, that way, or where the thing it told of is (the first spot it names). */
+    private static String looked(Mind m, JsonObject in) {
+        String at = str(in, "at"), w = at.toLowerCase(Locale.ROOT), seen = look(m, at); ServerPlayer p = person(m.g, at); int way = List.of(WAYS).indexOf(w); BlockPos q = List.of("", "around", "me", "myself").contains(w) ? null : xyz(seen);
+        if (p != null) m.turn(p.getUUID(), null); else if (way >= 0) m.turn(null, m.g.getEyePosition().add(Vec3.directionFromRotation(0, 180 + 45 * way).scale(8))); else if (q != null) m.turn(null, Vec3.atCenterOf(q));
+        return seen;
     }
 
     private static String look(Mind m, String at) {

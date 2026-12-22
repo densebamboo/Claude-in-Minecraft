@@ -43,7 +43,7 @@ public class FollowGoal extends Goal {
         LivingEntity t = g.getTarget();
         if (t == null) return;
         ticks++;
-        g.getLookControl().setLookAt(t, 30.0f, 30.0f);
+        if (!com.claudemod.mind.Mind.gazing(g)) g.getLookControl().setLookAt(t, 30.0f, 30.0f); // (stood still, his eyes are where his mind has them)
         double d = g.distanceTo(t);
         if (d > 7) {
             if (ticks % 10 == 0) g.getNavigation().moveTo(t, 1.0);

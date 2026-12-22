@@ -311,6 +311,8 @@ public final class Primitives {
     public static boolean crouching(ClaudeEntity g) { return CROUCH.contains(g.getUUID()); }
     /** The way "forward" means for him: his last turn/face/step (2 min), else his body's facing. */
     public static Direction heading(ClaudeEntity g) { Object[] h = HEADING.get(g.getUUID()); return h != null && g.tickCount - (int) h[1] <= 2400 ? (Direction) h[0] : g.getDirection(); }
+    /** He was turned to face a way as told since that tick (and stays so, till something newer or 2 min). */
+    public static boolean facedSince(ClaudeEntity g, int tick) { Object[] h = HEADING.get(g.getUUID()); return h != null && (int) h[1] >= tick && g.tickCount - (int) h[1] <= 2400; }
     static void turnTo(ClaudeEntity g, Direction d) {
         HEADING.put(g.getUUID(), new Object[] {d, g.tickCount});
         float yaw = d.toYRot(); g.setYRot(yaw); g.setYHeadRot(yaw); g.setYBodyRot(yaw);
@@ -326,7 +328,7 @@ public final class Primitives {
         if (t.matches(".*\\b(stand|uncrouch|unsneak)\\b.*")) { CROUCH.remove(g.getUUID()); g.setShiftKeyDown(false); ClaudeMod.LOGGER.info("[Claude prim] {}: standing up (Primitives.move)", what); return "standing up at " + xyz(g.blockPosition()); }
         if (t.startsWith("look")) {
             Matcher m = XYZ.matcher(t);
-            if (m.find()) { BlockPos p = coords(m); g.getLookControl().faceNow(net.minecraft.world.phys.Vec3.atCenterOf(p)); ClaudeMod.LOGGER.info("[Claude prim] {}: looking at {} (Primitives.move)", what, xyz(p)); return "looking at " + xyz(p); }
+            if (m.find()) { BlockPos p = coords(m); com.claudemod.mind.Mind.lookedAt(g, net.minecraft.world.phys.Vec3.atCenterOf(p)); g.getLookControl().faceNow(net.minecraft.world.phys.Vec3.atCenterOf(p)); ClaudeMod.LOGGER.info("[Claude prim] {}: looking at {} (Primitives.move)", what, xyz(p)); return "looking at " + xyz(p); }
             if (t.matches(".*\\b(me|you|them|player)\\b.*") && player != null && player.level() == level) { g.getLookControl().faceNow(player.getEyePosition()); ClaudeMod.LOGGER.info("[Claude prim] {}: looking at {} (Primitives.move)", what, player.getName().getString()); return "looking at you"; }
             return refuse("move", what, "look at what (look at me, or look at x y z)");
         }

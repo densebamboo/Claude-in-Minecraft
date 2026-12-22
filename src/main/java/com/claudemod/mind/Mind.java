@@ -28,6 +28,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * His one mind: one running conversation with Claude, who plays the body through tools (Tools) and hears what happens as events. Nothing else picks work
@@ -92,7 +93,7 @@ public final class Mind {
             Mind m = of(c); String who = from.getGameProfile().getName();
             m.heard.add(new Line(who, words, c.tickCount)); if (m.heard.size() > 200) m.heard.remove(0);
             com.claudemod.entity.life.Perception.glance(c); String at = Tools.gaze(c, from); // (he turns to whoever speaks)
-            m.person = true; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + " says" + (directed ? " to you" : "") + ": \"" + esc(words) + "\"", true);
+            m.turn(from.getUUID(), null); m.person = true; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + " says" + (directed ? " to you" : "") + ": \"" + esc(words) + "\"", true);
             String no = m.talk().gone(); if (no != null) from.sendSystemMessage(Component.literal(g(c) + " can't think or answer " + no + ".").withStyle(net.minecraft.ChatFormatting.GRAY));
         }
     }
@@ -139,7 +140,7 @@ public final class Mind {
         if (!begun) { begun = true; ClaudeLife.interrupt(g, "your new head takes over", false); g.playerGoal = ""; g.commandActive = false; g.staying = false;
             event(Tools.arrival(g, them), false); } // (how things stand is no reason to speak: every restart had him greet and ask what's up)
         talk(); ClaudeLife.mindTick(g, them);
-        body(them); given();
+        body(them); given(); gazing = gaze(them);
         if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, safe" + Tools.dawn(g) + ". Your body climbs out by itself " + (g.reflexCover() != 0 || ClaudeLife.dayHere(g.level()) ? "once what's about has gone" : "when it's light")); Job.close(g); } } // (a night in cover is no job for a pair of hands)
         if (hands != null && hands.job.ended >= 0) end();
         while (hands == null && !line.isEmpty()) begin(line.poll());
@@ -148,6 +149,25 @@ public final class Mind {
         for (Call c : List.copyOf(owed.values())) if (c.name.equals("wait") && g.tickCount - c.at >= 20 * Math.min(WAIT_MAX, Tools.num(c.in, "timeout_seconds", WAIT_MAX)))
             answer(c, "No news. The wait ended after " + (g.tickCount - c.at) / 20 + " seconds.", null);
         talk.tick();
+    }
+
+    private UUID with; private Vec3 spot; private int turnedAt; private boolean gazing; // (who has his eyes; the spot he looked at last, and when he turned)
+    /** A look is his head turning: to that person, who keeps his eyes, or to that spot for a while. Whoever speaks gets them too. */
+    void turn(UUID who, Vec3 at) { if (who != null) with = who; spot = at; turnedAt = g.tickCount; }
+    public static void lookedAt(ClaudeEntity g, Vec3 at) { if (on(g)) of(g).turn(null, at); }
+    /** His eyes were on something of his own this tick (the one he goes along with hasn't got them). */
+    public static boolean gazing(ClaudeEntity g) { return on(g) && of(g).gazing; }
+    /**
+     * Where his eyes are while he stands with his hands free: the spot he looked at last, then whoever spoke last, else the one he's with (the user 12-22 03:01, "ur not even
+     * looking", "you're staring at a wall"; stage 2036). A job, a walk and a facing he was told to take aim his head themselves, and a sound still turns it.
+     */
+    private boolean gaze(ServerPlayer them) {
+        int t = g.tickCount; if (!ClaudeLife.handsFree(g) || !g.getNavigation().isDone() || !g.onGround() || g.isSleeping() || g.holdingCover() || com.claudemod.director.Primitives.facedSince(g, turnedAt)) return false;
+        if (spot != null && t - turnedAt < 400) { g.getLookControl().setLookAt(spot); return true; }
+        ServerPlayer p = with == null ? them : g.getServer().getPlayerList().getPlayer(with); if (p == null || p == g || p.level() != g.level()) return false;
+        if (Whereabouts.seesNow(g, p)) { if (g.distanceTo(p) > 24) return false; g.getLookControl().setLookAt(p); return true; }
+        Vec3 at = with != null && t - turnedAt < 100 ? Whereabouts.believed(g, p) : null; if (at == null) return false; // (out of his sight: toward where he last knew them, a moment)
+        g.getLookControl().setLookAt(at.x, at.y + 1.6, at.z); return true;
     }
 
     /** The other head takes over (the setting changed while he plays): his hands empty, this conversation over. */

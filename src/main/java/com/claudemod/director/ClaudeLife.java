@@ -2049,15 +2049,21 @@ public final class ClaudeLife {
     }
     /** One step of his mind's job begun: its line, kept on the job. A step that fails takes the steps after it along, unless each stands on its own (dig_at, place_at). */
     public static String mindStep(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
-        String r; g.lastStep = st; com.claudemod.mind.Job.step(g, st);
+        String r; g.lastStep = st; com.claudemod.mind.Job.step(g, st); hisStep = true; darkFact = null;
         try { r = st.skill().equals("collect") && collectItem(st.target()) instanceof Item it && !g.inventory.hasRoomFor(new ItemStack(it)) ? "failed: your pack is full: no room for any more " + st.target() + ", what you dig of it stays on the ground" : st.skill().equals("dig_at") ? Primitives.digAt(g, player, st) : st.skill().equals("place_at") ? Primitives.placeAt(g, player, st) : runSkill(g, player, st); }
         catch (RuntimeException e) { r = "failed: " + e.getClass().getSimpleName() + " (a fault in the skill)"; ClaudeMod.LOGGER.warn("[Claude skill] {} threw", st, e); }
+        finally { hisStep = false; }
         if (r == null) r = "failed: nothing called " + st.skill() + " that my hands know";
+        var job = com.claudemod.mind.Job.on(g); if (darkFact != null && job != darkTold) { darkTold = job; com.claudemod.mind.Job.said(g, darkFact); } // (once a job: its later steps go out in the same dark)
         g.lastSkillLine = st.skill() + " -> " + r; com.claudemod.mind.Job.said(g, r);
         ClaudeMod.LOGGER.info("[Claude skill] {} {} -> {} (ClaudeLife.mindStep)", st.skill(), st.target(), r);
         if (r.startsWith("failed") && !st.skill().equals("dig_at") && !st.skill().equals("place_at")) g.skillQueue.clear();
         return r;
     }
+    /** A step his mind began is being run (server thread): the night's no is a fact for its answer, not a refusal (nightOutsideNo). What the dark was worth, and the job that has been told. */
+    private static boolean hisStep; private static String darkFact; private static com.claudemod.mind.Job darkTold;
+    /** The night's own verdict inside such a step, for what the body settles by itself in it: what to pack, which piece first, which food. His mind asked for none of those trips. */
+    public static <T> T bodysOwn(java.util.function.Supplier<T> ask) { boolean was = hisStep; hisStep = false; try { return ask.get(); } finally { hisStep = was; } }
     /** What he holds of the thing the collect in hand is after (-1: that step isn't one with a count of its own). */
     private static int collectHeldFor(ClaudeEntity g) { Skills.Step st = com.claudemod.mind.Job.step(g); return st == null || !st.skill().equals("collect") || st.count() <= 1 ? -1 : collectGot(g, st.target()); }
     /** The same, with what the block gives instead of itself: 2 raw iron are 2 of the 5 iron ore asked for. A job goes on by this count and its end is told by it (Asked; BUGS G17, stage 2610). */
@@ -3667,9 +3673,7 @@ public final class ClaudeLife {
                 if (st.target().contains("stronghold") && com.claudemod.entity.life.EyeHunt.found(g) != null) { ClaudeMod.LOGGER.info("[Claude skill] explore stronghold: he's at its bricks ({}), and walking its corridors isn't a skill of his yet: holding there, no surface wander (ClaudeLife explore)", com.claudemod.entity.life.EyeHunt.found(g).toShortString()); return "done: I'm at the stronghold's bricks at " + com.claudemod.entity.life.EyeHunt.found(g).toShortString() + "; finding the portal room inside isn't something I can do yet, so I'm holding here"; } // (the plain explore walked him back up the stairs from the bricks, live 00:31)
                 { String qd = exploreQuarry(g, level, st); if (qd != null) return qd; } // the quarry this search is for, in sight: the search is over (stage 1796)
                 if (!"trees".equals(st.target()) && g.blueprint != null && !g.blueprint.isEmpty() && g.skillQueue.stream().anyMatch(s0 -> s0.skill().equals("strip_mine"))) { /* (the trip's wood search is not the surface walk for ore this skip is for: skipped, collect logs said "walking off" and stood there) */ ClaudeMod.LOGGER.info("[Claude skill] explore skipped: a strip_mine is queued and his mine is there to push (ore comes from the mine, not the surface)"); return "skipped exploring: my mine is where the ore is, on with it"; } // (the planner put explore before strip_mine iron at 02:21:54: he walked the surface for iron while his y16 branches waited)
-                boolean weakNow = g.inventory.count(x -> (x.getItem() instanceof net.minecraft.world.item.SwordItem && !x.is(Items.WOODEN_SWORD)) || (x.getItem() instanceof net.minecraft.world.item.AxeItem && !x.is(Items.WOODEN_AXE))) == 0
-                        || g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty();
-                if (!com.claudemod.director.ClaudeLife.dayHere(level) && weakNow) return "failed: it's night and I've nothing proper to fight with or wear; no exploring the open now, shelter till morning and go at first light";
+                if (nightExploreNo(g, level)) return "failed: it's night and I've nothing proper to fight with or wear; no exploring the open now, shelter till morning and go at first light";
                 { String no = nightOutsideNo(g, level, g.blockPosition()); if (no != null) return no; }
                 final String want0 = st.target() == null || st.target().isBlank() || "trees".equals(st.target()) ? "" : com.claudemod.entity.life.Atlas.biomeName(st.target());
                 final String want = !want0.isEmpty() && level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME).keySet().stream().anyMatch(k -> k.getPath().equals(want0)) ? want0 : ""; // (a target that's no biome: the plain look round)
@@ -3843,7 +3847,7 @@ public final class ClaudeLife {
                 g.gearTick = g.tickCount;
                 List<Skills.Step> order = new ArrayList<>(plan.steps());
                 order = foodLast(g, chestWholes(order, plan, missing), fetchLater);
-                if (nightOutsideNo(g, level, g.blockPosition()) != null || nightOutsideNo(g, level, level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.blockPosition())) != null) { List<Skills.Step> outdoor = new ArrayList<>(); for (Skills.Step s1 : order) if (s1.skill().equals("fight") || (s1.skill().equals("smelt") && s1.target().startsWith("cooked_")) || (s1.skill().equals("craft") && (s1.target().equals("bow") || s1.target().equals("arrow"))) || (s1.skill().equals("collect") && !s1.target().contains("ore") && !s1.target().equals("cobble") && !s1.target().equals("cobblestone"))) outdoor.add(s1); if (!outdoor.isEmpty() && outdoor.size() < order.size()) { order.removeAll(outdoor); order.addAll(outdoor); } } // night with no kit for the open: the mine work first (iron, diamonds), the hunts and fights after first light (he re-ran gear_up every 10 s at night, the beef hunt refused each time, the iron never started)
+                if (nightHereOrUp(g, level)) { List<Skills.Step> outdoor = new ArrayList<>(); for (Skills.Step s1 : order) if (s1.skill().equals("fight") || (s1.skill().equals("smelt") && s1.target().startsWith("cooked_")) || (s1.skill().equals("craft") && (s1.target().equals("bow") || s1.target().equals("arrow"))) || (s1.skill().equals("collect") && !s1.target().contains("ore") && !s1.target().equals("cobble") && !s1.target().equals("cobblestone"))) outdoor.add(s1); if (!outdoor.isEmpty() && outdoor.size() < order.size()) { order.removeAll(outdoor); order.addAll(outdoor); } } // night with no kit for the open: the mine work first (iron, diamonds), the hunts and fights after first light (he re-ran gear_up every 10 s at night, the beef hunt refused each time, the iron never started)
                 for (int i = order.size() - 1; i >= 0; i--) g.skillQueue.addFirst(order.get(i));
                 return "gearing up, missing " + Kit.describe(missing) + ": " + Procure.describe(plan.steps()) + com.claudemod.entity.life.ChestLedger.fetchNote(g, level, plan.fromChests()) + (arrowsWait != null ? "; " + arrowsWait : "");
             }
@@ -5346,14 +5350,14 @@ public final class ClaudeLife {
             else if (prey instanceof net.minecraft.world.entity.animal.Chicken) cooked = "cooked_chicken";
         }
         int logMin = (g.inventory.count(s -> s.is(Items.CRAFTING_TABLE)) > 0 ? 0 : 1) + (light ? 0 : 6) + 2; // (the trip's essentials: a table, torches, sticks)
-        if (logShort > 0 && logs >= logMin && packWoodNightNo(g, level) != null) { ClaudeMod.LOGGER.info("[Claude skill] packing at night: {} logs on him cover the trip's essentials (need {}); the rest of the half stack waits for first light, the night rule holds the trees (ClaudeLife.packForTrip)", logs, logMin); logShort = 0; } // (live 07:43 11-09, review 56: packing sent him for 15 logs the night rule refused, strip_mine packed again each tick, then 5 min idle on the clock hold with 17 logs on him)
+        if (logShort > 0 && logs >= logMin && bodysOwn(() -> packWoodNightNo(g, level)) != null) { ClaudeMod.LOGGER.info("[Claude skill] packing at night: {} logs on him cover the trip's essentials (need {}); the rest of the half stack waits for first light, the night rule holds the trees (ClaudeLife.packForTrip)", logs, logMin); logShort = 0; } // (live 07:43 11-09, review 56: packing sent him for 15 logs the night rule refused, strip_mine packed again each tick, then 5 min idle on the clock hold with 17 logs on him)
         if (logShort > 0) {
             int fromChests = 0; java.util.List<Task> fetch = new ArrayList<>();
             for (var sp : com.claudemod.entity.life.ChestLedger.where(g, level, s -> s.is(ItemTags.LOGS))) { if (fromChests >= logShort || sp.dist() > 48) break; int n0 = Math.min(logShort - fromChests, sp.count()); fetch.add(new Task.GoTo(sp.pos(), 2)); fetch.add(new Task.Chest(sp.pos(), true, sp.item(), n0)); fromChests += n0; }
             if (fromChests > 0) { g.tasks.addAll(fetch); g.skillQueue.addFirst(st); ClaudeMod.LOGGER.info("[Claude skill] packing for the trip: {} logs short, {} of them out of his chests (ClaudeLife.packForTrip)", logShort, fromChests); return "packing for the trip: " + fromChests + " logs out of my chest first"; }
             if (noTreesNear(g, level)) ClaudeMod.LOGGER.info("[Claude skill] packing for the trip: {} logs short, none in his chests and no trees he can walk to within 100 of here: the trip waits, he goes looking for trees (the kit is all there before he goes down) (ClaudeLife.packForTrip)", logShort);
         }
-        if (cobbleShort > 0 && !aquifer && (st.skill().equals("strip_mine") || st.skill().equals("dig_down"))) { String night = nightOutsideNo(g, level, g.blockPosition()); // the night rule holds him off the surface: the cobble comes out of the digging itself, as deep down (live 04:31 11-10, D2D review 17: "collect stone x3" refused for the night, strip_mine asked again, 3 times in a second; stage 1403)
+        if (cobbleShort > 0 && !aquifer && (st.skill().equals("strip_mine") || st.skill().equals("dig_down"))) { String night = bodysOwn(() -> nightOutsideNo(g, level, g.blockPosition())); // the night rule holds him off the surface: the cobble comes out of the digging itself, as deep down (live 04:31 11-10, D2D review 17: "collect stone x3" refused for the night, strip_mine asked again, 3 times in a second; stage 1403)
             if (night != null) { ClaudeMod.LOGGER.info("[Claude skill] packing at night: {} cobble short, and the surface is out ({}): it comes out of the digging (ClaudeLife.packForTrip)", cobbleShort, night); cobbleShort = 0; } }
         if (cobbleShort == 0 && logShort == 0 && cooked == null) return null;
         g.packTick = g.tickCount;
@@ -7830,7 +7834,7 @@ public final class ClaudeLife {
     /** A hunt up on the land from under the ground in the dark: why not now, as collect answers it and the kit prices it; null: go. (Armored too: the search up there priced before the climb, stage 1899.) */
     public static String huntNightNo(ClaudeEntity g, ServerLevel level) {
         if (g.getHealth() <= 6 || level.canSeeSky(g.blockPosition()) || g.getBlockY() >= level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) - 8) return null;
-        return !dayHere(level) && g.getArmorValue() < 10 ? "failed: it's night and I'm under the ground in " + (g.getArmorValue() == 0 ? "no armor" : "armor " + g.getArmorValue()) + "; the hunt waits for first light (out the top in the dark is where the skeletons are)" : searchNightNo(g, level);
+        return !hisStep && !dayHere(level) && g.getArmorValue() < 10 ? "failed: it's night and I'm under the ground in " + (g.getArmorValue() == 0 ? "no armor" : "armor " + g.getArmorValue()) + "; the hunt waits for first light (out the top in the dark is where the skeletons are)" : searchNightNo(g, level);
     }
     /** The night rule for wood: where he stands, then up top over him, where the trees are (collect's own check; packing asks it too). */
     /** nightOutsideNo for a trip out for wood, with the user's rule whole (iron or better chestplate and sword, and food, or a lit place): "past the early game" is about holes and passes no trip. Live 15:42 12-05: a chestplate and a stone sword, 95 blocks out for logs at night, four stray arrows in 18 s (stage 1900). */
@@ -7868,7 +7872,7 @@ public final class ClaudeLife {
     public static String nightWalkNo(ClaudeEntity g, ServerLevel level, BlockPos at, double outS) { return nightOutsideNo(g, level, at, outS, false, false, true); }
     static String nightOutsideNo(ClaudeEntity g, ServerLevel level, BlockPos at, double outS, boolean herePasses, boolean job, boolean always) {
         if (theirNightWork(g)) return null; // (their word: on through the dark)
-        { Skills.Step st = g.lastStep; String aside = st == null ? null : duskAsideNo(g, level, st.skill() + " " + st.target()); if (aside != null && g.attempts.counters.containsKey("duskAside:" + st.skill() + " " + st.target())) return "failed: " + aside; } // (dusk's verdict on this step stands till morning, one price: rehearsal s1-34fe 22:53:16, dusk set "fish x2" aside, its own check priced one job and ran it once the shelter step ended, four rounds; stage 2634)
+        if (!hisStep) { Skills.Step st = g.lastStep; String aside = st == null ? null : duskAsideNo(g, level, st.skill() + " " + st.target()); if (aside != null && g.attempts.counters.containsKey("duskAside:" + st.skill() + " " + st.target())) return "failed: " + aside; } // (dusk's verdict on this step stands till morning, one price: rehearsal s1-34fe 22:53:16, dusk set "fish x2" aside, its own check priced one job and ran it once the shelter step ended, four rounds; stage 2634)
         if (level.dimensionType().hasFixedTime()) return null; /* (the Nether's and the End's light never changes: no night to wait out there, no first light to come; the overworld's clock held his hoglin hunt in the Nether with "shelter till morning", rehearsal s1-6dac 22:35:42; stage 2766) */
         { long tod9 = level.getDayTime() % 24000; if ((tod9 < 12500 || tod9 >= 23460) && !level.isThundering()) return null; } // (23460: dawn, as the game and his clocks have it; at 23460-23500 "time to dawn" wrapped to a whole day and he dug in at sunrise, live 13:30 11-09, review 127, stage 1270) // by the clock: rain darkens the sky and isDay() said "night" at noon, so he sat in his hole through a rainy midday (a thunderstorm does spawn mobs: that one still counts)
         String no = nightGearNo(g, level, at, herePasses, job); if (no == null) { if (!always) return null; no = "it's night and he'd be out in the open (armor " + g.getArmorValue() + ", in his gear)"; }
@@ -7882,6 +7886,9 @@ public final class ClaudeLife {
         var wait = com.claudemod.entity.life.Decide.Option.of("wait for first light", toDawn * com.claudemod.entity.life.Weights.w("night.wait_cost_per_s", 0.25) + pileS, Math.round(toDawn) + " s to dawn" + (pileS > 0 ? ", his pile gone by then (~" + Math.round(pileS) + " s to get it again)" : ""));
         String k = "nightPrice:" + at.asLong(); Integer t0 = g.attempts.counters.get(k); boolean say = t0 == null || g.tickCount - t0 >= 20 * 30 || g.tickCount < t0; if (say) g.attempts.counters.put(k, g.tickCount);
         var pick = com.claudemod.entity.life.Decide.choose(g, "night.out", at.toShortString() + " " + (int) Math.sqrt(at.distSqr(g.blockPosition())) + " off, " + no.substring(no.indexOf('(') + 1, no.indexOf(')')) + ", health " + (int) g.getHealth(), say, java.util.List.of(go, wait));
+        if (pick != go && hisStep) { // (his mind asked for it: the danger is his to weigh, the going isn't the body's to refuse; body audit 12-22 row 6, stage 2003)
+            darkFact = "it's night, and out there in the open (" + no.substring(no.indexOf('(') + 1, no.indexOf(')')) + ") about " + String.format(java.util.Locale.ROOT, "%.1f", hp) + " HP of hits are to be expected in ~" + Math.round(tripS) + " s; first light in " + Math.round(toDawn) + " s";
+            ClaudeMod.LOGGER.info("[Claude life] his mind's step goes out in the dark all the same, and is told: {} (ClaudeLife.nightOutsideNo)", darkFact); pick = go; }
         if (pick == go) g.attempts.counters.put(nightGoKey(at), serverT(g)); // (priced with the dark and "go": a walk out there carries it, WorkGoal.nightWalkHeld skips it)
         return pick == go ? null : no;
     }
@@ -11159,7 +11166,14 @@ public final class ClaudeLife {
     /** A crafting table on his queue (a notch dug for it, then the table): a craft waits for it, never reports "no table" past it (review 58). */
     public static boolean tableComing(ClaudeEntity g) { return g.tasks.stream().anyMatch(t -> t instanceof Task.Place p && p.item() == Items.CRAFTING_TABLE); }
     /** Night, and nothing proper to fight with or wear (a stone-or-better sword or axe, and a chestplate): no hunting in the open. One rule for the hunt and for the kit that would send him on it (they disagreed: round in circles, then 5 min idle; review 184). */
-    static boolean nightHuntNo(ClaudeEntity g, ServerLevel level) { return !dayHere(level) && (!com.claudemod.entity.goals.WorkGoal.properWeapon(g) || g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty()); }
+    /** gear_up's order: the night holds him here or up top. */
+    private static boolean nightHereOrUp(ClaudeEntity g, ServerLevel level) { return bodysOwn(() -> nightOutsideNo(g, level, g.blockPosition()) != null || nightOutsideNo(g, level, level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.blockPosition())) != null); }
+    /** The night's plain no to a look round with nothing to fight with or no chestplate (his mind's own look round is priced by nightOutsideNo alone). */
+    private static boolean nightExploreNo(ClaudeEntity g, ServerLevel level) {
+        return !hisStep && !dayHere(level) && (g.inventory.count(x -> (x.getItem() instanceof net.minecraft.world.item.SwordItem && !x.is(Items.WOODEN_SWORD)) || (x.getItem() instanceof net.minecraft.world.item.AxeItem && !x.is(Items.WOODEN_AXE))) == 0
+                || g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty());
+    }
+    static boolean nightHuntNo(ClaudeEntity g, ServerLevel level) { return !hisStep && !dayHere(level) && (!com.claudemod.entity.goals.WorkGoal.properWeapon(g) || g.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.CHEST).isEmpty()); }
     /** Places a block from his inventory right next to him (instantly; a player would too). */
     /** (tests: where a station of his would go down from where he stands) */
     public static BlockPos placeStation(ClaudeEntity g, ServerLevel level, Item item) { return placeNextTo(g, level, item); }
@@ -11528,9 +11542,9 @@ public final class ClaudeLife {
             plan = Procure.planAll(g, level, Kit.totals(g, missing));
         }
         boolean foodShort = false; for (Item m0 : missing.keySet()) if (m0.components().has(net.minecraft.core.component.DataComponents.FOOD)) { foodShort = true; break; }
-        boolean nightHeld = foodShort && nightHuntNo(g, level); // (the hunt the night rule refuses is no food to be had now: queued anyway, the night refused it and strip_mine asked again, round in circles, then 5 min idle; live 23:28 11-08, reviews 184/185, stage 1214)
+        boolean nightHeld = foodShort && bodysOwn(() -> nightHuntNo(g, level)); // (the hunt the night rule refuses is no food to be had now: queued anyway, the night refused it and strip_mine asked again, round in circles, then 5 min idle; live 23:28 11-08, reviews 184/185, stage 1214)
         if ((plan.problem() != null || nightHeld) && foodShort && Kit.food(g) < 6) { // the user: the kit never waives food. None to be had here means a wider search and a farm, not a mine trip on an empty bag
-            if ((com.claudemod.director.ClaudeLife.dayHere(level) || searchNightNo(g, level) == null) && !nightHuntNo(g, level)) { // by day, or at night in iron with an iron sword: out getting food, not hiding (and never a hunt the hunt itself refuses)
+            if (bodysOwn(() -> (com.claudemod.director.ClaudeLife.dayHere(level) || searchNightNo(g, level) == null) && !nightHuntNo(g, level))) { // by day, or at night in iron with an iron sword: out getting food, not hiding (and never a hunt the hunt itself refuses)
                 g.skillQueue.addFirst(st);
                 g.skillQueue.addFirst(new Skills.Step("collect", "beef", 8)); // fish in reach first, else legs out looking for animals (and up out of the mine first)
                 BlockPos fc = g.stairStart != null ? g.stairStart : g.blockPosition(); // a wheat patch by his mine: bread whatever the land holds
@@ -14356,7 +14370,7 @@ public final class ClaudeLife {
         String wool = Kit.woolForBed(g); if (wool != null) return "3 " + wool + " wool on him";
         if (Kit.woolStored(g) != null) return "wool in his chest";
         int sheep = level.getEntitiesOfClass(net.minecraft.world.entity.animal.Sheep.class, g.getBoundingBox().inflate(48), s0 -> s0.isAlive() && !s0.isSheared()).size();
-        if (sheep > 0 && searchNightNo(g, level) == null) return sheep + " sheep about";
+        if (sheep > 0 && bodysOwn(() -> searchNightNo(g, level)) == null) return sheep + " sheep about";
         return bedFromFlock(g, level);
     }
     private static final java.util.Map<java.util.UUID, Integer> bedFlockSaid = new java.util.HashMap<>();
@@ -14368,7 +14382,7 @@ public final class ClaudeLife {
      */
     static String bedFromFlock(ClaudeEntity g, ServerLevel level) {
         Object[] k = knownAnimalsKind(g); BlockPos at = knownAnimals(g);
-        if (k == null || at == null || k[0] != net.minecraft.world.entity.EntityType.SHEEP || searchNightNo(g, level) != null) return null;
+        if (k == null || at == null || k[0] != net.minecraft.world.entity.EntityType.SHEEP || bodysOwn(() -> searchNightNo(g, level)) != null) return null;
         double way = BaseYard.wayS(g, level, g.blockPosition(), at)[0]; long off = Math.round(Math.sqrt(at.distSqr(g.blockPosition())));
         boolean run = g.playerGoal != null && (g.playerGoal.toLowerCase().contains("ongoing") || g.playerGoal.toLowerCase().contains("dragon"));
         long[] pc = com.claudemod.entity.life.Splits.pace(g); double per = pc != null && pc[1] > 0 ? pc[0] / (double) pc[1] : -1; // (play ticks a milestone, his run so far)

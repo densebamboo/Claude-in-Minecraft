@@ -393,7 +393,7 @@ public final class Kit {
     private static final java.util.Map<java.util.UUID, Integer> foodLineSaid = new java.util.HashMap<>(); // (when the kit.food line was last said)
     public static FoodAsk foodAsk(ClaudeEntity g) {
         Object[] memo = foodAskMemo.get(g.getUUID()); if (memo != null && g.tickCount - (int) memo[0] >= 0 && g.tickCount - (int) memo[0] < 40) return (FoodAsk) memo[1];
-        FoodAsk fa = foodAsk0(g); if (foodAskMemo.size() > 64) foodAskMemo.clear(); foodAskMemo.put(g.getUUID(), new Object[] {g.tickCount, fa}); return fa;
+        FoodAsk fa = ClaudeLife.bodysOwn(() -> foodAsk0(g)); if (foodAskMemo.size() > 64) foodAskMemo.clear(); foodAskMemo.put(g.getUUID(), new Object[] {g.tickCount, fa}); return fa;
     }
     private static FoodAsk foodAsk0(ClaudeEntity g) {
         foodShortP.remove(g.getUUID());

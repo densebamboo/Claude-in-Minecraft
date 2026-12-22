@@ -83,6 +83,7 @@ final class PathStages {
             case 2833: return st2833(stage, t, c, h, level, mock);
             case 2850: case 2851: case 2852: case 2853: case 2854: case 2855: case 2857: case 2858: case 2860: case 2861: case 2862: return stHut(stage[0] - 2850, stage, t, c, h, level, mock);
             case 2941: case 2944: return st2944(stage, t, c, h, level, mock);
+            case 2948: return st2948(stage, t, c, h, level, mock);
             case 2856: return st2856(stage, t, c, h, level, mock);
             case 2859: return st2859(stage, t, c, h, level, mock);
             case 2870: return st2870(stage, t, c, h, level, mock);
@@ -2478,6 +2479,24 @@ final class PathStages {
         c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.getInventory().clearContent();
         { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); mock[0].teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 2.5, 0f, 0f); } com.claudemod.entity.life.Watchdog.teleported(c); c.fallDistance = 0; c.setHealth(20); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
         check(there, "shut in under the rung at 22, 68, 235: " + how); pass(stage, t, how); return true;
+    }
+    private static float s2948Hp; private static String s2948Trail = "";
+    /** Stage 2948 (rr-audit 01:40:02-01:40:38 12-22, N31): up the windmill's ladder, six rungs with the open floor on three sides. The plan was right; he ran onto it, his speed carried him on sideways as he climbed
+     *  (1235.47 to 1236.04 in 14 ticks, nothing steering), off its open side at the second rung, and he fell: the same from the other side, then 35 s stood by it, "the path stops at 1237, 65, -872, 2 short (2 up)". */
+    static boolean st2948(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(53154, 160, 57550), goal = o.offset(0, 6, -3);
+        if (t[0] == 1 || t[0] % 100 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2948Trail = ""; }
+        if (t[0] < 20) return true; c.nextPlanTick = c.tickCount + 20 * 900;
+        if (t[0] == 20) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -3, -8), o.offset(8, 10, 8))) level.setBlock(q, (q.getY() < o.getY() ? Blocks.STONE : q.getY() == o.getY() + 5 ? Blocks.SPRUCE_PLANKS : Blocks.AIR).defaultBlockState(), 2);
+            for (int y = 0; y <= 5; y++) { level.setBlock(o.offset(0, y, -1), Blocks.SPRUCE_PLANKS.defaultBlockState(), 2); level.setBlock(o.offset(0, y, 0), Blocks.LADDER.defaultBlockState().setValue(net.minecraft.world.level.block.LadderBlock.FACING, net.minecraft.core.Direction.SOUTH), 2); }
+            level.setBlock(o.offset(2, 0, 0), Blocks.HAY_BLOCK.defaultBlockState(), 2); level.setBlock(o.offset(3, 0, 0), Blocks.HAY_BLOCK.defaultBlockState(), 2); return true; }
+        if (t[0] == 25) { ClaudeBodyTest.hStart(c, h, level, mock, o.offset(1, 0, -1)); com.claudemod.entity.life.Watchdog.teleported(c); level.setDayTime(6000); c.getInventory().clearContent(); s2948Hp = c.getHealth(); return true; }
+        if (t[0] < 45) return true; c.commandActive = true; int took = t[0] - 45; if (took == 0) c.tasks.add(new com.claudemod.entity.life.Task.GoTo(goal, 2.0));
+        if (took % 10 == 0 && s2948Trail.length() < 400) s2948Trail += String.format(" %.1f,%.1f,%.1f", c.getX() - o.getX(), c.getY() - o.getY(), c.getZ() - o.getZ());
+        boolean there = c.getY() >= o.getY() + 5.9 && c.blockPosition().distSqr(goal) <= 9; if (!there && took < 20 * 10) return true; /* (a player: 3 s) */
+        String how = String.format("%s after %.1f s, health %.0f, his way:%s", there ? "up" : "not up", took / 20.0, c.getHealth(), s2948Trail);
+        c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; ClaudeBodyTest.hEnd(c, level, o); check(there, "a ladder open on its sides: " + how); pass(stage, t, how); return true;
     }
     private static java.util.UUID s2856Z;
     /** Stage 2856 (rr-audit 18:36:46-49 12-21): a tower queued under the witch at 18, 63, 235, 14 up to her; a second witch's hit put a new fight in front of it and he moved off; the tower then went up where he stood by then, 11, 67, 232, 9 off from under her: a plank pole left there. Here: a zombie on a post 6 up, no way up to it, his tower queued under it, him 9 off before it starts: no block goes down out there. */

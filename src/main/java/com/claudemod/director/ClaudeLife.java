@@ -961,8 +961,9 @@ public final class ClaudeLife {
     }
     /** The shelter step past the early game: fit and geared for the night with nothing on him and no step of his set aside till first light, no hole: on with the work; else his house or mine wherever they are, the walk priced (shelterFar). Null: neither, cover here. */
     static String shelterPastEarly(ClaudeEntity g, ServerLevel level, Skills.Step st) {
+        if (hisStep && g.shutPocket()) return "done: you're shut in here already, full blocks on every side: nothing dug or built for it";
         if (!pastEarly(g)) return null;
-        if (pastEarly(g) && com.claudemod.entity.life.Decide.fitForNight(g) && nightGearNo(g, level, g.blockPosition(), false) == null && asideTillMorning(g, level) == null && com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(8), m -> m.isAlive() && m.getTarget() == g).isEmpty()) /* (the work set aside till morning by the night's price is no work to go on with: the night's cover then; stage 2741) */
+        if (com.claudemod.entity.life.Decide.fitForNight(g) && nightGearNo(g, level, g.blockPosition(), false) == null && asideTillMorning(g, level) == null && com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(8), m -> m.isAlive() && m.getTarget() == g).isEmpty()) /* (the work set aside till morning by the night's price is no work to go on with: the night's cover then; stage 2741) */
             return "done: past the early game (armor " + g.getArmorValue() + "): no hole tonight; a bed if there's one, else on with the work"; // (the user: holes are for the early phases; hunted and hurt, the reflexes still take cover) (the work's own night rule asked too: a diamond pick and no chestplate let the shelter go while the work waited for morning, 4 min stood in the open, live 18:58 11-09, reviews 190259-113, 190746-125; stage 1316)
         { String far = shelterFar(g, level, st); if (far != null) return far; }
         return null;

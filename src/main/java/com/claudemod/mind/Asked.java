@@ -59,7 +59,7 @@ final class Asked {
             case "hold": if (named.isEmpty()) break; return (x, j) -> named.contains((to.endsWith(" offhand") ? x.getOffhandItem() : x.getMainHandItem()).getItem()) ? new Said(true, "") : new Said(false, "it isn't in your hand");
             case "wear": if (named.isEmpty()) break; return (x, j) -> { for (EquipmentSlot s : EquipmentSlot.values()) if (s != EquipmentSlot.MAINHAND && named.contains(x.getItemBySlot(s).getItem())) return new Said(true, ""); return new Said(false, "you aren't wearing it"); };
             case "sleep": return (x, j) -> x.isSleeping() ? new Said(true, "you're in bed") : ClaudeLife.dayHere(x.level()) ? new Said(true, "it's day") : new Said(false, "you're not in bed, and it's night");
-            case "shelter": return (x, j) -> x.holdingCover() ? new Said(true, "you're shut in") : new Said(false, "you're in no cover");
+            case "shelter": return (x, j) -> x.holdingCover() || x.shutPocket() ? new Said(true, "you're shut in") : new Said(false, "you're in no cover");
             case "eat": { int food = g.getFoodData().getFoodLevel(); return (x, j) -> x.getFoodData().getFoodLevel() > food ? new Said(true, "") : new Said(false, "your food is " + x.getFoodData().getFoodLevel() + ", as before"); }
             case "smelt": return (x, j) -> new Said(null, null); // (it cooks by itself: he hears when it's done)
             case "use_on": { BlockPos p = Tools.xyz(to); if (p == null) break; BlockState was = g.level().getBlockState(p);

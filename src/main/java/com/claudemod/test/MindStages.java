@@ -22,6 +22,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -64,6 +65,7 @@ final class MindStages {
                 case 2004 -> st2004(stage, t, c, h, level, mock);
                 case 2005 -> st2005(stage, t, c, h, level, mock);
                 case 2006 -> st2006(stage, t, c, h, level, mock);
+                case 2009 -> st2009(stage, t, c, h, level, mock);
                 default -> st2981(stage, t, c, h, level, mock);
             };
         } catch (AssertionError e) { Mind.testHead = null; Mind.Spend.testOver = false; System.clearProperty("claude.playAlone"); AloneStages.listed(level, mock[0], true); c.mind = null; throw e; }
@@ -439,6 +441,45 @@ final class MindStages {
     }
     private static int part, hitAt2; private static String took = "";
     /** What went wrong in a stage of several parts. */
+    /** A creeper whose pathfinder says it reaches whoever it is asked about and whose way ends where it stands, as a zombie's over his sealed tunnel did (stage 2549). */
+    private static net.minecraft.world.entity.Mob sureCreeper(ServerLevel level, BlockPos at) {
+        var m = new net.minecraft.world.entity.monster.Creeper(net.minecraft.world.entity.EntityType.CREEPER, level) {
+            @Override protected net.minecraft.world.entity.ai.navigation.PathNavigation createNavigation(net.minecraft.world.level.Level l) { return new net.minecraft.world.entity.ai.navigation.GroundPathNavigation(this, l) {
+                @Override public net.minecraft.world.level.pathfinder.Path createPath(BlockPos to, int near) { BlockPos p = mob.blockPosition(); return new net.minecraft.world.level.pathfinder.Path(List.of(new net.minecraft.world.level.pathfinder.Node(p.getX(), p.getY(), p.getZ())), to, true); }
+                @Override public net.minecraft.world.level.pathfinder.Path createPath(net.minecraft.world.entity.Entity to, int near) { return createPath(to.blockPosition(), near); } }; } };
+        m.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 180f, 0f); m.setNoAi(true); m.setPersistenceRequired(); level.addFreshEntity(m); foes.add(m); return m;
+    }
+    private static void iron(ClaudeEntity c) { c.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); c.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.IRON_LEGGINGS)); c.setItemSlot(EquipmentSlot.FEET, new ItemStack(Items.IRON_BOOTS));
+        for (var i : new ItemStack[] {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COBBLESTONE, 32), new ItemStack(Items.BREAD, 8)}) c.getInventory().add(i); }
+    /**
+     * Stage 2009 (rr-audit 04:26:19-21 12-22, BUGS.md G28). By day in full iron in his own tunnel, 40 cells, shut with cobblestone where it met a cave; a zombie 3 off behind that wall and a creeper 6 off in a cave above, both only heard.
+     * Neither is a fight or a reason to back off, and the shelter his mind calls for is done where he stands: "you're shut in", nothing dug. The wall gone and the zombie on its way in, he meets it.
+     */
+    private static boolean st2009(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 56950, c, h, level, mock), b = o.offset(0, 1, -8); BlockPos[] wall = {b.offset(1, 1, 0), b.offset(0, 1, 1), b.offset(0, 0, 2)};
+        if (t[0] == 10) { off.clear(); iron(c); var air = Blocks.AIR.defaultBlockState();
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-7, 0, -15), o.offset(15, 9, -3))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            for (BlockPos q : BlockPos.betweenClosed(b.offset(1, 0, -1), b.offset(14, 1, -1))) level.setBlock(q, air, 2); for (BlockPos q : BlockPos.betweenClosed(b.offset(14, 0, -5), b.offset(14, 1, -2))) level.setBlock(q, air, 2);
+            for (BlockPos q : new BlockPos[] {b, b.above(), b.south(), b.east()}) level.setBlock(q, air, 2);
+            for (BlockPos q : BlockPos.betweenClosed(b.offset(-1, 0, 3), b.offset(1, 1, 4))) level.setBlock(q, air, 2); for (BlockPos q : BlockPos.betweenClosed(b.offset(2, 4, 2), b.offset(4, 5, 4))) level.setBlock(q, air, 2);
+            for (BlockPos q : wall) level.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 2);
+            c.teleportTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5); Watchdog.teleported(c); }
+        if (t[0] == 20) lead(said -> said.contains("get some rest") ? call("a1", "skill", "\"name\":\"shelter\",\"why\":\"stay safe while resting\"") : "");
+        if (t[0] == 25) { foe(level, net.minecraft.world.entity.EntityType.ZOMBIE, b.south(3)).setNoAi(true); sureCreeper(level, b.offset(3, 4, 3)); }
+        if (t[0] < 26) return true; c.setHealth(20); foes.forEach(m -> { if (m.isAlive()) com.claudemod.entity.life.Perception.noteHeardTest(c, m); });
+        if (t[0] == 36) ChatListener.respond(mock[0], "get some rest", false);
+        String all = api.all(); var z = foes.get(0);
+        if (mark < 0) {
+            String moved = c.currentTask instanceof Task.Attack || c.currentTask instanceof Task.Flee ? "on " + c.currentTask : c.urgentAttacker != null ? "a fight armed" : c.distanceToSqr(b.getX() + 0.5, b.getY(), b.getZ() + 0.5) > 1.7 * 1.7 ? "at " + xyz(c.blockPosition()) : java.util.Arrays.stream(wall).anyMatch(q -> !level.getBlockState(q).is(Blocks.COBBLESTONE)) ? "his wall open" : null;
+            if (moved != null && off.isEmpty()) off.add("shut in, both of them behind rock, and " + (t[0] - 25) / 20.0 + " s in: " + moved);
+            if (t[0] < 36 + 20 * 8 || !all.contains("{a1}") && t[0] < 36 + 20 * 30) return true;
+            String end = all.contains("{a1}") ? all.substring(all.lastIndexOf("{a1}")) : "nothing in 30 s"; if (!end.contains("Done: you're shut in") || end.contains("no cover") || end.contains("no hole")) off.add("the shelter he called for, as told to him: " + end.lines().findFirst().orElse(""));
+            foes.get(1).discard(); for (BlockPos q : new BlockPos[] {wall[1], wall[2], wall[2].above()}) level.setBlock(q, Blocks.AIR.defaultBlockState(), 3); c.urgentAttacker = null; z.setNoAi(false); mark = t[0]; return true; }
+        z.setTarget(c); boolean met = c.currentTask instanceof Task.Attack a && a.target().equals(z.getUUID()) || !z.isAlive() || z.getHealth() < z.getMaxHealth(); if (!met && t[0] < mark + 20 * 8) return true; if (!met) off.add("the wall gone and the zombie coming in, and in 8 s he wasn't on it");
+        rules(); for (BlockPos q : BlockPos.betweenClosed(o.offset(-7, 0, -15), o.offset(15, 9, -3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+        if (!off.isEmpty()) ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.check(off.isEmpty(), String.join("; ", off));
+        done(stage, t, c, level, o, "shut in with a zombie and a creeper behind the rock he stays as he is, his shelter is done where he stands, and once the wall is open he's on the zombie in " + (t[0] - mark) + " ticks"); return true;
+    }
     private static final List<String> off = new ArrayList<>();
 
     /**

@@ -267,6 +267,7 @@ public final class ClaudeLife {
     private static int nightWorkSaid = -100000; // (the last "they said to keep going in the dark" line)
     public static void tick(ClaudeEntity g, ServerPlayer player) {
         lastLevel = (ServerLevel) g.level();
+        snagTick(g, player);
         Hands.tick(g); // (a window left open with no click on it is closed)
         if (g.tickCount % 20 == 9) When.tick(g); // (their standing rules: "every morning ...", "if it starts raining ...")
         Brewing.reflex(g); // (low in a fight: a healing potion; in lava: fire resistance)
@@ -16662,6 +16663,13 @@ public final class ClaudeLife {
     }
 
     private static java.util.Map<java.util.UUID, String> snagTold; // (static: fields added live start null)
+    private record Snag(String goal, String line, String why, int at) {}
+    private static java.util.Map<java.util.UUID, Snag> snags;
+    /** What stopped their order, said if a few seconds on he still hasn't got past it: a try that works the moment after is no news (stage 2802: a bed taken one tick, his the next). */
+    private static void snagTick(ClaudeEntity g, ServerPlayer player) {
+        Snag s = snags == null ? null : snags.get(g.getUUID()); if (s == null) return; int wait = (int) (20 * com.claudemod.entity.life.Weights.w("chat.snag_say_s", 3)), on = g.tickCount - s.at; if (on >= 0 && on < wait) return;
+        snags.remove(g.getUUID()); if (on >= 0 && on < 2 * wait && player != null && s.goal.equals(g.playerGoal) && !g.isSleeping()) ClaudeChat.say(player, s.line, s.why);
+    }
     /** After a job they gave him: one chat line saying how it went, like a friend would. */
     private static void reportBack(ClaudeEntity g, ServerPlayer player) {
         g.commandActive = false;
@@ -16674,7 +16682,7 @@ public final class ClaudeLife {
         if ((results.contains("failed") || results.contains("round in circles") || results.contains("stopping that")) && g.prefs.get("ongoing_job") == null && !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done")) {
             ClaudeMod.LOGGER.info("[Claude command] steps ran out with a failure ({}); keeping at it quietly", results);
             if (snagTold == null) snagTold = new java.util.HashMap<>();
-            if (!g.playerGoal.equals(snagTold.put(g.getUUID(), g.playerGoal))) for (String r : g.commandResults) { int i = r.indexOf(" -> failed: "); if (i < 0) continue; ClaudeChat.say(player, "hm, " + com.claudemod.entity.life.Watchdog.plain(r.substring(0, i), r.substring(i + 4)) + ". still on it", "their order hit a snag: " + r); break; } // once an order: he had just said he was on it ("ok, finding the nearest bed now", failed the same second, then 46 s of nothing; rr-audit 18:13:24 12-21, stage 2847)
+            if (!g.playerGoal.equals(snagTold.put(g.getUUID(), g.playerGoal))) for (String r : g.commandResults) { int i = r.indexOf(" -> failed: "); if (i < 0) continue; if (snags == null) snags = new java.util.HashMap<>(); snags.put(g.getUUID(), new Snag(g.playerGoal, "hm, " + com.claudemod.entity.life.Watchdog.plain(r.substring(0, i), r.substring(i + 4)) + ". still on it", "their order hit a snag: " + r, g.tickCount)); break; } // once an order: he had just said he was on it ("ok, finding the nearest bed now", failed the same second, then 46 s of nothing; rr-audit 18:13:24 12-21, stage 2847)
             keepOpen(g, g.playerGoal); // (bench 15 by chat, 03:36 12-12: the reply's own step failed, and his planner's place_at beside the villager for their librarian was "on my own guess is litter", three times)
             g.commandResults.clear();
             g.nextPlanTick = g.tickCount;
@@ -17801,7 +17809,7 @@ public final class ClaudeLife {
     private static final class VillageTour { boolean done = true; int phase, houses, iron; BlockPos at; final java.util.Set<BlockPos> opened = new java.util.HashSet<>(); }
     private static java.util.Map<java.util.UUID, VillageTour> villageTours; // (static: fields added live start null)
     private static java.util.Map<BlockPos, Long> housesWalked; // the spot inside each village house he walked into (or set out for) -> game time
-    static java.util.Map<BlockPos, Long> housesWalked() { if (housesWalked == null) housesWalked = new java.util.HashMap<>(); if (housesWalked.size() > 512) housesWalked.clear(); return housesWalked; } // shortcut: a cap, not an age-out
+    public static java.util.Map<BlockPos, Long> housesWalked() { if (housesWalked == null) housesWalked = new java.util.HashMap<>(); if (housesWalked.size() > 512) housesWalked.clear(); return housesWalked; } // shortcut: a cap, not an age-out
     /** Walked into this visit: within village.rewalk_s (a later visit looks again; its chests he opened stay opened, lootedChests). */
     static boolean houseWalked(ServerLevel level, BlockPos spot) { Long t = housesWalked().get(spot); long d = t == null ? -1 : level.getGameTime() - t; return d >= 0 && d < 20 * com.claudemod.entity.life.Weights.w("village.rewalk_s", 1200); }
     static int ironHeld(ClaudeEntity g) { return g.inventory.count(s -> s.is(Items.IRON_INGOT) || s.is(Items.RAW_IRON)); }
@@ -17834,6 +17842,7 @@ public final class ClaudeLife {
         }
         for (var s : vils) if (com.claudemod.entity.life.FarSight.weight(g, s) > 0) for (BlockPos q : s.cells()) { // the doors of it he has seen, where no village piece covers them (another mod's village, one players built): the floor two in behind each
             if (!q.closerThan(g.blockPosition(), r) || !level.isLoaded(q) || !(level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.DoorBlock)) continue;
+            if (level.getServer().getPlayerList().getPlayers().stream().anyMatch(p -> PlayerProfile.placedBy(p).contains(q))) continue; // (a door a player hung: their house, not the village's)
             BlockPos d = Hands.secondHalf(level.getBlockState(q)) ? q.below() : q; Direction f = level.getBlockState(q).getValue(net.minecraft.world.level.block.DoorBlock.FACING);
             for (Direction w : new Direction[] {f, f.getOpposite()}) { BlockPos in = d.relative(w, 2); if (standable(level, in) && roofed(level, in)) { if (out.stream().noneMatch(o -> o.closerThan(in, 5))) out.add(in); break; } }
         }

@@ -62,11 +62,11 @@ final class ChatStages {
         clean(t, c, h, level);
         if (t[0] == 10) { ClaudeBodyTest.vilStart(c, mock, h, level, 2, 90f); ClaudeBodyTest.vilBed(level, ClaudeBodyTest.sVilIn[0].offset(-1, 0, 0)); ClaudeBodyTest.vilChest(level, ClaudeBodyTest.sVilIn[0].offset(1, 0, 1)); }
         if (t[0] != 20) return true;
-        String closed = sees(c); BlockPos open = h.absolutePos(new BlockPos(2, 2, 12)); ClaudeBodyTest.vilBed(level, open); String one = sees(c);
+        String closed = sees(c); BlockPos open = h.absolutePos(new BlockPos(2, 2, 12)); ClaudeBodyTest.vilBed(level, open); BlockPos box = h.absolutePos(new BlockPos(4, 2, 12)); level.setBlock(box, Blocks.CHEST.defaultBlockState(), 2); String one = sees(c); level.setBlock(box, Blocks.AIR.defaultBlockState(), 2);
         level.setBlock(open, Blocks.AIR.defaultBlockState(), 18); level.setBlock(open.south(), Blocks.AIR.defaultBlockState(), 18); end(c, h, level, mock);
         ClaudeBodyTest.check(!closed.contains("bed") && !closed.contains("chest"), "a bed and a chest shut in a house 8 off, no line to either, told to his planner as seen: " + closed);
-        ClaudeBodyTest.check(one.contains("bed x1,"), "one bed in the open, told as: " + one);
-        ClaudeBodyTest.pass(stage, t, "closed house: \"" + closed + "\"; one bed in the open: \"" + one + "\""); return true;
+        ClaudeBodyTest.check(one.contains("bed x1,") && one.contains("chest x1,"), "one bed and one chest in the open, told as: " + one);
+        ClaudeBodyTest.pass(stage, t, "closed house: \"" + closed + "\"; one bed and one chest in the open: \"" + one + "\""); return true;
     }
 
     /**

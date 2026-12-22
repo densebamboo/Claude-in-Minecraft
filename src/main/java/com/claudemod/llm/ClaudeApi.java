@@ -58,6 +58,9 @@ public final class ClaudeApi {
         }
     }
 
+    /** Did they, or the game, tell him a line like that (his own lines don't count)? */
+    public static boolean toldYou(ServerPlayer player, java.util.function.Predicate<String> line) { Deque<String[]> log = memory(player); synchronized (log) { return log.stream().anyMatch(e -> !e[1].equals("you") && line.test(e[2])); } }
+
     /** The conversation so far, loaded from the world folder the first time (it survives restarts). */
     private static Deque<String[]> memory(ServerPlayer player) {
         return MEMORY.computeIfAbsent(player.getUUID(), k -> {

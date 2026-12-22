@@ -679,9 +679,11 @@ public final class Hands {
         String name = String.join("_", w), card = Knowledge.card((ServerLevel) g.level(), name); // ("nether portal": the thing of that name)
         if (card == null && w.size() > 1) { name = w.get(0); card = Knowledge.card((ServerLevel) g.level(), name); // (no thing of the whole name: the game's text with those words, and the first word's thing if there is one)
             String said = Lore.search(w); if (!said.isEmpty()) { name = String.join(" ", w); card = said + (card == null ? "" : " " + card); } }
+        { String its = ClientEcho.mod(g, String.join("_", w)); if (its != null) card = card == null ? its : card + " " + its; } // (a mod by its name: what its keys and value boxes do)
         if (card == null) return refuse("lookUp", "look_up " + name, "nothing called that in this game" + Knowledge.like(w.get(0)));
         { var mt = Knowledge.entity(name); if (mt != null) { String exp = com.claudemod.entity.life.Bestiary.line(g, mt); if (!exp.isEmpty()) card += " " + exp + "."; } }
         { var it = Knowledge.item(name); if (it != null) { String r = com.claudemod.entity.life.Refusals.line(g, it); if (!r.isEmpty()) card += " " + r; } } // (an item: what the game said when he used it here, a pack's lock among them) // (a mob: what it has done to him, from his own record across worlds)
+        card += ClientEcho.offer(g, name);
         ClaudeMod.LOGGER.info("[Claude hands] look_up {}: {} (Hands.lookUp)", name, card);
         return card;
     }
@@ -869,6 +871,7 @@ public final class Hands {
     public static String gui(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
         AbstractContainerMenu menu = g.containerMenu; String t = target(st); String[] w = t.split("[ ,]+"); String what = "gui " + t;
         if (menu == g.inventoryMenu && w[0].equals("close")) return "no window was open: nothing to close"; // (as asked, no failure: in a loop a click that opened nothing went on to its close and the "failed" ended the loop)
+        if (menu == g.inventoryMenu && w[0].equals("send")) { Map<Item, Integer> had = counts(g); String did = ClientEcho.send(g, null, st); return did.startsWith("failed: ") ? refuse("gui", what, did.substring(8)) : did + delta(had, g); } // (a key, the wheel, a value box: a client sends those with no window)
         if (menu == g.inventoryMenu) return refuse("gui", what, "no window is open (use_on the block or use_entity the villager first: that opens it)");
         if (w[0].equals("take") || w[0].equals("put")) { // the slot said his way ("put potion slot 1", "take slots 0-2"), and a run of slots: one step each, in order (bench 6, 23:09 12-11: both refused, two plan rounds gone, the brew ran with one bottle in)
             w = t.replaceAll("\\b(slots?|in|into|from)\\b", " ").trim().split("[ ,]+"); int si = w[0].equals("take") ? 1 : 2;
@@ -897,7 +900,7 @@ public final class Hands {
                 case "put": { Item item = ClaudeLife.item(w[1]); if (item == null) return refuse("gui", what, "no item called '" + w[1] + "' in this game" + Knowledge.like(w[1])); did = w.length > 2 ? put(g, menu, item, Integer.parseInt(w[2]), Math.max(1, st.count())) : putAny(g, menu, item, Math.max(1, st.count())); break; }
                 case "button": { int b = Integer.parseInt(w[1]); did = menu.clickMenuButton(g, b) ? "pressed button " + b : "failed: button " + b + " did nothing (no such button, or what it costs isn't there)"; break; }
                 case "trade": did = trade(g, menu, Integer.parseInt(w[1]), Math.max(1, st.count())); break;
-                case "send": did = ClientEcho.send(g, menu, w); break; // (a mod's own message, as his client would send it: a list only the client fills)
+                case "send": did = ClientEcho.send(g, menu, st); break; // (a mod's own message, as his client would send it: a list only the client fills)
                 case "name": { if (!(menu instanceof net.minecraft.world.inventory.AnvilMenu am)) return refuse("gui", what, "only an anvil's window names things"); String nm = st.target().trim().substring(4).trim(); did = am.setItemName(nm) ? "named it " + nm + " (take slot 2 for the result)" : "failed: the anvil wouldn't take that name (an item goes in slot 0 first)"; break; }
                 default: return refuse("gui", what, "gui takes: take <slot>, put <item> <slot> (a slot can be a run: 0-2), button <n>, trade <n>, name <text>, send <message> <values>, close");
             }

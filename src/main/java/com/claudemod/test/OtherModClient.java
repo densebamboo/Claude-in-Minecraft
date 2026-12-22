@@ -1,0 +1,52 @@
+package com.claudemod.test;
+
+import net.minecraft.client.KeyMapping;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.BlockHitResult;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/**
+ * The stand-in mod's client: its window, its wheel, its keys, its value box and its list. Nothing calls it and no test server can
+ * load it; it is here to be read, as he reads any mod's (ClientCode): what a player's client sends and from where.
+ */
+final class OtherModClient {
+    private OtherModClient() {}
+    static final KeyMapping MARK = new KeyMapping("key.othermod.mark", 77, "othermod"), CHEAT = new KeyMapping("key.othermod.cheat", 78, "othermod");
+
+    static final class VaultScreen extends AbstractContainerScreen<OtherMod.VaultMenu> {
+        java.util.List<ItemStack> list = java.util.List.of(); VaultScreen(OtherMod.VaultMenu m, Inventory inv, Component title) { super(m, inv, title); }
+        @Override protected void renderBg(GuiGraphics g, float part, int x, int y) {}
+        @Override public boolean mouseClicked(double x, double y, int button) { int i = (int) (x - leftPos) / 18; if (i >= 0 && i < list.size()) PacketDistributor.sendToServer(new OtherMod.Pick(i, list.get(i).copyWithCount(1))); return super.mouseClicked(x, y, button); }
+    }
+    static void wheel(InputEvent.MouseScrollingEvent e) {
+        var p = Minecraft.getInstance().player; if (p == null || !p.isShiftKeyDown() || !(p.getMainHandItem().getItem() instanceof OtherModSends.Wand)) return;
+        PacketDistributor.sendToServer(new OtherModSends.Turn((int) Math.signum(e.getScrollDeltaY()))); e.setCanceled(true);
+    }
+    static void key(InputEvent.Key e) {
+        var mc = Minecraft.getInstance(); if (mc.player == null) return;
+        if (MARK.consumeClick() && mc.player.getMainHandItem().getItem() instanceof OtherModSends.Chart && mc.hitResult instanceof BlockHitResult hit) PacketDistributor.sendToServer(new OtherModSends.Mark(hit.getBlockPos()));
+        if (CHEAT.consumeClick()) mc.setScreen(new Cheats());
+    }
+    static final class DialBox extends Screen {
+        final BlockHitResult hit; int value; DialBox(BlockHitResult hit) { super(Component.literal("Dial")); this.hit = hit; }
+        @Override public boolean mouseReleased(double x, double y, int button) { if (minecraft.level.getBlockState(hit.getBlockPos()).getBlock() instanceof OtherModSends.Dial) PacketDistributor.sendToServer(new OtherModSends.SetDial(hit.getBlockPos(), value, InteractionHand.MAIN_HAND, hit)); onClose(); return true; }
+    }
+    static final class StationList extends Screen {
+        final OtherModSends.Stations list; StationList(OtherModSends.Stations list) { super(Component.literal("Stations")); this.list = list; }
+        @Override public boolean mouseClicked(double x, double y, int button) { if (minecraft.player.getMainHandItem().getItem() instanceof OtherModSends.Radio) PacketDistributor.sendToServer(new OtherModSends.Tune(list.all().get((int) y / 20).id())); return true; }
+    }
+    static final class Cheats extends Screen {
+        Cheats() { super(Component.literal("Cheats")); }
+        @Override public boolean charTyped(char c, int mods) {
+            if (c == 'r') PacketDistributor.sendToServer(new OtherModSends.SetRule(true)); if (c == 's') PacketDistributor.sendToServer(new OtherModSends.SetSpeed(50));
+            if (c == 'g') PacketDistributor.sendToServer(new OtherModSends.Grant(minecraft.player.getMainHandItem())); if (c == 'j') PacketDistributor.sendToServer(new OtherModSends.Jump(5)); return true; }
+    }
+}

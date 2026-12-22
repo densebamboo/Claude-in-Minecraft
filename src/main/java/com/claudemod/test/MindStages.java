@@ -57,7 +57,7 @@ final class MindStages {
     }
 
     /** The API's place: takes each request as the API would (what it would turn away is `wrong`), hands the script the new message's text, sends back its content blocks. */
-    private static final class Api implements Function<JsonObject, JsonObject> {
+    static final class Api implements Function<JsonObject, JsonObject> {
         final Function<String, String> head; final List<String> wrong = new ArrayList<>(), heard = new ArrayList<>(); private JsonArray prev; private String fixed;
         Api(Function<String, String> head) { this.head = head; }
         @Override public JsonObject apply(JsonObject rq) {
@@ -85,12 +85,12 @@ final class MindStages {
         private static String role(JsonArray m, int i) { return m.get(i).getAsJsonObject().get("role").getAsString(); }
         String all() { return String.join("\n", heard); }
     }
-    private static String call(String id, String name, String in) { return "{\"type\":\"tool_use\",\"id\":\"" + id + "\",\"name\":\"" + name + "\",\"input\":{" + in + "}}"; }
+    static String call(String id, String name, String in) { return "{\"type\":\"tool_use\",\"id\":\"" + id + "\",\"name\":\"" + name + "\",\"input\":{" + in + "}}"; }
     private static String xyz(BlockPos p) { return p.getX() + " " + p.getY() + " " + p.getZ(); }
-    private static Api api; private static int t0, mark;
+    static Api api; private static int t0, mark;
 
     private static boolean said(String what) { return what.equals(com.claudemod.director.ClaudeChat.lastSaid); }
-    private static BlockPos scene(int[] t, int z, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+    static BlockPos scene(int[] t, int z, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(53154, 160, z);
         if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
         if (t[0] == 1) { foes.forEach(net.minecraft.world.entity.Entity::discard); foes.clear(); ClaudeBodyTest.scenarioReset(c); ClaudeBodyTest.basePlatform(level, o, 16); c.mind = null; c.jobs.clear(); com.claudemod.director.ClaudeChat.lastSaid = null; api = null; t0 = -1; mark = -1; }
@@ -99,9 +99,9 @@ final class MindStages {
         if (t[0] >= 10 && t[0] <= 12) { mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 5.5, 180f, 0f); Whereabouts.toldQuiet(c, mock[0], mock[0].position()); }
         return o;
     }
-    private static void lead(Function<String, String> head) { api = new Api(head); Mind.testHead = api; }
-    private static void rules() { ClaudeBodyTest.check(api.wrong.isEmpty(), "the API would turn that away: " + String.join("; ", api.wrong)); }
-    private static void done(int[] stage, int[] t, ClaudeEntity c, ServerLevel level, BlockPos o, String what) { Mind.testHead = null; c.mind = null; ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.pass(stage, t, what); }
+    static void lead(Function<String, String> head) { api = new Api(head); Mind.testHead = api; }
+    static void rules() { ClaudeBodyTest.check(api.wrong.isEmpty(), "the API would turn that away: " + String.join("; ", api.wrong)); }
+    static void done(int[] stage, int[] t, ClaudeEntity c, ServerLevel level, BlockPos o, String what) { Mind.testHead = null; c.mind = null; ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.pass(stage, t, what); }
 
     /** Stage 2977: a job from start to end. They ask for two cobble off the rocks; he looks, says so, digs both, hands them over, says so, and is asked nothing more. Each call has one end, in order, with what came of it. */
     private static boolean st2977(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

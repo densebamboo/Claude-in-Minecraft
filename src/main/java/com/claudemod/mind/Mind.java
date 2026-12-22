@@ -114,6 +114,8 @@ public final class Mind {
     boolean said(String who, String words) {
         String w = plain(words); return !w.isEmpty() && heard.stream().anyMatch(h -> h.who.equalsIgnoreCase(who) && g.tickCount - h.at < 20 * 600 && plain(h.words).equals(w));
     }
+    /** Did anyone really say a line like that? */
+    public boolean heardOne(java.util.function.Predicate<String> line) { return heard.stream().anyMatch(h -> line.test(h.words)); }
     private static String plain(String s) { return s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim(); }
     /** A risk is told once; the same call again within two minutes is his decision. */
     public boolean warned(String key) { Integer t = warned.put(key, g.tickCount); return t != null && g.tickCount - t < 2400; }

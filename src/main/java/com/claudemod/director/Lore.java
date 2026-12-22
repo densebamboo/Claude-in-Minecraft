@@ -143,8 +143,10 @@ public final class Lore {
     // ------------------------------------------------------------------ the game's text
 
     private static int words(String v) { int n = 1; for (int i = 0; i < v.length(); i++) if (v.charAt(i) == ' ') n++; return n; }
-    private static String clean(String v) { // (colour codes, a guide book's macros, emphasis marks)
-        v = v.replaceAll("§.", "").replaceAll("\\$\\([^)]*\\)", " ").replaceAll("(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])", "").replaceAll("\\s+", " ").trim();
+    static String plain(String v) { // (colour codes, a guide book's macros, emphasis marks)
+        if (v.contains("](")) v = Pages.links(v);
+        return v.replaceAll("§.", "").replaceAll("\\$\\([^)]*\\)", " ").replaceAll("(?<![A-Za-z0-9])_|_(?![A-Za-z0-9])", "").replaceAll("\\s+", " ").trim(); }
+    private static String clean(String v) { v = plain(v);
         return v.length() > 260 ? v.substring(0, 257) + "..." : v;
     }
     private static String quote(List<String[]> hits, int most, int budget, Set<String> said) {

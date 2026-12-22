@@ -103,6 +103,7 @@ public class ClaudeMod {
 
     @SubscribeEvent
     public void onServerStarting(ServerStartingEvent event) {
+        com.claudemod.director.Pages.load(); // (the mods' guide books and the quest book, read off the server's thread)
         LOGGER.info("[Claude] server starting.");
         com.claudemod.context.PlayerProfile.clear();
         com.claudemod.llm.ClaudeApi.forget(); // (world A's chat lines were written into world B's memory file)

@@ -1,0 +1,112 @@
+package com.claudemod.test;
+
+import com.claudemod.director.Hands;
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Skills;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Blocks;
+
+/** What a block or a mod's book says to a player who looks or asks (the pack map's moves 3 and 10, 12-21). */
+public final class ShownStages {
+    private ShownStages() {}
+
+    static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        return switch (stage[0]) { case 2887 -> st2887(stage, t, c, h, level, mock); case 2888 -> st2888(stage, t, c, h, level, mock); case 2936 -> st2936(stage, t, c, h, level, mock); default -> throw new IllegalStateException("no stage " + stage[0]); };
+    }
+
+    private static String look(ClaudeEntity c, String at) {
+        try { var m = Class.forName("com.claudemod.mind.Tools").getDeclaredMethod("look", com.claudemod.mind.Mind.class, String.class); m.setAccessible(true); return (String) m.invoke(null, com.claudemod.mind.Mind.of(c), at); }
+        catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+    private static String at(BlockPos p) { return p.getX() + " " + p.getY() + " " + p.getZ(); }
+
+    /**
+     * Stage 2887 (the pack map's move 3: 36 mods show a machine's state in the world only, and he reads block states and windows). A look
+     * at a mod's mill with no window gives what it says to who looks and what its data draws; one of its text methods needs a client and
+     * throws, the rest stands. A campfire's beef and a sign's words read the same way. What's in a box with a window, or in a pot, isn't
+     * told; nor anything of a mill behind a wall.
+     */
+    private static boolean st2887(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(51600, 140, 40000); if (t[0] == 1 || t[0] % 20 == 0) CompanionStages.hold(level, o);
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        BlockPos mill = o.offset(4, 0, 0), box = o.offset(4, 0, 2), pot = o.offset(4, 0, -2), fire = o.offset(3, 0, 4), sign = o.offset(3, 0, -4), hid = o.offset(-7, 0, 0);
+        if (t[0] == 5) { CompanionStages.pad(level, o, 9, 6); level.setDayTime(6000); mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 6.5, 0f, 0f);
+            level.setBlock(mill, OtherMod.EMBER_MILL.get().defaultBlockState(), 3); level.setBlock(box, OtherMod.EMBER_BOX.get().defaultBlockState(), 3); level.setBlock(hid, OtherMod.EMBER_MILL.get().defaultBlockState(), 3);
+            for (int y = 0; y <= 4; y++) for (int z = -3; z <= 3; z++) level.setBlock(o.offset(-5, y, z), Blocks.STONE.defaultBlockState(), 3);
+            level.setBlock(pot, Blocks.DECORATED_POT.defaultBlockState(), 3); ((net.minecraft.world.level.block.entity.DecoratedPotBlockEntity) level.getBlockEntity(pot)).setTheItem(new ItemStack(Items.EMERALD, 7));
+            level.setBlock(fire, Blocks.CAMPFIRE.defaultBlockState(), 3); ((net.minecraft.world.level.block.entity.CampfireBlockEntity) level.getBlockEntity(fire)).placeFood(null, new ItemStack(Items.BEEF), 6000);
+            level.setBlock(sign, Blocks.OAK_SIGN.defaultBlockState(), 3); var s = (net.minecraft.world.level.block.entity.SignBlockEntity) level.getBlockEntity(sign); s.setText(s.getFrontText().setMessage(0, net.minecraft.network.chat.Component.literal("Smeltery this way")), true);
+            CompanionStages.start(c, level, o, -90f); return true; }
+        if (t[0] < 40) return true;
+        String m = look(c, at(mill)), b = look(c, at(box)), p = look(c, at(pot)), f = look(c, at(fire)), s = look(c, at(sign)), w = look(c, at(hid)), byName = Hands.find(c, mock[0], new Skills.Step("find", "othermod:ember_mill", 1));
+        CompanionStages.clean(c, h, level, mock, new java.util.ArrayList<>());
+        String how = String.join(" | ", m, b, p, f, s, w, byName);
+        CompanionStages.check(m.contains("Grinding, 40% done") && m.contains("Stress: 8 of 64"), "what the mill says to who looks isn't in it: " + how);
+        CompanionStages.check(m.contains("Speed: 32") && m.contains("3 wheat") && !m.contains("5123"), "what the mill shows isn't in it: " + how);
+        CompanionStages.check(b.contains("Progress: 12") && !b.contains("diamond"), "a box with a window: its progress shows, what's in it doesn't: " + how);
+        CompanionStages.check(!p.contains("emerald"), "he sees into a pot: " + how);
+        CompanionStages.check(f.contains("beef") && s.contains("Smeltery this way"), "the beef on the fire or the words on the sign: " + how);
+        CompanionStages.check(w.contains("haven't seen") && !w.contains("Stress"), "a mill behind a wall: " + how);
+        CompanionStages.check(byName.contains("Stress: 8 of 64") && !byName.contains(at(hid)), "a look for it by name: " + how);
+        CompanionStages.pass(stage, t, how); return true;
+    }
+
+    /**
+     * Stage 2936 (Day to Day 12-22, reading the look: "a setter with the same shape would take the empty list and wipe what a player wrote, just because he looked at it"): a label whose words are set by a method that takes a
+     * list of lines, beside one that fills such a list. He looks at it twice: he reads its words, and block, data and words are as they were.
+     */
+    private static boolean st2936(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(51800, 140, 40000), at = o.offset(4, 0, 0); if (t[0] == 1 || t[0] % 20 == 0) CompanionStages.hold(level, o);
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] == 5) { CompanionStages.pad(level, o, 9, 6); level.setDayTime(6000); mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 6.5, 0f, 0f); level.setBlock(at, OtherMod.EMBER_LABEL.get().defaultBlockState(), 3);
+            ((OtherMod.LabelEntity) level.getBlockEntity(at)).setLines(java.util.List.of(net.minecraft.network.chat.Component.literal("Ore left"), net.minecraft.network.chat.Component.literal("food right"))); CompanionStages.start(c, level, o, -90f); return true; }
+        if (t[0] < 40) return true;
+        var be = (OtherMod.LabelEntity) level.getBlockEntity(at); var state = level.getBlockState(at); String was = be.saveWithFullMetadata(level.registryAccess()).toString(), one = look(c, at(at)), two = look(c, at(at)), now = be.saveWithFullMetadata(level.registryAccess()).toString(); boolean same = level.getBlockEntity(at) == be && level.getBlockState(at) == state;
+        CompanionStages.clean(c, h, level, mock, new java.util.ArrayList<>());
+        CompanionStages.check(was.contains("Ore left / food right"), "the stage's own label has no words: " + was);
+        CompanionStages.check(now.equals(was) && same, "he looked at it and it changed: " + was + " -> " + now);
+        CompanionStages.check(one.contains("Label reads Ore left / food right") && two.contains("Label reads Ore left / food right"), "what's written on it isn't in his look: " + one + " | " + two);
+        CompanionStages.check(one.contains("more written on it than you could read") && !one.contains("Written at"), "one of its lines needs the world round it, and he isn't told he has only part: " + one);
+        CompanionStages.pass(stage, t, one); return true;
+    }
+
+    private static String know(ClaudeEntity c, String about) { String r = Hands.lookUp(c, new Skills.Step("look_up", about, 1)); return r == null ? "" : r; }
+
+    /**
+     * Stage 2888 (the pack map's move 10: guide books kept as files and the quest book were out of his reach; he read translations only). A mod's
+     * markdown page by its thing, by its title and by words far down in it; an entry kept as data with its drawing of what to build; and a
+     * quest by its title and by what it asks for, with what it comes after. His prompts say nothing of any of it: he gets it by asking.
+     */
+    private static boolean st2888(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(51700, 140, 40000); if (t[0] == 1 || t[0] % 20 == 0) CompanionStages.hold(level, o);
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        var book = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("emberquests"); var pages = book.resolve("quests");
+        if (t[0] == 5) { CompanionStages.pad(level, o, 9, 6); level.setDayTime(6000); mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 6.5, 0f, 0f);
+            level.setBlock(o.offset(4, 0, 0), OtherMod.EMBER_MILL.get().defaultBlockState(), 3);
+            try { java.nio.file.Files.createDirectories(pages.resolve("lang")); java.nio.file.Files.createDirectories(pages.resolve("chapters"));
+                java.nio.file.Files.writeString(pages.resolve("lang/en_us.snbt"), "{\n\tchapter.AA.title: \"First Embers\"\n\tquest.01.title: \"Spark \\\\& Stone\"\n\tquest.01.quest_desc: [\n\t\t\"Get a &6box&r.\"\n\t\t\"\"\n\t]\n\tquest.02.quest_desc: [\"The gate to the Ash Age.\"]\n\tquest.02.title: \"Flour Power\"\n}\n");
+                java.nio.file.Files.writeString(pages.resolve("chapters/embers.snbt"), "{\n\tfilename: \"embers\"\n\tid: \"AA\"\n\tquests: [\n\t\t{\n\t\t\tid: \"01\"\n\t\t\ttasks: [\n\t\t\t\t{ count: 1L, id: \"11\", item: { count: 1, id: \"othermod:ember_box\" }, type: \"item\" }\n\t\t\t]\n\t\t\tx: 0.0d\n\t\t}\n\t\t{\n\t\t\tdependencies: [\"01\"]\n\t\t\tid: \"02\"\n\t\t\trewards: [\n\t\t\t\t{ id: \"21\", type: \"xp_levels\", xp_levels: 3 }\n\t\t\t]\n\t\t\ttasks: [\n\t\t\t\t{ count: 16L, id: \"22\", item: { count: 1, id: \"minecraft:bread\" }, type: \"item\" }\n\t\t\t\t{ dimension: \"minecraft:the_nether\", id: \"23\", type: \"dimension\" }\n\t\t\t]\n\t\t\tx: 3.0d\n\t\t}\n\t]\n}\n");
+            } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+            try { Class.forName("com.claudemod.director.Pages").getMethod("load").invoke(null); } catch (ReflectiveOperationException e) { /* (code without the reader: the checks say what's missing) */ }
+            CompanionStages.start(c, level, o, -90f); return true; }
+        if (t[0] < 40) return true;
+        String told = com.claudemod.director.ClaudeChat.truthFor(mock[0]) + Hands.inSight(c) + look(c, "around"); // (before he asks: what he has just asked is in his own record after)
+        String mill = know(c, "othermod:ember_mill"), deep = know(c, "mill backwards"), two = know(c, "grinding embers part 2"), box = know(c, "waking the box"), quest = know(c, "flour power"), bread = know(c, "bread"), list = know(c, "quests"), books = know(c, "guides");
+        try (var s = java.nio.file.Files.walk(book)) { for (var p : s.sorted(java.util.Comparator.reverseOrder()).toList()) java.nio.file.Files.delete(p); } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+        CompanionStages.clean(c, h, level, mock, new java.util.ArrayList<>());
+        CompanionStages.check(mill.contains("Drop wheat on its top while it turns; Ember Box below it") && mill.contains("part 1 of 2"), "the guide's page on the mill, asked by the mill: " + mill);
+        CompanionStages.check(deep.contains("redstone torch beside the mill turns it backwards") && two.contains("turns it backwards"), "words far down in the page: " + deep + " | " + two);
+        CompanionStages.check(box.contains("Lay four gold blocks round a magma block, by an Ember Mill, and call the ember spirit.") && box.contains("_G_/G0G/_G_") && box.contains("G = minecraft:gold_block") && box.contains("hums once it is awake"), "the entry on waking the box, its drawing in it: " + box);
+        CompanionStages.check(quest.contains("gate to the Ash Age") && quest.contains("16 bread") && quest.contains("dimension minecraft:the_nether") && quest.contains("\"Spark & Stone\"") && quest.contains("xp levels 3"), "the quest by its title: " + quest);
+        CompanionStages.check(bread.contains("Flour Power"), "bread, which a quest asks for: " + bread);
+        CompanionStages.check(list.contains("First Embers") && books.contains("othermod's embers") && books.contains("othermod's emberguide"), "the lists: " + list + " | " + books);
+        CompanionStages.check(!told.contains("Ash Age") && !told.contains("Flour Power") && !told.contains("Drop wheat") && !told.contains("Waking"), "his prompts tell him what he never asked: " + told);
+        CompanionStages.pass(stage, t, String.join(" | ", mill, box, quest, books)); return true;
+    }
+}

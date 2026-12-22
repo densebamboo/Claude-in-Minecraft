@@ -90,6 +90,44 @@ public final class OtherMod {
         if (!(ctx.player().containerMenu instanceof VaultMenu vm) || m.slot() < 0 || m.slot() >= 4) return;
         for (var s : stock()) if (s.is(m.stack().getItem()) && vm.left.getOrDefault(s.getItem(), 0) > 0) { vm.box.setItem(m.slot(), s.copyWithCount(1)); vm.broadcastChanges(); }
     }
+    // (stage 2887) a machine with no window that shows its state in the world, as Create's and Ars Nouveau's do: lines for who looks at it, and data for the screen (its speed, the item lying on it); and one with a window whose data carries what's inside
+    static final DeferredRegister<net.minecraft.world.level.block.entity.BlockEntityType<?>> SHOWS = DeferredRegister.create(net.minecraft.core.registries.Registries.BLOCK_ENTITY_TYPE, ID);
+    public static final class ShowBlock extends Block implements net.minecraft.world.level.block.EntityBlock { final boolean box; public ShowBlock(boolean box) { super(BlockBehaviour.Properties.of().strength(2f)); this.box = box; }
+        @Override public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s) { return box ? new BoxEntity(p, s) : new MillEntity(p, s); } }
+    public static final DeferredBlock<Block> EMBER_MILL = BLOCKS.register("ember_mill", () -> new ShowBlock(false)), EMBER_BOX = BLOCKS.register("ember_box", () -> new ShowBlock(true));
+    public static final DeferredItem<BlockItem> EMBER_MILL_ITEM = ITEMS.registerSimpleBlockItem("ember_mill", EMBER_MILL), EMBER_BOX_ITEM = ITEMS.registerSimpleBlockItem("ember_box", EMBER_BOX);
+    public static final java.util.function.Supplier<net.minecraft.world.level.block.entity.BlockEntityType<MillEntity>> MILL_ENTITY = SHOWS.register("ember_mill", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(MillEntity::new, EMBER_MILL.get()).build(null));
+    public static final java.util.function.Supplier<net.minecraft.world.level.block.entity.BlockEntityType<BoxEntity>> BOX_ENTITY = SHOWS.register("ember_box", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(BoxEntity::new, EMBER_BOX.get()).build(null));
+    private static net.minecraft.nbt.CompoundTag item(String id, int n) { var i = new net.minecraft.nbt.CompoundTag(); i.putString("id", id); i.putInt("count", n); return i; }
+    public static final class MillEntity extends net.minecraft.world.level.block.entity.BlockEntity {
+        public MillEntity(net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s) { super(MILL_ENTITY.get(), p, s); }
+        @Override public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider r) { var t = new net.minecraft.nbt.CompoundTag(); t.putFloat("Speed", 32); t.put("Held", item("minecraft:wheat", 3)); t.putIntArray("Network", new int[] {5123, 77, 9041}); return t; }
+        public void getTooltip(java.util.List<net.minecraft.network.chat.Component> lines) { lines.add(net.minecraft.network.chat.Component.literal("Grinding, 40% done")); }
+        public boolean addToGoggleTooltip(java.util.List<net.minecraft.network.chat.Component> lines, boolean crouching) { lines.add(net.minecraft.network.chat.Component.literal("    Stress: 8 of 64")); return true; }
+        public boolean addToTooltip(java.util.List<net.minecraft.network.chat.Component> lines, boolean crouching) { throw new NoClassDefFoundError("net/minecraft/client/gui/Font"); }
+    }
+    // (stage 2936) a label a player writes on: its words are set by the same shape of method another block shows its words by
+    public static final DeferredBlock<Block> EMBER_LABEL = BLOCKS.register("ember_label", () -> new LabelBlock());
+    public static final class LabelBlock extends Block implements net.minecraft.world.level.block.EntityBlock { public LabelBlock() { super(BlockBehaviour.Properties.of().strength(2f)); }
+        @Override public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s) { return new LabelEntity(p, s); } }
+    public static final java.util.function.Supplier<net.minecraft.world.level.block.entity.BlockEntityType<LabelEntity>> LABEL_ENTITY = SHOWS.register("ember_label", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(LabelEntity::new, EMBER_LABEL.get()).build(null));
+    public static final class LabelEntity extends net.minecraft.world.level.block.entity.BlockEntity {
+        public String words = "";
+        public LabelEntity(net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s) { super(LABEL_ENTITY.get(), p, s); }
+        public void setLines(java.util.List<net.minecraft.network.chat.Component> lines) { words = String.join(" / ", lines.stream().map(net.minecraft.network.chat.Component::getString).toList()); setChanged(); }
+        public void addLines(java.util.List<net.minecraft.network.chat.Component> lines) { lines.add(net.minecraft.network.chat.Component.literal("Label reads " + words)); }
+        public void setText(java.util.List<net.minecraft.network.chat.Component> lines) { if (level != null) setLines(lines); }
+        public void addHour(java.util.List<net.minecraft.network.chat.Component> lines) { lines.add(net.minecraft.network.chat.Component.literal("Written at " + level.getDayTime())); }
+        @Override protected void saveAdditional(net.minecraft.nbt.CompoundTag t, net.minecraft.core.HolderLookup.Provider r) { super.saveAdditional(t, r); t.putString("Words", words); }
+        @Override protected void loadAdditional(net.minecraft.nbt.CompoundTag t, net.minecraft.core.HolderLookup.Provider r) { super.loadAdditional(t, r); words = t.getString("Words"); }
+        @Override public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider r) { return saveWithoutMetadata(r); }
+    }
+    public static final class BoxEntity extends net.minecraft.world.level.block.entity.BlockEntity implements net.minecraft.world.MenuProvider {
+        public BoxEntity(net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s) { super(BOX_ENTITY.get(), p, s); }
+        @Override public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider r) { var t = new net.minecraft.nbt.CompoundTag(); t.putInt("Progress", 12); var l = new net.minecraft.nbt.ListTag(); l.add(item("minecraft:diamond", 5)); t.put("Items", l); return t; }
+        @Override public net.minecraft.network.chat.Component getDisplayName() { return net.minecraft.network.chat.Component.literal("Ember Box"); }
+        @Override public net.minecraft.world.inventory.AbstractContainerMenu createMenu(int id, net.minecraft.world.entity.player.Inventory inv, net.minecraft.world.entity.player.Player p) { return new VaultMenu(id, inv); }
+    }
     public static final class AltarMenu extends net.minecraft.world.inventory.AbstractContainerMenu {
         final net.minecraft.world.SimpleContainer box = new net.minecraft.world.SimpleContainer(3);
         public AltarMenu(int id, net.minecraft.world.entity.player.Inventory inv) { super(ALTAR_MENU.get(), id);
@@ -183,7 +221,7 @@ public final class OtherMod {
     static final java.util.Map<java.util.UUID, Integer> KILLS = new java.util.HashMap<>();
     static boolean open, asks; // (its data is loaded; it looks up a player who dies)
     public static void register(IEventBus bus) { OtherModSends.things(); BLOCKS.register(bus); ITEMS.register(bus); MENUS.register(bus);
-        bus.addListener((net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent e) -> { var r = e.registrar("1"); r.playToServer(Pick.TYPE, Pick.CODEC, OtherMod::onPick); r.playToClient(VaultList.TYPE, VaultList.CODEC, (m, ctx) -> {}); OtherModSends.register(r); }); TYPES.register(bus); SERIALIZERS.register(bus); MOBS.register(bus);
+        bus.addListener((net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent e) -> { var r = e.registrar("1"); r.playToServer(Pick.TYPE, Pick.CODEC, OtherMod::onPick); r.playToClient(VaultList.TYPE, VaultList.CODEC, (m, ctx) -> {}); OtherModSends.register(r); }); TYPES.register(bus); SERIALIZERS.register(bus); SHOWS.register(bus); MOBS.register(bus);
         bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> { OtherModSends.folk(e); e.put(RUBY_CRAWLER.get(), net.minecraft.world.entity.monster.Zombie.createAttributes().build());
             e.put(FROST_CASTER.get(), net.minecraft.world.entity.monster.Monster.createMonsterAttributes().add(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, 20).add(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED, 0.25).add(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE, 32).build());
             for (var t : java.util.List.of(STONE_GIANT, MOSS_HULK, ASH_WATCHER)) e.put(t.get(), net.minecraft.world.entity.monster.Monster.createMonsterAttributes().add(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH, 35).add(net.minecraft.world.entity.ai.attributes.Attributes.ATTACK_DAMAGE, 4).add(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED, 0.25).add(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE, 20).build());

@@ -2300,7 +2300,7 @@ public final class ClaudeBodyTest {
 
     /** One planner step, as the model's JSON sends it. */
     private static float hzLow = 20f; private static boolean hzFlag; private static net.minecraft.world.entity.Entity hzMob; // (hazard stages 480-488)
-    private static com.google.gson.JsonArray steps1(String skill, String target, int count, String where) {
+    static com.google.gson.JsonArray steps1(String skill, String target, int count, String where) {
         var a = new com.google.gson.JsonArray(); var o = new com.google.gson.JsonObject();
         o.addProperty("skill", skill); o.addProperty("target", target); o.addProperty("count", count); o.addProperty("where", where); a.add(o); return a;
     }
@@ -7963,13 +7963,13 @@ public final class ClaudeBodyTest {
         BlockPos pk = h.absolutePos(new BlockPos(6, 1, 8)); c.teleportTo(pk.getX() + 0.5, pk.getY(), pk.getZ() + 0.5); c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         wbLook(mock[0], pk);
     }
-    private static void lwReset(ClaudeEntity c) {
+    static void lwReset(ClaudeEntity c) {
         scenarioReset(c); com.claudemod.entity.life.Whereabouts.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.ExactSpot.reset(c); com.claudemod.director.Primitives.reset(c); com.claudemod.entity.life.LessonWords.reset(c);
         c.planning = false; c.failCount.clear(); c.commandResults.clear(); c.commandActive = false; c.lastSkillLine = ""; c.lastStep = null; c.prefs.put("stay_close", "no"); c.nextPlanTick = c.tickCount + 20 * 600; c.lessonOpen = ""; c.staying = false;
         lwMark = -1; lwPh = 0; lwT = -1; lwCell = null; lwSeen = "";
     }
     private static int esWaitT = -1, esMark = -1; private static BlockPos esCell, esAway, esStand, esPut, esAnchor; private static String esFake = "";
-    private static void esStart(ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, BlockPos meRel, BlockPos youRel) {
+    static void esStart(ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, BlockPos meRel, BlockPos youRel) {
         flatBox(h); level.setDayTime(6000);
         BlockPos me = h.absolutePos(meRel), you = h.absolutePos(youRel);
         c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); wbFace(c, -90f); c.setXRot(0f); com.claudemod.entity.life.Perception.lookNow(c); // facing east, at them
@@ -8088,7 +8088,7 @@ public final class ClaudeBodyTest {
         if (stage[0] >= 474 && stage[0] <= 479) return watchdogStages(stage, t, c, h, level, mock);
         if (stage[0] >= 491 && stage[0] <= 492) return mineRecordStages(stage, t, c, h, level, mock);
         if (stage[0] == 493) return bridgeStages(stage, t, c, h, level, mock);
-        if ((stage[0] >= 494 && stage[0] <= 1099 || stage[0] >= 1130 && stage[0] <= 2999) && stages494(stage, t, c, h, level, mock)) return true; // (1150-1199: Big Picture's next range)
+        if ((stage[0] >= 494 && stage[0] <= 1099 || stage[0] >= 1130 && stage[0] <= 3099) && stages494(stage, t, c, h, level, mock)) return true; // (1150-1199: Big Picture's next range)
         if (stage[0] >= 1100 && stage[0] < 1100 + BENCH.length - 16) return bench(stage, t, c, h, level); // (the combat benchmark, part 2: every enemy type, mixed groups)
         if (stage[0] >= 279 && stage[0] <= 285) {
             if (t[0] == 1) { scenarioReset(c); com.claudemod.entity.life.Whereabouts.reset(c); com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.ExactSpot.reset(c); com.claudemod.director.Primitives.reset(c);
@@ -11751,6 +11751,7 @@ public final class ClaudeBodyTest {
             case 2889: case 2890: case 2891: case 2892: case 2893: case 2894: case 2895: case 2896: case 2911: case 2912: case 2913: case 2914: case 2915: return ClientStages.run(stage[0], stage, t, c, h, level, mock);
             case 2884: return consentStages(stage, t, c, h, level, mock);
             case 2880: case 2881: case 2882: case 2883: case 2918: case 2920: case 2568: return OwnerStages.run(stage[0], stage, t, c, h, level, mock);
+            case 3010: case 3011: return PocketStages.run(stage[0], stage, t, c, h, level, mock);
             case 2841: case 2842: case 2843: case 2844: case 2845: case 2846: case 2847: case 2848: case 2849: return ChatStages.run(stage, t, c, h, level, mock);
             case 2769: case 2771: case 2772: case 2773: case 2775: case 2777: case 2779: case 2781: case 2782: case 2783: case 2784: case 2785: case 2786: case 2787: case 2788: case 2793: case 2794: case 2795: case 2791: case 2792: case 2796: case 2797: case 2798: case 2826: case 2827: case 2828: case 2829: case 2832: case 2834: case 2835: case 2836: case 2837: case 2838: case 2839: case 2840: case 2990: case 2991: case 2992: case 2993: case 2999: case 2988: case 2995: case 2996: case 2997: return RehStages.run(stage, t, c, h, level, mock);
             case 2100: return st2100(stage, t, c, h, level, mock);

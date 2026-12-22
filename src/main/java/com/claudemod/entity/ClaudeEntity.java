@@ -701,12 +701,14 @@ public class ClaudeEntity extends ServerPlayer {
         ServerLevel level = serverLevel();
         BlockState st = level.getBlockState(pos);
         if (st.isAir()) { digging = null; return true; }
+        Vec3 on = com.claudemod.entity.goals.WorkGoal.clickAt(this, pos);
+        if (on == null) { if (digging != null) ClaudeMod.LOGGER.info("[Claude dig] nothing of {} is under his crosshair from {}: let go (ClaudeEntity.mineTick)", pos.toShortString(), blockPosition().toShortString()); abortDig(); return false; } // (a player digs what his crosshair is on; stage 3011)
+        look.hold(on);
         Direction face = Direction.getNearest(getEyePosition().subtract(Vec3.atCenterOf(pos)));
         if (!pos.equals(digging)) {
             abortDig();
             digging = pos.immutable();
             digProgress = 0;
-            look.faceNow(Vec3.atCenterOf(pos));
             gameMode.handleBlockBreakAction(pos, ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, face, level.getMaxBuildHeight(), 0);
             if (level.getBlockState(pos).isAir()) { digging = null; return true; } // broke instantly (grass, a flower...)
         }

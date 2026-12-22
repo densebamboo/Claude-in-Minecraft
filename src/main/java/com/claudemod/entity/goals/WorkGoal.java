@@ -3181,7 +3181,13 @@ public class WorkGoal extends Goal {
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude dig] {} at {}: floating in the water at {} it's ~{} s a block, a {} in under his feet at {}, the dig from standing (WorkGoal.doBreak)", name(state), pos.toShortString(), g.blockPosition().toShortString(), Math.round(1 / Math.max(1e-4f, state.getDestroyProgress(g, level, pos)) / 20), sb.getHoverName().getString(), under.toShortString());
                 com.claudemod.entity.life.TempLedger.footing(g, level, under, pos);
                 return false; } } }
-        mineCalls++; if (!g.mineTick(pos)) return false;
+        mineCalls++;
+        if (!g.mineTick(pos)) {
+            if (g.diggingAt() != null) unseen = 0;
+            else { sightCheckedFor = null; if (++unseen > 20) { unseen = 0; failed(com.claudemod.entity.life.Attempts.Kind.BREAK, pos, NOT_IN_SIGHT, "none of it under his crosshair from where he stands"); return exit("none of " + pos.toShortString() + " shows from where he stands (doBreak)"); } } // (what's before it is looked for again next tick)
+            return false;
+        }
+        unseen = 0;
         if (waterTunnel) {
             var row = g.blueprint.rows().get(g.blueprint.rowOf(pos));
             java.util.Set<BlockPos> interior = new java.util.HashSet<>(); for (BlockPos f : row.feet()) for (int y = 0; y < row.height(); y++) interior.add(f.above(y));
@@ -3670,6 +3676,17 @@ public class WorkGoal extends Goal {
         }
         return out.toArray(new Vec3[0]);
     }
+
+    /** The point of that block a player's crosshair would be put on from his eyes: the first one in reach with nothing before it. Null: none of it shows. */
+    public static Vec3 clickAt(ClaudeEntity g, BlockPos pos) {
+        Vec3 eye = g.getEyePosition(); double reach = g.blockInteractionRange();
+        for (Vec3 aim : aims(g.level(), pos)) {
+            var hit = g.level().clip(new net.minecraft.world.level.ClipContext(eye, aim, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
+            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && hit.getBlockPos().equals(pos) && eye.distanceTo(hit.getLocation()) <= reach) return aim;
+        }
+        return null;
+    }
+    private int unseen;
 
     private BlockPos blockInTheWay(ServerLevel level, BlockPos target) {
         // a player can hit any face he can see: only "in the way" if every face (and the middle) is hidden

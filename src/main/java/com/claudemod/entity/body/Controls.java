@@ -39,6 +39,8 @@ public final class Controls {
             float[] yp = anglesTo(v);
             p.setYRot(yp[0]); p.setXRot(yp[1]); p.setYHeadRot(yp[0]); p.yBodyRot = yp[0];
         }
+        /** His crosshair on what he holds a button on: it stays there whichever way he steps. Taken for a waypoint, each step back against the water in his pocket turned him to the wall, 18 of 22 obsidian dug facing it (rr-audit 03:06-03:10 12-22, "you're facing the wrong way when you mine"; stage 3010). */
+        public void hold(Vec3 v) { faceNow(v); soft = false; }
 
         boolean active() { return want != null && p.tickCount - setTick <= 2; }
 

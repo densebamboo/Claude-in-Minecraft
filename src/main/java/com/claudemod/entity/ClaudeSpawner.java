@@ -61,7 +61,7 @@ public final class ClaudeSpawner {
     private static int frozenSaid = -100000;
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer();
-        if (dead != null && server.getTickCount() >= respawnAt) respawn(server);
+        if (dead != null && server.getTickCount() >= respawnAt) com.claudemod.entity.body.Guard.run("his respawn", () -> respawn(server)); // (a throw here ends the server too; not in after one, he joins at the next check)
         if (server.getTickCount() % 10 == 5) for (ServerPlayer p0 : server.getPlayerList().getPlayers()) { // his chunk tickets move in his own tick (ClaudeEntity.tick): teleported past them (a /tp, a test's drop), his chunk isn't entity-ticking, he never ticks again and they never move; from here they follow him (stage 537 World 15: frozen 240 s at 188, 68, -53 after the drop, 157 ticks)
             if (!(p0 instanceof ClaudeEntity c0) || !c0.isAlive() || c0.serverLevel().isPositionEntityTicking(c0.blockPosition())) continue;
             c0.serverLevel().getChunkSource().move(c0);
@@ -172,7 +172,7 @@ public final class ClaudeSpawner {
             c.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, owner != null ? owner.getYRot() + 180 : 0, 0);
         }
         if (respawnOf != null) {
-            c.restoreFrom(respawnOf, false); // what the game carries over a death: his ender chest, recipe book, the things other mods keep on a player (their clone event), his pack where the world keeps inventories
+            com.claudemod.entity.body.Guard.run("his things carried over his death", () -> c.restoreFrom(respawnOf, false)); // what the game carries over a death: his ender chest, recipe book, the things other mods keep on a player (their clone event), his pack where the world keeps inventories
             if (respawnOf.getRespawnPosition() != null && c.level().dimension() == respawnOf.getRespawnDimension() && level.getBlockState(respawnOf.getRespawnPosition()).is(net.minecraft.tags.BlockTags.BEDS)) c.copyRespawnPosition(respawnOf); // (his bed is his for the next death too)
             for (String tag : respawnOf.getTags()) c.addTag(tag);
             c.copyBrainFrom(respawnOf);

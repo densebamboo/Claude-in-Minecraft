@@ -590,14 +590,33 @@ public class ClaudeEntity extends ServerPlayer {
         float hp0 = target instanceof net.minecraft.world.entity.LivingEntity l0 ? l0.getHealth() : 0; int iframes = target.invulnerableTime;
         double reach = Math.sqrt(target.getBoundingBox().distanceToSqr(getEyePosition())); boolean line = hasLineOfSight(target);
         try { super.attack(target); } // another mod's listener that throws (on the hit, on the kill) doesn't cost him the swing: a player's click that throws is logged and dropped by the server too, and he plays on
-        catch (RuntimeException ex) { if (level().isClientSide) throw ex; ClaudeMod.LOGGER.warn("[Claude fight] something threw on his swing at the {} ({} HP left): the swing stands (ClaudeEntity.attack)", target.getType().getDescription().getString(), target instanceof net.minecraft.world.entity.LivingEntity l2 ? l2.getHealth() : -1, ex); }
+        catch (RuntimeException | LinkageError ex) { com.claudemod.entity.body.Guard.caught("his swing at a " + target.getType().toShortString(), ex); }
         if (foe && target instanceof net.minecraft.world.entity.LivingEntity l1 && l1.getHealth() >= hp0) // (a swing that took nothing: why, for the fight review)
             com.claudemod.entity.life.CombatLog.missed(this, iframes > 10 ? "its hurt frames" : reach > 3.0 ? "out of reach" : !line ? "no line of sight" : l1.isBlocking() ? "its shield" : "nothing taken");
     }
 
     /** Dies like a player: death message, his things drop where he fell, then he respawns (see ClaudeSpawner). */
     @Override
-    public void die(DamageSource source) {
+    public void die(DamageSource source) { // (each part on its own: another mod's listener that throws on a death is logged, and the rest still runs)
+        com.claudemod.entity.body.Guard.run("his notes on his death", () -> dying(source)); lootDone = false; fell = List.of();
+        if (!com.claudemod.entity.body.Guard.run("his death", () -> super.die(source))) com.claudemod.entity.body.Guard.run("what his death left undone", this::finishDeath);
+        com.claudemod.entity.body.Guard.run("his notes on his death", () -> ClaudeLife.markOwnDrops(this)); // what just fell out of his pockets is his, and he knows it
+        ClaudeSpawner.respawnSoon(this);
+    }
+    private java.util.Collection<net.minecraft.world.entity.item.ItemEntity> fell = List.of(); // what his last death took out of his pockets
+    private boolean lootDone; // its drops went the whole way (a mod that keeps them in a grave has them by then)
+    @Override
+    protected void dropAllDeathLoot(ServerLevel in, DamageSource source) { super.dropAllDeathLoot(in, source); lootDone = true; }
+    @Override
+    public java.util.Collection<net.minecraft.world.entity.item.ItemEntity> captureDrops(@Nullable java.util.Collection<net.minecraft.world.entity.item.ItemEntity> into) { var was = super.captureDrops(into); if (was != null) fell = was; return was; }
+    /** A death cut short by a throw: his things fall all the same (those already out of his pockets too, once each), and the place is kept. */
+    private void finishDeath() {
+        setLastDeathLocation(Optional.of(net.minecraft.core.GlobalPos.of(level().dimension(), blockPosition())));
+        if (lootDone || isSpectator()) return;
+        captureDrops(null); dropEquipment(); // (nothing left in his pockets, or the world keeps inventories: nothing falls)
+        for (var i : fell) if (!i.isRemoved() && serverLevel().getEntity(i.getUUID()) == null) serverLevel().addFreshEntity(i);
+    }
+    private void dying(DamageSource source) {
         if (!level().isClientSide) com.claudemod.entity.life.CombatLog.died(this, source);
         if (!level().isClientSide) com.claudemod.entity.life.Splits.event(this, "death", false); // (his splits count the deaths in each segment)
         try { com.claudemod.entity.life.Watchdog.death(this, "died to " + source.getMsgId() + (source.getEntity() == null ? "" : " (" + source.getEntity().getType().getDescription().getString() + ")") + " at " + blockPosition().toShortString()); } catch (Throwable e) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude watchdog] death report threw", e); }
@@ -611,9 +630,6 @@ public class ClaudeEntity extends ServerPlayer {
         skillQueue.clear();
         com.claudemod.entity.life.ExactSpot.reset(this); /* live 00:13: died in the Nether on go_to -3 80 -4 (nether coords), the spot job outlived him and walked the new body to -3 80 -4 in the overworld */
         nav.stop();
-        super.die(source);
-        ClaudeLife.markOwnDrops(this); // what just fell out of his pockets is his, and he knows it
-        ClaudeSpawner.respawnSoon(this);
     }
 
     /** Logging off / leaving the world: write down his mine first. */

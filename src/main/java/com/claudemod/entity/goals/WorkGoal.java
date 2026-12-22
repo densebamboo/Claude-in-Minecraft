@@ -3628,6 +3628,7 @@ public class WorkGoal extends Goal {
 
     private BlockPos blockInTheWay(ServerLevel level, BlockPos target) {
         // a player can hit any face he can see: only "in the way" if every face (and the middle) is hidden
+        if (Vec3.atCenterOf(target).distanceToSqr(g.getEyePosition()) > 64 * 64) return null; // (a job left queued far off: the ray would load every chunk on the way on the server thread, as in Perception.clear; stage 2352's list run hung on one, 12-21)
         BlockPos first = null;
         for (Vec3 aim : aims(level, target)) {
             var hit = level.clip(new net.minecraft.world.level.ClipContext(g.getEyePosition(), aim,

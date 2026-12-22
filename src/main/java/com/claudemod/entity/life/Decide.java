@@ -171,6 +171,18 @@ public final class Decide {
         double hits = canEnd ? w("danger.cave_fight_hits", 2) : Math.max(1, wayOutS * w("danger.hits_per_s_on_him", 0.5));
         return meet * hpS(g, 0, hits * perHit, perHit);
     }
+    /**
+     * What coming down at that spot `lost` HP lower costs him, in seconds, past the healing itself: the chance something finds him there before it's healed back
+     * (the mobs he knows of by it: they have him; none known, a dark cave's danger.cave_meet_per_s or the open night's own rate; lit or by day nothing), times what that
+     * meeting costs at the health he has then over what it costs at the health he has now (riskS: his armor, a fight he can end or not). Dragon run 04:40:53 12-22: 13 HP down a hole for three iron, 7 health with a spider 9 off, priced as the
+     * healing alone; stage 2011.
+     */
+    public static double lowS(ClaudeEntity g, ServerLevel level, net.minecraft.core.BlockPos at, double health, double lost) {
+        if (lost <= 0) return 0; var them = DeathLog.knownAt(g, at, false).stream().filter(m -> m.getY() - at.getY() <= 4).toList(); /* (not what stands well above it, at the lip he comes off) */ double raw = DeathLog.hitAt(g, at, false), perHit = throughArmor(g, raw > 0 ? raw : hitHp()), heal = Food.regenS(g, lost);
+        double rate = DeathLog.darkCave(level, at) ? w("danger.cave_meet_per_s", 0.05) : level.canSeeSky(at) && !com.claudemod.director.ClaudeLife.dayHere(level) ? NightSky.rate(g)[0] : 0, meet = !them.isEmpty() ? 1 : 1 - Math.exp(-rate * heal); if (meet <= 0) return 0;
+        double each = (canEndFight(g) ? w("danger.cave_fight_hits", 2) : Math.max(1, heal * w("danger.hits_per_s_on_him", 0.5))) * perHit, hits = each * Math.max(1, them.size());
+        return Math.max(0, meet * (riskS(g, health - lost, hits, perHit, Integer.MAX_VALUE) - riskS(g, health, hits, perHit, Integer.MAX_VALUE)));
+    }
     /** A fight he can end: a weapon that hits like a wooden sword or better, or blocks enough to wall himself in. */
     public static boolean canEndFight(ClaudeEntity g) { return com.claudemod.entity.goals.WorkGoal.weaponDamage(com.claudemod.entity.goals.WorkGoal.bestWeapon(g)) >= w("fight.armed_hit", 4) || com.claudemod.director.Kit.buildingBlocks(g) >= w("cover.wall_blocks", 6); }
     /** caveS said: "~N s" and what decided it. */

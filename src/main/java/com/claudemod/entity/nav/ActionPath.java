@@ -155,7 +155,7 @@ public final class ActionPath {
 
     /** One search's state, kept between slices. */
     private static final class Search {
-        final ClaudeEntity g; final ServerLevel level; final BlockPos from, to; final double within, w; final int budget; final Mode mode; boolean overTheirs, asked; final double look = com.claudemod.entity.life.Weights.w("route.theirs_look_ticks", 20); Search round; double cost; // (overTheirs: a way to the goal he has breaks what is somebody's; round: the search on foot for another, asked: it has answered; cost: of the way found)
+        final ClaudeEntity g; final ServerLevel level; final BlockPos from, to; final double within, w; final int budget; final Mode mode; int roundFrom; boolean overTheirs, hardFall, noHurt, fallWins, asked; final double look = com.claudemod.entity.life.Weights.w("route.theirs_look_ticks", 20); Search round; double cost; // (overTheirs: a way to the goal he has breaks what is somebody's; round: the search on foot for another, asked: it has answered; cost: of the way found)
         final Costs c; final PriorityQueue<Node> open = new PriorityQueue<>((a, b) -> Double.compare(a.f, b.f));
         /** Each cell's arrivals none of the others beats on every count (cost, and the blocks put when they're scarce, by lava, under water, HP from drops): an arrival any of them beats is never searched. By cost alone, the cheap arrival that had used his blocks pruned the dearer one that hadn't, and the way on needed one; held against the cheapest only, each cell was searched ~20 times over (8000 nodes on 409 cells, a 28-block dig through rock out of his reach; stage 2522). */
         final it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<ArrayList<Node>> best = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<>();
@@ -182,6 +182,7 @@ public final class ActionPath {
             return pl; }
         /** The cheapest way to the goal found so far; null: none yet. */
         Node reached() { Node got = null; for (Node k : allKept()) if (arrived(k) && !airShort(k) && (got == null || k.g() < got.g())) got = k; return got; }
+        boolean fellLow(Node n) { for (Node k = n; k != null; k = k.from) for (Act a : k.acts) if (a instanceof Act.Leap l && l.hp() > 0 && c.lowDear.contains(l.land())) return true; return false; }
         boolean breaksTheirs(Node n) { for (Node k = n; k != null; k = k.from) for (Act a : k.acts) if (a instanceof Act.Dig d && c.structure(d.pos())) return true; return false; }
         final java.util.Set<BlockPos> wetPriced = new java.util.HashSet<>();
         /** The dig of the goal from there under water, and the swim in and back out: longer than his air, not done on one breath. */
@@ -198,13 +199,13 @@ public final class ActionPath {
         Plan run(long sliceNs) {
             long t0 = System.nanoTime(); slices++;
             while (!open.isEmpty() && expanded++ < budget) {
-                if (overTheirs && expanded >= 64 && sliceNs != Long.MAX_VALUE && !asked) { // the way he has breaks somebody's: the ways on foot alone (doors, drops, jumps) are looked through before the rest, ~0.06 ms a step against ~0.5 (rr-audit 01:42 12-22: 3001 steps up on digs and puts round the roof, the roof cut as "the only way", the door unread; stage 2918)
-                    if (round == null) { round = new Search(g, level, from, to, within, false, budget, Mode.NO_DIG, c.failedAt, c.now, c.avoid, 1.5); round.quiet = true; }
-                    boolean out = false; long left = sliceNs - (System.nanoTime() - t0); Plan pr = left <= 0 ? PENDING : round.run(left); if (pr == PENDING) { if (slices < 0.7 * look) { expanded--; spent += System.nanoTime() - t0; return PENDING; } pr = null; out = true; }
-                    Node got = reached(); boolean takes = pr != null && got != null && round.cost < got.g();
-                    com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: the way he has after {} steps breaks somebody's (cost {}); on foot alone: {} ({} steps, {} ms){} (ActionPath.plan)", from.toShortString(), to.toShortString(), expanded, got == null ? "-" : String.format("%.1f", got.g()), pr == null ? out ? "none in the time he had" : "no way" : "a way, cost " + String.format("%.1f", round.cost), round.expanded, round.spent / 1_000_000, takes ? ": that one" : "");
+                if ((overTheirs || hardFall) && expanded >= 64 && sliceNs != Long.MAX_VALUE && !asked) { // the way he has breaks somebody's: the ways on foot alone (doors, drops, jumps) are looked through before the rest, ~0.06 ms a step against ~0.5 (rr-audit 01:42 12-22: 3001 steps up on digs and puts round the roof, the roof cut as "the only way", the door unread; stage 2918)
+                    if (round == null) { round = overTheirs ? new Search(g, level, from, to, within, false, budget, Mode.NO_DIG, c.failedAt, c.now, c.avoid, 1.5) : new Search(g, level, from, to, within, c.canPlace, budget, mode, c.failedAt, c.now, c.avoid, Math.max(lineWeight(level, from, to), com.claudemod.entity.life.Weights.w("route.no_fall_weight", 9))); round.quiet = true; round.noHurt = !overTheirs; roundFrom = slices; } // (hardFall: the way he has takes HP where being low is dear: another with no such fall, straight for the goal; the wide search put its 3001 steps in the rock round the hole and never had the stairs, stage 2011)
+                    boolean out = false; long left = sliceNs - (System.nanoTime() - t0); Plan pr = left <= 0 ? PENDING : round.run(left); if (pr == PENDING) { if (slices < Math.max(0.7 * look, roundFrom + 6)) /* (a way found late in the search: six ticks for the look all the same) */ { expanded--; spent += System.nanoTime() - t0; return PENDING; } pr = null; out = true; }
+                    Node got = reached(); double cg = 0, cr = 0; if (round.noHurt && got != null && c.chased > 0) { c.dugMark = -1; for (Node k = got; k != null; k = k.from) cg += c.chaseCost(k.acts.stream()); if (pr != null) cr = c.chaseCost(pr.acts().stream()); } boolean takes = pr != null && got != null && round.cost + cr < got.g() + cg; fallWins = pr != null && !takes && c.chased > 0; if (cg + cr > 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] with what is after him: +{} for the digs of the way that falls, +{} for the other (ActionPath.plan)", Math.round(cg), Math.round(cr));
+                    com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: the way he has after {} steps {} (cost {}); {}: {} ({} steps, {} ms){} (ActionPath.plan)", from.toShortString(), to.toShortString(), expanded, round.noHurt ? "is a fall that hurts" : "breaks somebody's", got == null ? "-" : String.format("%.1f", got.g()), round.noHurt ? "with no such fall" : "on foot alone", pr == null ? out ? "none in the time he had" : "no way" : "a way, cost " + String.format("%.1f", round.cost), round.expanded, round.spent / 1_000_000, takes ? ": that one" : "");
                     asked = true; if (takes) { spent += System.nanoTime() - t0; return pr; } }
-                if (asked && slices > look) break; // (a way in hand, none on foot: the rest is looked at for about a second in all, he stands meanwhile; the way he has then, told as not the only one)
+                if (asked && overTheirs && !round.noHurt && slices > look || fallWins) break; // (a way in hand, none on foot: the rest is looked at for about a second in all, he stands meanwhile; the way he has then, told as not the only one)
                 if ((expanded & 15) == 0 && System.nanoTime() - t0 > sliceNs) { expanded--; spent += System.nanoTime() - t0; return PENDING; } // (this tick's slice is spent: on next tick)
                 if (testSlowNs > 0) { long sl = System.nanoTime() + testSlowNs; while (System.nanoTime() < sl) Thread.onSpinWait(); }
                 Node n = open.poll();
@@ -218,6 +219,7 @@ public final class ActionPath {
                 c.hurtNow = n.hurt;
                 for (Move m : c.moves(n.feet)) {
                     if (c.bodyFrom != null && c.bodyFrom.contains(n.feet.asLong()) && m.acts.stream().noneMatch(ax -> ax instanceof Act.Put || ax instanceof Act.Dig)) { /* (a move that puts or digs first is not the step his body judged: a block put into the fire under the lip's next cell makes it a flat step, stage 2799) */ String no = com.claudemod.entity.body.Controls.refusedStepWhy(c.g, n.feet, m.feet, 20 * 30); if (no != null) { c.refuse("step " + n.feet.toShortString() + " -> " + m.feet.toShortString(), "his body refused it at the lip: " + no); continue; } } // (the refusal fed back: the re-plan handed back the step his body had just refused, 20 s, rehearsal s1-17cebccb 5:49:50; stage 2770)
+                    if (noHurt && m.acts.stream().anyMatch(ax -> ax instanceof Act.Leap l0 && l0.hp() > 0)) continue;
                     int np = n.puts, nf = n.fire; float nh = n.hurt; for (Act a : m.acts) { if (a instanceof Act.Put pu) { np++; if (c.byLava(pu.pos())) nf++; } else if (a instanceof Act.Leap lp) nh += lp.hp(); }
                     if (np > c.maxPuts || nf > c.fireProof) continue; // (by lava only blocks that don't burn: a log bridge over a lava lake caught fire under him, death 77 11-10, stage 1389) // (no more blocks put down than he has: the third put of a bridge with two dirt left him at the lip of a mineshaft)
                     int ww = c.wetWork(n.feet, m.acts); if (ww > 0 && n.wet + ww > swimCap) { c.airRefused++; c.swimCap = swimCap; continue; } // (his digs and puts with his head under water spend his air as the swim does)
@@ -226,7 +228,7 @@ public final class ActionPath {
                     double ng = n.g + m.cost + (!heldWalks.isEmpty() && !m.feet.equals(to) && heldWalks.contains(m.feet) ? com.claudemod.entity.life.Weights.w("path.held_walk", 60) : 0) /* (a leg the queue would turn away: another way up to ~10 s longer is taken; with none, the queue's no is said at once (queueWay)) */ + (swimDear > 0 && c.water(m.feet) ? swimDear : 0);
                     if (beaten(m.feet, ng, np, nf, nw, nh)) continue;
                     Node nn = new Node(m.feet, ng, ng + w * h(m.feet, to), n, m.acts, np, nh, nw, nf);
-                    keep(nn); open.add(nn); if (!overTheirs && !quiet && arrived(nn) && breaksTheirs(nn)) overTheirs = true;
+                    keep(nn); open.add(nn); if (!overTheirs && !quiet && arrived(nn)) { if (breaksTheirs(nn)) overTheirs = true; else if (nn.hurt > 0 && fellLow(nn)) hardFall = true; }
                 }
             }
             if (!open.isEmpty()) { Node got = reached(); // the budget ran out with a way to the goal already found, only not yet the cheapest: that way, never "no way" (live 02:13 11-11 mid-fight: "nearest 242, 79, 506, 0.0 off", no way, 6 times in 5 s; stage 1483)
@@ -260,7 +262,7 @@ public final class ActionPath {
     private static void leapNote(Costs c, BlockPos from, BlockPos to, Node n) {
         int sd = 0; StringBuilder sdAt = new StringBuilder();
         for (Node k = n; k != null; k = k.from) for (Act a : k.acts) {
-            if (a instanceof Act.Leap l) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: {} off {} onto {} ({}{} HP; he's at {}, keeps {}{}){}, cost {} (ActionPath.plan)", from.toShortString(), to.toShortString(), Leaps.kindName(l.kind()), l.from().toShortString(), l.land().toShortString(), l.kind() == Leaps.DROP ? l.down() + " down, " : "", Leaps.fmt(l.hp()), Leaps.fmt(c.hp), (int) c.margin, c.fightKeep > 0 ? String.format(", ~%.0f HP more for the fight at the end, short of it priced at his heal-first", c.fightKeep) : "", c.ledgeSaid.getOrDefault(l.land(), ""), String.format("%.1f", l.cost()));
+            if (a instanceof Act.Leap l) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: {} off {} onto {} ({}{} HP; he's at {}, keeps {}{}){}, cost {} (ActionPath.plan)", from.toShortString(), to.toShortString(), Leaps.kindName(l.kind()), l.from().toShortString(), l.land().toShortString(), l.kind() == Leaps.DROP ? l.down() + " down, " : "", Leaps.fmt(l.hp()), Leaps.fmt(c.hp), (int) c.margin, c.fightKeep > 0 ? String.format(", ~%.0f HP more for the fight at the end, short of it priced at his heal-first", c.fightKeep) : "", c.ledgeSaid.getOrDefault(l.land(), "") + c.lowSaid.getOrDefault(l.land(), ""), String.format("%.1f", l.cost()));
             else if (a instanceof Act.Dig dg && c.structure(dg.pos())) { sd++; sdAt.append(' ').append(c.level.getBlockState(dg.pos()).getBlock().getName().getString()).append(" at ").append(dg.pos().toShortString()); }
         }
         if (sd > 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: through {} structure block(s) ({}): no cheaper way round in the search; each goes back once he's past, where he has room for it (ActionPath.plan)", from.toShortString(), to.toShortString(), sd, sdAt.toString().trim());
@@ -736,13 +738,20 @@ public final class ActionPath {
         int airRefused, swimCap; // moves turned down as a longer swim under water than his air allows; that limit
         float hurtNow; // the HP the drops on the way to the node being expanded took (no regen counted)
         final boolean clutch; // a water bucket on him outside the Nether: a fall of 6+ onto a solid top is his MLG's (ClaudeLife.mlg), the drop priced by its miss, not its damage
-        final float hp, margin; final double hpPrice; // his health now; the HP he keeps after any drop (Leaps.margin); what an HP is worth to him now (Leaps.hpPrice: dear when he can't regen it)
+        final float hp, margin; final double hpPrice, fallPrice, chased; // his health now; the HP he keeps after any drop (Leaps.margin); what an HP is worth to him now (Leaps.hpPrice: dear when he can't regen it)
         final double fightKeep; final double[] healS; // the HP of hits priced for the fight his walk goes to (WorkGoal.fightAheadHp) and his heal-first seconds for 0, 1, 2... HP (Food.regenS)
         /** A drop's share of the fight at the end: the HP it leaves him short of his margin plus that fight's, at his heal-first seconds (what he'd wait or eat to fight it whole); never a refusal. A hard margin of 6 + the fight's HP stranded him 30 up on C's ledge with no way down kept, stage 2826. */
         double keepCost(float fhp) {
             if (fightKeep <= 0 || fhp <= 0) return 0; double need = margin + fightKeep, before = Math.max(0, need - (hp - hurtNow)), after = Math.max(0, need - (hp - hurtNow - fhp));
             return heal(after) - heal(before);
         }
+        /** What being that much lower costs where he comes down (Decide.lowS), as cells walked; said with the leap. */
+        double lowCost(BlockPos land, float fhp) {
+            if (fhp <= 0 || g == null) return 0; double was = hp - hurtNow;
+            double s = low.computeIfAbsent(land.asLong() * 0x9E3779B97F4A7C15L + Math.round(fhp * 2) * 64 + Math.round(was * 2), k -> com.claudemod.entity.life.Decide.lowS(g, level, land, was, fhp)), cost = s * com.claudemod.entity.life.Decide.sprint();
+            if (s >= 1) lowSaid.put(land.immutable(), String.format(", ~%.0f s of it for being at %s there", s, Leaps.fmt((float) was - fhp))); if (s >= w("route.low_look_s", 10)) lowDear.add(land.immutable()); return cost;
+        }
+        private final java.util.Map<Long, Double> low = new java.util.HashMap<>(); final java.util.Map<BlockPos, String> lowSaid = new java.util.HashMap<>(); final java.util.Set<BlockPos> lowDear = new java.util.HashSet<>(); // (lowDear: landings where it is worth a look for another way)
         private double heal(double n) { if (n <= 0) return 0; int i = (int) Math.floor(n); if (i >= healS.length - 1) return healS[healS.length - 1]; return healS[i] + (n - i) * (healS[i + 1] - healS[i]); }
         final java.util.Map<String, String> refused = new java.util.LinkedHashMap<>(); // drops / jumps turned down, and why
         final Map<BlockPos, String> bent = new HashMap<>(); // MAY_BEND: cells a soft rule of his kept, with the rule
@@ -816,6 +825,10 @@ public final class ActionPath {
             return sight.computeIfAbsent(k, kk -> Leaps.seesOver(level, lip, lip.relative(d), land));
         }
         /** What losing hp costs as a move: 3 a heart-half, and steeply past 4 (a player keeps his health for what comes next). */
+        /** What a long drop's HP costs: what's after him up here stays up here, so it doesn't make the healing down there dearer (what he knows of at the landing does: lowCost). */
+        double fallCost(float hp) { return hpCost(hp) * fallPrice / hpPrice; }
+        /** What the digs of a way cost him past their time with something after him: the HP it takes off him meanwhile (danger.hits_per_s_on_him, two at him at most), at what an HP costs him halfway down. Weighed between two ways found, never in the search: there it spread to no way at all (stage 2015). */
+        double chaseCost(java.util.stream.Stream<Act> acts) { return chased == 0 ? 0 : chased * acts.mapToDouble(a -> a instanceof Act.Dig d ? Math.max(0, digSeconds(d.pos())) : 0).sum(); }
         double hpCost(float hp) { return hp <= 0 ? 0 : (1 + hp * 3 + (hp > 4 ? (hp - 4) * (hp - 4) * 1.5 : 0)) * hpPrice; }
         /** -1: too close to a threat to stand there; else what being near them adds. */
         /** A landing in this cell tramples farmland (the game: a fall onto it past half a block turns it to dirt, its crop popped); in water there's no fall. */
@@ -834,7 +847,7 @@ public final class ActionPath {
             this.nether = level.dimensionType().ultraWarm(); this.digWorld = w("path.nether_dig_world", 7); this.putWorld = w("path.nether_put_world", 18); // (a dig matches NetherRoute's ~1.6 s a netherrack cell: the two planners priced it 1.5 and 9 walk-steps)
             this.g = g; this.level = level; this.canPlace = canPlace; this.mode = mode; this.failedAt = failedAt; this.now = now;
             this.bodyFrom = g == null ? null : com.claudemod.entity.body.Controls.refusedFrom(g, 20 * 30);
-            this.hp = Leaps.health(g); this.margin = Leaps.margin(g); this.hpPrice = Leaps.hpPrice(g); this.fightKeep = g.work.fightAheadHp(); this.healS = new double[fightKeep > 0 ? (int) Math.ceil(fightKeep) + 2 : 1]; for (int k = 1; k < healS.length; k++) healS[k] = com.claudemod.entity.life.Food.regenS(g, k); this.clutch = !level.dimensionType().ultraWarm() && g.inventory.count(s0 -> s0.is(net.minecraft.world.item.Items.WATER_BUCKET)) > 0;
+            this.hp = Leaps.health(g); this.margin = Leaps.margin(g); this.hpPrice = Leaps.hpPrice(g); int aft = Leaps.after(g); this.fallPrice = aft == 0 ? hpPrice : Leaps.hpPrice(g, aft); this.chased = aft == 0 ? 0 : Math.min(2, aft) * com.claudemod.entity.life.Weights.w("danger.hits_per_s_on_him", 0.5) * com.claudemod.entity.life.Decide.throughArmor(g, com.claudemod.entity.life.Decide.hitHp()) * hpCost(Math.max(1, hp / 2)) / Math.max(1, hp / 2); this.fightKeep = g.work.fightAheadHp(); this.healS = new double[fightKeep > 0 ? (int) Math.ceil(fightKeep) + 2 : 1]; for (int k = 1; k < healS.length; k++) healS[k] = com.claudemod.entity.life.Food.regenS(g, k); this.clutch = !level.dimensionType().ultraWarm() && g.inventory.count(s0 -> s0.is(net.minecraft.world.item.Items.WATER_BUCKET)) > 0;
             this.maxPuts = !canPlace ? 0 : moveBlocks(g); this.fireProof = !canPlace ? 0 : maxPuts - spareWood(g); // (what scaffoldBlock picks from, its wood fallback too: 2 netherrack and 67 logs planned "2 blocks to put", no way up off his bridge, death 109 11-07, stage 1004: netherrack and blackstone too, or a Nether way with only those on him planned no block put down)
             this.owner = g.getTarget() instanceof net.minecraft.server.level.ServerPlayer p ? p : null;
             this.bp = com.claudemod.director.ClaudeLife.bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty();
@@ -1120,7 +1133,7 @@ public final class ActionPath {
                 boolean clutched = clutch && f.down() >= 6 && !water(f.land()) && bs(f.land().below()).isFaceSturdy(level, f.land().below(), Direction.UP); // (water placed on the landing's top as he comes down: the fall does nothing; live 17:13-17:28 12-12 World 20 he stood on his own floating block 35 up with a water bucket, every drop "0 after, under the 6 he keeps", 15 min; stage 2312)
                 float fhp0 = clutched ? 0f : f.hp();
                 if (why != null) { refuse(what, Leaps.cost(f) + ": " + why); continue; }
-                double cost = 1.2 + f.down() * 0.05 + hpCost(fhp0) + keepCost(fhp0) + (clutched ? w("path.clutch_risk", 0.05) * hpCost(f.hp()) + 2 : 0) + f.extraSec() * 2 + (water(f.land()) ? 1 : 0) + failPenalty(f.land()) + (trample(f.land()) ? w("path.trample", 40) : 0);
+                double cost = 1.2 + f.down() * 0.05 + fallCost(fhp0) + keepCost(fhp0) + lowCost(f.land(), fhp0) + (clutched ? w("path.clutch_risk", 0.05) * hpCost(f.hp()) + 2 : 0) + f.extraSec() * 2 + (water(f.land()) ? 1 : 0) + failPenalty(f.land()) + (trample(f.land()) ? w("path.trample", 40) : 0);
                 double av = avoidCost(f.land()); if (av < 0) continue; cost += av + ledgeRisk(f.land(), clutched);
                 List<Act> acts = new ArrayList<>(); acts.add(new Act.Leap(feet.immutable(), f.land().immutable(), Leaps.DROP, f.down(), fhp0, cost));
                 out.add(new Move(f.land().immutable(), cost, acts));
@@ -1138,7 +1151,7 @@ public final class ActionPath {
                 String what = "dig the floor off " + feet.toShortString() + " " + d.getName() + " and drop";
                 if (crowd(f.land()) != null) { refuse(what, crowd(f.land())); continue; }
                 if (hp - hurtNow - fhp < margin) { refuse(what, down + " down is " + Leaps.fmt(fhp) + " HP: he's at " + Leaps.fmt(hp - hurtNow) + ", under the " + (int) margin + " he keeps"); continue; }
-                double cost = (sec + w("path.dig_overhead_s", 0.05)) * digPerS() + (sec > 0 ? digWorld(fl) : 0) + 1.2 + down * 0.05 + hpCost(fhp) + keepCost(fhp) + failPenalty(f.land());
+                double cost = (sec + w("path.dig_overhead_s", 0.05)) * digPerS() + (sec > 0 ? digWorld(fl) : 0) + 1.2 + down * 0.05 + fallCost(fhp) + keepCost(fhp) + lowCost(f.land(), fhp) + failPenalty(f.land());
                 double av = avoidCost(f.land()); if (av < 0) continue; cost += av + ledgeRisk(f.land(), clutch && down >= 6 && !water(f.land()));
                 List<Act> acts = new ArrayList<>(); acts.add(new Act.Dig(fl.immutable())); acts.add(new Act.Leap(feet.immutable(), f.land().immutable(), Leaps.DROP, down, fhp, cost));
                 out.add(new Move(f.land().immutable(), cost, acts));
@@ -1176,7 +1189,7 @@ public final class ActionPath {
                             if (missedHere(land)) { refuse(what, "he missed that landing in the last 2 min: the way round"); continue; } /* live 00:13: the same sprint-jump over 2 up 1 missed 5 times in 10 s; a +6 penalty was still cheaper than the hill */
                             float jhp = water(land) || climbable(land) ? 0 : Leaps.damage(g, level, 1.2522f - dy, bs(land.below())); // (the arc's top counts: coming down 2 is 1 HP, 3 is 2)
                             if (hp - hurtNow - jhp < margin) { refuse(what, Leaps.fmt(jhp) + " HP coming down, under the " + (int) margin + " he keeps"); continue; }
-                            double cost = (i + 1) * 0.8 + 0.6 + (kind == Leaps.SPRINT_JUMP ? 0.4 : 0) + hpCost(jhp) + keepCost(jhp) + Leaps.missRisk(i, dy) * (hpCost(missHp) * 4 + missDepth * 2 + 4) + failPenalty(land) + (trample(land) ? w("path.trample", 40) : 0); // (a jump's landing tramples farmland at any height)
+                            double cost = (i + 1) * 0.8 + 0.6 + (kind == Leaps.SPRINT_JUMP ? 0.4 : 0) + hpCost(jhp) + keepCost(jhp) + lowCost(land, jhp) + Leaps.missRisk(i, dy) * (hpCost(missHp) * 4 + missDepth * 2 + 4) + failPenalty(land) + (trample(land) ? w("path.trample", 40) : 0); // (a jump's landing tramples farmland at any height)
                             double av = avoidCost(land); if (av < 0) continue; cost += av;
                             List<Act> acts = new ArrayList<>(); acts.add(new Act.Leap(feet.immutable(), land.immutable(), kind, Math.max(0, -dy), jhp, cost));
                             out.add(new Move(land.immutable(), cost, acts));
@@ -1221,7 +1234,7 @@ public final class ActionPath {
                             if (missedHere(land)) { refuse(what, "he missed that landing in the last 2 min"); continue; }
                             float jhp = water(land) || climbable(land) ? 0 : Leaps.damage(g, level, 1.2522f - dy, bs(land.below()));
                             if (hp - hurtNow - jhp < margin) { refuse(what, Leaps.fmt(jhp) + " HP coming down"); continue; }
-                            double cost = (i + 1) * 1.13 + 0.6 + (kind == Leaps.SPRINT_JUMP ? 0.4 : 0) + hpCost(jhp) + keepCost(jhp) + Leaps.missRisk(eq, dy) * (hpCost(missHp) * 4 + missDepth * 2 + 4) + failPenalty(land) + (trample(land) ? w("path.trample", 40) : 0);
+                            double cost = (i + 1) * 1.13 + 0.6 + (kind == Leaps.SPRINT_JUMP ? 0.4 : 0) + hpCost(jhp) + keepCost(jhp) + lowCost(land, jhp) + Leaps.missRisk(eq, dy) * (hpCost(missHp) * 4 + missDepth * 2 + 4) + failPenalty(land) + (trample(land) ? w("path.trample", 40) : 0);
                             double av = avoidCost(land); if (av < 0) continue; cost += av;
                             List<Act> acts = new ArrayList<>(); acts.add(new Act.Leap(feet.immutable(), land.immutable(), kind, Math.max(0, -dy), jhp, cost));
                             out.add(new Move(land.immutable(), cost, acts));

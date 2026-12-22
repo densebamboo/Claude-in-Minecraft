@@ -29,7 +29,8 @@ final class PathStages {
             case 2634: return st2634(stage, t, c, h, level, mock);
             case 2628: return st2628(stage, t, c, h, level, mock);
             case 2638: return st2638(stage, t, c, h, level, mock);
-            case 2640: case 2646: return st2640(stage, t, c, h, level, mock);
+            case 2564: return st2564(stage, t, c, h, level, mock);
+            case 2640: case 2646: case 2949: return st2640(stage, t, c, h, level, mock);
             case 2645: return st2645(stage, t, c, h, level, mock);
             case 2647: return st2647(stage, t, c, h, level, mock);
             case 2649: return st2649(stage, t, c, h, level, mock);
@@ -2165,7 +2166,7 @@ final class PathStages {
     }
     /** Stage 2640 (D2D 12-18, rehearsal s1-d732 on d7328414, wip/reh-s1-d732.log 00:45:49-00:46:07: stepped off at 578, 73, -243 and fell 4 into his own shaft past its mouth; "to 578, 67, -241 (1 blocks off): 3 legs, over the land to his own way down at 578, 74, -243, 3 cells of his trail down to it", the mouth above him, and the walk's made way dug a staircase up to it, 14 cells of hillside; then he leapt back down the same shaft). His own way down: a mouth on the land, a shaft 10 down, a stair on 20 to a spot 30 down; him at the shaft's foot: the way on is his trail from there, never up to its mouth. */
     static boolean st2640(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        BlockPos o = new BlockPos(61200, 100, 53400), me = o.offset(0, -10, 0), to = stage[0] == 2646 ? o.offset(1, -11, 0) : o.offset(20, -30, 0); /* (2646, s1-ca26 02:54:32: the walk to the first cell on past him, 1 off: "to 578, 67, -241 (1 blocks off): 1 legs, on his own way down already at 578, 67, -241", the one leg the walk itself, split again 4 times in 0.15 s as he slid off the ledge) */
+        BlockPos o = new BlockPos(61200, 100, 53400), me = o.offset(0, -10, 0), to = stage[0] == 2646 ? o.offset(1, -11, 0) : stage[0] == 2949 ? o.offset(6, -16, 0) : o.offset(20, -30, 0); /* (2646, s1-ca26 02:54:32: the walk to the first cell on past him, 1 off: "to 578, 67, -241 (1 blocks off): 1 legs, on his own way down already at 578, 67, -241", the one leg the walk itself, split again 4 times in 0.15 s as he slid off the ledge) */
         if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.nav.Route.forgetTrail(c); }
         c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
@@ -2177,6 +2178,14 @@ final class PathStages {
             com.claudemod.entity.nav.Route.trailForTest(c, rows.toArray(new int[0][]));
             ClaudeBodyTest.hStart(c, h, level, mock, me); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); return true; }
         if (t[0] < 30) { c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); return true; }
+        if (stage[0] == 2949) { // (rr-audit 02:19:47 12-22, following them: 5 cells of his trail left past him made one leg, the walk itself: split into itself 428 times, 23 s on the spot. He walks it, as he does live)
+            if (t[0] == 30) { c.tasks.add(new com.claudemod.entity.life.Task.GoTo(to, 1.0)); return true; }
+            boolean there = Math.sqrt(c.blockPosition().distSqr(to)) <= 1.5; if (!there && t[0] < 30 + 20 * 10) return true;
+            String got = (there ? "there" : "not there") + " after " + String.format("%.1f", (t[0] - 30) / 20.0) + " s, 5 cells of his own trail to go, at " + c.blockPosition().subtract(me).toShortString() + " from where he stood, doing " + c.currentTask + ", queue " + c.tasks.size() + ", his last route: " + com.claudemod.entity.nav.Route.lastWhy;
+            com.claudemod.entity.nav.Route.forgetTrail(c); c.tasks.clear(); c.currentTask = null; c.getInventory().clearContent();
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -40, -8), o.offset(30, 8, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+            check(there, "a short walk down his own trail split into itself: " + got); pass(stage, t, got); return true; }
         var plan = com.claudemod.entity.nav.Route.expand(c, level, to, 1.0); BlockPos first = null; if (plan != null) for (var x : plan) if (x instanceof com.claudemod.entity.life.Task.GoTo go) { first = go.pos(); break; }
         String how = (plan != null && com.claudemod.entity.nav.Route.walkerTakes(plan) ? "the walker's: " : "") + "at his shaft's foot " + me.toShortString() + ", 10 under its mouth, the way to " + to.toShortString() + ": " + (plan == null ? "no legs" : plan.size() + " step(s), the first leg " + (first == null ? "none" : first.toShortString() + " (" + (first.getY() - me.getY()) + " up)"));
         com.claudemod.entity.nav.Route.forgetTrail(c); c.tasks.clear(); c.getInventory().clearContent();
@@ -2186,6 +2195,25 @@ final class PathStages {
         if (stage[0] == 2646) { check(com.claudemod.entity.nav.Route.walkerTakes(plan) || !(plan.size() == 1 && to.equals(first)), "a walk 1 off along his own way down routed as one leg, the walk itself: " + how); pass(stage, t, how); return true; }
         check(first.getY() <= me.getY() + 1, "a leg up to his shaft's mouth he has fallen past: " + how);
         pass(stage, t, how); return true;
+    }
+    /** Stage 2564 (rr-audit 01:40 12-22, body audit row 8: 230 rounds in a minute at one ladder): two ways through a wall, both dug; the near one's step is a walk on the queue's record as ended with nothing changed. The same way was planned again and again, or the walk given up, with the other gap four along. He takes the other gap. */
+    static boolean st2564(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(61400, 100, 53400), goal = o.offset(7, 0, 0), step = o.offset(4, 1, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.nav.Route.forgetTrail(c); }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -1, -3), o.offset(10, 6, 7))) { boolean in = q.getX() > o.getX() - 3 && q.getX() < o.getX() + 10 && q.getZ() > o.getZ() - 3 && q.getZ() < o.getZ() + 7 && q.getY() >= o.getY() && q.getY() < o.getY() + 6 /* (roofed: out under the sky his walks don't dig) */, wall = q.getX() == o.getX() + 4; level.setBlock(q, in && !wall ? Blocks.AIR.defaultBlockState() : Blocks.BEDROCK.defaultBlockState(), 2 | 16); }
+            for (BlockPos q : new BlockPos[] {step, step.above(), o.offset(4, 0, 4), o.offset(4, 1, 4)}) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16);
+            ClaudeBodyTest.hStart(c, h, level, mock, o.west(2)); level.setDayTime(6000); mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); return true; }
+        if (t[0] < 30) { c.tasks.clear(); c.currentTask = null; c.skillQueue.clear(); c.teleportTo(o.getX() - 1.5, o.getY(), o.getZ() + 0.5); return true; }
+        if (t[0] == 30) { var leg = new com.claudemod.entity.life.Task.GoTo(step, 0.9); com.claudemod.entity.life.Gate.started(c, leg); com.claudemod.entity.life.Gate.ended(c, leg, null); c.tasks.add(new com.claudemod.entity.life.Task.GoTo(goal, 0.9)); return true; }
+        boolean there = c.blockPosition().distManhattan(goal) <= 1; if (!there && t[0] < 30 + 20 * 15) return true;
+        var no = c.attempts.why(com.claudemod.entity.life.Attempts.Kind.WALK, goal);
+        String how = (there ? "through" : "not through") + " after " + (t[0] - 30) / 20.0 + " s, at " + c.blockPosition().subtract(o).toShortString() + ", the near gap " + (level.getBlockState(step).isAir() ? "dug" : "shut") + ", the other " + (level.getBlockState(o.offset(4, 0, 4)).isAir() ? "dug" : "shut") + ", queue refusals " + com.claudemod.entity.life.Gate.refused(c) + ", said: " + (no == null ? "nothing" : no.reason() + " " + no.detail());
+        c.tasks.clear(); c.currentTask = null; c.getInventory().clearContent(); for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, -1, -3), o.offset(10, 6, 7))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2 | 16);
+        ClaudeBodyTest.hEnd(c, level, o); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL); TripStages.home(c, h, level);
+        check(there, "a gap four along, and the way over the step he's refused planned again: " + how); pass(stage, t, how); return true;
     }
     private static net.minecraft.world.entity.Mob s2619S;
     /** Stage 2619 (D2D 12-17, rehearsal s1-171a on 171abadc, wip/reh-s1-171a.log 18:12:20-18:12:53, on the land at night: "fight.flee (Stray (Stray 4 (asked for)), health 15, armor 6): fight ~284 s (3 swings, ~8 HP of hits); run ~79 s (~3 HP getting away (~3 of it arrows on the way out of their sight), then the fight at full health): run". Each hide was seen again 1-2 s after he got there ("the Stray 6 off sees him again at 465, 65, -243 (hide 1 in a row seen again)"), an arrow with it: a stray walks to a target it can't see, its bow drawn, so a hide heals him only for its walk round. Three hides, 9 arrows, 20 -> 0. Here: the same stray 4 off (noAi, on him), a wall beside him that breaks its sight a step away, 15 HP, armor 6, a diamond sword and the live kit (3 diamonds, an iron pick, a bow, one cooked cod), fed, its saturation spent on the run in, at night: the run is priced as the fight it comes back to, and he fights. */

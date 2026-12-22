@@ -164,11 +164,12 @@ public final class ActionPath {
         void keep(Node n) { long k = n.feet.asLong(); var l = best.get(k); if (l == null) { l = new ArrayList<>(2); best.put(k, l); } l.removeIf(a -> beats(n, a.g(), a.puts(), a.fire(), a.wet(), a.hurt())); l.add(n); }
         boolean kept(Node n) { var l = best.get(n.feet.asLong()); if (l != null) for (Node a : l) if (a == n) return true; return false; }
         Iterable<Node> allKept() { List<Node> o = new ArrayList<>(); for (var l : best.values()) o.addAll(l); return o; }
+        final java.util.Set<BlockPos> heldWalks; // (Gate.heldWalks: legs the queue would turn away)
         final boolean scarce; int expanded; long spent; int slices, lastTick, firstTick; String key = "";
         final int swimCap; // the most cells in a row under water a way may swim
         Search(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to, double within, boolean canPlace, int budget, Mode mode, Map<BlockPos, Integer> failedAt, int now, List<net.minecraft.world.phys.Vec3> avoid, double w) {
             this.g = g; this.level = level; this.from = from; this.to = to; this.within = within; this.w = w; this.budget = budget; this.mode = mode; firstTick = g.tickCount;
-            c = new Costs(g, level, canPlace, mode, failedAt, now); c.avoid = avoid;
+            c = new Costs(g, level, canPlace, mode, failedAt, now); c.avoid = avoid; heldWalks = com.claudemod.entity.life.Gate.heldWalks(g);
             open.add(new Node(from.immutable(), 0, w * h(from, to), null, List.of(), 0, 0f, 0, 0));
             keep(open.peek());
             int air = g.getAirSupply(); swimCap = air < 120 && c.water(from.above()) && !c.water(to.above()) && c.passable(to.above()) ? Math.max(1, Math.max(0, air) / 10 + Math.max(0, (int) g.getHealth() - 2)) : Math.max(1, air / 20); // half the air left, there and back; short of air under water with the air his goal, no way back is needed: all of it, and the drowning his health takes (2 HP and 2 cells a second) less a heart (at air 0 half was nothing: every swim over a cell refused, the one to the air 4 off too, death 551 live 21:55 11-19, stage 1785)
@@ -211,7 +212,7 @@ public final class ActionPath {
                     int ww = c.wetWork(n.feet, m.acts); if (ww > 0 && n.wet + ww > swimCap) { c.airRefused++; c.swimCap = swimCap; continue; } // (his digs and puts with his head under water spend his air as the swim does)
                     int nw = c.water(m.feet.above()) || c.water(m.feet) && !c.passable(m.feet.above()) ? n.wet + 1 + ww : 0; // (under water with no air: water over his head, or a 1-high flooded passage with rock over it; the rock read as air started the run again at every cell: 27 in a row on a 15-cell breath, death 43 live 23:13 11-21, stage 1792)
                     if (nw > swimCap) { c.airRefused++; c.swimCap = swimCap; continue; } // a swim under water no longer than half the air he has left (~10 ticks a cell): there and back, a player turns back from an unknown flooded passage while he still can (live 12:02 11-04: 10 cells in, drowned); half of what's left, not half a full tank less what's spent: at air 119 that refused every move, the one up to the air too (D2D review 84, stage 1557)
-                    double ng = n.g + m.cost + (swimDear > 0 && c.water(m.feet) ? swimDear : 0);
+                    double ng = n.g + m.cost + (!heldWalks.isEmpty() && !m.feet.equals(to) && heldWalks.contains(m.feet) ? com.claudemod.entity.life.Weights.w("path.held_walk", 60) : 0) /* (a leg the queue would turn away: another way up to ~10 s longer is taken; with none, the queue's no is said at once (queueWay)) */ + (swimDear > 0 && c.water(m.feet) ? swimDear : 0);
                     if (beaten(m.feet, ng, np, nf, nw, nh)) continue;
                     Node nn = new Node(m.feet, ng, ng + w * h(m.feet, to), n, m.acts, np, nh, nw, nf);
                     keep(nn); open.add(nn);

@@ -152,6 +152,12 @@ public final class Gate {
         for (var e : bk.entrySet()) if (e.getKey() instanceof Task.Place pl && pl.pos().equals(p) && changedSince(g, p, e.getValue()) == null) return true;
         return false;
     }
+    /** The same for walks: each spot a walk of his ended at with nothing changed, and nothing has since. A search reads them once, so no way goes by a leg the queue turns away (the same way planned and dropped 230 rounds in a minute at one ladder, rr-audit 01:40 12-22; stage 2564). Asks only. */
+    public static java.util.Set<BlockPos> heldWalks(ClaudeEntity g) {
+        Map<Task, Rec> bk = BOOK.get(g.getUUID()); if (bk == null || bk.isEmpty()) return java.util.Set.of();
+        java.util.Set<BlockPos> out = new java.util.HashSet<>(); for (var e : bk.entrySet()) if (e.getKey() instanceof Task.GoTo go && !go.equals(g.currentTask) && changedSince(g, go.pos(), e.getValue()) == null) out.add(go.pos());
+        return out;
+    }
     public static boolean admits(ClaudeEntity g, Task t) {
         if ((t instanceof Task.Break || t instanceof Task.Place) && !referee(g, t)) return false;
         Map<Task, Rec> bk = BOOK.get(g.getUUID()); if (bk == null || bk.isEmpty()) return true;

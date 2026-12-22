@@ -179,6 +179,29 @@ public final class PortalMap {
                 if (n > bestN) { bestN = n; best = f; } } }
         return best;
     }
+    /** p is inside a portal: a portal's own block (any mod's), or the air of a nether frame standing unlit. */
+    private static boolean inside(ServerLevel level, BlockPos p) {
+        var s = level.getBlockState(p); if (s.getBlock() instanceof net.minecraft.world.level.block.Portal) return true;
+        if (!s.canBeReplaced()) return false;
+        boolean by = false; for (Direction d : Direction.Plane.HORIZONTAL) if (level.getBlockState(p.relative(d)).is(Blocks.OBSIDIAN) || level.getBlockState(p.relative(d, 2)).is(Blocks.OBSIDIAN)) by = true; // (a frame's side is 1 or 2 off: most air is told apart here)
+        if (by) for (BlockPos q : new BlockPos[] {p, p.below()}) { BlockPos[] f = frameOf(level, q); if (f == null) continue; // (frameOf looks from a frame's lower cells)
+            BlockPos r = f[3].subtract(f[1]), v = p.subtract(f[0]); int along = v.getX() * r.getX() + v.getZ() * r.getZ(), off = v.getX() * r.getZ() + v.getZ() * r.getX();
+            if (off == 0 && along >= 0 && along <= 1 && v.getY() >= 0 && v.getY() <= 2) return true; }
+        return false;
+    }
+    /** p is of a portal, anyone's, lit or standing unlit: its inside, or its frame round that (whatever it's built of, while it's lit). */
+    public static boolean partOf(ServerLevel level, BlockPos p) {
+        if (inside(level, p)) return true; var s = level.getBlockState(p); if (s.canBeReplaced()) return false; boolean obsidian = s.is(Blocks.OBSIDIAN) || s.is(Blocks.CRYING_OBSIDIAN);
+        for (Direction d : Direction.values()) { BlockPos q = p.relative(d); var n = level.getBlockState(q); var ax = net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_AXIS;
+            if (n.getBlock() instanceof net.minecraft.world.level.block.Portal ? !n.hasProperty(ax) || d.getAxis() == Direction.Axis.Y || d.getAxis() == n.getValue(ax) /* (the rock in front of it is no frame) */ : obsidian && inside(level, q)) return true; }
+        return false;
+    }
+    /** p is open and a portal's inside is beside it: where he stands to walk in. */
+    public static boolean before(ServerLevel level, BlockPos p) {
+        if (!level.getBlockState(p).getCollisionShape(level, p).isEmpty()) return false;
+        for (Direction d : Direction.Plane.HORIZONTAL) if (inside(level, p.relative(d))) return true;
+        return false;
+    }
     static BlockPos lowest(ServerLevel level, BlockPos c) { BlockPos p = c; while (level.getBlockState(p.below()).is(Blocks.NETHER_PORTAL)) p = p.below(); return p.immutable(); }
 
     /** Called where ClaudeEntity.tick sees the dimension change: both sides noted and linked (learned by walking through). */

@@ -4011,6 +4011,7 @@ public final class ClaudeLife {
                             return "need " + miss + " for the " + target + " first: " + Procure.describe(plan.steps());
                         }
                     }
+                    { String tn = tableNext(g, st, r); if (tn != null) return tn; }
                     String gather = miss.contains("cobble") || miss.contains("stone") ? "cobblestone"
                             : miss.contains("plank") || miss.contains("log") || miss.contains("stick") ? "logs" : null;
                     if (gather != null && g.tickCount - g.gatherForCraftTick > 20 * 120) {
@@ -11148,6 +11149,12 @@ public final class ClaudeLife {
     }
 
     /** No spot for his table right here (out in the water) with one in his pack: the shore or open ground first, as his furnace goes, then the craft. Null: not that. World 20: 40 "could not find a spot to put a crafting table" in the sea, each a failed craft and a replan, at 19:48 12-12 a "could you help with that?" to the user with a table on him (stage 2350). */
+    /** A craft with all it takes but the table, and none to make one of: the table first (its craft fetches the planks), then this one again. Null: it lacks something else, or that was tried a moment ago. */
+    static String tableNext(ClaudeEntity g, Skills.Step st, Crafting.Result r) {
+        String k = "table for " + st.target(); if (!r.needsTable() || g.inventory.count(t -> t.is(Items.CRAFTING_TABLE)) > 0 || g.tickCount - g.expandTicks.getOrDefault(k, -100000) <= 20 * 30) return null;
+        g.expandTicks.put(k, g.tickCount); g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("craft", "crafting_table", 1));
+        return "a crafting table first, then the " + st.target();
+    }
     static String tableShore(ClaudeEntity g, ServerLevel level, Skills.Step st, Item item) {
         if (!Crafting.needsTable(level, item) || g.inventory.count(t0 -> t0.is(Items.CRAFTING_TABLE)) == 0 || !Integer.valueOf(g.tickCount).equals(g.attempts.counters.get("tableNoSpot"))) return null;
         return toOpenGround(g, level, st, "a crafting table");
@@ -11195,6 +11202,7 @@ public final class ClaudeLife {
                 boolean askedCraft = g.lastStep != null && g.lastStep.skill().equals("craft"); // (his step in hand is a craft: the table's chain is part of it, wood fetched however it comes)
                 boolean woodStored = !askedCraft && com.claudemod.entity.life.ChestLedger.where(g, level, s0 -> s0.is(ItemTags.LOGS) || s0.is(ItemTags.PLANKS)).stream().anyMatch(sp -> sp.dist() <= 48);
                 if (!askedCraft && !woodStored) { String k0 = "tableNoWood"; Integer said0 = g.attempts.counters.get(k0); if (said0 == null || g.tickCount - said0 > 20 * 60 || g.tickCount < said0) { g.attempts.counters.put(k0, g.tickCount); ClaudeMod.LOGGER.info("[Claude skill] no table for the {}: missing {} ({} logs, {} planks on him), none in his chests, and it's no craft he was asked for: no wood errand for it now, it waits for wood (ClaudeLife.ensureCraftingTable)", Crafting.name(target), r.missing(), g.inventory.count(t -> t.is(ItemTags.LOGS)), g.inventory.count(t -> t.is(ItemTags.PLANKS))); } return false; } // (193: dig_down's craftSwordIfCan queued a crafting table's wood trip mid-mine, and the no-trees scouting behind it walked him off his stairs for 300 s)
+                if (askedCraft && item(g.lastStep.target()) == target) return false; // (the craft in hand is this one's: its skill queues what it lacks, the table last (tableNext); queued here as well, "a table, then the sword again" ran after its own "logs, planks, sticks, the sword": two swords, 2 diamonds gone, dragon run 08:21:53-08:23:33 12-22; stage 3045)
                 if (g.skillQueue.stream().noneMatch(s0 -> s0.skill().equals("craft") && s0.target().equals("crafting_table"))) { // a table's planks come from his logs, his chest's or a tree, like any craft's (the craft skill fetches them): then the craft again (17:27 "could not make a crafting table" every 5 s, no planks on him, logs in his chest)
                     g.skillQueue.addFirst(new Skills.Step("craft", Crafting.name(target), 1)); g.skillQueue.addFirst(new Skills.Step("craft", "crafting_table", 1));
                     ClaudeMod.LOGGER.info("[Claude skill] a crafting table first (its planks fetched), then the {} again", Crafting.name(target));
@@ -14925,9 +14933,40 @@ public final class ClaudeLife {
     public static boolean pastHisPick(ClaudeEntity g, ServerLevel level, BlockPos p) { BlockState s = level.getBlockState(p); return MineBlueprint.ore(s) && s.requiresCorrectToolForDrops() && g.inventory.find(x -> x.isCorrectToolForDrops(s)).isEmpty(); }
     /** A cell his tunnel goes through next: 1-3 ahead of his face, across its width, floor to roof (the patch rule's "no patch where air will be"). */
     public static boolean aheadOfFace(ClaudeEntity g, BlockPos q) { MineBlueprint b = g.blueprint; if (b == null || b.isEmpty()) return false; BlockPos fc0 = b.face(); Direction ed0 = b.exitDir(); if (fc0 == null || ed0 == null || !ed0.getAxis().isHorizontal()) return false; for (int k = 1; k <= 3; k++) for (int w = -(b.width - 1); w <= b.width - 1; w++) for (int y = 0; y < b.height + 1; y++) if (q.equals(fc0.relative(ed0, k).relative(ed0.getClockWise(), w).above(y))) return true; return false; }
+    /** What somebody built and uses at p, neither rock to his mine's digs nor a hole to its patches: a portal, a station or store that isn't his to take up (WorkGoal.doBreak's rule), somebody's bed, a player's building. What it is; null: none of it. */
+    static String inUse(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        if (com.claudemod.entity.life.PortalMap.partOf(level, p)) return "a portal";
+        BlockState s = level.getBlockState(p); if (s.isAir() || s.is(Blocks.SPAWNER)) return null; String name = s.getBlock().getName().getString();
+        if (s.hasBlockEntity() || s.is(Blocks.CRAFTING_TABLE)) { String whose = com.claudemod.entity.life.Owners.whose(g, p);
+            if (s.is(BlockTags.BEDS)) return whose == null ? null : whose + "'s " + name; // (his own goes up into the house)
+            boolean his = isTempStation(g, p) || stationPickup(p) || (g.myStations.contains(p) || g.notches.contains(p) || com.claudemod.entity.life.TempLedger.has(g, p)) && (s.is(Blocks.CRAFTING_TABLE) || s.is(Blocks.FURNACE) || level.getBlockEntity(p) instanceof net.minecraft.world.Container k && k.isEmpty());
+            return his ? null : (whose == null ? "a " : whose + "'s ") + name; }
+        var by = com.claudemod.entity.life.Owners.at(level, p); if (by == null) return null;
+        for (Direction d : Direction.values()) { BlockPos q = p.relative(d); if (com.claudemod.entity.life.Owners.at(level, q) != null && !(g.blueprint != null && g.blueprint.isWalk(q))) return by.name() + "'s " + name; } // (more of theirs past his rows: a wall of theirs. By itself in his tunnel: dropped there, his to clear, Owners.who)
+        return null;
+    }
+    /** The first thing of that kind in the cells of a row {@code at}, {@code wide} along r and his tunnel's height up, that he knows of: in sight, or against a cell he has dug. */
+    private static String builtRow(ClaudeEntity g, ServerLevel level, BlockPos at, Direction r, int wide, int tall) {
+        for (int c = 0; c < wide; c++) for (int y = 0; y < tall; y++) { BlockPos q = at.relative(r, c).above(y); String what = inUse(g, level, q); if (what == null) continue;
+            if (canSee(g, level, q) || java.util.Arrays.stream(Direction.values()).anyMatch(e -> isMineCell(g, q.relative(e)) && level.getBlockState(q.relative(e)).getCollisionShape(level, q.relative(e)).isEmpty())) return what + " at " + q.toShortString(); }
+        return null;
+    }
+    /** His tunnel runs into something somebody built and uses: a landing short of it (on rows he has dug, when it's right ahead) and a turn to the side that's clear of it, as at lava; no room for one: it ends there. What it was; null: nothing in the next rows. */
+    static String turnShort(ClaudeEntity g, ServerLevel level, MineBlueprint b, BlockPos next, Direction d) {
+        String what = null; int free = 0; while (free <= b.width && (what = builtRow(g, level, next.relative(d, free), d.getClockWise(), b.width, b.height)) == null) free++;
+        MineBlueprint.Segment last = b.lastMain(); if (what == null || last == null) return null;
+        int back = Math.max(0, b.width - free - (last.kind == MineBlueprint.Kind.STAIRS && last.n > b.width ? 1 : 0)); // (a turn off the stairs starts on their last step: MineBlueprint.turn)
+        if (back == 0 || last.kind != MineBlueprint.Kind.TURN && last.n > back) for (Direction t : new Direction[] {d.getClockWise(), d.getCounterClockWise()}) {
+            boolean shut = false; for (int k = -back; k < b.width - back && !shut; k++) { BlockPos side = next.relative(d, k).relative(t, t == d.getClockWise() ? b.width : 1);
+                shut = builtRow(g, level, side, t, b.width + 1, b.height) != null; for (int j = 0; j < b.width && !shut; j++) shut = lavaNear(g, level, side.relative(t, j)); }
+            if (shut) continue;
+            last.n -= back; b.invalidate(); b.turn(t); return what + " ahead: a landing short of it and a turn " + t.getName();
+        }
+        return what + " ahead, and no room beside it to turn";
+    }
     public static int bpReconcile(ClaudeEntity g, ServerLevel level, int from, int to, boolean front) {
         MineBlueprint b = g.blueprint; if (b == null || b.isEmpty()) return 0;
-        b.pastPick = p -> pastHisPick(g, level, p); // (ore his pick can't take: left in the wall, the row round it)
+        b.inUse = p -> inUse(g, level, p) != null; b.pastPick = p -> pastHisPick(g, level, p); // (ore his pick can't take: left in the wall, the row round it)
         List<Task> ts = b.reconcile(level, from, to);
         { final BlockPos fc0 = b.face(); final Direction ed0 = b.exitDir(); if (fc0 != null && ed0 != null && ed0.getAxis().isHorizontal()) ts.removeIf(t -> { if (!(t instanceof Task.Place pf)) return false; BlockPos q = pf.pos(); for (int k = 1; k <= 3; k++) for (int w = -(b.width - 1); w <= b.width - 1; w++) for (int y = 0; y < b.height + 1; y++) if (q.equals(fc0.relative(ed0, k).relative(ed0.getClockWise(), w).above(y))) { ClaudeMod.LOGGER.info("[Claude mine] not patching {}: the tunnel goes through there next (face {}, {})", q.toShortString(), fc0.toShortString(), ed0.getName()); return true; } return false; }); } // the user: no patch where air will be (the end wall at z -115 patched with the tunnel about to dig through it)
         if (g.inventory.count(x -> x.is(Items.IRON_PICKAXE) || x.is(Items.DIAMOND_PICKAXE) || x.is(Items.NETHERITE_PICKAXE)) == 0) ts.removeIf(t -> (t instanceof Task.Place pa && b.isArch(pa.pos())) || (t instanceof Task.Break bx && b.isArch(bx.pos()) && !MineBlueprint.ore(level.getBlockState(bx.pos())))); // the user: the arch is a milestone, built once he has iron (an iron pick), not on day one
@@ -15038,7 +15077,7 @@ public final class ClaudeLife {
             ClaudeMod.LOGGER.info("[Claude life] his bed at {} stands in his stairs: taking it up (beds go in the house)", head.toShortString());
             return;
         }
-        b.pastPick = p -> pastHisPick(g, level, p);
+        b.inUse = p -> inUse(g, level, p) != null; b.pastPick = p -> pastHisPick(g, level, p);
         List<Task> ts = b.reconcile(level, r - 6, r + 6);
         if (g.inventory.count(x -> x.is(Items.TORCH)) > 0) { // his mine lit as he passes, by distance: a branch's rows sit elsewhere in the row list than his, so one dug dark (no torches on him, 22:23 11-06) stayed dark; the mouths weren't in this sweep at all (the user 11-07: "missing a lot of torches on top of the right hand side tunnel entrances, and he's also skipped branches torches"; stage 886)
             BlockPos me1 = g.blockPosition();
@@ -15170,6 +15209,7 @@ public final class ClaudeLife {
             BlockPos next = b.nextStart(b.canStepDown(level));
             if (next == null) break;
             Direction d = b.exitDir();
+            { String bu = turnShort(g, level, b, next, d); if (bu != null) { why = bu; if (b.exitDir() != d) continue; break; } } // (turned: on from there, the landing itself may lie on rows he has dug; stage 3044)
             if (lavaNear(g, level, next) || lavaNear(g, level, next.relative(d)) || lavaNear(g, level, next.relative(d, 2))) { // lava, or a hazard, in the next rows: a landing and a right-angle turn
                 Direction t = d.getClockWise(); if (lavaNear(g, level, next.relative(t, 2)) || lavaNear(g, level, next.relative(t, 3))) t = d.getCounterClockWise();
                 b.turn(t); why = "lava ahead: a landing and a turn " + t.getName(); break;
@@ -15381,9 +15421,9 @@ public final class ClaudeLife {
                   for (int i = 0; i < first; i++) if (rsU.get(i).segment() == si) for (BlockPos f : rsU.get(i).feet()) if (!MineBlueprint.solid(level, f.below())) gap++;
                   for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { net.minecraft.world.item.ItemStack s1 = g.inventory.items.getItem(i); if (s1.is(Items.COBBLESTONE) || s1.is(Items.COBBLED_DEEPSLATE) || s1.is(Items.STONE) || s1.is(Items.ANDESITE) || s1.is(Items.DIORITE) || s1.is(Items.GRANITE) || s1.is(Items.TUFF) || s1.is(Items.DEEPSLATE)) fill += s1.getCount(); }
                   if (gap > fill) { nookSay(g, "branchGap" + s0.start.asLong(), "[Claude life] blueprint: his branch at " + s0.start.toShortString() + " stops past a gap of " + gap + " floor cell(s) and he has " + fill + " stone to floor it: left till he has the blocks (ClaudeLife branch finish)"); continue; } }
-                bpWalkTo(g, stop); // along his rows from wherever he is to where it stops: from its dug end straight on, never back to its mouth first (336/41 11-05, stage 717)
+                int tasks0 = g.tasks.size(), laid = s0.n; bpWalkTo(g, stop); // along his rows from wherever he is to where it stops: from its dug end straight on, never back to its mouth first (336/41 11-05, stage 717)
                 int n2 = bpReconcile(g, level, first, last, false);
-                if (n2 == 0) continue;
+                if (n2 == 0 || s0.n < laid) { while (g.tasks.size() > tasks0) g.tasks.removeLast(); if (s0.n < laid) { bpSync(g); rsU = b.rows(); } continue; } // (nothing to dig there, or cut back in the reconcile, its rows renumbered: no walk out to it, nor digs in the rows after it; as the push below, stage 874)
                 g.tasks.add(new Task.MineVisibleOres(3)); g.tasks.add(new Task.Pickup(20));
                 ClaudeMod.LOGGER.info("[Claude life] blueprint: his branch at {} was never dug out past {}: finishing it ({} task(s))", s0.start.toShortString(), stop.toShortString(), n2);
                 return "finishing my branch at " + s0.start.toShortString() + " (never dug out)";
@@ -15483,6 +15523,7 @@ public final class ClaudeLife {
         String why = null;
         for (int i = 0; i < length; i++) {
             BlockPos next = b.nextStart(false); Direction d = b.exitDir();
+            { String bu = turnShort(g, level, b, next, d); if (bu != null) { why = bu; if (b.exitDir() != d) continue; break; } }
             if (lavaNear(g, level, next) || lavaNear(g, level, next.relative(d))) { Direction t = d.getClockWise(); if (lavaNear(g, level, next.relative(t, 2))) t = d.getCounterClockWise(); b.turn(t); why = "lava ahead: a landing and a turn " + t.getName(); break; }
             if (b.extend(level) == null) { why = "its face is under my mine's floor y " + MineBlueprint.floorY(level); break; }
         }
@@ -15493,6 +15534,7 @@ public final class ClaudeLife {
         }
         bpSync(g);
         int n = 0; for (int[] run : newRowRuns(oldRows, b.rows())) n += bpReconcile(g, level, run[0], run[1], false); // the new main rows, then the new branch pair: never a branch cell off a tunnel not yet dug
+        if (why != null && n == 0 && b.rows().size() == before) return "failed: my tunnel can't go on from " + face.toShortString() + " (" + why + ")"; // (as bpDigDown: "0 cells" over and over is no digging)
         g.tasks.add(new Task.MineVisibleOres(3)); g.tasks.add(new Task.Pickup(20));
         ClaudeMod.LOGGER.info("[Claude life] blueprint: tunnel at y {} for {}: {} cell(s) more, {} task(s): {}", face.getY(), ore, b.rows().size() - before, n, b);
         return "strip mining my tunnel at y=" + face.getY() + " for " + ore + ": " + (b.rows().size() - before) + " cells" + (why != null ? " (" + why + ")" : "");
@@ -15549,9 +15591,9 @@ public final class ClaudeLife {
                   for (int i = 0; i < first; i++) if (rsU.get(i).segment() == si) for (BlockPos f : rsU.get(i).feet()) if (!MineBlueprint.solid(level, f.below())) gap++;
                   for (int i = 0; i < g.inventory.items.getContainerSize(); i++) { net.minecraft.world.item.ItemStack s1 = g.inventory.items.getItem(i); if (s1.is(Items.COBBLESTONE) || s1.is(Items.COBBLED_DEEPSLATE) || s1.is(Items.STONE) || s1.is(Items.ANDESITE) || s1.is(Items.DIORITE) || s1.is(Items.GRANITE) || s1.is(Items.TUFF) || s1.is(Items.DEEPSLATE)) fill += s1.getCount(); }
                   if (gap > fill) { nookSay(g, "branchGap" + s0.start.asLong(), "[Claude life] blueprint: his branch at " + s0.start.toShortString() + " stops past a gap of " + gap + " floor cell(s) and he has " + fill + " stone to floor it: left till he has the blocks (ClaudeLife branch finish)"); continue; } }
-                bpWalkTo(g, stop); // along his rows from wherever he is to where it stops: from its dug end straight on, never back to its mouth first (336/41 11-05, stage 717)
+                int tasks0 = g.tasks.size(), laid = s0.n; bpWalkTo(g, stop); // along his rows from wherever he is to where it stops: from its dug end straight on, never back to its mouth first (336/41 11-05, stage 717)
                 int n2 = bpReconcile(g, level, first, last, false);
-                if (n2 == 0) continue;
+                if (n2 == 0 || s0.n < laid) { while (g.tasks.size() > tasks0) g.tasks.removeLast(); if (s0.n < laid) { bpSync(g); rsU = b.rows(); } continue; } // (nothing to dig there, or cut back in the reconcile, its rows renumbered: no walk out to it, nor digs in the rows after it; as the push below, stage 874)
                 g.tasks.add(new Task.MineVisibleOres(3)); g.tasks.add(new Task.Pickup(20));
                 ClaudeMod.LOGGER.info("[Claude life] blueprint: his branch at {} was never dug out past {}: finishing it ({} task(s))", s0.start.toShortString(), stop.toShortString(), n2);
                 return "finishing my branch at " + s0.start.toShortString() + " (never dug out)";
@@ -15645,10 +15687,10 @@ public final class ClaudeLife {
                 for (int k = 0; k < 8 && run.n < max && stopWhy == null; k++) {
                     BlockPos f0 = run.start.relative(run.dir, run.n);
                     for (int c0 = 0; c0 < b.width && stopWhy == null; c0++) for (int y = 0; y < 3 && stopWhy == null; y++) { BlockPos q = f0.relative(run.dir.getClockWise(), c0).above(y); var qs = level.getBlockState(q);
-                        stopWhy = b.isWalk(q) && !ridesBranch(g, level, b, q, run.dir) ? "his own tunnel at " + q.toShortString() : lavaNear(g, level, q) ? "lava he knows of by " + q.toShortString() : qs.hasBlockEntity() || qs.is(Blocks.CRAFTING_TABLE) ? "his " + qs.getBlock().getName().getString() + " at " + q.toShortString() : null; } // (never through his own furnace, chest or table: the tunnel opened on his mine furnace and he stood at it 2 min)
+                        stopWhy = b.isWalk(q) && !ridesBranch(g, level, b, q, run.dir) ? "his own tunnel at " + q.toShortString() : lavaNear(g, level, q) ? "lava he knows of by " + q.toShortString() : qs.hasBlockEntity() || qs.is(Blocks.CRAFTING_TABLE) ? "his " + qs.getBlock().getName().getString() + " at " + q.toShortString() : inUse(g, level, q) instanceof String u ? u + " at " + q.toShortString() : null; } // (never through his own furnace, chest or table: the tunnel opened on his mine furnace and he stood at it 2 min)
                     if (stopWhy == null) { run.n++; b.invalidate(); }
                 }
-            } else if (dug >= mine.size() || lavaNear(g, level, rs.get(mine.get(dug)).first()) || java.util.Arrays.stream(rs.get(mine.get(dug)).feet()).anyMatch(f -> { for (int y = 0; y < 3; y++) { var bs = level.getBlockState(f.above(y)); if (bs.hasBlockEntity() || bs.is(Blocks.CRAFTING_TABLE)) return true; } return false; })) { stopWhy = "lava he knows of or his station in row " + dug; run.n = dug; b.invalidate(); } // lava, or his own furnace/chest/table, at its undug end: the tunnel ends there
+            } else if (dug >= mine.size() || lavaNear(g, level, rs.get(mine.get(dug)).first()) || java.util.Arrays.stream(rs.get(mine.get(dug)).feet()).anyMatch(f -> { for (int y = 0; y < 3; y++) { var bs = level.getBlockState(f.above(y)); if (bs.hasBlockEntity() || bs.is(Blocks.CRAFTING_TABLE) || inUse(g, level, f.above(y)) != null) return true; } return false; })) { stopWhy = "lava he knows of, his station or something somebody built in row " + dug; run.n = dug; b.invalidate(); } // lava, or his own furnace/chest/table, at its undug end: the tunnel ends there
             if (run.n == dug) { nookSay(g, "runstop" + run.start.asLong(), "[Claude life] blueprint: no second tunnel " + run.dir.getName() + " from " + run.start.toShortString() + ": stopped at row " + dug + ": " + (stopWhy != null ? stopWhy : "nothing more on its plan") + " (ClaudeLife.bpOpenRun)"); if (fresh) { b.segments.remove(run); b.invalidate(); } continue; } // nothing to dig this way
             bpSync(g);
             rs = b.rows(); si = b.segments.indexOf(run); int first = -1, last = -1, lastDug = -1;

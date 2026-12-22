@@ -48,6 +48,8 @@ public final class MineBlueprint {
     public final List<BlockPos> dangers = new ArrayList<>(); // where his mine stood open to a cave he died by, or a spawner near it (ClaudeLife.noteMineDeath): no new branch runs at one
     private List<Row> rows; private Map<BlockPos, Role> roles; private Map<BlockPos, Integer> rowOf; // derived from the segments
     private Set<BlockPos> kept; private Map<Integer, List<BlockPos>> bends; // ore his pick can't take, left in the wall for later; the cells the row bends round it by (the user: "go round it")
+    public java.util.function.Predicate<BlockPos> inUse; // what somebody built and uses (ClaudeLife.inUse, set by the caller as pastPick is): no rock to a row, no hole to its walls; null: none
+    private boolean inUse(BlockPos p) { return inUse != null && inUse.test(p); }
     public java.util.function.Predicate<BlockPos> pastPick; // ore there needs a better pick than he carries (set by the caller, as keepOut; null: none)
     public Set<BlockPos> kept() { if (kept == null) kept = new HashSet<>(); return kept; } // (lazy: a field added live starts null)
 
@@ -334,6 +336,9 @@ public final class MineBlueprint {
             if (s.kind != Kind.BRANCH) continue;
             for (int k = 0; k < s.n; k++) { BlockPos f = s.start.relative(s.dir, k); if (level.getFluidState(f).is(net.minecraft.tags.FluidTags.LAVA) || level.getFluidState(f.above()).is(net.minecraft.tags.FluidTags.LAVA) || level.getFluidState(f.above(2)).is(net.minecraft.tags.FluidTags.LAVA)) { /* (lava over the head-high cell too: opening it drops the lava in; live 03:13 the hold refused 102,-57,245 while the plan dug on past it) */ if (level.getFluidState(f.above(2)).is(net.minecraft.tags.FluidTags.LAVA) && !level.getFluidState(f).is(net.minecraft.tags.FluidTags.LAVA) && !level.getFluidState(f.above()).is(net.minecraft.tags.FluidTags.LAVA)) f = f.above();  com.claudemod.ClaudeMod.LOGGER.info("[Claude life] branch at {} hit {} at {}: plugging it, the branch ends there", s.start.toShortString(), level.getFluidState(f).is(net.minecraft.tags.FluidTags.LAVA) ? level.getFluidState(f).getType() : level.getFluidState(f.above()).getType(), f.toShortString()); boolean lavaIt = level.getFluidState(f).is(net.minecraft.tags.FluidTags.LAVA) || level.getFluidState(f.above()).is(net.minecraft.tags.FluidTags.LAVA); boolean keep = keepLava && lavaIt && k > 0; boolean shut = lavaIt && k > 0 && solid(level, s.start.relative(s.dir, k - 1)) && solid(level, s.start.relative(s.dir, k - 1).above()); s.n = keep || shut ? k - 1 : k; cut = true; /* (the row before the lava still rock: it is the end wall; ended at the lava, that rock was to be dug, refused with lava behind it, and the plug had no face, by turns, review 124, stage 1221) */ if (lavaIt) lavaHit = keep || shut ? s.start.relative(s.dir, k - 1).immutable() : (level.getFluidState(f).is(net.minecraft.tags.FluidTags.LAVA) ? f : f.above()).immutable(); if (keep) com.claudemod.ClaudeMod.LOGGER.info("[Claude life] the goal wants lava: the branch ends one short at {}, the source left behind the plug", s.start.relative(s.dir, k - 1).toShortString()); break; } }
         }
+        for (Segment s : segments) if (s.kind == Kind.BRANCH) for (int k = 0; k < s.n; k++) { // dug up to something somebody built and uses: the branch ends in front of it (dragon run 07:40:28 12-22: "never dug out past 523, -58, -298", his portal's side column: two obsidian dug out, the inside walled up; stage 2026)
+            BlockPos f = s.start.relative(s.dir, k); if (k > 0 && !passable(level, f.relative(s.dir.getOpposite())) || !inUse(f) && !inUse(f.above())) continue;
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude life] branch at {} runs into {} somebody uses at {}: the branch ends there (MineBlueprint.reconcile)", s.start.toShortString(), level.getBlockState(inUse(f) ? f : f.above()).getBlock().getName().getString(), f.toShortString()); s.n = k; cut = true; }
         if (cut) invalidate();
         { // a branch of his dug off a tunnel row but missing from the plan (a lost record): taken back in as a branch, never walled (the user: he walled off his iron branches after the record lost them). Only his branch's shape counts: straight, 1 wide, 2+ high, rock walls and a ceiling, 3+ long; a cave mouth doesn't look like that and still gets walled
             List<Row> rs0 = rows(); roles(); boolean adopted = false;
@@ -365,12 +370,14 @@ public final class MineBlueprint {
         List<Row> rs = rows(); roles();
         List<Task> out = new ArrayList<>();
         Set<BlockPos> seen = new LinkedHashSet<>();
+        Segment ended = null; // (a tunnel with somebody's thing in a row of it: the rock past it waits till he's there and it ends or turns)
         for (int i = Math.max(0, from); i <= Math.min(rs.size() - 1, to); i++) { // row by row: its floor, its digs, then walls and ceiling, so no row is left open behind him and none is stepped onto before it has a floor
             Row row = rs.get(i);
             Segment seg = segments.get(row.segment());
+            if (inUse != null && rowCells(i).stream().anyMatch(inUse)) ended = seg; else if (seg == ended && solid(level, row.first())) continue;
             List<Task> dig = new ArrayList<>(), floor = new ArrayList<>(), wall = new ArrayList<>(), ceil = new ArrayList<>();
             for (BlockPos p : rowCells(i)) {
-                if (kept().contains(p)) continue;
+                if (kept().contains(p) || inUse(p)) continue;
                 if (!passable(level, p) && !com.claudemod.director.ClaudeLife.obsWorking(p)) {
                     if (!level.getFluidState(p).isEmpty()) dig.add(new Task.Place(p, filler(p))); // water or lava where the walk is: a block into it, then that block out
                     dig.add(new Task.Break(p));
@@ -378,7 +385,7 @@ public final class MineBlueprint {
                 for (Direction d : Direction.values()) {
                     BlockPos q = p.relative(d);
                     Role r = roleAt(q);
-                    if (r == null || r == Role.WALK || !seen.add(q)) continue;
+                    if (r == null || r == Role.WALK || !seen.add(q) || inUse(q) || inUse != null && PortalMap.before(level, q)) continue;
                     BlockState qs = level.getBlockState(q);
                     if (fixture(qs) && !level.canSeeSky(q)) { dig.add(new Task.Break(q)); dig.add(new Task.Place(q, isArch(q) ? archBlock() : filler(q))); continue; } // a mineshaft's rail, fence or cobweb in his shell: out, then his patch, as a pair (a rail cell's fill was refused "rail there" every few seconds and the fence under his walk read as floor, ~20 s shuffles on it: live 11-10 at -86..-85,15..18,-366..-371, stage 1434)
                     if (solid(level, q)) { if (ore(qs) && !kept().contains(q)) { dig.add(new Task.Break(q)); dig.add(new Task.MineVisibleOres(3)); dig.add(new Task.Pickup(100)); } /* (the ore path: the vein behind it and the drops before the patch; 05:01 a bare break, the rest of the lapis left in the wall and the drop with it) */ else if (isArch(q) && (qs.is(net.minecraft.world.level.block.Blocks.ANDESITE) || qs.is(net.minecraft.world.level.block.Blocks.DIORITE) || qs.is(net.minecraft.world.level.block.Blocks.GRANITE) || qs.is(net.minecraft.world.level.block.Blocks.TUFF) || qs.is(net.minecraft.world.level.block.Blocks.DIRT))) { /* (his own fill only: the hill the arch runs into stays) */ dig.add(new Task.Break(q)); dig.add(new Task.Place(q, archBlock())); } /* one block at a time, out and straight back in, like a player: all the row's Breaks first left him on air outside his arch (04:03) */ continue; } // (an arch block of dirt, andesite and the like: swapped for the arch block; his own fill, cobblestone or cobbled deepslate, is the arch's wall as it stands, whichever the arch block is now: re-skinned for cobbled deepslate once his mine reached -50, every pass by his door queued a Break+Place on each cobblestone cell, the Break refused as his own patch and the Place into the full cell, ~160 lines in 7 min, live 15:29-15:36 12-12 World 20; stage 2309) // ore in the shell: mined now, refilled on the next pass
@@ -391,7 +398,7 @@ public final class MineBlueprint {
             out.addAll(floor); out.addAll(dig); out.addAll(wall); out.addAll(ceil); // the floor first: a flat run across a cave gets its floor placed from the row before, never walked onto open air
             // torches: in the blueprint's slots, exactly there (torchSlots). On this same pass as the row's dig (the slot cell open, or dug above in this list), its wall patched first where it's missing (a cave beside it, ore mined out of it), never moved a row on; bright there or not (the user wants them even: the light check skipped slots by what lit them); a torch already in it, or a block off it, is its torch
             BlockPos slot = torchSlots().get(i);
-            if (slot != null) {
+            if (slot != null && !inUse(slot) && !inUse(slot.relative(slotWalls.get(slot)))) {
                 Direction wallDir = slotWalls.get(slot); BlockPos w = slot.relative(wallDir);
                 boolean open = level.getBlockState(slot).isAir() || dig.contains(new Task.Break(slot));
                 if (open && level.getFluidState(slot).isEmpty() && !slotLit(level, slot) && !com.claudemod.director.ClaudeLife.obsWorking(w)) {

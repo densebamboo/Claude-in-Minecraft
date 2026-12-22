@@ -59,6 +59,7 @@ final class MindStages {
                 case 2003 -> st2003(stage, t, c, h, level, mock);
                 case 2004 -> st2004(stage, t, c, h, level, mock);
                 case 2005 -> st2005(stage, t, c, h, level, mock);
+                case 2006 -> st2006(stage, t, c, h, level, mock);
                 default -> st2981(stage, t, c, h, level, mock);
             };
         } catch (AssertionError e) { Mind.testHead = null; Mind.Spend.testOver = false; System.clearProperty("claude.playAlone"); AloneStages.listed(level, mock[0], true); c.mind = null; throw e; }
@@ -285,8 +286,8 @@ final class MindStages {
         if (t[0] == last - 40) ChatListener.respond(p, "you there?", false);
         if (t[0] < last) return true;
         if (t[0] == last) { if (c.inventory.count(s -> s.getItem() instanceof net.minecraft.world.item.SwordItem) > 0 || c.inventory.count(s -> s.is(Items.CRAFTING_TABLE)) < 1) off.add("a husk on them, and he crafts"); if (!api.all().toLowerCase(java.util.Locale.ROOT).contains("husk")) off.add("a husk on them, no sword on him, and his mind isn't told");
-            foes.get(2).discard(); p.setLastHurtByMob(null); c.urgentAttacker = null; c.dropCurrent = true; c.getInventory().add(new ItemStack(Items.IRON_SWORD)); foe(level, net.minecraft.world.entity.EntityType.CREEPER, o.offset(5, 0, 8)).setNoAi(true); return true; }
-        var cr = foes.get(3); cr.setTarget(p); boolean met = cr.getUUID().equals(c.urgentAttacker) || cr.getHealth() < cr.getMaxHealth(); if (!met && t[0] < last + 20 * 8) return true; if (!met) off.add("a creeper goes for them, and in 8 s he wasn't on it");
+            foes.get(2).discard(); p.setLastHurtByMob(null); c.urgentAttacker = null; c.dropCurrent = true; c.getInventory().add(new ItemStack(Items.IRON_SWORD)); { var nc = foe(level, net.minecraft.world.entity.EntityType.CREEPER, o.offset(5, 0, 8)); nc.setNoAi(true); nc.setTarget(p); } return true; }
+        var cr = foes.get(3); cr.setTarget(p); boolean met = c.currentTask instanceof Task.Attack ca && ca.target().equals(cr.getUUID()) || cr.getHealth() < cr.getMaxHealth(); /* (the slot alone was green while he ran from it) */ if (!met && t[0] < last + 20 * 8) return true; if (!met) off.add("a creeper goes for them, and in 8 s he wasn't on it");
         cr.discard(); rules(); String why = String.join("; ", off); level.setDayTime(6000); if (!off.isEmpty()) ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.check(off.isEmpty(), why + "; told: " + api.all());
         done(stage, t, c, level, o, "let be while they only stand by, told of each once; on the one that hit them after " + (mark - hit) + " ticks; no sword made; the creeper after them met in " + (t[0] - last) + " ticks"); return true;
     }
@@ -316,6 +317,32 @@ final class MindStages {
         done(stage, t, c, level, o, "told as he was pulled off, for whom and from where; told the zombie is dead, and of the husk only that it's gone"); return true;
     }
     private static final List<String> spots = new ArrayList<>(); private static int hitAt;
+    /**
+     * Stage 2006 (rr-audit 03:13:53-03:14:03 12-22: a second caveclops 15 off hit him and he went for it; a second later guard saw a rotatick on them and went unheard, his own fight on, and he was led 6 -> 36 blocks off while they took seven hits).
+     * Three fights, a hit on him each time. A skeleton 15 off shoots him and nobody is on them: he goes for it, as ever; on his way a zombie is on them, the other side: he turns for it, then for the husk that joins it, and the skeleton that shoots him still comes last.
+     * A husk one swing from dead at his side, a zombie on them: the swing first. A skeleton that lets him be once he's on his way, a zombie on them: the zombie, and no walk back after the skeleton.
+     */
+    private static boolean st2006(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 56850, c, h, level, mock); ServerPlayer p = mock[0]; var skel = net.minecraft.world.entity.EntityType.SKELETON; var zombie = net.minecraft.world.entity.EntityType.ZOMBIE; var husk = net.minecraft.world.entity.EntityType.HUSK;
+        if (t[0] == 10) { off.clear(); spots.clear(); part = 0; c.getInventory().add(new ItemStack(Items.IRON_SWORD)); p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL); p.setLastHurtByMob(null); }
+        if (t[0] == 20) lead(said -> "");
+        if (t[0] < 60) return true; p.setHealth(20); c.setHealth(20); level.setDayTime(18000); if (t[0] % 10 == 0) com.claudemod.entity.life.Perception.glance(c);
+        if (t[0] == 60 || mark == -2) { foes.forEach(net.minecraft.world.entity.Entity::discard); foes.clear(); spots.clear(); p.setLastHurtByMob(null); c.tasks.clear(); c.dropCurrent = true; c.urgentAttacker = null; c.lastGuardTarget = null; c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); Watchdog.teleported(c); mark = -3; hitAt = t[0]; return true; }
+        if (mark == -3) { if (t[0] < hitAt + 20) return true; mark = -1; hitAt = t[0]; var one = foe(level, part == 1 ? husk : skel, part == 1 ? o.offset(2, 0, 0) : o.offset(0, 0, -15)); one.setNoAi(true); one.setTarget(c); if (part == 1) one.setHealth(5); }
+        var his = foes.get(0); if ((t[0] - hitAt) % 25 == 0 && his.isAlive() && his.getTarget() == c) c.hurt(level.damageSources().mobAttack(his), 2);
+        if (mark < 0 && (part == 1 || c.distanceTo(his) < 11)) { mark = t[0]; var z = foe(level, zombie, o.offset(0, 0, 7)); z.setNoAi(true); if (part == 2) his.setTarget(null); }
+        if (part == 0 && foes.size() == 2 && foes.get(1).getHealth() < 20) foe(level, husk, o.offset(3, 0, 6)).setNoAi(true);
+        for (int k = 1; k < foes.size(); k++) if (foes.get(k).isAlive()) { foes.get(k).setTarget(p); p.setLastHurtByMob(foes.get(k)); }
+        for (var m : foes) { String n = m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT); if (!m.isAlive() && !spots.contains(n)) { spots.add(n); hitAt2 = t[0]; } }
+        List<String> want = part == 0 ? List.of("zombie", "husk", "skeleton") : part == 1 ? List.of("husk", "zombie") : List.of("zombie"); boolean all = spots.size() >= want.size(); if (mark > 0 && all && part == 2 && t[0] < hitAt2 + 80 && !spots.contains("skeleton")) return true;
+        if (!all && t[0] < (mark > 0 ? mark : hitAt) + 20 * 30) return true;
+        String how = new String[] {"a skeleton shooting him from 15 off, then a zombie and a husk on them", "a husk one swing from dead on him, a zombie on them", "a skeleton that has let him be, a zombie on them"}[part];
+        if (mark < 0) off.add(how + ": hit with nobody on them, and he never went for it"); else if (!spots.equals(want)) off.add(how + ": down went " + (spots.isEmpty() ? "none" : String.join(", ", spots)) + " in " + (t[0] - mark) / 20 + " s, not " + String.join(", ", want)); else took += (took.isEmpty() ? "" : ", ") + (hitAt2 - mark) / 20.0 + " s";
+        if (part < 2) { part++; mark = -2; return true; }
+        foes.forEach(net.minecraft.world.entity.Entity::discard); p.setLastHurtByMob(null); rules(); String why = String.join("; ", off), s = took; took = ""; level.setDayTime(6000); if (!off.isEmpty()) ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.check(off.isEmpty(), why);
+        done(stage, t, c, level, o, "the ones on them first and his own after, one a swing from dead first, one that let him be let go (" + s + ")"); return true;
+    }
+    private static int part, hitAt2; private static String took = "";
     /** What went wrong in a stage of several parts. */
     private static final List<String> off = new ArrayList<>();
 

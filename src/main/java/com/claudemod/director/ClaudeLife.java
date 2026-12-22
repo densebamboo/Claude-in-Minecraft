@@ -372,7 +372,7 @@ public final class ClaudeLife {
         if (g.tickCount % 100 == 0 || spareShieldDue(g)) equipArmor(g);
         if (g.tickCount % 100 == 50 && !onTheirOrder) ironPiecemeal(g, ((ServerLevel) g.level())); // armor a piece at a time as the ingots come in
         if (g.tickCount % 20 == 13) collectMet(g, ((ServerLevel) g.level())); // the count reached mid-push: the rest of the rock left in the wall
-        if (g.tickCount % 20 == 0 && g.urgentAttacker == null) guard(g, player);
+        if (g.tickCount % 20 == 0) guard(g, player);
         if (g.tickCount % 20 == 10) eatIfHungry(g, player);
         String ongoing = g.prefs.get("ongoing_job"); // an open-ended job they gave him: it stays the goal until they end it
         if (ongoing != null && !g.commandActive && !g.playerGoal.startsWith("ONGOING")) g.playerGoal = "ONGOING until they say stop: " + ongoing;
@@ -2042,7 +2042,7 @@ public final class ClaudeLife {
         guardTold(g, level, player);
         if (g.holdingCover()) return;
         mlg(g, level); if (g.clutchAt != null) fillBucket(g, level); // (only the water he threw under himself)
-        if (t % 20 == 0 && g.urgentAttacker == null) guard(g, player);
+        if (t % 20 == 0) guard(g, player); // (in a fight of his own too: stage 2006)
         if (t % 20 == 11) unansweredBite(g);
         if (g.busy || g.currentTask != null || !g.tasks.isEmpty() || com.claudemod.entity.life.ExactSpot.settle(g, player) || Primitives.settle(g, player) || com.claudemod.mind.Job.taking(g)) return;
         if (g.skillQueue.isEmpty()) { Skills.Step on = com.claudemod.mind.Job.more(g, collectHeldFor(g)); if (on == null) { com.claudemod.mind.Broken.untold(g); return; } g.skillQueue.add(on); }
@@ -16912,25 +16912,31 @@ public final class ClaudeLife {
      */
     private static void guard(ClaudeEntity g, ServerPlayer player) {
         if (player == g) return; // (alone he is his own "them" (ClaudeEntity.brainTick): what is on him is his own fight, priced by WorkGoal; this armed a fight with any monster within 5 of him each second, "protecting them from a glacon" over his own choices, rr-audit 17:25-18:14 12-20)
-        if (player.isSpectator() || !com.claudemod.entity.life.Whereabouts.aware(g, player) || g.distanceTo(player) > 32) return; // (a spectator can't be hurt: he went after creepers by them at night) (them out of sight and earshot: nothing he can see coming at them)
+        if (player.isSpectator() || !com.claudemod.entity.life.Whereabouts.aware(g, player)) return; // (a spectator can't be hurt: he went after creepers by them at night) (them out of sight and earshot: nothing he can see coming at them)
         var by = com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, player.getBoundingBox().inflate(14),
                 m -> m.isAlive() && m instanceof net.minecraft.world.entity.monster.Monster && com.claudemod.director.MobCard.threat(m, player) // (one that starts nothing is let be: rr-audit 21:51:10 12-21, a cyclops walking past them; stage 2885)
                         && m.distanceTo(player) < (m instanceof net.minecraft.world.entity.monster.Creeper ? 7 : 5));
         by.sort(Comparator.comparingDouble(player::distanceTo)); net.minecraft.world.entity.Mob on = null;
         for (var m : by) {
             if (m.getTarget() == g) continue; // (after him: his own fight)
-            if (m.getTarget() != player && player.getLastHurtByMob() != m) tellBy(g, player, m, "by", "and hasn't gone for them");
+            if (!afterThem(m, player)) tellBy(g, player, m, "by", "and hasn't gone for them");
             else if (on == null && !(m.getUUID().equals(g.lastGuardTarget) && g.tickCount - g.lastGuardTick < 600)) on = m; // (couldn't get it last time)
         }
         if (on == null) return;
-        g.lastGuardTarget = on.getUUID();
-        g.lastGuardTick = g.tickCount; com.claudemod.entity.life.Bestiary.started(g, on, player);
+        var last = g.lastGuardTarget; int lastT = g.lastGuardTick; g.lastGuardTarget = on.getUUID(); g.lastGuardTick = g.tickCount; com.claudemod.entity.life.Bestiary.started(g, on, player);
         if (g.inventory.find(s -> s.getItem() instanceof net.minecraft.world.item.SwordItem || s.getItem() instanceof net.minecraft.world.item.AxeItem).isEmpty()) { tellBy(g, player, on, "on", "and is after them; your body holds back, there's no sword or axe on you"); return; }
         boolean properSword = com.claudemod.entity.goals.WorkGoal.properWeapon(g);
         if (on instanceof net.minecraft.world.entity.monster.Creeper && (!properSword || g.getHealth() <= 12)) { // a creeper with a wooden sword is a funeral (death 39: it chased him 30 s and blew); they can step back from it themselves
             tellBy(g, player, on, "on", "and is after them; your body holds back, " + (properSword ? "at health " + (int) g.getHealth() : "with no proper weapon on you")); return;
         }
-        g.urgentAttacker = g.lastGuardTarget; java.util.UUID id = on.getUUID(); java.util.function.Predicate<Task> onIt = x -> x instanceof Task.Attack a && a.target().equals(id);
+        if (g.distanceTo(on) > 64) { tellBy(g, player, on, "on", "and is after them, " + (int) g.distanceTo(on) + " blocks from you: further than your body goes for one by itself"); return; } // (doAttack drops one past 64)
+        g.lastGuardTarget = last; g.lastGuardTick = lastT; g.guardFoe = on; // (let be for a while only once he has gone for it: guardGo)
+    }
+    /** It is after them, or has just hit them. */
+    public static boolean afterThem(net.minecraft.world.entity.LivingEntity m, ServerPlayer player) { return m instanceof net.minecraft.world.entity.Mob mb && mb.getTarget() == player || player.getLastHurtByMob() == m; }
+    /** He goes for the one on them guard saw: before any other fight (WorkGoal.tick has weighed it). */
+    public static void guardGo(ClaudeEntity g, net.minecraft.world.entity.Mob on) {
+        java.util.UUID id = on.getUUID(); g.urgentAttacker = g.lastGuardTarget = id; g.lastGuardTick = g.tickCount; java.util.function.Predicate<Task> onIt = x -> x instanceof Task.Attack a && a.target().equals(id);
         if (com.claudemod.mind.Mind.on(g) && !g.guardOn.contains(on) && !onIt.test(g.currentTask) && g.tasks.stream().noneMatch(onIt)) g.guardOn.add(on); // (one his mind sent him after is no reflex)
         ClaudeMod.LOGGER.info("[Claude life] protecting them from a {}", BuiltInRegistries.ENTITY_TYPE.getKey(on.getType()).getPath());
     }

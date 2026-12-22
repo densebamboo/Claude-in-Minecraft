@@ -55,6 +55,8 @@ public final class News {
         ClaudeMod.LOGGER.info("[Claude news] they died ({}), {}: his brain hears it (News.died)", how, at == null ? "he doesn't know where" : "at " + at.toShortString() + " as he knows it");
     }
 
+    /** The HP he has seen or heard them lose these 10 s. */
+    public static double taken(ClaudeEntity g) { double s = 0; var hits = HITS.get(g.getUUID()); if (hits != null) for (Hit h : hits) if (Math.abs(g.tickCount - h.tick) <= 200) s += h.dmg; return s; }
     /** Blows he saw or heard them take: half a health bar's worth in ten seconds is trouble (never their health itself: he can't see that). A blow behind his back is heard within 16, the hurt sound's own reach: the game plays it after this event, so the first one there was never counted (stage 2956). */
     public static void hurt(ServerPlayer p, float dmg, DamageSource src) {
         ClaudeEntity g = Whereabouts.claudeOf(p); if (g == null || src.getEntity() == g || p.level() != g.level()) return;

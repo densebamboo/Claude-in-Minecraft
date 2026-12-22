@@ -143,7 +143,7 @@ public final class PlaceCard {
         return null;
     }
     /** Blocks the ground itself is made of, or that grow on it: no sign of anything built. By the game's own tags. */
-    private static boolean wild(BlockState s) {
+    public static boolean wild(BlockState s) {
         return s.isAir() || s.getBlock() instanceof LiquidBlock || s.is(BlockTags.OVERWORLD_CARVER_REPLACEABLES) || s.is(BlockTags.NETHER_CARVER_REPLACEABLES) || s.is(BlockTags.DIRT) || s.is(BlockTags.SAND) || s.is(BlockTags.LEAVES) || s.is(BlockTags.REPLACEABLE) || s.is(BlockTags.SAPLINGS)
                 || s.is(BlockTags.FLOWERS) || s.is(BlockTags.SNOW) || s.is(BlockTags.ICE) || s.is(BlockTags.OVERWORLD_NATURAL_LOGS) || s.is(net.neoforged.neoforge.common.Tags.Blocks.ORES) || s.is(Blocks.BEDROCK) || s.is(Blocks.STRUCTURE_VOID) || s.is(Blocks.STRUCTURE_BLOCK) || s.is(Blocks.END_STONE) || s.is(Blocks.CLAY) || s.is(Blocks.JIGSAW);
     }

@@ -159,6 +159,7 @@ public final class Gate {
         return out;
     }
     public static boolean admits(ClaudeEntity g, Task t) {
+        if (com.claudemod.mind.Question.holds(g, t)) return false; // (what is somebody's, in a call that didn't name it: his mind is asked first)
         if ((t instanceof Task.Break || t instanceof Task.Place) && !referee(g, t)) return false;
         Map<Task, Rec> bk = BOOK.get(g.getUUID()); if (bk == null || bk.isEmpty()) return true;
         Rec r = bk.get(t); if (r == null) return true;

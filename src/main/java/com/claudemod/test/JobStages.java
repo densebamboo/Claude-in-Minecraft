@@ -45,6 +45,8 @@ final class JobStages {
             case 2933 -> st2933(stage, t, c, h, level, mock);
             case 2934 -> st2934(stage, t, c, h, level, mock);
             case 2935 -> st2935(stage, t, c, h, level, mock);
+            case 2693 -> st2693(stage, t, c, h, level, mock);
+            case 2695 -> st2695(stage, t, c, h, level, mock);
             case 2937 -> st2937(stage, t, c, h, level, mock);
             case 2938 -> st2938(stage, t, c, h, level, mock);
             case 2610 -> st2610(stage, t, c, h, level, mock);
@@ -222,7 +224,7 @@ final class JobStages {
     /** A bedrock passage 8 long, a plank wall of theirs across its middle: the only way. */
     private static BlockPos[] passage(ServerLevel level, BlockPos o, ServerPlayer them) {
         for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, -1, -1), o.offset(9, 2, 1))) level.setBlock(q, (q.getY() == o.getY() || q.getY() == o.getY() + 1) && q.getZ() == o.getZ() && q.getX() >= o.getX() && q.getX() <= o.getX() + 8 ? Blocks.AIR.defaultBlockState() : Blocks.BEDROCK.defaultBlockState(), 2);
-        BlockPos[] wall = {o.offset(4, 0, 0), o.offset(4, 1, 0)}; for (BlockPos q : wall) { level.setBlock(q, PLANKS, 2); com.claudemod.entity.life.Owners.put(them, level, q); } return wall;
+        BlockPos[] wall = {o.offset(4, 0, 0), o.offset(4, 1, 0)}; for (BlockPos q : wall) { level.setBlock(q, PLANKS, 2); if (them != null) com.claudemod.entity.life.Owners.put(them, level, q); } return wall;
     }
     private static void clear(ServerLevel level, BlockPos o) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-1, 0, -1), o.offset(9, 2, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); }
     private static String after(String all, String mark) { int i = all.lastIndexOf(mark); return i < 0 ? "" : all.substring(i); }
@@ -230,10 +232,11 @@ final class JobStages {
     /** Stage 2933 (BUGS N32, 01:42:35 12-22: two blocks of the Guild's roof, "3 of 89 parts missed, the last: the cobblestone_slab to go down"): his way goes through their wall, his pack full. The end says first what he broke, whose, what isn't back and why; his look at himself shows it till he has put it back, by his own call. */
     private static boolean st2933(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = MindStages.scene(t, 57550, c, h, level, mock), low = o.offset(4, 0, 0), top = low.above(); String who = mock[0] == null ? "" : mock[0].getGameProfile().getName();
-        if (t[0] == 12) { passage(level, o, mock[0]); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.getInventory().clearContent(); for (int i = 0; i < 36; i++) c.getInventory().items.set(i, i == 0 ? new ItemStack(Items.IRON_AXE) : i == 1 ? new ItemStack(Items.IRON_PICKAXE) : new ItemStack(Items.FLINT, 64)); }
-        if (t[0] == 20) { phaseAt = -1; MindStages.lead(said -> said.contains("other end") ? MindStages.call("a1", "go", "\"to\":\"" + xyz(o.offset(8, 0, 0)) + "\"") : said.contains("{a1}") ? MindStages.call("b1", "look", "\"at\":\"me\"")
+        if (t[0] == 12) { passage(level, o, mock[0]); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); }
+        if (t[0] == 21) { /* (his mind leads: the old head threw a stack of it away for room) */ c.getInventory().clearContent(); for (int i = 0; i < 36; i++) c.getInventory().items.set(i, i == 0 ? new ItemStack(Items.IRON_AXE) : i == 1 ? new ItemStack(Items.IRON_PICKAXE) : new ItemStack(Items.FLINT, 64)); }
+        if (t[0] == 20) { phaseAt = -1; MindStages.lead(said -> said.contains("other end") ? MindStages.call("a1", "go", "\"to\":\"" + xyz(o.offset(8, 0, 0)) + "\",\"permission\":\"" + THROUGH + "\"") : said.contains("{a1}") ? MindStages.call("b1", "look", "\"at\":\"me\"")
                 : said.contains("put the wall back") ? MindStages.call("c1", "place", "\"at\":\"" + xyz(low) + "\",\"item\":\"oak_planks\"") + "," + MindStages.call("c2", "place", "\"at\":\"" + xyz(top) + "\",\"item\":\"oak_planks\"") : said.contains("{c2}") ? MindStages.call("d1", "look", "\"at\":\"me\"") : ""); }
-        if (t[0] == 40) ChatListener.respond(mock[0], "go to the other end", false);
+        if (t[0] == 40) ChatListener.respond(mock[0], THROUGH, false);
         if (t[0] < 41) return true; String all = MindStages.api.all();
         if (phaseAt < 0 && all.contains("{b1}")) {
             ClaudeBodyTest.check(level.getBlockState(low).isAir() && level.getBlockState(top).isAir(), "scene: their wall isn't open"); String end = after(all.substring(0, all.lastIndexOf("{b1}")), "{a1}"), me = after(all, "{b1}");
@@ -251,8 +254,8 @@ final class JobStages {
     private static boolean st2934(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = MindStages.scene(t, 57650, c, h, level, mock), low = o.offset(4, 0, 0), top = low.above(); String who = mock[0] == null ? "" : mock[0].getGameProfile().getName();
         if (t[0] == 12) { passage(level, o, mock[0]); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.getInventory().add(new ItemStack(Items.IRON_AXE)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); }
-        if (t[0] == 20) { phaseAt = -1; MindStages.mark = -1; MindStages.lead(said -> said.contains("other end") ? MindStages.call("a1", "go", "\"to\":\"" + xyz(o.offset(8, 0, 0)) + "\"") : said.contains("hold on") ? MindStages.call("b1", "stop", "") : said.contains("how are you") ? MindStages.call("c1", "look", "\"at\":\"me\"") : ""); }
-        if (t[0] == 40) ChatListener.respond(mock[0], "go to the other end", false);
+        if (t[0] == 20) { phaseAt = -1; MindStages.mark = -1; MindStages.lead(said -> said.contains("other end") ? MindStages.call("a1", "go", "\"to\":\"" + xyz(o.offset(8, 0, 0)) + "\",\"permission\":\"" + THROUGH + "\"") : said.contains("hold on") ? MindStages.call("b1", "stop", "") : said.contains("how are you") ? MindStages.call("c1", "look", "\"at\":\"me\"") : ""); }
+        if (t[0] == 40) ChatListener.respond(mock[0], THROUGH, false);
         if (t[0] < 41) return true; String all = MindStages.api.all(); boolean open = level.getBlockState(low).isAir() || level.getBlockState(top).isAir();
         if (MindStages.mark < 0 && open) { MindStages.mark = t[0]; ChatListener.respond(mock[0], "hold on", false); }
         if (phaseAt < 0 && all.contains("{b1}")) { phaseAt = t[0]; ClaudeBodyTest.check(open, "scene: the wall was shut again before he stopped"); }
@@ -284,7 +287,7 @@ final class JobStages {
         if (t[0] == 22) c.tasks.add(new Task.Place(pre, Items.COBBLESTONE));
         if (t[0] == 100) { ClaudeBodyTest.check(level.getBlockState(pre).is(Blocks.COBBLESTONE) && TempLedger.has(c, pre), "scene: no stone of his on the list at " + xyz(pre) + ": " + level.getBlockState(pre)); ChatListener.respond(mock[0], "go over there", false); }
         if (t[0] < 101) return true; String all = MindStages.api.all();
-        if (phaseAt < 0 && Job.on(c) != null) { phaseAt = t[0]; c.hold(s -> s.is(Items.WATER_BUCKET)); c.getLookControl().faceNow(net.minecraft.world.phys.Vec3.atBottomCenterOf(pit)); c.useHeld(); ClaudeBodyTest.check(level.getBlockState(pit).is(Blocks.WATER), "scene: the water isn't in the pit: " + level.getBlockState(pit)); c.tasks.add(new Task.Break(plank)); c.tasks.add(new Task.Place(set, Items.COBBLESTONE)); }
+        if (phaseAt < 0 && Job.on(c) != null) { phaseAt = t[0]; c.hold(s -> s.is(Items.WATER_BUCKET)); c.getLookControl().faceNow(net.minecraft.world.phys.Vec3.atBottomCenterOf(pit)); c.useHeld(); ClaudeBodyTest.check(level.getBlockState(pit).is(Blocks.WATER), "scene: the water isn't in the pit: " + level.getBlockState(pit)); c.setAirSupply(c.getMaxAirSupply() - 40); c.tasks.add(new Task.Break(plank)); /* (short of air: a reflex asks nobody, and is told of after) */ c.tasks.add(new Task.Place(set, Items.COBBLESTONE)); }
         if (all.contains("{d1}")) { MindStages.rules(); String end = after(all.substring(0, all.lastIndexOf("{b1}")), "{a1}"), me = after(all.substring(0, all.lastIndexOf("{b2}")), "{b1}"), dug = after(all.substring(0, all.lastIndexOf("{d1}")), "{b2}"), me2 = after(all, "{d1}"), low = "Put down by you only for now and still standing: "; pieces.removeIf(p -> p.id().equals("guild_hall")); ClaudeBodyTest.check(level.getBlockState(plank).isAir(), "scene: the plank " + level.getBlockState(plank));
             ClaudeBodyTest.check(end.contains("On the way you broke through a building that isn't yours: oak_planks at " + xyz(plank) + ". Not back: "), "a plank out of a building, told as: " + end);
             ClaudeBodyTest.check(end.contains("Changed by your hand: 1 oak_planks gone; 1 water (at " + xyz(pit) + ") set."), "what he changed, told as: " + end);
@@ -292,6 +295,48 @@ final class JobStages {
             ClaudeBodyTest.check(!dug.contains(low) && !me2.contains(low) && level.getBlockState(set).isAir() && level.getBlockState(pre).isAir(), "both dug up, told as: " + dug + " | " + me2);
             MindStages.done(stage, t, c, level, o, "a plank, a stone and water, none of them reported by what did it, all told: " + end.lines().findFirst().orElse("")); return true; }
         ClaudeBodyTest.check(t[0] < 100 + 20 * 60, "not done in 60 s; " + c.currentTask + " " + c.tasks + "; told: " + all); return true;
+    }
+
+    /** The line that lets him through their wall, said in chat and put in his call word for word. */
+    private static final String THROUGH = "go to the other end, you can go through my wall";
+    private static String go(String id, BlockPos to, String more) { return MindStages.call(id, "go", "\"to\":\"" + xyz(to) + "\"" + more); }
+    private static String end(String all, String id) { int i = all.indexOf("{" + id + "}"); if (i < 0) return ""; int n = all.indexOf("{", i + 1); return n < 0 ? all.substring(i) : all.substring(i, n); }
+
+    /** Stage 2693 (audit 12-22, 2; the Guild's roof 01:42:35: a walk his body took through a building, his mind told after): the only way goes through a wall of a building no list of ours names. The walk stops with the wall whole and asks, with whose it is and what it costs. The same call again goes through that wall; a second one that came since is asked about first. Another walk through the same wall is asked again. */
+    private static boolean st2693(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 58150, c, h, level, mock), low = o.offset(4, 0, 0), top = low.above(), low2 = o.offset(6, 0, 0), top2 = low2.above(), far = o.offset(8, 0, 0); var pieces = com.claudemod.director.Structures.testPieces();
+        if (t[0] == 12) { passage(level, o, null); pieces.removeIf(p -> p.id().equals("guild_hall")); pieces.add(new com.claudemod.director.Structures.Piece("guild_hall", new net.minecraft.world.level.levelgen.structure.BoundingBox(o.getX() + 3, o.getY(), o.getZ() - 1, o.getX() + 7, o.getY() + 2, o.getZ() + 1)));
+            c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.getInventory().add(new ItemStack(Items.IRON_AXE)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); }
+        if (t[0] == 20) { phaseAt = 0; MindStages.lead(said -> said.contains("other end") ? go("a1", far, "") : said.contains("carry on") ? go("b1", far, "") : said.contains("yes, both") ? go("c1", far, "") : said.contains("back here") ? go("d1", o, "") : ""); }
+        if (t[0] == 40) ChatListener.respond(mock[0], "go to the other end", false);
+        if (t[0] < 41) return true; String all = MindStages.api.all(); boolean one = level.getBlockState(low).is(Blocks.OAK_PLANKS) && level.getBlockState(top).is(Blocks.OAK_PLANKS), two = level.getBlockState(low2).is(Blocks.OAK_PLANKS) && level.getBlockState(top2).is(Blocks.OAK_PLANKS);
+        if (phaseAt == 0) { ClaudeBodyTest.check(one, "a wall of a building broken by a walk that never named it, and nobody asked: " + all); String a = end(all, "a1"); if (a.contains("Job ") && Job.on(c) == null) { phaseAt = 1;
+            ClaudeBodyTest.check(a.contains("something is in the way that isn't yours and that this call didn't name: oak_planks at ") && a.contains(xyz(low)) && a.contains(xyz(top)) && a.contains("(part of a building). Nothing of it is broken. Through it: ") && a.contains(" of digging"), "a building in the way, told as: " + a);
+            ClaudeBodyTest.check(a.contains("each goes back in behind you") && a.contains("you didn't find another way") && !a.contains("only way") && a.contains("The same call again goes through"), "what each way costs, told as: " + a);
+            level.setBlock(low2, PLANKS, 2); level.setBlock(top2, PLANKS, 2); ChatListener.respond(mock[0], "carry on", false); } }
+        else if (phaseAt == 1) { ClaudeBodyTest.check(two, "the second wall broken unasked, on a yes to the first: " + all); String b = end(all, "b1"); if (b.contains("Job ") && Job.on(c) == null) { phaseAt = 2;
+            ClaudeBodyTest.check(b.contains("something is in the way") && b.contains(xyz(low2)) && b.contains(xyz(top2)) && !b.contains("oak_planks at " + xyz(low) + ",") && !b.contains(xyz(top)), "a wall that came since, told as: " + b); ChatListener.respond(mock[0], "yes, both", false); } }
+        else if (phaseAt == 2) { String e = end(all, "c1"); if (e.contains("Job ") && Job.on(c) == null) { phaseAt = 3;
+            ClaudeBodyTest.check(!e.contains("something is in the way") && c.blockPosition().closerThan(far, 2) && e.contains("On the way you broke through a building that isn't yours: "), "the same call a third time, a yes to both walls: he's at " + xyz(c.blockPosition()) + ", told as: " + e);
+            for (BlockPos q : new BlockPos[] {low, top, low2, top2}) level.setBlock(q, PLANKS, 2); ChatListener.respond(mock[0], "come back here", false); } }
+        else { ClaudeBodyTest.check(one && two, "another walk through it, on a yes to the last one: " + all); String d = end(all, "d1"); if (d.contains("Job ") && Job.on(c) == null) { MindStages.rules(); pieces.removeIf(p -> p.id().equals("guild_hall"));
+            ClaudeBodyTest.check(d.contains("something is in the way") && d.contains(xyz(low)) && d.contains(xyz(low2)), "another walk through the same walls, told as: " + d); clear(level, o); MindStages.done(stage, t, c, level, o, "a building in the way: asked first, the same call a yes to what was named and for that walk alone; " + end(all, "a1")); return true; } }
+        ClaudeBodyTest.check(t[0] < 40 + 20 * 90, "not done in 90 s, at step " + phaseAt + "; " + c.currentTask + " " + c.tasks + "; told: " + all); return true;
+    }
+
+    /** Stage 2695 (audit 12-22, 2): the only way goes through a wall somebody put there. It stops and asks, with whose it is; the same call again is no yes for what is theirs; with their own line it goes through. */
+    private static boolean st2695(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 58250, c, h, level, mock), low = o.offset(4, 0, 0), top = low.above(), far = o.offset(8, 0, 0); String who = mock[0] == null ? "" : mock[0].getGameProfile().getName();
+        if (t[0] == 12) { passage(level, o, mock[0]); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.getInventory().add(new ItemStack(Items.IRON_AXE)); c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); }
+        if (t[0] == 20) { phaseAt = 0; MindStages.lead(said -> said.contains("through my wall") ? go("c1", far, ",\"permission\":\"" + THROUGH + "\"") : said.contains("get over there") ? go("a1", far, "") : said.contains("{a1}") ? go("b1", far, "") : ""); }
+        if (t[0] == 40) ChatListener.respond(mock[0], "get over there", false);
+        if (t[0] < 41) return true; String all = MindStages.api.all(); boolean whole = level.getBlockState(low).is(Blocks.OAK_PLANKS) && level.getBlockState(top).is(Blocks.OAK_PLANKS);
+        if (phaseAt == 0) { ClaudeBodyTest.check(whole, "their wall broken by a walk that never named it, without their word: " + all); String a = end(all, "a1"), b = end(all, "b1"); if (b.contains("Job ") && Job.on(c) == null) { phaseAt = 1;
+            for (String e : new String[] {a, b}) ClaudeBodyTest.check(e.contains("something is in the way that isn't yours") && e.contains("(" + who + "'s). Nothing of it is broken.") && e.contains("only on their word") && e.contains("`permission`") && !e.contains("The same call again goes through"), "their wall in the way, told as: " + e);
+            ChatListener.respond(mock[0], THROUGH, false); } }
+        else { String e = end(all, "c1"); if (e.contains("Job ") && Job.on(c) == null) { MindStages.rules();
+            ClaudeBodyTest.check(!e.contains("something is in the way") && c.blockPosition().closerThan(far, 2) && e.contains("On the way you broke through blocks that are " + who + "'s: "), "with their word: he's at " + xyz(c.blockPosition()) + ", told as: " + e); clear(level, o); MindStages.done(stage, t, c, level, o, "their wall in the way: asked first, only their own line opens it; " + end(all, "a1")); return true; } }
+        ClaudeBodyTest.check(t[0] < 40 + 20 * 90, "not done in 90 s, at step " + phaseAt + "; " + c.currentTask + " " + c.tasks + "; told: " + all); return true;
     }
 
     /** Stage 2938: done is what is so in the world. One of two digs can't be (bedrock): not done, and which still stands. A block put down: done. A turn on the spot: it can't be told. */

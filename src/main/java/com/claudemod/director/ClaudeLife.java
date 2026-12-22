@@ -2025,7 +2025,7 @@ public final class ClaudeLife {
      */
     public static void mindTick(ClaudeEntity g, ServerPlayer player) {
         ServerLevel level = (ServerLevel) g.level(); lastLevel = level; int t = g.tickCount;
-        Hands.tick(g); Brewing.reflex(g);
+        com.claudemod.mind.Question.tick(g); Hands.tick(g); Brewing.reflex(g);
         if (g.justRespawned) respawnTicks().put(g.getUUID(), t);
         if (t % 100 == 47) { com.claudemod.entity.life.Clocks.pile(g, level); com.claudemod.entity.life.DeathLog.tick(g, level); }
         com.claudemod.entity.life.MindLog.flush(); com.claudemod.entity.life.Whereabouts.tick(g, player); g.ensureLiveFields(); rememberMine(g);

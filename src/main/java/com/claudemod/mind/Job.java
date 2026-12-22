@@ -33,6 +33,7 @@ public final class Job {
 
     /** What of somebody's his body broke in it (Broken). */ final Map<net.minecraft.core.GlobalPos, Broken.Hole> broke = new LinkedHashMap<>(); private ClaudeEntity me;
     /** Every cell his hand changed while it ran, with what stood there first. */ final Map<net.minecraft.core.GlobalPos, net.minecraft.world.level.block.state.BlockState> world = new LinkedHashMap<>();
+    /** The call itself; what of somebody's stands in its way and stopped it (Question), with whose; and the ones he has said yes to. */ com.google.gson.JsonObject call; final Map<net.minecraft.core.GlobalPos, String> open = new LinkedHashMap<>(); final java.util.Set<net.minecraft.core.GlobalPos> yes = new java.util.HashSet<>();
     /** What was asked, to be looked at when it ends (null: no call of his mind's), and whether it was so (null: can't be told). */ Asked.Check ask; private Boolean so;
 
     private static final String SAME = "Your pack is as it was.";
@@ -142,6 +143,7 @@ public final class Job {
     /** Nothing of it is left to do: its end, written down. Null when he was on none. */
     public static Job close(ClaudeEntity g) {
         Job j = on(g); if (j == null) return null;
+        if (!j.open.isEmpty() && j.cut.isEmpty()) j.cut = Question.text(g, j); // (the held dig was all there was to do: his hands were free before it was asked)
         j.ended = g.tickCount; j.result = j.tell(g);
         ClaudeMod.LOGGER.info("[Claude job] {} {}: {}", j.id, j.what, j.result);
         return j;
@@ -156,7 +158,7 @@ public final class Job {
     public boolean trouble() { return !cut.isEmpty() || Boolean.FALSE.equals(so) || so == null && !missed.isEmpty() && result.endsWith(SAME); }
 
     private String tell(ClaudeEntity g) {
-        StringBuilder b = new StringBuilder(cut.isEmpty() ? "over after " : "stopped before its end, after ").append(secs(ended - began)).append(cut.isEmpty() ? "." : ": " + cut + ".").append(Broken.of(g, broke, false));
+        StringBuilder b = new StringBuilder(cut.isEmpty() ? "over after " : "stopped before its end, after ").append(secs(ended - began)).append(cut.isEmpty() ? "." : ": " + cut + (cut.endsWith(".") ? "" : ".")).append(Broken.of(g, broke, false));
         if (ask != null) { var a = ask.look(g, this); so = a.so(); String own = said.isEmpty() ? "" : said.get(said.size() - 1); boolean no = so == null && own.startsWith("failed"), other = Boolean.FALSE.equals(so) && own.startsWith("done"); if (no) so = false; // (a step that says it failed is word enough)
             if (other) { so = null; if (a.how() != null) b.append(" What shows: ").append(a.how()).append("."); } // (done another way by its own word: his full bucket when a bucket was asked for. Both are told, his mind judges)
             else if (a.how() != null && !no) b.append(so == null ? " Whether that did what you wanted can't be told from here" : so ? " Done" : " Not done").append(a.how().isEmpty() ? "." : ": " + a.how() + "."); }

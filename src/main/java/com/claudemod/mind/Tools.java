@@ -120,7 +120,8 @@ final class Tools {
             {"type":"wait_20261101","name":"wait","max_wait_seconds":600}]""";
     static JsonArray schemas() {
         JsonArray a = JsonParser.parseString(SCHEMAS).getAsJsonArray(); // (each job for his hands says what it's for, so "why'd you do that" has an answer in the conversation and in the log)
-        for (JsonElement e : a) { JsonObject t = e.getAsJsonObject(); if (hands(t.get("name").getAsString())) t.getAsJsonObject("input_schema").getAsJsonObject("properties").add("why", JsonParser.parseString("{\"type\":\"string\",\"description\":\"what it's for, in a few words\"}")); }
+        for (JsonElement e : a) { JsonObject t = e.getAsJsonObject(); if (!hands(t.get("name").getAsString())) continue; JsonObject p = t.getAsJsonObject("input_schema").getAsJsonObject("properties"); p.add("why", JsonParser.parseString("{\"type\":\"string\",\"description\":\"what it's for, in a few words\"}"));
+            if (!p.has("permission")) p.add("permission", JsonParser.parseString("{\"type\":\"string\",\"description\":\"only when it takes you through someone else's blocks: the owner's whole line from chat, word for word, that said you could\"}")); }
         return a;
     }
 
@@ -157,7 +158,7 @@ final class Tools {
         ClaudeEntity g = m.g;
         if (g.isSleeping()) g.stopSleepInBed(true, true);
         if ((m.follow != null || g.holdingCover()) && !ClaudeLife.handsFree(g)) ClaudeLife.interrupt(g, "on to " + c.name, false); // (the walk along with them, the wait in his cover: his hands go to this first)
-        c.job = Job.start(g, c.name + (c.in.size() == 0 ? "" : " " + brief(c.in)), asked); c.job.price = price; g.commandActive = true; g.lastStep = null; /* (the last job's step is none of this one's: his body put it back on, or judged this one by it) */ // (the body's own rules for work nobody ordered stand aside: what he decided is an order to it, whoever's idea it was)
+        c.job = Job.start(g, c.name + (c.in.size() == 0 ? "" : " " + brief(c.in)), asked); c.job.call = c.in; Question.again(g, c.job); g.work.planAfresh(); c.job.price = price; g.commandActive = true; g.lastStep = null; /* (the last job's step is none of this one's: his body put it back on, or judged this one by it) */ // (the body's own rules for work nobody ordered stand aside: what he decided is an order to it, whoever's idea it was)
         return g;
     }
     private static String brief(JsonObject in) { List<String> v = new ArrayList<>(); for (var e : in.entrySet()) if (!e.getKey().equals("permission")) v.add(e.getValue().isJsonPrimitive() ? e.getValue().getAsString() : e.getValue().toString()); String s = String.join(" ", v); return s.length() > 90 ? s.substring(0, 90) + "..." : s; }

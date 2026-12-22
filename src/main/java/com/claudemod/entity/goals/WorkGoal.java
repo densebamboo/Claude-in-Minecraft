@@ -1111,6 +1111,8 @@ public class WorkGoal extends Goal {
     }
 
     private static java.util.Map<BlockPos, Integer> plannedAt; // when a way to a spot was last planned (static: fields added live start null)
+    /** A new call of his mind's: its way is planned at once, whatever was planned a moment ago (his yes to what stood in the way came within the 3 s kept between two plans to one spot, and the walk gave up at the wall; stage 2693). */
+    public void planAfresh() { plannedAt().clear(); greedyNoneFor = null; com.claudemod.entity.nav.ActionPath.forget(g); }
     private static java.util.Map<BlockPos, Integer> plannedAt() { if (plannedAt == null) plannedAt = new java.util.HashMap<>(); return plannedAt; }
 
     /** Digging is a move only in or by his mine, underground (no sky over him, not in his house), or on a walk the plan keeps sending him. */

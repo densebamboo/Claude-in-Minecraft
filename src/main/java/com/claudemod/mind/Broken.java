@@ -3,6 +3,7 @@ package com.claudemod.mind;
 import com.claudemod.ClaudeMod;
 import com.claudemod.director.ClaudeLife;
 import com.claudemod.director.Knowledge;
+import com.claudemod.director.PlaceCard;
 import com.claudemod.director.Primitives;
 import com.claudemod.director.Structures;
 import com.claudemod.entity.ClaudeEntity;
@@ -65,14 +66,16 @@ public final class Broken {
             ClaudeMod.LOGGER.info("[Claude job] broke {} at {}: {}; {} (Broken.changed)", h.id(), Job.xyz(p), h.theirs(), g.currentTask); } }
         if (j != null) j.world.putIfAbsent(at, before);
     }
+    /** Their block set again where his hand broke it: theirs as before, no work of his and nothing put down for now. Asked before the place is noted: that closes the hole. */
+    public static boolean back(ClaudeEntity g, BlockPos p, BlockState placed) { Hole h = g.holes.get(GlobalPos.of(g.level().dimension(), p)); return h != null && placed.is(h.was.getBlock()); }
     /** Whose that is, "" for a building nobody is on record for; null: his own, nobody's, or just what his call named. The Nether's and the End's own structures are nobody's; so is a mineshaft (Structures knows it, and doesn't count it as kept). */
-    private static String theirs(ClaudeEntity g, Job j, ServerLevel level, GlobalPos at, BlockState s) {
+    static String theirs(ClaudeEntity g, Job j, ServerLevel level, GlobalPos at, BlockState s) {
         BlockPos p = at.pos(); var st = j == null ? null : j.step;
         if (st != null && (st.skill().equals("dig_at") && (st.target() + " ").startsWith(Job.xyz(p) + " ") || st.skill().equals("collect") && s.getBlock().asItem() == ClaudeLife.collectItem(st.target()))) return null;
         String who = Tools.whose(g, p); if (who != null) return who;
         if (level.dimension() == Level.NETHER || level.dimension() == Level.END || s.is(net.minecraft.tags.BlockTags.CROPS)) return null;
         if (BaseChoice.mine(g, p) || Primitives.ownBuild(g, p) != null || g.jobs.stream().anyMatch(x -> x.world.containsKey(at) && x.world.get(at).canBeReplaced())) return null; // (the last: he put it there himself)
-        return ActionPath.structureDigOk(level, p) || ActionPath.structureBlock(level, p) || ActionPath.madeBlock(s) && Structures.piecesNear(level, p, 0).stream().anyMatch(x -> x.box().isInside(p) && Structures.key(x.id()) == null) ? "" : null;
+        return ActionPath.structureDigOk(level, p) || ActionPath.structureBlock(level, p) || (ActionPath.madeBlock(s) || !PlaceCard.wild(s) && !s.getCollisionShape(level, p).isEmpty()) && Structures.piecesNear(level, p, 0).stream().anyMatch(x -> x.box().isInside(p) && Structures.key(x.id()) == null) ? "" : null; // (any mod's building: a piece the game generated there, and a block that is neither ground nor growth by the game's own tags)
     }
     /** What his bucket is aimed at, and the cell before it: a pour or a scoop raises no event. */
     public static Map<BlockPos, BlockState> aim(ClaudeEntity g) {
@@ -142,7 +145,7 @@ public final class Broken {
         return "none on you" + (i == null ? "" : ", one lies at " + Job.xyz(Tools.lies(g, i)) + (g.inventory.hasRoomFor(new ItemStack(i.getItem().getItem())) ? "" : ", and there's no room for it in your pack"));
     }
     private static String some(List<String> l, String sep) { return some(l, sep, 6); }
-    private static String some(List<String> l, String sep, int max) { return String.join(sep, l.subList(0, Math.min(max, l.size()))) + (l.size() > max ? sep + "and " + (l.size() - max) + " more" : ""); }
+    static String some(List<String> l, String sep, int max) { return String.join(sep, l.subList(0, Math.min(max, l.size()))) + (l.size() > max ? sep + "and " + (l.size() - max) + " more" : ""); }
 
     public static ListTag save(ClaudeEntity g) {
         ListTag l = new ListTag(); g.holes.forEach((k, h) -> { CompoundTag t = new CompoundTag(); t.putString("dim", k.dimension().location().toString()); t.putLong("at", k.pos().asLong()); t.put("was", NbtUtils.writeBlockState(h.was)); t.putString("whose", h.whose); t.putBoolean("told", h.told); l.add(t); }); return l;

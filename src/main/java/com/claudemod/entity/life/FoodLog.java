@@ -108,17 +108,18 @@ public final class FoodLog {
     public static boolean labelHarm(FoodProperties food) { for (var pe : food.effects()) { var ef = pe.effect(); if (ef != null && ef.getEffect().value().getCategory() == MobEffectCategory.HARMFUL) return true; } return false; }
     /** His record says this food harmed him. */
     public static boolean harms(ClaudeEntity g, Item i) { Kind k = of(g).get(id(i)); return k != null && k.harmed > 0; }
-    /** The harm his record has from it is on him now: frozen, alight, or an effect it gave him. */
-    public static boolean harmOnNow(ClaudeEntity g, Item i) {
+    /** The harm his record has from it is on him now, and more of it is worse for him: frozen, alight, or an effect it gave him. Not the Hunger effect: 30 s of it take back under 1 food point of the 4 a rotten flesh gives, and another bite only starts it again (stage 2418: one eaten, the other 13 refused, "heals nothing (food 17, none on him)", out of his cover at health 4). */
+    public static boolean harmOnNow(ClaudeEntity g, Item i) { return harmOn(g, i, false); }
+    private static boolean harmOn(ClaudeEntity g, Item i, boolean hunger) {
         Kind k = of(g).get(id(i)); if (k == null || k.harmed == 0) return false;
         if (k.freezes && g.getTicksFrozen() > 0 || k.burns && g.isOnFire()) return true;
-        if (k.effects != null) { var on = effectsOn(g); for (String n : k.effects.split(", ")) if (on.contains(n)) return true; }
+        if (k.effects != null) { var on = effectsOn(g); for (String n : k.effects.split(", ")) if (on.contains(n) && (hunger || !n.equals("minecraft:hunger"))) return true; }
         return false;
     }
     /** An effect his record has from this food is on him now (milk clears it). */
     public static boolean effectOn(ClaudeEntity g, Item i) { Kind k = of(g).get(id(i)); if (k == null || k.effects == null) return false; var on = effectsOn(g); for (String n : k.effects.split(", ")) if (on.contains(n)) return true; return false; }
     /** The food he ate last, while its harm on record is on him: the one to cure (milk for an effect) and never eat more of. */
-    public static Item harmingNow(ClaudeEntity g) { Watch w = WATCH.get(g.getUUID()); if (w == null) return null; Item i = BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(w.id)); return harmOnNow(g, i) ? i : null; }
+    public static Item harmingNow(ClaudeEntity g) { Watch w = WATCH.get(g.getUUID()); if (w == null) return null; Item i = BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(w.id)); return harmOn(g, i, true) ? i : null; }
     /** For look_up: what eating it has done to him. */
     public static String line(ClaudeEntity g, Item i) {
         Kind k = of(g).get(id(i)); if (k == null || k.eaten == 0) return "";

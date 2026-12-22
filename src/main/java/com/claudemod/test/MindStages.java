@@ -49,6 +49,8 @@ final class MindStages {
                 case 2970 -> st2970(stage, t, c, h, level, mock);
                 case 2972 -> st2972(stage, t, c, h, level, mock);
                 case 2973 -> st2973(stage, t, c, h, level, mock);
+                case 2959 -> st2959(stage, t, c, h, level, mock);
+                case 2951 -> st2951(stage, t, c, h, level, mock);
                 default -> st2981(stage, t, c, h, level, mock);
             };
         } catch (AssertionError e) { Mind.testHead = null; Mind.Spend.testOver = false; System.clearProperty("claude.playAlone"); AloneStages.listed(level, mock[0], true); c.mind = null; throw e; }
@@ -230,16 +232,16 @@ final class MindStages {
         if (t[0] == 20) lead(said -> said.contains("make a chest") ? call("c1", "skill", "\"name\":\"craft\",\"target\":\"chest\",\"count\":1") : said.contains("{c1}") ? call("c2", "say", "\"text\":\"no room for it\"") : said.contains("{a1}") && !said.contains("running") ? call("b1", "go", "\"to\":\"" + xyz(b) + "\"") + "," + call("b2", "say", "\"text\":\"omw\"") + "," + call("b3", "wait", "") : said.contains("says") && said.contains("walk about") ? call("a1", "go", "\"to\":\"" + xyz(a) + "\"") : "");
         if (t[0] == 40) { ChatListener.respond(mock[0], "walk about", false); c.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 20 * 60, 1)); }
         if (t[0] > 40 && c.getHealth() < 6) c.setHealth(20);
-        if (t[0] < 41) return true; String all = api.all();
-        if (all.contains("{b1") && all.contains("Job 2") && !all.contains("{b1 running}") && t0 < 0) { t0 = t[0]; ClaudeBodyTest.check(all.split("You're there\\.", -1).length == 3, "two walks with poison in him, and he didn't get there both times: " + all);
-            ClaudeBodyTest.check(t0 < 40 + 20 * 14, "14 and 28 blocks took " + (t0 - 40) / 20 + " s with poison in him"); ClaudeBodyTest.check(!all.contains("No news"), "asked again with nothing new to tell him: " + all); c.removeAllEffects(); c.setHealth(20);
+        if (t[0] < 41) return true; String all = api.all(); if (all.contains("{a1}") && t0 < 0 && c.hasEffect(net.minecraft.world.effect.MobEffects.POISON)) { c.removeAllEffects(); c.setHealth(20); } // (being poisoned is news that wakes him; the second walk is for the open calls)
+        if (all.contains("{b1") && all.contains("Job 2") && !all.contains("{b1 running}") && t0 < 0) { t0 = t[0]; ClaudeBodyTest.check(all.split("You're there\\.", -1).length == 3, "two walks, the first with poison in him, and he didn't get there both times: " + all);
+            ClaudeBodyTest.check(t0 < 40 + 20 * 14, "14 blocks with poison in him and 28 without took " + (t0 - 40) / 20 + " s"); ClaudeBodyTest.check(!all.contains("No news"), "asked again with nothing new to tell him: " + all); c.removeAllEffects(); c.setHealth(20);
             Item[] good = {Items.IRON_INGOT, Items.DIAMOND, Items.COAL, Items.REDSTONE, Items.OAK_LOG, Items.COBBLED_DEEPSLATE, Items.TORCH, Items.BREAD}; for (int i = 0; i < 36; i++) c.getInventory().items.set(i, new ItemStack(good[i % good.length], 64)); level.setBlock(o.offset(-12, 0, 2), Blocks.CRAFTING_TABLE.defaultBlockState(), 2); }
         if (t0 > 0 && t[0] == t0 + 30) ChatListener.respond(mock[0], "make a chest", false);
         if (all.contains("{c1}") && mark < 0) { mark = t[0]; return true; }
         if (mark > 0 && t[0] == mark + 60) { ClaudeBodyTest.check(api.heard.stream().noneMatch(x -> x.contains("{c2}")), "asked again for nothing but his own \"Said.\": " + all); ChatListener.respond(mock[0], "ah ok", false); }
         if (all.contains("{c2}")) { rules(); int lying = level.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(40)).size();
             ClaudeBodyTest.check(lying == 0, lying + " stack(s) of his thrown on the ground for a chest nobody told him to make room for: " + all); ClaudeBodyTest.check(c.inventory.count(s -> s.is(Items.OAK_LOG)) >= 64 * 4, "his logs went: " + c.inventory.count(s -> s.is(Items.OAK_LOG)));
-            ClaudeBodyTest.check(all.contains("room in"), "why there's no chest, as told to him: " + all); done(stage, t, c, level, o, "poisoned and walking, " + (t0 - 40) / 20 + " s for both walks; a full pack said so, nothing thrown"); return true; }
+            ClaudeBodyTest.check(all.contains("room in"), "why there's no chest, as told to him: " + all); done(stage, t, c, level, o, "a walk poisoned and one after it, " + (t0 - 40) / 20 + " s for both; a full pack said so, nothing thrown"); return true; }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 60, "not through in a minute; " + c.currentTask + "; told: " + all);
         return true;
     }
@@ -387,7 +389,58 @@ final class MindStages {
         foes.forEach(net.minecraft.world.entity.Entity::discard); foes.clear();
         done(stage, t, c, level, o, "no cover by itself at 16 health, cover at 8, and he hears whose doing it is"); return true;
     }
-    private static final List<net.minecraft.world.entity.Mob> foes = new ArrayList<>();
+    private static final List<net.minecraft.world.entity.Mob> foes = new ArrayList<>(); private static final List<String> bad = new ArrayList<>();
+    private static void want(boolean ok, String else_) { if (!ok) bad.add(else_); }
+
+    /**
+     * Stage 2959 (the audit of 12-22: "hurt by a spider: 17 -> 5" was a zombie's four hits and one of the spider's, and he heard it three seconds after the last): what his body tells him.
+     * A pack that fills, frees a slot and fills again on one job is told once. Hits are told while they still come, with who did how much. The one he goes along with
+     * is lost, then gone from the game: he hears both.
+     */
+    private static boolean st2959(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 55850, c, h, level, mock); String who = mock[0] == null ? "" : mock[0].getGameProfile().getName();
+        if (t[0] == 10) { bad.clear(); for (var type : List.of(net.minecraft.world.entity.EntityType.ZOMBIE, net.minecraft.world.entity.EntityType.SPIDER)) { var m = type.create(level); m.moveTo(o.getX() + 0.5 + foes.size() * 3, o.getY(), o.getZ() - 9.5, 0, 0); m.setNoAi(true); m.setPersistenceRequired(); level.addFreshEntity(m); foes.add(m); } }
+        if (t[0] == 20) lead(said -> said.contains("walk over") ? call("a1", "go", "\"to\":\"" + xyz(o.offset(14, 0, 0)) + "\"") : said.contains("come with me") ? call("b1", "go", "\"to\":\"" + who + "\",\"follow\":true") : "");
+        foes.forEach(m -> { m.setRemainingFireTicks(0); m.setHealth(m.getMaxHealth()); });
+        if (t[0] == 30) { c.teleportTo(level, o.getX() - 13.5, o.getY(), o.getZ() + 0.5, 0f, 0f); Watchdog.teleported(c); }
+        if (t[0] == 40) ChatListener.respond(mock[0], "walk over there", false);
+        if (t[0] >= 50 && t[0] <= 130 && (t[0] - 50) % 20 == 0) { boolean fill = (t[0] - 50) % 40 == 0; for (int i = 0; i < 36; i++) c.getInventory().items.set(i, !fill && i == 20 ? ItemStack.EMPTY : new ItemStack(Items.DIRT, 64)); }
+        if (t[0] == 152) { int n = api.all().split("Your pack is full", -1).length - 1; want(n == 1, "a pack full three times on one job was told " + n + " times"); c.getInventory().clearContent(); }
+        if (t[0] == 200) { c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); Watchdog.teleported(c); c.setHealth(20); c.getFoodData().setFoodLevel(10); c.getFoodData().setSaturation(0); mark = api.heard.size(); }
+        if (t[0] == 210 || t[0] == 225 || t[0] == 255) c.hurt(level.damageSources().mobAttack(foes.get(0)), 3); if (t[0] == 240) c.hurt(level.damageSources().mobAttack(foes.get(1)), 2);
+        if (t[0] == 270) { String now = String.join("\n", api.heard.subList(mark, api.heard.size())); want(now.contains("hurt by a zombie"), "a second after the last of four hits he has heard: " + now); }
+        if (t[0] == 340) { ChatListener.respond(mock[0], "come with me", false); }
+        if (t[0] == 370) { want(api.all().contains("a zombie (9)") && api.all().contains("a spider (2)"), "who did how much, as told: " + api.all()); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() - 40, o.getZ() + 5.5, 0f, 0f); }
+        if (t[0] < 371) return true;
+        if (t0 < 0) { if (!api.all().contains("lost sight of " + who) && t[0] < 370 + 20 * 30) return true; want(api.all().contains("lost sight of " + who), "the one he goes along with is out of sight for 30 s, and he heard no word of it"); t0 = t[0]; AloneStages.listed(level, mock[0], false); return true; }
+        if (t[0] < t0 + 50) return true; if (t[0] == t0 + 50) { want(api.all().contains(who + " has left the game, and you were going along"), "the one he goes along with left the game, and he heard: " + api.heard.get(api.heard.size() - 1)); AloneStages.listed(level, mock[0], true); }
+        rules(); foes.forEach(net.minecraft.world.entity.Entity::discard); foes.clear(); ClaudeBodyTest.check(bad.isEmpty(), bad.size() + " of 5: " + String.join(" | ", bad));
+        done(stage, t, c, level, o, "a full pack told once a job; hits told as they come, a zombie's and a spider's apart; the one he went along with lost and gone, and he heard"); return true;
+    }
+
+    private static int refuse, longest;
+    /**
+     * Stage 2951 (the audit of 12-22): the API turns him away. Not for the conversation's sake (a spend limit reached is a 400 too): it's kept, his hands go on, whoever speaks is told.
+     * For the conversation's sake: a new one, his hands still go on and he hears how the job ended. And two letters they once wrote are no leave to break what's theirs: only a whole line of theirs, and a recent one.
+     */
+    private static boolean st2951(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 55950, c, h, level, mock), theirs = o.offset(0, 0, -5), far = o.offset(14, 0, 0), back = o.offset(-14, 0, 0);
+        if (t[0] == 10) { bad.clear(); refuse = 0; level.setBlock(theirs, Blocks.STONE.defaultBlockState(), 2); com.claudemod.entity.life.Owners.put(mock[0], level, theirs); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); }
+        if (t[0] == 20) { lead(said -> said.contains("dont break") ? call("p1", "dig", "\"at\":[\"" + xyz(theirs) + "\"],\"permission\":\"ok\"") : said.contains("walk over") ? call("a1", "go", "\"to\":\"" + xyz(far) + "\"") : said.contains("and back") ? call("b1", "go", "\"to\":\"" + xyz(back) + "\"") : "");
+            Mind.testHead = rq -> { JsonArray m = rq.getAsJsonArray("messages"); if (refuse == 1 || refuse == 2 && m.size() > 1) return JsonParser.parseString("{\"refused\":400}").getAsJsonObject();
+                if (rq.get("max_tokens").getAsInt() < 100) return JsonParser.parseString("{\"stop_reason\":\"max_tokens\",\"content\":[]}").getAsJsonObject(); longest = m.size(); if (m.size() == 1) api.prev = null; return api.apply(rq); }; } // (the short one: is it the conversation, or everything?)
+        if (t[0] == 30) ChatListener.respond(mock[0], "ok lets go, dont break anything", false);
+        if (t[0] == 90) { want(level.getBlockState(theirs).is(Blocks.STONE), "\"ok\" out of \"ok lets go, dont break anything\" was leave to break their block"); ChatListener.respond(mock[0], "walk over there", false); }
+        if (t[0] == 100) { want(Job.on(c) != null, "he never set off"); refuse = 1; ChatListener.respond(mock[0], "nice weather", false); }
+        if (t[0] == 115) { want(Job.on(c) != null && Job.on(c).what.startsWith("go "), "the API turned everything away and his walk ended with it"); want(c.mind.gone() != null && c.mind.gone().contains("turned him away"), "whoever speaks is told: " + c.mind.gone()); refuse = 0; }
+        if (t[0] < 116) return true;
+        if (t0 < 0) { if ((!api.all().contains("nice weather") || !api.all().contains("{a1}")) && t[0] < 115 + 20 * 25) return true; want(api.all().contains("{a1}") && longest > 2, "the API is back, and the conversation holds " + longest + " message(s): " + api.all()); t0 = t[0]; ChatListener.respond(mock[0], "and back again", false); return true; }
+        if (t[0] == t0 + 15) { want(Job.on(c) != null, "he never set off back"); refuse = 2; ChatListener.respond(mock[0], "good boy", false); }
+        if (t[0] == t0 + 40) want(Job.on(c) != null && Job.on(c).what.startsWith("go "), "his conversation was turned away and his walk ended with it");
+        if (t[0] < t0 + 41 || !api.all().contains("blocks off. It is over after") && t[0] < t0 + 20 * 20 || t[0] < t0 + 20 * 8) return true;
+        String last = String.join("\n", api.heard.subList(Math.max(0, api.heard.size() - 3), api.heard.size())); want(last.contains("Your conversation up to here was lost") && last.contains("good boy") && last.contains("[body] Job"), "in the new conversation he heard: " + last);
+        refuse = 0; ClaudeBodyTest.check(bad.isEmpty(), bad.size() + " of 7: " + String.join(" | ", bad)); done(stage, t, c, level, o, "turned away by the API his hands went on both times: the conversation kept while everything was refused, a new one when only it was; and \"ok\" is no leave"); return true;
+    }
 
     /**
      * Stage 2972 (smart test 2 on Sonnet, 00:28:52-00:31:17 12-22: "can you get my stuff", past a gap in a cave). look said nothing of the gap;

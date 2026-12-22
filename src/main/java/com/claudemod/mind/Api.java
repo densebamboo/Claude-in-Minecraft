@@ -27,7 +27,7 @@ final class Api implements Mind.Talk {
     private final Mind m;
     private final JsonArray messages = new JsonArray();
     private final Map<String, JsonObject> results = new LinkedHashMap<>();   // results to send
-    private boolean asking, /* his last answer was words alone: "Said." is no reason to ask him again */ spoke; private int retryAt = -1, fails, asks, gen;
+    private boolean asking, /* his last answer was words alone: "Said." is no reason to ask him again */ spoke; private int retryAt = -1, fails, asks, gen; private String away;
     Api(Mind m) { this.m = m; }
 
     @Override public void answer(Call c, String text, String status) {
@@ -36,7 +36,7 @@ final class Api implements Mind.Talk {
     }
     @Override public boolean busy() { return asking || !m.owed.isEmpty(); }
     @Override public boolean quiet() { return !asking && retryAt < 0 && m.owed.isEmpty() && (results.isEmpty() || spoke); }
-    @Override public String gone() { return Spend.over() ? Spend.till() : null; }
+    @Override public String gone() { return Spend.over() ? Spend.till() : away != null && retryAt >= 0 ? "now: " + away + ". He tries again in " + Math.max(1, (retryAt - m.g.tickCount) / 20) + " s" : null; }
     /** Done with this conversation: an answer still on its way is dropped. */
     @Override public void close() { gen++; }
     @Override public int asks() { return asks; }
@@ -64,10 +64,13 @@ final class Api implements Mind.Talk {
         m.wake = alone;
         merge(add);
         if (messages.isEmpty()) return;
-        asking = true; asks++; int mine = ++gen; long t0 = System.nanoTime(); JsonObject body = body(); var server = m.g.getServer();
-        ClaudeMod.LOGGER.info("[Claude mind] ask {} ({} messages)", asks, messages.size());
+        asks++; long t0 = System.nanoTime(); ClaudeMod.LOGGER.info("[Claude mind] ask {} ({} messages)", asks, messages.size());
+        send(body(), (r, err) -> got(r, err, (System.nanoTime() - t0) / 1e9));
+    }
+    private void send(JsonObject body, java.util.function.BiConsumer<JsonObject, Throwable> then) {
+        asking = true; int mine = ++gen; var server = m.g.getServer();
         ask(body).whenComplete((r, err) -> { if (server.isStopped() || !server.isRunning()) { ClaudeMod.LOGGER.info("[Claude mind] an answer came after the server stopped: dropped"); return; }
-            server.execute(() -> { if (mine == gen) got(r, err, (System.nanoTime() - t0) / 1e9); }); });
+            server.execute(() -> { if (mine == gen) { asking = false; then.accept(r, err); } }); });
     }
 
     /** The next message: a new one after his answer; into the last one when that has had none (a failed or an empty response). */
@@ -90,7 +93,7 @@ final class Api implements Mind.Talk {
     }
 
     private static CompletableFuture<JsonObject> ask(JsonObject body) {
-        if (Mind.testHead != null) try { return CompletableFuture.completedFuture(Mind.testHead.apply(body)); } catch (RuntimeException e) { return CompletableFuture.failedFuture(e); }
+        if (Mind.testHead != null) try { JsonObject r = Mind.testHead.apply(body); if (r.has("refused")) throw new Refused(r.get("refused").getAsInt(), "a stage's", ""); return CompletableFuture.completedFuture(r); } catch (RuntimeException e) { return CompletableFuture.failedFuture(e); }
         HttpRequest rq = HttpRequest.newBuilder(URI.create("https://api.anthropic.com/v1/messages")).timeout(Duration.ofSeconds(120)).header("x-api-key", Config.ANTHROPIC_API_KEY.get())
                 .header("anthropic-version", "2026-10-21").header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8)).build();
         return HTTP.sendAsync(rq, HttpResponse.BodyHandlers.ofString()).thenApply(r -> {
@@ -101,11 +104,8 @@ final class Api implements Mind.Talk {
 
     /** His answer. */
     private void got(JsonObject r, Throwable err, double secs) {
-        asking = false;
-        if (err != null) { Throwable c = err.getCause() != null ? err.getCause() : err; fails++; int wait = 5 * (1 << Math.min(fails, 6));
-            if (c instanceof Refused f) { if (f.code == 400) { ClaudeMod.LOGGER.warn("[Claude mind] the request was refused, a fresh conversation from the next thing he hears: {}", f.getMessage()); fresh(); return; }
-                try { wait = Math.max(1, Integer.parseInt(f.after.trim())); } catch (NumberFormatException e) { /* no retry-after */ } }
-            retryAt = m.g.tickCount + 20 * wait; ClaudeMod.LOGGER.warn("[Claude mind] no answer ({}): again in {} s", c.getMessage(), wait); return; }
+        if (err != null) { Throwable c = err.getCause() != null ? err.getCause() : err; if (c instanceof Refused f && f.code == 400 && messages.size() > 1) which(f); else later(c); return; }
+        away = null;
         String stop = r.has("stop_reason") && !r.get("stop_reason").isJsonNull() ? r.get("stop_reason").getAsString() : "end_turn"; double usd = r.has("usage") ? Spend.add(Config.MIND_MODEL.get(), r.getAsJsonObject("usage")) : 0;
         JsonArray content = r.getAsJsonArray("content"); List<Call> calls = new ArrayList<>(); StringBuilder text = new StringBuilder(), thought = new StringBuilder();
         for (JsonElement e : content) { JsonObject b = e.getAsJsonObject(); switch (b.get("type").getAsString()) {
@@ -135,10 +135,21 @@ final class Api implements Mind.Talk {
         boolean idle = m.hands == null && m.line.isEmpty(), quick = calls.stream().anyMatch(x -> results.containsKey(x.id) && !x.name.equals("say"));
         for (Call c : calls) if (c.name.equals("wait") && (idle || quick)) m.answer(c, idle ? "No call is running." : "No news. The wait ended after 0 seconds.", null);
     }
-    /** The conversation can't go on: a new one, his hands and what he was told still there. */
+    /** Not now: again in a while, with everything kept. Longer than ten seconds, and whoever speaks to him is told. */
+    private void later(Throwable c) {
+        fails++; int wait = 5 * (1 << Math.min(fails, 6)); if (c instanceof Refused f) try { wait = Math.max(1, Integer.parseInt(f.after.trim())); } catch (NumberFormatException e) { /* no retry-after */ }
+        away = wait < 10 ? null : c instanceof Refused f ? "the API turned him away (" + f.code + ")" : "the API doesn't answer"; retryAt = m.g.tickCount + 20 * wait; ClaudeMod.LOGGER.warn("[Claude mind] no answer ({}): again in {} s", c.getMessage(), wait);
+    }
+    /** Turned away with a 400. Is it this conversation, or everything (a spend limit reached is a 400 too)? The same request with one word in its place tells. */
+    private void which(Refused why) {
+        JsonObject b = body(), u = new JsonObject(); u.addProperty("role", "user"); u.addProperty("content", "-"); JsonArray one = new JsonArray(); one.add(u); b.add("messages", one); b.addProperty("max_tokens", 16);
+        send(b, (r, err) -> { if (err != null) { later(why); return; } if (r.has("usage")) Spend.add(Config.MIND_MODEL.get(), r.getAsJsonObject("usage"));
+            ClaudeMod.LOGGER.warn("[Claude mind] this conversation was refused, and only it: a new one ({})", why.getMessage()); fresh(); });
+    }
+    /** The conversation can't go on: a new one. His hands go on, and what he was last told and never answered is told again. */
     private void fresh() {
-        while (!messages.isEmpty()) messages.remove(0); m.owed.clear(); results.clear(); m.wake = false; m.late = false; m.line.clear();
-        if (m.hands != null) { ClaudeLife.interrupt(m.g, "his conversation was lost", false); m.hands = null; } m.g.commandActive = false;
-        m.news.add(0, "[session] Your conversation up to here was lost; this is a new one. " + Tools.arrival(m.g, m.g.owner())); gen++;
+        List<String> last = new ArrayList<>(); JsonObject u = messages.get(messages.size() - 1).getAsJsonObject();
+        if (u.get("role").getAsString().equals("user")) for (JsonElement e : u.getAsJsonArray("content")) { JsonObject b = e.getAsJsonObject(); if (b.has("text")) last.add(b.get("text").getAsString()); else if (!b.has("status") && !b.get("content").getAsString().equals("Said.")) last.add("[body] " + b.get("content").getAsString()); }
+        while (!messages.isEmpty()) messages.remove(0); results.clear(); spoke = false; m.news.addAll(0, last); m.anew("Your conversation up to here was lost; this is a new one."); m.wake = true; m.late = false; gen++;
     }
 }

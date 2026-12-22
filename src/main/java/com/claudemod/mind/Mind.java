@@ -59,14 +59,15 @@ public final class Mind {
     private boolean packFull, sheltered;
     /** The spots his looks named: seen. */
     public final it.unimi.dsi.fastutil.longs.LongOpenHashSet shown = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(); String window = "";
-    private final List<String[]> heard = new ArrayList<>();                  // what people really said: {name, words}
+    private record Line(String who, String words, int at) { }
+    private final List<Line> heard = new ArrayList<>();                      // what people really said
     private final Map<String, Integer> warned = new HashMap<>(), told = new LinkedHashMap<>(); // (told: the game's lines, when each last came)
     private int aloneAt = -1;                                                // when the last other player left (-1: somebody is on)
     private final Map<BlockPos, String> cooking = new LinkedHashMap<>();
     // the watch on the job in hand
     private Job watched; private int lastGain, nextSay; private final Set<Long> ground = new HashSet<>(); private final Map<Item, Integer> most = new HashMap<>(); private float foe;
     // the body, for its events
-    private float hp = -1, hpFrom; private int hurtAt = -1, freeSince = -1; private String hurtBy = ""; private long dayTime = -1; private boolean freeSaid, begun;
+    private float hp = -1, hpFrom, toldLoss, toldHp; private int hurtAt = -1, freeSince = -1, lostFor, goneFor; private final Map<String, Float> hurts = new LinkedHashMap<>(); private Job fullSaid; private String going = ""; private long dayTime = -1; private boolean freeSaid, begun;
 
     /** An e-mail address, by its shape. Claude Code tells a session the one of the account it runs on: it goes in no chat, sign or log. */
     static final java.util.regex.Pattern ADDRESS = java.util.regex.Pattern.compile("[\\w.+-]+\\s?[@\uFF20]\\s?[\\w-]+(\\.\\w{2,})+");
@@ -89,7 +90,7 @@ public final class Mind {
     public static void heard(ServerPlayer from, String words, boolean directed) {
         for (ServerPlayer p : from.server.getPlayerList().getPlayers()) if (p instanceof ClaudeEntity c && c != from) {
             Mind m = of(c); String who = from.getGameProfile().getName();
-            m.heard.add(new String[] {who, words}); if (m.heard.size() > 200) m.heard.remove(0);
+            m.heard.add(new Line(who, words, c.tickCount)); if (m.heard.size() > 200) m.heard.remove(0);
             com.claudemod.entity.life.Perception.glance(c); String at = Tools.gaze(c, from); // (he turns to whoever speaks)
             m.person = true; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + " says" + (directed ? " to you" : "") + ": \"" + esc(words) + "\"", true);
             String no = m.talk().gone(); if (no != null) from.sendSystemMessage(Component.literal(g(c) + " can't think or answer " + no + ".").withStyle(net.minecraft.ChatFormatting.GRAY));
@@ -109,10 +110,9 @@ public final class Mind {
     }
     private static String g(ClaudeEntity c) { return c.getGameProfile().getName(); }
     static String esc(String s) { return s.replace('\n', ' ').replace("<", "&lt;").replace(">", "&gt;"); }
-    /** Did that person really say that (the words he leans on for touching what is theirs)? */
+    /** Did that person write that, a whole line of theirs and in the last ten minutes (the words he leans on for touching what is theirs)? */
     boolean said(String who, String words) {
-        String w = plain(words); if (w.length() < 2) return false;
-        return heard.stream().anyMatch(h -> (who == null || h[0].equalsIgnoreCase(who)) && (" " + plain(h[1]) + " ").contains(" " + w + " "));
+        String w = plain(words); return !w.isEmpty() && heard.stream().anyMatch(h -> h.who.equalsIgnoreCase(who) && g.tickCount - h.at < 20 * 600 && plain(h.words).equals(w));
     }
     private static String plain(String s) { return s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim(); }
     /** A risk is told once; the same call again within two minutes is his decision. */
@@ -151,7 +151,7 @@ public final class Mind {
 
     /** Nobody can think for him (no session, the money's hour is up): his hands finish what they're on, and at night he shuts himself in, once. */
     private void safe() {
-        if (talk.gone() == null) { sheltered = false; return; }
+        if (talk.gone() == null) { sheltered = false; goneFor = 0; return; } if (++goneFor < 20 * 30) return; // (one failed request is no reason to dig in)
         long d = g.level().getDayTime() % 24000; if (sheltered || d < 12542 || d > 23000 || g.level().dimensionType().hasFixedTime() || follow != null || g.isSleeping() || g.holdingCover() || !line.isEmpty() || !ClaudeLife.handsFree(g)) return;
         sheltered = true; JsonObject in = new JsonObject(); in.addProperty("name", "shelter"); in.addProperty("why", "nobody can think for you, and it's dark"); Call c = new Call("safe", "skill", in); c.loose = true; begin(c);
     }
@@ -213,16 +213,24 @@ public final class Mind {
     private void body(ServerPlayer them) {
         float now = g.getHealth(); int t = g.tickCount;
         if (g.justRespawned) { g.justRespawned = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + " and came back. " + Tools.you(g), true); }
-        if (hp >= 0 && now < hp - 0.01f) { if (hurtAt < 0) hpFrom = hp; hurtAt = t; var src = g.getLastDamageSource(); hurtBy = src == null ? "something" : src.getEntity() != null ? "a " + src.getEntity().getType().getDescription().getString().toLowerCase(Locale.ROOT) : src.getMsgId(); }
+        if (hp >= 0 && now < hp - 0.01f) { if (hurtAt < 0) { hpFrom = hp; hurts.clear(); toldLoss = 0; } hurtAt = t; var src = g.getLastDamageSource();
+            hurts.merge(src == null ? "something" : src.getEntity() != null ? "a " + src.getEntity().getType().getDescription().getString().toLowerCase(Locale.ROOT) : src.getMsgId(), hp - now, Float::sum); }
         hp = now;
-        if (hurtAt >= 0 && t - hurtAt > 60 && now > 0) { if (hpFrom - now >= 6 || now <= 8 && hpFrom - now >= 2) event("[body] You were hurt by " + hurtBy + ": " + (int) Math.ceil(hpFrom) + " -> " + (int) Math.ceil(now) + " health. " + Tools.you(g), true); hurtAt = -1; }
+        if (hurtAt >= 0 && now > 0) { float lost = (float) hurts.values().stream().mapToDouble(x -> x).sum(); boolean over = t - hurtAt > 60; // (told while it goes on, once when it's worth a word and once more when it gets serious; the sum of it rides along)
+            if (toldLoss == 0 ? hpFrom - now >= 6 || now <= 8 && hpFrom - now >= 2 : over ? lost > toldLoss + 0.5f : now <= 8 && toldHp > 8) {
+                event("[body] You were hurt by " + String.join(" and ", hurts.entrySet().stream().map(e -> e.getKey() + " (" + Math.max(1, Math.round(e.getValue())) + ")").toList()) + ": " + (int) Math.ceil(hpFrom) + " -> " + (int) Math.ceil(now) + " health. " + Tools.you(g), !over); toldLoss = lost; toldHp = now; }
+            if (over) hurtAt = -1; }
         var step = Job.step(g); boolean cover = (g.buildingCover() || g.holdingCover()) && (step == null || !step.skill().equals("shelter")), back = g.currentTask instanceof Task.Flee; // (a reflex took his hands: he hears it as it starts, and what set it off)
         if ((cover || back) && t - reflexAt > 300) { reflexAt = t; event("[body] A reflex has your body: it's " + (cover ? "walling you in" : "backing off") + Tools.after(g) + ". Your job waits for it. " + Tools.you(g), true); }
         if (hurtAt == t && resting()) aloneAt = t - ALONE + 20 * 60; // (a minute to deal with it)
         if (t % 20 != 5) return;
         if (Config.MIND_ALONE.get() || g.getServer().getPlayerList().getPlayers().stream().anyMatch(p -> !(p instanceof ClaudeEntity))) aloneAt = -1;
         else if (aloneAt < 0) { aloneAt = t; event("[session] Nobody else is on now. In " + ALONE / 1200 + " minutes you rest till someone is back: you can't think or act then, and your body stays where it is.", true); }
-        boolean full = g.getInventory().getFreeSlot() < 0; if (full && !packFull && hands != null) event("[body] Your pack is full.", true); packFull = full;
+        boolean full = g.getInventory().getFreeSlot() < 0; if (g.getInventory().items.stream().filter(net.minecraft.world.item.ItemStack::isEmpty).count() > 2) fullSaid = null; // (once a job, unless he made real room since)
+        if (full && !packFull && hands != null && hands.job != fullSaid) { fullSaid = hands.job; event("[body] Your pack is full.", true); } packFull = full;
+        if (follow == null) lostFor = 0; else { ServerPlayer p = g.getServer().getPlayerList().getPlayer(follow);
+            if (p == null) { follow = null; event("[world] " + going + " has left the game, and you were going along with them: you go along with nobody now.", true); }
+            else { going = p.getGameProfile().getName(); if (p.level() == g.level() && Whereabouts.current(g, p)) lostFor = 0; else if (++lostFor == 10) event("[body] You've lost sight of " + going + ", who you're going along with: " + Tools.where(g, p) + ". You stand where you are till you see them again or do something else.", true); } }
         ServerLevel level = (ServerLevel) g.level();
         if (!level.dimensionType().hasFixedTime()) { long d = level.getDayTime() % 24000;
             if (dayTime >= 0) { if (dayTime < 10742 && d >= 10742 && d < 12542) event("[world] The sun is going down: dark in " + (12542 - d) / 20 + " s.", true);
@@ -232,7 +240,7 @@ public final class Mind {
             if (!(level.getBlockEntity(e.getKey()) instanceof AbstractFurnaceBlockEntity f)) { it.remove(); continue; }
             boolean lit = level.getBlockState(e.getKey()).getValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT);
             if (f.getItem(0).isEmpty() || !lit && f.getItem(1).isEmpty()) { it.remove(); event("[world] The furnace at " + Job.xyz(e.getKey()) + " is done with your " + e.getValue() + ": " + (f.getItem(2).isEmpty() ? "nothing in it" : Tools.stack(f.getItem(2)) + " in it") + (f.getItem(0).isEmpty() ? "." : ", and it's out of fuel with " + Tools.stack(f.getItem(0)) + " still raw."), true); } }
-        if (hands != null || !line.isEmpty() || talk.busy() || g.isSleeping() || g.holdingCover() || follow != null) { freeSince = -1; return; }
+        if (hands != null || !line.isEmpty() || talk.busy() || g.isSleeping() || g.holdingCover() || follow != null && lostFor < 10) { freeSince = -1; return; }
         if (freeSince < 0) freeSince = t; else if (!freeSaid && t - freeSince > 1200) { freeSaid = true; event("[body] Your hands have been free for a minute. " + Tools.you(g), true); }
     }
 

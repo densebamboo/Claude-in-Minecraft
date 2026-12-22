@@ -46,6 +46,7 @@ final class RehStages {
             case 2838: return st2838(stage, t, c, h, level, mock);
             case 2839: case 2840: return st2839(stage, t, c, h, level, mock);
             case 2990: return st2990(stage, t, c, h, level, mock);
+            case 2991: return st2991(stage, t, c);
             default: return false;
         }
     }
@@ -297,6 +298,23 @@ final class RehStages {
         } catch (NoSuchMethodException e) { wrote = true; files = -1; asked = 0; kept = "no limit at all"; } catch (Exception e) { check(false, "setup: " + e); return true; }
         String said = "a trace line on file " + wrote + ", incident files " + files + ", with claude.record on " + asked + " beside the saves, kept of seven: " + kept;
         check(!wrote && files == 0, "recordings written with nobody asking for them: " + said); check(asked == 1, "none written, or not beside the saves, with claude.record on: " + said); check(kept.equals("[20261225, 20261226, 20261227, notes.tx]"), "not the newest three, or another file taken: " + said);
+        pass(stage, t, said); return true;
+    }
+    /** Stage 2991 (audit 2026-12-21, finding 12): his lessons file with its second line of three cut short. The other two are read, the file as it was is kept as .bad, and the next save writes both back; the read stopped at the bad line, and the save after it wrote the third away for good. */
+    private static boolean st2991(int[] stage, int[] t, ClaudeEntity c) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); return true; }
+        if (t[0] < 10) return true;
+        var f = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("claude").resolve("lessons.jsonl"); var bad = f.resolveSibling("lessons.jsonl.bad"); String said;
+        try { com.claudemod.director.Lessons.clearTest(); java.nio.file.Files.deleteIfExists(bad); java.nio.file.Files.createDirectories(f.getParent());
+            java.util.function.Function<String, String> line = k -> "{\"key\":\"" + k + "\",\"blocked\":\"" + k + "\",\"why\":\"w\",\"steps\":\"way " + k + "\",\"model\":\"m\",\"worked\":0,\"failed\":2,\"lastFail\":\"x\"}\n";
+            String was = line.apply("first") + line.apply("second").substring(0, 40) + "\n" + line.apply("third"); java.nio.file.Files.writeString(f, was); com.claudemod.director.Lessons.reloadTest();
+            boolean one = com.claudemod.director.Lessons.failedWay("first") != null, three = com.claudemod.director.Lessons.failedWay("third") != null;
+            var sv = com.claudemod.director.Lessons.class.getDeclaredMethod("save"); sv.setAccessible(true); sv.invoke(null);
+            String now = java.nio.file.Files.readString(f); boolean kept = java.nio.file.Files.exists(bad) && java.nio.file.Files.readString(bad).equals(was), tmp = java.nio.file.Files.exists(f.resolveSibling("lessons.jsonl.tmp"));
+            said = "read: first " + one + ", third " + three + "; saved: first " + now.contains("way first") + ", third " + now.contains("way third") + "; the damaged file kept " + kept + "; a temp file left " + tmp;
+            com.claudemod.director.Lessons.clearTest(); java.nio.file.Files.deleteIfExists(bad);
+            check(one && three && now.contains("way first") && now.contains("way third") && kept && !tmp, "one bad line and lessons gone: " + said);
+        } catch (java.io.IOException | ReflectiveOperationException e) { check(false, "setup: " + e); return true; }
         pass(stage, t, said); return true;
     }
     private static long s2990;

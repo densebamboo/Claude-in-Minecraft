@@ -51,18 +51,20 @@ public final class Lessons {
         return null;
     }
 
+    private static boolean unread; // the file is there and couldn't be opened: read again next time, never written over
     private static Map<String, Lesson> all() {
-        if (all != null) return all;
-        all = new LinkedHashMap<>();
-        try { if (Files.exists(file())) for (String ln : Files.readAllLines(file())) { if (ln.isBlank()) continue; JsonObject o = JsonParser.parseString(ln).getAsJsonObject(); Lesson l = new Lesson();
-                l.key = o.get("key").getAsString(); l.blocked = o.get("blocked").getAsString(); l.why = o.get("why").getAsString(); l.steps = o.get("steps").getAsString(); l.model = o.get("model").getAsString(); l.lastFail = o.get("lastFail").getAsString(); l.worked = o.get("worked").getAsInt(); l.failed = o.get("failed").getAsInt(); all.put(l.key, l); }
-        } catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude learn] his lessons file couldn't be read ({}): starting with what loaded, {} (Lessons.all)", e.toString(), all.size()); }
-        return all;
+        if (all != null && !unread) return all;
+        Map<String, Lesson> had = all == null ? Map.of() : all; all = new LinkedHashMap<>(); int bad = 0; boolean was = unread; unread = false;
+        try { if (Files.exists(file())) for (String ln : new String(Files.readAllBytes(file()), java.nio.charset.StandardCharsets.UTF_8).split("\\R")) { if (ln.isBlank()) continue; try { JsonObject o = JsonParser.parseString(ln).getAsJsonObject(); Lesson l = new Lesson();
+                l.key = o.get("key").getAsString(); l.blocked = o.get("blocked").getAsString(); l.why = o.get("why").getAsString(); l.steps = o.get("steps").getAsString(); l.model = o.get("model").getAsString(); l.lastFail = o.get("lastFail").getAsString(); l.worked = o.get("worked").getAsInt(); l.failed = o.get("failed").getAsInt(); all.put(l.key, l); } catch (RuntimeException e) { bad++; } }
+            if (bad > 0) { Path keep = file().resolveSibling(file().getFileName() + ".bad"); Files.copy(file(), keep, java.nio.file.StandardCopyOption.REPLACE_EXISTING); ClaudeMod.LOGGER.warn("[Claude learn] {} line(s) of his lessons file couldn't be read and are left out, the other {} loaded; the file as it was is kept at {} (Lessons.all)", bad, all.size(), keep); }
+        } catch (java.io.IOException e) { unread = true; if (!was) ClaudeMod.LOGGER.warn("[Claude learn] his lessons file couldn't be read ({}): tried again at the next look, and not written over till then (Lessons.all)", e.toString()); }
+        all.putAll(had); return all;
     }
     private static void save() {
-        StringBuilder sb = new StringBuilder();
-        for (Lesson l : all().values()) { JsonObject o = new JsonObject(); o.addProperty("key", l.key); o.addProperty("blocked", l.blocked); o.addProperty("why", l.why); o.addProperty("steps", l.steps); o.addProperty("model", l.model); o.addProperty("worked", l.worked); o.addProperty("failed", l.failed); o.addProperty("lastFail", l.lastFail); sb.append(o).append("\n"); }
-        try { Files.createDirectories(file().getParent()); Files.writeString(file(), sb.toString()); } catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude learn] his lessons couldn't be written to {}: {} (Lessons.save)", file(), e.toString()); }
+        StringBuilder sb = new StringBuilder(); Map<String, Lesson> now = all(); if (unread) return;
+        for (Lesson l : now.values()) { JsonObject o = new JsonObject(); o.addProperty("key", l.key); o.addProperty("blocked", l.blocked); o.addProperty("why", l.why); o.addProperty("steps", l.steps); o.addProperty("model", l.model); o.addProperty("worked", l.worked); o.addProperty("failed", l.failed); o.addProperty("lastFail", l.lastFail); sb.append(o).append("\n"); }
+        try { Files.createDirectories(file().getParent()); Path tmp = file().resolveSibling(file().getFileName() + ".tmp"); Files.writeString(tmp, sb.toString()); Files.move(tmp, file(), java.nio.file.StandardCopyOption.REPLACE_EXISTING); /* (whole, then swapped in) */ } catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude learn] his lessons couldn't be written to {}: {} (Lessons.save)", file(), e.toString()); }
     }
 
     /** A plan for a block landed (a think's, or a known way taken again): on trial till what he was blocked on is had, 10 minutes at most. A think's way replaces a way that has failed more than it worked. */
@@ -150,6 +152,6 @@ public final class Lessons {
     /** The way tried for this block that failed more than it worked, for the next think: "steps (failed: why)"; null with none. */
     public static String failedWay(String blocked) { Lesson l = all().get(key(blocked)); return l == null || l.failed == 0 || l.worked > l.failed ? null : l.steps + " (failed " + l.failed + " time(s), last: " + l.lastFail + ")"; }
     /** (tests) Memory and file emptied; reload: memory dropped, read from the file again as at a relaunch. */
-    public static void clearTest() { all = new LinkedHashMap<>(); open.clear(); cur.clear(); try { Files.deleteIfExists(file()); } catch (Exception e) { /* nothing to delete */ } }
-    public static void reloadTest() { all = null; }
+    public static void clearTest() { all = new LinkedHashMap<>(); unread = false; open.clear(); cur.clear(); try { Files.deleteIfExists(file()); } catch (Exception e) { /* nothing to delete */ } }
+    public static void reloadTest() { all = null; unread = false; }
 }

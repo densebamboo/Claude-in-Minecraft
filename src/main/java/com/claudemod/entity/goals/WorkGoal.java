@@ -602,8 +602,8 @@ public class WorkGoal extends Goal {
             else if (g.getTarget() instanceof net.minecraft.server.level.ServerPlayer p && p.isAlive() && !p.isSpectator() && com.claudemod.director.ClaudeLife.groundUnder(g, p) != null && com.claudemod.director.ClaudeLife.toThem(g, p) < 96 // (where he knows them to be)
                     && com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(com.claudemod.director.ClaudeLife.groundUnder(g, p)).inflate(12), m -> m.isAlive() && com.claudemod.director.MobCard.threat(m, g)).isEmpty()) { // (not into the patrol camped on them)
                 // no cover to be had (nothing to build with, rock underfoot): to them, and the job waits until he's eaten; the planner gets it next (food before anything)
-                com.claudemod.director.ClaudeLife.clearTasks(g, "at " + (int) g.getHealth() + " health with something after him and nothing to make cover of, he runs to " + p.getGameProfile().getName()); g.skillQueue.clear(); clearCrack(); current = null; g.currentTask = null; g.nextPlanTick = g.tickCount;
-                g.tasks.add(new Task.GoTo(com.claudemod.director.ClaudeLife.groundUnder(g, p), 3));
+                com.claudemod.director.ClaudeLife.clearForRun(g, whoWhere(enemiesNear(24))); /* (the walk his mind gave him goes on after it; other work ends and says why: stage 2569) */ g.skillQueue.clear(); clearCrack(); current = null; g.currentTask = null; g.nextPlanTick = g.tickCount;
+                g.tasks.addFirst(new Task.GoTo(com.claudemod.director.ClaudeLife.groundUnder(g, p), 3));
                 g.lastSkillLine = "at " + (int) g.getHealth() + " health with nothing to eat and mobs about, no cover to be had: went to them; food before anything else";
                 com.claudemod.ClaudeMod.LOGGER.info("[Claude life] at health {} with nothing to eat, mobs about and no cover to be had: to them, the job waits", (int) g.getHealth());
             }

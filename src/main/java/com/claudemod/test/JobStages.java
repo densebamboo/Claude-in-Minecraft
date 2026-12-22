@@ -55,6 +55,7 @@ final class JobStages {
             case 2937 -> st2937(stage, t, c, h, level, mock);
             case 2938 -> st2938(stage, t, c, h, level, mock);
             case 2610 -> st2610(stage, t, c, h, level, mock);
+            case 2569 -> st2569(stage, t, c, h, level, mock);
             default -> st2922(stage, t, c, h, level, mock);
         }; } catch (AssertionError e) { Mind.testHead = null; c.mind = null; com.claudemod.director.Structures.testPieces().removeIf(p -> p.id().equals("guild_hall")); throw e; }
     }
@@ -212,6 +213,24 @@ final class JobStages {
         if (all.contains("{c2}")) { MindStages.rules(); String end = all.substring(all.lastIndexOf("{c2}")); ClaudeBodyTest.check(end.contains("It is over after") && !end.contains("dropped the walk"), "the job after the stop, told as: " + end); MindStages.done(stage, t, c, level, o, "the new job answers for itself only"); return true; }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 40, "not done in 40 s; " + c.currentTask + " " + c.tasks + "; told: " + all); return true;
     }
+
+    /** Stage 2569 (Blaze, 12-22): on a walk his mind sent him on, at 4 health with nothing to eat, three zombies after him and not on him yet, wading through knee-deep water: no cover goes up in it, he runs to his person. The reflex may break in; the walk goes on from there once it's over. */
+    private static boolean st2569(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 57750, c, h, level, mock), far = o.offset(-13, 0, -10);
+        if (t[0] == 10) for (BlockPos q : BlockPos.betweenClosed(o.offset(-16, -3, -16), o.offset(16, 0, 16))) level.setBlock(q, (q.getY() < o.getY() || Math.abs(q.getX() - o.getX()) == 16 || Math.abs(q.getZ() - o.getZ()) == 16 ? Blocks.BEDROCK : Blocks.WATER).defaultBlockState(), 2 | 16);
+        if (t[0] == 20) { MindStages.mark = -1; MindStages.lead(said -> said.contains("off to the corner") ? MindStages.call("a1", "go", "\"to\":\"" + xyz(far) + "\"") : ""); }
+        if (t[0] == 40) { c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 8)); ChatListener.respond(mock[0], "off to the corner", false); }
+        if (t[0] < 41) return true; String all = MindStages.api.all(); Job j = Job.last(c);
+        if (phaseAt2569 < 0 && j != null && j.ended < 0 && c.currentTask instanceof Task.GoTo) { phaseAt2569 = t[0]; c.setHealth(4); c.getFoodData().setFoodLevel(16); c.getFoodData().setSaturation(0); c.work.desperateTick = -100000;
+            for (int i = 0; i < 3; i++) { Mob z = mob(level, EntityType.ZOMBIE, o.offset(-15, 0, 1 + 3 * i), 20); z.setNoAi(true); /* (seen, not on him yet: with one close his retreat has it, and that keeps the walk) */ z.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); z.setTarget(c); MindStages.foes.add(z); } }
+        if (phaseAt2569 > 0 && (t[0] - phaseAt2569) % 8 == 0) for (Mob m : MindStages.foes) m.playAmbientSound();
+        if (MindStages.mark < 0 && c.lastSkillLine != null && c.lastSkillLine.contains("went to them")) MindStages.mark = t[0];
+        if (MindStages.mark > 0 && t[0] > MindStages.mark + 10 && c.distanceTo(mock[0]) < 6) { for (Mob m : MindStages.foes) m.discard(); MindStages.foes.clear(); c.setHealth(20); }
+        if (MindStages.mark < 0 ? phaseAt2569 < 0 || t[0] < phaseAt2569 + 20 * 15 : j.ended < 0 && t[0] < MindStages.mark + 20 * 40) return true;
+        int off = (int) Math.sqrt(c.blockPosition().distSqr(far)); String how = off + " off the spot, " + (t[0] - MindStages.mark) / 20 + " s after his run to them; " + (j == null ? "no job" : j.result) + "; " + c.currentTask + " " + c.tasks; int m0 = MindStages.mark; phaseAt2569 = -1;
+        ClaudeBodyTest.check(m0 > 0, "scene: never ran to them, " + c.lastSkillLine + "; " + how + "; told: " + all); ClaudeBodyTest.check(off <= 2, "his run to them took the walk his mind gave him: " + how); MindStages.done(stage, t, c, level, o, "on with the walk after his run to them: " + how); return true;
+    }
+    private static int phaseAt2569 = -1;
 
     /** Stage 2921 (AUDIT row 16): no cover to be had (a creeper by him). He's told it failed, where it said "done". */
     private static boolean st2921(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

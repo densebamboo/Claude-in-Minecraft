@@ -44,7 +44,17 @@ public final class Harm {
         ItemStack s = g.getMainHandItem();
         if (at == null && s.getItem() instanceof CrossbowItem && CrossbowItem.isCharged(s)) return along(g, 3.15, 0.05, 0.99, 0).hit();
         if (at == null && s.getItem() instanceof net.minecraft.world.item.BucketItem b && b.content.is(net.minecraft.tags.FluidTags.LAVA)) return lava(g);
+        if (at != null && (s.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.FIRESTARTER_LIGHT) || s.getItem() instanceof net.minecraft.world.item.FireChargeItem)) return fire(g, at);
         return null;
+    }
+    /** Who a fire lit at that face would burn: whoever stands in its cell or touches it. A campfire or a candle lit, or a portal's frame, is no fire; TNT is lit with nobody inside its blast. */
+    private static LivingEntity fire(ClaudeEntity g, net.minecraft.world.phys.BlockHitResult at) {
+        var l = g.level(); var on = l.getBlockState(at.getBlockPos()); BlockPos p = at.getBlockPos().relative(at.getDirection());
+        if (net.minecraft.world.level.block.CampfireBlock.canLight(on) || net.minecraft.world.level.block.CandleBlock.canLight(on) || net.minecraft.world.level.block.CandleCakeBlock.canLight(on)) return null;
+        boolean tnt = on.getBlock() instanceof net.minecraft.world.level.block.TntBlock;
+        if (!tnt && (!net.minecraft.world.level.block.BaseFireBlock.canBePlacedAt(l, p, at.getDirection()) || net.minecraft.world.level.portal.PortalShape.findEmptyPortalShape(l, p, net.minecraft.core.Direction.Axis.X).isPresent())) return null;
+        AABB box = new AABB(tnt ? at.getBlockPos() : p).inflate(tnt ? 8 : 0.7);
+        return near(g, box, e -> (tnt || !e.fireImmune()) && (person(g, e) || !tnt && calm(g, e) && e.getBoundingBox().intersects(new AABB(p)))).stream().findFirst().orElse(null);
     }
     /** Who the lava he'd pour where he looks would run onto: the cells it gets to (down first, else out: 3 cells, 7 in the Nether), and the one beside them for a person. */
     private static LivingEntity lava(ClaudeEntity g) {

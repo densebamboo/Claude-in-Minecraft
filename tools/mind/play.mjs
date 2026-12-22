@@ -44,7 +44,7 @@ function count(model, u) {
 
 /** One sitting: from taking the seat till the game or the session is gone. */
 async function sit() {
-  find(); const how = await post('/start'); let state = '', over = false, why = '', model = '', usage = {}, tryAt = 0, turnOver;
+  find(); const how = await post('/start'); let state = '', over = false, why = '', model = '', usage = {}, calls = {}, tryAt = 0, turnOver;
   const conf = path.join(HOME, 'game.json'); fs.rmSync(conf, { force: true });
   fs.writeFileSync(conf, JSON.stringify({ mcpServers: { game: { type: 'http', url: door.url + '/mcp', headers: { Authorization: 'Bearer ' + door.token, 'X-Player': ME }, alwaysLoad: true } } }), { mode: 0o600 });
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC|MIND_)/i.test(k) || k === 'CLAUDE_CODE_OAUTH_TOKEN'));
@@ -60,7 +60,9 @@ async function sit() {
   let buf = ''; c.stdout.setEncoding('utf8').on('data', d => { buf += d; for (let n; (n = buf.indexOf('\n')) >= 0; buf = buf.slice(n + 1)) { let j; try { j = JSON.parse(buf.slice(0, n)); } catch { continue; } hear(j); } });
   function hear(j) {
     if (j.type === 'stream_event') { const e = j.event;
-      if (e.type === 'message_start') { usage = e.message.usage ?? {}; if (e.message.model !== model) { model = e.message.model; say('model:', model); } }
+      if (e.type === 'content_block_start' && e.content_block.type === 'tool_use') calls[e.content_block.id] = e.content_block.name.replace('mcp__game__', '');
+      if (e.type === 'message_stop' && Object.keys(calls).length) post('/answer', JSON.stringify(calls)).catch(e => say('the game did not hear which calls an answer had:', e.message));
+      if (e.type === 'message_start') { calls = {}; usage = e.message.usage ?? {}; if (e.message.model !== model) { model = e.message.model; say('model:', model); } }
       if (e.type === 'message_delta') { count(model, { ...usage, ...Object.fromEntries(Object.entries(e.usage ?? {}).filter(([, v]) => v !== null)) }); keep({ at: Date.now(), type: 'usage', model, usage: { ...usage, ...e.usage }, stop: e.delta?.stop_reason }); }
       return; }
     keep({ at: Date.now(), ...j });

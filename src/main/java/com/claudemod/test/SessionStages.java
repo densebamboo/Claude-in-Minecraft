@@ -52,18 +52,22 @@ final class SessionStages {
                 next = one.next(); step(1); }
             case 1 -> { if (at == 10) ClaudeBodyTest.check(!next.isDone(), "woken with nothing to say: " + show(next)); if (at == 12) ChatListener.respond(mock[0], "go over there", false); if (!next.isDone()) return true;
                 String n = next.join(); ClaudeBodyTest.check(n.contains("[session] You've just come into this body. You're in the game") && n.contains(who + ", who you're with, says: \\\"go over there\\\""), "his turn began with: " + n); ClaudeBodyTest.check(c.mind.gone() == null, "there, and said not to be: " + c.mind.gone());
-                call = one.tool("go", "{\"to\":\"" + xyz(far) + "\",\"why\":\"they asked\"}"); step(2); }
+                call = one.tool("go", "{\"to\":\"" + xyz(far) + "\",\"why\":\"they asked\"}"); one.ends(); step(2); }
             case 2 -> { // the point of it all: their words in the middle of his walk
                 if (at < 20) { ClaudeBodyTest.check(!call.isDone(), "the walk's call came back at once: " + show(call)); return true; } if (at == 20) { ClaudeBodyTest.check(c.blockPosition().distSqr(o) > 4, "he hasn't set off: " + c.blockPosition()); ChatListener.respond(mock[0], "wait, come back here", false); }
                 if (!call.isDone()) { ClaudeBodyTest.check(at < 32, "their words took more than half a second to reach him"); return true; }
                 String r = call.join(); ClaudeBodyTest.check(r.contains("is still running") && r.contains("says: \\\"wait, come back here\\\"") && r.contains("notifications/progress"), "what the walk's call came back with: " + r); ClaudeBodyTest.check(c.blockPosition().distSqr(far) > 9, "he was there already");
-                more = one.tool("stop", "{}"); call = one.tool("go", "{\"to\":\"" + xyz(back) + "\"}"); step(3); }
+                more = one.tool("stop", "{}"); call = one.tool("go", "{\"to\":\"" + xyz(back) + "\"}"); one.ends(); step(3); }
             case 3 -> { if (!call.isDone() || !more.isDone()) return true; ClaudeBodyTest.check(more.join().contains("Stopped: go"), "stop said " + show(more)); if (call.join().contains("still running")) { if (c.blockPosition().distSqr(back) > 9) return true; } else ClaudeBodyTest.check(call.join().contains("It is over"), "the way back: " + show(call));
-                ClaudeBodyTest.check(c.blockPosition().distSqr(back) <= 9, "he is at " + c.blockPosition() + ", not back at " + back); more = one.tool("say", "{\"text\":\"write to some.one+x@example.com\"}"); step(4); } // (what Claude Code tells a session of the account it runs on is said to nobody)
-            case 4 -> { if (at == 20) { ClaudeBodyTest.check(show(more).contains("failed: there's an e-mail address in it") && !show(more).contains("example.com"), "an address in chat: " + show(more)); call = one.tool("go", "{\"to\":\"" + xyz(far) + "\"}"); }
-                if (at == 56) { more = one.tool("stop", "{}"); call = one.tool("go", "{\"to\":\"" + xyz(back) + "\"}"); } // (his own stop is no news: the call after it stays open)
-                if (at == 66) { ClaudeBodyTest.check(show(more).contains("Stopped: go") && !call.isDone(), "stop said " + show(more) + ", and the call after it came back: " + show(call)); more = one.tool("stop", "{}"); }
-                if (at < 100) return true; call = one.tool("go", "{\"to\":\"" + xyz(far) + "\"}"); step(5); }
+                ClaudeBodyTest.check(c.blockPosition().distSqr(back) <= 9, "he is at " + c.blockPosition() + ", not back at " + back); more = one.tool("say", "{\"text\":\"write to some.one+x@example.com\"}"); one.ends(); step(4); } // (what Claude Code tells a session of the account it runs on is said to nobody)
+            case 4 -> { if (at == 20) { ClaudeBodyTest.check(show(more).contains("failed: there's an e-mail address in it") && !show(more).contains("example.com"), "an address in chat: " + show(more)); call = one.tool("go", "{\"to\":\"" + xyz(far) + "\"}"); one.ends(); }
+                if (at == 56) { more = one.tool("stop", "{}"); call = one.tool("go", "{\"to\":\"" + xyz(back) + "\"}"); one.ends(); } // (his own stop is no news: the call after it stays open)
+                if (at == 66) { ClaudeBodyTest.check(show(more).contains("Stopped: go") && !call.isDone(), "stop said " + show(more) + ", and the call after it came back: " + show(call)); more = one.tool("stop", "{}"); one.ends(); }
+                // (a real session, scene 12: words and a look in one answer, and he stood there nine seconds: the look was back, the words were still held open)
+                if (at == 70) { call = one.tool("say", "{\"text\":\"hm\"}"); more = one.tool("look", "{}"); one.ends(); } if (at == 85) ClaudeBodyTest.check(call.isDone() && more.isDone(), "words beside a look: " + show(call) + "; " + show(more));
+                if (at == 86) { more = one.tool("look", "{}"); call = one.tool("wait", "{}"); one.ends(); } if (at == 100) ClaudeBodyTest.check(call.isDone() && more.isDone(), "a wait beside a look: " + show(more) + "; " + show(call));
+                if (at == 101) { call = one.tool("say", "{\"text\":\"ok\"}"); one.ends(); } if (at == 130) { ClaudeBodyTest.check(!call.isDone(), "words alone, and he is asked again: " + show(call)); ChatListener.respond(mock[0], "you ok?", false); } if (at == 145) ClaudeBodyTest.check(show(call).contains("you ok?"), "their next line, on his open words: " + show(call));
+                if (at < 150) return true; call = one.tool("go", "{\"to\":\"" + xyz(far) + "\"}"); one.ends(); step(5); }
             case 5 -> { if (at == 10) one.die(); if (at < 10 || c.mind.gone() == null) return true; ClaudeBodyTest.check(c.mind.gone().contains("no session"), c.mind.gone()); // (dead in the middle of a job: 15 s of silence)
                 if (c.blockPosition().distSqr(far) > 9) return true; ChatListener.respond(mock[0], "hello?", false); step(6); }
             case 6 -> { if (at < 10) return true; ClaudeBodyTest.check(two.post("/start", "").join().startsWith("200"), "the empty seat was refused"); two.beat(); next = two.next(); step(7); }
@@ -86,7 +90,7 @@ final class SessionStages {
     /** Someone at the door, as tools/mind/play.mjs and Claude Code are. */
     private static final class Seat {
         private static final HttpClient HTTP = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
-        String url, token; final String me = java.util.UUID.randomUUID().toString(); volatile boolean live = true; private int id;
+        private final StringBuilder calls = new StringBuilder(); String url, token; final String me = java.util.UUID.randomUUID().toString(); volatile boolean live = true; private int id;
         Seat() { find(); }
         void find() { try { JsonObject j = JsonParser.parseString(Files.readString(file())).getAsJsonObject(); url = j.get("url").getAsString(); token = j.get("token").getAsString(); } catch (java.io.IOException e) { throw new AssertionError("no address to come in at", e); } }
         CompletableFuture<String> post(String path, String body) {
@@ -94,7 +98,9 @@ final class SessionStages {
             return HTTP.sendAsync(r, HttpResponse.BodyHandlers.ofString()).thenApply(a -> a.statusCode() + " " + a.body()).exceptionally(e -> "gone: " + e);
         }
         CompletableFuture<String> rpc(String method, String params) { return post("/mcp", "{\"jsonrpc\":\"2.0\",\"id\":" + ++id + ",\"method\":\"" + method + "\",\"params\":" + params + "}"); }
-        CompletableFuture<String> tool(String name, String args) { return rpc("tools/call", "{\"name\":\"" + name + "\",\"arguments\":" + args + ",\"_meta\":{\"claudecode/toolUseId\":\"u" + id + "\",\"progressToken\":" + id + "}}"); }
+        CompletableFuture<String> tool(String name, String args) { String was = calls.toString(); calls.append(was.isEmpty() ? "" : ",").append("\"" + me.substring(0, 6)).append(id).append("\":\"").append(name).append("\""); return rpc("tools/call", "{\"name\":\"" + name + "\",\"arguments\":" + args + ",\"_meta\":{\"claudecode/toolUseId\":\"" + me.substring(0, 6) + id + "\",\"progressToken\":" + id + "}}"); }
+        /** The calls since the last time were one answer, and it's complete. */
+        void ends() { post("/answer", "{" + calls + "}"); calls.setLength(0); }
         /** What begins his next turn: asked again while there's nothing. */
         CompletableFuture<String> next() { return post("/next", "").thenCompose(s -> s.startsWith("204") && live ? next() : CompletableFuture.completedFuture(s)); }
         void beat() { Thread w = new Thread(() -> { while (live) { post("/beat", ""); try { Thread.sleep(3000); } catch (InterruptedException e) { return; } } }, "a session's beat"); w.setDaemon(true); w.start(); }

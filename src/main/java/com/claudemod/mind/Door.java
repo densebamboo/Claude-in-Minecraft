@@ -22,6 +22,7 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.Queue;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -40,6 +41,7 @@ import net.minecraft.server.MinecraftServer;
  * /mcp     the tools (MCP over HTTP).
  * /next    his turn has ended: what begins the next one, held till there is something (204 after a while: ask again).
  * /beat    every few seconds, that he's there; with words in it, why he can't think.
+ * /answer  an answer of his is complete: which calls were in it, {id: tool}. The calls themselves come in one by one while he still writes.
  * /ask     a line from the session that builds him.
  */
 final class Door {
@@ -57,6 +59,7 @@ final class Door {
     }
     private static final String TOKEN; static { byte[] b = new byte[32]; new SecureRandom().nextBytes(b); TOKEN = Base64.getUrlEncoder().withoutPadding().encodeToString(b); }
     private static final Queue<In> calls = new ConcurrentLinkedQueue<>(); private static final Set<In> open = ConcurrentHashMap.newKeySet();
+    private static final java.util.Deque<Map<String, String>> answers = new java.util.concurrent.ConcurrentLinkedDeque<>();
     private static final Queue<String> asked = new ConcurrentLinkedQueue<>();
     private static volatile HttpServer http; private static volatile String broken; private static long triedAt;
     private static volatile String player, state = ""; private static volatile boolean fresh; private static volatile long beat, ticked, idleAt;
@@ -79,6 +82,8 @@ final class Door {
     /** A session has just sat down. */
     static boolean fresh() { boolean f = fresh; fresh = false; return f; }
     static List<String> asked() { List<String> l = new ArrayList<>(); for (String s; (s = asked.poll()) != null; ) l.add(s); return l; }
+    /** The calls of the answer this one was in, {id: tool}; null while he's still writing it. */
+    static Map<String, String> with(String id) { for (var a : answers) if (a.containsKey(id)) return a; return null; }
     /** His turn is over: he waits for the next thing. */
     static boolean waiting() { var n = next; if (n != null && !n.isDone()) idleAt = System.nanoTime(); return idleAt != 0 && System.nanoTime() - idleAt < 3e9; }
     static boolean wake(String text) { var n = next; return n != null && n.complete(text); }
@@ -128,6 +133,7 @@ final class Door {
             switch (path) {
                 case "/start" -> { JsonObject o = new JsonObject(); o.addProperty("system", Tools.system()); o.addProperty("model", Config.MIND_MODEL.get()); o.addProperty("effort", Config.MIND_EFFORT.get()); send(x, 200, o.toString()); ClaudeMod.LOGGER.info("[Claude mind] a session sat down ({}, {})", Config.MIND_MODEL.get(), Config.MIND_EFFORT.get()); }
                 case "/beat" -> { String was = state; state = body.length() > 200 ? body.substring(0, 200) : body; if (!was.equals(state)) ClaudeMod.LOGGER.info("[Claude mind] the session {}", state.isEmpty() ? "can think again" : "can't think: " + state); send(x, 200, "{}"); }
+                case "/answer" -> { Map<String, String> a = new java.util.LinkedHashMap<>(); JsonParser.parseString(body).getAsJsonObject().entrySet().forEach(e -> a.put(e.getKey(), e.getValue().getAsString())); answers.addFirst(a); while (answers.size() > 20) answers.pollLast(); send(x, 200, "{}"); }
                 case "/next" -> {
                     CompletableFuture<String> f = new CompletableFuture<>(); next = f; String text = null;
                     try { text = f.get(25, TimeUnit.SECONDS); } catch (TimeoutException e) { if (!f.cancel(false) && !f.isCompletedExceptionally()) text = f.join(); } catch (Exception e) { /* shut meanwhile */ }

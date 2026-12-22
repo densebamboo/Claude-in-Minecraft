@@ -66,6 +66,7 @@ final class MindStages {
                 case 2005 -> st2005(stage, t, c, h, level, mock);
                 case 2006 -> st2006(stage, t, c, h, level, mock);
                 case 2009 -> st2009(stage, t, c, h, level, mock);
+                case 2010 -> st2010(stage, t, c, h, level, mock);
                 default -> st2981(stage, t, c, h, level, mock);
             };
         } catch (AssertionError e) { Mind.testHead = null; Mind.Spend.testOver = false; System.clearProperty("claude.playAlone"); AloneStages.listed(level, mock[0], true); c.mind = null; throw e; }
@@ -479,6 +480,19 @@ final class MindStages {
         rules(); for (BlockPos q : BlockPos.betweenClosed(o.offset(-7, 0, -15), o.offset(15, 9, -3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
         if (!off.isEmpty()) ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.check(off.isEmpty(), String.join("; ", off));
         done(stage, t, c, level, o, "shut in with a zombie and a creeper behind the rock he stays as he is, his shelter is done where he stands, and once the wall is open he's on the zombie in " + (t[0] - mark) + " ticks"); return true;
+    }
+    /** Stage 2010 (the same minute: "past the early game (armor 16): no hole tonight" to a shelter his mind called for). At night in the open in full iron, nothing about: it's made, he hears that he could do without it and what it costs, and he stays in. */
+    private static boolean st2010(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 57050, c, h, level, mock);
+        if (t[0] == 10) { off.clear(); iron(c); level.setDayTime(14000); }
+        if (t[0] == 20) lead(said -> said.contains("hide") ? call("a1", "skill", "\"name\":\"shelter\"") : "");
+        if (t[0] == 36) ChatListener.respond(mock[0], "hide", false);
+        if (t[0] < 41) return true; String all = api.all();
+        if (t0 < 0 && all.contains("{a1}")) { t0 = t[0]; String end = all.substring(all.lastIndexOf("{a1}")).lines().findFirst().orElse(""); if (!end.contains("you're shut in, safe")) off.add("the shelter he called for, as told to him: " + end); if (!end.contains("could do without a cover") || !end.contains("first light")) off.add("he doesn't hear what it's worth: " + end); }
+        if (t0 < 0 && t[0] < 36 + 20 * 40) return true; if (t0 < 0) off.add("no end to it in 40 s: " + c.currentTask);
+        if (off.isEmpty() && t[0] < t0 + 100) { if (!c.holdingCover()) off.add("out of it by itself after " + (t[0] - t0) / 20.0 + " s"); else return true; }
+        rules(); level.setDayTime(6000); if (!off.isEmpty()) ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.check(off.isEmpty(), String.join("; ", off));
+        done(stage, t, c, level, o, "his own shelter call past the early game is done in " + (t0 - 36) / 20.0 + " s, and he hears what it's worth"); return true;
     }
     private static final List<String> off = new ArrayList<>();
 

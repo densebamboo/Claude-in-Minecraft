@@ -964,7 +964,10 @@ public final class ClaudeLife {
         if (hisStep && g.shutPocket()) return "done: you're shut in here already, full blocks on every side: nothing dug or built for it";
         if (!pastEarly(g)) return null;
         if (com.claudemod.entity.life.Decide.fitForNight(g) && nightGearNo(g, level, g.blockPosition(), false) == null && asideTillMorning(g, level) == null && com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.Monster.class, g.getBoundingBox().inflate(8), m -> m.isAlive() && m.getTarget() == g).isEmpty()) /* (the work set aside till morning by the night's price is no work to go on with: the night's cover then; stage 2741) */
-            return "done: past the early game (armor " + g.getArmorValue() + "): no hole tonight; a bed if there's one, else on with the work"; // (the user: holes are for the early phases; hunted and hurt, the reflexes still take cover) (the work's own night rule asked too: a diamond pick and no chestplate let the shelter go while the work waited for morning, 4 min stood in the open, live 18:58 11-09, reviews 190259-113, 190746-125; stage 1316)
+            if (hisStep) { // (his mind asked for it: "holes are for the early phases" is about what his body picks by itself. It's made, and what it's worth told; rr-audit 04:26:20 12-22, stage 2010)
+                darkFact = "by your body's sums you could do without a cover: armor " + g.getArmorValue() + ", health " + (int) g.getHealth() + ", nothing close by after you. This one costs ~" + Math.round(com.claudemod.entity.life.Weights.w("night.hole_dig_s", 10)) + " s to make" + (dayHere(level) ? " and the time you sit in it" : " and, sat out, the " + Math.round((23460 - level.getDayTime() % 24000) / 20.0) + " s till first light");
+                ClaudeMod.LOGGER.info("[Claude life] past the early game, and his mind calls for shelter: made, and he is told: {} (ClaudeLife.shelterPastEarly)", darkFact);
+            } else return "done: past the early game (armor " + g.getArmorValue() + "): no hole tonight; a bed if there's one, else on with the work"; // (the user: holes are for the early phases; hunted and hurt, the reflexes still take cover) (the work's own night rule asked too: a diamond pick and no chestplate let the shelter go while the work waited for morning, 4 min stood in the open, live 18:58 11-09, reviews 190259-113, 190746-125; stage 1316)
         { String far = shelterFar(g, level, st); if (far != null) return far; }
         return null;
     }
@@ -2062,9 +2065,10 @@ public final class ClaudeLife {
         if (r.startsWith("failed") && !st.skill().equals("dig_at") && !st.skill().equals("place_at")) g.skillQueue.clear();
         return r;
     }
-    /** A step his mind began is being run (server thread): the night's no is a fact for its answer, not a refusal (nightOutsideNo). What the dark was worth, and the job that has been told. */
+    /** A step his mind began is being run (server thread): the night's no is a fact for its answer, not a refusal (nightOutsideNo). What the dark (or a cover he can do without: shelterPastEarly) is worth, and the job that has been told. */
     private static boolean hisStep; private static String darkFact; private static com.claudemod.mind.Job darkTold;
     /** The night's own verdict inside such a step, for what the body settles by itself in it: what to pack, which piece first, which food. His mind asked for none of those trips. */
+    public static boolean hisStep() { return hisStep; }
     public static <T> T bodysOwn(java.util.function.Supplier<T> ask) { boolean was = hisStep; hisStep = false; try { return ask.get(); } finally { hisStep = was; } }
     /** What he holds of the thing the collect in hand is after (-1: that step isn't one with a count of its own). */
     private static int collectHeldFor(ClaudeEntity g) { Skills.Step st = com.claudemod.mind.Job.step(g); return st == null || !st.skill().equals("collect") || st.count() <= 1 ? -1 : collectGot(g, st.target()); }

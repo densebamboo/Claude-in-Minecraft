@@ -417,6 +417,11 @@ final class Tools {
         String win = Hands.describe(g); return win.isEmpty() ? b.toString() : b.append("\n").append(win).toString();
     }
 
+    /** The nearest of what he knows to be after him. */
+    static String after(ClaudeEntity g) {
+        var on = Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), e -> e.isAlive() && e instanceof net.minecraft.world.entity.monster.Enemy); on.sort(Comparator.comparingDouble(g::distanceToSqr));
+        return on.isEmpty() ? "" : " from " + String.join(" and ", on.stream().limit(3).map(e -> "a " + Knowledge.id(e.getType()) + " " + (int) g.distanceTo(e) + " off" + (seen(g, e) ? "" : " (out of your sight)")).toList());
+    }
     /** How long till it's light, for one shut in for the night. */
     static String dawn(ClaudeEntity g) { long t = g.level().getDayTime() % 24000; return g.level().dimensionType().hasFixedTime() || t < 12542 || t > 23460 ? "" : "; it's light in " + (23460 - t) / 20 + " s"; }
     /** What he carries, each kind once; a used tool with the wear its bar shows. */

@@ -205,12 +205,15 @@ public final class Mind {
 
     // ------------------------------------------------------------------ what wakes him by itself
 
+    private int reflexAt = -999;
     private void body(ServerPlayer them) {
         float now = g.getHealth(); int t = g.tickCount;
         if (g.justRespawned) { g.justRespawned = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + " and came back. " + Tools.you(g), true); }
         if (hp >= 0 && now < hp - 0.01f) { if (hurtAt < 0) hpFrom = hp; hurtAt = t; var src = g.getLastDamageSource(); hurtBy = src == null ? "something" : src.getEntity() != null ? "a " + src.getEntity().getType().getDescription().getString().toLowerCase(Locale.ROOT) : src.getMsgId(); }
         hp = now;
         if (hurtAt >= 0 && t - hurtAt > 60 && now > 0) { if (hpFrom - now >= 6 || now <= 8 && hpFrom - now >= 2) event("[body] You were hurt by " + hurtBy + ": " + (int) Math.ceil(hpFrom) + " -> " + (int) Math.ceil(now) + " health. " + Tools.you(g), true); hurtAt = -1; }
+        var step = Job.step(g); boolean cover = (g.buildingCover() || g.holdingCover()) && (step == null || !step.skill().equals("shelter")), back = g.currentTask instanceof Task.Flee; // (a reflex took his hands: he hears it as it starts, and what set it off)
+        if ((cover || back) && t - reflexAt > 300) { reflexAt = t; event("[body] A reflex has your body: it's " + (cover ? "walling you in" : "backing off") + Tools.after(g) + ". Your job waits for it. " + Tools.you(g), true); }
         if (hurtAt == t && resting()) aloneAt = t - ALONE + 20 * 60; // (a minute to deal with it)
         if (t % 20 != 5) return;
         if (Config.MIND_ALONE.get() || g.getServer().getPlayerList().getPlayers().stream().anyMatch(p -> !(p instanceof ClaudeEntity))) aloneAt = -1;

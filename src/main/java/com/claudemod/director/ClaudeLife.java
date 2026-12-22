@@ -167,6 +167,7 @@ public final class ClaudeLife {
                 ClaudeMod.LOGGER.warn("[Claude skill] {} threw", step, e); // (the trace: "IndexOutOfBoundsException" alone said nothing of where)
             }
             orderStepRan(g, step, result);
+            noteSaidNo(g, step, result);
             com.claudemod.entity.life.Watchdog.stepDone(g, step, result); // (a step going on for what's already in his pack: STEP_DONE_IGNORED)
             Primitives.ran(g, step, result); // (a primitive sequence: its steps and how each went)
             com.claudemod.entity.life.CopyBuckets.ran(g, step, result); // (his go at their bucket lesson: after his pour, the wait they took for the obsidian)
@@ -2151,6 +2152,23 @@ public final class ClaudeLife {
         ClaudeMod.LOGGER.info("[Claude plan] the same plan three times ({}): not run again; what its steps gave ({}) in his notes, a new plan now, his to make (ClaudeLife.planRepeated)", steps, got);
     }
 
+    /** What a skill of his said no to, and why, for this ask: his brain weighs it against what he sees and may go on by hand (rr-audit 18:13 12-21: "none I know of" four times with a bed in sight, and nothing told him a skill's no is only its own; stage 2950). */
+    private record SaidNo(String reason, String ask, int tick) {}
+    private static final java.util.Map<java.util.UUID, java.util.LinkedHashMap<String, SaidNo>> saidNo = new java.util.HashMap<>();
+    private static final int SAID_NO_TICKS = 20 * 120;
+    private static void noteSaidNo(ClaudeEntity g, Skills.Step step, String result) {
+        var m = saidNo.computeIfAbsent(g.getUUID(), k -> new java.util.LinkedHashMap<>()); String key = step.skill() + (step.target().isBlank() ? "" : " " + step.target());
+        m.remove(key); if (!result.startsWith("failed")) return; // (it ran this time: its old no is over)
+        m.put(key, new SaidNo(result, g.playerGoal, g.tickCount)); while (m.size() > 4) m.remove(m.keySet().iterator().next());
+    }
+    /** For his plan and his chat reply: the last 2 minutes' refusals of this ask, or "" (none). */
+    public static String saidNoTurn(ClaudeEntity g) {
+        var m = saidNo.get(g.getUUID()); if (m == null) return "";
+        m.values().removeIf(s -> g.tickCount - s.tick() > SAID_NO_TICKS || g.tickCount < s.tick() || !java.util.Objects.equals(s.ask(), g.playerGoal)); if (m.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder(); m.forEach((k, s) -> sb.append("- ").append(k).append(" -> ").append(s.reason()).append('\n'));
+        return com.claudemod.llm.Persona.saidNoTurn(sb.toString());
+    }
+
     private static void startPlan(ClaudeEntity g, ServerPlayer player) {
         g.planning = true;
         g.planStartTick = g.tickCount; g.thinkingThrough = false;
@@ -2188,7 +2206,7 @@ public final class ClaudeLife {
         final String blocked = g.blockedOn; g.blockedOn = null; // (one think-through a block, asked now whatever comes back; the same failure again is the watchdog's next rung)
         final boolean stuck = com.claudemod.entity.life.Stuck.takeReal(g); // (a real stuck: the think model past its hourly cap, ClaudeApi.stuckModel)
         final String[] known = blocked == null ? null : Lessons.worked(blocked); // (a way of his own that worked for this block before: the everyday planner takes it again, no think needed)
-        String turn = Persona.lifeTurn(player.getGameProfile().getName(), sit, skills, g.goal, stopHeld(g) ? stopNote(g) : g.playerGoal) + (blocked == null ? "" : (known != null ? Persona.lessonTurn(blocked, known[0], known[1], known[2]) : Persona.blockedTurn(blocked)) + com.claudemod.entity.life.Stuck.snapshot(g) + (known != null || Lessons.failedWay(blocked) == null ? "" : "A way you tried for this before, which failed: " + Lessons.failedWay(blocked) + "\n")); // (the real picture with the think: the ground round him, what his rules refused and where, the ways out that bend one, priced) // (after their stop: what they want is nothing, said so, not "nothing in particular" with stay_close on)
+        String turn = Persona.lifeTurn(player.getGameProfile().getName(), sit, skills, g.goal, stopHeld(g) ? stopNote(g) : g.playerGoal) + saidNoTurn(g) + (blocked == null ? "" : (known != null ? Persona.lessonTurn(blocked, known[0], known[1], known[2]) : Persona.blockedTurn(blocked)) + com.claudemod.entity.life.Stuck.snapshot(g) + (known != null || Lessons.failedWay(blocked) == null ? "" : "A way you tried for this before, which failed: " + Lessons.failedWay(blocked) + "\n")); // (the real picture with the think: the ground round him, what his rules refused and where, the ways out that bend one, priced) // (after their stop: what they want is nothing, said so, not "nothing in particular" with stay_close on)
         final int planStarted = g.tickCount;
         java.util.concurrent.CompletableFuture<com.google.gson.JsonObject> ask;
         try {

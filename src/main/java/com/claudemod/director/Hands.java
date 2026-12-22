@@ -159,7 +159,8 @@ public final class Hands {
         BlockPos me = g.blockPosition(); List<BlockPos> hits = new ArrayList<>(), clicks = new ArrayList<>();
         for (BlockPos q : BlockPos.betweenClosed(me.offset(-16, -6, -16), me.offset(16, 6, 16))) {
             if (!level.isLoaded(q)) continue;
-            int u = usable(level, q, level.getBlockState(q)); if (u == 2) hits.add(q.immutable()); else if (u == 1) clicks.add(q.immutable());
+            BlockState bs = level.getBlockState(q); if (secondHalf(bs)) continue; // (a bed is one bed: "i can see 2 beds ... so they get the other", rr-audit 18:13:44 12-21, with one bed there)
+            int u = usable(level, q, bs); if (u == 2) hits.add(q.immutable()); else if (u == 1) clicks.add(q.immutable());
         }
         hits.sort(Comparator.comparingDouble(q -> q.distSqr(me))); clicks.sort(Comparator.comparingDouble(q -> q.distSqr(me))); hits.addAll(clicks); // (the stations first, then other mods' blocks that work by a click)
         Map<Block, BlockPos> near = new java.util.LinkedHashMap<>(); Map<Block, Integer> n = new HashMap<>();
@@ -656,6 +657,10 @@ public final class Hands {
         ClaudeMod.LOGGER.info("[Claude hands] find {}: {} (Hands.find)", name, parts);
         return String.join("; ", parts);
     }
+
+    /** The second half of a thing two cells long (a bed's foot, a door's or a tall plant's top): one thing with its first. */
+    public static boolean secondHalf(BlockState s) { var H = net.minecraft.world.level.block.state.properties.BlockStateProperties.DOUBLE_BLOCK_HALF; var P = net.minecraft.world.level.block.BedBlock.PART;
+        return s.hasProperty(P) && s.getValue(P) == net.minecraft.world.level.block.state.properties.BedPart.FOOT || s.hasProperty(H) && s.getValue(H) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER; }
 
     /** A seen block's state as the game writes it (" [extended=true,facing=east]"): what a player reads off a piston, a lamp, a door by looking. Empty: it has none. */
     static String stateOf(net.minecraft.world.level.block.state.BlockState s) {

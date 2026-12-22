@@ -10374,6 +10374,7 @@ public class WorkGoal extends Goal {
         if (g.isUsingItem() && g.getUsedItemHand() == InteractionHand.OFF_HAND) g.stopUsingItem();
     }
 
+    private int useUpTick = -100000; // (when he last stepped up to a thing to click it again)
     private int useN, useAim; private String useSaid; /* (the game's word on the click, on his action bar: a bed's "You may not rest now; there are monsters nearby") */ private java.util.Map<net.minecraft.world.item.Item, Integer> useHad; private BlockState useBefore; private net.minecraft.nbt.CompoundTag useData; private int useWear, useSpots;
     /**
      * A right-click like a player's (Task.Use; the user 12-04: anything a human can do): on a block from in reach and sight of it,
@@ -10420,6 +10421,9 @@ public class WorkGoal extends Goal {
             net.minecraft.nbt.CompoundTag dataNow = null; if (still) { var be1 = level.getBlockEntity(t.pos()); dataNow = be1 == null ? null : be1.saveWithoutMetadata(level.registryAccess()); }
             boolean same = still && java.util.Objects.equals(useData, dataNow); // (and what it holds: nothing he can see came of the click)
             if (same && useSaid == null && useSpots++ < 4 && (com.claudemod.director.Hands.nextSpot(g, level) || com.claudemod.director.Hands.nextFace(g))) { useN = 0; useAim = 2; return false; }
+            if (same && useSaid != null && g.tickCount - useUpTick > 20 * 30 && g.blockPosition().distSqr(t.pos()) > 2 * 2) { BlockPos by = standSpotBeside(t.pos()); // clicked from arm's length, nothing came of it and the game said why ("You may not rest now; the bed is too far away"): a player steps up to the thing and clicks it once more (stage 2950)
+                if (by != null && by.distSqr(t.pos()) < g.blockPosition().distSqr(t.pos())) { useUpTick = g.tickCount; g.tasks.addFirst(t); g.tasks.addFirst(new Task.GoTo(by, 0.6));
+                    com.claudemod.ClaudeMod.LOGGER.info("[Claude hands] the {} clicked from {} did nothing, the game said \"{}\": up beside it at {}, then once more (WorkGoal.doUse)", what, g.blockPosition().toShortString(), useSaid, by.toShortString()); return true; } }
             if (same && useSaid != null) return com.claudemod.director.Hands.done(g, "used " + with + " on the " + what + ": the game said \"" + useSaid + "\""); // (its answer, as a player reads it off the action bar: no other spot clicked for it) // (a click taken for nothing: the same side lower down, then the next face, as a player clicks a thing somewhere else when the first spot did nothing: Hands.nextSpot)
             String came = com.claudemod.director.Hands.change(useBefore, level.getBlockState(t.pos())) + com.claudemod.director.Hands.delta(useHad, g) + com.claudemod.director.Hands.faceNote(g, level, ok);
             if (!ok) return com.claudemod.director.Hands.done(g, useN == 1 ? "failed: right-clicking the " + what + " with " + with + " did nothing" + com.claudemod.director.Hands.faceNote(g, level, false) : "used " + with + " on the " + what + " " + (useN - 1) + " time(s), the next click did nothing" + came);

@@ -160,10 +160,19 @@ public final class Mind {
 
     /** Going along with someone: the near stretch is FollowGoal's, a longer one a walk to where he last knew them. */
     private void along() {
-        if (follow == null || !line.isEmpty() || !ClaudeLife.handsFree(g) || g.tickCount % 10 != 4) return;
-        ServerPlayer p = g.getServer().getPlayerList().getPlayer(follow); if (p == null || p.level() != g.level() || !Whereabouts.current(g, p) || g.distanceTo(p) <= 8) return;
+        if (follow == null || !line.isEmpty() || g.tickCount % 10 != 4) return;
+        int t = g.tickCount; ServerPlayer p = g.getServer().getPlayerList().getPlayer(follow); boolean off = p != null && p.level() == g.level() && Whereabouts.current(g, p) && g.distanceTo(p) > 8;
+        BlockPos at = !off || g.isSleeping() || g.holdingCover() || g.buildingCover() || g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee ? null : Whereabouts.spot(g, p);
+        if (at == null || watched != null || goal == null || goal.distSqr(at) > 64) { watched = null; goal = at; ground.clear(); lastGain = t; nextSay = 200; } // (they've gone on, or he comes from something else: this walk begins here)
+        if (ground.add(BlockPos.asLong(g.getBlockX() >> 2, g.getBlockY() >> 2, g.getBlockZ() >> 2))) { lastGain = t; nextSay = 200; }
+        else if (t - lastGain >= nextSay) { nextSay *= 2; event("[body] You aren't getting any closer to " + with() + ", who you're going along with: no new ground for " + (t - lastGain) / 20 + " s; " + Tools.where(g, p) + ". Your body keeps trying unless you stop it. " + Tools.you(g), true); }
+        if (!off || !ClaudeLife.handsFree(g)) return;
         g.tasks.add(new Task.GoTo(ClaudeLife.groundUnder(g, p), 4));
     }
+
+    private BlockPos goal; // (where they were when this walk to them began)
+    /** Who he goes along with, by name. */
+    private String with() { var p = g.getServer().getPlayerList().getPlayer(follow); return p == null ? going : p.getGameProfile().getName(); }
 
     /** His hands are off the last job: the call's result, what came of it and where that leaves him. */
     private void end() {
@@ -201,7 +210,7 @@ public final class Mind {
     }
     /** His hands empty at once, every call before it over. */
     String stop() {
-        String was = hands == null ? line.isEmpty() ? null : "nothing yet" : hands.job.what;
+        String was = hands == null ? line.isEmpty() ? null : "nothing yet" : hands.job.what; if (follow != null) was = (was == null ? "" : was + ", and ") + "going along with " + with();
         ClaudeLife.interrupt(g, "you stopped it", false); follow = null; List<Call> off = new ArrayList<>(line); line.clear();
         if (hands != null) end();
         for (Call c : off) answer(c, "You stopped `" + c.says() + "` before it began.", "failed");
@@ -252,7 +261,7 @@ public final class Mind {
             if (!(level.getBlockEntity(e.getKey()) instanceof AbstractFurnaceBlockEntity f)) { it.remove(); continue; }
             boolean lit = level.getBlockState(e.getKey()).getValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT);
             if (f.getItem(0).isEmpty() || !lit && f.getItem(1).isEmpty()) { it.remove(); event("[world] The furnace at " + Job.xyz(e.getKey()) + " is done with your " + e.getValue() + ": " + (f.getItem(2).isEmpty() ? "nothing in it" : Tools.stack(f.getItem(2)) + " in it") + (f.getItem(0).isEmpty() ? "." : ", and it's out of fuel with " + Tools.stack(f.getItem(0)) + " still raw."), true); } }
-        if (hands != null || !line.isEmpty() || talk.busy() || g.isSleeping() || g.holdingCover() && g.reflexCover() == 0 || follow != null && lostFor < 10) { freeSince = -1; return; }
+        if (aloneAt >= 0 || hands != null || !line.isEmpty() || talk.busy() || g.isSleeping() || g.holdingCover() && g.reflexCover() == 0 || follow != null && lostFor < 10) { freeSince = -1; return; }
         if (freeSince < 0) freeSince = t; else if (!freeSaid && t - freeSince > 1200) { freeSaid = true; event("[body] Your hands have been free for a minute. " + Tools.you(g), true); }
     }
 

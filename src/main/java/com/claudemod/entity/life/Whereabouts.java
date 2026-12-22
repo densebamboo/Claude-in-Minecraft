@@ -194,6 +194,7 @@ public final class Whereabouts {
         String at = BlockPos.containing(s.at).toShortString(), age = ago(now(g) - s.time);
         String rel = s.dim == g.level().dimension() ? Math.round(s.at.distanceTo(g.position())) + " blocks " + Perception.compass(g.position(), s.at) + " of you" : "in " + s.dim.location().getPath();
         if (s.spent) return "you don't know where they are now: you went to where you last " + (s.how == How.SEEN ? "saw" : s.how == How.HEARD ? "heard" : "were told") + " them (" + at + ", " + age + ") and they'd gone";
+        if (!s.spent && Perception.taggedWithin(g, p, 8) != null) return "you see their name tag through what's between you, not them: at " + at + " (" + rel + ")";
         String assume = "; assume they're still there unless they said they moved: go there, don't ask (ask only if you get there and they've gone)"; // (the user: he should remember their last-seen spot and assume they're there from context, 04:43)
         return switch (s.how) {
             case SEEN -> "you last saw them at " + at + " (" + rel + "), " + age + "; you can't see them now" + assume;

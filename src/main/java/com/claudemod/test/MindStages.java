@@ -53,6 +53,7 @@ final class MindStages {
                 case 2959 -> st2959(stage, t, c, h, level, mock);
                 case 2951 -> st2951(stage, t, c, h, level, mock);
                 case 2952 -> st2952(stage, t, c, h, level, mock);
+                case 2963 -> st2963(stage, t, c, h, level, mock);
                 case 2953 -> st2953(stage, t, c, h, level, mock);
                 default -> st2981(stage, t, c, h, level, mock);
             };
@@ -419,6 +420,32 @@ final class MindStages {
         ClaudeBodyTest.check(t[0] < 40 + 20 * 60, "not through in a minute; " + c.currentTask + ", holding " + c.holdingCover() + "; " + String.join(" | ", bad) + "; told: " + all);
         return true;
     }
+    /**
+     * Stage 2963 (rr-audit 02:17:00 and 02:19:47-02:20:10 12-22). Someone behind a wall: he reads their name tag through it, as any player does, and that's what he's told ("you last saw them ... 0 s ago; you
+     * can't see them now", and in the same look the same person again, 9 s old, elsewhere). Going along with someone he can't get to (N37): 23 s on one spot and nobody told him; "Your hands were free already" to his `stop`.
+     */
+    private static boolean st2963(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 56450, c, h, level, mock), over = o.offset(32, 0, 0); String who = mock[0].getGameProfile().getName();
+        if (t[0] == 10) { bad.clear(); at2 = -1; }
+        if (t[0] == 14) mock[0].teleportTo(level, o.getX() + 14.5, o.getY(), o.getZ() + 0.5, 90f, 0f);
+        if (t[0] > 14 && t[0] < 50) c.getLookControl().setLookAt(mock[0]);
+        if (t[0] == 20) lead(said -> said.contains("where am i") ? call("a1", "look", "") : said.contains("follow me") ? call("b1", "go", "\"to\":\"" + who + "\",\"follow\":true") : said.contains("wait there") ? call("c1", "stop", "") : "");
+        if (t[0] == 48) { com.claudemod.entity.life.Perception.glance(c); ClaudeBodyTest.check(com.claudemod.entity.life.Whereabouts.seesNow(c, mock[0]), "scene: he never saw them"); }
+        if (t[0] == 50) { for (BlockPos q : BlockPos.betweenClosed(o.offset(8, 0, -8), o.offset(8, 5, 8))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2); mock[0].teleportTo(level, o.getX() + 18.5, o.getY(), o.getZ() + 0.5, 90f, 0f); } // (seen at 14, then on behind the wall to 18)
+        if (t[0] == 90) ChatListener.respond(mock[0], "where am i", false);
+        if (t[0] < 91) return true; String all = api.all();
+        if (t0 < 0 && all.contains("{a1}")) { t0 = t[0]; String look = all.substring(all.indexOf("{a1}"));
+            if (!look.contains("name tag") || look.contains("0 s ago") || !look.contains(xyz(o.offset(18, 0, 0)).replace(" ", ", "))) bad.add("them behind a wall, as told to him: " + look); if (look.contains("player 1")) bad.add("the same person a second time: " + look);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(8, 0, -8), o.offset(8, 5, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            for (BlockPos q : BlockPos.betweenClosed(over.offset(-1, -1, -1), over.offset(1, -1, 1))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            mock[0].teleportTo(level, over.getX() + 0.5, over.getY(), over.getZ() + 0.5, 90f, 0f); c.getInventory().clearContent(); }
+        if (t0 > 0 && t[0] == t0 + 20) ChatListener.respond(mock[0], "follow me", false);
+        if (t0 > 0 && t[0] == t0 + 20 + 20 * 25) { if (!all.contains("aren't getting any closer to " + who)) bad.add("25 s along with someone over a gap he can't cross, and not a word of it; he's at " + xyz(c.blockPosition())); int n = all.split("aren't getting any closer", -1).length; if (n > 4) bad.add("told " + n + " times"); at2 = t[0]; ChatListener.respond(mock[0], "wait there", false); }
+        if (at2 > 0 && all.contains("{c1}")) { rules(); String end = all.substring(all.lastIndexOf("{c1}")); if (!end.contains("going along with " + who)) bad.add("what his stop ended, as told to him: " + end); ClaudeBodyTest.check(bad.isEmpty(), String.join(" | ", bad));
+            done(stage, t, c, level, o, "a name tag through a wall is told as that, one place for one person; told he isn't getting any closer, and what his stop ended"); return true; }
+        ClaudeBodyTest.check(t[0] < 90 + 20 * 60, "not through in a minute; " + c.currentTask + "; " + String.join(" | ", bad) + "; told: " + all);
+        return true;
+    }
     private static int at2, at3;
     /** Stage 2953: a shelter he asked for himself, at night with a zombie about. It ends as his job, "you're shut in", and nobody tells him a reflex did it; he stays in; his next walk takes him out. */
     private static boolean st2953(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -532,7 +559,8 @@ final class MindStages {
         if (t[0] == 130) { ClaudeBodyTest.check(api.all().contains("hello") && api.all().contains("[session]") && said("hi"), "what he heard with money again: " + api.all());
             String f = "2.500000 0.900000 1000"; ClaudeBodyTest.check(Mind.Spend.more(f, 0.2, 1000 + 600_000).equals("2.700000 1.100000 1000") && Mind.Spend.more(f, 0.2, 1000 + 3_600_000).equals("2.700000 0.200000 3601000") && Mind.Spend.more("2.216172", 0.1, 5000).equals("2.316172 0.100000 5000"), "the count of an hour: " + Mind.Spend.more(f, 0.2, 601_000) + " | " + Mind.Spend.more(f, 0.2, 3_601_000) + " | " + Mind.Spend.more("2.216172", 0.1, 5000));
             System.setProperty("claude.playAlone", "true"); AloneStages.listed(level, mock[0], false); mark = api.heard.size(); }
-        if (t[0] == 170) { ClaudeBodyTest.check(api.heard.size() == mark + 1 && api.all().contains("Nobody else is on now"), "told that they left: " + api.all()); mark = api.heard.size(); c.tickCount += 20 * 300; c.mind.event("[world] It's morning.", true); }
+        if (t[0] == 150) c.tickCount += 20 * 62; // (a minute with free hands and nobody on: nothing to wake him for, rr-audit 02:14:28 12-22)
+        if (t[0] == 170) { ClaudeBodyTest.check(api.heard.size() == mark + 1 && api.all().contains("Nobody else is on now"), "told that they left, and nothing more: " + api.all()); mark = api.heard.size(); c.tickCount += 20 * 300; c.mind.event("[world] It's morning.", true); }
         if (t[0] == 200) { ClaudeBodyTest.check(api.heard.size() == mark, "asked at rest: " + api.all()); c.hurt(level.damageSources().generic(), 14); }
         if (t[0] == 300) { ClaudeBodyTest.check(api.heard.size() > mark && api.heard.get(api.heard.size() - 1).contains("You were hurt"), "hurt at rest: " + api.all()); mark = api.heard.size(); c.tickCount += 20 * 61; c.mind.event("[world] It's morning.", true); }
         if (t[0] == 330) { ClaudeBodyTest.check(api.heard.size() == mark, "asked again at rest: " + api.all()); AloneStages.listed(level, mock[0], true); }

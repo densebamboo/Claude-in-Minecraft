@@ -332,7 +332,7 @@ public final class Perception {
         for (Contact c : s) {
             if (now - c.tick > SEEN_MEMORY || c.type == null) continue;
             if (c.type == EntityType.ITEM) { if (now - c.tick <= 8) items++; continue; }
-            if (c.type == EntityType.ARROW || c.type == EntityType.EXPERIENCE_ORB || see.size() >= 10) continue;
+            if (c.type == EntityType.ARROW || c.type == EntityType.EXPERIENCE_ORB || see.size() >= 10 || c.type == EntityType.PLAYER && now - c.tick > 8) continue; // (where a person was is Whereabouts' to say: it knows their name tag and their word too)
             see.add(c.type.getDescription().getString().toLowerCase() + " " + (int) c.at.distanceTo(me) + " " + compass(me, c.at) + (now - c.tick > 8 ? " (last seen " + (now - c.tick) / 20 + " s ago)" : ""));
         }
         java.util.Set<UUID> told = new java.util.HashSet<>();

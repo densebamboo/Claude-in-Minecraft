@@ -86,7 +86,6 @@ public final class FortressFight {
                     Decide.Option.of("walk on", walkOn, "into its view in the open, ~" + String.format("%.1f", onHp) + " HP before he's in cover"),
                     cv == null ? Decide.Option.out("cover, let it come", "no corner out of its sight near") : Decide.Option.of("cover, let it come", toCover + come, "to " + cv.cover().toShortString() + " (" + (int) Math.sqrt(cv.cover().distSqr(g.blockPosition())) + " off), ~" + (int) come + " s for it to come into view")));
                 if (pick == null || !pick.name().startsWith("cover")) return;
-                com.claudemod.mind.Job.cut(g, "a blaze " + (int) b.distanceTo(g) + " off, heard and not in view: the walk to " + end.toShortString() + " stopped, into cover at " + cv.cover().toShortString() + " to let it come");
                 g.tasks.clear(); g.dropCurrent = true;
                 if (!cv.cover().equals(g.blockPosition())) g.tasks.add(new Task.GoTo(cv.cover(), 0.5));
                 g.tasks.add(new Task.Wait((int) (come * 20), false));
@@ -102,7 +101,7 @@ public final class FortressFight {
             if (last != null && b.getUUID().equals(last[0]) && g.tickCount - (int) last[1] < 20 * 30) continue;
             walkStop.put(g.getUUID(), new Object[] {b.getUUID(), g.tickCount});
             ClaudeMod.LOGGER.info("[Claude fight] blaze_rods: a blaze {} off ({}) on his walk to {}: the walk stops, the rods step weighs it (FortressFight.tick)", (int) b.distanceTo(g), Perception.seesNow(g, b) ? "in view" : "known, out of view", end.toShortString());
-            com.claudemod.mind.Job.cut(g, "a blaze " + (int) b.distanceTo(g) + " off on the walk to " + end.toShortString() + ": it stopped there"); g.tasks.clear(); g.dropCurrent = true; return;
+            com.claudemod.mind.Job.keeps(g); g.tasks.clear(); g.dropCurrent = true; return;
         }
     }
     /**
@@ -125,7 +124,7 @@ public final class FortressFight {
         var head = g.skillQueue.peekFirst(); if (head == null || !"blaze_rods".equals(head.skill()) || crowdLeft(g) != null || g.tasks.stream().anyMatch(t -> t instanceof Task.Attack || t instanceof Task.Pocket)) return false;
         noteBlaze(g, b.blockPosition()); String was = g.currentTask == null ? "nothing" : g.currentTask.getClass().getSimpleName();
         ClaudeMod.LOGGER.info("[Claude fight] blaze_rods: shot at by a blaze {} off (health {}), doing {}, {} task(s) queued: that way's over, the rods step weighs the blazes (FortressFight.toStep)", (int) b.distanceTo(g), (int) g.getHealth(), was, g.tasks.size());
-        com.claudemod.mind.Job.cut(g, "a blaze " + (int) b.distanceTo(g) + " off shot at you: what you were on for the rods stopped there, the blazes first"); g.tasks.clear(); return true;
+        g.tasks.clear(); return true;
     }
     static boolean byCrowd(ClaudeEntity g, BlockPos p) { BlockPos c = crowdLeft(g); double r = Weights.w("blaze.crowd_keep_away_blocks", 32); return c != null && c.distSqr(p) <= r * r; }
     /** A cell to stand on about 40 off the crowd, out of their sight, the nearest to him; null: none. */

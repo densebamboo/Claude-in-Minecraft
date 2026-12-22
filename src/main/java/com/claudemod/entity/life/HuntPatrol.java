@@ -287,7 +287,7 @@ public final class HuntPatrol {
         for (var m : Perception.known(g, net.minecraft.world.entity.monster.EnderMan.class, g.getBoundingBox().inflate(32, 12, 32), x -> x.isAlive()))
             if (Perception.seesNow(g, m) && !letBe(g, m.getUUID())) {
                 ClaudeMod.LOGGER.info("[Claude skill] ender_pearls: an enderman {} off came into view on the walk: the walk stops, the hunt weighs it (HuntPatrol.tick)", (int) m.distanceTo(g));
-                com.claudemod.mind.Job.cut(g, "an enderman came into view " + (int) m.distanceTo(g) + " off: the walk stopped there"); g.tasks.clear(); g.dropCurrent = true;
+                com.claudemod.mind.Job.keeps(g); g.tasks.clear(); g.dropCurrent = true;
                 while (!g.skillQueue.isEmpty() && !"ender_pearls".equals(g.skillQueue.peekFirst().skill())) ClaudeMod.LOGGER.info("[Claude skill] ender_pearls: {} dropped for the enderman in view (HuntPatrol.tick)", g.skillQueue.pollFirst()); // (explore re-queues its next leg ahead of the hunt: it would walk him off again)
                 return; }
     }

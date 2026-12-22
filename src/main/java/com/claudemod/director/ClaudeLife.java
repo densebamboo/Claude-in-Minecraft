@@ -1862,10 +1862,15 @@ public final class ClaudeLife {
     }
 
     /** Wipes his queued work, saying so in the log with the line that did it (silent wipes cost hours of reading). */
-    /** What he had queued goes, for a run or a cover of his body's own: the steps were planned from where he was. The walk his mind sent him on stays, planned again from where he comes out; other work is over, and its end says who he left it to. */
-    public static void clearForRun(ClaudeEntity g, String who) {
+    /**
+     * What he had queued goes, for a run or a cover of his body's own: the steps were planned from where he was. The job his mind gave him goes on once he's clear, its walk or its step planned again from there, and he hears what being back at it is reckoned to cost
+     * (backHp, over the next 10 s): whether it's worth that is his to say, not a price his body asked once (dragon run 11:46:38 and 13:15:48 12-22; stage 3097). A job with neither is over, and its end says who he left it to.
+     */
+    public static void clearForRun(ClaudeEntity g, String who, double backHp) {
         if (!g.tasks.isEmpty() && g.tasks.stream().allMatch(t -> t instanceof Task.Flee)) { g.tasks.clear(); return; } // (a run for a run: nothing of the job's is lost, rr-audit 00:55:46 12-22)
-        Task.GoTo on = com.claudemod.mind.Job.walk(g); if (on == null) com.claudemod.mind.Job.cut(g, "you left it to get away from " + who);
+        Task.GoTo on = com.claudemod.mind.Job.walk(g); var st = on == null ? com.claudemod.mind.Job.again(g, who, backHp) : null; if (on == null && st == null) com.claudemod.mind.Job.cut(g, "you left it to get away from " + who);
+        else if (on == null) { var cover = g.coverTasks(); g.tasks.removeIf(t -> cover.stream().noneMatch(x -> x == t)); if (!g.skillQueue.contains(st)) g.skillQueue.addFirst(st);
+            ClaudeMod.LOGGER.info("[Claude life] away from {}: what was queued of {} {} goes, the step itself begins again once he's clear (ClaudeLife.clearForRun)", who, st.skill(), st.target()); return; }
         else { var cover = g.coverTasks(); g.tasks.removeIf(t -> cover.stream().noneMatch(x -> x == t)); g.tasks.add(on); ClaudeMod.LOGGER.info("[Claude life] away from {}: the steps of his walk to {} go, the walk itself goes on from where he gets to (ClaudeLife.clearForRun)", who, on.pos().toShortString()); return; }
         clearTasks(g);
     }

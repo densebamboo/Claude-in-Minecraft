@@ -103,13 +103,22 @@ public final class Job {
     private int held, dry; com.claudemod.entity.life.Skills.Step step; /** The step his call began with. */ private com.claudemod.entity.life.Skills.Step first;
     /** The step of this job his hands are on (null: it has none, or none yet; the one before it was another job's). */
     public static com.claudemod.entity.life.Skills.Step step(ClaudeEntity g) { Job j = on(g); return j == null ? null : j.step; }
-    public static void step(ClaudeEntity g, com.claudemod.entity.life.Skills.Step st) { Job j = on(g); if (j == null) return; j.step = st; if (j.first == null) { j.first = st; Integer n = com.claudemod.director.ClaudeLife.along(g, st); j.held = n == null ? 0 : n; } }
+    public static void step(ClaudeEntity g, com.claudemod.entity.life.Skills.Step st) { Job j = on(g); if (j == null) return; j.step = st;
+        if (!j.cut.isEmpty()) { ClaudeMod.LOGGER.info("[Claude job] {} {}: it goes on ({} begins), so it wasn't stopped: {} (Job.step)", j.id, j.what, st.skill(), j.cut); j.said.add("broken off for a while: " + j.cut); j.cut = ""; } // (told as its end it was a false one: 257 s of fetching his pile that \"can't be told\", dragon run 11:18:52-11:20:57 12-22; stage 3098)
+        if (j.first == null) { j.first = st; Integer n = com.claudemod.director.ClaudeLife.along(g, st); j.held = n == null ? 0 : n; } }
     /** The job in hand is his own call of that skill, not one that got to it on its own. */
     public static boolean calls(ClaudeEntity g, String skill) { Job j = on(g); return j != null && j.first != null && j.first.skill().equals(skill); }
     /** A collect digs what is in sight and ends, an obtain cooks the one herd it found, a small step of it comes up short: with less than his call asked for it goes on, like a player asked for a stack, until two goes in a row get it no nearer, or one that ends on a no (18 calls for one stack of netherrack, 21:50 12-21; three for a pair of leggings, 10:13 12-22, stages 3081 and 3082). */
     public static com.claudemod.entity.life.Skills.Step more(ClaudeEntity g) {
         Job j = on(g); Integer now = j == null || j.first == null || !j.cut.isEmpty() || j.said.isEmpty() ? null : com.claudemod.director.ClaudeLife.along(g, j.first); if (now == null || now == Integer.MAX_VALUE) return null;
         j.dry = now > j.held ? 0 : j.dry + 1; j.held = now; return j.dry >= (j.said.get(j.said.size() - 1).startsWith("failed") ? 1 : 2) ? null : j.first;
+    }
+    private int ranAt = -1000;
+    /** His body ran from them: the step he was on begins again once he's clear (it plans from where he is then), and he hears that, with what being back among them is reckoned to cost. Null: the job has no step, or it is over. */
+    public static com.claudemod.entity.life.Skills.Step again(ClaudeEntity g, String who, double backHp) {
+        Job j = on(g); if (!Mind.on(g) || j == null || j.starting || !j.cut.isEmpty() || j.step == null) return null;
+        if (g.tickCount - j.ranAt > 300) { j.ranAt = g.tickCount; Mind.of(g).event("[body] You backed off from " + who + ". Your job goes on once you're clear of them; back among them it's reckoned to cost you about " + Math.max(1, Math.round(backHp)) + " health in 10 s. `stop` if you'd rather not. " + Tools.you(g), true); }
+        return j.step;
     }
     /** The walk this job is, while he isn't there yet: his body's run or cover puts its steps down, never the walk (rr-audit 00:39:04 and 00:40:04 12-22: a run from a zombie ended his `go` to the guild twice, 1729 blocks left both times; stage 2945). Null: it is no walk, or he's there. */
     public static Task.GoTo walk(ClaudeEntity g) { Job j = on(g); return j == null || j.to == null || !j.cut.isEmpty() || Math.sqrt(j.to.distSqr(g.blockPosition())) <= j.within ? null : new Task.GoTo(j.to, j.within); }

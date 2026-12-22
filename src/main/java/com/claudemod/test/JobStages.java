@@ -68,6 +68,7 @@ final class JobStages {
             case 2938 -> st2938(stage, t, c, h, level, mock);
             case 2610 -> st2610(stage, t, c, h, level, mock);
             case 2569 -> st2569(stage, t, c, h, level, mock);
+            case 3097, 3098 -> st3097(stage, t, c, h, level, mock);
             default -> st2922(stage, t, c, h, level, mock);
         }; } catch (AssertionError e) { Mind.testHead = null; c.mind = null; com.claudemod.director.Structures.testPieces().removeIf(p -> p.id().equals("guild_hall")); throw e; }
     }
@@ -759,6 +760,30 @@ final class JobStages {
         if (all.contains("{a1}")) ClaudeBodyTest.check(phase == 1, "two ores in his sight, two raw iron on him, five asked for: " + raw + " on him, told as: " + after(all, "{a1}"));
         if (all.contains("{b1}")) { MindStages.rules(); String b = after(all, "{b1}"); ClaudeBodyTest.check(raw == 5 && b.contains(" Done."), raw + " raw iron on him of the five asked for, told as: " + b); MindStages.done(stage, t, c, level, o, "the two in sight, then the fifth, and five are five"); return true; }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 90, "not done in 90 s; " + raw + " raw iron; " + c.currentTask + " " + c.tasks + "; told: " + all); return true;
+    }
+
+    private static int ran3097, lay3097;
+    /**
+     * Stage 3097 (dragon run 11:46:38 and 13:15:48 12-22): a run dropped his mind's job by a price asked once ("back among 4 ~4221 s against 60": his way to the portal), and he heard of it at the job's end, "you left it to get away from ...". Only a `go` was kept (2945).
+     * Here: told to get 12 tuff; with four of them on him three zombies come up behind him, one hits, 5 health, and he runs. Clear of them he goes on with it: 12, told as done, and told as he ran that it goes on and what being back there costs.
+     * Stage 3098 (dragon run 11:18:52-11:20:57): his tasks wiped with the step still to come, and it begins again: that job was never stopped, and isn't told so.
+     */
+    private static boolean st3097(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        boolean wiped = stage[0] == 3098; BlockPos o = MindStages.scene(t, wiped ? 61750 : 61650, c, h, level, mock);
+        if (t[0] == 10) { ran3097 = -1; for (BlockPos q : BlockPos.betweenClosed(o.offset(-36, -1, -36), o.offset(36, -1, 36))) level.setBlock(q, Blocks.BEDROCK.defaultBlockState(), 2); for (int i = 0; i < 14; i++) level.setBlock(o.offset(6 + i / 7, 0, i % 7 - 3), Blocks.TUFF.defaultBlockState(), 2); }
+        if (t[0] == 15) c.getInventory().add(new ItemStack(Items.STONE_PICKAXE));
+        if (t[0] == 20) MindStages.lead(said -> said.contains("some tuff") ? MindStages.call("a1", "skill", "\"name\":\"collect\",\"target\":\"tuff\",\"count\":12") : "");
+        if (t[0] == 40) ChatListener.respond(mock[0], "get us some tuff", false);
+        if (t[0] < 41) return true; String all = MindStages.api.all(); int n = c.getInventory().countItem(Items.TUFF); Job j = Job.last(c);
+        if (ran3097 < 0 && n >= 4 && j != null && j.ended < 0) { ran3097 = t[0]; lay3097 = n;
+            if (wiped) { var st = Job.step(c); com.claudemod.director.ClaudeLife.clearTasks(c, "something came up"); com.claudemod.director.ClaudeLife.dropCurrent(c); c.skillQueue.addFirst(st); }
+            else { c.setHealth(5); for (int i = 0; i < 3; i++) { Mob z = mob(level, EntityType.ZOMBIE, c.blockPosition().offset(-3, 0, 2 * i - 2), 20); z.setNoAi(true); z.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); z.setTarget(c); MindStages.foes.add(z); } c.hurt(level.damageSources().mobAttack(MindStages.foes.get(1)), 1); } }
+        if (ran3097 > 0 && !MindStages.foes.isEmpty() && t[0] > ran3097 + 40 && MindStages.foes.stream().allMatch(m -> m.distanceTo(c) > 12)) { MindStages.foes.forEach(net.minecraft.world.entity.Entity::discard); MindStages.foes.clear(); }
+        if ((ran3097 < 0 || j.ended < 0) && t[0] < 40 + 20 * 150) return true;
+        String how = n + " tuff after " + (t[0] - 40) / 20 + " s, " + lay3097 + " when it was broken into; " + (j == null ? "no job" : j.result) + "; " + c.currentTask + " " + c.tasks; boolean left = !MindStages.foes.isEmpty();
+        for (BlockPos q : BlockPos.betweenClosed(o.offset(-36, -1, -36), o.offset(36, 0, 36))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+        ClaudeBodyTest.check(ran3097 > 0 && !left, "scene: he never " + (left ? "got clear of them: " : "had four: ") + how); ClaudeBodyTest.check(n >= 12 && !j.result.contains("stopped before its end") && j.result.contains(" Done"), "his job broken into by " + (wiped ? "a wipe" : "a run") + ": " + how);
+        ClaudeBodyTest.check(wiped || all.contains("Your job goes on once you're clear of them"), "not told that it goes on: " + all); MindStages.rules(); MindStages.done(stage, t, c, level, o, how); return true;
     }
 
     /** Stage 2937: a fight's end is whether it's dead: a cow he kills, a chicken up on bare bedrock he can't get at. */

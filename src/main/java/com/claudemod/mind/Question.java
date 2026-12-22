@@ -63,10 +63,13 @@ public final class Question {
      * two minutes (he went on knowing it). BUGS G5, 02:27:26 12-22: "wanna continue that", strip_mine, and 101 s at a tree for 29 coal. Asked where the errand is thought up,
      * not at the queue: there it looks like any of a job's own steps (the pickaxe an ore takes is one).
      */
-    public static void asIs(ClaudeEntity g, String skill, String fact) {
-        Job j = Job.on(g); if (j == null || j.asIs) return; j.asIs = true; if (Mind.of(g).warned("as is " + fact)) return;
+    public static void asIs(ClaudeEntity g, String skill, String fact) { asIs(g, skill, "the kit", fact); }
+    /** ... and what else his body would do first (heal, arm himself, eat, go home for armor), each told once a job: {@code about} says which. */
+    public static void asIs(ClaudeEntity g, String skill, String about, String fact) {
+        Job j = Job.on(g); if (j == null || !j.asIs.add(about) || Mind.of(g).warned("as is " + (fact = Job.words(fact)))) return;
+        if (j.asIs.size() > 1) { Mind.of(g).event("[body] On " + skill + " still: " + fact + " That isn't done first unless you call for it.", true); return; }
         int torches = g.inventory.count(x -> x.is(Items.TORCH)), coal = g.inventory.count(x -> x.is(Items.COAL) || x.is(Items.CHARCOAL)), logs = g.inventory.count(x -> x.is(ItemTags.LOGS));
-        Mind.of(g).event("[body] You start on " + skill + " with what's on you: " + torches + " torches, " + coal + " coal or charcoal, " + logs + " logs, " + Kit.food(g) + " meals. " + fact + " Nobody fetches that first unless you call for it: go on, or `stop` and get it.", true);
+        Mind.of(g).event("[body] You start on " + skill + " with what's on you: " + torches + " torches, " + coal + " coal or charcoal, " + logs + " logs, " + Kit.food(g) + " meals. " + fact + " That isn't done first unless you call for it: go on, or `stop` and see to it.", true);
     }
 
     static String text(ClaudeEntity g, Job j) {

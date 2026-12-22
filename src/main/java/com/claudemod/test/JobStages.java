@@ -48,6 +48,10 @@ final class JobStages {
             case 2693 -> st2693(stage, t, c, h, level, mock);
             case 2695 -> st2695(stage, t, c, h, level, mock);
             case 2699 -> st2699(stage, t, c, h, level, mock);
+            case 2115 -> st2115(stage, t, c, h, level, mock);
+            case 2120 -> st2120(stage, t, c, h, level, mock);
+            case 2565 -> st2565(stage, t, c, h, level, mock);
+            case 2567 -> st2567(stage, t, c, h, level, mock);
             case 2937 -> st2937(stage, t, c, h, level, mock);
             case 2938 -> st2938(stage, t, c, h, level, mock);
             case 2610 -> st2610(stage, t, c, h, level, mock);
@@ -354,6 +358,78 @@ final class JobStages {
         if (all.contains("{b1}") && Job.on(c) == null) { MindStages.rules(); ClaudeBodyTest.check(MindStages.api.heard.stream().allMatch(x -> x.indexOf("[body] You start on") == x.lastIndexOf("[body] You start on")), "told more than once: " + all); /* (each request says again what he hasn't answered) */
             for (BlockPos q : BlockPos.betweenClosed(tree.offset(-1, 0, -1), tree.offset(1, 5, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); MindStages.done(stage, t, c, level, o, "asked to mine, he mined, " + (phaseAt - 40) / 20 + " s on, short of coal and told so"); return true; }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 30 || phaseAt > 0 && t[0] < phaseAt + 200, "nothing dug in 30 s; " + c.currentTask + " " + c.tasks + " " + c.skillQueue + "; told: " + all); return true;
+    }
+
+    // ---- what else his body used to do first (G5's other errands): told, not done
+
+    private static net.minecraft.world.entity.Mob foe(ServerLevel level, net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.Mob> kind, BlockPos at) {
+        var m = kind.create(level); m.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0); m.setNoAi(true); m.setPersistenceRequired(); m.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET)); level.addFreshEntity(m); MindStages.foes.add(m); return m;
+    }
+    private static boolean queued(ClaudeEntity c, String... skills) { for (String s : skills) if (c.skillQueue.stream().anyMatch(x -> x.skill().equals(s)) || c.lastStep != null && c.lastStep.skill().equals(s)) return true; return false; }
+    private static String doing(ClaudeEntity c) { return c.lastSkillLine + "; " + c.currentTask + " " + c.tasks + " " + c.skillQueue; }
+
+    /** Stage 2115: iron in his sight, two zombies heard behind the rock by it, 10 health. His mind calls strip_mine: no box to heal in first, that is told, and he goes on with it. */
+    private static boolean st2115(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 58550, c, h, level, mock), ore = o.offset(8, 1, 0);
+        if (t[0] == 12) { for (BlockPos q : BlockPos.betweenClosed(o.offset(8, 0, -3), o.offset(13, 3, 3))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2); level.setBlock(ore, Blocks.IRON_ORE.defaultBlockState(), 2); for (BlockPos q : BlockPos.betweenClosed(o.offset(10, 0, -1), o.offset(11, 1, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
+            c.getInventory().clearContent(); for (ItemStack i : new ItemStack[] {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.STONE_PICKAXE, 1), new ItemStack(Items.COOKED_BEEF, 20), new ItemStack(Items.COBBLESTONE, 40)}) c.getInventory().add(i); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); }
+        if (t[0] == 20) { phaseAt = -1; for (int z = -1; z <= 1; z += 2) foe(level, net.minecraft.world.entity.EntityType.ZOMBIE, o.offset(10, 0, z)); MindStages.lead(said -> said.contains("some iron") ? MindStages.call("a1", "skill", "\"name\":\"strip_mine\",\"target\":\"iron\",\"count\":1") : said.contains("that's enough") ? MindStages.call("b1", "stop", "") : ""); }
+        if (t[0] >= 20 && t[0] <= 41) c.setHealth(10); if (t[0] >= 20 && t[0] % 10 == 0) for (var m : MindStages.foes) com.claudemod.entity.life.Perception.noteHeardTest(c, m);
+        if (t[0] == 40) ChatListener.respond(mock[0], "get some iron", false);
+        if (t[0] < 41) return true; String all = MindStages.api.all();
+        ClaudeBodyTest.check(!queued(c, "shelter"), "asked for iron, he's off to heal in a box first: " + doing(c) + "; told: " + all);
+        if (phaseAt < 0 && t[0] >= 40 + 20 * 12) { phaseAt = t[0]; ClaudeBodyTest.check(all.contains("by your body's sums heal first") && all.contains("isn't done first unless you call for it"), "at 10 health by two zombies, and nothing said of it: " + doing(c) + "; told: " + all); ChatListener.respond(mock[0], "that's enough", false); }
+        if (all.contains("{b1}") && Job.on(c) == null) { MindStages.rules(); ClaudeBodyTest.check(MindStages.api.heard.stream().allMatch(x -> x.indexOf("heal first") == x.lastIndexOf("heal first")), "told more than once: " + all); String got = doing(c); boolean mined = !level.getBlockState(ore).is(Blocks.IRON_ORE);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(8, 0, -3), o.offset(13, 3, 3))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY); MindStages.done(stage, t, c, level, o, "at 10 health he went for it (the ore " + (mined ? "mined" : "still there, " + got) + ") and heard what healing first is worth"); return true; }
+        ClaudeBodyTest.check(t[0] < 40 + 20 * 30, "not over in 30 s: " + doing(c) + "; told: " + all); return true;
+    }
+
+    /** Stage 2120: his pile 12 off at night, nothing to fight with on him, stone and sticks for a sword. His mind calls recover_drops: straight to the pile, and told what a sword would take. */
+    private static boolean st2120(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 58650, c, h, level, mock), pile = o.offset(12, 0, 0);
+        if (t[0] == 12) { level.setDayTime(18000); c.getInventory().clearContent(); for (ItemStack i : new ItemStack[] {new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COBBLESTONE, 8), new ItemStack(Items.STICK, 4), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.COOKED_BEEF, 6)}) c.getInventory().add(i); }
+        if (t[0] == 20) { phaseAt = -1; MindStages.lead(said -> said.contains("your stuff") ? MindStages.call("a1", "skill", "\"name\":\"recover_drops\"") : ""); }
+        if (t[0] >= 60 && phaseAt < 0 && c.tickCount % 100 == 50) { phaseAt = t[0]; /* (right after DeathLog.tick's own look, which sends him to a pile by itself: BODY-VS-MIND) */ c.teleportTo(pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5); for (ItemStack s : new ItemStack[] {new ItemStack(Items.ENDER_PEARL, 13), new ItemStack(Items.DIAMOND_CHESTPLATE)}) { var it = new net.minecraft.world.entity.item.ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, s); it.setDeltaMovement(0, 0, 0); it.setPickUpDelay(60); level.addFreshEntity(it); }
+            com.claudemod.director.ClaudeLife.markOwnDrops(c); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); Watchdog.teleported(c); ClaudeBodyTest.check(com.claudemod.entity.life.DeathLog.next(c, "overworld") != null, "scene: the pile isn't on his list");
+            ChatListener.respond(mock[0], "go get your stuff", false); return true; }
+        if (t[0] < 21 || phaseAt < 0) return true; String all = MindStages.api.all();
+        ClaudeBodyTest.check(!queued(c, "craft", "obtain") && c.inventory.count(s -> s.is(Items.STONE_SWORD)) == 0, "asked for his things, he's making a sword first: " + doing(c) + "; told: " + all);
+        if (all.contains("{a1} Job ") && Job.on(c) == null) { MindStages.rules(); int pearls = c.inventory.count(s -> s.is(Items.ENDER_PEARL)); com.claudemod.entity.life.DeathLog.reset(c); level.setDayTime(1000);
+            ClaudeBodyTest.check(pearls == 13, "his pile: " + pearls + " of 13 pearls on him; told: " + all); ClaudeBodyTest.check(all.contains("You've no proper weapon on you; a stone sword is ~") && all.contains("isn't done first unless you call for it"), "no weapon on him, and nothing said of it: " + all);
+            MindStages.done(stage, t, c, level, o, "straight to his pile, back in " + (t[0] - phaseAt) / 20 + " s, told of the sword"); return true; }
+        ClaudeBodyTest.check(t[0] < phaseAt + 20 * 30, "not over in 30 s: " + doing(c) + "; told: " + all); return true;
+    }
+
+    /** Stage 2565: night, an enderman in his sight, no meal on him. His mind calls ender_pearls: he fights it, and hears what his body would have seen to first. */
+    private static boolean st2565(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 58750, c, h, level, mock);
+        if (t[0] == 12) { level.setDayTime(18000); com.claudemod.entity.life.HuntPatrol.forgetReadied(c); c.getInventory().clearContent(); for (ItemStack i : new ItemStack[] {new ItemStack(Items.STONE_SWORD), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COBBLESTONE, 20)}) c.getInventory().add(i); }
+        if (t[0] == 20) { foe(level, net.minecraft.world.entity.EntityType.ENDERMAN, o.offset(9, 0, 2)); MindStages.lead(said -> said.contains("some pearls") ? MindStages.call("a1", "skill", "\"name\":\"ender_pearls\",\"count\":2") : said.contains("that's enough") ? MindStages.call("b1", "stop", "") : ""); phaseAt = -1; }
+        if (t[0] == 40) ChatListener.respond(mock[0], "get us some pearls", false);
+        if (t[0] < 41) return true; String all = MindStages.api.all(); var em = MindStages.foes.isEmpty() ? null : MindStages.foes.get(0);
+        ClaudeBodyTest.check(!queued(c, "gear_up", "eat", "collect", "obtain", "fish", "farm"), "asked for pearls with an enderman in sight, he's off for the kit or food: " + doing(c) + "; told: " + all);
+        if (phaseAt < 0 && em != null && (!em.isAlive() || em.getHealth() < em.getMaxHealth())) { phaseAt = t[0]; ClaudeBodyTest.check(all.contains("[body] ") && all.contains("make an enderman dear") && all.contains("isn't done first unless you call for it"), "at it with no meal on him, and nothing said of it: " + all); ChatListener.respond(mock[0], "that's enough", false); }
+        if (phaseAt > 0 && all.contains("{b1}") && Job.on(c) == null) { MindStages.rules(); level.setDayTime(1000); MindStages.done(stage, t, c, level, o, "at the enderman " + (phaseAt - 40) / 20 + " s on, told what would come first"); return true; }
+        ClaudeBodyTest.check(t[0] < 40 + 20 * 40, "not at it in 40 s: " + doing(c) + "; told: " + all); return true;
+    }
+
+    /** Stage 2567: in the Nether by his portal, an iron sword and nothing on. His mind calls blaze_rods: no trip home for the kit, that is told, and he stays at it. */
+    private static boolean st2567(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 58850, c, h, level, mock), n = new BlockPos(12600, 64, 8300); var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        if (t[0] == 1 || t[0] % 10 == 0) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(n), 3, n);
+        if (t[0] > 10 && t[0] % 10 == 0) for (var m : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(n).inflate(40))) m.discard();
+        if (t[0] == 12) { com.claudemod.entity.life.HuntPatrol.forgetReadied(c); var net = com.claudemod.entity.life.PortalMap.net(c); net.portals.clear(); net.edges.clear(); com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.NETHER, n.west(60), "him", "lit");
+            for (BlockPos q : BlockPos.betweenClosed(n.offset(-7, -3, -7), n.offset(7, 4, 7))) nl.setBlock(q, (q.getY() < n.getY() || q.getY() == n.getY() + 4 || Math.abs(q.getX() - n.getX()) == 7 || Math.abs(q.getZ() - n.getZ()) == 7 ? Blocks.NETHERRACK : Blocks.AIR).defaultBlockState(), 2);
+            c.getInventory().clearContent(); for (ItemStack i : new ItemStack[] {new ItemStack(Items.IRON_SWORD), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COOKED_BEEF, 3)}) c.getInventory().add(i);
+            c.teleportTo(nl, n.getX() + 0.5, n.getY(), n.getZ() + 0.5, 0f, 0f); Watchdog.teleported(c); }
+        if (t[0] == 20) { phaseAt = -1; MindStages.lead(said -> said.contains("some rods") ? MindStages.call("a1", "skill", "\"name\":\"blaze_rods\",\"count\":6") : said.contains("that's enough") ? MindStages.call("b1", "stop", "") : ""); }
+        if (t[0] == 40) ChatListener.respond(mock[0], "get some rods", false);
+        if (t[0] < 41) return true; String all = MindStages.api.all();
+        ClaudeBodyTest.check(!queued(c, "enter_portal", "gear_up"), "asked for rods, he's off home for the kit: " + doing(c) + "; told: " + all);
+        if (phaseAt < 0 && t[0] >= 40 + 20 * 8) { phaseAt = t[0]; ClaudeBodyTest.check(all.contains("By your body's sums the fight as you are") && all.contains("isn't done first unless you call for it"), "after blazes with no armor on, and nothing said of it: " + doing(c) + "; told: " + all); ChatListener.respond(mock[0], "that's enough", false); }
+        if (all.contains("{b1}") && Job.on(c) == null) { MindStages.rules(); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.PortalMap.net(c).edges.clear(); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true;
+            for (BlockPos q : BlockPos.betweenClosed(n.offset(-7, -3, -7), n.offset(7, 4, 7))) nl.setBlock(q, Blocks.AIR.defaultBlockState(), 2); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); Watchdog.teleported(c); MindStages.done(stage, t, c, level, o, "at the rods as he is, told what the trip home is worth"); return true; }
+        ClaudeBodyTest.check(t[0] < 40 + 20 * 30, "not over in 30 s: " + doing(c) + "; told: " + all); return true;
     }
 
     /** Stage 2938: done is what is so in the world. One of two digs can't be (bedrock): not done, and which still stands. A block put down: done. A turn on the spot: it can't be told. */

@@ -375,6 +375,7 @@ public final class LessonWords {
         if (!c.equals(stepInAt.put(g.getUUID(), c.immutable()))) stepIns.remove(g.getUUID()); // (the 40 count per cell: a whole job's steps added up refused the step down into the next layer's pocket, stage 415)
         int n = stepIns.merge(g.getUUID(), 1, Integer::sum);
         if (n > 40) { stepIns.remove(g.getUUID()); return false; }
+        if (ExactSpot.overEdge(g, c)) return true; // (rock over the edge at his head's height: 40 steps against it, 22 s, 03:05:58 and 05:40:27 12-22; stages 3014, 3015)
         if (stepInTick == null) stepInTick = new HashMap<>();
         stepInTick.put(g.getUUID(), g.tickCount);
         g.getNavigation().stop(); g.getMoveControl().setWantedPosition(c.getX() + 0.5, c.getY(), c.getZ() + 0.5, 1.0); g.tasks.add(new Task.Wait(10, false));
@@ -654,8 +655,6 @@ public final class LessonWords {
         return "picking up the " + n + " obsidian in my water before it goes back";
     }
 
-    /** Open, or a block that comes out with no lava on it. */
-    private static boolean headRoom(ServerLevel level, BlockPos c) { if (level.getBlockState(c).getCollisionShape(level, c).isEmpty()) return true; for (Direction d : Direction.values()) if (level.getFluidState(c.relative(d)).is(FluidTags.LAVA)) return false; return level.getBlockState(c).getDestroySpeed(level, c) >= 0; }
     static boolean lavaSrc(ServerLevel level, BlockPos p) { var f = level.getFluidState(p); return f.is(FluidTags.LAVA) && f.isSource(); }
     static boolean dryStand(ServerLevel level, BlockPos c) {
         if (!level.getBlockState(c).getCollisionShape(level, c).isEmpty() || !level.getBlockState(c.above()).getCollisionShape(level, c.above()).isEmpty() || !level.getFluidState(c).isEmpty() || !level.getFluidState(c.above()).isEmpty()) return false;
@@ -690,7 +689,7 @@ public final class LessonWords {
                 if (level.getBlockState(e.below()).getCollisionShape(level, e.below()).isEmpty() || level.getFluidState(e.below()).is(FluidTags.LAVA) || level.getBlockState(e).getDestroySpeed(level, e) < 0 || level.getBlockState(e).is(Blocks.OBSIDIAN) || level.getBlockState(e.above()).getDestroySpeed(level, e.above()) < 0) continue;
                 for (Direction d2 : Direction.Plane.HORIZONTAL) for (int dy = 0; dy <= 1; dy++) {
                     BlockPos dd = e.relative(d2).above(dy);
-                    if (pool.contains(dd.below()) || !dryStand(level, dd) || dy == 1 && !headRoom(level, e.above(2))) continue;
+                    if (pool.contains(dd.below()) || !dryStand(level, dd)) continue;
                     double sc = dd.distSqr(g.blockPosition());
                     if (sc < bs) { bs = sc; bestE = e.immutable(); bestD = dd.immutable(); }
                 }
@@ -713,7 +712,6 @@ public final class LessonWords {
             g.tasks.add(new Task.GoTo(k.from(), 0.4)); again.run();
             return "over to " + xyz(k.from()) + ", beside my pocket at " + xyz(e) + " (the lava's level)";
         }
-        if (k.from().getY() > e.getY() && !level.getBlockState(e.above(2)).getCollisionShape(level, e.above(2)).isEmpty()) { g.tasks.add(new Task.Break(e.above(2).immutable())); again.run(); return "room for my head over the step down into my pocket at " + xyz(e) + " first"; } // (from a block up his head goes in at that height: 40 steps against that rock, 23 s, 03:05:58 12-22; stage 3012)
         if (!level.getBlockState(e.above()).getCollisionShape(level, e.above()).isEmpty()) { g.tasks.add(new Task.Break(e.above().immutable())); again.run(); return "the head room over my pocket at " + xyz(e) + " first"; }
         if (!level.getBlockState(e).getCollisionShape(level, e).isEmpty()) { g.tasks.add(new Task.Break(e)); again.run(); ClaudeMod.LOGGER.info("[Claude obsidian] opening my pocket {} beside the lava, the water straight in after (LessonWords.technique)", xyz(e)); return "opening my pocket at " + xyz(e) + ", the water ready"; }
         if (g.inventory.count(x -> x.is(Items.WATER_BUCKET)) == 0) return null; // (his bucket's empty: the old way fills it)

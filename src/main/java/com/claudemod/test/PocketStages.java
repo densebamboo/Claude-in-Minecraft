@@ -30,7 +30,7 @@ final class PocketStages {
 
     static boolean run(int n, int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { ClaudeBodyTest.lwReset(c); ClaudeLife.lavaSeen(c).clear(); ClaudeLife.obsTestReset(c); com.claudemod.entity.life.Watchdog.reset(c); mined.clear(); on = off = idle = took = 0; grew = 0; offAt = ""; }
-        return n == 3011 ? hidden(stage, t, c, h, level, mock) : pocket(n, stage, t, c, h, level, mock);
+        return n == 3014 || n == 3015 ? edge(n, stage, t, c, h, level, mock) : n == 3016 ? cameFor(stage, t, c, h, level, mock) : n == 3011 ? hidden(stage, t, c, h, level, mock) : pocket(n, stage, t, c, h, level, mock);
     }
 
     private static void pool(ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -76,6 +76,41 @@ final class PocketStages {
         if (n == 3012) check(have == 8 && end.contains("8 of 8"), "not all on him, or not said: " + now);
         else check(took >= 2 && end.contains(mock[0].getGameProfile().getName()), "who has them isn't said: " + now);
         mock[0].getInventory().clearContent(); pass(stage, t, now); return true;
+    }
+
+    /**
+     * 3014: rock over the edge of his pocket, at his head's height as he steps down into it (dragon run 05:40:27 12-22: 40 steps against it, 22 s): out first, in within 4 s of the pour.
+     * 3015: the same rock there only once the water's in.
+     */
+    private static boolean edge(int n, int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        c.nextPlanTick = c.tickCount + 20 * 600; BlockPos pocket = h.absolutePos(new BlockPos(7, 1, 6)), rock = pocket.above(2);
+        if (t[0] == 10) { pool(c, h, level, mock); if (n == 3014) level.setBlock(rock, Blocks.STONE.defaultBlockState(), 3); }
+        if (t[0] == 20) ClaudeLife.command(c, mock[0], ClaudeBodyTest.steps1("make_obsidian", "obsidian", 6, "near_you"), "make 6 obsidian", "replace");
+        if (t[0] <= 20) return true;
+        if (idle == 0) { check(t[0] < 20 * 20, "no water in his pocket after 20 s: " + c.lastSkillLine); if (level.getFluidState(pocket).isSource() && level.getFluidState(pocket).is(net.minecraft.tags.FluidTags.WATER)) { idle = t[0]; if (n == 3015) { check(!c.blockPosition().equals(pocket), "in it already: nothing to tell"); level.setBlock(rock, Blocks.STONE.defaultBlockState(), 3); } } return true; }
+        int took = t[0] - idle;
+        if (!c.blockPosition().equals(pocket)) { check(took <= 80, "not in his pocket " + took + " ticks after the pour, at " + c.blockPosition().toShortString() + ": " + c.lastSkillLine); return true; }
+        ClaudeLife.interrupt(c, "stage over", false); pass(stage, t, "in his pocket " + took + " ticks after the pour, the rock over its edge " + (level.getBlockState(rock).isAir() ? "out" : "still there")); return true;
+    }
+
+    /** 3016: on his way to the lava his branch hit, a block out and two sources of that pool behind it (dragon run 05:30:19 12-22: both filled with cobblestone, "used up", 0 made). They stay lava till his water is on them, and he makes his two from that pool. */
+    private static boolean cameFor(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 10) {
+            pool(c, h, level, mock);
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = 0; y <= 9; y++) h.setBlock(new BlockPos(x, y, z), x == 7 && z >= 1 && z <= 7 && (y == 2 || y == 3) ? Blocks.AIR : Blocks.STONE);
+            ClaudeLife.lavaSeen(c).clear(); ClaudeLife.lavaSeen(c).add(h.absolutePos(new BlockPos(7, 2, 8)).immutable());
+            for (int x = 5; x <= 9; x++) for (int z = 9; z <= 12; z++) h.setBlock(new BlockPos(x, 4, z), Blocks.LAVA); h.setBlock(new BlockPos(6, 4, 8), Blocks.LAVA);
+            c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32));
+            BlockPos me = h.absolutePos(new BlockPos(7, 2, 5)), you = h.absolutePos(new BlockPos(7, 2, 1)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(you.getX() + 0.5, you.getY(), you.getZ() + 0.5);
+        }
+        if (t[0] == 20) ClaudeLife.command(c, mock[0], ClaudeBodyTest.steps1("make_obsidian", "obsidian", 2, "near_you"), "make 2 obsidian", "replace");
+        if (t[0] <= 20) return true;
+        int filled = 0, have = c.inventory.count(x -> x.is(Items.OBSIDIAN)); for (int x = 5; x <= 9; x++) for (int z = 8; z <= 12; z++) if ((z > 8 || x == 6) && level.getBlockState(h.absolutePos(new BlockPos(x, 4, z))).is(Blocks.COBBLESTONE)) filled++;
+        String now = have + " on him, " + filled + " of the pool filled, " + (t[0] - 20) / 20 + " s, at " + h.relativePos(c.blockPosition()).toShortString() + ": " + c.lastSkillLine;
+        check(c.isAlive() && c.getHealth() >= 16, "hurt (" + c.getHealth() + "): " + now); check(filled == 0, "he filled the lava he came for: " + now); check(t[0] < 20 * 180, "no end: " + now);
+        if (have < 4) return true;
+        ClaudeLife.interrupt(c, "stage over", false); pass(stage, t, now); return true;
     }
 
     /** 3011 (G22): his button held on a block behind another: nothing of it is under his crosshair, so it stays. The front one gone, it breaks. */

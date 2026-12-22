@@ -11753,7 +11753,7 @@ public final class ClaudeBodyTest {
             case 2889: case 2890: case 2891: case 2892: case 2893: case 2894: case 2895: case 2896: case 2911: case 2912: case 2913: case 2914: case 2915: return ClientStages.run(stage[0], stage, t, c, h, level, mock);
             case 2884: return consentStages(stage, t, c, h, level, mock);
             case 2880: case 2881: case 2882: case 2883: case 2021: case 2022: case 2023: case 2024: case 2918: case 2920: case 2568: return OwnerStages.run(stage[0], stage, t, c, h, level, mock);
-            case 3010: case 3011: case 3012: case 3013: return PocketStages.run(stage[0], stage, t, c, h, level, mock);
+            case 3010: case 3011: case 3012: case 3013: case 3014: case 3015: return PocketStages.run(stage[0], stage, t, c, h, level, mock);
             case 2841: case 2842: case 2843: case 2844: case 2845: case 2846: case 2847: case 2848: case 2849: return ChatStages.run(stage, t, c, h, level, mock);
             case 2769: case 2771: case 2772: case 2773: case 2775: case 2777: case 2779: case 2781: case 2782: case 2783: case 2784: case 2785: case 2786: case 2787: case 2788: case 2793: case 2794: case 2795: case 2791: case 2792: case 2796: case 2797: case 2798: case 2826: case 2827: case 2828: case 2829: case 2832: case 2834: case 2835: case 2836: case 2837: case 2838: case 2839: case 2840: case 2990: case 2991: case 2992: case 2993: case 2998: case 2994: case 2999: case 2988: case 2995: case 2996: case 2997: case 2947: return RehStages.run(stage, t, c, h, level, mock);
             case 2100: return st2100(stage, t, c, h, level, mock);

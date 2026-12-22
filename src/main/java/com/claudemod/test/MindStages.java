@@ -55,6 +55,8 @@ final class MindStages {
                 case 2952 -> st2952(stage, t, c, h, level, mock);
                 case 2963 -> st2963(stage, t, c, h, level, mock);
                 case 2953 -> st2953(stage, t, c, h, level, mock);
+                case 2003 -> st2003(stage, t, c, h, level, mock);
+                case 2004 -> st2004(stage, t, c, h, level, mock);
                 default -> st2981(stage, t, c, h, level, mock);
             };
         } catch (AssertionError e) { Mind.testHead = null; Mind.Spend.testOver = false; System.clearProperty("claude.playAlone"); AloneStages.listed(level, mock[0], true); c.mind = null; throw e; }
@@ -225,6 +227,58 @@ final class MindStages {
         return true;
     }
     private static void drop(ServerLevel level, BlockPos p, Item it, ServerPlayer by) { var e = new ItemEntity(level, p.getX() + 0.5, p.getY() + 0.1, p.getZ() + 0.5, new ItemStack(it)); e.setDeltaMovement(0, 0, 0); if (by != null) { e.setThrower(by); e.getPersistentData().putUUID("claude:owner", by.getUUID()); /* (as a throw marks it: Owners.onToss) */ } e.setPickUpDelay(32767); level.addFreshEntity(e); }
+
+    /**
+     * Stage 2003 (audit of the body 12-22, row 6; rr-audit 00:50:03: he asked for wool for a bed, "failed: it's night and I've nothing proper to fight with or wear ... shelter till morning"). The last 30 s of the night, so any trip out is
+     * priced against a short wait, with a stone pickaxe and nothing on: a sheep 10 off, logs off a tree 9 off, wool again with no sheep in sight, a look round. What he decided on is begun, not refused, and its end says what the dark was
+     * worth. The body's own asking, no step of his, still hears no.
+     */
+    private static boolean st2003(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 56250, c, h, level, mock); final int late = 23460 - 20 * 30;
+        if (t[0] == 10) { off.clear(); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); ClaudeBodyTest.baseTree(level, o.offset(-9, 0, 0)); }
+        if (t[0] == 20) { foe(level, net.minecraft.world.entity.EntityType.SHEEP, o.offset(0, 0, -10)); String wool = "\"name\":\"collect\",\"target\":\"white_wool\",\"count\":1", round = "\"name\":\"explore\"";
+            lead(said -> said.contains("a bed") ? call("a1", "skill", wool) : said.contains("{a1}") ? call("b1", "skill", "\"name\":\"collect\",\"target\":\"logs\",\"count\":2") : said.contains("{b1}") ? call("c1", "skill", wool)
+                : said.contains("that'll do") ? call("c2", "stop", "") + "," + call("d1", "skill", round) : said.contains("{c1}") && !said.contains("{c2}") ? call("d1", "skill", round) : ""); }
+        if (t[0] == 40) { level.setDayTime(late); ChatListener.respond(mock[0], "we need a bed", false); }
+        if (t[0] < 41) return true; level.setDayTime(late); if (c.getHealth() < 10) c.setHealth(20); String all = api.all(), on = Job.on(c) == null ? "" : Job.on(c).what; boolean walks = c.currentTask instanceof Task.GoTo;
+        if (t[0] == 60 && com.claudemod.director.ClaudeLife.nightOutsideNo(c, level, o.offset(12, 0, 0), 120, false) == null) off.add("the body's own asking hears no night any more");
+        if (mark < 0 && all.contains("{b1}") && on.contains("white_wool") && walks) { mark = t[0]; ChatListener.respond(mock[0], "that'll do", false); }
+        boolean out = on.contains("explore") && walks && all.contains("{c1}"); /* (the stopped search's end goes out with his next request) */ if (!out && !all.contains("{d1}") && t[0] < 40 + 20 * 90) return true;
+        for (String id : new String[] {"a1", "b1", "c1", "d1"}) { String l = all.lines().filter(x -> x.contains("{" + id + "}")).findFirst().orElse("");
+            if (l.contains("it's night and I") || l.contains("shelter till morning")) off.add("refused: " + l); else if (l.isEmpty() && !(id.equals("d1") && out)) off.add(id + " has no end"); else if ((id.equals("b1") || id.equals("c1")) && !l.contains("HP of hits")) off.add("its end doesn't say what the dark was worth: " + l); }
+        int wool = c.inventory.count(s -> s.is(Items.WHITE_WOOL)), logs = c.inventory.count(s -> s.is(net.minecraft.tags.ItemTags.LOGS)); if (wool < 1) off.add("no wool off the sheep"); if (logs < 2) off.add(logs + " logs off the tree");
+        rules(); String why = String.join("; ", off); level.setDayTime(6000); if (!off.isEmpty()) ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.check(off.isEmpty(), why + "; told: " + all);
+        done(stage, t, c, level, o, "by night with nothing on: " + wool + " wool, " + logs + " logs, the search and the look round begun, told what the dark was worth; the body's own asking still hears no"); return true;
+    }
+
+    /**
+     * Stage 2004 (audit of the body 12-22, row 7; rr-audit 01:33:55-01:34:34: "protecting them from a crab" six times in 40 s). A zombie 3 off them and a creeper 5 off that aren't after them: he lets both be, and his mind is told of each once.
+     * The zombie has hit them: he's on it. With a husk on them, no sword and the makings of one, he makes none, and his mind hears it. A creeper that goes for them is met.
+     */
+    private static boolean st2004(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 56350, c, h, level, mock); ServerPlayer p = mock[0]; String who = p.getGameProfile().getName();
+        if (t[0] == 10) { off.clear(); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL); p.setLastHurtByMob(null); }
+        if (t[0] == 20) lead(said -> "");
+        if (t[0] == 40) { foe(level, net.minecraft.world.entity.EntityType.ZOMBIE, o.offset(3, 0, 5)).setNoAi(true); foe(level, net.minecraft.world.entity.EntityType.CREEPER, o.offset(-5, 0, 6)).setNoAi(true); }
+        if (t[0] < 41) return true; p.setHealth(20); c.setHealth(20); level.setDayTime(18000); if (t[0] % 10 == 0) com.claudemod.entity.life.Perception.glance(c);
+        var z = foes.get(0); int hit = 40 + 20 * 10, bare = hit + 20 * 8, last = bare + 20 * 6;
+        if (t[0] < hit) { if (off.isEmpty() && (c.urgentAttacker != null || c.currentTask instanceof Task.Attack)) off.add("two by them that aren't after them, and " + (t[0] - 40) / 20.0 + " s in he goes for one"); if (t[0] == hit - 40) ChatListener.respond(p, "all good?", false); return true; }
+        if (t[0] == hit) { for (String k : new String[] {"zombie", "creeper"}) { long n = api.all().lines().filter(x -> x.contains("[world]") && x.toLowerCase(java.util.Locale.ROOT).contains(k) && x.contains(who)).count(); if (n != 1) off.add("his mind was told " + n + " times of the " + k + " by them"); }
+            foes.get(1).discard(); c.urgentAttacker = null; c.dropCurrent = true; z.setHealth(z.getMaxHealth()); c.lastGuardTarget = null; p.setLastHurtByMob(z); return true; }
+        if (t[0] < bare) { if (mark < 0 && (z.getUUID().equals(c.urgentAttacker) || z.getHealth() < z.getMaxHealth())) mark = t[0]; if (t[0] == bare - 1 && mark < 0) off.add("it hit them, and in 8 s he wasn't on it"); return true; }
+        if (t[0] == bare) { z.discard(); p.setLastHurtByMob(null); c.urgentAttacker = null; c.dropCurrent = true; c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.OAK_PLANKS, 8)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 8)); c.getInventory().add(new ItemStack(Items.CRAFTING_TABLE));
+            var husk = foe(level, net.minecraft.world.entity.EntityType.HUSK, o.offset(2, 0, 7)); husk.setNoAi(true); p.setLastHurtByMob(husk); return true; }
+        if (t[0] == last - 40) ChatListener.respond(p, "you there?", false);
+        if (t[0] < last) return true;
+        if (t[0] == last) { if (c.inventory.count(s -> s.getItem() instanceof net.minecraft.world.item.SwordItem) > 0 || c.inventory.count(s -> s.is(Items.CRAFTING_TABLE)) < 1) off.add("a husk on them, and he crafts"); if (!api.all().toLowerCase(java.util.Locale.ROOT).contains("husk")) off.add("a husk on them, no sword on him, and his mind isn't told");
+            foes.get(2).discard(); p.setLastHurtByMob(null); c.urgentAttacker = null; c.dropCurrent = true; c.getInventory().add(new ItemStack(Items.IRON_SWORD)); foe(level, net.minecraft.world.entity.EntityType.CREEPER, o.offset(5, 0, 8)).setNoAi(true); return true; }
+        var cr = foes.get(3); cr.setTarget(p); boolean met = cr.getUUID().equals(c.urgentAttacker) || cr.getHealth() < cr.getMaxHealth(); if (!met && t[0] < last + 20 * 8) return true; if (!met) off.add("a creeper goes for them, and in 8 s he wasn't on it");
+        cr.discard(); rules(); String why = String.join("; ", off); level.setDayTime(6000); if (!off.isEmpty()) ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.check(off.isEmpty(), why + "; told: " + api.all());
+        done(stage, t, c, level, o, "let be while they only stand by, told of each once; on the one that hit them after " + (mark - hit) + " ticks; no sword made; the creeper after them met in " + (t[0] - last) + " ticks"); return true;
+    }
+    private static net.minecraft.world.entity.Mob foe(ServerLevel level, net.minecraft.world.entity.EntityType<? extends net.minecraft.world.entity.Mob> k, BlockPos at) { var m = k.create(level); m.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 180f, 0f); m.setPersistenceRequired(); level.addFreshEntity(m); foes.add(m); return m; }
+    /** What went wrong in a stage of several parts. */
+    private static final List<String> off = new ArrayList<>();
 
     /**
      * Stage 2984 (the real model, 22:19-22:21 12-21): poisoned on a walk, he walks on (his body stood still 2 s at each tick of it, as if a bush hurt him, and the walk was over

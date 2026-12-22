@@ -45,7 +45,14 @@ public final class Harm {
         if (at == null && s.getItem() instanceof CrossbowItem && CrossbowItem.isCharged(s)) return along(g, 3.15, 0.05, 0.99, 0).hit();
         if (at == null && s.getItem() instanceof net.minecraft.world.item.BucketItem b && b.content.is(net.minecraft.tags.FluidTags.LAVA)) return lava(g);
         if (at != null && (s.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.FIRESTARTER_LIGHT) || s.getItem() instanceof net.minecraft.world.item.FireChargeItem)) return fire(g, at);
+        if (at == null && s.getItem() instanceof net.minecraft.world.item.ThrowablePotionItem) return splash(g, s);
         return null;
+    }
+    /** Who a harmful bottle thrown down his look would splash: within 4 of where it breaks (a lingering one's cloud: 3), as the game shares it out. One with nothing harmful in it is anyone's. */
+    private static LivingEntity splash(ClaudeEntity g, ItemStack s) {
+        var in = s.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS); if (in == null) return null; boolean harms = false; for (var e : in.getAllEffects()) harms |= e.getEffect().value().getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL; if (!harms) return null;
+        Flight f = along(g, 0.5, 0.05, 0.99, -20); if (f.hit() != null) return f.hit(); Vec3 at = f.end(); // (ThrowablePotionItem: 20 degrees up, half a block a tick)
+        return near(g, new AABB(at, at).inflate(4.5, 2.5, 4.5), e -> e.isAffectedByPotions() && (person(g, e) || calm(g, e)) && e.distanceToSqr(at) < 20).stream().findFirst().orElse(null);
     }
     /** Who a fire lit at that face would burn: whoever stands in its cell or touches it. A campfire or a candle lit, or a portal's frame, is no fire; TNT is lit with nobody inside its blast. */
     private static LivingEntity fire(ClaudeEntity g, net.minecraft.world.phys.BlockHitResult at) {

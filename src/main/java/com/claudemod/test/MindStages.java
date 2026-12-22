@@ -47,6 +47,7 @@ final class MindStages {
                 case 2987 -> st2987(stage, t, c, h, level, mock);
                 case 2971 -> st2971(stage, t, c, h, level, mock);
                 case 2970 -> st2970(stage, t, c, h, level, mock);
+                case 2972 -> st2972(stage, t, c, h, level, mock);
                 default -> st2981(stage, t, c, h, level, mock);
             };
         } catch (AssertionError e) { Mind.testHead = null; Mind.Spend.testOver = false; System.clearProperty("claude.playAlone"); AloneStages.listed(level, mock[0], true); c.mind = null; throw e; }
@@ -363,6 +364,35 @@ final class MindStages {
         }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 40, "not through in 40 s; " + c.currentTask + "; told: " + all);
         return true;
+    }
+
+    /**
+     * Stage 2972 (smart test 2 on Sonnet, 00:28:52-00:31:17 12-22: "can you get my stuff", past a gap in a cave). look said nothing of the gap; a skeleton heard through the rock had
+     * his body wall him in for 20 s with 7 of his 8 blocks; out of it with no pickaxe his body went 60 blocks off for trees. And 00:31:50: "obtain diorite" with diorite in view: "quartz
+     * comes from the nether". Here: east of him 5 open, a gap 3 across, then a wall; a skeleton shut in rock 5 off; his own block over a chest to be dug with no pickaxe on him.
+     */
+    private static boolean st2972(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 55650, c, h, level, mock), own = o.offset(0, 0, -3); 
+        if (t[0] == 10) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(6, -8, -2), o.offset(8, -1, 2))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); for (BlockPos q : BlockPos.betweenClosed(o.offset(13, 0, -2), o.offset(13, 3, 2))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-7, 0, -1), o.offset(-5, 3, 1))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(-6, 0, 0), Blocks.AIR.defaultBlockState(), 2); level.setBlock(o.offset(-6, 1, 0), Blocks.AIR.defaultBlockState(), 2);
+            var s = net.minecraft.world.entity.EntityType.SKELETON.create(level); s.moveTo(o.getX() - 5.5, o.getY(), o.getZ() + 0.5); s.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.IRON_HELMET)); s.setTarget(c); level.addFreshEntity(s);
+            level.setBlock(own, Blocks.COBBLESTONE.defaultBlockState(), 2); com.claudemod.entity.life.TempLedger.bookForTest(c, own, "cobblestone", "cover"); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 8));
+        }
+        if (t[0] == 20) lead(said -> said.contains("dig that out") ? call("a1", "look", "\"at\":\"east\"") + "," + call("a2", "dig", "\"at\":[\"" + xyz(own) + "\"],\"why\":\"my own\"") : "");
+        if (t[0] == 30) {
+            var plan = com.claudemod.director.Procure.plan(c, level, Items.DIORITE, 4); ClaudeBodyTest.check(plan.steps().stream().anyMatch(x -> x.skill().equals("collect") && x.target().equals("diorite")), "diorite by: " + plan);
+        }
+        if (t[0] == 40) ChatListener.respond(mock[0], "dig that out", false);
+        if (t[0] < 60) return true;
+        ClaudeBodyTest.check(!c.holdingCover() && !c.buildingCover(), "walled in against one shut in rock");
+        ClaudeBodyTest.check(c.skillQueue.stream().noneMatch(x -> x.skill().equals("obtain")), "off for a tool: " + c.skillQueue);
+        if (!level.getBlockState(own).isAir() || !com.claudemod.director.ClaudeLife.handsFree(c)) { ClaudeBodyTest.check(t[0] < 520, "his own cobblestone still up after 24 s: " + c.jobs.peekLast().result); return true; }
+        ClaudeBodyTest.check(c.jobs.peekLast().ended >= 0 || t[0] < 540, "the job never ended"); if (c.jobs.peekLast().ended < 0) return true;
+        String east = api.all(); if (!east.contains("The ground east") && t[0] < 600) return true; // (told with the next request)
+        ClaudeBodyTest.check(east.contains("The ground east of you: open 5, a gap 3 across") && east.contains("open 4, stone in the way"), "the lay to the east: " + east);
+        ClaudeBodyTest.check(c.position().distanceTo(o.getCenter()) < 8, "he's gone off to " + c.blockPosition().toShortString());
+        done(stage, t, c, level, o, "the gap in his look, no cover from one in the rock, his own block out by hand, diorite is dug: " + c.jobs.peekLast().result); return true;
     }
 
     /**

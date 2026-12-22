@@ -54,6 +54,7 @@ public final class Job {
     public static void partEnded(ClaudeEntity g, Task t, String why) {
         Job j = on(g); if (j == null || g.tasks.contains(t) || g.coverTasks().stream().anyMatch(x -> x == t)) return; // (put back by itself: not its end. His cover is the body's own)
         Boolean ok = Watchdog.achieved(g, t); if (why == j.why0) why = null; // (the part before it left that line)
+        if (why != null) why = why.replaceFirst("^NO_PATH ", "").replaceFirst("no way with every planner \\((NO|MAY)_DIG, (\\d+) blocks on him\\)", "no way found there on foot, digging: $1, with $2 block(s) on you to put down").replace("digging: NO,", "not digging,").replace("digging: MAY,", "digging allowed,");
         j.parts++;
         if (!Boolean.TRUE.equals(ok) && (ok != null || why != null)) { String part = say(g, t), w = why == null ? "no reason given" : why; j.missed.merge(part + ": " + w, 1, Integer::sum); if (j.fails.merge(part, 1, Integer::sum) == 2) j.twice = part + " has now failed twice, the last time: " + w; }
         else if (!(t instanceof Task.GoTo) && !(t instanceof Task.Pickup) && j.did.add(say(g, t))) j.fresh = true; // (a walk's headway is the ground under him, a pickup's is his pack)

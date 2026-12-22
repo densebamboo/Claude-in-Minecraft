@@ -320,6 +320,7 @@ final class Tools {
         if (w.isEmpty() || w.equals("around")) return around(g, level);
         if (w.equals("me") || w.equals("myself")) return me(m, level);
         ServerPlayer p = person(g, at); if (p != null) return person(g, p);
+        if (List.of(WAYS).contains(w)) return "The ground " + w + " of you: " + lay(g, level, w) + ".";
         BlockPos q = xyz(at);
         if (q != null) { if (!level.isLoaded(q) || Primitives.knownHow(g, them(g), level, q) == null) return "You haven't seen " + Job.xyz(q) + ": something is in the way, or it's too far.";
             BlockState s = level.getBlockState(q); String owner = whose(g, q); return Job.xyz(q) + ": " + (s.isAir() ? "nothing, open air" : s.toString().replaceFirst("^Block\\{(.*?)}", "$1")) + (owner == null ? "" : ", " + owner + "'s") + "."; }
@@ -333,6 +334,7 @@ final class Tools {
         List<String> lying = new ArrayList<>(); for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, g.getBoundingBox().inflate(32), i -> i.isAlive() && lies(g, i) != null)) if (lying.size() < 8) { String o = whose(g, i); lying.add(stack(i.getItem()) + (seen(g, i) ? " at " : " last seen at ") + Job.xyz(lies(g, i)) + (o == null ? "" : " (" + o + "'s)")); }
         if (!lying.isEmpty()) b.append("\nOn the ground: ").append(String.join(", ", lying));
         String use = Hands.inSight(g); use = use.substring(use.indexOf("): ") + 3); if (!use.startsWith("none")) b.append("\nThings to use in your sight: ").append(use);
+        b.append("\nThe ground from where you stand: ").append(String.join("; ", java.util.Arrays.stream(WAYS).map(w -> w + ": " + lay(g, level, w)).toList())).append(".");
         b.append("\nBlocks in your sight, the nearest of each kind: ").append(blocks(g, level)); List<BlockPos> doors = new ArrayList<>(); BlockPos me = g.blockPosition();
         for (BlockPos q : BlockPos.betweenClosed(me.offset(-32, -8, -32), me.offset(32, 10, 32))) { if (!level.isLoaded(q)) continue; BlockState s = level.getBlockState(q); if (s.getBlock() instanceof DoorBlock && s.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER && ClaudeLife.canSee(g, level, q)) doors.add(q.immutable()); }
         doors.sort(Comparator.comparingDouble(q -> q.distSqr(me))); doors.forEach(q -> shown(g, level, q)); if (!doors.isEmpty()) b.append("\nDoors you see: ").append(String.join("; ", doors.stream().limit(12).map(q -> doorway(g, level, q)).toList()));
@@ -352,6 +354,32 @@ final class Tools {
                     : ClaudeLife.canSee(g, level, q)) found.put(k, q.immutable());
         }
         found.values().forEach(q -> shown(g, level, q)); return found.isEmpty() ? "none" : String.join(", ", found.entrySet().stream().map(e -> Knowledge.id(e.getKey()) + " " + Job.xyz(e.getValue())).toList());
+    }
+
+    private static final String[] WAYS = {"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"};
+    /** One way over the ground as his eyes follow it: how far it's open, where it drops off and goes on, what stops it. Only what he sees; blocks and numbers, no verdict. */
+    static String lay(ClaudeEntity g, ServerLevel level, String way) {
+        int dx = way.endsWith("east") ? 1 : way.endsWith("west") ? -1 : 0, dz = way.startsWith("north") ? -1 : way.startsWith("south") ? 1 : 0, gap = 0, deep = 0, open = 0; List<String> out = new ArrayList<>(); BlockPos at = g.blockPosition();
+        for (int k = 1; k <= 32; k++) {
+            BlockPos q = at.offset(dx, 0, dz); if (!level.isLoaded(q)) break;
+            if (!clear(level, q) && gap == 0 && clear(level, q.above()) && clear(level, q.above(2)) && !clear(level, q.above().below())) q = q.above(); // (a step up)
+            if (!clear(level, q) || !clear(level, q.above())) { BlockPos w = clear(level, q) ? q.above() : q; if (!sees(g, level, w)) { out.add("then out of your sight"); open = said(out, open, "open "); return String.join(", ", out); }
+                open = said(out, open, "open "); out.add((gap > 0 ? "a gap " + gap + " across and " + deep + " deep, then " : "") + Knowledge.id(level.getBlockState(w).getBlock()) + " in the way at " + Job.xyz(w)); return String.join(", ", out); }
+            if (!sees(g, level, q)) { open = said(out, open, "open "); out.add((gap > 0 ? "a gap of " + gap + " or more, " + deep + " deep, " : "") + "then out of your sight"); return String.join(", ", out); }
+            int d = 1; while (d <= 12 && clear(level, q.below(d)) && level.getFluidState(q.below(d)).isEmpty()) d++; // (d: the floor's depth under this cell, 1 is level ground)
+            boolean wet = !level.getFluidState(q.below(d)).isEmpty() || !level.getFluidState(q).isEmpty();
+            if (d <= 2 && !wet) { if (gap > 0) { out.add("a gap " + gap + " across and " + deep + " deep from " + Job.xyz(at.offset(-dx * (gap - 1), 0, -dz * (gap - 1)))); gap = 0; } open++; at = d == 2 ? q.below() : q; continue; }
+            if (wet) { open = said(out, open, "open "); out.add(Knowledge.id(level.getBlockState(level.getFluidState(q).isEmpty() ? q.below(d) : q).getBlock()) + " at " + Job.xyz(level.getFluidState(q).isEmpty() ? q.below(d) : q)); return String.join(", ", out); }
+            if (gap++ == 0) { open = said(out, open, "open "); deep = 0; } deep = Math.max(deep, d - 1); at = q; if (gap > 12) { out.add("a drop, " + (deep >= 12 ? "12 or more" : "" + deep) + " deep, from " + Job.xyz(q.offset(-dx * 12, 0, -dz * 12))); return String.join(", ", out); }
+        }
+        open = said(out, open, "open "); return String.join(", ", out);
+    }
+    private static int said(List<String> out, int n, String what) { if (n > 0) out.add(what + n); return 0; }
+    private static boolean clear(ServerLevel level, BlockPos q) { return level.getBlockState(q).getCollisionShape(level, q).isEmpty(); }
+    /** A cell or a block in his sight, as far off as this look goes. */
+    private static boolean sees(ClaudeEntity g, ServerLevel level, BlockPos q) {
+        var hit = level.clip(new net.minecraft.world.level.ClipContext(g.getEyePosition(), net.minecraft.world.phys.Vec3.atCenterOf(q), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
+        return hit.getType() == HitResult.Type.MISS || hit.getBlockPos().equals(q);
     }
 
     /** A door as a player reads it: where it is, and the cells it joins, the roofed one the way in. */

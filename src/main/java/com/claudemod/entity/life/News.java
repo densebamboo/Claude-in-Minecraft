@@ -119,6 +119,6 @@ public final class News {
         var fresh = new ArrayList<>(thrown(g, player)); fresh.removeIf(i -> i.getAge() < 40 || asked.contains(i.getUUID())); if (fresh.isEmpty()) return;
         if (asked.size() > 200) asked.clear();
         for (ItemEntity i : fresh) asked.add(i.getUUID());
-        com.claudemod.llm.ChatListener.happened(player, "they threw you " + names(g, fresh) + "; it's lying there");
+        com.claudemod.llm.ChatListener.happened(player, (com.claudemod.mind.Mind.on(g) ? "they threw down " : "they threw you ") + names(g, fresh) + "; it's lying there"); // (who it's for is his mind's to judge)
     }
 }

@@ -55,6 +55,7 @@ public final class Procure {
     static {
         gather("logs", -1, Items.OAK_LOG, Items.SPRUCE_LOG, Items.BIRCH_LOG, Items.JUNGLE_LOG, Items.ACACIA_LOG, Items.DARK_OAK_LOG, Items.MANGROVE_LOG, Items.CHERRY_LOG);
         gather("cobblestone", 0, Items.COBBLESTONE, Items.COBBLED_DEEPSLATE);
+        gather("andesite", 0, Items.ANDESITE); gather("diorite", 0, Items.DIORITE); gather("granite", 0, Items.GRANITE); gather("tuff", 0, Items.TUFF); // (nature's own; by its recipe diorite was "quartz comes from the nether" with twenty of it in sight, 00:31:50 12-22)
         gather("dirt", -1, Items.DIRT);
         gather("sand", -1, Items.SAND);
         gather("gravel", -1, Items.GRAVEL, Items.FLINT);

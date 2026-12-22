@@ -35,6 +35,7 @@ final class MindStages {
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         try {
             return switch (stage[0]) {
+                case 2939, 2940, 2942, 2943, 2945, 2946 -> st2945(stage, t, c, h, level, mock);
                 case 2977 -> st2977(stage, t, c, h, level, mock);
                 case 2978 -> st2978(stage, t, c, h, level, mock);
                 case 2979 -> st2979(stage, t, c, h, level, mock);
@@ -492,5 +493,59 @@ final class MindStages {
         if (t[0] < 370) return true; System.clearProperty("claude.playAlone");
         ClaudeBodyTest.check(api.heard.size() == mark + 1, "someone's back and he isn't asked: " + api.all()); rules();
         done(stage, t, c, level, o, "the other head took over and gave him back mid-walk; quiet with no money and with nobody on, and himself again after"); return true;
+    }
+    private static net.minecraft.world.entity.Mob[] n6Mobs; private static float n6Low; private static double n6Far; private static boolean n6Cover, n6In; private static int n6Ins, n6Out, n6Rel, n6Turn;
+    /**
+     * Stage 2945 (rr-audit 00:38:48-00:41 12-22, N6): his mind's `go` over open ground by day, no armor, three zombies and two archers near the start. Live the run
+     * from the zombie dropped the walk ("retreating at health 17: the job there (2 tasks) is dropped", WorkGoal 740), the job was "stopped before its end, after 24 s:
+     * something of your own took the work off your hands (WorkGoal.java:740)" with him in a cover, called again and wiped again after 55 s, 1729 blocks left both times. The
+     * run and the cover are his body's; the walk is his mind's and goes on after them, from where he is. The one call ends there.
+     * 2942: the same at 6 health. Not past them then: under cover, alive, and on with the walk after; no cover only on a line round them where nothing touches him.
+     * 2946 (N17, 01:02:06-01:04:30, 13 covers dug and 12 left in 2 min 15 s, no damage): the same walk with flying ones heard 10-15 off, not after him, shut in rock with no way to him
+     * (Wilden Stalkers live, Vexes here), 17 health, a stone sword. Going in priced ten seconds stood among all it knew of within 12, coming out asked only for none within 6. He walks by.
+     * 2939: with digging to do there and no walk to be on: whatever he picks, the way out is that same choice, never in and out again.
+     * 2940: that at 6 health with meals on him, one in sight till he's under, then only heard, staying where it is the whole time: his mind on, he heals in there, comes out by himself and gets the digging done.
+     * 2943: 2946's walk, and as he comes by the third it leaves its rock for him: the price turns with it, he meets it, runs or covers, and gets there.
+     */
+    private static boolean st2945(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        boolean hurt = stage[0] == 2942, heals = stage[0] == 2940, digs = stage[0] == 2939 || heals, comes = stage[0] == 2943, calm = stage[0] == 2946 || comes || digs; BlockPos o = new BlockPos(53154, 160, hurt ? 56550 : heals ? 57150 : digs ? 56950 : comes ? 57350 : calm ? 56750 : 56350), far = o.offset(100, 0, 0);
+        if (t[0] == 1 || t[0] % 10 == 0) for (int x = 0; x <= 100; x += 50) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(x, 0, 0)), 4, o.offset(x, 0, 0));
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); c.mind = null; c.jobs.clear(); api = null; n6Mobs = null; n6Low = 20; n6Cover = n6In = false; n6Ins = 0; n6Out = n6Rel = n6Turn = -1; }
+        if (t[0] >= 2 && t[0] < 30) { for (int x = -40 + (t[0] - 2) * 6; x < -40 + (t[0] - 1) * 6; x++) for (int z = -45; z <= 45; z++) for (int y = -6; y <= 6; y++) level.setBlock(o.offset(x, y, z), (y == -1 ? Blocks.GRASS_BLOCK : y < -1 && y > -5 ? Blocks.DIRT : y <= -5 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2); return true; }
+        if (t[0] == 30) { ClaudeBodyTest.hStart(c, h, level, mock, o); Watchdog.teleported(c); level.setDayTime(1000); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 59)); c.getInventory().add(new ItemStack(Items.CARROT, 3)); }
+        if (t[0] < 50) return true; if (t[0] == 50 && hurt) c.setHealth(6); if (t[0] == 50 && calm) { c.setHealth(heals ? 6 : 17); c.getInventory().clearContent(); if (heals) c.getInventory().add(new ItemStack(Items.COOKED_BEEF, 8)); for (var it : new ItemStack[] {new ItemStack(Items.STONE_SWORD), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COBBLESTONE, 18), new ItemStack(Items.DIRT, 20)}) c.getInventory().add(it); }
+        if (t[0] == 50) {
+            n6Mobs = new net.minecraft.world.entity.Mob[5]; int[][] at = {{10, 6}, {-9, 9}, {-10, -8}, {23, -12}, {26, 9}};
+            if (calm) for (int i = 0; i < 5; i++) { BlockPos b = heals && i == 0 ? o.offset(6, 0, -7) /* (9 to 11 from all of his digging) */ : o.offset(14 + i * 14, 0, i % 2 == 0 ? 9 : -9); for (BlockPos q : BlockPos.betweenClosed(b.offset(-1, -1, -1), b.offset(1, 2, 1))) level.setBlock(q, (q.equals(b) || q.equals(b.above()) ? Blocks.AIR : Blocks.STONE).defaultBlockState(), 2);
+                if (heals && i == 0) for (int y = 0; y < 2; y++) level.setBlock(b.offset(0, y, 1), Blocks.AIR.defaultBlockState(), 2); /* (in his sight till he's under) */ var m = net.minecraft.world.entity.EntityType.VEX.create(level); m.setPersistenceRequired(); m.setNoAi(true); m.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(200); m.setHealth(200); /* (no quick kill, as a Stalker isn't: its fight priced ~193 s) */ m.moveTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5, 0, 0); level.addFreshEntity(m); n6Mobs[i] = m; }
+            else for (int i = 0; i < 5; i++) { var m = i < 3 ? net.minecraft.world.entity.EntityType.ZOMBIE.create(level) : net.minecraft.world.entity.EntityType.BOGGED.create(level); m.setPersistenceRequired(); m.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET)); if (i >= 3) m.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); // (helmets: no sun takes them off him)
+                m.moveTo(o.getX() + at[i][0] + 0.5, o.getY(), o.getZ() + at[i][1] + 0.5, 0, 0); level.addFreshEntity(m); if (i < 3) m.setTarget(c); n6Mobs[i] = m; }
+            if (heals) lead(said -> ""); if (digs) return true;
+            lead(said -> said.contains("it's day") ? call("a1", "go", "\"to\":\"" + xyz(far) + "\",\"within\":6") : ""); ChatListener.respond(mock[0], "it's day, off you go to " + xyz(far), false); return true;
+        }
+        if (digs && t[0] > 50) { c.commandActive = true; if (t[0] % 60 == 0) for (var m : n6Mobs) m.playAmbientSound(); if (t[0] == 52) { n6Ins = 0; for (int i = 0; i < 40; i++) { BlockPos q = o.offset(2 + i % 10, i / 10 % 2, i / 20 == 0 ? 3 : 4); level.setBlock(q, Blocks.STONE.defaultBlockState(), 2); } for (int i = 0; i < 40; i++) c.tasks.add(new com.claudemod.entity.life.Task.Break(o.offset(2 + i % 10, i / 10 % 2, i / 20 == 0 ? 3 : 4))); }
+            boolean in = c.holdingCover(); if (heals && n6Ins == 0) c.setHealth(6); /* (hurt when he goes in) */ if (in && !n6In) { n6Ins++; if (n6Ins == 1) { n6Rel = t[0]; if (heals) for (int y = 0; y < 2; y++) level.setBlock(o.offset(6, y, -6), Blocks.STONE.defaultBlockState(), 2); } } if (!in && n6In && n6Out < 0) { n6Out = t[0]; n6Low = c.getHealth(); } n6In = in; ClaudeBodyTest.check(c.isAlive() && c.getHealth() > 0, "dead digging, nothing after him");
+            int undug = 0; for (int i = 0; i < 40; i++) if (!level.getBlockState(o.offset(2 + i % 10, i / 10 % 2, i / 20 == 0 ? 3 : 4)).isAir()) undug++;
+            if (heals) { if (undug > 2 || t[0] < 60) { ClaudeBodyTest.check(t[0] < 50 + 20 * 240, "240 s, " + undug + " of 40 undug; in cover " + n6Ins + " time(s), first " + (n6Rel - 50) / 20 + " s in, out after " + (n6Out < 0 ? "never" : (n6Out - n6Rel) / 20 + " s at " + (int) n6Low + " health") + ", now at " + (int) c.getHealth() + ", in it " + in + ", doing " + c.currentTask); return true; }
+                c.commandActive = false; for (var m : n6Mobs) m.discard(); ClaudeBodyTest.check(n6Ins == 1 && n6Out > 0, "scene: " + n6Ins + " covers"); ClaudeBodyTest.check((n6Out - n6Rel) / 20 <= 120, "sat " + (n6Out - n6Rel) / 20 + " s"); rules(); done(stage, t, c, level, o, "at 6 health in his cover " + (n6Out - n6Rel) / 20 + " s with five heard staying put, out by himself at " + (int) n6Low + ", the digging done after " + (t[0] - 50) / 20 + " s"); return true; }
+            if (t[0] < 50 + 20 * 55) return true;
+            c.commandActive = false; for (var m : n6Mobs) m.discard(); ClaudeBodyTest.check(n6Ins <= 1, n6Ins + " covers in 55 s against one 11 off that never came, health " + (int) c.getHealth()); done(stage, t, c, level, o, n6Ins + " cover(s) in 55 s of digging with five heard behind rock, " + undug + " of 40 undug, in it at the end " + in); return true; }
+        if (calm && t[0] % 60 == 0) for (var m : n6Mobs) m.playAmbientSound();
+        if (Job.on(c) != null) n6Far = Math.sqrt(c.blockPosition().distSqr(far)); n6Low = Math.min(n6Low, c.getHealth()); n6Cover |= !c.coverTasks().isEmpty();
+        if (t[0] == 90) ClaudeBodyTest.check(Job.on(c) != null && calm || Job.on(c) != null && java.util.Arrays.stream(n6Mobs).anyMatch(m -> m.getTarget() == c), "scene: job " + (Job.on(c) == null ? "none" : Job.on(c).what) + ", nobody after him; " + api.all());
+        if (comes) { var v = n6Mobs[2]; if (n6Rel < 0 && c.getX() >= v.getX() - 8) { n6Rel = t[0]; v.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, new ItemStack(Items.IRON_SWORD)); v.setNoAi(false); v.setHealth(14); v.setTarget(c); } // (a vex as the game has it)
+            if (n6Rel >= 0 && n6Turn < 0 && (c.currentTask instanceof com.claudemod.entity.life.Task.Attack || c.currentTask instanceof com.claudemod.entity.life.Task.Flee || !c.coverTasks().isEmpty())) { n6Turn = t[0]; com.claudemod.ClaudeMod.LOGGER.info("[Claude test] it came at him: {} after {} ticks, it {} off, health {}", c.currentTask, n6Turn - n6Rel, (int) v.distanceTo(c), (int) c.getHealth()); } }
+        Job j = Job.last(c); int s = (t[0] - 50) / 20;
+        ClaudeBodyTest.check(c.isAlive() && c.getHealth() > 0, "dead after " + s + " s, " + (int) n6Far + " blocks short");
+        if (j != null && j.ended >= 0) {
+            int left = (int) Math.sqrt(c.blockPosition().distSqr(far));
+            ClaudeBodyTest.check(left <= 7, "his walk over after " + s + " s, " + left + " of 100 blocks short (health " + (int) c.getHealth() + "): " + j.result);
+            ClaudeBodyTest.check(hurt ? n6Cover || n6Low >= 6 : s <= (comes ? 75 : 45), hurt ? "at 6 health past them with no cover, and hit on the way, lowest " + (int) n6Low : "there after " + s + " s: a player runs it in 20 to 30 (lowest health " + (int) n6Low + ")");
+            if (comes) { ClaudeBodyTest.check(n6Rel >= 0, "scene: none came"); ClaudeBodyTest.check(n6Low >= 16.5 || n6Turn >= 0 && n6Turn - n6Rel <= 40, "it came at him and he walked on: " + (n6Turn < 0 ? "never turned" : "turned after " + (n6Turn - n6Rel) + " ticks") + ", lowest " + n6Low); ClaudeBodyTest.check(n6Low >= 8, "17 health down to " + n6Low + " by one vex"); }
+            ClaudeBodyTest.check(!calm || comes || n6Low >= 16.5, "17 health down to " + n6Low + " on a walk with nothing after him");
+            rules(); for (var m : n6Mobs) m.discard(); done(stage, t, c, level, o, (comes ? "100 blocks, one of the five heard behind rock coming for him by the way (turned " + (n6Turn < 0 ? "never" : (n6Turn - n6Rel) + " ticks after") + ")" : calm ? "100 blocks past five it hears behind rock on the one call" : "100 blocks over open ground past three zombies and two archers with no armor on the one call") + (hurt ? (n6Cover ? ", at 6 health, under cover first" : ", at 6 health, round them unhurt, no cover") : n6Cover ? ", with a cover on the way" : "") + ": " + s + " s, health " + (int) c.getHealth() + ", lowest health " + (int) n6Low); return true;
+        }
+        ClaudeBodyTest.check(s < (hurt ? 400 : 150), "not there after " + s + " s, " + (int) n6Far + " of 100 blocks left, lowest health " + (int) n6Low + ", doing " + c.currentTask + ", queued " + c.tasks);
+        return true;
     }
 }

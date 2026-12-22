@@ -137,6 +137,10 @@ public final class Perception {
     /** Where he last sensed it, however long ago (null: never). */
     public static Vec3 lastAt(ClaudeEntity g, Entity e) { Mind m = mind(g); Contact best = null; for (Contact c : new Contact[] {m.seen.get(e.getUUID()), m.heard.get(e.getUUID()), m.felt.get(e.getUUID())}) if (c != null && (best == null || c.tick > best.tick)) best = c; return best == null ? null : best.at; }
 
+    /** How long since he last saw, heard or felt it, in seconds (never: forever). */
+    public static double quietS(ClaudeEntity g, Entity e) { Mind m = mind(g); int last = Integer.MIN_VALUE; for (Contact c : new Contact[] {m.seen.get(e.getUUID()), m.heard.get(e.getUUID()), m.felt.get(e.getUUID())}) if (c != null) last = Math.max(last, c.tick); return last == Integer.MIN_VALUE ? Double.POSITIVE_INFINITY : (g.tickCount - last) / 20.0; }
+    /** How long a silent one still counts as about to him: three of its own sound gaps. */
+    public static double keptS(net.minecraft.world.entity.Mob m) { return Math.max(HEARD_MEMORY, m.getAmbientSoundInterval() * 3) / 20.0; }
     /** In his view right now: in the screen's frustum, within its type's range, nothing opaque between (any of its eye, middle, feet). */
     static boolean sees(ServerLevel level, Entity e, Vec3 eye, Vec3 f, Vec3 r, Vec3 u) {
         if (e.isInvisible() || e.isSpectator()) return false; // (a spectator is invisible to a survival player)
@@ -264,7 +268,7 @@ public final class Perception {
             for (Contact c : new Contact[] {m.seen.get(e.getUUID()), m.heard.get(e.getUUID()), m.felt.get(e.getUUID())}) if (c != null && (last == null || c.tick > last.tick)) last = c;
             boolean silent = mob instanceof net.minecraft.world.entity.monster.Creeper; // (no sound standing: three quiet ambient intervals say nothing about it leaving; World 17 02:50 11-09, forgotten 12 s after it was heard at his pillar's foot, he dug down onto it; stage 1148)
             if (silent && last != null && m.lookedEmpty.getOrDefault(e.getUUID(), -1) > last.tick) continue; // (its spot seen empty since: gone)
-            int mem = silent ? (int) (20 * Weights.w("perception.creeper_memory_s", 120)) : Math.max(HEARD_MEMORY, mob.getAmbientSoundInterval() * 3); // shortcut: a capped wait, not a peek over the edge of his cover, when its spot is out of his sight; upgrade with an edge-lean move
+            int mem = silent ? (int) (20 * Weights.w("perception.creeper_memory_s", 120)) : (int) (20 * keptS(mob)); // shortcut: a capped wait, not a peek over the edge of his cover, when its spot is out of his sight; upgrade with an edge-lean move
             if (last != null && now - last.tick <= mem && last.at.distanceTo(g.position()) <= r && !caveBelow(g, mob, last.at)) out.add(mob);
         }
         return out;

@@ -133,7 +133,7 @@ public final class Mind {
             event(Tools.arrival(g, them), false); } // (how things stand is no reason to speak: every restart had him greet and ask what's up)
         talk(); ClaudeLife.mindTick(g, them);
         body(them);
-        if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, safe" + Tools.dawn(g) + ". Your body climbs out by itself when it's light"); Job.close(g); } } // (a night in cover is no job for a pair of hands)
+        if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, safe" + Tools.dawn(g) + ". Your body climbs out by itself " + (ClaudeLife.dayHere(g.level()) ? "once what's about has gone" : "when it's light")); Job.close(g); } } // (a night in cover is no job for a pair of hands)
         if (hands != null && hands.job.ended >= 0) end();
         while (hands == null && !line.isEmpty()) begin(line.poll());
         if (hands != null) headway(); else { along(); safe(); }

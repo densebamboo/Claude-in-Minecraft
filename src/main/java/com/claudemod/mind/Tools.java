@@ -208,7 +208,7 @@ final class Tools {
         if (solid && there.getBlock() instanceof DoorBlock) { var f = there.getValue(DoorBlock.FACING); BlockPos a = at.relative(f), b = at.relative(f.getOpposite()); at = a.distSqr(g.blockPosition()) < b.distSqr(g.blockPosition()) ? a : b; what = "the door at " + to; solid = false; within = 0.8; } // (to a door: right before it, on his side)
         if (within < 0) within = solid ? 2.5 : 0.8; // (a thing to use: beside it, not in it)
         m.follow = null; double d = Math.sqrt(g.blockPosition().distSqr(at)); begin(m, c, false, Clocks.eta(g.blockPosition(), at));
-        if (Job.on(g) != null) { Job.on(g).to = at.immutable(); Job.on(g).beside = solid ? Knowledge.id(there.getBlock()) : ""; }
+        if (Job.on(g) != null) { Job.on(g).to = at.immutable(); Job.on(g).within = within; Job.on(g).beside = solid ? Knowledge.id(there.getBlock()) : ""; }
         Job.said(g, "to " + what + (what.contains(" " + at.getY() + " ") ? "" : " at " + Job.xyz(at)) + ", " + (int) d + " blocks off"); if (d > within) ClaudeLife.wayTo(g, level, at, within);
         return null;
     }

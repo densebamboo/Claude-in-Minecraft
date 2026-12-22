@@ -26,7 +26,7 @@ public final class Job {
     public String cut = ""; public int ended = -1; public String result = "";
     /** What it looked like taking when it began, in seconds (0: nobody priced it); the mind's own notes on it. */
     public double price; boolean lateSaid; private boolean fresh; /** A walk's end, and what stands in it when it isn't a spot to stand on. */
-    BlockPos to; String beside = "";
+    BlockPos to; String beside = ""; double within = 0.8;
     private String twice; /** What its steps said since it last got anywhere, and how often. */ final Map<String, Integer> lines = new java.util.HashMap<>(); private final Map<String, Integer> fails = new java.util.HashMap<>(); private final java.util.Set<String> did = new java.util.HashSet<>();
 
     private static final String SAME = "Your pack is as it was.";
@@ -74,6 +74,8 @@ public final class Job {
         Job j = on(g); var st = step(g); if (j == null || has < 0 || !j.cut.isEmpty() || has >= st.count() || j.said.isEmpty() || j.said.get(j.said.size() - 1).startsWith("failed")) return null;
         j.dry = has > j.held ? 0 : j.dry + 1; j.held = has; return j.dry >= 2 ? null : st;
     }
+    /** The walk this job is, while he isn't there yet: his body's run or cover puts its steps down, never the walk (rr-audit 00:39:04 and 00:40:04 12-22: a run from a zombie ended his `go` to the guild twice, 1729 blocks left both times; stage 2945). Null: it is no walk, or he's there. */
+    public static Task.GoTo walk(ClaudeEntity g) { Job j = on(g); return j == null || j.to == null || !j.cut.isEmpty() || Math.sqrt(j.to.distSqr(g.blockPosition())) <= j.within ? null : new Task.GoTo(j.to, j.within); }
     /** Something wiped his work (not the job's own first step). It is over once his hands are empty, and the end says this. */
     public static void cut(ClaudeEntity g, String why) { Job j = on(g); if (j != null && !j.starting && j.cut.isEmpty()) j.cut = why; }
     /** The part in hand was taken off him. Put back or with other work queued it is a detour; with nothing left behind it, the job was wiped (its last walk is in hand, not in the queue: stage 2976). */

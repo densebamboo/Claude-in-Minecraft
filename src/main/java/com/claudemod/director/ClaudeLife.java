@@ -1852,6 +1852,13 @@ public final class ClaudeLife {
     }
 
     /** Wipes his queued work, saying so in the log with the line that did it (silent wipes cost hours of reading). */
+    /** What he had queued goes, for a run or a cover of his body's own: the steps were planned from where he was. The walk his mind sent him on stays, planned again from where he comes out; other work is over, and its end says who he left it to. */
+    public static void clearForRun(ClaudeEntity g, String who) {
+        if (!g.tasks.isEmpty() && g.tasks.stream().allMatch(t -> t instanceof Task.Flee)) { g.tasks.clear(); return; } // (a run for a run: nothing of the job's is lost, rr-audit 00:55:46 12-22)
+        Task.GoTo on = com.claudemod.mind.Job.walk(g); if (on == null) com.claudemod.mind.Job.cut(g, "you left it to get away from " + who);
+        else { var cover = g.coverTasks(); g.tasks.removeIf(t -> cover.stream().noneMatch(x -> x == t)); g.tasks.add(on); ClaudeMod.LOGGER.info("[Claude life] away from {}: the steps of his walk to {} go, the walk itself goes on from where he gets to (ClaudeLife.clearForRun)", who, on.pos().toShortString()); return; }
+        clearTasks(g);
+    }
     public static void clearTasks(ClaudeEntity g) {
         var cover = g.coverTasks(); // the cover he's sitting in (its wait, the lid out, the climb up) stays: a job switch at night took his hole's exit and at first light he was three down under his lid, 160 walks at the rock
         int kept = 0; for (Task t : g.tasks) if (cover.stream().anyMatch(x -> x == t)) kept++;

@@ -14100,6 +14100,7 @@ public final class ClaudeLife {
                     g.hold(s -> s.is(Items.LAVA_BUCKET)); g.getLookControl().faceNow(Vec3.atCenterOf(slot).add(back.getStepX() * 0.45, -0.2, back.getStepZ() * 0.45)); g.useHeld(); // at the cell's back, low: over the front wall's top edge, onto the back wall's inner face (the cell's centre sat behind that edge: lava on top of the front wall every time)
                     if (level.getFluidState(slot).is(net.minecraft.tags.FluidTags.LAVA)) { portalStep = 5; again.run(); return "lava in " + slot.toShortString(); }
                     if (!holding(g, Items.LAVA_BUCKET)) { String stray = strayLava(g, level, slot); if (stray != null) { again.run(); return stray; } }
+                    if (g.heldBack() != null) { g.tasks.add(new Task.Wait(20, false)); again.run(); return "waiting to pour: " + g.heldBack(); }
                     again.run(); return "pouring lava into " + slot.toShortString();
                 }
                 case 5 -> { portalStep = 6; pillarDown(g); again.run(); return "down for the water"; }

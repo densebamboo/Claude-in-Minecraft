@@ -43,8 +43,19 @@ public final class Harm {
     public static LivingEntity click(ClaudeEntity g, net.minecraft.world.phys.BlockHitResult at) {
         ItemStack s = g.getMainHandItem();
         if (at == null && s.getItem() instanceof CrossbowItem && CrossbowItem.isCharged(s)) return along(g, 3.15, 0.05, 0.99, 0).hit();
+        if (at == null && s.getItem() instanceof net.minecraft.world.item.BucketItem b && b.content.is(net.minecraft.tags.FluidTags.LAVA)) return lava(g);
         return null;
     }
+    /** Who the lava he'd pour where he looks would run onto: the cells it gets to (down first, else out: 3 cells, 7 in the Nether), and the one beside them for a person. */
+    private static LivingEntity lava(ClaudeEntity g) {
+        var l = g.level(); Vec3 eye = g.getEyePosition(); var hit = l.clip(new ClipContext(eye, eye.add(g.getLookAngle().scale(g.blockInteractionRange())), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, g)); if (hit.getType() != HitResult.Type.BLOCK) return null;
+        BlockPos src = hit.getBlockPos().relative(hit.getDirection()); int far = l.dimensionType().ultraWarm() ? 7 : 3; var dist = new java.util.HashMap<BlockPos, Integer>(); var q = new java.util.ArrayDeque<BlockPos>(); dist.put(src, 0); q.add(src);
+        while (!q.isEmpty() && dist.size() < 400) { BlockPos c = q.poll(), d = c.below(); int n = dist.get(c); if (runs(l, d)) { if (dist.putIfAbsent(d, 0) == null) q.add(d); continue; } if (n < far) for (var way : net.minecraft.core.Direction.Plane.HORIZONTAL) { BlockPos o = c.relative(way); if (runs(l, o) && dist.putIfAbsent(o, n + 1) == null) q.add(o); } }
+        AABB box = new AABB(src); for (BlockPos c : dist.keySet()) box = box.minmax(new AABB(c));
+        for (LivingEntity e : near(g, box.inflate(1), x -> person(g, x) || calm(g, x))) if (!e.fireImmune() && dist.keySet().stream().anyMatch(c -> person(g, e) ? new AABB(c).inflate(0.7).intersects(e.getBoundingBox()) : c.closerThan(src, 1.5) && new AABB(c).intersects(e.getBoundingBox()))) return e; // (an animal: only one it's poured onto; those walk off from the rest)
+        return null;
+    }
+    private static boolean runs(net.minecraft.world.level.Level l, BlockPos p) { var s = l.getBlockState(p); return s.getFluidState().isEmpty() && (s.isAir() || s.canBeReplaced() || !s.blocksMotion()); }
 
     record Flight(LivingEntity hit, Vec3 end) {}
     /**

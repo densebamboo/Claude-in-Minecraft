@@ -131,13 +131,20 @@ public final class ClaudeApi {
         ClaudeMod.LOGGER.info("[Claude think] thinking a blocked need through with {}{}{} (ClaudeApi.think)", model, stuck ? " (a real stuck: the think model past its hourly cap, " + stuckThinks.size() + " of " + STUCK_PER_HOUR + " this hour)" : "", !Config.THINK_MODEL.get().isBlank() && model.equals(plan) && !plan.equals(Config.THINK_MODEL.get()) ? " (the think model has had its " + Config.THINK_PER_HOUR.get() + (stuck ? " and its " + STUCK_PER_HOUR + " stuck thinks" : "") + " this hour)" : "");
         if (testHead != null) return CompletableFuture.completedFuture(testHead.apply(turn)); // (tests: the head's answer stood in for, from the turn it was given)
         final String sys = Persona.systemPrompt(player.getGameProfile().getName()), ctx = contextFor(player, "", turn);
-        CompletableFuture<String> call = complete(sys, Persona.LIFE_GUIDE, ctx, THINK_SCHEMA, "high", model);
+        final String[] own = thinkParts(player.getGameProfile().getName(), com.claudemod.director.Knowledge.modIds(player.getServer()), turn); // (the strong model's: short and uncached, it comes once an hour or less)
+        ClaudeMod.LOGGER.info("[Claude think] its prompt in characters: who {}, guide {}, his situation {} of which the plan's turn {} (ClaudeApi.think)", model.equals(plan) ? sys.length() : own[0].length(), model.equals(plan) ? Persona.LIFE_GUIDE.length() : own[1].length(), ctx.length(), turn.length());
+        CompletableFuture<String> call = model.equals(plan) ? complete(sys, Persona.LIFE_GUIDE, ctx, THINK_SCHEMA, "high", model) : complete(own[0], own[1] + "\n" + ctx, THINK_SCHEMA, "high", model);
         if (!model.equals(plan)) call = call.exceptionallyCompose(ex -> { // (the stronger model refused, timed out or isn't there for this key: the think still happens)
             ClaudeMod.LOGGER.warn("[Claude think] the think model {} failed ({}): the same think on the plan model {} (ClaudeApi.think)", model, ex.getMessage(), plan);
             return complete(sys, Persona.LIFE_GUIDE, ctx, THINK_SCHEMA, "high", plan); });
         return call.thenApply(text -> JsonParser.parseString(text).getAsJsonObject());
     }
     private static final java.util.ArrayDeque<Long> thinks = new java.util.ArrayDeque<>(); // when the think model was used, for its hourly cap
+    /** The strong model's think: who he is, and the guide cut to this trouble (what the turn says after the plan's own lines). */
+    public static String[] thinkParts(String playerName, String modIds, String turn) {
+        int i = turn.indexOf("Return a goal and 1 to 4 steps");
+        return new String[] {Persona.thinkSystem(playerName, modIds), Persona.thinkGuide(i < 0 ? turn : turn.substring(i))};
+    }
     /** Tests: stands in for the head (the think and plan calls answer with it, from their turn); null in play. */
     public static java.util.function.Function<String, JsonObject> testHead;
     public static final int STUCK_PER_HOUR = 2; // (a stuck's think past the hourly cap: 2 an hour at most, so a stuck loop can't burn money; the user's ~25 cents an hour)
@@ -301,6 +308,7 @@ public final class ClaudeApi {
     }
 
     /** The request: the system prompt cached, then (with a guide) the fixed instructions as a cached first block and the live state after them. */
+    public static JsonObject thinkBody(String who, String guide, String ctx) { return requestBody(who, null, guide + "\n" + ctx, THINK_SCHEMA, "high", "think"); }
     public static JsonObject requestBody(String systemPrompt, String guide, String userMessage, JsonObject schema, String effortLevel, String model) {
         JsonArray messages = new JsonArray();
         if (guide == null) messages.add(message("user", userMessage));
@@ -331,7 +339,7 @@ public final class ClaudeApi {
         JsonObject systemBlock = new JsonObject();
         systemBlock.addProperty("type", "text");
         systemBlock.addProperty("text", systemPrompt);
-        systemBlock.add("cache_control", cache);
+        if (!(schema == THINK_SCHEMA && guide == null)) systemBlock.add("cache_control", cache); // (the strong model's think: an hour's cache write costs twice the tokens, and no second one comes to read it)
         JsonArray system = new JsonArray();
         system.add(systemBlock);
         body.add("system", system);

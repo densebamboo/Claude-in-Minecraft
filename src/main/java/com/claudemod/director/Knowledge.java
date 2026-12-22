@@ -130,6 +130,8 @@ public final class Knowledge {
      * in a vanilla game. The user 12-20: "he should know what mods are in the game" - so the planner brings its own knowledge of a mod
      * it recognises, at no extra call (it rides in the cached system prompt).
      */
+    /** Just the ids of the mods with things of their own in this game. */
+    public static String modIds(net.minecraft.server.MinecraftServer server) { roster(server); return String.join(", ", rosterN.keySet()); }
     public static String roster(net.minecraft.server.MinecraftServer server) {
         if (server == null) return "";
         if (rosterFor == server) return roster;

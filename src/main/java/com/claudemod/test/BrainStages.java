@@ -21,6 +21,7 @@ final class BrainStages {
         try {
             return switch (stage[0]) {
                 case 2950 -> st2950(stage, t, c, h, level, mock);
+                case 2957 -> st2957(stage, t);
                 default -> false;
             };
         } catch (AssertionError e) { ClaudeApi.testHead = null; throw e; }
@@ -72,5 +73,20 @@ final class BrainStages {
         }
         ClaudeBodyTest.check(t[0] < s2950T0 + 20 * 40, "\"go to sleep\" with a bed in plain sight 10 off: not in it after 40 s, " + turns.size() + " plans, at " + c.blockPosition().toShortString() + ", " + last);
         return true;
+    }
+
+    /** Stage 2957: the strong model's think is short and uncached (18:13:34 12-21: 28.2 cents, 22 of them an hour's cache of the whole guide that nothing read). Every skill is still named, the one in trouble and his own hands in full. */
+    private static boolean st2957(int[] stage, int[] t) {
+        String turn = com.claudemod.llm.Persona.lifeTurn("Steve", "SIT", java.util.List.of("sleep", "explore", "find_fortress"), "", "go to bed") + com.claudemod.llm.Persona.blockedTurn("sleep: no bed to sleep in");
+        String[] own = ClaudeApi.thinkParts("Steve", "create, ars_nouveau", turn); String full = com.claudemod.llm.Persona.LIFE_GUIDE;
+        for (String l : full.split("\n")) { String s = l.trim(); if (!s.startsWith("- ")) continue; String head = s.split("[ :<,]", 3)[1];
+            ClaudeBodyTest.check(own[1].contains("- " + head), "the short guide lost the skill " + head);
+            if (java.util.Set.of("sleep", "dig_at", "bend_rule").contains(head)) ClaudeBodyTest.check(own[1].contains(s), "the short guide cut " + head + ", in trouble or his own hands: " + own[1]);
+            if (head.equals("find_fortress")) ClaudeBodyTest.check(!own[1].contains(s), "a skill only listed as available came in full: " + s); }
+        for (String hand : new String[] {"use_on <", "look_in <", "hold <", "find <name>", "until <"}) ClaudeBodyTest.check(full.lines().map(String::trim).filter(x -> x.startsWith(hand)).allMatch(own[1]::contains), "his own hands were cut: " + hand);
+        String body = ClaudeApi.thinkBody(own[0], own[1], "SITUATION-A").toString();
+        ClaudeBodyTest.check(!body.contains("cache_control") && body.contains("SITUATION-A") && own[0].contains("ars_nouveau"), "the think's request: " + body.substring(0, 300));
+        ClaudeBodyTest.check(own[0].length() + own[1].length() < 24000, "the think's fixed part is " + (own[0].length() + own[1].length()) + " characters, under 24000 wanted (it was ~74000)");
+        ClaudeBodyTest.pass(stage, t, "the strong model's think: " + (own[0].length() + own[1].length()) + " characters fixed, nothing cached, every skill named, the one in trouble in full"); return true;
     }
 }

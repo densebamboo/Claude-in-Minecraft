@@ -47,6 +47,31 @@ public final class Persona {
                 If they just chat, "steps" is empty and "plan_change" is "none".
                 """ + com.claudemod.entity.life.JobSpec.prompt(); // (their specs for a kind of job and the rule for what he can't: JobSpec)
 
+    /** Who is thinking, for the strong model's think: it plays as he does and knows the game itself, so no voice, no lore, and the mods by id alone. */
+    public static String thinkSystem(String playerName, String modIds) {
+        return "You are Claude, playing Minecraft in " + playerName + "'s world as another player: a body with a player's senses, inventory, tools and rules, nothing more. You are asked for one plan, not for chat. Never take or break other people's things unless they ask."
+                + (modIds.isEmpty() ? "" : "\nMods in this game that add things (look_up <name> gives the game's own data on any of them): " + modIds);
+    }
+    private static final java.util.regex.Pattern BY_HAND = java.util.regex.Pattern.compile("(HOW TO PLAN|Look at WHAT|SKILLS \\(|find <|look_in|use_on|hold <|Add the word sneak|A click that opens|until <|Every step also|BLOCKS YOU CAN USE|After a failed step|- (dig_at|bend_rule|ANYTHING ELSE)).*");
+    /**
+     * LIFE_GUIDE cut to what one think-through needs: what his own hands can do in full, the skills named in the trouble in full,
+     * every other line down to its first sentence. The whole guide with the system prompt was 27535 tokens at the hour's cache-write
+     * price, 22 of the 28.2 cents the think of 18:13:34 12-21 cost, and no second one came in that hour to read it back.
+     */
+    public static String thinkGuide(String trouble) {
+        StringBuilder sb = new StringBuilder();
+        for (String raw : LIFE_GUIDE.split("\n")) {
+            String l = raw.trim(); if (l.isEmpty()) continue;
+            boolean named = false; if (l.startsWith("- ")) { var m = java.util.regex.Pattern.compile("[a-z]+(_[a-z]+)*").matcher(l); named = m.find() && java.util.regex.Pattern.compile("\\b" + m.group() + "\\b").matcher(trouble).find(); }
+            if (!named && !BY_HAND.matcher(l).matches()) {
+                int end = l.length(); for (String stop : new String[] {". ", "; "}) { int i = l.indexOf(stop); if (i > 0) end = Math.min(end, i + 1); }
+                int cap = l.startsWith("- ") ? 150 : 200; l = end <= cap ? l.substring(0, end) : l.substring(0, l.lastIndexOf(' ', cap)) + " ...";
+            }
+            sb.append(l).append('\n');
+        }
+        return sb.toString();
+    }
+
     /** They said something in chat (directed = /claude ask): the live part, after CONVERSATION_GUIDE. */
     public static String conversationTurn(String playerName, String message, boolean directed) {
         return "%s just %s: \"%s\"\nAnswer it the way HOW TO ANSWER (at the top) says.".formatted(playerName, directed ? "typed to you" : "said in chat", message);

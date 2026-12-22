@@ -100,14 +100,14 @@ public final class Job {
     /** What went wrong in it so far, for a job still running. */
     String sofar() { return Broken.of(me, broke, true) + (missed.isEmpty() ? "" : " So far " + missed.values().stream().mapToInt(x -> x).sum() + " of " + parts + " parts missed, the last: " + List.copyOf(missed.keySet()).get(missed.size() - 1) + ".")
             + (kills.isEmpty() ? "" : " Killed in it so far: " + String.join(", ", kills.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).toList()) + "."); }
-    private int held = -1, dry; com.claudemod.entity.life.Skills.Step step;
+    private int held, dry; com.claudemod.entity.life.Skills.Step step; /** The step his call began with. */ private com.claudemod.entity.life.Skills.Step first;
     /** The step of this job his hands are on (null: it has none, or none yet; the one before it was another job's). */
     public static com.claudemod.entity.life.Skills.Step step(ClaudeEntity g) { Job j = on(g); return j == null ? null : j.step; }
-    public static void step(ClaudeEntity g, com.claudemod.entity.life.Skills.Step st) { Job j = on(g); if (j != null) j.step = st; }
-    /** A collect digs what is in sight and ends: short of its own count it goes on, like a player asked for a stack, until two goes in a row gain nothing (18 calls for one stack of netherrack, 21:50 12-21). */
-    public static com.claudemod.entity.life.Skills.Step more(ClaudeEntity g, int has) {
-        Job j = on(g); var st = step(g); if (j == null || has < 0 || !j.cut.isEmpty() || has >= st.count() || j.said.isEmpty() || j.said.get(j.said.size() - 1).startsWith("failed")) return null;
-        j.dry = has > j.held ? 0 : j.dry + 1; j.held = has; return j.dry >= 2 ? null : st;
+    public static void step(ClaudeEntity g, com.claudemod.entity.life.Skills.Step st) { Job j = on(g); if (j == null) return; j.step = st; if (j.first == null) { j.first = st; Integer n = com.claudemod.director.ClaudeLife.along(g, st); j.held = n == null ? 0 : n; } }
+    /** A collect digs what is in sight and ends, an obtain cooks the one herd it found, a small step of it comes up short: with less than his call asked for it goes on, like a player asked for a stack, until two goes in a row get it no nearer, or one that ends on a no (18 calls for one stack of netherrack, 21:50 12-21; three for a pair of leggings, 10:13 12-22, stages 3081 and 3082). */
+    public static com.claudemod.entity.life.Skills.Step more(ClaudeEntity g) {
+        Job j = on(g); Integer now = j == null || j.first == null || !j.cut.isEmpty() || j.said.isEmpty() ? null : com.claudemod.director.ClaudeLife.along(g, j.first); if (now == null || now == Integer.MAX_VALUE) return null;
+        j.dry = now > j.held ? 0 : j.dry + 1; j.held = now; return j.dry >= (j.said.get(j.said.size() - 1).startsWith("failed") ? 1 : 2) ? null : j.first;
     }
     /** The walk this job is, while he isn't there yet: his body's run or cover puts its steps down, never the walk (rr-audit 00:39:04 and 00:40:04 12-22: a run from a zombie ended his `go` to the guild twice, 1729 blocks left both times; stage 2945). Null: it is no walk, or he's there. */
     public static Task.GoTo walk(ClaudeEntity g) { Job j = on(g); return j == null || j.to == null || !j.cut.isEmpty() || Math.sqrt(j.to.distSqr(g.blockPosition())) <= j.within ? null : new Task.GoTo(j.to, j.within); }
@@ -194,7 +194,7 @@ public final class Job {
         for (Item i : all) { int d = now.getOrDefault(i, 0) - pack.getOrDefault(i, 0); if (d > 0) up.add(d + " " + id(i)); else if (d < 0) down.add(-d + " " + id(i)); }
         return up.isEmpty() && down.isEmpty() ? SAME : (up.isEmpty() ? "" : "Got " + String.join(", ", up) + ".") + (down.isEmpty() ? "" : (up.isEmpty() ? "" : " ") + "Gone from your pack: " + String.join(", ", down) + ".");
     }
-    static Map<Item, Integer> pack(ClaudeEntity g) {
+    public static Map<Item, Integer> pack(ClaudeEntity g) {
         Map<Item, Integer> m = new LinkedHashMap<>(); var inv = g.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) { var s = inv.getItem(i); if (!s.isEmpty()) m.merge(s.getItem(), s.getCount(), Integer::sum); }
         return m;

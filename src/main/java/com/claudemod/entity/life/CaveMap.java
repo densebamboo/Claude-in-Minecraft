@@ -230,7 +230,7 @@ public final class CaveMap {
      * The cave wins: explore_cave for them first (the strip step after it, counted again). Null: no cave he knows, or the mine is cheaper.
      */
     public static String caveFirst(ClaudeEntity g, ServerLevel level, Skills.Step st, String target, int count) {
-        if (level.dimension() != Level.OVERWORLD || g.tickCount - g.attempts.counters.getOrDefault("caveFirst:" + target, -99999) < 20 * 30) return null; // (the mine won this 30 s ago: priced again after that, not every round of the strip)
+        if (level.dimension() != Level.OVERWORLD || g.tickCount - g.attempts.counters.getOrDefault("caveFirst:" + target, -99999) < 20 * 30 || g.tickCount - g.attempts.counters.getOrDefault("caveOut:" + target, -99999) < 20 * 300) return null; // (the mine won this 30 s ago: priced again after that, not every round of the strip; and he has just come out of the cave for it)
         BlockPos at = pick(g, level, target); if (at == null) return null;
         double walk = 1.3 * Math.sqrt(at.distSqr(g.blockPosition())) / Decide.sprint(); // (a cave's way winds)
         var cave = caveOption(g, level, target, count, at, walk, walk, "the cave at " + at.toShortString());

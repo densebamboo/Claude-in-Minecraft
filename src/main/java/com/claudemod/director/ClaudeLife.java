@@ -2055,7 +2055,7 @@ public final class ClaudeLife {
         if (t % 20 == 0) guard(g, player); // (in a fight of his own too: stage 2006)
         if (t % 20 == 11) unansweredBite(g);
         com.claudemod.mind.Job.fetched(g); if (g.busy || g.currentTask != null || !g.tasks.isEmpty() || com.claudemod.entity.life.ExactSpot.settle(g, player) || Primitives.settle(g, player) || com.claudemod.mind.Job.taking(g)) return;
-        if (g.skillQueue.isEmpty()) { Skills.Step on = com.claudemod.mind.Job.more(g, collectHeldFor(g)); if (on == null) { com.claudemod.mind.Broken.untold(g); return; } g.skillQueue.add(on); }
+        if (g.skillQueue.isEmpty()) { Skills.Step on = com.claudemod.mind.Job.more(g); if (on == null) { com.claudemod.mind.Broken.untold(g); return; } g.skillQueue.add(on); }
         mindStep(g, player, g.skillQueue.poll());
     }
     /** One step of his mind's job begun: its line, kept on the job. A step that fails takes the steps after it along, unless each stands on its own (dig_at, place_at). */
@@ -2076,8 +2076,13 @@ public final class ClaudeLife {
     /** The night's own verdict inside such a step, for what the body settles by itself in it: what to pack, which piece first, which food. His mind asked for none of those trips. */
     public static boolean hisStep() { return hisStep; }
     public static <T> T bodysOwn(java.util.function.Supplier<T> ask) { boolean was = hisStep; hisStep = false; try { return ask.get(); } finally { hisStep = was; } }
-    /** What he holds of the thing the collect in hand is after (-1: that step isn't one with a count of its own). */
-    private static int collectHeldFor(ClaudeEntity g) { Skills.Step st = com.claudemod.mind.Job.step(g); return st == null || !st.skill().equals("collect") || st.count() <= 1 ? -1 : collectGot(g, st.target()); }
+    /** How far a step that counts is with what it's for: what a collect holds of its thing; for an obtain that, less what its plan from here still has to get and make. MAX_VALUE: all there. Null: it counts nothing. */
+    public static Integer along(ClaudeEntity g, Skills.Step st) {
+        if (st.skill().equals("collect")) { int h = st.count() <= 1 ? -1 : collectGot(g, st.target()); return h < 0 ? null : h >= st.count() ? Integer.MAX_VALUE : h; }
+        Item it = st.skill().equals("obtain") ? item(st.target()) : null; if (it == null) return null; ServerLevel level = (ServerLevel) g.level();
+        int has = com.claudemod.mind.Job.pack(g).getOrDefault(it, 0); if (has >= Math.max(1, st.count())) return Integer.MAX_VALUE;
+        Procure.Plan p = Procure.plan(g, level, it, st.count()); return p.problem() != null ? -99999 : has - p.steps().stream().mapToInt(s -> s.count() - (s.skill().equals("collect") ? Math.max(0, collectHeld(g, s.target())) : s.skill().equals("strip_mine") && oreDrop(s.target()) instanceof Item d ? haveFor(g, level, d) : 0)).sum(); // (those two read their count as the total)
+    }
     /** The same, with what the block gives instead of itself: 2 raw iron are 2 of the 5 iron ore asked for. A job goes on by this count and its end is told by it (Asked; BUGS G17, stage 2610). */
     public static int collectGot(ClaudeEntity g, String target) { int h = collectHeld(g, target); Item d = h < 0 ? null : Knowledge.insteadOf((ServerLevel) g.level(), target); return d == null ? h : h + g.inventory.count(s -> s.is(d)); }
     /** Nothing of his job is left: no task, no step, no dig or place still to be checked, no exact walk. */
@@ -10223,9 +10228,9 @@ public final class ClaudeLife {
             if (g.tickCount - g.attempts.counters.getOrDefault("caveOre:" + p.asLong(), -99999) < 20 * 120 || com.claudemod.entity.life.Owners.at(level, p) != null) continue;
             double d = p.distSqr(at); if (d < od) { od = d; ore = p; } }
         BlockPos next = ore != null ? ore : com.claudemod.entity.life.CaveMap.pick(g, level, target);
-        if (next == null) { int out = com.claudemod.entity.life.CaveMap.goOut(g, level, "explored"); return (drop == null ? "done" : "failed") + ": explored the cave, no ground left I haven't seen" + (drop == null ? "" : " (" + haveFor(g, level, drop) + "/" + need + " " + Crafting.name(drop) + ")") + ", out the way I came (" + out + " blocks)"; }
+        if (next == null) { int out = com.claudemod.entity.life.CaveMap.goOut(g, level, "explored"); return (drop == null ? "done: " : "") + "explored the cave, no ground left I haven't seen" + (drop == null ? "" : " (" + haveFor(g, level, drop) + "/" + need + " " + Crafting.name(drop) + ")") + ", out the way I came (" + out + " blocks)"; }
         var go = com.claudemod.entity.life.CaveMap.goOn(g, level, target, drop == null ? need : Math.max(1, need - haveFor(g, level, drop)), next); // (the dig of an ore he sees priced too: it is time down here as much as a leg)
-        if (go == null || !go.name().startsWith("on")) { int out = com.claudemod.entity.life.CaveMap.goOut(g, level, "priced out"); return "failed: out of the cave the way I came (" + out + " blocks): " + (go == null ? "nothing priced" : go.detail()); }
+        if (go == null || !go.name().startsWith("on")) { int out = com.claudemod.entity.life.CaveMap.goOut(g, level, "priced out"); g.attempts.counters.put("caveOut:" + target, g.tickCount); return "out of the cave the way I came (" + out + " blocks): " + (go == null ? "nothing priced" : go.detail()); }
         if (ore != null) { String t0 = ensureToolFor(g, player, level, level.getBlockState(ore), st); if (t0 != null) return t0;
             g.attempts.counters.put("caveOre:" + ore.asLong(), g.tickCount); List<BlockPos> v = vein(level, ore, 16);
             if (od > 4 * 4) g.tasks.add(new Task.GoTo(ore, 4)); for (BlockPos q : v) g.tasks.add(new Task.Break(q)); g.tasks.add(new Task.Pickup(100)); g.skillQueue.addFirst(st);
@@ -10978,7 +10983,8 @@ public final class ClaudeLife {
             if (canSee(g, level, q)) seen.add(q.immutable()); }
         if (seen.isEmpty()) return null;
         Item drop = oreDrop(target); if (drop == null) return null;
-        int want = Math.max(1, Math.min(count, g.inventory.count(s -> s.is(drop)) + seen.size())); // (a collect's count is the total on him: "2 in sight" with 2 on him was "done: already have 2 raw iron", 5 asked for, live 02:46:45 12-22, stage 2610)
+        int had = g.inventory.count(s -> s.is(drop)), since = g.tickCount - g.attempts.counters.getOrDefault("inViewAt:" + target, -99999); if (since >= 0 && since < 20 * 60 && had <= g.attempts.counters.getOrDefault("inView:" + target, -1)) return null; // (gone for a minute ago and none the more of it on him: strip_mine's own ways)
+        int want = Math.max(1, Math.min(count, had + seen.size())); // (a collect's count is the total on him: "2 in sight" with 2 on him was "done: already have 2 raw iron", 5 asked for, live 02:46:45 12-22, stage 2610)
         { // where it sends him priced as every walk of his is (Decide.walkRisk): the ore in view against healing first and strip_mine's own ways (an ore he saw elsewhere, his mine). Rehearsal s1-8548809a-1 15:19:34: 12 HP, night, the dark cave, "mined where it is" 7 off the three zombies and the skeleton over his pile, 12 -> 6; stage 2783
             double sp = com.claudemod.entity.life.Decide.sprint(), reach = com.claudemod.entity.life.Weights.w("ore.seen_reach_s", 5), hp = g.getHealth(); BlockPos best = null; double bestS = Double.MAX_VALUE, bestD = 0; com.claudemod.entity.life.Decide.WalkRisk bestR = null;
             for (BlockPos q : seen) { double d = Math.sqrt(q.distSqr(me)), walk = 2 * d / sp; var r = com.claudemod.entity.life.Decide.walkRisk(g, level, me, q, walk, reach, hp); if (walk + reach + r.s() < bestS) { bestS = walk + reach + r.s(); best = q; bestD = d; bestR = r; } }
@@ -10999,6 +11005,8 @@ public final class ClaudeLife {
             if (pick != null && pick.name().equals("heal first")) { g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("shelter", "heal", 1)); return "healing first (health " + (int) hp + "), then the " + t.replace('_', ' ') + " ore in view at " + best.toShortString() + ": " + bestR.said(); }
             if (pick != null && !pick.name().equals("the ore in view")) return null; // (strip_mine's own ways, priced the same: seenOreFirst, his mine)
         }
+        g.attempts.counters.put("inViewAt:" + target, g.tickCount); g.attempts.counters.put("inView:" + target, had);
+        if (want < count) g.skillQueue.addFirst(st); // (counted again after, as with an ore he saw: the smelt and the craft behind it ran on 1 iron of 6, 10:17:42 12-22; stage 3081)
         g.skillQueue.addFirst(new Skills.Step("collect", net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(drop).getPath(), want, st.where()));
         ClaudeMod.LOGGER.info("[Claude skill] strip_mine {} x{}: {} of it in his sight within 12 (the nearest at {}): mined where it is, no trip, no kit (ClaudeLife.oreInView)", target, count, seen.size(), seen.get(0).toShortString());
         return "the " + t.replace('_', ' ') + " ore's right here in sight (" + seen.size() + "): mining " + (seen.size() == 1 ? "it" : "those") + " now, no trip needed";

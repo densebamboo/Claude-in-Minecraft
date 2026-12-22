@@ -40,6 +40,7 @@ public final class Keys {
     public Runnable work; public Object on;
 
     public void press(ServerPlayer p) {
+        if (walk == null) walk = Vec3.ZERO;
         var inv = p.getInventory(); boolean swapped = slot >= 0 && slot != inv.selected, using = p.isUsingItem();
         if (swapped && using && p.getUsedItemHand() == InteractionHand.MAIN_HAND) { p.stopUsingItem(); using = false; } // (a hotbar key drops what the right button was at)
         if (swapped && slot < 9) inv.selected = slot;

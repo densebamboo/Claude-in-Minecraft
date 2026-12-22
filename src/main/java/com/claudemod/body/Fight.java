@@ -92,10 +92,10 @@ public final class Fight implements Move {
     private void feet(Keys k, int left) {
         Vec3 me = p.position(), face = foe.position().subtract(me).multiply(1, 0, 1), best = Vec3.ZERO; face = face.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : face.normalize(); double least = 1e9; int ahead = 5; double pace = p.getSpeed() * 2.16;
         double dy = Math.max(0, Math.max(foe.getY() - p.getEyeY(), p.getEyeY() - foe.getY() - foe.getBbHeight())), mine = Math.sqrt(Math.max(1, reach() * reach() - dy * dy)) + foe.getBbWidth() / 2; // (how far his hand gets, from his middle to its)
-        var all = p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(10), m -> m.isAlive() && (m == foe || m.getTarget() == p));
+        var all = p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(10), m -> m.isAlive() && (m == foe || m.getTarget() == p)); int[] due = all.stream().mapToInt(Body.of(p).reflex::next).toArray();
         for (int i = -1; i < 8; i++) {
             Vec3 dir = i < 0 ? Vec3.ZERO : face.yRot((float) (i * Math.PI / 4)), to = me.add(dir.scale(pace * ahead)); if (i >= 0 && !floor(p, to)) continue; double cost = i < 0 ? 0.05 : 0;
-            for (Mob m : all) { Vec3 v = new Vec3(m.getX() - m.xo, 0, m.getZ() - m.zo); double d = m.position().add(v.scale(ahead)).subtract(to).horizontalDistance(), its = theirs(m); int next = Body.of(p).reflex.next(m);
+            for (int n = 0; n < due.length; n++) { Mob m = all.get(n); Vec3 v = new Vec3(m.getX() - m.xo, 0, m.getZ() - m.zo); double d = m.position().add(v.scale(ahead)).subtract(to).horizontalDistance(), its = theirs(m); int next = due[n];
                 if (d < its + 0.2) cost += (its + 0.2 - d) * (next <= ahead + 3 || next == 99 && !(m instanceof Creeper) ? 8 : m instanceof Creeper ? 30 : 1) * Math.max(0, 1 - waited / 40.0); // (one whose reach is longer than his: he goes in when standing out here gets him nothing)
                 if (m == foe) cost += Math.abs(d - (left <= ahead ? mine - 0.25 : mine + 0.35)); }
             if (cost < least) { least = cost; best = dir; } }

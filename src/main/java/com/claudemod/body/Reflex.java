@@ -36,18 +36,18 @@ import net.neoforged.neoforge.common.ItemAbilities;
 
 /**
  * What his body does by itself, faster than a mind can answer: each tick it changes the keys his move has pressed, and nothing else. It never ends a move, starts one, or picks what he does. It holds his feet only while
- * he burns, chokes or drowns, or a creeper is about to go off with no shield on him; his hands' work waits five seconds at most for what's on him.
+ * he burns, chokes or drowns, or a creeper is about to go off with no shield up for it; a dig of his waits while he hits back.
  */
 public final class Reflex {
     static final Act STANCE = new Act("stance", "Say beforehand how your body acts by itself while your hands and feet are at something. It holds till you say otherwise; what you leave out stays as it is. Your answer is how it stands now.",
-        "{\"type\":\"object\",\"properties\":{\"hit_back\":{\"type\":\"boolean\",\"description\":\"hit what's after you, or after the one you're with, when it's within your reach\"},\"shield\":{\"type\":\"string\",\"enum\":[\"shots\",\"always\",\"off\"],\"description\":\"shots: up for what's about to land. always: up as long as something is on you within reach\"},\"eat\":{\"type\":\"boolean\",\"description\":\"eat when you're hungry and it's quiet\"},\"back_off_below\":{\"type\":\"number\",\"description\":\"under that much health (of 20) your feet take you away from what's after you; 0: never\"}}}",
+        "{\"type\":\"object\",\"properties\":{\"hit_back\":{\"type\":\"boolean\",\"description\":\"hit what's after you, or after the one you're with, when it's within your reach; a dig waits till that's over\"},\"shield\":{\"type\":\"string\",\"enum\":[\"shots\",\"always\",\"off\"],\"description\":\"shots: up for what's about to land. always: up as long as something is on you within reach\"},\"eat\":{\"type\":\"boolean\",\"description\":\"eat when you're hungry and it's quiet\"},\"back_off_below\":{\"type\":\"number\",\"description\":\"under that much health (of 20) your feet take you away from what's after you; 0: never\"}}}",
         (m, in) -> { Reflex r = Body.of(m.g).reflex; if (in.has("hit_back")) r.hitBack = in.get("hit_back").getAsBoolean(); if (in.has("eat")) r.eats = in.get("eat").getAsBoolean(); if (in.has("back_off_below")) r.below = in.get("back_off_below").getAsFloat(); if (in.has("shield")) { String s = in.get("shield").getAsString(); r.blocks = !s.equals("off"); r.guarded = s.equals("always"); }
             return "You hit back: " + (r.hitBack ? "yes" : "no") + ". Shield: " + (r.guarded ? "always" : r.blocks ? "shots" : "off") + ". Eating by yourself: " + (r.eats ? "yes" : "no") + ". Backing off: " + (r.below > 0 ? "under " + Math.round(r.below) + " health" : "never") + "."; });
 
     /** A shield blocks from its fifth tick up (vanilla); one more for the tick it's asked for. */
     private static final int WARM = 6;
-    /** The longest his hands' work waits for what's on him; after that, how long a new piece of it may wait; the quiet after which it all counts anew. */
-    private static final int HOLD = 100, PIECE = 20, QUIET = 100;
+    /** That long with nothing on him, and what comes next is news again. */
+    private static final int QUIET = 100;
 
     /** His word in advance (`stance`). Without one: he hits back what comes in his reach, blocks what's about to land, eats when it's quiet, and never backs off. guarded: the shield up as long as something is in his reach. */
     boolean hitBack = true, eats = true, blocks = true, guarded; float below;
@@ -58,7 +58,8 @@ public final class Reflex {
     private final ClaudeEntity p;
     private final java.util.List<Blow> all = new java.util.ArrayList<>(); // (what lands within a shield's lead)
     private final Map<UUID, Integer> lit = new HashMap<>(), struck = new HashMap<>(), near = new HashMap<>();
-    private int from, last = -QUIET, held, stuck; private Object piece; private boolean poured;
+    private int last = -QUIET, stuck; private Object piece; private boolean poured;
+    private final java.util.Set<String> told = new java.util.HashSet<>(); // (what's on him and what he does about it, since it was last quiet)
     private final java.util.Set<Integer> shots = new java.util.HashSet<>(); // (seen once: he knows where it goes when it's out of his view)
     /** Where he was last tick, and what he went since: he and a mob close in on each other. */
     private Vec3 was, went = Vec3.ZERO;
@@ -74,29 +75,28 @@ public final class Reflex {
         went = was == null || was.distanceToSqr(p.position()) > 4 ? Vec3.ZERO : p.position().subtract(was); was = p.position(); coming = null; does = null;
         String feet = out(k); if (feet == null) feet = fall(k); if (feet != null) { does = feet; note(null, k); if (++stuck % 100 == 0) Body.tell(p, "Still at it after " + stuck / 20 + " s: " + feet + ". You're at " + Fight.at(p.position()) + ", " + Math.round(p.getHealth()) + " health.", true); return; } stuck = 0;
         Mob on = onHimInReach(); Blow blow = coming = blow(went.multiply(1, 0, 1));
-        if (blow != null && blow.by instanceof Creeper c && shield() < 0) { away(k, c); does = "you run from it, it's about to go off"; note(c, k); return; }
+        if (blow != null && blow.by instanceof Creeper c && !shield()) { away(k, c); does = "you run from it, it's about to go off"; note(c, k); return; }
         Mob after = p.getHealth() < below ? nearest(16, m -> true) : null; if (after != null) { away(k, after); does = "you back off from it, as you said for under " + Math.round(below) + " health"; note(after, k); return; }
         Projectile back = sentBack(); boolean shot = blow != null && blow.in <= WARM + 1;
         if (back != null) { k.hit = back; k.look = sendTo(back); k.exact = true; k.use = null; k.work = null; does = "you hit its shot back"; note(back.getOwner() instanceof Mob m ? m : null, k); return; }
-        if (blow != null && blow.shot != null && !blow.shot.getType().is(EntityTypeTags.REDIRECTABLE_PROJECTILE) && p.tickCount >= sideTill && (shield() < 0 || !blocks)) { side = aside(blow.shot); sideTill = p.tickCount + blow.in + 1; } // (no shield for it: a step aside, as soon as he sees it coming)
+        if (blow != null && blow.shot != null && !blow.shot.getType().is(EntityTypeTags.REDIRECTABLE_PROJECTILE) && p.tickCount >= sideTill && !shield()) { side = aside(blow.shot); sideTill = p.tickCount + blow.in + 1; } // (no shield for it: a step aside, as soon as he sees it coming)
         if (side != null && p.tickCount < sideTill && Fight.floor(p, p.position().add(side.scale(0.6)))) { k.walk = side; k.sprint = k.jump = false; if (k.use == InteractionHand.MAIN_HAND && p.getUseItem().getItem() instanceof BowItem && sideTill - p.tickCount <= 7) { int w = weapon(p, null); k.use = null; k.exact = false; k.slot = w == p.getInventory().selected ? (w + 1) % 9 : w; } } // (behind a drawn bow he's a fifth as fast: he drops the draw for it, by a hotbar key, so no arrow goes)
         if (on == null && !shot) { if (p.tickCount - last > QUIET) meal(k); return; }
-        if (p.tickCount - last > QUIET) held = 0;
-        if (k.work != null) { if (k.on != piece) { piece = k.on; if (p.tickCount - from >= HOLD) held = 0; } boolean waits = p.tickCount - from < HOLD || held < PIECE; if (!waits) { does = "your hands are at your work"; note(on != null ? on : blow.by, k); return; } held++; k.work = null; does = "your work waits for it, five seconds at most"; } // (a block half dug: a swing would throw it away)
-        else does = "you go on" + (blocks && shield() >= 0 ? ", your shield up for what lands" : "") + (hitBack ? ", a swing at what's in your reach" : "");
-        note(on != null ? on : blow.by, k);
+        boolean click = k.work != null && (k.on == null || !k.on.equals(piece)), waits = k.work != null && !click && on != null && hitBack; piece = k.on; if (waits) k.work = null; // (a click takes a tick; a dig has to wait: each swing throws the block half dug away)
+        does = (waits ? "your dig waits till that's over" : "you go on") + (shield() ? ", your shield up for what lands" : "") + (hitBack ? ", a swing at what's in your reach" : "");
+        note(on != null ? on : blow.by, k); if (click) return;
         boolean eating = p.isUsingItem() && p.getUseItem().getFoodProperties(p) != null && p.getUseItemRemainingTicks() < 10; if (eating) return; // (the last bites)
         Mob b = blow == null || blow.in > WARM + 2 ? null : blow.by; boolean using = p.isUsingItem();
-        if (b != null && (hitBack || b == k.foe) && swings(b) && (b.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) < 0.5 || !using && blow.in < 5) && p.getAttackStrengthScale(0.5f) >= 1 && Keys.reaches(p, b) && all.stream().allMatch(x -> x.by == b) && (!using || blow.in > 2)) { k.use = null; k.slot = weapon(p, b); k.look = Keys.aim(p, b); k.exact = true; k.hit = b; return; } // (his own hit is there first and throws it back: before a shield, and before one that would be up too late; behind his shield he has to let go of that first, a tick)
-        if (blow != null && blocks && shield() >= 0 && (blow.in <= WARM || using && p.getUsedItemHand() == InteractionHand.OFF_HAND && blow.in <= WARM + 2)) { Vec3 eye = p.getEyePosition(), mid = Vec3.ZERO; java.util.List<Vec3> now = all.stream().filter(x -> x.in <= blow.in + 1).map(x -> x.from.subtract(eye).multiply(1, 0, 1).normalize()).toList(); for (Vec3 x : now) mid = mid.add(x); Vec3 half = mid; guard(k, now.stream().anyMatch(x -> x.dot(half) < 1e-3) ? blow.from : eye.add(mid.normalize().scale(4))); return; } // (it takes what comes from the half in front of him: between two that land together, both)
+        if (b != null && (hitBack || b == k.foe) && swings(b) && (b.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) < 0.5 || !using && blow.in < 5) && p.getAttackStrengthScale(0.5f) >= 1 && Keys.reaches(p, b) && all.stream().allMatch(x -> x.by == b) && (!using || blow.in > 2)) { k.use = null; k.slot = weapon(p, b); k.look = Keys.aim(p, b); k.exact = true; k.hit = b; k.work = null; return; } // (his own hit is there first and throws it back: before a shield, and before one that would be up too late; behind his shield he has to let go of that first, a tick)
+        if (blow != null && shield() && (blow.in <= WARM || using && p.getUsedItemHand() == InteractionHand.OFF_HAND && blow.in <= WARM + 2)) { Vec3 eye = p.getEyePosition(), mid = Vec3.ZERO; java.util.List<Vec3> now = all.stream().filter(x -> x.in <= blow.in + 1).map(x -> x.from.subtract(eye).multiply(1, 0, 1).normalize()).toList(); for (Vec3 x : now) mid = mid.add(x); Vec3 half = mid; guard(k, now.stream().anyMatch(x -> x.dot(half) < 1e-3) ? blow.from : eye.add(mid.normalize().scale(4))); return; } // (it takes what comes from the half in front of him: between two that land together, both)
         if (k.use == InteractionHand.OFF_HAND) k.use = null;
         if (k.hit == null && k.use == null && hitBack && on != null && on != k.foe) { k.slot = weapon(p, on); k.look = Keys.aim(p, on); k.exact = true; if (p.getAttackStrengthScale(0.5f) >= 1) k.hit = on; }
-        if (k.hit == null && k.use == null && guarded && on != null && shield() >= 0) guard(k, on.getEyePosition());
+        if (k.hit == null && k.use == null && guarded && on != null && shield()) guard(k, on.getEyePosition());
     }
-    /** Something is on him. The first of it he hears of, as facts; not what he's fighting because he said so. */
+    /** Something is on him: a fact for his mind, each kind of it once; not what he's fighting because he said so. */
     private void note(Mob who, Keys k) {
-        boolean first = p.tickCount - last > QUIET; if (first) from = p.tickCount; last = p.tickCount;
-        if (first && (who == null || who != k.foe)) Body.tell(p, (who == null ? coming == null ? "Your body acts by itself" : "A shot is coming at you" : "A " + who.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + ", " + Math.round(who.distanceTo(p)) + " off at " + Fight.at(who.position()) + ", is on you") + ": " + does + ". " + Math.round(p.getHealth()) + " of " + Math.round(p.getMaxHealth()) + " health." + (shield() < 0 && find(s -> s.canPerformAction(ItemAbilities.SHIELD_BLOCK)) >= 0 ? " Your shield is in your pack, not in your left hand." : ""), true);
+        if (p.tickCount - last > QUIET) told.clear(); last = p.tickCount; boolean first = told.isEmpty();
+        if ((who == null || who != k.foe) && told.add((who == null ? "" : who.getType()) + does)) Body.tell(p, (who == null ? coming == null ? "Your body acts by itself" : "A shot is coming at you" : "A " + who.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + ", " + Math.round(who.distanceTo(p)) + " off at " + Fight.at(who.position()) + ", is on you") + ": " + does + ". " + Math.round(p.getHealth()) + " of " + Math.round(p.getMaxHealth()) + " health." + (blocks && !p.getOffhandItem().canPerformAction(ItemAbilities.SHIELD_BLOCK) && find(s -> s.canPerformAction(ItemAbilities.SHIELD_BLOCK)) >= 0 ? " Your shield is in your pack, not in your left hand." : ""), first);
     }
     /** He has it before his eyes now (his screen's half width, about 53 degrees; nothing solid between). */
     private boolean seen(Entity e) { if (shots.contains(e.getId())) return true; boolean s = inView(e); if (s && e instanceof Projectile) shots.add(e.getId()); return s; }
@@ -111,10 +111,10 @@ public final class Reflex {
     }
 
     // ---- what's about to land ----
-    /** The slot of the hand his shield is in, ready to go up; -1: none. */
-    private int shield() { ItemStack s = p.getOffhandItem(); return s.canPerformAction(ItemAbilities.SHIELD_BLOCK) && !p.getCooldowns().isOnCooldown(s.getItem()) ? 1 : -1; }
+    /** A shield in his left hand, ready to go up, and he hasn't said not to. */
+    private boolean shield() { ItemStack s = p.getOffhandItem(); return blocks && s.canPerformAction(ItemAbilities.SHIELD_BLOCK) && !p.getCooldowns().isOnCooldown(s.getItem()); }
     private void guard(Keys k, Vec3 from) {
-        k.use = InteractionHand.OFF_HAND; k.hit = null; k.look = from; k.exact = false; int w = weapon(p, null); if (w < 9) k.slot = w; // (a block or a meal in his right hand would be used first)
+        k.use = InteractionHand.OFF_HAND; k.hit = null; k.work = null; k.look = from; k.exact = false; int w = weapon(p, null); if (w < 9) k.slot = w; // (a block or a meal in his right hand would be used first)
     }
     /** All he can see coming: shots in the air, a bow drawn, a blaze lit, a creeper's fuse, a swing due from one beside him. The first to land. */
     Blow blow(Vec3 mine) {
@@ -188,12 +188,12 @@ public final class Reflex {
     private void go(Keys k, Vec3 to) { k.work = null; k.use = null; k.hit = null; k.look = null; k.sprint = true; k.sneak = false; if (to != null) k.walk = to.subtract(p.position()).multiply(1, 0, 1); }
     private boolean solid(BlockPos c) { return !p.level().getBlockState(c).getCollisionShape(p.level(), c).isEmpty(); }
     private boolean stands(BlockPos c) { var s = p.level().getBlockState(c); return !solid(c) && !solid(c.above()) && solid(c.below()) && p.level().getFluidState(c).isEmpty() && !s.is(net.minecraft.tags.BlockTags.FIRE) && !s.is(Blocks.POWDER_SNOW) && !p.level().getBlockState(c.below()).is(Blocks.MAGMA_BLOCK); }
-    /** The next step of the shortest way from there to such a cell, the way through such cells; null: none that near. `steps`: how many. */
+    /** The next step of the shortest way from there to such a cell, the way through such cells, all of them seen; null: none that near. `steps`: how many. */
     private Vec3 way(BlockPos a, int max, Predicate<BlockPos> through, Predicate<BlockPos> goal) {
-        Map<BlockPos, BlockPos> back = new HashMap<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>(); back.put(a, a); q.add(a);
+        Way known = new Way(p); Map<BlockPos, BlockPos> back = new HashMap<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>(); back.put(a, a); q.add(a);
         while (!q.isEmpty() && back.size() < 6000) { BlockPos c = q.poll();
             if (!c.equals(a) && goal.test(c)) { steps = 0; BlockPos s = c, side = null; for (BlockPos u = c; !u.equals(a); u = back.get(u)) { s = u; steps++; if (u.getX() != a.getX() || u.getZ() != a.getZ()) side = u; } return new Vec3((side == null ? s : side).getX() + 0.5, s.getY(), (side == null ? s : side).getZ() + 0.5); } // (up and across at once: both are slow in there)
-            for (Direction d : Direction.values()) { BlockPos n = c.relative(d); if (back.containsKey(n) || n.distManhattan(a) > max || !through.test(n) && !goal.test(n)) continue; back.put(n, c); q.add(n); } }
+            for (Direction d : Direction.values()) { BlockPos n = c.relative(d); if (back.containsKey(n) || n.distManhattan(a) > max || !through.test(n) && !goal.test(n) || known.cell(n.getX(), n.getY(), n.getZ()).kind == Way.Kind.UNSEEN) continue; back.put(n, c); q.add(n); } }
         return null;
     }
     /** Falling farther than his legs take, a bucket of water on him: poured under his feet as the ground comes in reach, scooped up again. */

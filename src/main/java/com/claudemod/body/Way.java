@@ -77,7 +77,7 @@ final class Way {
         if (best != null) return best;
         Cell c = new Cell(); c.kind = Kind.STAND; c.floor = g.getY(); return new Step(b.getX(), b.getY(), b.getZ(), c); // (pressed into something odd: from where he is)
     }
-    private Way(ClaudeEntity g) { this.g = g; l = g.serverLevel(); body = Body.of(g); goal = me = g.blockPosition(); within = safe = 0; bad = null; eyes.add(g.getEyePosition()); }
+    Way(ClaudeEntity g) { this.g = g; l = g.serverLevel(); body = Body.of(g); goal = me = g.blockPosition(); within = safe = 0; bad = null; eyes.add(g.getEyePosition()); }
     /** A cell as it is now. */
     static Cell now(ClaudeEntity g, Step s) { return new Way(g).cell(s.x, s.y, s.z); }
 

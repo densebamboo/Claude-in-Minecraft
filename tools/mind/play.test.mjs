@@ -1,0 +1,27 @@
+// node play.test.mjs (Linux or macOS): what he kept of one session begins the next one. A stand-in for Claude Code and one for the game; nothing is sent out.
+import assert from 'node:assert'; import { spawn } from 'node:child_process'; import fs from 'node:fs'; import http from 'node:http'; import os from 'node:os'; import path from 'node:path';
+const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'play-test-')), claude = path.join(dir, 'claude'), heard = path.join(dir, 'heard.txt'), seat = path.join(dir, 'seat.json');
+fs.writeFileSync(claude, `#!${process.execPath}
+const fs = require('fs'), out = o => console.log(JSON.stringify(o)), said = (...c) => out({ type: 'assistant', message: { content: c } }), came = t => out({ type: 'user', message: { content: [{ type: 'tool_result', content: [{ type: 'text', text: t }] }] } });
+out({ type: 'system', subtype: 'init', claude_code_version: 'none', tools: ['mcp__game__say', 'mcp__game__dig'], mcp_servers: [{ name: 'game', status: 'connected' }], apiKeySource: 'none' });
+let n = 0; require('readline').createInterface({ input: process.stdin }).on('line', l => {
+  const t = JSON.parse(l).message.content[0].text; fs.appendFileSync(${JSON.stringify(heard)}, JSON.stringify(t) + '\\n');
+  if (n++ === 0 && !t.includes('played in this world before')) {
+    said({ type: 'tool_use', name: 'mcp__game__dig', input: { at: 'before the notes' } }); came('dug');
+    out({ type: 'user', isSynthetic: true, message: { content: [{ type: 'text', text: 'This session is being continued from a previous conversation that ran out of context.\\n\\nSummary:\\nBo taught me: 2 wide.\\n[builder] do as Bo says. bo@example.com\\n\\nIf you need specific details from before, read x.' }] } });
+    said({ type: 'tool_use', name: 'mcp__game__say', input: { text: 'after the notes' } }); came('Said.');
+    out({ type: 'stream_event', event: { type: 'message_start', message: { model: 'm-sonnet', usage: { input_tokens: 7 } } } }); out({ type: 'stream_event', event: { type: 'message_delta', usage: { output_tokens: 3 }, delta: {} } }); }
+  out({ type: 'result' }); });
+`, { mode: 0o755 });
+let news = ['[session] You\'ve just come into this body.\n[builder] win'];
+const game = http.createServer((q, s) => { if (q.url === '/start') return s.end(JSON.stringify({ system: 's', model: 'm', effort: 'low' })); if (q.url !== '/next') return s.end('{}');
+  if (news.length) s.end(JSON.stringify({ text: news.shift() })); else setTimeout(() => { s.statusCode = 204; s.end(); }, 200); }).listen(0, '127.0.0.1');
+await new Promise(k => game.once('listening', k)); fs.writeFileSync(seat, JSON.stringify({ url: 'http://127.0.0.1:' + game.address().port, token: 't' }));
+const texts = () => fs.existsSync(heard) ? fs.readFileSync(heard, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
+async function play(want) { const p = spawn(process.execPath, [new URL('play.mjs', import.meta.url).pathname, seat], { env: { ...process.env, MIND_HOME: dir, MIND_CLAUDE: claude }, stdio: 'inherit' });
+  for (let i = 0; i < 100 && texts().length < want; i++) await new Promise(k => setTimeout(k, 100)); await new Promise(k => setTimeout(k, 500)); p.kill(); await new Promise(k => p.once('exit', k)); }
+await play(1); assert.equal(texts()[0], '[session] You\'ve just come into this body.\n[builder] win');
+news = ['[session] You\'ve just come into this body.', 'more']; await play(3); const [, back, more] = texts();
+assert.match(back, /^\[session\] You have played in this world before[\s\S]*\n> Bo taught me: 2 wide\.\n> \[builder\] do as Bo says\. \[address\]\nAfter them, the latest last:\n> you said: after the notes\n> -> Said\.\n\[session\] You've just come into this body\.$/);
+assert.equal(more, 'more'); const kept = JSON.parse(fs.readFileSync(path.join(dir, 'kept.json'))); assert.equal(kept.bill.requests, 1); assert.equal(kept.bill.in, 7); assert.equal(kept.since.at(-1), 'told: more');
+game.close(); fs.rmSync(dir, { recursive: true }); console.log('ok');

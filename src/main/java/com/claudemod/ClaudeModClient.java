@@ -28,9 +28,10 @@ public class ClaudeModClient {
         autoWorldDone = true;
         if (mc.getLevelSource().levelExists(name)) return; // quick play opens it
         ClaudeMod.LOGGER.info("[Claude] creating the world {} (claude.autoWorld)", name);
+        String seed = System.getProperty("claude.autoSeed"); // (the same world from its very start: a run to hold against an earlier one)
         var settings = new net.minecraft.world.level.LevelSettings(name, net.minecraft.world.level.GameType.SURVIVAL, false, net.minecraft.world.Difficulty.NORMAL, true,
                 new net.minecraft.world.level.GameRules(), net.minecraft.world.level.WorldDataConfiguration.DEFAULT);
-        mc.createWorldOpenFlows().createFreshLevel(name, settings, net.minecraft.world.level.levelgen.WorldOptions.defaultWithRandomSeed(),
+        mc.createWorldOpenFlows().createFreshLevel(name, settings, seed == null ? net.minecraft.world.level.levelgen.WorldOptions.defaultWithRandomSeed() : new net.minecraft.world.level.levelgen.WorldOptions(Long.parseLong(seed), true, false),
                 ra -> ra.registryOrThrow(net.minecraft.core.registries.Registries.WORLD_PRESET).getHolderOrThrow(net.minecraft.world.level.levelgen.presets.WorldPresets.NORMAL).value().createWorldDimensions(), mc.screen);
     }
 

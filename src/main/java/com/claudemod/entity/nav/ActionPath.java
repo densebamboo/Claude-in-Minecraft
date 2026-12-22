@@ -30,7 +30,7 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class ActionPath {
     private ActionPath() {}
 
-    public enum Mode { NO_DIG, MAY_DIG, MAY_REOPEN, MAY_CUT_SHELL, MAY_CUT_NOOK, MAY_BEND } /* MAY_BEND: the blockage solver's Tier 0, a walk with no way at all else: as MAY_DIG, and his own soft rules (his builds, the tree rule) bend at a dear price; the hard ones (lava, water held back, their blocks, structures, mobs, cover) never do. What bent is in lastBent */ // MAY_CUT_NOOK: as MAY_DIG, and his nook's shell may be cut, dearly (a walk with no way at all else); the caller patches each cut behind him (ClaudeLife.nookCutsBack) // MAY_CUT_SHELL: as MAY_REOPEN, and his mine's virgin shell may be cut, dearly (the goal needs what's behind it: the cast's lava); the caller owes each cut back // MAY_REOPEN: as MAY_DIG, and his own patches in his mine's shell may come out (a drop behind one: OwnEvents.reopenRoute puts them back); other digs dearer
+    public enum Mode { NO_DIG, MAY_DIG, MAY_REOPEN, MAY_CUT_SHELL, MAY_CUT_NOOK, MAY_BEND } /* MAY_BEND: the blockage solver's Tier 0, a walk with no way at all else: as MAY_DIG, and his own soft rules (his builds, the tree rule) bend at a dear price; the hard ones (lava, water held back, their blocks, structures) never do; his cover, and a wall with a mob after him behind it, only on a walk of his mind's (Costs.his). What bent is in lastBent */ // MAY_CUT_NOOK: as MAY_DIG, and his nook's shell may be cut, dearly (a walk with no way at all else); the caller patches each cut behind him (ClaudeLife.nookCutsBack) // MAY_CUT_SHELL: as MAY_REOPEN, and his mine's virgin shell may be cut, dearly (the goal needs what's behind it: the cast's lava); the caller owes each cut back // MAY_REOPEN: as MAY_DIG, and his own patches in his mine's shell may come out (a drop behind one: OwnEvents.reopenRoute puts them back); other digs dearer
 
     /** A cell of his mine's shell holding his own patch block (cobblestone / cobbled deepslate: what he patches with; the virgin shell is stone or deepslate). */
     public static boolean ownPatch(ClaudeEntity g, ServerLevel level, BlockPos p) {
@@ -91,6 +91,20 @@ public final class ActionPath {
     public static Plan handedWay(ClaudeEntity g, BlockPos from, BlockPos to) { Object[] v = HANDED.get(g.getUUID()); if (v == null || (long) v[0] != from.asLong() || (long) v[1] != to.asLong()) return null; HANDED.remove(g.getUUID()); int age = g.tickCount - (int) v[3]; return age >= 0 && age <= 20 * 20 ? (Plan) v[2] : null; }
     /** The cells the last failed search reached (1: he can't take a step; Stuck's picture of a seal), -1 none yet. */
     public static int lastReached = -1;
+    /** What shut him in when the last MAY_BEND search got no further than a few cells: the blocks round them it wouldn't dig, by reason ("": it got about, or found its way). His mind is told (WorkGoal.walkTo). */
+    public static String lastShut = "";
+    /** The first mob after him near p that a hole there lets at him: from an open cell by p (his own aside, that opens nothing new) it's no more than 7 open cells to it, what a mob walks in the 2 s the hole is open. Null: none. (Its way round, not its line: a zombie a hair behind the wall's corner had none to the cell, was at the hole a step later, 6 -> 0; stage 2027.) Rock on every other side opens onto nobody, however near they stand (rehearsal 06:20:08 and 06:23:45 12-22: zombies 1-2 off through a wall, every block round him "opens onto a Zombie", solid rock to the west too, 1 cell reached; stage 2027). */
+    public static net.minecraft.world.entity.Mob opensOnto(ClaudeEntity g, BlockPos p) {
+        var level = g.level(); var near = level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(p).inflate(2), m -> m.isAlive() && m.getTarget() == g); if (near.isEmpty()) return null;
+        BlockPos feet = g.blockPosition();
+        for (Direction d : Direction.values()) { BlockPos q = p.relative(d); if (q.equals(feet) || q.equals(feet.above()) || !level.getBlockState(q).getCollisionShape(level, q).isEmpty()) continue;
+            var seen = new java.util.HashSet<BlockPos>(java.util.List.of(p, feet, feet.above(), q)); java.util.List<BlockPos> edge = java.util.List.of(q);
+            for (int step = 0; step <= 7 && !edge.isEmpty(); step++) { var next = new java.util.ArrayList<BlockPos>();
+                for (BlockPos c : edge) { for (var m : near) if (c.equals(m.blockPosition()) || c.equals(BlockPos.containing(m.getEyePosition()))) return m;
+                    for (Direction e : Direction.values()) { BlockPos n = c.relative(e); if (seen.add(n) && level.getBlockState(n).getCollisionShape(level, n).isEmpty()) next.add(n); } }
+                edge = next; } }
+        return null;
+    }
     /** Cells where the water came into a cut of his made way and he plugged it (WorkGoal.doBreak), and when: their plugs aren't planned through again for 5 min. */
     public static final java.util.Map<BlockPos, Long> FLOODED_CUT = new java.util.HashMap<>();
     /** Set round a drowning's plans (Watchdog.dugWayToAir): his time to air only. The land's face is tidying for once he's breathing: not priced, and put back like any way cut once he's through, with no wait for its soil mid-escape (its 1.5 s a dig made every way to the air a swim, stage 1011); swimDear, seconds on each cell swum, has the planner show the dug way where it only preferred the water. */
@@ -235,7 +249,7 @@ public final class ActionPath {
               if (got != null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: the search budget ran out ({} nodes) with the goal reached: that way, cost {} (ActionPath.plan)", from.toShortString(), to.toShortString(), expanded, String.format("%.1f", got.g())); for (Node k = got; k != null; k = k.from) for (Act a : k.acts) if (a instanceof Act.Dig d && c.structure(d.pos())) UNSURE.put(d.pos().immutable(), level.getGameTime()); return arrivedAt(got); } }
             spent += quiet ? System.nanoTime() - t0 : 0; if (quiet) return null;
             coverNote(c, from, to); leapNote(c, from, to, null);
-            { Node near = null; for (Node k : allKept()) if (near == null || h(k.feet, to) < h(near.feet, to)) near = k; lastNear = near == null ? null : near.feet.immutable(); lastNearPlan = near == null || near.from == null ? null : unwind(near); lastReached = best.size(); lastRanOut = !open.isEmpty();
+            { Node near = null; for (Node k : allKept()) if (near == null || h(k.feet, to) < h(near.feet, to)) near = k; lastNear = near == null ? null : near.feet.immutable(); lastNearPlan = near == null || near.from == null ? null : unwind(near); lastReached = best.size(); lastRanOut = !open.isEmpty(); lastShut = mode == Mode.MAY_BEND ? shutBy(c, best.keySet()) : "";
               com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: no way: {} ({} of {} nodes, {} cells reached, {} blocks to put; nearest {}, {} off) (ActionPath.plan)", from.toShortString(), to.toShortString(), open.isEmpty() ? "every cell reachable tried" : "the search budget ran out", expanded, budget, best.size(), c.maxPuts, near == null ? "-" : near.feet.toShortString(), near == null ? "-" : String.format("%.1f", Math.sqrt(near.feet.distSqr(to)))); }
             if (!open.isEmpty()) { StringBuilder ln = new StringBuilder(); int n0 = Math.max(Math.abs(to.getX() - from.getX()), Math.max(Math.abs(to.getY() - from.getY()), Math.abs(to.getZ() - from.getZ()))); // the budget ran out: the straight line's solid cells and what each is to him (review 306, 22:52 11-06: 6 along his own tunnel "no way"; the cause never said)
               for (int k = 1; k <= Math.min(n0, 24) && ln.length() < 600; k++) { BlockPos q0 = new BlockPos(from.getX() + Math.round((float) (to.getX() - from.getX()) * k / n0), from.getY() + Math.round((float) (to.getY() - from.getY()) * k / n0), from.getZ() + Math.round((float) (to.getZ() - from.getZ()) * k / n0));
@@ -249,6 +263,15 @@ public final class ActionPath {
               com.claudemod.ClaudeMod.LOGGER.info("[Claude route] {} -> {}: the goal is {}; the cells within {} of it{} (ActionPath.plan)", from.toShortString(), to.toShortString(), c.bs(to).getBlock().getName().getString(), within, gl.length() == 0 ? ": all solid" : gl); }
             return null; // (a partial route to the closest spot is not what a player does: he'd rather pick another way)
         }
+    }
+
+    /** lastShut's words: "his own plug (2 blocks, the first at 1, 2, 3); a hazard, ...". */
+    private static String shutBy(Costs c, java.util.Set<Long> cells) {
+        if (cells.size() > 8) return ""; // (he got about: what stopped him is further on, the log's to say)
+        c.dugMark = -1; Map<String, java.util.Set<BlockPos>> by = new java.util.LinkedHashMap<>();
+        for (long k : cells) { BlockPos f = BlockPos.of(k); for (int i = 0; i < 10; i++) { BlockPos q = i == 8 ? f.above(2) : i == 9 ? f.below() : f.relative(Direction.from2DDataValue(i / 2)).above(i % 2);
+            if (c.bs(q).getCollisionShape(c.level, q).isEmpty()) continue; String w = digWhy(c, q); if (w.startsWith(" (kept: ")) by.computeIfAbsent(w.substring(8, w.length() - 1), x -> new java.util.LinkedHashSet<>()).add(q); } }
+        return String.join("; ", by.entrySet().stream().sorted((x, y) -> y.getValue().size() - x.getValue().size()).limit(3).map(e -> e.getKey() + " (" + e.getValue().size() + (e.getValue().size() == 1 ? " block, at " : " blocks, the first at ") + e.getValue().iterator().next().toShortString() + ")").toList());
     }
 
     private static void coverNote(Costs c, BlockPos from, BlockPos to) {
@@ -344,14 +367,14 @@ public final class ActionPath {
         if (sec >= 0) return " (a dig, " + String.format("%.1f", sec) + " s)";
         ServerLevel level = c.level; var s = level.getBlockState(q);
         if (c.closed.contains(q)) return " (kept: closed to this plan)";
-        if (c.g.coverCell(q)) return " (kept: his cover)";
+        if (c.g.coverCell(q) && !c.his()) return " (kept: his cover)";
         if (c.mode == Mode.NO_DIG) return " (kept: no digging on this walk)";
         if (s.is(net.minecraft.tags.BlockTags.LOGS)) return " (kept: the tree rule)";
         String hz = com.claudemod.director.ClaudeLife.hazard(c.g, level, q, 1); if (hz != null) return " (kept: a hazard, " + hz + ")";
         if (c.lavaBy(q)) return " (kept: lava by it)";
         for (Direction d : Direction.values()) if (!level.getFluidState(q.relative(d)).isEmpty()) return " (kept: holds " + (level.getFluidState(q.relative(d)).is(net.minecraft.tags.FluidTags.LAVA) ? "lava" : "water") + " back at " + q.relative(d).toShortString() + ")";
         if (s.getBlock() instanceof net.minecraft.world.level.block.FallingBlock) return " (kept: it falls on him)";
-        if (!level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(q).inflate(2), m -> m.isAlive() && m.getTarget() == c.g).isEmpty()) return " (kept: opens onto a mob after him)";
+        { var foe = opensOnto(c.g, q); if (foe != null && (!c.his() || c.kills(foe))) return " (kept: opens onto a " + foe.getType().getDescription().getString() + " after him" + (c.his() ? ", " + String.format("%.1f", c.foeHit(foe)) + " a hit against his " + (int) Math.ceil(c.g.getHealth()) + " health" : "") + ")"; }
         if (c.g != null && com.claudemod.entity.life.Gate.keptFromDig(c.g, q)) return " (kept: the referee's, refused before)";
         if (s.getDestroySpeed(level, q) < 0) return " (kept: unbreakable)";
         if (c.g != null && !c.g.mayWork(q)) return " (kept: the game won't let him dig here: spawn protection or the world border)";
@@ -941,14 +964,14 @@ public final class ActionPath {
             BlockState s = bs(p);
             if (lava(p)) return -1; // lava has no collision: it read as a free 0 s "dig" for the cell he steps into, his head's cell and the cells he drops through (the Nether shore deaths)
             if (s.getCollisionShape(level, p).isEmpty()) return 0;
-            if (g.coverCell(p)) { coverLeft++; return -1; } // the cover he's making or in: never a way through it (live 04:42 a route back into his box dug out its west wall)
+            boolean cover = g.coverCell(p); if (cover && !his()) { coverLeft++; return -1; } // the cover he's making or in: never a way through it (live 04:42 a route back into his box dug out its west wall)
             if (doorStations.contains(p)) return w("route.door_station_s", 2); // his own empty station in the way to his door: picked up on his way, in any mode (its break takes it up, WorkGoal.doBreak)
             if (mode == Mode.NO_DIG && !(s.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock && !s.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT))) return -1; // (a tree's own leaves are no dig: a player swats one out of his way on any walk; a hedge someone put there stays; review 37, stage 1171)
-            for (var f : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(p).inflate(2), m -> m.isAlive() && m.getTarget() == g)) { if (g.blockPosition().distManhattan(p) <= 1 && g.tickCount % 40 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] not digging {}: it opens onto a {} after him at {} (ActionPath.digSeconds)", p.toShortString(), f.getType().getDescription().getString(), f.blockPosition().toShortString()); return -1; } // ponytail: live 2026-11-01, his explore route dug out the plug he'd just put in against 6 hoglins; a player never opens a wall onto a mob after him
+            var foe = opensOnto(g, p); if (foe != null && (!his() || kills(foe))) { if (g.blockPosition().distManhattan(p) <= 1 && g.tickCount % 40 == 0) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] not digging {}: it opens onto a {} after him at {} (ActionPath.digSeconds)", p.toShortString(), foe.getType().getDescription().getString(), foe.blockPosition().toShortString()); return -1; } // ponytail: live 2026-11-01, his explore route dug out the plug he'd just put in against 6 hoglins; a player never opens a wall onto a mob after him
             if (s.getDestroySpeed(level, p) < 0 || s.hasBlockEntity()) return -1;
             if (g != null && !g.mayWork(p)) return -1; // the game won't let him dig it (spawn protection on a server, the world border): a block no player breaks there, as bedrock
             if (s.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE) && !com.claudemod.director.ClaudeLife.isTempStation(g, p) && !com.claudemod.director.ClaudeLife.stationPickup(p)) return -1; // a table is a station with no block entity: the dig guard refuses it, so a route never plans one (the planner dug it, the guard said no, the route came back)
-            String bend = null; // (MAY_BEND: the soft rule this dig bends)
+            String bend = foe != null ? (cover ? "his cover, with a " : "a wall with a ") + foe.getType().getDescription().getString() + " behind it" : cover ? "his cover" : null; // (MAY_BEND: the soft rule this dig bends)
             { var te = com.claudemod.entity.life.TempLedger.entry(g, p); if (te != null && "cover".equals(te.why) && shootersAbout()) { if (mode != Mode.MAY_BEND) { coverLeft++; return -1; } bend = "his cover, shooters about"; } } // his cover stands while shooters are about: no walk digs it (D2D death 19:38:42 11-12, a walk to a Place dug his blaze cover with 8+ blazes about; stage 1688)
             if (s.is(net.minecraft.tags.BlockTags.LOGS) && !(p.getX() == g.getBlockX() && p.getZ() == g.getBlockZ() && p.getY() < g.getBlockY() && bs(g.blockPosition().below()).is(net.minecraft.tags.BlockTags.LOGS))) { if (mode != Mode.MAY_BEND) return -1; bend = "the tree rule (a log cut out of a standing tree)"; } // a tree is felled whole or left standing: never a log cut out of it for a way through (the trunk he's standing on is the exception: digging down it is taking that tree down, from the top)
             if (owner != null && com.claudemod.director.ClaudeLife.protectedBlock(g, owner, p)) return -1;
@@ -983,10 +1006,17 @@ public final class ActionPath {
             if (s.is(net.minecraft.tags.BlockTags.GUARDED_BY_PIGLINS)) sec += 15 * com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.piglin.Piglin.class, new net.minecraft.world.phys.AABB(p).inflate(16), m -> m.isAlive()).size(); // gold ore, gilded blackstone, a chest with piglins about: they turn on him, a fight priced in (review-45; a cost, not a ban)
             if (!forAir && faceFill(level, p) != null) sec += w("route.face_fill_s", 1.5); // (the land's face opened: its fill back once he's past, priced, against a block he steps up on and takes back; stage 2684)
             sec += plugS; // (his wet plug: its put-back once he's past)
+            if (foe != null) { double hit = foeHit(foe); sec += com.claudemod.entity.life.Decide.hpS(g, 0, hit * openHits(), hit); } // (what it lands on him while the hole is open, at the health he has: the side away from them is the cheap one. Shut in at 2 health with rock to the west, no walk of his mind's could begin, "no way found there", dead 7 s on; rehearsal 06:23:45 12-22, stage 2027)
             if (bend != null) { bent.put(p.immutable(), bend); sec += 9 + (bend.startsWith("his house's roof") ? w("route.house_roof_bend_s", 240) : bend.startsWith("his house") ? w("route.house_bend_s", 60) : 0); } // (a bent rule: the dearest dig, the plan that bends the fewest) (his house dear, its roof dearest: a cut in his wall before a hole in his roof, and either only when no other way bends less; rehearsal s1-54ae 03:35:29, "bent: his house at 381, 73, -256" at 9 s like any rule, his roof's stair dug as his way out; stage 2297)
             if (mode == Mode.MAY_CUT_NOOK && com.claudemod.director.ClaudeLife.nookShell(g, p)) sec += 9; // (his nook's shell: the dearest dig, only where nothing else gets there)
             return sec;
         }
+        /** His mind's own walk, no other way there: his cover's walls and the mobs behind a wall are prices on it, no bars. */
+        boolean his() { return mode == Mode.MAY_BEND && g.work.mindsWay(); }
+        double foeHit(net.minecraft.world.entity.Mob foe) { return com.claudemod.entity.life.Decide.throughArmor(g, com.claudemod.entity.life.Decide.rawHit(foe)); }
+        double openHits() { return w("danger.hits_per_s_on_him", 0.5) * w("route.wall_open_s", 2); }
+        /** Its hits while the hole is open and one more would kill him: his body doesn't walk out there by itself, his mind hears why (shutBy) and can still say `dig` or `attack`. */
+        boolean kills(net.minecraft.world.entity.Mob foe) { return foeHit(foe) * (openHits() + 1) >= g.getHealth(); }
         boolean mine(BlockPos p) { return com.claudemod.director.ClaudeLife.isMineCell(g, p); }
         private final it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap lavaMemo = new it.unimi.dsi.fastutil.longs.Long2DoubleOpenHashMap(); { lavaMemo.defaultReturnValue(Double.NaN); }
         /** A step to t with lava he knows beside his feet or head (its flow spreads in, a knock puts him in it) or at the floor beside him: its price, once a cell (12 reads a move were 15% of a node, 2522's profile). */

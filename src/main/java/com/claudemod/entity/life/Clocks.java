@@ -168,12 +168,14 @@ public final class Clocks {
     }
     /** The CLOCKS block for his prompts: short, exact. */
     public static String describe(ClaudeEntity g, ServerLevel level) {
-        StringBuilder sb = new StringBuilder("CLOCKS (exact, read from the game: quote these, never guess a timer): ");
+        boolean mind = com.claudemod.mind.Mind.on(g); // (his one mind gets the clock; what the hour means for beds and mobs is its own to know)
+        StringBuilder sb = new StringBuilder(mind ? "Time: " : "CLOCKS (exact, read from the game: quote these, never guess a timer): ");
         int t = (int) (level.getDayTime() % 24000);
         boolean rain = level.isRaining(), thunder = level.isThundering();
         int bedsFrom = rain ? 12010 : 12542, mobsFrom = rain ? 12969 : 13188, mobsTo = rain ? 23031 : 22812; // (the vanilla sky-light thresholds)
         sb.append("day ").append(level.getDayTime() / 24000 + 1).append(", time ").append(t).append(": ");
-        if (thunder) sb.append("thunderstorm, mobs spawn and beds work even by day");
+        if (mind) sb.append(t < 12542 ? "day, dark in " + fmt(12542 - t) : t < 23460 ? "night, light in " + fmt(23460 - t) : "dawn").append(thunder ? "; thunderstorm" : "");
+        else if (thunder) sb.append("thunderstorm, mobs spawn and beds work even by day");
         else if (t < bedsFrom) sb.append("day; beds work in ").append(fmt(bedsFrom - t)).append(", surface mobs spawn in ").append(fmt(mobsFrom - t));
         else if (t < mobsFrom) sb.append("dusk, beds work now; surface mobs spawn in ").append(fmt(mobsFrom - t));
         else if (t < mobsTo) sb.append("night, surface mobs spawning; that stops in ").append(fmt(mobsTo - t)).append(", daylight (mobs burn) in ").append(fmt(24000 - t));

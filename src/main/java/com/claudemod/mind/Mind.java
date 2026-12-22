@@ -73,7 +73,10 @@ public final class Mind {
     /** The spots his looks named: seen. */
     public final it.unimi.dsi.fastutil.longs.LongOpenHashSet shown = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(); String window = "";
     private final List<String[]> heard = new ArrayList<>();                  // what people really said: {name, words}
-    private final Map<String, Integer> warned = new HashMap<>();
+    private final Map<String, Integer> warned = new HashMap<>(), told = new LinkedHashMap<>(); // (told: the game's lines, when each last came)
+    private int aloneAt = -1;                                                // when the last other player left (-1: somebody is on)
+    /** A line only the game or a person sends, in his own writing. */
+    private static final java.util.regex.Pattern MADE_UP = java.util.regex.Pattern.compile("(?m)^\\s*(\\[[^\\]\\n]{2,40}] |\\S+(, [^:\\n]*)? says( to you)?: \")");
     private final Map<BlockPos, String> cooking = new LinkedHashMap<>();
     // the watch on the job in hand
     private Job watched; private int lastGain, nextSay; private final Set<Long> ground = new HashSet<>(); private final Map<Item, Integer> most = new HashMap<>(); private float foe;
@@ -97,14 +100,24 @@ public final class Mind {
         for (ServerPlayer p : from.server.getPlayerList().getPlayers()) if (p instanceof ClaudeEntity c && c != from) {
             Mind m = of(c); String who = from.getGameProfile().getName();
             m.heard.add(new String[] {who, words}); if (m.heard.size() > 200) m.heard.remove(0);
-            m.person = true; m.event(who + (from == c.owner() ? ", who you're with," : "") + " says" + (directed ? " to you" : "") + ": \"" + esc(words) + "\"", true);
+            com.claudemod.entity.life.Perception.glance(c); String at = Tools.gaze(c, from); // (he turns to whoever speaks)
+            m.person = true; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + " says" + (directed ? " to you" : "") + ": \"" + esc(words) + "\"", true);
+            if (Spend.over()) from.sendSystemMessage(Component.literal(g(c) + " can't think or answer " + Spend.till() + ".").withStyle(net.minecraft.ChatFormatting.GRAY));
         }
+    }
+    /** A line the game put in his chat or over his hotbar, word for word: read with the next thing sent, never a reason to ask him. Not his own, and not one that is still coming (a bar's changing numbers are the same line). */
+    public void game(String text, boolean bar) {
+        String s = text.replace('\n', ' ').trim(); if (s.startsWith("<" + g.getGameProfile().getName() + ">")) return;
+        Integer was = told.put(bar ? s.replaceAll("\\d+", "#") : s, g.tickCount); if (told.size() > 200) told.remove(told.keySet().iterator().next());
+        if (was == null || g.tickCount - was > 1200) event("[game] \"" + esc(s.length() > 600 ? s.substring(0, 600) + "..." : s) + "\"", false);
     }
     /** A line about the world or his body. wakes: he hears it now; else it rides along with the next thing sent. */
     public void event(String text, boolean wakes) {
-        news.add(text); if (news.size() > 30) news.remove(0); wake |= wakes;
+        news.add(text); wake |= wakes;
+        if (news.size() > 30) { int old = 0; while (old < news.size() && !news.get(old).startsWith("[game]")) old++; news.remove(old < news.size() ? old : 0); } // (the game's chatter goes before anyone's words)
         ClaudeMod.LOGGER.info("[Claude mind] event{}: {}", wakes ? "" : " (rides along)", text);
     }
+    private static String g(ClaudeEntity c) { return c.getGameProfile().getName(); }
     static String esc(String s) { return s.replace('\n', ' ').replace("<", "&lt;").replace(">", "&gt;"); }
     /** Did that person really say that (the words he leans on for touching what is theirs)? */
     boolean said(String who, String words) {
@@ -125,7 +138,7 @@ public final class Mind {
 
     public void tick(ServerPlayer them) {
         if (!begun) { begun = true; ClaudeLife.interrupt(g, "your new head takes over", false); g.playerGoal = ""; g.commandActive = false; g.staying = false;
-            event(Tools.arrival(g, them), true); }
+            event(Tools.arrival(g, them), false); } // (how things stand is no reason to speak: every restart had him greet and ask what's up)
         ClaudeLife.mindTick(g, them);
         body(them);
         if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, safe" + Tools.dawn(g) + ". Your body climbs out by itself when it's light"); Job.close(g); } } // (a night in cover is no job for a pair of hands)
@@ -136,6 +149,12 @@ public final class Mind {
             answer(c, "No news. The wait ended after " + (g.tickCount - c.at) / 20 + " seconds.", null);
         send();
     }
+
+    /** The other head takes over (the setting changed while he plays): his hands empty, this conversation over. */
+    public void leave() { close(); stop(); g.mind = null; ClaudeMod.LOGGER.info("[Claude mind] his old head has him again (Mind.leave)"); }
+    /** Nobody else is on and he has had his five minutes: he isn't asked till someone is back or something hurts him. His hands finish what they're on. */
+    private boolean resting() { return aloneAt >= 0 && g.tickCount - aloneAt > ALONE; }
+    private static final int ALONE = 20 * 300;
 
     /** Sat in his cover with nothing else left to do. */
     private boolean onlyCover() { var cover = g.coverTasks(); return g.holdingCover() && g.skillQueue.isEmpty() && g.tasks.stream().allMatch(t -> cover.stream().anyMatch(x -> x == t)); }
@@ -179,6 +198,7 @@ public final class Mind {
     /** Nothing on his mind: no answer awaited, no call open, nothing to send. */
     public boolean quiet() { return !asking && retryAt < 0 && hands == null && line.isEmpty() && owed.isEmpty() && (results.isEmpty() || spoke) && !wake; }
     public int asks() { return asks; }
+    public JsonArray toolList() { return Tools.schemas(); }
     /** Done with this conversation: an answer still on its way is dropped. */
     public void close() { gen++; }
     public static double spent() { return Spend.total(); }
@@ -191,11 +211,14 @@ public final class Mind {
         if (hp >= 0 && now < hp - 0.01f) { if (hurtAt < 0) hpFrom = hp; hurtAt = t; var src = g.getLastDamageSource(); hurtBy = src == null ? "something" : src.getEntity() != null ? "a " + src.getEntity().getType().getDescription().getString().toLowerCase(Locale.ROOT) : src.getMsgId(); }
         hp = now;
         if (hurtAt >= 0 && t - hurtAt > 60 && now > 0) { if (hpFrom - now >= 6 || now <= 8 && hpFrom - now >= 2) event("[body] You were hurt by " + hurtBy + ": " + (int) Math.ceil(hpFrom) + " -> " + (int) Math.ceil(now) + " health. " + Tools.you(g), true); hurtAt = -1; }
+        if (hurtAt == t && resting()) aloneAt = t - ALONE + 20 * 60; // (a minute to deal with it)
         if (t % 20 != 5) return;
-        boolean full = g.getInventory().getFreeSlot() < 0; if (full && !packFull && hands != null) event("[body] Your pack is full: of a new kind of thing, what you dig or walk over now stays on the ground.", true); packFull = full;
+        if (Config.MIND_ALONE.get() || g.getServer().getPlayerList().getPlayers().stream().anyMatch(p -> !(p instanceof ClaudeEntity))) aloneAt = -1;
+        else if (aloneAt < 0) { aloneAt = t; event("[session] Nobody else is on now. In " + ALONE / 1200 + " minutes you rest till someone is back: you can't think or act then, and your body stays where it is.", true); }
+        boolean full = g.getInventory().getFreeSlot() < 0; if (full && !packFull && hands != null) event("[body] Your pack is full.", true); packFull = full;
         ServerLevel level = (ServerLevel) g.level();
         if (!level.dimensionType().hasFixedTime()) { long d = level.getDayTime() % 24000;
-            if (dayTime >= 0) { if (dayTime < 10742 && d >= 10742 && d < 12542) event("[world] It gets dark in " + (12542 - d) / 20 + " s: beds work from then on, and mobs spawn in the open soon after.", true);
+            if (dayTime >= 0) { if (dayTime < 10742 && d >= 10742 && d < 12542) event("[world] The sun is going down: dark in " + (12542 - d) / 20 + " s.", true);
                 if (dayTime > 12542 && d < 12000) event("[world] It's morning.", true); }
             dayTime = d; }
         for (var it = cooking.entrySet().iterator(); it.hasNext(); ) { var e = it.next(); if (!level.isLoaded(e.getKey())) continue;
@@ -232,7 +255,9 @@ public final class Mind {
         boolean again = retryAt >= 0;
         boolean waited = !owed.isEmpty() && hands == null && line.isEmpty() && owed.values().stream().allMatch(c -> c.name.equals("wait")); if (waited) late = true; // (what he waited for is done)
         if (!again && !wake && (!owed.isEmpty() && !waited || results.isEmpty() || spoke)) return; // (his answer's calls still at work are held open; nothing new to say otherwise)
-        if (Spend.over()) { if (!Spend.said) { Spend.said = true; ClaudeMod.LOGGER.warn("[Claude mind] {} USD spent, the budget is {}: no more asking", Spend.total(), Config.MIND_BUDGET.get()); } return; }
+        if (resting()) return;
+        if (Spend.over()) { if (!Spend.said) { Spend.said = true; ClaudeMod.LOGGER.warn("[Claude mind] {} USD spent, {} of it this hour: he isn't asked {}", Spend.total(), Spend.hour(), Spend.till()); } return; }
+        Spend.said = false;
         retryAt = -1; spoke = false;
         boolean alone = late && person && Config.MIND_MODEL.get().contains("haiku"); // (it passes over a late result more often with a person's words in the same message)
         for (Call c : List.copyOf(owed.values())) {
@@ -296,6 +321,9 @@ public final class Mind {
                 calls.isEmpty() ? "no call" : String.join(" | ", calls.stream().map(Call::says).toList()), text.isEmpty() ? "" : " | wrote: " + text, thought.isEmpty() ? "" : " | thought: " + thought);
         if (!stop.equals("tool_use") && !stop.equals("end_turn")) { // cut off, refused, not to its schema: left out of the conversation, none of its calls run; asked again unless it was a refusal
             if (!stop.equals("refusal") && ++fails <= 3) retryAt = g.tickCount + 20; else ClaudeMod.LOGGER.warn("[Claude mind] left at that ({}): he goes on from the next thing he hears", stop); return; }
+        if (calls.isEmpty() && MADE_UP.matcher(text).find()) { // 13 times in 179 answers of Opus, 12-21: "[world] test-mock-player broke grass_block", which nobody did; kept, he would believe it later
+            ClaudeMod.LOGGER.warn("[Claude mind] he wrote a line only the game or a person sends: left out of the conversation"); if (++fails <= 2) retryAt = g.tickCount + 20; return; }
+        String near = Spend.near(); if (near != null) event(near, false);
         fails = 0;
         if (content.isEmpty()) return; // (nothing to add: the next message goes into the last one)
         JsonObject m = new JsonObject(); m.addProperty("role", "assistant"); m.add("content", content); messages.add(m);
@@ -329,17 +357,35 @@ public final class Mind {
     }
 
     /** What his thinking has cost, counted in a file across runs: past the budget he isn't asked again. */
-    static final class Spend {
-        static boolean said; private static double total = -1;
+    public static final class Spend {
+        static boolean said; /** A stage's: the hour is used up. */ public static boolean testOver;
+        private static boolean told; private static double total = -1, hour; private static long since;
         private static Path file() { return net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().resolve("claude-mind-spend.txt"); }
-        static synchronized double total() { if (total < 0) try { total = Files.exists(file()) ? Double.parseDouble(Files.readString(file()).trim()) : 0; } catch (Exception e) { throw new IllegalStateException("can't read " + file() + ": what he has spent isn't known", e); } return total; }
-        static boolean over() { return testHead == null && Config.MIND_BUDGET.get() > 0 && total() >= Config.MIND_BUDGET.get(); }
+        /** The file: all he has spent, what of it this hour, when that hour began. */
+        static synchronized double total() { if (total < 0) try { read(Files.exists(file()) ? Files.readString(file()) : "0"); } catch (Exception e) { throw new IllegalStateException("can't read " + file() + ": what he has spent isn't known", e); } return total; }
+        private static void read(String s) { String[] w = s.trim().split("\\s+"); double t = Double.parseDouble(w[0]); hour = w.length > 2 ? Double.parseDouble(w[1]) : 0; since = w.length > 2 ? Long.parseLong(w[2]) : 0; total = t; }
+        /** That file's text with this much more on it: an hour runs from its first cent, and a new one starts at nothing. */
+        public static String more(String was, double usd, long now) {
+            String[] w = was.trim().split("\\s+"); long from = w.length > 2 ? Long.parseLong(w[2]) : 0; boolean same = w.length > 2 && now - from < HOUR && now >= from;
+            return String.format(Locale.ROOT, "%.6f %.6f %d", Double.parseDouble(w[0]) + usd, (same ? Double.parseDouble(w[1]) : 0) + usd, same ? from : now);
+        }
+        private static final long HOUR = 3_600_000;
+        static double hour() { total(); return System.currentTimeMillis() - since < HOUR ? hour : 0; }
+        private static boolean spentAll() { return Config.MIND_BUDGET.get() > 0 && total() >= Config.MIND_BUDGET.get(); }
+        static boolean over() { return testHead != null ? testOver : spentAll() || Config.MIND_HOURLY.get() > 0 && hour() >= Config.MIND_HOURLY.get(); }
+        /** Till when he isn't asked, for whoever speaks to him. */
+        static String till() { return testHead == null && spentAll() ? "any more: all the money set aside for his thinking is spent (mindBudget in the config)" : "for another " + Math.max(1, (since + HOUR - System.currentTimeMillis() + 59_999) / 60_000) + " min: this hour's money for his thinking is spent (mindBudgetHour in the config)"; }
+        /** Said to him once an hour, with a fifth of it left. */
+        static String near() {
+            double cap = Config.MIND_HOURLY.get(); if (testHead != null || cap <= 0) return null; if (hour() < 0.8 * cap) { told = false; return null; } if (told) return null; told = true;
+            return String.format(Locale.ROOT, "[session] Your thinking has cost %.0f of this hour's %.0f cents. At %.0f you can't think, speak or start anything for the rest of the hour, %d min; your body stays where it is and only looks after itself.", hour * 100, cap * 100, cap * 100, (since + HOUR - System.currentTimeMillis()) / 60_000);
+        }
         /** Prices a million tokens (2026-12): in, out, cache read; a write to the hour's cache is twice the input. */
         static synchronized double add(String model, JsonObject u) {
             long in = n(u, "input_tokens"), wr = n(u, "cache_creation_input_tokens"), rd = n(u, "cache_read_input_tokens"), out = n(u, "output_tokens");
             double[] p = model.contains("haiku") ? in + wr + rd > 100_000 ? new double[] {0.5, 2.5, 0.05} : new double[] {0.1, 0.5, 0.01} : model.contains("sonnet") ? new double[] {2, 10, 0.1} : new double[] {4, 20, 0.2};
-            double usd = (in * p[0] + wr * 2 * p[0] + rd * p[2] + out * p[1]) / 1e6; total = total() + usd;
-            try { Files.writeString(file(), String.format(Locale.ROOT, "%.6f", total)); } catch (java.io.IOException e) { ClaudeMod.LOGGER.warn("[Claude mind] couldn't write down what he spent: {}", e.toString()); }
+            double usd = (in * p[0] + wr * 2 * p[0] + rd * p[2] + out * p[1]) / 1e6; total(); String now = more(total + " " + hour + " " + since, usd, System.currentTimeMillis()); read(now);
+            try { Files.writeString(file(), now); } catch (java.io.IOException e) { ClaudeMod.LOGGER.warn("[Claude mind] couldn't write down what he spent: {}", e.toString()); }
             return usd;
         }
         private static long n(JsonObject u, String k) { return u.has(k) && !u.get(k).isJsonNull() ? u.get(k).getAsLong() : 0; }

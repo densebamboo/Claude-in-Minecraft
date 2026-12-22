@@ -111,6 +111,11 @@ public final class Perception {
         for (int k = 0; k < 4; k++) { double a = Math.toRadians(yaw + 90 * k); lookAlong(g, new Vec3(-Math.sin(a), 0, Math.cos(a))); }
     }
 
+    /** The same with his head up and down too: what a player does who looks for a thing. */
+    public static void lookAll(ClaudeEntity g) {
+        glance(g); for (int k = 0; k < 8; k++) lookAlong(g, Vec3.directionFromRotation(k < 4 ? -50 : 50, g.getYRot() + 90 * k));
+    }
+
     static void lookAlong(ClaudeEntity g, Vec3 f) {
         Mind m = mind(g); ServerLevel level = (ServerLevel) g.level(); int now = g.tickCount;
         Vec3 eye = g.getEyePosition();
@@ -536,6 +541,8 @@ public final class Perception {
         }
         /** In words: what it looks like, by what, and how far it goes as far as he has seen. */
         public String told() { return (sure ? "" : "maybe ") + "a " + id.replace('_', ' ') + " (by its " + block + "), from " + minX + " " + minY + " " + minZ + " to " + maxX + " " + maxY + " " + maxZ + " as far as you've seen"; }
+        /** The same with no name to it: what he saw, for a mind that names things itself. */
+        public String plain() { return block + (cells.size() > 1 ? " and the like" : "") + ", from " + minX + " " + minY + " " + minZ + " to " + maxX + " " + maxY + " " + maxZ + " as far as you've seen"; }
         void add(BlockPos p, int now) {
             if (cells.size() < 4096) cells.add(p.immutable()); // (a fortress is thousands of bricks: its first 512 seen were all the search had to go on)
             minX = Math.min(minX, p.getX()); minY = Math.min(minY, p.getY()); minZ = Math.min(minZ, p.getZ()); maxX = Math.max(maxX, p.getX()); maxY = Math.max(maxY, p.getY()); maxZ = Math.max(maxZ, p.getZ());

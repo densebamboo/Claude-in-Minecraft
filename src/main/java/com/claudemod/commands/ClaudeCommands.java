@@ -66,6 +66,10 @@ public final class ClaudeCommands {
                         gray(player, "his place: " + (base == null ? "not started" : base.toShortString()));
                         return 1;
                     }))
+                .then(Commands.literal("head") // (which head has him, changed while he plays: Mind.leads is read each tick)
+                    .requires(src -> src.hasPermission(2))
+                    .then(Commands.literal("mind").executes(ctx -> head(ctx.getSource(), "mind")))
+                    .then(Commands.literal("legacy").executes(ctx -> head(ctx.getSource(), "legacy"))))
                 .then(Commands.literal("context")
                     .requires(src -> src.hasPermission(2))
                     .executes(ctx -> {
@@ -74,6 +78,13 @@ public final class ClaudeCommands {
                         return 1;
                     }))
         );
+    }
+
+    private static int head(CommandSourceStack src, String which) {
+        com.claudemod.Config.HEAD.set(which); com.claudemod.Config.HEAD.save();
+        boolean on = which.equals("legacy") || com.claudemod.mind.Mind.leads(); // (the new one needs the key and enableLlm)
+        src.sendSuccess(() -> Component.literal("claude's head: " + which + (on ? "" : ", but it has no key to think with: the old one still has him")).withStyle(ChatFormatting.GRAY), true);
+        return 1;
     }
 
     private static void gray(ServerPlayer player, String text) {

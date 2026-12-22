@@ -422,7 +422,7 @@ final class AloneStages {
 
     /** The mock in or out of the player list (out: nobody on, as far as the spawner and his owner lookup can tell). */
     @SuppressWarnings("unchecked")
-    private static void listed(ServerLevel level, ServerPlayer p, boolean in) {
+    static void listed(ServerLevel level, ServerPlayer p, boolean in) {
         try {
             var list = level.getServer().getPlayerList();
             var players = net.minecraft.server.players.PlayerList.class.getDeclaredField("players"); players.setAccessible(true);

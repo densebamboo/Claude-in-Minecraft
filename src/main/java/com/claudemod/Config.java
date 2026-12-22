@@ -16,11 +16,11 @@ public class Config {
 
     public static final ModConfigSpec.ConfigValue<String> CHAT_MODEL = BUILDER
             .comment("Model for talking to you in chat (and turning what you say into steps), and for his simple plans. It answers every message.")
-            .define("chatModel", "claude-sonnet-5-5");
+            .define("chatModel", "claude-sonnet-5-6");
 
     public static final ModConfigSpec.ConfigValue<String> PLAN_MODEL = BUILDER
             .comment("Model for his hard reasoning: multi-step plans with something to work out, and his notes on you.")
-            .define("planModel", "claude-sonnet-5-5");
+            .define("planModel", "claude-sonnet-5-6");
 
     public static final ModConfigSpec.ConfigValue<String> THINK_MODEL = BUILDER
             .comment("Model for thinking a blocked need through: a step that failed twice the same way gets one deliberate think (what is going on, every way a player could get there) with room to reason. A few calls an hour. Empty: the plan model.")
@@ -61,6 +61,14 @@ public class Config {
     public static final ModConfigSpec.DoubleValue MIND_BUDGET = BUILDER
             .comment("With head = mind: he stops asking once this many US dollars are spent, counted in claude-mind-spend.txt in the game folder. 0: no limit.")
             .defineInRange("mindBudget", 3.0, 0.0, 1000.0);
+
+    public static final ModConfigSpec.DoubleValue MIND_HOURLY = BUILDER
+            .comment("With head = mind: US dollars an hour he may think for. Near it he is told; at it he rests till the hour is over, and whoever speaks to him is told so. 0: no limit.")
+            .defineInRange("mindBudgetHour", 1.0, 0.0, 1000.0);
+
+    public static final ModConfigSpec.BooleanValue MIND_ALONE = BUILDER
+            .comment("With head = mind and nobody else on: true, he plays on by himself; false, he has five minutes to get safe and then rests till someone is back.")
+            .define("mindAlone", false);
 
     static final ModConfigSpec SPEC = BUILDER.build();
 }

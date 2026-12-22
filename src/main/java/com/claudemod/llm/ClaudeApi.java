@@ -371,8 +371,8 @@ public final class ClaudeApi {
                     root.get("model"), u.get("input_tokens"), u.get("cache_read_input_tokens"), u.get("cache_creation_input_tokens"), u.get("output_tokens"));
         }
         String stop = root.has("stop_reason") && !root.get("stop_reason").isJsonNull() ? root.get("stop_reason").getAsString() : "";
-        if (stop.equals("refusal")) {
-            throw new RuntimeException("Claude refused: " + response.body());
+        if (stop.equals("refusal") || stop.equals("schema_enforcement_failed")) { // (what came is not to the schema: thrown here, so the caller's fallback still gets its turn)
+            throw new RuntimeException("Claude " + (stop.equals("refusal") ? "refused: " : "answered off its schema: ") + response.body());
         }
         StringBuilder text = new StringBuilder();
         JsonArray content = root.getAsJsonArray("content");

@@ -45,9 +45,12 @@ final class MindStages {
                 case 2984 -> st2984(stage, t, c, h, level, mock);
                 case 2985 -> st2985(stage, t, c, h, level, mock);
                 case 2986 -> st2986(stage, t, c, h, level, mock);
+                case 2987 -> st2987(stage, t, c, h, level, mock);
+                case 2971 -> st2971(stage, t, c, h, level, mock);
+                case 2970 -> st2970(stage, t, c, h, level, mock);
                 default -> st2981(stage, t, c, h, level, mock);
             };
-        } catch (AssertionError e) { Mind.testHead = null; c.mind = null; throw e; }
+        } catch (AssertionError e) { Mind.testHead = null; Mind.Spend.testOver = false; System.clearProperty("claude.playAlone"); AloneStages.listed(level, mock[0], true); c.mind = null; throw e; }
     }
 
     /** The API's place: takes each request as the API would (what it would turn away is `wrong`), hands the script the new message's text, sends back its content blocks. */
@@ -73,7 +76,7 @@ final class MindStages {
             StringBuilder said = new StringBuilder(); for (JsonElement e : m.get(m.size() - 1).getAsJsonObject().getAsJsonArray("content")) { JsonObject b = e.getAsJsonObject(); said.append(b.has("tool_use_id") ? "{" + b.get("tool_use_id").getAsString() + (b.has("status") ? " " + b.get("status").getAsString() : "") + "} " + b.get("content").getAsString() : b.get("text").getAsString()).append("\n"); }
             heard.add(said.toString()); ClaudeMod.LOGGER.info("[Claude test] request {} says: {}", heard.size(), said.toString().replace("\n", " // "));
             JsonArray out = JsonParser.parseString("[" + head.apply(said.toString()) + "]").getAsJsonArray(); prev = m;
-            if (!out.isEmpty()) { JsonObject a = new JsonObject(); a.addProperty("role", "assistant"); a.add("content", out.deepCopy()); prev.add(a); }
+            if (!out.isEmpty() && !out.toString().contains(MADE_UP)) { JsonObject a = new JsonObject(); a.addProperty("role", "assistant"); a.add("content", out.deepCopy()); prev.add(a); }
             JsonObject r = new JsonObject(); r.add("content", out); boolean tool = false; for (JsonElement e : out) tool |= e.getAsJsonObject().get("type").getAsString().equals("tool_use"); r.addProperty("stop_reason", tool ? "tool_use" : "end_turn"); return r;
         }
         private static String role(JsonArray m, int i) { return m.get(i).getAsJsonObject().get("role").getAsString(); }
@@ -115,8 +118,8 @@ final class MindStages {
             ClaudeBodyTest.check(all.contains("[session]") && all.contains(who + ", who you're with, says: \"can you grab me 2 cobble from those rocks\""), "what he was told: " + all);
             ClaudeBodyTest.check(all.contains("{b1} Job 1 ") && all.contains("Got 2 cobblestone"), "the dig's end as told to him: " + all);
             ClaudeBodyTest.check(all.contains("{b2} Job 2 ") && all.contains("Gone from your pack: 2 cobblestone"), "the hand-over's end as told to him: " + all);
-            ClaudeBodyTest.check(asks == 4, asks + " requests, 4 wanted (joined, their line, look and say, the two jobs; his last word is none)");
-            done(stage, t, c, level, o, "two cobble asked for, dug and handed over by his own calls, 5 requests, " + (t0 - 40) / 20 + " s"); return true;
+            ClaudeBodyTest.check(asks == 3, asks + " requests, 3 wanted (their line, look and say, the two jobs; his last word is none)");
+            done(stage, t, c, level, o, "two cobble asked for, dug and handed over by his own calls, 3 requests, " + (t0 - 40) / 20 + " s"); return true;
         }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 40, "not done after 40 s; hands " + (Job.on(c) == null ? "free" : "on " + Job.on(c).what) + ", " + c.currentTask + "; told: " + all);
         return true;
@@ -315,5 +318,76 @@ final class MindStages {
         }
         ClaudeBodyTest.check(t[0] < 20 + 20 * 40, "not through in 40 s; " + c.currentTask + "; told: " + all);
         return true;
+    }
+
+    private static final String MADE_UP = "[world] somebody broke grass_block at 1 2 3";
+    /**
+     * Stage 2987: what reaches him, and what doesn't. rr-audit 12-21: the game had told him where the guild is, "nothing told me, i swear". The game's line is in his conversation word for word and is
+     * no reason to ask him; the same bar with other numbers is one line; his own line isn't told back to him. A player's line says what they look at. A line of the game's that he made up
+     * himself (13 of Opus's 179 answers) is out of the conversation, and he is asked again. Being put in the world is no reason to speak.
+     */
+    private static boolean st2987(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 55350, c, h, level, mock), rock = o.offset(4, 1, 5); String guild = "The Guild lies at X: 1216, Z: -1152, 1830 blocks from you. Seek it out!";
+        if (t[0] == 10) level.setBlock(rock, Blocks.ANDESITE.defaultBlockState(), 2);
+        if (t[0] == 20) lead(said -> said.contains("some of that") ? "{\"type\":\"text\",\"text\":\"" + (api.heard.size() == 1 ? MADE_UP : "that andesite") + "\"}" + (api.heard.size() == 1 ? "" : "," + call("a1", "say", "\"text\":\"on it\"")) : said.contains("still there") ? call("b1", "say", "\"text\":\"yep\"") : "");
+        if (t[0] >= 20 && t[0] < 40) c.displayClientMessage(net.minecraft.network.chat.Component.literal("Mana " + t[0] + "/100"), true);
+        if (t[0] == 30) { c.sendSystemMessage(net.minecraft.network.chat.Component.literal(guild)); c.sendSystemMessage(net.minecraft.network.chat.Component.literal(guild)); }
+        if (t[0] == 60) { ClaudeBodyTest.check(api.heard.isEmpty(), "asked with nobody saying anything: " + api.all()); mock[0].lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, net.minecraft.world.phys.Vec3.atCenterOf(rock)); ChatListener.respond(mock[0], "grab me some of that", false); }
+        if (t[0] == 160) { mock[0].lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, c.getEyePosition()); ChatListener.respond(mock[0], "you still there", false); }
+        if (t[0] < 260) return true; String all = api.all(), who = mock[0].getGameProfile().getName(); rules();
+        ClaudeBodyTest.check(all.split("The Guild lies at", -1).length == 3 && all.contains("[game] \"" + guild + "\""), "the game's line, once, in its own words (it is in the request asked twice): " + all);
+        ClaudeBodyTest.check(all.split("Mana ", -1).length == 3, "one line of the bar: " + all);
+        ClaudeBodyTest.check(all.contains(who + ", who you're with, looking at the andesite at " + xyz(rock) + ", says: \"grab me some of that\""), "what they look at: " + all);
+        ClaudeBodyTest.check(all.contains(who + ", who you're with, looking at you, says: \"you still there\""), "looking at him: " + all);
+        ClaudeBodyTest.check(!all.contains("on it"), "his own words told back to him: " + all);
+        ClaudeBodyTest.check(api.heard.size() == 3 && said("yep"), "3 requests wanted (their line, again after a line he made up, their second line), " + api.heard.size() + "; last said " + com.claudemod.director.ClaudeChat.lastSaid + ": " + all);
+        done(stage, t, c, level, o, "the game's line once and word for word, what they look at, and no line of his own making kept"); return true;
+    }
+
+    /** Stage 2971: a window is worked whole by his own calls: it opens and says what it takes, a sword goes in, is given a name and comes out, and it's closed. A crouched click puts a block onto the anvil's side instead of opening it. Each call says why. */
+    private static boolean st2971(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 55450, c, h, level, mock), anvil = o.offset(4, 0, 0); String at = "\"on\":\"" + xyz(anvil) + "\"";
+        if (t[0] == 10) { level.setBlock(anvil, Blocks.ANVIL.defaultBlockState(), 2); c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 4)); c.giveExperienceLevels(5); }
+        if (t[0] == 20) lead(said -> said.contains("name a sword") ? call("a1", "use", at + ",\"why\":\"to name it\"") : said.contains("{a1}") ? call("a2", "put", "\"what\":\"iron_sword\",\"to\":\"slot 0\"") + "," + call("a3", "use", "\"on\":\"name Old Reliable\"") + "," + call("a4", "take", "\"what\":\"slot 2\",\"from\":\"window\"") + "," + call("a5", "use", "\"on\":\"close\"")
+                : said.contains("{a5}") ? call("b1", "use", at + ",\"with\":\"cobblestone\",\"crouch\":true") : said.contains("{b1}") ? call("c1", "say", "\"text\":\"there\"") : "");
+        if (t[0] == 40) { mark = c.experienceLevel; ChatListener.respond(mock[0], "name a sword for me", false); }
+        if (t[0] < 41) return true; String all = api.all();
+        if (said("there")) {
+            rules(); String first = api.heard.stream().filter(x -> x.contains("{a1}")).findFirst().orElse("");
+            ClaudeBodyTest.check(first.contains("WINDOW OPEN") && first.contains("\"name TEXT\"") && !first.contains("gui"), "what the window told him: " + first);
+            ClaudeBodyTest.check(c.getInventory().items.stream().anyMatch(s -> s.is(Items.IRON_SWORD) && s.getHoverName().getString().equals("Old Reliable")), "no sword of that name on him: " + all);
+            ClaudeBodyTest.check(c.containerMenu == c.inventoryMenu && all.contains("closed the window"), "the window is still open: " + all);
+            int put = 0; for (BlockPos q : BlockPos.betweenClosed(anvil.offset(-1, -1, -1), anvil.offset(1, 1, 1))) if (level.getBlockState(q).is(Blocks.COBBLESTONE)) put++;
+            ClaudeBodyTest.check(put == 1, "a crouched click with cobblestone put " + put + " of it by the anvil: " + all);
+            for (var e : com.claudemod.mind.Mind.of(c).toolList()) { var x = e.getAsJsonObject(); boolean hands = x.has("input_schema") && !java.util.List.of("look", "know", "say", "stop").contains(x.get("name").getAsString()); ClaudeBodyTest.check(hands == (x.has("input_schema") && x.getAsJsonObject("input_schema").getAsJsonObject("properties").has("why")), "why, on " + x.get("name")); }
+            done(stage, t, c, level, o, "a sword named in the anvil's window by his own calls, and a crouched click"); return true;
+        }
+        ClaudeBodyTest.check(t[0] < 40 + 20 * 40, "not through in 40 s; " + c.currentTask + "; told: " + all);
+        return true;
+    }
+
+    /**
+     * Stage 2970: what must hold before he plays with the user. The old head gets him back in the middle of a walk, and the new one again after it. With the hour's money gone he isn't asked, and hears it all when
+     * there is some again. With nobody on he is told once, isn't asked any more five minutes on, and is asked again when something hurts him and when someone is back.
+     */
+    private static boolean st2970(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 55550, c, h, level, mock);
+        if (t[0] == 20) lead(said -> said.contains("over there") ? call("a1", "go", "\"to\":\"" + xyz(o.offset(-15, 0, -15)) + "\"") : said.contains("hello") ? call("b1", "say", "\"text\":\"hi\"") : "");
+        if (t[0] == 40) ChatListener.respond(mock[0], "go over there", false);
+        if (t[0] == 60) { ClaudeBodyTest.check(Job.on(c) != null && !com.claudemod.director.ClaudeLife.handsFree(c), "no walk to break into: " + api.all()); Mind.testHead = null; }
+        if (t[0] == 62) { ClaudeBodyTest.check(c.mind == null && (Job.on(c) == null || !Job.on(c).what.startsWith("go ")) && !c.commandActive && !(c.currentTask instanceof Task.GoTo g && g.pos().distSqr(o.offset(-15, 0, -15)) < 9), "the old head has him, and still: mind " + c.mind + ", job " + (Job.on(c) == null ? "none" : Job.on(c).what) + ", " + c.currentTask); Mind.testHead = api; api.heard.clear(); api.prev = null; }
+        if (t[0] == 64) for (String w : new String[] {"mind", "legacy"}) { level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack(), "claude head " + w); ClaudeBodyTest.check(com.claudemod.Config.HEAD.get().equals(w), "/claude head " + w + " left it on " + com.claudemod.Config.HEAD.get()); }
+        if (t[0] == 70) { Mind.Spend.testOver = true; ChatListener.respond(mock[0], "hello", false); }
+        if (t[0] == 110) { ClaudeBodyTest.check(api.heard.isEmpty(), "asked with the hour's money gone: " + api.all()); Mind.Spend.testOver = false; }
+        if (t[0] == 130) { ClaudeBodyTest.check(api.all().contains("hello") && api.all().contains("[session]") && said("hi"), "what he heard with money again: " + api.all());
+            String f = "2.500000 0.900000 1000"; ClaudeBodyTest.check(Mind.Spend.more(f, 0.2, 1000 + 600_000).equals("2.700000 1.100000 1000") && Mind.Spend.more(f, 0.2, 1000 + 3_600_000).equals("2.700000 0.200000 3601000") && Mind.Spend.more("2.216172", 0.1, 5000).equals("2.316172 0.100000 5000"), "the count of an hour: " + Mind.Spend.more(f, 0.2, 601_000) + " | " + Mind.Spend.more(f, 0.2, 3_601_000) + " | " + Mind.Spend.more("2.216172", 0.1, 5000));
+            System.setProperty("claude.playAlone", "true"); AloneStages.listed(level, mock[0], false); mark = api.heard.size(); }
+        if (t[0] == 170) { ClaudeBodyTest.check(api.heard.size() == mark + 1 && api.all().contains("Nobody else is on now"), "told that they left: " + api.all()); mark = api.heard.size(); c.tickCount += 20 * 300; c.mind.event("[world] It's morning.", true); }
+        if (t[0] == 200) { ClaudeBodyTest.check(api.heard.size() == mark, "asked at rest: " + api.all()); c.hurt(level.damageSources().generic(), 14); }
+        if (t[0] == 300) { ClaudeBodyTest.check(api.heard.size() > mark && api.heard.get(api.heard.size() - 1).contains("You were hurt"), "hurt at rest: " + api.all()); mark = api.heard.size(); c.tickCount += 20 * 61; c.mind.event("[world] It's morning.", true); }
+        if (t[0] == 330) { ClaudeBodyTest.check(api.heard.size() == mark, "asked again at rest: " + api.all()); AloneStages.listed(level, mock[0], true); }
+        if (t[0] < 370) return true; System.clearProperty("claude.playAlone");
+        ClaudeBodyTest.check(api.heard.size() == mark + 1, "someone's back and he isn't asked: " + api.all()); rules();
+        done(stage, t, c, level, o, "the other head took over and gave him back mid-walk; quiet with no money and with nobody on, and himself again after"); return true;
     }
 }

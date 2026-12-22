@@ -300,6 +300,7 @@ public class ClaudeEntity extends ServerPlayer {
      */
     public void heard(String text, boolean overlay) {
         if (text == null || text.isBlank()) return;
+        if (com.claudemod.mind.Mind.on(this)) com.claudemod.mind.Mind.of(this).game(text, overlay);
         if (clicking) com.claudemod.entity.life.Refusals.onClick(this, clickSubject, clickWhat, text); // (said during his own click: the game's answer to it, a lock's or a bed's, kept per item)
         if (overlay) { overlayLine = text; overlayTick = tickCount; return; }
         if (text.equals(heardLast) && tickCount - heardLastTick < 20 * 60 && tickCount >= heardLastTick) return; // (the same broadcast again within a minute: one line of his memory)
@@ -488,7 +489,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (them != null) {
             if (!mineLoaded && !mineTried) { mineTried = true; loadMine(them); mineLoaded = true; }
             if (tickCount % 200 == 0 && mineLoaded) saveMine(them); // every 10s: where his mine is and its shape survive anything
-            if (com.claudemod.mind.Mind.on(this)) com.claudemod.mind.Mind.of(this).tick(them); else ClaudeLife.tick(this, them);
+            if (com.claudemod.mind.Mind.on(this)) com.claudemod.mind.Mind.of(this).tick(them); else { if (mind != null) mind.leave(); ClaudeLife.tick(this, them); }
         }
         // his two ways of being: playing (task queue) or hanging out
         work.shutBehind(); // (the door or gate he opened on his way: shut once he is through, working or not)

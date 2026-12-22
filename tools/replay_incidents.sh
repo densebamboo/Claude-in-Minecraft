@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Replays incident files (stage 625) on the current code in the test copy, one test server at a time (test.lock).
-# usage: tools/replay_incidents.sh <incident.txt>...      e.g. tools/replay_incidents.sh "$INST/saves/New World (16)/claude/incidents/"20261104-*death*.txt
+# usage: tools/replay_incidents.sh <incident.txt>...      e.g. tools/replay_incidents.sh "$INST/claude-incidents/New World (16)/"20261104-*death*.txt
 # Each file is copied to a path with no spaces (JAVA_TOOL_OPTIONS splits on them), with its "death kit:" line from the game logs
 # (matched by the death's minute and spot) added. One line per file: PASS ... SURVIVES / FAIL ... STILL DIES / FAIL ... NOT REPLAYABLE.
 # Logs: $OUT/<name>.log. Env: INST (the instance), OUT (work dir, default /c/Users/lipid/claude-mod-copies/replay).

@@ -81,7 +81,9 @@ public final class PlayerTrace {
 
     private PlayerTrace() {}
 
-    public static void onTick(PlayerTickEvent.Post e) { try { onTick0(e); } catch (Throwable ex) { if (traceErrors++ < 5) ClaudeMod.LOGGER.warn("[Claude trace] skipped a tick: {}", ex.toString()); } } // the recorder only watches: it must never take the server down (01:16 crash)
+    public static void onTick(PlayerTickEvent.Post e) { if (recording()) try { onTick0(e); } catch (Throwable ex) { if (traceErrors++ < 5) ClaudeMod.LOGGER.warn("[Claude trace] skipped a tick: {}", ex.toString()); } } // the recorder only watches: it must never take the server down (01:16 crash)
+    /** The recordings (these traces, the incident files) are ours to study a run by: only with -Dclaude.record=true, never on somebody else's install. Left on, they came to 11 GB of traces and 91,202 incident files in one save (audit 2026-12-21, finding 16). */
+    public static boolean recording() { return Boolean.getBoolean("claude.record"); }
     private static int traceErrors = 0;
     private static void onTick0(PlayerTickEvent.Post e) {
         if (!(e.getEntity() instanceof ServerPlayer p) || p.level().isClientSide) return;
@@ -218,7 +220,7 @@ public final class PlayerTrace {
     public static void temp(ServerPlayer p, String kind, String fields) { log(p, kind, fields); }
 
     private static synchronized void log(ServerPlayer p, String kind, String fields) {
-        if (com.claudemod.entity.ClaudeSpawner.testing) return; // (the gametest server: nobody to model)
+        if (!recording() || com.claudemod.entity.ClaudeSpawner.testing) return; // (the gametest server: nobody to model)
         UUID id = p.getUUID();
         try {
             String today = LocalDate.now().toString(); Path out = outs.get(id);

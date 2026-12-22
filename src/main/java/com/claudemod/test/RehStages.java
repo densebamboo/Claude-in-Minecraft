@@ -45,6 +45,7 @@ final class RehStages {
             case 2837: return st2837(stage, t, c, h, level, mock);
             case 2838: return st2838(stage, t, c, h, level, mock);
             case 2839: case 2840: return st2839(stage, t, c, h, level, mock);
+            case 2990: return st2990(stage, t, c, h, level, mock);
             default: return false;
         }
     }
@@ -280,6 +281,25 @@ final class RehStages {
         var app = new org.apache.logging.log4j.core.appender.AbstractAppender("stage2839", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { if (!s2839On) return; String m = e.getMessage().getFormattedMessage();
             if (m.contains("(WorkGoal.coverLost)")) s2839Lost += m.substring(m.indexOf("is none ("), Math.min(m.length(), m.indexOf("is none (") + 70)) + "; "; if (m.contains("shutting himself in at")) s2839Pick += m.substring(m.indexOf("shut in ~"), m.indexOf(" HP of arrows")) + "; "; } };
         app.start(); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }
+    /** Stage 2990 (audit 2026-12-21, finding 16: 11 GB of traces in one instance, 91,202 incident files in one save, on by default). Without -Dclaude.record a trace line and an incident write no file; and of 7 incident files the newest 3 are kept, another file there left alone. */
+    private static boolean st2990(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var root = level.getServer().getServerDirectory(); var trace = root.resolve("claude-traces").resolve(java.time.LocalDate.now() + "-" + mock[0].getGameProfile().getName() + ".jsonl"); String mark = "s2990-" + s2990;
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2990 = System.nanoTime(); return true; }
+        if (t[0] == 10) { boolean was = com.claudemod.entity.ClaudeSpawner.testing; com.claudemod.entity.ClaudeSpawner.testing = false; try { com.claudemod.context.PlayerTrace.temp(mock[0], "stage", "\"mark\":\"" + mark + "\""); com.claudemod.entity.life.Watchdog.incident(c, "STAGE 2990", "no recording asked for"); System.setProperty("claude.record", "true"); com.claudemod.entity.life.Watchdog.incident(c, "ASKED 2990", "recording asked for"); } finally { com.claudemod.entity.ClaudeSpawner.testing = was; System.clearProperty("claude.record"); } return true; }
+        if (t[0] < 40) return true;
+        boolean wrote; long files, asked; String kept;
+        try { wrote = java.nio.file.Files.exists(trace) && java.nio.file.Files.readString(trace).contains(mark);
+            try (var s = java.nio.file.Files.walk(root)) { files = s.filter(p -> p.getFileName().toString().contains("stage_2990")).count(); }
+            try (var s = java.nio.file.Files.walk(root.resolve("claude-incidents"))) { asked = s.filter(p -> p.getFileName().toString().contains("asked_2990")).count(); } catch (java.nio.file.NoSuchFileException e) { asked = 0; }
+            var dir = java.nio.file.Files.createTempDirectory("claude2990"); for (int i = 1; i <= 7; i++) java.nio.file.Files.writeString(dir.resolve("2026122" + i + "-000000-death-1.txt"), "x"); java.nio.file.Files.writeString(dir.resolve("notes.txt"), "x");
+            com.claudemod.entity.life.Watchdog.class.getMethod("keepNewest", java.nio.file.Path.class, int.class).invoke(null, dir, 3);
+            try (var s = java.nio.file.Files.list(dir)) { kept = s.map(p -> p.getFileName().toString().substring(0, 8)).sorted().toList().toString(); }
+        } catch (NoSuchMethodException e) { wrote = true; files = -1; asked = 0; kept = "no limit at all"; } catch (Exception e) { check(false, "setup: " + e); return true; }
+        String said = "a trace line on file " + wrote + ", incident files " + files + ", with claude.record on " + asked + " beside the saves, kept of seven: " + kept;
+        check(!wrote && files == 0, "recordings written with nobody asking for them: " + said); check(asked == 1, "none written, or not beside the saves, with claude.record on: " + said); check(kept.equals("[20261225, 20261226, 20261227, notes.tx]"), "not the newest three, or another file taken: " + said);
+        pass(stage, t, said); return true;
+    }
+    private static long s2990;
     private static String s2838Said = ""; private static int s2838Low = 999;
     private static int s2835Half = -1, s2835Built = -1, s2835Go = -1, s2835Out = -1, s2835Shaft = -1, s2835Wet = -1; private static float s2835Low = 99; private static String s2835Said = "";
     private static void loadSave(ClaudeEntity c, ServerPlayer[] mock) {

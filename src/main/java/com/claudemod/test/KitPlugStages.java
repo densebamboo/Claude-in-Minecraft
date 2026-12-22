@@ -1983,7 +1983,7 @@ final class KitPlugStages {
     /** Stage 2742 (rehearsal s1-40f7 14:05:17 on 40f7a951: tick 21680 took 1935 ms, the server thread at FileDispatcherImpl.write0 under PlayerTrace.log's flush, a busy disk; he walked off his made way into lava the second after). A trace line: written to its file, not by the server thread. */
     private static boolean st2742(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); s2742 = "s2742-" + System.nanoTime(); }
-        if (t[0] == 10) { boolean was = com.claudemod.entity.ClaudeSpawner.testing; com.claudemod.entity.ClaudeSpawner.testing = false; try { com.claudemod.context.PlayerTrace.temp(mock[0], "stage", "\"mark\":\"" + s2742 + "\""); } finally { com.claudemod.entity.ClaudeSpawner.testing = was; } }
+        if (t[0] == 10) { boolean was = com.claudemod.entity.ClaudeSpawner.testing; com.claudemod.entity.ClaudeSpawner.testing = false; System.setProperty("claude.record", "true"); try { com.claudemod.context.PlayerTrace.temp(mock[0], "stage", "\"mark\":\"" + s2742 + "\""); } finally { com.claudemod.entity.ClaudeSpawner.testing = was; System.clearProperty("claude.record"); } }
         if (t[0] != 40) return true;
         String th = "none (no record of it)"; try { var f = com.claudemod.context.PlayerTrace.class.getField("lastWriteThread"); th = String.valueOf(f.get(null)); } catch (ReflectiveOperationException e) { }
         String server = level.getServer().getRunningThread().getName(); boolean onFile = false;

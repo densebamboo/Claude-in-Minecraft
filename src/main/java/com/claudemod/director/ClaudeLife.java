@@ -2039,6 +2039,7 @@ public final class ClaudeLife {
         if (t % 100 == 19) noteLava(g, level);
         if (t % 100 == 29) noteBeds(g, level);
         if (t % 200 == 3) logWhere(g, player, g.level() == player.level() ? g.distanceTo(player) : -1);
+        guardTold(g, level, player);
         if (g.holdingCover()) return;
         mlg(g, level); if (g.clutchAt != null) fillBucket(g, level); // (only the water he threw under himself)
         if (t % 20 == 0 && g.urgentAttacker == null) guard(g, player);
@@ -16923,8 +16924,24 @@ public final class ClaudeLife {
         if (on instanceof net.minecraft.world.entity.monster.Creeper && (!properSword || g.getHealth() <= 12)) { // a creeper with a wooden sword is a funeral (death 39: it chased him 30 s and blew); they can step back from it themselves
             tellBy(g, player, on, "on", "and is after them; your body holds back, " + (properSword ? "at health " + (int) g.getHealth() : "with no proper weapon on you")); return;
         }
-        g.urgentAttacker = g.lastGuardTarget;
+        g.urgentAttacker = g.lastGuardTarget; java.util.UUID id = on.getUUID(); java.util.function.Predicate<Task> onIt = x -> x instanceof Task.Attack a && a.target().equals(id);
+        if (com.claudemod.mind.Mind.on(g) && !g.guardOn.contains(on) && !onIt.test(g.currentTask) && g.tasks.stream().noneMatch(onIt)) g.guardOn.add(on); // (one his mind sent him after is no reflex)
         ClaudeMod.LOGGER.info("[Claude life] protecting them from a {}", BuiltInRegistries.ENTITY_TYPE.getKey(on.getType()).getPath());
+    }
+    /**
+     * His mind hears what guard took his body off for: as the fight begins, for whom and from where; once it's over, what became of it and where that leaves him (rr-audit 02:30:05 12-22: out of his tunnel for a king crab on them and not a word to him,
+     * so his next torch was meant for where he no longer stood; stage 2005). The end wakes him only with his hands free: else it goes out with his job's.
+     */
+    private static void guardTold(ClaudeEntity g, ServerLevel level, ServerPlayer player) {
+        if (g.guardOn.isEmpty()) return;
+        java.util.function.Predicate<Task> his = x -> x instanceof Task.Attack a && g.guardOn.stream().anyMatch(m -> m.getUUID().equals(a.target())); boolean begun = his.test(g.currentTask); BlockPos at = g.blockPosition();
+        java.util.function.Function<net.minecraft.world.entity.Mob, String> name = m -> m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT); String who = player.getGameProfile().getName(); boolean free = handsFree(g);
+        if (begun && g.guardFrom == null) { var m = (net.minecraft.world.entity.Mob) level.getEntity(((Task.Attack) g.currentTask).target()); if (m == null) return; g.guardFrom = at; g.guardSince = g.tickCount;
+            com.claudemod.mind.Mind.of(g).event("[body] A reflex has your body: a " + name.apply(m) + (player.getLastHurtByMob() == m ? " has hurt " : " is after ") + who + ", " + (int) Math.round(g.distanceTo(m)) + " blocks from you, and you're going for it from " + at.getX() + " " + at.getY() + " " + at.getZ() + "." + (g.tasks.isEmpty() && g.skillQueue.isEmpty() ? "" : " What you were on waits for it."), true); }
+        if (begun || g.busy && g.currentTask == null /* (his last task ended this tick: what comes after it shows on the next) */ || g.currentTask instanceof Task.Flee || g.currentTask instanceof Task.Pickup || g.tasks.peek() instanceof Task.Pickup /* (what it dropped, swept up: the fight's own still, no work he goes back to) */ || g.tasks.stream().anyMatch(his) || g.guardOn.stream().anyMatch(m -> m.getUUID().equals(g.urgentAttacker))) return;
+        if (g.guardFrom != null) com.claudemod.mind.Mind.of(g).event("[body] The fight for " + who + " is over after " + (g.tickCount - g.guardSince) / 20 + " s: " + String.join(", ", g.guardOn.stream().map(m -> "the " + name.apply(m) + (m.isDeadOrDying() ? " is dead" : m.isRemoved() ? " is gone" : com.claudemod.entity.life.Perception.seesNow(g, m) ? " is still up, " + (int) Math.round(g.distanceTo(m)) + " blocks off" : " is out of your sight")).toList())
+                + ". It began at " + g.guardFrom.getX() + " " + g.guardFrom.getY() + " " + g.guardFrom.getZ() + "; you're at " + at.getX() + " " + at.getY() + " " + at.getZ() + " now, health " + (int) Math.ceil(g.getHealth()) + "." + (free ? "" : " What you were on goes on from here."), free);
+        g.guardOn.clear(); g.guardFrom = null;
     }
     /** One line for his mind on a mob by them, its kind once in 5 minutes (how: only by them, or on them and left to him). It rides along with what he hears next; one on them that his body leaves alone wakes him. */
     private static void tellBy(ClaudeEntity g, ServerPlayer player, net.minecraft.world.entity.Mob m, String how, String what) {

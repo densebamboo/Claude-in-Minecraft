@@ -287,6 +287,8 @@ public class ClaudeEntity extends ServerPlayer {
     public final List<BlockPos> exploredCaves = new ArrayList<>();
     public UUID lastGuardTarget = null;
     public int lastGuardTick = -100000;
+    public final List<net.minecraft.world.entity.Mob> guardOn = new ArrayList<>(); // what guard has him after, till his mind has heard the end of it; from where and since when (null: not begun)
+    @Nullable public BlockPos guardFrom; public int guardSince;
     public int gearTick = -100000; // last time he went for his kit (no looping on a kit he can't finish)
     public java.util.Map<String, int[]> lineRepeats; // each step line: {when it last came up, times in a row within seconds} (live-added: starts null)
 

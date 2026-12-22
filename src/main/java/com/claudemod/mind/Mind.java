@@ -140,7 +140,7 @@ public final class Mind {
         if (!begun) { begun = true; ClaudeLife.interrupt(g, "your new head takes over", false); g.playerGoal = ""; g.commandActive = false; g.staying = false;
             event(Tools.arrival(g, them), false); } // (how things stand is no reason to speak: every restart had him greet and ask what's up)
         talk(); ClaudeLife.mindTick(g, them);
-        body(them); given(); gazing = gaze(them);
+        body(them); given(); watch(); gazing = gaze(them);
         if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, safe" + Tools.dawn(g) + ". Your body climbs out by itself " + (g.reflexCover() != 0 || ClaudeLife.dayHere(g.level()) ? "once what's about has gone" : "when it's light")); Job.close(g); } } // (a night in cover is no job for a pair of hands)
         if (hands != null && hands.job.ended >= 0) end();
         while (hands == null && !line.isEmpty()) begin(line.poll());
@@ -186,9 +186,14 @@ public final class Mind {
         if (eyes == null) { if (g.tickCount % 40 != 23 || eyed != null && eyed.closerThan(g.blockPosition(), 4)) return; eyes = new Tools.Eyes(level, g.blockPosition()); }
         if (!eyes.on(g, 1_000_000)) return;
         boolean first = eyed == null; eyed = eyes.from; var here = kinds.computeIfAbsent(level.dimension(), k -> new java.util.HashMap<>()); List<String> fresh = new ArrayList<>();
-        eyes.found.forEach((k, q) -> { if (here.put(k, q) == null) fresh.add(com.claudemod.director.Knowledge.id(k) + " at " + Job.xyz(q)); }); eyes = null;
+        eyes.found.forEach((k, q) -> { if (here.put(k, q) == null && !lookout.wants(k)) fresh.add(com.claudemod.director.Knowledge.id(k) + " at " + Job.xyz(q)); }); eyes = null;
         if (!first && !fresh.isEmpty()) event("[body] New to your eyes: " + String.join(", ", fresh) + ".", false); // (sat down in a place he knows, all of it would be)
     }
+    /** What he said he's watching for: told as it comes into his sight, and it wakes him. */
+    final com.claudemod.director.Lookout lookout = new com.claudemod.director.Lookout();
+    private void watch() { String s = g.tickCount % 20 == 15 ? lookout.tick(g) : null; if (s != null) event("[world] In sight now, what you're watching for: " + s + ".", true); }
+    /** He has seen that block there and was told. */
+    public void saw(net.minecraft.world.level.block.Block k, BlockPos q) { kinds.computeIfAbsent(g.level().dimension(), w -> new java.util.HashMap<>()).put(k, q); shown.add(q.asLong()); }
     /** For the stages. */
     public List<String> kinds() { return kinds.values().stream().flatMap(k -> k.entrySet().stream()).map(e -> com.claudemod.director.Knowledge.id(e.getKey()) + " " + Job.xyz(e.getValue())).toList(); }
     /** Where he last saw something of that name, for when it's out of his sight; "" if never. */

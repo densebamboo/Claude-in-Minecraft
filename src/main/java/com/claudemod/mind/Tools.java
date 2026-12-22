@@ -106,7 +106,7 @@ final class Tools {
     }
 
     private static final String SCHEMAS = """
-            [{"name":"look","description":"See what's there: your surroundings, yourself, a person, a thing or a spot. Use it when someone means something near you, before acting on what you haven't seen, and after you've got somewhere new. Your head turns to who or what you name, if your hands are free. Costs no time.","input_schema":{"type":"object","properties":{"at":{"type":"string","description":"\\"around\\" (default), \\"me\\" (your pack, what you wear, your places, your open window), a person's name (where they are, what they hold and look at), the name of a block, mob or item (a block out of sight: where you last saw one), or x y z"}}}},
+            [{"name":"look","description":"See what's there: your surroundings, yourself, a person, a thing or a spot. Use it when someone means something near you, before acting on what you haven't seen, and after you've got somewhere new. Your head turns to who or what you name, if your hands are free. Costs no time.","input_schema":{"type":"object","properties":{"at":{"type":"string","description":"\\"around\\" (default), \\"me\\" (your pack, what you wear, your places, your open window), a person's name (where they are, what they hold and look at), the name of a block, mob or item (a block out of sight: where you last saw one), or x y z"},"watch":{"type":"boolean","description":"true: from now on you're told when one comes into your sight, whatever you're doing (a person, or a kind of block, mob or item; one word like ore or chest takes every kind of it). false: no longer"}}}},
             {"name":"know","description":"What the game and you know about something: how an item is made or got, what a mob does, what a kind of structure or biome looks like and holds, what the place you see looks like, which mod a thing is from, what a skill does and what its count means. Use it instead of guessing, above all for things from mods.","input_schema":{"type":"object","properties":{"about":{"type":"string","description":"an item, block, mob, structure or biome, \\"this place\\", a skill's name, or \\"mods\\""}},"required":["about"]}},
             {"name":"say","description":"Say something in chat. The only way anyone hears you. An answer with nothing but say in it ends your turn, so what you do next goes in the same answer.","input_schema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}},
             {"name":"stop","description":"Drop what your hands are doing and everything waiting behind it. Also ends going along with someone.","input_schema":{"type":"object","properties":{"only":{"type":"string","enum":["cover"],"description":"cover: just the wait in a cover your body built. It lets you out and your job goes on"}}}},
@@ -330,10 +330,13 @@ final class Tools {
         return Hands.lookUp(g, new Step("look_up", about, 1));
     }
 
-    /** The look itself, and his head turned to it: to a person, that way, or where the thing it told of is (the first spot it names). */
+    /** The look itself, and his head turned to it: to a person, that way, or where the thing it told of is (the first spot it names). With `watch`, he's told of the next one too, or no longer. */
     private static String looked(Mind m, JsonObject in) {
-        String at = str(in, "at"), w = at.toLowerCase(Locale.ROOT), seen = look(m, at); ServerPlayer p = person(m.g, at); int way = List.of(WAYS).indexOf(w); BlockPos q = List.of("", "around", "me", "myself").contains(w) ? null : xyz(seen);
-        if (p != null) m.turn(p.getUUID(), null); else if (way >= 0) m.turn(null, m.g.getEyePosition().add(Vec3.directionFromRotation(0, 180 + 45 * way).scale(8))); else if (q != null) m.turn(null, Vec3.atCenterOf(q));
+        String at = str(in, "at"), w = at.toLowerCase(Locale.ROOT); boolean self = List.of("", "around", "me", "myself").contains(w); if (in.has("watch") && !in.get("watch").getAsBoolean()) return m.lookout.end(at);
+        String seen = look(m, at); ServerPlayer p = person(m.g, at); int way = List.of(WAYS).indexOf(w);
+        if (in.has("watch")) { String on = self || way >= 0 || xyz(at) != null ? null : m.lookout.begin(m.g, at); boolean no = seen.startsWith("failed"); // (what's in sight of all he watches for is in its own answer)
+            seen = on == null ? "failed: watching takes a name: a person's, or a block's, mob's or item's (one word of it will do)." + (no ? " " + seen.substring(7).trim() : "") : !no && (p != null || on.contains("none in sight yet")) ? seen + (seen.endsWith(".") ? " " : ". ") + on : on; }
+        BlockPos q = self ? null : xyz(seen); if (p != null) m.turn(p.getUUID(), null); else if (way >= 0) m.turn(null, m.g.getEyePosition().add(Vec3.directionFromRotation(0, 180 + 45 * way).scale(8))); else if (q != null) m.turn(null, Vec3.atCenterOf(q));
         return seen;
     }
 
@@ -453,7 +456,7 @@ final class Tools {
         if (g.house != null) places.add("your house at " + Job.xyz(g.house.outside())); if (g.farm != null) places.add("your farm at " + Job.xyz(g.farm.outside())); if (g.nook != null) places.add("your chests at " + Job.xyz(g.nook.mouth())); if (g.blueprint != null && !g.blueprint.isEmpty()) places.add("your mine at " + Job.xyz(g.blueprint.outside()));
         for (BlockPos q : ClaudeLife.knownBeds(g, level)) if (places.size() < 10) places.add("a bed you know of at " + Job.xyz(q) + (whose(g, q) == null ? "" : " (" + whose(g, q) + "'s)"));
         b.append("\nPlaces: ").append(places.isEmpty() ? "none of your own yet" : String.join("; ", places)).append(".");
-        Job j = Job.on(g); b.append("\nYour hands: ").append(j == null ? "free" : "on job " + j.id + " (" + j.what + "), " + (g.tickCount - j.began) / 20 + " s so far").append(m.follow == null ? "" : "; going along with " + name(g, m.follow)).append(".");
+        Job j = Job.on(g); b.append("\nYour hands: ").append(j == null ? "free" : "on job " + j.id + " (" + j.what + "), " + (g.tickCount - j.began) / 20 + " s so far").append(m.follow == null ? "" : "; going along with " + name(g, m.follow)).append(".").append(m.lookout.names().isEmpty() ? "" : " Watching for: " + m.lookout.names() + ".");
         if (!g.getMainHandItem().isEmpty()) b.append(com.claudemod.director.ClientEcho.offer(g, g.getMainHandItem().getItem()));
         b.append(Broken.open(g)); String left = Broken.left(g, false); if (!left.isEmpty()) b.append("\n").append(left); String win = Hands.describe(g); return win.isEmpty() ? b.toString() : b.append("\n").append(win).toString();
     }

@@ -69,7 +69,7 @@ final class MindStages {
 
     /** The API's place: takes each request as the API would (what it would turn away is `wrong`), hands the script the new message's text, sends back its content blocks. */
     static final class Api implements Function<JsonObject, JsonObject> {
-        final Function<String, String> head; final List<String> wrong = new ArrayList<>(), heard = new ArrayList<>(); private JsonArray prev; private String fixed;
+        final Function<String, String> head; final List<String> wrong = new ArrayList<>(), heard = new ArrayList<>(); JsonArray prev; private String fixed;
         Api(Function<String, String> head) { this.head = head; }
         @Override public JsonObject apply(JsonObject rq) {
             JsonArray m = rq.getAsJsonArray("messages").deepCopy(); String f = rq.get("model") + "" + rq.get("system") + rq.get("tools") + rq.get("output_config") + rq.get("thinking");

@@ -23,7 +23,7 @@ final class EyesStages {
     private static final List<String> bad = new ArrayList<>();
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        try { return switch (stage[0]) { case 2037 -> st2037(stage, t, c, h, level, mock); default -> st2036(stage, t, c, h, level, mock); }; }
+        try { return switch (stage[0]) { case 2037 -> st2037(stage, t, c, h, level, mock); case 2038 -> st2038(stage, t, c, h, level, mock); default -> st2036(stage, t, c, h, level, mock); }; }
         catch (AssertionError e) { Mind.testHead = null; c.mind = null; throw e; }
     }
     private static String xyz(BlockPos p) { return p.getX() + " " + p.getY() + " " + p.getZ(); }
@@ -61,5 +61,24 @@ final class EyesStages {
         ClaudeBodyTest.check(all.contains("what " + who + " threw: 1 water_bucket, 1 diamond_pickaxe, 16 torch"), "handed him a bucket, a pick and torches, and he was told: " + (all.isEmpty() ? "nothing" : all));
         ClaudeBodyTest.check(all.split(who + " threw", -1).length == 2 && !all.contains("dirt"), "more than the one line: " + all); MindStages.rules();
         MindStages.done(stage, t, c, level, o, "what they threw him, in one line to his mind"); return true;
+    }
+
+    /**
+     * Stage 2038 (rr-audit 03:16:32-03:20:12 12-22, G26): "call diamonds out if you see em", with one in sight as they said it. While he waited his body saw another, 22 blocks off and above him, and his mind never
+     * heard. He says himself what he watches for; shut in rock it isn't told, in his sight it is, once for the three that lie together; a mob the same; and nothing more once he has ended it.
+     */
+    private static boolean st2038(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 57750, c, h, level, mock), one = o.offset(-5, 1, 3), vein = o.offset(13, 10, -13), next = o.offset(-4, 1, 10); String all = MindStages.api == null ? "" : MindStages.api.all(), news = "watching for: deepslate_diamond_ore at "; int told = MindStages.api == null || MindStages.api.prev == null ? 0 : MindStages.api.prev.toString().split(news, -1).length - 1; // (the conversation as it stands: a message that waits for an answer is in every request till then)
+        if (t[0] == 10) { bad.clear(); level.setBlock(one, Blocks.DEEPSLATE_DIAMOND_ORE.defaultBlockState(), 2); for (BlockPos q : BlockPos.betweenClosed(vein.offset(-2, -1, -1), vein.offset(2, 1, 1))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2); for (int i = -1; i <= 1; i++) level.setBlock(vein.offset(i, 0, 0), Blocks.DEEPSLATE_DIAMOND_ORE.defaultBlockState(), 2); }
+        if (t[0] == 20) MindStages.lead(said -> said.contains("call diamonds out") ? call("a1", "look", "\"at\":\"diamond_ore\",\"watch\":true") : said.contains("sheep too") ? call("b1", "look", "\"at\":\"sheep\",\"watch\":true") : said.contains("that's enough") ? call("c1", "look", "\"at\":\"diamond_ore\",\"watch\":false") : "");
+        if (t[0] == 30) ChatListener.respond(mock[0], "call diamonds out if you see em", false);
+        if (t[0] == 120) { ClaudeBodyTest.check(all.contains("{a1}"), "scene: he never looked: " + all); if (!all.contains("in sight already: deepslate_diamond_ore at " + xyz(one) + " ")) bad.add("one stood in his sight as he looked, and he wasn't told: " + all); if (told > 0) bad.add("told of ore shut in rock: " + all); for (BlockPos q : BlockPos.betweenClosed(vein.offset(-2, -1, 1), vein.offset(2, 1, 1))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); }
+        if (t[0] == 170) { ClaudeBodyTest.check(com.claudemod.director.ClaudeLife.canSee(c, level, vein), "scene: the ore isn't in his sight"); if (told != 1 || !all.contains(news + (vein.getX() - 1)) && !all.contains(news + xyz(vein))) bad.add("diamond ore in his sight for 2.5 s, and he was told " + told + " times: " + all); ChatListener.respond(mock[0], "sheep too", false); }
+        if (t[0] == 210) { var s = net.minecraft.world.entity.EntityType.SHEEP.create(level); s.setNoAi(true); s.setPersistenceRequired(); s.moveTo(o.getX() + 0.5, o.getY(), o.getZ() + 9.5, 0, 0); level.addFreshEntity(s); MindStages.foes.add(s); }
+        if (t[0] == 260) { if (!all.contains("watching for: sheep at ")) bad.add("a sheep in his view, and he wasn't told: " + all); ChatListener.respond(mock[0], "that's enough of the diamonds", false); }
+        if (t[0] == 300) { ClaudeBodyTest.check(all.contains("{c1}"), "scene: he never ended it: " + all); level.setBlock(next, Blocks.DEEPSLATE_DIAMOND_ORE.defaultBlockState(), 2); }
+        if (t[0] < 360) return true; if (told > 1) bad.add("told " + told + " times of one find, or after he'd ended it: " + all);
+        MindStages.rules(); ClaudeBodyTest.check(bad.isEmpty(), String.join(" | ", bad));
+        MindStages.done(stage, t, c, level, o, "told of the ore he watches for once it's in his sight, once, of a sheep too, and of no more when he'd ended it"); return true;
     }
 }

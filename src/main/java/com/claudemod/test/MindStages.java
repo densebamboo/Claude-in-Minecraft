@@ -51,6 +51,7 @@ final class MindStages {
                 case 2972 -> st2972(stage, t, c, h, level, mock);
                 case 2973 -> st2973(stage, t, c, h, level, mock);
                 case 2962 -> st2962(stage, t, c, h, level, mock);
+                case 2964, 2965, 2966, 2967 -> st2964(stage, t, c, h, level, mock);
                 case 2961 -> st2961(stage, t, c, h, level, mock);
                 case 2960 -> st2960(stage, t, c, h, level, mock);
                 case 2959 -> st2959(stage, t, c, h, level, mock);
@@ -206,6 +207,43 @@ final class MindStages {
         ClaudeBodyTest.check(t[0] < 40 + 20 * 60, "no word of the furnace in a minute; " + c.currentTask + " " + c.tasks + "; told: " + all);
         return true;
     }
+
+    /** Stages 2964 to 2967 (G30, the dragon run of 12-22: his branch hit lava at 05:05:54, the end wall before it went on his lava list, and build_portal said "no lava in sight and none I've seen: branching" six times till 05:19, 17 minutes of it): lava shut in by his own mine is lava he knows. An iron pick on him; 2964: diamonds for a pick too; 2965: none, an empty bucket; 2966: a full one and the way out a few steps, so the lava by the bucket is cheaper; 2967 (05:24:48): the pick made, the bucket empty and the only water up at his mine's entrance. */
+    private static boolean st2964(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        boolean far = stage[0] == 2967, gems = stage[0] == 2964 || far, full = stage[0] != 2965; int up = 20, w = 50; // (2966: diamonds, but the way out so short that the bucket is cheaper)
+        BlockPos o = scene(t, 55050, c, h, level, mock), mouth = o.offset(5, 0, -1), wall = mouth.north(6); // (the end wall, the pool behind it; he's in the tunnel at o)
+        if (far && (t[0] == 1 || t[0] % 10 == 0)) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.west(w + up)), 4, o.west(w + up));
+        if (t[0] == 9) { // (before he's set down in it)
+            for (BlockPos p : BlockPos.betweenClosed(o.offset(far ? -w - up - 14 : -5, -4, -14), o.offset(12, far ? up + 4 : 6, 3))) level.setBlock(p, (!far && p.getY() == o.getY() + 6 || p.getY() == o.getY() + up - 1 ? Blocks.GRASS_BLOCK : p.getY() < o.getY() + up ? Blocks.DEEPSLATE : Blocks.AIR).defaultBlockState(), 2);
+            var b = new com.claudemod.entity.life.MineBlueprint(far ? o.offset(-w - up, up, 0) : o.west(5), net.minecraft.core.Direction.EAST, 1, 3); b.segments.get(0).n = far ? up + 1 : 1; b.invalidate();
+            BlockPos foot = b.rows().get(b.rows().size() - 1).feet()[0].east();
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.FLAT, foot, net.minecraft.core.Direction.EAST, o.getX() + 8 - foot.getX(), null)); b.invalidate();
+            if (far) { ClaudeBodyTest.check(foot.getY() == o.getY(), "the stairs end at " + foot + ", the tunnel is at " + o); for (int x = 0; x < 3; x++) for (int z = 0; z < 3; z++) level.setBlock(o.offset(-w - up - 9 + x, up - 1, -4 + z), Blocks.WATER.defaultBlockState(), 2); }
+            b.segments.add(new com.claudemod.entity.life.MineBlueprint.Segment(com.claudemod.entity.life.MineBlueprint.Kind.BRANCH, mouth, net.minecraft.core.Direction.NORTH, 6, null)); b.invalidate();
+            for (var r : b.rows()) for (BlockPos f : r.feet()) for (int yy = 0; yy < r.height(); yy++) level.setBlock(f.above(yy), Blocks.AIR.defaultBlockState(), 2);
+            for (BlockPos p : BlockPos.betweenClosed(wall.offset(-3, 0, -4), wall.offset(1, 2, -1))) level.setBlock(p, Blocks.LAVA.defaultBlockState(), 2);
+            for (int k = 0; k <= 1; k++) level.setBlock(wall.offset(-1, 2, k), Blocks.LAVA.defaultBlockState(), 2); // (as his lay: 526 -56 -259 and -260 beside the branch, a cell over his head)
+            mine = b;
+        }
+        if (t[0] == 10) {
+            var L = com.claudemod.director.ClaudeLife.lavaSeen(c); L.clear(); com.claudemod.director.ClaudeLife.obsTestReset(c); com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.attempts.clear(); c.house = null; c.prefs.put("mine_model", "blueprint");
+            c.blueprint = mine; com.claudemod.director.ClaudeLife.bpSync(c); mine.lavaHit = wall; // (as the branch leaves it: noteLava puts it on his list)
+            for (var it : new ItemStack[] {new ItemStack(far ? Items.DIAMOND_PICKAXE : Items.IRON_PICKAXE), new ItemStack(Items.STONE_PICKAXE), new ItemStack(full && !far ? Items.WATER_BUCKET : Items.BUCKET), new ItemStack(Items.FLINT_AND_STEEL), new ItemStack(Items.STICK, 4), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.COBBLED_DEEPSLATE, 64), new ItemStack(Items.TORCH, 16), new ItemStack(Items.BREAD, 8)}) c.getInventory().add(it);
+            if (full) c.getInventory().add(new ItemStack(Items.DIAMOND, 17));
+            if (stage[0] == 2964) mine.entrance = o.offset(-150, 122, 0); // (as far as his was: 374 64 -296 from 527 -58 -259)
+        }
+        if (t[0] == 20) lead(said -> said.contains("a portal") && said.contains("says") ? call("a1", "skill", "\"name\":\"build_portal\",\"for\":\"me\"") : "");
+        if (t[0] == 160) { ClaudeBodyTest.check(com.claudemod.director.ClaudeLife.lavaSeen(c).contains(wall), "the end wall isn't on his lava list: " + com.claudemod.director.ClaudeLife.lavaSeen(c)); ChatListener.respond(mock[0], "make yourself a portal", false); }
+        if (t[0] < 161) return true;
+        String last = String.valueOf(c.lastSkillLine); ClaudeBodyTest.check(!last.contains("none I've seen"), "with the pool behind " + wall.toShortString() + " on his list: " + last);
+        ClaudeBodyTest.check(c.getHealth() >= 19 && !c.isOnFire(), "hurt at the lava (" + c.getHealth() + ") at " + c.blockPosition().toShortString() + ": " + last);
+        int obs = c.getInventory().countItem(Items.OBSIDIAN); boolean open = !level.getBlockState(wall).isSolid() || !level.getBlockState(wall.above()).isSolid(), sees = Perception.knownLava(c).stream().anyMatch(q -> q.distSqr(wall) <= 16 && level.getFluidState(q).isSource());
+        if (!gems && open && sees && mark < 0) mark = t[0];
+        if (gems ? obs >= 2 : mark > 0 && t[0] > mark + 100) { rules(); c.blueprint = null; c.prefs.put("mine_model", "legacy"); com.claudemod.director.ClaudeLife.lavaSeen(c).clear(); com.claudemod.director.ClaudeLife.obsTestReset(c); done(stage, t, c, level, o, gems ? (far ? "down his mine with the water, and " : "a diamond pick out of his diamonds, and ") + obs + " obsidian at the pool behind his wall in " + (t[0] - 160) / 20 + " s" : "the pool behind his wall open and in sight " + (mark - 160) / 20 + " s after the word, unhurt; then: " + last); return true; }
+        ClaudeBodyTest.check(t[0] < 160 + 20 * (far ? 180 : gems ? 120 : 60), (gems ? obs + " obsidian" : "wall open " + open + ", lava in sight " + sees) + "; " + last + "; " + c.currentTask + " " + c.tasks + " " + c.skillQueue + " at " + c.blockPosition().toShortString());
+        return true;
+    }
+    private static com.claudemod.entity.life.MineBlueprint mine;
 
     /** Stage 2960 (the dragon run of 12-22, 04:14:43: 2 salmon set to cook in the middle of gear_up, and he left for the mine with 0 meals, three of them cooked behind him; in the zombies' cave with 9 food): what a job cooks for its own next step it stands by for. */
     private static boolean st2960(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

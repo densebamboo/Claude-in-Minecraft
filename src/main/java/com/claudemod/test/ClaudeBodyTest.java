@@ -11509,7 +11509,7 @@ public final class ClaudeBodyTest {
             case 2958: return SessionStages.run(stage, t, c, h, level, mock); // (a session is his mind)
             case 2007, 2008, 2115, 2120, 2565, 2567, 2699, 2693, 2695, 2916, 2917, 2919, 2921, 2922, 2923, 2924, 2925, 2926, 2929, 2930, 2931, 2932, 2933, 2934, 2935, 2937, 2938, 2610, 2569: return JobStages.run(stage, t, c, h, level, mock); // (what his body tells his mind)
             case 2036, 2037, 2038: return EyesStages.run(stage, t, c, h, level, mock); // (his eyes, and what he is told of what is round him)
-            case 2951, 2952, 2953, 2959, 2960, 2961, 2962, 2963, 2939, 2940, 2942, 2943, 2945, 2946, 2977, 2978, 2979, 2980, 2981, 2982, 2983, 2984, 2985, 2986, 2987, 2970, 2971, 2972, 2973, 2003, 2004, 2005, 2006: return MindStages.run(stage, t, c, h, level, mock); // (his one mind)
+            case 2951, 2952, 2953, 2959, 2960, 2961, 2962, 2963, 2964, 2965, 2966, 2967, 2939, 2940, 2942, 2943, 2945, 2946, 2977, 2978, 2979, 2980, 2981, 2982, 2983, 2984, 2985, 2986, 2987, 2970, 2971, 2972, 2973, 2003, 2004, 2005, 2006: return MindStages.run(stage, t, c, h, level, mock); // (his one mind)
             case 2950, 2954, 2955, 2956, 2957, 2974, 2975, 2976: return BrainStages.run(stage, t, c, h, level, mock); // (the brain leads; its own class: this one's constant pool is full)
             case 2900: case 2901: case 2902: case 2903: case 2904: case 2905: case 2906: case 2907: case 2908: case 2909: case 2910: return AloneStages.run(stage, t, c, h, level, mock); // (playing alone, nobody on: its own class)
             case 1546: return st1546(stage, t, c, h, level, mock);

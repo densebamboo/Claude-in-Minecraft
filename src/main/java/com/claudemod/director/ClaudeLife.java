@@ -12831,7 +12831,7 @@ public final class ClaudeLife {
     public static boolean obsWorking(BlockPos p) { return (portalMaking || obsMaking) && obsStandAt != null && (p.distSqr(obsStandAt) <= 8 * 8 || (obsApproachFrom != null && nearSegment(p, obsApproachFrom, obsStandAt))); } // (the cut over to the pool too: his mine's wall upkeep patched it shut behind him, the walk never got through)
 
     /** The cell he's opening onto lava on purpose, the water bucket in hand to pour in the moment it's open. */
-    public static boolean obsOpening(ClaudeEntity g, BlockPos pos) { return (obsPending != null && obsPending.equals(pos) || com.claudemod.entity.life.LessonWords.techOpening(g, pos)) && g.inventory.count(s -> s.is(Items.WATER_BUCKET)) > 0; }
+    public static boolean obsOpening(ClaudeEntity g, BlockPos pos) { return (obsPending != null && obsPending.equals(pos) || com.claudemod.entity.life.LessonWords.techOpening(g, pos)) && g.inventory.count(s -> s.is(Items.WATER_BUCKET)) > 0 || pos.equals(lavaOpening) && (holding(g, Items.BUCKET) || holding(g, Items.WATER_BUCKET)); }
     static boolean diamondPick(ClaudeEntity g) { return g.inventory.count(s -> s.is(Items.DIAMOND_PICKAXE) || s.is(Items.NETHERITE_PICKAXE)) > 0; }
     static boolean underground(ClaudeEntity g, ServerLevel level) { return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, g.getBlockX(), g.getBlockZ()) > g.getBlockY() + 4; }
     /** Seconds from where he stands under ground up to open ground and back down: along his mine to its mouth when he stands on it, else the rock over him; 0 in the open. A climb is slower than the flat, walk.stair_up_s a level on top of the sprint (live 00:17:29-00:18:59 12-06: 126 levels and ~200 blocks of his stairs in 90 s). What a trip up top for anything costs him from down here (Kit.foodAsk; stage 1920). */
@@ -13265,6 +13265,7 @@ public final class ClaudeLife {
         if (!bpMode(g) || g.blueprint == null || g.blueprint.isEmpty() || !g.blueprint.isShell(q) || MineBlueprint.ore(level.getBlockState(q)) || g.landingCells.contains(q) || g.notches.contains(q) || obsOwes(q)) return true;
         int r = com.claudemod.entity.nav.ActionPath.reopenable(g, level, q);
         if (r > 0) { obsOwe(level, q, r); ClaudeMod.LOGGER.info("[Claude life] obsidian: {} at {} is {}: out for {}, back when the work's done (ClaudeLife.obsMayBreak)", level.getBlockState(q).getBlock().getName().getString(), q.toShortString(), r == 1 ? "his own patch" : "the shell by his own patch", why); return true; }
+        if (lavaSeen(g).contains(q) || lavaSeen(g).contains(q.below())) { obsOwe(level, q, 2); ClaudeMod.LOGGER.info("[Claude life] obsidian: {} at {} is the wall his branch left before the lava he's after: out for {}, back when the work's done (ClaudeLife.obsMayBreak)", level.getBlockState(q).getBlock().getName().getString(), q.toShortString(), why); return true; } // (the shell holds by default and bends to the goal: 12-22 05:31, the lava he needed behind it, "used up")
         ClaudeMod.LOGGER.info("[Claude life] obsidian: not breaking {} at {} for {}: his mine's {} (the shell stays) (ClaudeLife.obsMayBreak)", level.getBlockState(q).getBlock().getName().getString(), q.toShortString(), why, String.valueOf(g.blueprint.roleAt(q)).toLowerCase());
         return false;
     }
@@ -13382,6 +13383,10 @@ public final class ClaudeLife {
     static String obsApproachQ(ClaudeEntity g, ServerLevel level, BlockPos h, String what) {
         List<BlockPos> stands = obsApproachStands(g, level, h); BlockPos me = g.blockPosition();
         if (stands.contains(me)) { obsStandAt = me.immutable(); obsRouteTo = null; return null; }
+        if (h.distSqr(me) > 24 * 24 && downHisMine(g, h) && !g.attempts.within(com.claudemod.entity.life.Attempts.Kind.SENT_FROM, h, g.tickCount, 20 * 120)) { // (down his mine to it first, the way over its top planned from there: planned from the lake he'd filled his bucket at, 180 off, each search ran out of budget 3 blocks short and the lava was "unworkable", 12-22 05:24:57)
+            g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.SENT_FROM, h, g.tickCount); long off = Math.round(Math.sqrt(h.distSqr(me))); bpWalkTo(g, h); g.tasks.add(new Task.GoTo(h, 6.0));
+            return "down my mine to " + what + " at " + h.toShortString() + " (" + off + " blocks), over its top from there";
+        }
         if (stands.isEmpty()) { obsSkip.add(h.immutable()); ClaudeMod.LOGGER.info("[Claude life] obsidian: no dry cell beside the lava at {} one above its top: leaving it (ClaudeLife.obsApproachQ)", h.toShortString()); return "no dry cell beside the lava at " + h.toShortString() + " one above its top: leaving it"; }
         int tried = 0; boolean inBp = bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty();
         for (BlockPos st0 : stands) {
@@ -13777,16 +13782,48 @@ public final class ClaudeLife {
         ClaudeMod.LOGGER.info("[Claude life] portal: a fresh frame at {} along {} at his base, {} cells to cast, their lava from the pool at {} (ClaudeLife.portalCastHome)", portalOrigin.toShortString(), portalAlong, portalSlots.size(), pool.toShortString());
         return "the frame cast at my base at " + portalOrigin.toShortString() + ", its lava from the pool at " + pool.toShortString() + " a bucket at a time";
     }
+    /** A spot on his lava list with a block in it: his plug, or the end wall his branch left before the lava. The pool is behind it (G30, 12-22 05:05: skipped as "gone", and 17 minutes of branches for lava he'd shut in himself). */
+    static boolean lavaShut(ServerLevel level, BlockPos p) { return level.isLoaded(p) && opens(level, p) && !level.getBlockState(p).is(Blocks.OBSIDIAN); }
+    private static BlockPos lavaOpening; // the wall before a pool he opens on purpose from a few blocks off, his bucket on him (obsOpening)
+    /** By the wall at p, and it's his to open here: no diamond pick (with one the obsidian work opens it, its water ready), a bucket on him. */
+    private static boolean lavaOpens(ClaudeEntity g, BlockPos p) { return p.distSqr(g.blockPosition()) <= 8 * 8 && !diamondPick(g) && (holding(g, Items.BUCKET) || holding(g, Items.WATER_BUCKET)); }
+    /** The pool behind the wall at p, for a portal, and no diamond pick on him: the pick made first or the lava taken a bucket at a time, priced; for the lava, the wall opened once he's by it. Null: the walk there. */
+    private static String lavaShutIn(ClaudeEntity g, ServerLevel level, Skills.Step st, BlockPos p) {
+        if (diamondPick(g) || !(holding(g, Items.BUCKET) || holding(g, Items.WATER_BUCKET))) return null;
+        int n = buildOrder.length - g.inventory.count(s -> s.is(Items.OBSIDIAN)), gems = g.inventory.count(s -> s.is(Items.DIAMOND)); double sp = com.claudemod.entity.life.Decide.sprint(), fetch = 0;
+        if (gems < 3) for (var c : com.claudemod.entity.life.ChestLedger.where(g, level, s -> s.is(Items.DIAMOND))) { gems += c.count(); fetch += 2 * c.dist() / sp; if (gems >= 3) break; }
+        BlockPos up = g.house != null ? g.house.outside() : g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.entrance : p; double way = Math.sqrt(up.distSqr(p)) / sp; // shortcut: a straight line, the walk by his stairs is longer; BaseYard.wayS once the two prices come close live
+        String pickL = "a diamond pickaxe first, the obsidian made there", lavaL = "its lava, a bucket at a time";
+        var pick = gems < 3 ? com.claudemod.entity.life.Decide.Option.out(pickL, "3 diamonds make one, he has " + gems)
+            : com.claudemod.entity.life.Decide.Option.of(pickL, fetch + 3 * com.claudemod.entity.life.Weights.w("portal.diamond_s", 60) + n * com.claudemod.entity.life.Weights.w("portal.obsidian_s", 15) + way, "3 of his " + gems + " diamonds, " + n + " obsidian mined at the pool");
+        var lava = com.claudemod.entity.life.Decide.Option.of(lavaL, n * (2 * way + com.claudemod.entity.life.Weights.w("portal.cast_cell_s", 9)), "a trip a cell, ~" + Math.round(2 * way) + " s there and back to where there's room for a frame");
+        if (com.claudemod.entity.life.Decide.choose(g, "portal.shut_lava", "a portal, the lava he knows shut in behind " + p.toShortString(), true, List.of(pick, lava)) == pick) {
+            g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("obtain", "diamond_pickaxe", 1));
+            return "the lava I know is behind the wall at " + p.toShortString() + ": a diamond pickaxe first (3 of my " + gems + " diamonds), then the frame's obsidian made there";
+        }
+        BlockPos t = lavaShut(level, p.above()) ? p.above() : p; // (the head-high cell first: a pool a cell deep sits behind it)
+        if (!lavaOpens(g, p)) return null; // (not there yet: the walk)
+        if (obsSkip == null) obsReset();
+        BlockPos s = obsStand(g, level, t); Runnable again = () -> g.skillQueue.addFirst(st);
+        if (s == null || obsSkip.contains(t) || !obsMayBreak(g, level, t, "the lava behind it")) { g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.WALK, p, g.tickCount); again.run(); return "no safe spot to open the wall at " + t.toShortString() + " from: not this lava"; }
+        String w = obsGoStand(g, level, s, t, again, "a spot to open the wall before the lava at " + t.toShortString()); if (w != null) return w;
+        lavaOpening = t.immutable(); g.tasks.add(new Task.Break(t)); again.run();
+        return "opening " + t.toShortString() + ", the wall before the lava I know";
+    }
     /** No lava in sight for the portal: back to the nearest he saw, or explore for one (3 goes). Null: nothing left to try. */
     static String goToLava(ClaudeEntity g, ServerLevel level, Skills.Step st) {
         { Meant mt = lavaTheyMean(g, level); if (mt != null && mt.lava() == null) { String go = obsToMeant(g, level, mt, () -> g.skillQueue.addFirst(st)); if (go != null) return go; } } // the lava they pointed to before any he remembers
         { java.util.regex.Matcher m = java.util.regex.Pattern.compile("(-?\\d+)[ ,_]+(-?\\d+)[ ,_]+(-?\\d+)").matcher(st.target()); if (m.find()) { BlockPos told = new BlockPos(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3))); BlockPos lv = null; for (BlockPos q : BlockPos.betweenClosed(told.offset(-8, -3, -8), told.offset(8, 3, 8))) if (level.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA) && level.getFluidState(q).isSource()) { lv = q.immutable(); break; } if (lv != null && !lavaSeen(g).contains(lv)) lavaSeen(g).addFirst(lv); } } // a pool they (or the plan) named: known like one he saw (sightings don't outlive a restart; told the pool's spot, he went strip-mining for lava)
         BlockPos best = null; double bd = 400.0 * 400.0;
         for (BlockPos p : lavaSeen(g)) {
-            if (level.isLoaded(p) && !(level.getFluidState(p).is(net.minecraft.tags.FluidTags.LAVA) && level.getFluidState(p).isSource())) continue; // (gone: flowed off, or patched)
-            if (g.attempts.within(com.claudemod.entity.life.Attempts.Kind.WALK, p, g.tickCount, 20 * 600) || g.attempts.within(com.claudemod.entity.life.Attempts.Kind.SENT_FROM, p, g.tickCount, 20 * 120)) continue;
-            double d = p.distSqr(g.blockPosition()); if (d < bd) { bd = d; best = p; }
+            boolean shut = lavaShut(level, p); double d = p.distSqr(g.blockPosition());
+            String no = level.isLoaded(p) && !lavaSrc(level, p) && !shut ? "no lava source there now (" + level.getBlockState(p).getBlock().getName().getString() + ")" // (flowed off, or used up)
+                : g.attempts.within(com.claudemod.entity.life.Attempts.Kind.WALK, p, g.tickCount, 20 * 600) ? "a walk there failed in the last 10 minutes"
+                : g.attempts.within(com.claudemod.entity.life.Attempts.Kind.SENT_FROM, p, g.tickCount, 20 * 120) && !(shut && lavaOpens(g, p)) ? "sent there in the last 2 minutes" : null;
+            if (no != null) { ClaudeMod.LOGGER.info("[Claude life] lava list: not to {}: {} (ClaudeLife.goToLava)", p.toShortString(), no); continue; }
+            if (d < bd) { bd = d; best = p; }
         }
+        if (best != null && lavaShut(level, best)) { String o = lavaShutIn(g, level, st, best); if (o != null) return o; }
         if (best != null) {
             g.attempts.fail(com.claudemod.entity.life.Attempts.Kind.SENT_FROM, best, g.tickCount); // (sent there just now; a WALK mark here made the walk itself skip at once: "back to the lava I saw", then off branch-mining 200 blocks away)
             if (downHisMine(g, best)) bpWalkTo(g, best); // (down his mine: by its rows)

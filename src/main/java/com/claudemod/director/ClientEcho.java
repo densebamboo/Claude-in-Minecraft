@@ -72,7 +72,7 @@ public final class ClientEcho {
     public static String lastSent = "";
 
     /** A test's clean slate (a client that was never told anything). */
-    public static void reset(ClaudeEntity g) { heard.remove(g.getUUID()); shown.remove(g.getUUID()); back.remove(g.getUUID()); up.remove(g.getUUID()); lastSent = ""; }
+    public static void reset(ClaudeEntity g) { heard.remove(g.getUUID()); shown.remove(g.getUUID()); back.remove(g.getUUID()); up.remove(g.getUUID()); readFor.remove(g.getUUID()); lastSent = ""; }
 
     /** A mod's message the server sent him: what it tells his client (FakeGameListener.send). */
     public static void heard(ServerPlayer p, CustomPacketPayload payload) {
@@ -113,7 +113,7 @@ public final class ClientEcho {
         for (CustomPacketPayload p : came) { String c = p.getClass().getName().replace('.', '/'); List<Message> ms = messages(p.type().id().getNamespace()); if (ms == null) { reading = true; continue; }
             for (Message m : ms) { if (m.told() == null || !m.told().after().contains(c) || closed(g, m) != null) continue; if (near == null) near = near(g, menu); String no = m.shapes().stream().anyMatch(Shape::known) ? cant(g, menu, near, m) : "I can't fill it"; List<String> to = no == null ? can : not; String say = no == null ? said(m) : m.id().getPath() + ", " + no; if (!to.contains(say)) to.add(say); } }
         if (!can.isEmpty() || !not.isEmpty()) up.computeIfPresent(g.getUUID(), (k, u) -> new Up(u.mod(), u.at(), true));
-        if (reading) return null; if (can.isEmpty() && not.isEmpty()) return ". What a player could do there I can't: " + String.join("; ", not); if (can.isEmpty()) return "";
+        if (reading) return null; if (can.isEmpty() && !not.isEmpty()) return ". What a player could do there I can't: " + String.join("; ", not); if (can.isEmpty()) return "";
         ClaudeMod.LOGGER.info("[Claude hands] to {} he can answer: {}; not: {} (ClientEcho.answers)", came.stream().map(p -> p.type().id()).toList(), can, not);
         return ". I can answer it from here: " + String.join("; ", can) + ". " + how(g) + (not.isEmpty() ? "" : " Not mine to send: " + String.join("; ", not) + ".");
     }
@@ -532,6 +532,11 @@ public final class ClientEcho {
 
     // ------------------------------------------------------------------ sent
 
+    /** The wait of a message that can't go before those mods' code is read. It ends as they are: asked again each second it was "round in circles" after six, and the message never went (stage 2914). */
+    private record Reading(com.claudemod.entity.life.Task.Wait task, Set<String> mods) {}
+    private static final Map<UUID, Reading> readFor = new HashMap<>();
+    public static boolean read(ClaudeEntity g, com.claudemod.entity.life.Task.Wait t) { Reading r = readFor.get(g.getUUID()); return r != null && r.task() == t && byMod.keySet().containsAll(r.mods()) && readFor.remove(g.getUUID(), r); }
+
     /** gui send &lt;message&gt; &lt;values&gt;: a mod's message, filled from what his client knows, handed to the mod's own server handler. menu: the window he has open, null for none. */
     static String send(ClaudeEntity g, AbstractContainerMenu menu, Skills.Step st) {
         List<String> w = new ArrayList<>(); var tok = java.util.regex.Pattern.compile("\"[^\"]*\"|\\[|]|[^\\s,\\[\\]]+").matcher(st.target() == null ? "" : st.target()); while (tok.find()) w.add(tok.group());
@@ -539,7 +544,7 @@ public final class ClientEcho {
         String name = w.get(1).toLowerCase(); int colon = name.indexOf(':'); var near = near(g, menu); Set<String> mods = new java.util.LinkedHashSet<>(near.mods.keySet()); if (colon > 0) mods.add(name.substring(0, colon));
         Message msg = null; boolean reading = false;
         for (String mod : mods) { List<Message> ms = messages(mod); reading |= ms == null; if (ms != null) for (Message m : ms) if (msg == null && (colon > 0 ? m.id().toString() : m.id().getPath()).equals(name)) msg = m; }
-        if (msg == null && reading) { g.skillQueue.addFirst(st); g.tasks.add(new com.claudemod.entity.life.Task.Wait(20, false)); return "my client is still reading what " + String.join(", ", mods) + " lets a player send: a moment, then this again"; }
+        if (msg == null && reading) { g.skillQueue.addFirst(st); var wait = new com.claudemod.entity.life.Task.Wait(20 * 60, false); readFor.put(g.getUUID(), new Reading(wait, Set.copyOf(mods))); g.tasks.add(wait); return "my client is still reading what " + String.join(", ", mods) + " lets a player send: a moment, then this again"; }
         if (msg == null) { ClaudeMod.LOGGER.info("[Claude hands] his client won't send {}: no such message of {} (ClientEcho.send)", name, mods); return "failed: " + (mods.isEmpty() ? "nothing of any mod is in my hand, on me or in my reach" : String.join(", ", mods) + " registered no message " + name + " a client sends (the window, or a look at the thing, lists the ones it did)"); }
         String no = cant(g, menu, near, msg); if (no != null) return refuse(msg, no); boolean open = windowOf(menu, msg) || modOf(menu) != null && messages(modOf(menu)) != null && messages(modOf(menu)).contains(msg);
         CustomPacketPayload payload = null; Fill f = null; String why = null;

@@ -791,7 +791,11 @@ public final class Hands {
         if (!sl.mayPlace(in)) { // a result slot (a craft, a cut, a smelt, a trade): a click takes what it made; 64 asked is the shift-click, all it can make
             if (n >= 64) menu.clicked(idx, 0, ClickType.QUICK_MOVE, g);
             else for (int k = 0, got = 0; got < n && k < 64 && sl.getItem().is(item) && sl.mayPickup(g); k++) { got += sl.getItem().getCount(); menu.clicked(idx, 0, ClickType.PICKUP, g); stow(g, menu); }
-        } else if (n >= had) menu.clicked(idx, 0, ClickType.QUICK_MOVE, g); // all of it: the shift-click
+        } else if (n >= had) { // all of it: the shift-click; a mod's window may have none of its own, and nothing moves: then a plain click, as a player does next (2911)
+            menu.clicked(idx, 0, ClickType.QUICK_MOVE, g); boolean theirs = sl.container != g.getInventory(), room = g.getInventory().getFreeSlot() >= 0 || g.getInventory().getSlotWithRemainingSpace(sl.getItem()) >= 0;
+            if (theirs && room && sl.getItem().is(item) && sl.getItem().getCount() >= had) { menu.clicked(idx, 0, ClickType.PICKUP, g); stow(g, menu); }
+            if (theirs && sl.getItem().is(item) && sl.getItem().getCount() >= had) return "failed: " + nm + " stayed in slot " + idx + (room ? ": a click doesn't move it" : ": my pack is full");
+        }
         else { menu.clicked(idx, 0, ClickType.PICKUP, g); for (int i = 0; i < had - n; i++) menu.clicked(idx, 1, ClickType.PICKUP, g); } // some of it: picked up, the rest put back one by one
         stow(g, menu);
         if (!sl.mayPlace(in) && sl.getItem().is(item) && sl.mayPickup(g)) return "took " + nm + " from slot " + idx + "; it still shows " + stack(sl.getItem()) + ": a slot nothing goes into that still shows a thing after a take gives more (a list's entry gives as many as it can each step): set the take's count to all you want, in one step, never one step per item"; // (request 114 by chat, 12-12: the table's iron taken one step at a time, the 150 s gone)

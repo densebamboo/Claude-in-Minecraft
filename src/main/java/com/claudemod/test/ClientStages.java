@@ -34,10 +34,12 @@ final class ClientStages {
     private ClientStages() {}
     private static final List<String> lines = new ArrayList<>();
     private static String last;
-    private static int done;
+    private static int done; private static long began;
+    /** That many seconds have gone on the clock too: his client reads the mod's code beside the game, and a test server runs through 20 s of game in one. */
+    private static boolean real(int s) { return System.nanoTime() - began > s * 1_000_000_000L; }
 
     static boolean run(int stage0, int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        c.nextPlanTick = c.tickCount + 20 * 600; if (t[0] == 1 && stage0 != 2896 && stage0 != 2915) { ClaudeBodyTest.scenarioReset(c); ClientEcho.reset(c); OtherModSends.RAN.clear(); lines.clear(); last = null; done = 0; page = 0; }
+        c.nextPlanTick = c.tickCount + 20 * 600; if (t[0] == 1) began = System.nanoTime(); if (t[0] == 1 && stage0 != 2896 && stage0 != 2915) { ClaudeBodyTest.scenarioReset(c); ClientEcho.reset(c); OtherModSends.RAN.clear(); lines.clear(); last = null; done = 0; page = 0; }
         if (t[0] > 30 && c.lastSkillLine != null && !c.lastSkillLine.isEmpty() && !c.lastSkillLine.equals(last)) lines.add(last = c.lastSkillLine);
         return switch (stage0) { case 2889 -> st2889(stage, t, c, h, level, mock); case 2890 -> st2890(stage, t, c, h, level, mock); case 2891 -> st2891(stage, t, c, h, level, mock); case 2892 -> st2892(stage, t, c, h, level, mock);
             case 2893 -> st2893(stage, t, c, h, level, mock); case 2894 -> st2894(stage, t, c, h, level, mock); case 2895 -> st2895(stage, t, c, h, level, mock); case 2911 -> st2911(stage, t, c, h, level, mock); case 2912 -> st2912(stage, t, c, h, level, mock); case 2913 -> st2913(stage, t, c, h, level, mock); case 2914 -> st2914(stage, t, c, h, level, mock); case 2915 -> st2915(stage, t, c, h, level, mock); default -> st2896(stage, t, c, h, level, mock); };
@@ -47,7 +49,7 @@ final class ClientStages {
     private static void order(ClaudeEntity c, ServerPlayer[] mock, String words, String... steps) { JsonArray a = new JsonArray(); for (int i = 0; i < steps.length; i += 2) { JsonObject o = new JsonObject(); o.addProperty("skill", steps[i]); o.addProperty("target", steps[i + 1].replaceFirst(" x\\d+$", "")); o.addProperty("count", steps[i + 1].matches(".* x\\d+") ? Integer.parseInt(steps[i + 1].replaceFirst(".* x", "")) : 1); o.addProperty("where", "near_you"); a.add(o); } ClaudeLife.command(c, mock[0], a, words); }
     private static String now(ClaudeEntity c, ServerPlayer[] mock, String send) { String r = ClaudeLife.testSkill(c, mock[0], "gui", "send " + send, 1); return r == null ? "" : r; }
     /** The order is done and settled, or its 20 s are up (his client reads the mod's own code the first time it comes up). */
-    private static boolean over(int[] t, ClaudeEntity c) { boolean idle = !c.commandActive && c.skillQueue.isEmpty() && c.tasks.isEmpty() && c.currentTask == null; done = idle && t[0] > 32 ? done + 1 : 0; return done > 5 || t[0] >= 30 + 20 * 20; }
+    private static boolean over(int[] t, ClaudeEntity c) { boolean idle = !c.commandActive && c.skillQueue.isEmpty() && c.tasks.isEmpty() && c.currentTask == null; done = idle && t[0] > 32 ? done + 1 : 0; return done > 5 || t[0] >= 30 + 20 * 20 && real(20); }
     private static String sent(String what) { return lines.stream().filter(l -> l.contains(what)).reduce("", (a, b) -> a + " | " + b); }
     private static void end(ClaudeEntity c, ServerLevel level, GameTestHelper h) { if (c.containerMenu != c.inventoryMenu) c.closeContainer(); for (BlockPos p : BlockPos.betweenClosed(at(h, 3, 2, 6), at(h, 12, 5, 10))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3); ClaudeBodyTest.hEnd(c, level, at(h, 2, 2, 8)); }
 
@@ -83,8 +85,9 @@ final class ClientStages {
     /** Stage 2891: a pick from a list. The radio's server sends his client the stations when he uses it, each a name and an id: "send tune "Home Base"" sends that station's id, and the radio is tuned to it. Before he was sent the list, and for a station that isn't on it, it's refused, and he's told which there are. In 20 s. */
     private static boolean st2891(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 10) start(c, h, level, mock, OtherModSends.RADIO.get());
-        if (t[0] == 30) order(c, mock, "tune your radio to Home Base", "gui", "send tune \"Home Base\"", "use_item", "othermod:radio", "gui", "send tune \"Home Base\"");
+        if (t[0] == 30) order(c, mock, "tune your radio to Home Base", "gui", "send tune \"Home Base\""); // (too early: an order of its own, a step that fails drops the rest)
         if (t[0] <= 30 || !over(t, c)) return true;
+        if (page == 0) { page = 1; done = 0; t[0] = 31; order(c, mock, "use the radio, then tune it to Home Base", "use_item", "othermod:radio", "gui", "send tune \"Home Base\""); return true; } page = 0;
         String name = c.getMainHandItem().getHoverName().getString(), sends = ClientEcho.lastSent, none = now(c, mock, "tune Nowhere"), after = ClientEcho.lastSent; int ran = OtherModSends.RAN.size(); end(c, level, h);
         check(name.equals("Home Base"), "the radio is on \"" + name + "\", Home Base asked for: " + lines); check(sends.contains("othermod:tune (station=\"Home Base\")"), "what his client sent isn't logged: " + sends);
         check(ran == 1 && sent("gui send").contains("hasn't put it up"), "the station went out before his client was sent the list (" + ran + " sent): " + lines);
@@ -115,8 +118,8 @@ final class ClientStages {
         if (t[0] == 10) { start(c, h, level, mock, OtherModSends.CHART.get()); level.setBlock(gold, Blocks.GOLD_BLOCK.defaultBlockState(), 3); level.setBlock(far, Blocks.GOLD_BLOCK.defaultBlockState(), 3); for (BlockPos p : BlockPos.betweenClosed(at(h, 5, 2, 6), at(h, 5, 5, 8))) level.setBlock(p, Blocks.STONE.defaultBlockState(), 3); }
         if (t[0] == 30) order(c, mock, "mark the gold block on your chart", "gui", "send mark " + xyz(gold));
         if (t[0] <= 30 || !over(t, c)) return true;
-        String hid = sent("gui send"), off = now(c, mock, "mark " + xyz(far)); int ran = OtherModSends.RAN.size(); String before = ClientEcho.lastSent;
-        for (BlockPos p : BlockPos.betweenClosed(at(h, 5, 2, 6), at(h, 5, 5, 8))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+        String hid = sent("gui send"); for (BlockPos p : BlockPos.betweenClosed(at(h, 5, 2, 6), at(h, 5, 5, 8))) level.setBlock(p, Blocks.AIR.defaultBlockState(), 3);
+        String off = now(c, mock, "mark " + xyz(far)); int ran = OtherModSends.RAN.size(); String before = ClientEcho.lastSent; // (the wall gone first: it hid this one too)
         String open = now(c, mock, "mark " + xyz(gold)); BlockPos on = marked(c); end(c, level, h);
         check(ran == 0 && before.isEmpty(), "a place he can't see or reach was sent (" + ran + "): " + hid + " | " + off);
         check(hid.contains("failed") && hid.contains("don't see a block there"), "behind the wall: " + hid); check(off.contains("failed") && off.contains("out of my reach"), "9 off: " + off);
@@ -130,7 +133,7 @@ final class ClientStages {
         if (t[0] == 10) start(c, h, level, mock, OtherModSends.WAND.get());
         if (t[0] == 30) order(c, mock, "turn the wand", "gui", "send turn 5000");
         if (t[0] <= 30 || !over(t, c)) return true;
-        var pack = c.getInventory().items; ItemStack wand = pack.get(0); String much = sent("gui send"), dial = now(c, mock, "set_dial 1 2 3 5 main_hand 1 2 3"); pack.set(0, new ItemStack(OtherModSends.CHART.get())); String place = now(c, mock, "mark 900 70 -900"); pack.set(0, new ItemStack(OtherModSends.RADIO.get())); c.useHeld(); String id = now(c, mock, "tune 00000000-0000-0047-0000-000000000001"); pack.set(0, wand); int ran = OtherModSends.RAN.size(); String before = ClientEcho.lastSent, two = now(c, mock, "turn 2"); var set = c.getMainHandItem().get(DataComponents.CUSTOM_MODEL_DATA); end(c, level, h);
+        var pack = c.getInventory().items; ItemStack wand = pack.get(0); String much = sent("gui send"), dial = now(c, mock, "set_dial 1 2 3 5 main_hand 1 2 3"); pack.set(0, new ItemStack(OtherModSends.CHART.get())); String place = now(c, mock, "mark 900 70 -900"); pack.set(0, new ItemStack(OtherModSends.RADIO.get())); c.useHeld(); String id = now(c, mock, "tune 00000000-0000-0047-0000-000000000003"); pack.set(0, wand); int ran = OtherModSends.RAN.size(); String before = ClientEcho.lastSent, two = now(c, mock, "turn 2"); var set = c.getMainHandItem().get(DataComponents.CUSTOM_MODEL_DATA); end(c, level, h);
         check(ran == 0 && before.isEmpty(), "something made up was sent (" + ran + "): " + much + " | " + place + " | " + id + " | " + dial); check(dial.contains("failed") && dial.contains("nothing of othermod's") || dial.contains("isn't in my hand"), "the dial's message with no dial here: " + dial);
         check(much.contains("failed") && much.contains("5000") && much.contains("somebody told me"), "a number of his own: " + much); check(place.contains("failed") && place.contains("never showed it"), "a place of his own: " + place); check(id.contains("failed") && id.contains("never told of"), "an id of his own: " + id);
         check(set != null && set.value() == 2, "a small turn, which a wheel gives, wasn't sent: " + two);
@@ -142,7 +145,7 @@ final class ClientStages {
     private static boolean st2895(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos vault = at(h, 5, 2, 8); var server = level.getServer(); var ops = server.getPlayerList().getOps();
         if (t[0] == 10) { start(c, h, level, mock, OtherModSends.WAND.get()); level.setBlock(vault, OtherMod.VAULT.get().defaultBlockState(), 3); c.getInventory().items.set(1, new ItemStack(Items.DIAMOND)); server.setFlightAllowed(false); ops.add(new ServerOpListEntry(c.getGameProfile(), 4, false)); }
-        if (t[0] == 30) order(c, mock, "look what the vault can do", "use_on", "othermod:vault", "gui", "send othermod:set_rule true", "look_up", "othermod:wand");
+        if (t[0] == 30) order(c, mock, "look what the vault can do", "use_on", "othermod:vault", "look_up", "othermod:wand", "gui", "send othermod:set_rule true");
         if (t[0] <= 30 || !over(t, c)) return true;
         String rule = sent("gui send"), told = sent("look_up"), window = com.claudemod.director.Hands.describe(c); double y = c.getY();
         String speed = now(c, mock, "othermod:set_speed 50"), gift = now(c, mock, "othermod:grant diamond"), jump = now(c, mock, "othermod:jump 5"); List<String> ran = List.copyOf(OtherModSends.RAN); String before = ClientEcho.lastSent, pick = now(c, mock, "othermod:pick 0 ruby_dust");
@@ -197,15 +200,16 @@ final class ClientStages {
     private static boolean st2914(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos ledger = at(h, 4, 2, 6);
         if (t[0] == 10) { start(c, h, level, mock, null); level.setBlock(ledger, OtherModSends.LEDGER.get().defaultBlockState(), 3); clerk = stand(OtherModSends.CLERK.get().create(level), level, at(h, 4, 2, 8)); porter = stand(OtherModSends.PORTER.get().create(level), level, at(h, 4, 2, 9)); }
-        if (t[0] == 30) order(c, mock, "sign up with the clerk, call it Riverside", "gui", "send othermod:sign yes Riverside", "use_entity", "othermod:clerk", "gui", "send sign yes Riverside");
+        if (t[0] == 30) order(c, mock, "sign up with the clerk, call it Riverside", "gui", "send othermod:sign yes Riverside"); // (too early: an order of its own, a step that fails drops the rest)
         if (t[0] <= 30 || !over(t, c)) return true;
-        String click = sent("use_entity"), signs = sent("gui send"), first = lines.stream().filter(l -> l.contains("gui send")).findFirst().orElse(""), carry = now(c, mock, "othermod:carry 3"), name = clerk.getCustomName() == null ? "" : clerk.getCustomName().getString(); List<String> ran = List.copyOf(OtherModSends.RAN); clerk.discard(); porter.discard();
-        if (page == 0) { page = 1; said = new String[] {click, first, carry, name, ran.toString(), signs}; lines.clear(); OtherModSends.RAN.clear(); done = 0; t[0] = 31; order(c, mock, "write in the ledger", "use_on", "othermod:ledger", "gui", "send write " + xyz(ledger) + " \"two loads\""); return true; }
+        if (page == 0) { page = 1; done = 0; t[0] = 31; order(c, mock, "click the clerk, then sign", "use_entity", "othermod:clerk", "gui", "send sign yes Riverside"); return true; }
+        String click = sent("use_entity"), signs = sent("gui send"), first = lines.stream().filter(l -> l.contains("gui send") && l.contains("failed")).findFirst().orElse(""), carry = now(c, mock, "othermod:carry 3"), name = clerk.getCustomName() == null ? "" : clerk.getCustomName().getString(); List<String> ran = List.copyOf(OtherModSends.RAN); clerk.discard(); porter.discard();
+        if (page == 1) { page = 2; said = new String[] {click, first, carry, name, ran.toString(), signs}; lines.clear(); OtherModSends.RAN.clear(); done = 0; t[0] = 31; order(c, mock, "write in the ledger", "use_on", "othermod:ledger", "gui", "send write " + xyz(ledger) + " \"two loads\""); return true; }
         page = 0; String use = sent("use_on"); end(c, level, h);
         check(!said[0].contains("did nothing") && said[0].contains("othermod:open_desk (desk: clerk, mobId: the ") && said[0].contains("clerk"), "the click that put the clerk's screen up is told as: " + said[0]);
         check(said[0].contains("sign (signed: yes or no, name: text or none)") && !said[0].contains("carry"), "what the clerk's screen can send back isn't said, or the porter's is: " + said[0]);
         check(said[1].contains("failed") && said[1].contains("hasn't put it up"), "signed before any screen was up: " + said[1]); check(said[3].equals("Riverside") && said[4].equals("[sign]"), "the clerk has \"" + said[3] + "\", Riverside asked for; the server got " + said[4]);
-        check(said[5].contains("othermod:signed_up (signed: yes)"), "the clerk's answer to his signature isn't in the result: " + said[5]);
+        check(said[5].contains("othermod:signed_up (signed: yes)") && !said[5].contains("What a player could do"), "the clerk's answer to his signature isn't in the result: " + said[5]);
         check(said[2].contains("failed") && said[2].contains("is another"), "the porter's message with the clerk's screen up: " + said[2]);
         check(use.contains("othermod:open_ledger (at: " + xyz(ledger)) && use.contains("write (at: a place, line: text)"), "the ledger's click is told as: " + use); check(ran.equals(List.of("open_ledger", "write two loads")), "the ledger was clicked once and written in once; the server got " + ran);
         pass(stage, t, "a click that puts a screen up: what came and what can be sent back are said, the contract is signed with its name; not before, not another's; a block of that shape clicked once"); return true;
@@ -222,7 +226,7 @@ final class ClientStages {
         if (t[0] == 40) ChatListener.respond(mock[0], "sign us up with the clerk, call it Riverside", false);
         if (t[0] < 41) return true; String last = com.claudemod.director.ClaudeChat.lastSaid, all = MindStages.api.all();
         if ("signed".equals(last) && rest++ == 60) { net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(c, new OtherModSends.Sealed("Ana")); net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(c, new OtherModSends.Sealed("Ana")); }
-        if (!"ana sealed it".equals(last)) { check(t[0] < 40 + 20 * 40, "after 40 s he last said \"" + last + "\"; the server got " + OtherModSends.RAN + "; told: " + all); return true; }
+        if (!"ana sealed it".equals(last)) { check(t[0] < 40 + 20 * 40 || !real(40), "after 40 s he last said \"" + last + "\"; the server got " + OtherModSends.RAN + "; told: " + all); return true; }
         String name = clerk.getCustomName() == null ? "" : clerk.getCustomName().getString(); clerk.discard(); rest = 0; MindStages.rules();
         check(name.equals("Riverside") && OtherModSends.RAN.equals(List.of("sign")), "the clerk has \"" + name + "\", the server got " + OtherModSends.RAN + ": " + all); check(all.contains("signed_up (signed: yes)"), "the clerk's own answer never reached him: " + all);
         check(all.split("sealed \\(by", -1).length == 2, "the seal came to him " + (all.split("sealed \\(by", -1).length - 1) + " times: " + all); check(!all.contains("othermod:hum"), "the mod's beat reached him: " + all);
@@ -241,7 +245,7 @@ final class ClientStages {
                 : said.contains("With it you can also") ? MindStages.call("b1", "use", "\"on\":\"send set_dial " + xyz(dial) + " 90 main_hand " + xyz(dial) + "\"") : said.contains("{b1}") ? MindStages.call("c1", "say", "\"text\":\"its on 90\"") : "");
         if (t[0] == 40) ChatListener.respond(mock[0], "set that dial to 90", false);
         if (t[0] < 41) return true; int value = level.getBlockState(dial).getValue(OtherModSends.Dial.VALUE); boolean said = "its on 90".equals(com.claudemod.director.ClaudeChat.lastSaid);
-        if (!said) { check(t[0] < 40 + 20 * 30, "the dial stands at " + value + " after 30 s; told: " + MindStages.api.all()); return true; }
+        if (!said) { check(t[0] < 40 + 20 * 30 || !real(30), "the dial stands at " + value + " after 30 s; told: " + MindStages.api.all()); return true; }
         String all = MindStages.api.all(); MindStages.rules(); check(value == 90, "the dial stands at " + value + ", 90 asked for: " + all); check(all.contains("set_dial (pos: a place, value: a number"), "his look never said what he could do with the dial: " + all);
         MindStages.done(stage, t, c, level, o, "looked at the dial, heard he can set it, set it to the 90 they said"); return true;
     }

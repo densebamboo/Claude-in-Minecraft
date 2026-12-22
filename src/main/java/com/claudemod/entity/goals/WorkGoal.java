@@ -6089,7 +6089,7 @@ public class WorkGoal extends Goal {
 
     private int leftSaidTick = -10000;
     private boolean doWait(Task.Wait t) {
-        g.getNavigation().stop();
+        g.getNavigation().stop(); if (com.claudemod.director.ClientEcho.read(g, t)) return true;
         if (t == stepOutWait && stepOutTo != null) g.getMoveControl().setWantedPosition(stepOutTo.getX() + 0.5, stepOutTo.getY(), stepOutTo.getZ() + 0.5, 0.6); // a step-out's wait: still stepping, each tick of it
         if (digInTasks != null && digInTasks.stream().anyMatch(x -> x == t)) { // hiding (up out of reach, or down a hole)
             // still in the cover at all? arrows knock a block a hit (five took him off a tower and he stood below it in "wait" to the end), a tower that never went up is just the ground, and a "hole" into a pond is a swim
@@ -10457,12 +10457,12 @@ public class WorkGoal extends Goal {
      * a player. What came of it (a window opened, the block's state changed, his pack changed, nothing) is Hands.done's to keep
      * for the step's result.
      */
-    private int useFrom, useWait;
+    private int useFrom; private long useWait;
     /** What the server told his game by the click (a screen to put up, most often: he has none, so the result has to say it), what the click did besides, whether that was nothing he can see, and whether a click elsewhere on the thing is still worth a try. */
     private String useCame, useRes, useBack = ""; private boolean useNews, useRetry;
     /** The click was answered with a message to his game: told once the mod's own code says what he can send back to it. null: still being read. */
     private Boolean useAnswered() {
-        String can = com.claudemod.director.ClientEcho.answers(g); if (can == null && useWait++ < 20 * 10) return null;
+        String can = com.claudemod.director.ClientEcho.answers(g); if (can == null) { if (useWait == 0) useWait = System.nanoTime(); if (System.nanoTime() - useWait < 10_000_000_000L) return null; } // (ten seconds of the clock, not of the game: the code is read beside it)
         String came = useCame; useCame = null; if (can != null && can.isEmpty() && useRetry) { useBack = "; the server told my game " + came; useN = 0; useAim = 2; return false; }
         return com.claudemod.director.Hands.done(g, useRes + (can != null && can.isEmpty() && useNews ? "" : ": the server answered my game with " + came + (can == null ? ". What I can send back to that is still being read: look at it again in a few seconds" : can.isEmpty() ? ", and nothing else changed that I can see" : can)));
     }

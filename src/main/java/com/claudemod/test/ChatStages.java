@@ -158,6 +158,7 @@ final class ChatStages {
         clean(t, c, h, level); var none = new com.google.gson.JsonObject(); BlockPos me = h.absolutePos(new BlockPos(2, 2, 8));
         if (t[0] == 10) { ClaudeBodyTest.vilStart(c, mock, h, level, 1, 0f); com.claudemod.entity.life.Watchdog.reset(c); c.setTarget(mock[0]); sSpawn = level.getSharedSpawnPos(); level.setDefaultSpawnPos(me.offset(-60, 0, 0), 0f);
             mock[0].teleportTo(level, me.getX() + 0.5, me.getY(), me.getZ() + 5.5, 180f, 0f); c.playerGoal = ""; c.furnaceReadyAt.clear(); }
+        if (t[0] == 18) c.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES, mock[0].getEyePosition());
         if (t[0] == 20) {
             check47(com.claudemod.entity.life.Whereabouts.seesNow(c, mock[0]), "setup: he doesn't see them 5 off", c, h, level, mock);
             String near = com.claudemod.director.ClaudeChat.replyTruth(c, mock[0], "hey! yeah, i'm in the swamp by my furnace finishing some bread. come on over", none, "hey! there you are!");

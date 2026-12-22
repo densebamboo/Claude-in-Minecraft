@@ -215,10 +215,11 @@ final class CompanionStages {
             var sleeper = villager(level, o.offset(0, 0, 3), mobs); sleeper.startSleeping(o.offset(0, 0, 3));
             start(c, level, o, 180f);
             mock[0].teleportTo(level, o.getX() - 2.5, o.getY(), o.getZ() + 2.5, 0f, 0f); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-            level.setDayTime(6000); // (night falls with their ask, t 10: the ask is what's tried first, as live; their own spawn bed by him live was out for him too)
+            s02T = -1; level.setDayTime(6000); // (night falls with their ask, t 10: the ask is what's tried first, as live; their own spawn bed by him live was out for him too)
             return true;
         }
-        if (t[0] == 10) { boolean occ = level.getBlockState(o.offset(0, 0, 3)).getValue(BedBlock.OCCUPIED), asleep = mobs.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.LivingEntity le && le.isSleeping());
+        if (t[0] >= 10 && s02T < 0) { if (t[0] < 200 && com.claudemod.director.ClaudeLife.sleepingVillager(level, o.offset(0, 0, 3)) == null) return true; // (the far pad's chunks are new: the level's own entity look-up didn't have the sleeper yet for ~1 s in a list run, so his bed read "someone's in it", not a villager to wake)
+            boolean occ = level.getBlockState(o.offset(0, 0, 3)).getValue(BedBlock.OCCUPIED), asleep = mobs.stream().anyMatch(e -> e instanceof net.minecraft.world.entity.LivingEntity le && le.isSleeping());
             if (!occ || !asleep) { clean(c, h, level, mock, mobs); check(false, "setup: bed A not taken by the sleeping villager (occupied " + occ + ", asleep " + asleep + ")"); }
             level.setDayTime(18000); said.clear(); c.setTarget(mock[0]); com.claudemod.director.ClaudeLife.command(c, mock[0], steps("sleep", "", 1, "near_you"), "go to sleep claude", "replace"); s02T = t[0]; return true; }
         if (t[0] < 12) return true;

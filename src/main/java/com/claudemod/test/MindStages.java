@@ -50,6 +50,7 @@ final class MindStages {
                 case 2970 -> st2970(stage, t, c, h, level, mock);
                 case 2972 -> st2972(stage, t, c, h, level, mock);
                 case 2973 -> st2973(stage, t, c, h, level, mock);
+                case 2962 -> st2962(stage, t, c, h, level, mock);
                 case 2961 -> st2961(stage, t, c, h, level, mock);
                 case 2960 -> st2960(stage, t, c, h, level, mock);
                 case 2959 -> st2959(stage, t, c, h, level, mock);
@@ -164,7 +165,7 @@ final class MindStages {
 
     /** Stage 2979: his hands on a job that goes nowhere, up and down the same two spots. He's woken after about 30 s with what, where and what is in the way, his hands still on it; on his `stop` they're free. Then one that ends the same way twice: told at the second. */
     private static boolean st2979(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        BlockPos o = scene(t, 54550, c, h, level, mock), a = o.offset(4, 0, 0), b = o.offset(-4, 0, 0), top = o.offset(0, 9, -8);
+        BlockPos o = scene(t, 54550, c, h, level, mock), a = o.offset(5, 0, 0), b = o.offset(-3, 0, 0), /* (he turns 2 before them, well inside his squares of ground: on the edge of one, a first step over it half a minute on was new ground) */ top = o.offset(0, 9, -8);
         if (t[0] == 10) level.setBlock(top.below(), Blocks.STONE.defaultBlockState(), 2);
         if (t[0] == 20) lead(said -> said.contains("walk a bit") ? call("a1", "go", "\"to\":\"" + xyz(a) + "\"") : said.contains("up there") ? call("c1", "go", "\"to\":\"" + xyz(top) + "\"") : said.contains("{c1}") ? call("c2", "go", "\"to\":\"" + xyz(top) + "\"") : said.contains("{c2}") ? call("c3", "go", "\"to\":\"" + xyz(o.offset(14, 0, 14)) + "\"") : said.contains("some iron") ? call("e1", "go", "\"to\":\"" + xyz(o.offset(-14, 0, 14)) + "\"") : said.contains("three times over") ? call("f1", "stop", "") : said.contains("isn't getting on") ? call(said.contains("failed twice") ? "d1" : "b1", "stop", "") : "");
         if (t[0] == 40) ChatListener.respond(mock[0], "walk a bit", false);
@@ -228,6 +229,22 @@ final class MindStages {
         if (t[0] == 160) { ClaudeBodyTest.check(got == 1, "the bucket on the water at " + xyz(pond) + ": " + all); ChatListener.respond(mock[0], "and by its name", false); }
         if (got == 2) { rules(); done(stage, t, c, level, o, "both buckets full, by the spot and by name"); return true; }
         ClaudeBodyTest.check(t[0] < 300, "the bucket on \"water\" with one source left two blocks off: " + all);
+        return true;
+    }
+
+    /** Stage 2962 (the dragon run of 12-22: lava stopped his body three times while his mind looked for lava, and nobody told it; gravel in two of his looks, then "no gravel lying open within 44 blocks", 41 from it): what his eyes pass while his hands work he hears of once, and finds again by its name. */
+    private static boolean st2962(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 54950, c, h, level, mock), gap = o.offset(15, 0, -9), gravel = o.offset(9, 0, -13), lava = o.offset(12, -1, -12); // (a shed with one opening: nothing in it shows from outside)
+        if (t[0] == 2) { for (int y = 0; y < 5; y++) { for (int x = 4; x <= 13; x++) level.setBlock(o.offset(x, y, -9), Blocks.STONE.defaultBlockState(), 3); for (int z = -16; z <= -9; z++) level.setBlock(o.offset(4, y, z), Blocks.STONE.defaultBlockState(), 3); } level.setBlock(gravel, Blocks.GRAVEL.defaultBlockState(), 3); level.setBlock(lava, Blocks.LAVA.defaultBlockState(), 3); }
+        if (t[0] == 20) lead(said -> said.contains("over there") ? call("a1", "go", "\"to\":\"" + xyz(gap) + "\"") : said.contains("any lava") ? call("a2", "look", "\"at\":\"lava\"") : said.contains("back here") ? call("a3", "go", "\"to\":\"" + xyz(o.offset(-10, 0, 6)) + "\"") : said.contains("seen gravel") ? call("a4", "look", "\"at\":\"gravel\"") : said.contains("dig some") ? call("a5", "skill", "\"name\":\"collect\",\"target\":\"gravel\",\"count\":1") : said.contains("walk to it") ? call("a6", "go", "\"to\":\"gravel\"") : "");
+        if (t[0] == 60) ChatListener.respond(mock[0], "go over there", false);
+        if (t[0] < 60) return true; String all = api.all();
+        if (t[0] == 260) { ClaudeBodyTest.check(c.blockPosition().closerThan(gap, 3), "not at the opening: " + c.blockPosition()); String s = String.valueOf(c.mind.kinds()); for (BlockPos q : List.of(gravel, lava)) ClaudeBodyTest.check(s.contains(xyz(q)), "he stood before " + xyz(q) + " and it left nothing with him: " + s); ChatListener.respond(mock[0], "any lava?", false); }
+        if (t[0] == 300) { String s = all; for (String w : List.of("gravel at " + xyz(gravel), "lava at " + xyz(lava))) ClaudeBodyTest.check(s.matches("(?s).*New to your eyes: [^\n]*" + w + ".*"), "he stood before the " + w + " and was told nothing: " + s); ClaudeBodyTest.check(s.contains("lava in sight at " + xyz(lava)), "looking for lava with it before him: " + s); ChatListener.respond(mock[0], "come back here", false); }
+        if (t[0] == 560) { ClaudeBodyTest.check(!c.blockPosition().closerThan(gravel, 20), "not back: " + c.blockPosition()); ChatListener.respond(mock[0], "have you seen gravel?", false); }
+        if (t[0] == 600) { ClaudeBodyTest.check(all.contains("You last saw gravel at " + xyz(gravel)), "asked where gravel is: " + all.substring(Math.max(0, all.length() - 900))); ChatListener.respond(mock[0], "so walk to it", false); }
+        if (t[0] > 600 && c.blockPosition().closerThan(gravel, 4)) { rules(); done(stage, t, c, level, o, "told of the lava and the gravel once, and back at the gravel by its name"); return true; }
+        ClaudeBodyTest.check(t[0] < 1000, "told to walk to the gravel he saw, he's at " + c.blockPosition() + ": " + all.substring(Math.max(0, all.length() - 900)));
         return true;
     }
 

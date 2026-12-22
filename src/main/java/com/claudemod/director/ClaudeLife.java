@@ -3015,7 +3015,7 @@ public final class ClaudeLife {
                         return "failed: no trees I can walk to within 100 blocks, and I can't go looking right now (" + leg + ")";
                     }
                     if (target.contains("obsidian")) { ClaudeMod.LOGGER.info("[Claude life] collect obsidian x{}: none lying about to mine: made at lava instead (make_obsidian), nothing built (ClaudeLife collect)", Math.max(1, count)); g.skillQueue.addFirst(new Skills.Step("make_obsidian", "obsidian", Math.max(1, count), st.where())); return "no obsidian lying about to mine: making " + Math.max(1, count) + " at the lava instead (water over it, mined with a diamond pick)"; } // (04:53 "failed ... build_portal makes the frame's obsidian itself" sent the planner to build_portal: a frame they never asked for)
-                    return noneNearby(target);
+                    return noneNearby(target) + (com.claudemod.mind.Mind.lastSaw(g, target).isEmpty() ? "" : "." + com.claudemod.mind.Mind.lastSaw(g, target));
                 }
                 if (found.size() > 1) found = byWalkRisk(g, level, found); // (the cheapest first by the walk and its danger, Decide.walkRisk, not the nearest; out of runSkill0, at the JVM's 64 KB)
                 BlockState sample = level.getBlockState(found.get(0));

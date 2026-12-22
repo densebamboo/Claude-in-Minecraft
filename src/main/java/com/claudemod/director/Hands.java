@@ -130,7 +130,7 @@ public final class Hands {
     static List<BlockPos> seen(ClaudeEntity g, ServerLevel level, java.util.function.Predicate<BlockState> b, int r, int max) {
         BlockPos me = g.blockPosition(); List<BlockPos> out = new ArrayList<>();
         for (BlockPos q : BlockPos.betweenClosed(me.offset(-r, -8, -r), me.offset(r, 8, r)))
-            if (level.isLoaded(q) && b.test(level.getBlockState(q)) && (ClaudeLife.canSee(g, level, q) || Primitives.ownBuild(g, q) != null)) out.add(q.immutable());
+            if (level.isLoaded(q) && b.test(level.getBlockState(q)) && (ClaudeLife.canSee(g, level, q) || Perception.seesFluid(g, level, q) || Primitives.ownBuild(g, q) != null)) out.add(q.immutable()); // (water and lava stop no ray of canSee's: "no water in your sight" two blocks from the lake)
         out.sort(Comparator.comparingDouble(q -> q.distSqr(me)));
         return out.size() > max ? new ArrayList<>(out.subList(0, max)) : out;
     }

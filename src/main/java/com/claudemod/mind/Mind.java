@@ -137,6 +137,7 @@ public final class Mind {
         if (hands != null && hands.job.ended >= 0) end();
         while (hands == null && !line.isEmpty()) begin(line.poll());
         if (hands != null) headway(); else { along(); safe(); }
+        eyes();
         for (Call c : List.copyOf(owed.values())) if (c.name.equals("wait") && g.tickCount - c.at >= 20 * Math.min(WAIT_MAX, Tools.num(c.in, "timeout_seconds", WAIT_MAX)))
             answer(c, "No news. The wait ended after " + (g.tickCount - c.at) / 20 + " seconds.", null);
         talk.tick();
@@ -149,6 +150,22 @@ public final class Mind {
     private static final int ALONE = 20 * 300;
     /** Awake for a minute, if he rests. */
     void stir() { if (resting()) aloneAt = g.tickCount - ALONE + 20 * 60; }
+
+    /** Where he last saw each kind of block, by world. */
+    final Map<Object, Map<net.minecraft.world.level.block.Block, BlockPos>> kinds = new java.util.HashMap<>(); private BlockPos eyed; private Tools.Eyes eyes;
+    /** What his eyes pass while his hands are on something: a kind that's new to them he hears of once, with his next news. */
+    private void eyes() {
+        var level = (net.minecraft.server.level.ServerLevel) g.level(); if (eyes != null && eyes.level != level) eyes = null;
+        if (eyes == null) { if (g.tickCount % 40 != 23 || eyed != null && eyed.closerThan(g.blockPosition(), 4)) return; eyes = new Tools.Eyes(level, g.blockPosition()); }
+        if (!eyes.on(g, 1_000_000)) return;
+        boolean first = eyed == null; eyed = eyes.from; var here = kinds.computeIfAbsent(level.dimension(), k -> new java.util.HashMap<>()); List<String> fresh = new ArrayList<>();
+        eyes.found.forEach((k, q) -> { if (here.put(k, q) == null) fresh.add(com.claudemod.director.Knowledge.id(k) + " at " + Job.xyz(q)); }); eyes = null;
+        if (!first && !fresh.isEmpty()) event("[body] New to your eyes: " + String.join(", ", fresh) + ".", false); // (sat down in a place he knows, all of it would be)
+    }
+    /** For the stages. */
+    public List<String> kinds() { return kinds.values().stream().flatMap(k -> k.entrySet().stream()).map(e -> com.claudemod.director.Knowledge.id(e.getKey()) + " " + Job.xyz(e.getValue())).toList(); }
+    /** Where he last saw something of that name, for when it's out of his sight; "" if never. */
+    public static String lastSaw(ClaudeEntity g, String name) { BlockPos q = Tools.lastSaw(g, name); return q == null ? "" : " You last saw " + name + " at " + Job.xyz(q) + ", " + (int) Math.sqrt(q.distSqr(g.blockPosition())) + " blocks off."; }
 
     /** Sat in his cover with nothing else left to do. */
     private boolean onlyCover() { var cover = g.coverTasks(); return g.holdingCover() && g.skillQueue.isEmpty() && g.tasks.stream().allMatch(t -> cover.stream().anyMatch(x -> x == t)); }

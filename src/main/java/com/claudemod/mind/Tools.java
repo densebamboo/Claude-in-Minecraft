@@ -105,7 +105,7 @@ final class Tools {
     }
 
     private static final String SCHEMAS = """
-            [{"name":"look","description":"See what's there: your surroundings, yourself, a person, a thing or a spot. Use it when someone means something near you, before acting on what you haven't seen, and after you've got somewhere new. Costs no time.","input_schema":{"type":"object","properties":{"at":{"type":"string","description":"\\"around\\" (default), \\"me\\" (your pack, what you wear, your places, your open window), a person's name (where they are, what they hold and look at), the name of a block, mob or item, or x y z"}}}},
+            [{"name":"look","description":"See what's there: your surroundings, yourself, a person, a thing or a spot. Use it when someone means something near you, before acting on what you haven't seen, and after you've got somewhere new. Costs no time.","input_schema":{"type":"object","properties":{"at":{"type":"string","description":"\\"around\\" (default), \\"me\\" (your pack, what you wear, your places, your open window), a person's name (where they are, what they hold and look at), the name of a block, mob or item (a block out of sight: where you last saw one), or x y z"}}}},
             {"name":"know","description":"What the game and you know about something: how an item is made or got, what a mob does, what a kind of structure or biome looks like and holds, what the place you see looks like, which mod a thing is from, what a skill does and what its count means. Use it instead of guessing, above all for things from mods.","input_schema":{"type":"object","properties":{"about":{"type":"string","description":"an item, block, mob, structure or biome, \\"this place\\", a skill's name, or \\"mods\\""}},"required":["about"]}},
             {"name":"say","description":"Say something in chat. The only way anyone hears you. An answer with nothing but say in it ends your turn, so what you do next goes in the same answer.","input_schema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}},
             {"name":"stop","description":"Drop what your hands are doing and everything waiting behind it. Also ends going along with someone.","input_schema":{"type":"object","properties":{"only":{"type":"string","enum":["cover"],"description":"cover: just the wait in a cover your body built. It lets you out and your job goes on"}}}},
@@ -204,6 +204,7 @@ final class Tools {
         if (at == null) at = place(g, to.toLowerCase(Locale.ROOT));
         if (at == null) { Entity e = nearest(g, to); if (e != null) { at = e.blockPosition(); if (within < 0) within = 3; } }
         if (at == null && Knowledge.block(to) != null) { var s = Hands.seen(g, level, Knowledge.block(to), 48, 1); if (!s.isEmpty()) at = s.get(0); }
+        if (at == null) at = lastSaw(g, to);
         if (at == null) return "failed: you don't know of any " + to + " here: not in your sight, not a place of yours, nobody by that name. `look` around, or give x y z.";
         BlockState there = level.isLoaded(at) ? level.getBlockState(at) : null; boolean solid = there != null && !there.getCollisionShape(level, at).isEmpty();
         if (solid && there.getBlock() instanceof DoorBlock) { var f = there.getValue(DoorBlock.FACING); BlockPos a = at.relative(f), b = at.relative(f.getOpposite()); at = a.distSqr(g.blockPosition()) < b.distSqr(g.blockPosition()) ? a : b; what = "the door at " + to; solid = false; within = 0.8; } // (to a door: right before it, on his side)
@@ -337,7 +338,7 @@ final class Tools {
         BlockPos q = xyz(at);
         if (q != null) { if (!level.isLoaded(q) || Primitives.knownHow(g, them(g), level, q) == null) return "You haven't seen " + Job.xyz(q) + ": something is in the way, or it's too far.";
             BlockState s = level.getBlockState(q); String owner = whose(g, q); return Job.xyz(q) + ": " + (s.isAir() ? "nothing, open air" : s.toString().replaceFirst("^Block\\{(.*?)}", "$1")) + (owner == null ? "" : ", " + owner + "'s") + "." + com.claudemod.director.ClientEcho.offer(g, q); }
-        String f = Hands.find(g, them(g), new Step("find", at, 1)); return f.contains("none in sight") ? "No " + at + " in your sight within 24 blocks. There may be one behind a wall or round a corner." : f;
+        String f = Hands.find(g, them(g), new Step("find", at, 1)); return f.contains("none in sight") ? "No " + at + " in your sight within 24 blocks. There may be one behind a wall or round a corner." + Mind.lastSaw(g, at) : f;
     }
 
     private static String around(ClaudeEntity g, ServerLevel level) {
@@ -360,13 +361,29 @@ final class Tools {
 
     /** What the place is made of, as his eyes have it: each kind of block with its nearest one in sight. */
     private static String blocks(ClaudeEntity g, ServerLevel level) {
-        BlockPos me = g.blockPosition(); Map<net.minecraft.world.level.block.Block, Integer> tries = new java.util.HashMap<>(); Map<net.minecraft.world.level.block.Block, BlockPos> found = new LinkedHashMap<>(); var at = new BlockPos.MutableBlockPos(); // (rock with rock on every side is no try: 60 of it under him hid the stone ledge over his head)
-        for (BlockPos q : BlockPos.withinManhattan(me, 16, 8, 16)) { // (nearest first)
-            if (found.size() >= 24) break; if (!level.isLoaded(q)) continue; BlockState s = level.getBlockState(q); var k = s.getBlock(); if (s.isAir() || found.containsKey(k) || java.util.Arrays.stream(Direction.values()).allMatch(d -> level.getBlockState(at.setWithOffset(q, d)).isSolidRender(level, at)) || tries.merge(k, 1, Integer::sum) > 60) continue;
-            if (k instanceof net.minecraft.world.level.block.LiquidBlock ? level.clip(new net.minecraft.world.level.ClipContext(g.getEyePosition(), net.minecraft.world.phys.Vec3.atCenterOf(q), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g)).getType() == HitResult.Type.MISS
-                    : ClaudeLife.canSee(g, level, q)) found.put(k, q.immutable());
-        }
+        Eyes eyes = new Eyes(level, g.blockPosition()); eyes.on(g, Long.MAX_VALUE); var found = eyes.found; g.mind.kinds.computeIfAbsent(level.dimension(), k -> new java.util.HashMap<>()).putAll(found);
         found.values().forEach(q -> shown(g, level, q)); return found.isEmpty() ? "none" : String.join(", ", found.entrySet().stream().map(e -> Knowledge.id(e.getKey()) + " " + Job.xyz(e.getValue())).toList());
+    }
+    /** Where he last saw a block of that name in this world, the nearest; null if never, or he stands by the spot and it's gone. */
+    static BlockPos lastSaw(ClaudeEntity g, String name) {
+        if (g.mind == null) return null; var here = g.mind.kinds.getOrDefault(g.level().dimension(), Map.of()); BlockPos me = g.blockPosition();
+        return Knowledge.blocksNamed(name).stream().filter(b -> here.containsKey(b) && !(here.get(b).closerThan(me, 6) && !g.level().getBlockState(here.get(b)).is(b))).map(here::get).min(Comparator.comparingDouble(q -> q.distSqr(me))).orElse(null);
+    }
+    private static boolean buried(ServerLevel level, BlockPos q, BlockPos.MutableBlockPos at) { for (Direction d : Direction.values()) if (!level.getBlockState(at.setWithOffset(q, d)).isSolidRender(level, at)) return false; return true; }
+    /** One look at what the place is made of, from where he stood when it began: for as long as it's given at a time, since a kind that's near but hidden takes hundreds of rays. */
+    static final class Eyes {
+        final BlockPos from; final ServerLevel level; final Map<net.minecraft.world.level.block.Block, BlockPos> found = new LinkedHashMap<>();
+        private final Map<net.minecraft.world.level.block.Block, Integer> tries = new java.util.HashMap<>(); private final java.util.Iterator<BlockPos> cells; private final BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        Eyes(ServerLevel level, BlockPos from) { this.level = level; this.from = from; cells = BlockPos.withinManhattan(from, 16, 8, 16).iterator(); } // (nearest first)
+        /** True: done. */
+        boolean on(ClaudeEntity g, long nanos) {
+            for (long t0 = System.nanoTime(); found.size() < 24 && cells.hasNext(); ) {
+                if (System.nanoTime() - t0 > nanos) return false; BlockPos q = cells.next(); if (!level.isLoaded(q)) continue; BlockState s = level.getBlockState(q); var k = s.getBlock();
+                if (s.isAir() || found.containsKey(k) || buried(level, q, at) || tries.merge(k, 1, Integer::sum) > 60) continue; // (rock with rock on every side is no try: 60 of it under him hid the stone ledge over his head)
+                if (k instanceof net.minecraft.world.level.block.LiquidBlock ? Perception.seesFluid(g, level, q) : ClaudeLife.canSee(g, level, q)) found.put(k, q.immutable());
+            }
+            return true;
+        }
     }
 
     private static final String[] WAYS = {"north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"};

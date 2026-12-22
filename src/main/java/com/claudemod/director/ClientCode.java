@@ -38,12 +38,13 @@ final class ClientCode {
     /**
      * What the code says of one message.
      * makes: the constructors its client calls (none: nothing I can read ever sends it). hand: sent from no window with slots (a key, the wheel, a thing held, a value box). key: a key or the wheel starts it.
-     * windows: the menu classes of the windows that send it. about: the mod's own classes both ends work with.
+     * windows: the menu classes of the windows that send it. after: the server's messages that put up the screen it is sent from (or that it
+     * answers by itself): with no hand and no window, only what comes after one of those. via: the classes between the two, and what they are made with. about: the mod's own classes both ends work with.
      * handled: its server's side was found. operator, sets, moves, gives: where that side, run for a survival player who is no
      * operator, stops at that question, writes a setting of the server's or the world's, puts somebody somewhere, puts a thing
      * in a pack or a hand ("" where it doesn't). lost: where the trail ended in code that couldn't be read ("" when all of it was).
      */
-    record Told(List<Make> makes, boolean hand, boolean key, Set<String> windows, Set<String> about, boolean handled, String operator, String sets, String moves, String gives, String lost) {}
+    record Told(List<Make> makes, boolean hand, boolean key, Set<String> windows, Set<String> after, Set<String> via, Set<String> about, boolean handled, String operator, String sets, String moves, String gives, String lost) {}
 
     private static final String SCREENS = "net/minecraft/client/gui/screens/", MENUS = "net/minecraft/world/inventory/";
     /** How far into the mods' code its server's side is followed, and how many methods of it. Near: how close to where the message comes in a setting written, or code that can't be read, counts against it (12 calls down, most of a mod is reached: its config being read ends in the code that writes one). */
@@ -85,6 +86,9 @@ final class ClientCode {
     /** The classes in reach: the mod file's own, all read; another's (a library's base class) read when one is asked for. */
     private static final class World { final Map<String, C> own = new HashMap<>(), other = new HashMap<>(); final Function<String, byte[]> bytes; final Function<String, Collection<String>> kids;
         final Map<String, List<String>> lines = new HashMap<>(); final Map<String, M> finds = new HashMap<>(); final Map<M, Run> runs = new HashMap<>(); final Set<M> no = new HashSet<>(); final Map<String, List<String>> bodies = new HashMap<>();
+        private final Map<String, Boolean> mail = new HashMap<>();
+        /** Is it one of a mod's messages (its class, or one it extends or implements, says so)? */
+        boolean mail(String n) { Boolean had = mail.get(n); if (had != null) return had; mail.put(n, false); C c = game(n) ? null : get(n); boolean is = c != null && c.sup != null && mail(c.sup); if (c != null) for (String i : c.ifs) is |= i.equals("net/minecraft/network/protocol/common/custom/CustomPacketPayload") || mail(i); mail.put(n, is); return is; }
         World(Function<String, byte[]> bytes, Function<String, Collection<String>> kids) { this.bytes = bytes; this.kids = kids; }
         C get(String n) { if (n == null) return null; C c = own.get(n); if (c != null || n.startsWith("java/") || other.containsKey(n)) return c != null ? c : other.get(n);
             byte[] b = bytes.apply(n); C r = b == null ? null : parse(b); other.put(n, r); return r; }
@@ -121,12 +125,18 @@ final class ClientCode {
                 M to = w.find(owner, sig); callers.computeIfAbsent((to == null ? owner : to.in.name) + "." + sig, k -> new LinkedHashSet<>()).add(m); } }
         Map<String, List<String>> bodies = w.bodies; for (C c : w.own.values()) for (String[] l : c.lambdas) bodies.computeIfAbsent(l[0], k -> new ArrayList<>()).add(l[1]);
         for (int round = 0; round < 3; round++) { w.runs.clear(); for (C c : w.own.values()) for (M m : c.ms.values()) if (m.desc.endsWith(")Z")) run(w, m); } w.runs.clear(); // (the mod's own "may he?" that can only say no to him, and those that ask it)
-        Map<String, Told> out = new TreeMap<>(); for (String p : messages) if (w.get(p) != null) out.put(p, one(w, callers, p));
+        Map<String, Told> out = new TreeMap<>(); for (String p : messages) if (w.get(p) != null) out.put(p, one(w, callers, p, messages));
         return out;
     }
 
-    private static Told one(World w, Map<String, Set<M>> callers, String p) {
-        C msg = w.get(p); Map<String, Make> makes = new LinkedHashMap<>(); Set<String> about = new HashSet<>(), windows = new java.util.TreeSet<>(); boolean hand = false, key = false;
+    /** The message from the server that method is handed, or is a part of: null when there is none. sent: the ones that go the other way. */
+    private static String asker(World w, M m, Collection<String> sent) {
+        List<String> of = new ArrayList<>(List.of(m.in.name)); for (Type t : Type.getArgumentTypes(m.desc)) if (t.getSort() == Type.OBJECT) of.add(t.getInternalName());
+        for (String n : of) if (!sent.contains(n) && w.mail(n) && (w.get(n).access & Opcodes.ACC_ABSTRACT) == 0) return n; return null;
+    }
+
+    private static Told one(World w, Map<String, Set<M>> callers, String p, Collection<String> messages) {
+        C msg = w.get(p); Map<String, Make> makes = new LinkedHashMap<>(); Set<String> about = new HashSet<>(), via = new HashSet<>(), after = new java.util.TreeSet<>(), windows = new java.util.TreeSet<>(); boolean hand = false, key = false;
         // Who makes one: every call of its constructor that isn't its reading from bytes, followed back to the window or the key it starts from.
         Deque<Object[]> up = new ArrayDeque<>(); Set<M> seen = new HashSet<>();
         for (M init : msg.ms.values()) { if (!init.name.equals("<init>") || init.bytes()) continue;
@@ -136,6 +146,8 @@ final class ClientCode {
         while (!up.isEmpty()) { Object[] o = up.poll(); M m = (M) o[0]; int deep = (Integer) o[1];
             String menu = window(w, m.in.name); if (menu == null) for (String n : nest(m.in.name)) if (w.line(n).stream().anyMatch(x -> x.startsWith(MENUS) && x.endsWith("Menu"))) { menu = n; break; } // (the window's menu itself, on its client's side)
             if (menu != null) { windows.add(menu); continue; }
+            String asker = asker(w, m, messages); if (asker != null) { after.add(asker); continue; } // (what the server sent put it up: a player's client gets no further back than that)
+            via.addAll(nest(m.in.name)); for (M i : m.in.ms.values()) if (i.name.equals("<init>")) for (Type t : Type.getArgumentTypes(i.desc)) if (t.getSort() == Type.OBJECT && !game(t.getInternalName())) via.add(t.getInternalName());
             key |= m.pressed(); touched(about, m); Set<M> from = callers.getOrDefault(m.in.name + "." + m.name + m.desc, Set.of());
             if (from.isEmpty() && !m.name.equals("<init>")) { from = new LinkedHashSet<>(); for (M i : m.in.ms.values()) if (i.name.equals("<init>")) from.addAll(callers.getOrDefault(m.in.name + "." + i.name + i.desc, Set.of())); } // (a button's own click: whoever puts the button up)
             boolean more = false; if (deep < DEEP) for (M f : from) if (f.in != msg || !f.bytes()) { more = true; if (seen.add(f)) up.add(new Object[] {f, deep + 1}); }
@@ -162,7 +174,7 @@ final class ClientCode {
                 while (!kids.isEmpty()) { String k = kids.poll(); if (!been.add(k)) continue; C kc = w.get(k); M x = kc == null ? null : kc.ms.get(sig); if (x != null && (x.access & Opcodes.ACC_ABSTRACT) == 0) { any = true; if (met.add(x)) down.add(new Object[] {x, deep + 1}); } kids.addAll(w.kids.apply(k)); }
                 for (String body : w.bodies.getOrDefault(to.in.name, List.of())) { any = true; int at = body.indexOf('.'); M x = w.find(body.substring(0, at), body.substring(at + 1)); if (x != null && !game(x.in.name) && (x.access & Opcodes.ACC_ABSTRACT) == 0 && met.add(x)) down.add(new Object[] {x, deep + 1}); }
                 if (!any && !to.in.mixin && lost.isEmpty() && deep <= NEAR && does(n)) lost = to.at() + ", which nothing here says how it's done"; } }
-        return new Told(List.copyOf(makes.values()), hand, key, windows, about, handled, operator, sets, moves, gives, lost);
+        return new Told(List.copyOf(makes.values()), hand, key, windows, after, via, about, handled, operator, sets, moves, gives, lost);
     }
 
     /** One method as it runs for a survival player who is no operator, every such question answered no. asked: the question it puts ("" for none); did: it still does something after that no; yes: it can still answer yes itself. */

@@ -128,6 +128,37 @@ public final class OtherModSends {
         static void handle(Drive m, IPayloadContext ctx) { RAN.add("drive"); if (ctx.player().getVehicle() instanceof Craft c && c.getId() == m.craftId) c.drive(m.keys); }
         @Override public Type<Drive> type() { return TYPE; } }
 
+    /** Folk and a book whose click only puts a screen up on the client: the server sends "open this one" and calls the click a FAIL (as many a mod's townsfolk do), or a success that changes nothing. */
+    enum Desk { CLERK, PORTER }
+    static class Clerk extends net.minecraft.world.entity.PathfinderMob { Clerk(net.minecraft.world.entity.EntityType<? extends Clerk> t, Level l) { super(t, l); } Desk desk() { return Desk.CLERK; }
+        @Override protected net.minecraft.world.InteractionResult mobInteract(Player p, InteractionHand hand) { if (hand == InteractionHand.OFF_HAND) return net.minecraft.world.InteractionResult.PASS; if (p instanceof ServerPlayer sp) PacketDistributor.sendToPlayer(sp, new OpenDesk(desk(), getId())); return net.minecraft.world.InteractionResult.FAIL; } }
+    static final class Porter extends Clerk { Porter(net.minecraft.world.entity.EntityType<? extends Porter> t, Level l) { super(t, l); } @Override Desk desk() { return Desk.PORTER; } }
+    static final java.util.function.Supplier<net.minecraft.world.entity.EntityType<Clerk>> CLERK = OtherMod.MOBS.register("clerk", () -> net.minecraft.world.entity.EntityType.Builder.<Clerk>of(Clerk::new, net.minecraft.world.entity.MobCategory.MISC).sized(0.6f, 1.9f).build("clerk"));
+    static final java.util.function.Supplier<net.minecraft.world.entity.EntityType<Porter>> PORTER = OtherMod.MOBS.register("porter", () -> net.minecraft.world.entity.EntityType.Builder.<Porter>of(Porter::new, net.minecraft.world.entity.MobCategory.MISC).sized(0.6f, 1.9f).build("porter"));
+    static void folk(net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) { e.put(CLERK.get(), net.minecraft.world.entity.Mob.createMobAttributes().build()); e.put(PORTER.get(), net.minecraft.world.entity.Mob.createMobAttributes().build()); }
+    static final class Ledger extends Block { Ledger(Properties p) { super(p); }
+        @Override protected net.minecraft.world.InteractionResult useWithoutItem(BlockState s, Level level, BlockPos at, Player p, BlockHitResult hit) { if (p instanceof ServerPlayer sp) { RAN.add("open_ledger"); PacketDistributor.sendToPlayer(sp, new OpenLedger(at)); } return net.minecraft.world.InteractionResult.sidedSuccess(level.isClientSide); } }
+    static final DeferredBlock<Ledger> LEDGER = OtherMod.BLOCKS.registerBlock("ledger", Ledger::new, BlockBehaviour.Properties.of().strength(1f));
+    record OpenDesk(Desk desk, int mobId) implements CustomPacketPayload {
+        static final Type<OpenDesk> TYPE = OtherModSends.type("open_desk"); static final StreamCodec<RegistryFriendlyByteBuf, OpenDesk> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT.map(i -> Desk.values()[i], Desk::ordinal), OpenDesk::desk, ByteBufCodecs.VAR_INT, OpenDesk::mobId, OpenDesk::new);
+        @Override public Type<OpenDesk> type() { return TYPE; } }
+    record OpenLedger(BlockPos at) implements CustomPacketPayload {
+        static final Type<OpenLedger> TYPE = OtherModSends.type("open_ledger"); static final StreamCodec<RegistryFriendlyByteBuf, OpenLedger> CODEC = StreamCodec.composite(BlockPos.STREAM_CODEC, OpenLedger::at, OpenLedger::new);
+        @Override public Type<OpenLedger> type() { return TYPE; } }
+    /** Signed at the clerk's desk: yes or no, and a name that may be left out. */
+    record Sign(boolean signed, java.util.Optional<String> name) implements CustomPacketPayload {
+        static final Type<Sign> TYPE = OtherModSends.type("sign"); static final StreamCodec<RegistryFriendlyByteBuf, Sign> CODEC = StreamCodec.composite(ByteBufCodecs.BOOL, Sign::signed, ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8), Sign::name, Sign::new);
+        static void handle(Sign m, IPayloadContext ctx) { RAN.add("sign"); if (m.signed) for (Clerk k : ctx.player().level().getEntitiesOfClass(Clerk.class, ctx.player().getBoundingBox().inflate(8))) if (k.desk() == Desk.CLERK) m.name.filter(n -> !n.isBlank()).ifPresent(n -> k.setCustomName(Component.literal(n))); }
+        @Override public Type<Sign> type() { return TYPE; } }
+    record Carry(int bags) implements CustomPacketPayload {
+        static final Type<Carry> TYPE = OtherModSends.type("carry"); static final StreamCodec<RegistryFriendlyByteBuf, Carry> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Carry::bags, Carry::new);
+        static void handle(Carry m, IPayloadContext ctx) { RAN.add("carry"); for (Porter k : ctx.player().level().getEntitiesOfClass(Porter.class, ctx.player().getBoundingBox().inflate(8))) k.setCustomName(Component.literal(m.bags + " bags")); }
+        @Override public Type<Carry> type() { return TYPE; } }
+    record Write(BlockPos at, String line) implements CustomPacketPayload {
+        static final Type<Write> TYPE = OtherModSends.type("write"); static final StreamCodec<RegistryFriendlyByteBuf, Write> CODEC = StreamCodec.composite(BlockPos.STREAM_CODEC, Write::at, ByteBufCodecs.STRING_UTF8, Write::line, Write::new);
+        static void handle(Write m, IPayloadContext ctx) { if (ctx.player().level().getBlockState(m.at).getBlock() instanceof Ledger) RAN.add("write " + m.line); }
+        @Override public Type<Write> type() { return TYPE; } }
+
     // (never his to send)
     record SetRule(boolean on) implements CustomPacketPayload {
         static final Type<SetRule> TYPE = OtherModSends.type("set_rule"); static final StreamCodec<RegistryFriendlyByteBuf, SetRule> CODEC = StreamCodec.composite(ByteBufCodecs.BOOL, SetRule::on, SetRule::new);
@@ -148,8 +179,9 @@ public final class OtherModSends {
 
     static void register(PayloadRegistrar r) {
         r.playToServer(Turn.TYPE, Turn.CODEC, Turn::handle); r.playToServer(SetDial.TYPE, SetDial.CODEC, SetDial::handle); r.playToServer(Tune.TYPE, Tune.CODEC, Tune::handle); r.playToServer(Mark.TYPE, Mark.CODEC, Mark::handle); r.playToServer(OpenBelt.TYPE, OpenBelt.CODEC, OpenBelt::handle); r.playToServer(Drive.TYPE, Drive.CODEC, Drive::handle);
+        r.playToServer(Sign.TYPE, Sign.CODEC, Sign::handle); r.playToServer(Carry.TYPE, Carry.CODEC, Carry::handle); r.playToServer(Write.TYPE, Write.CODEC, Write::handle);
         r.playToServer(SetRule.TYPE, SetRule.CODEC, SetRule::handle); r.playToServer(SetSpeed.TYPE, SetSpeed.CODEC, SetSpeed::handle); r.playToServer(Grant.TYPE, Grant.CODEC, Grant::handle); r.playToServer(Jump.TYPE, Jump.CODEC, Jump::handle);
-        r.playToClient(Stations.TYPE, Stations.CODEC, (m, ctx) -> {});
+        r.playToClient(Stations.TYPE, Stations.CODEC, (m, ctx) -> {}); r.playToClient(OpenDesk.TYPE, OpenDesk.CODEC, (m, ctx) -> {}); r.playToClient(OpenLedger.TYPE, OpenLedger.CODEC, (m, ctx) -> {});
     }
     /** Loads this class, so its things are named before the registries close (OtherMod.register). */
     static void things() {}

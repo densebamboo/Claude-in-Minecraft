@@ -37,10 +37,10 @@ final class ClientStages {
     private static int done;
 
     static boolean run(int stage0, int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        c.nextPlanTick = c.tickCount + 20 * 600; if (t[0] == 1 && stage0 != 2896) { ClaudeBodyTest.scenarioReset(c); ClientEcho.reset(c); OtherModSends.RAN.clear(); lines.clear(); last = null; done = 0; }
+        c.nextPlanTick = c.tickCount + 20 * 600; if (t[0] == 1 && stage0 != 2896) { ClaudeBodyTest.scenarioReset(c); ClientEcho.reset(c); OtherModSends.RAN.clear(); lines.clear(); last = null; done = 0; page = 0; }
         if (t[0] > 30 && c.lastSkillLine != null && !c.lastSkillLine.isEmpty() && !c.lastSkillLine.equals(last)) lines.add(last = c.lastSkillLine);
         return switch (stage0) { case 2889 -> st2889(stage, t, c, h, level, mock); case 2890 -> st2890(stage, t, c, h, level, mock); case 2891 -> st2891(stage, t, c, h, level, mock); case 2892 -> st2892(stage, t, c, h, level, mock);
-            case 2893 -> st2893(stage, t, c, h, level, mock); case 2894 -> st2894(stage, t, c, h, level, mock); case 2895 -> st2895(stage, t, c, h, level, mock); case 2911 -> st2911(stage, t, c, h, level, mock); case 2912 -> st2912(stage, t, c, h, level, mock); case 2913 -> st2913(stage, t, c, h, level, mock); default -> st2896(stage, t, c, h, level, mock); };
+            case 2893 -> st2893(stage, t, c, h, level, mock); case 2894 -> st2894(stage, t, c, h, level, mock); case 2895 -> st2895(stage, t, c, h, level, mock); case 2911 -> st2911(stage, t, c, h, level, mock); case 2912 -> st2912(stage, t, c, h, level, mock); case 2913 -> st2913(stage, t, c, h, level, mock); case 2914 -> st2914(stage, t, c, h, level, mock); default -> st2896(stage, t, c, h, level, mock); };
     }
     private static BlockPos at(GameTestHelper h, int x, int y, int z) { return h.absolutePos(new BlockPos(x, y, z)); }
     private static void start(ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, Item hand) { ClaudeBodyTest.hStart(c, h, level, mock, at(h, 2, 2, 8)); c.getInventory().selected = 0; if (hand != null) c.getInventory().items.set(0, new ItemStack(hand)); }
@@ -87,7 +87,8 @@ final class ClientStages {
         if (t[0] <= 30 || !over(t, c)) return true;
         String name = c.getMainHandItem().getHoverName().getString(), sends = ClientEcho.lastSent, none = now(c, mock, "tune Nowhere"), after = ClientEcho.lastSent; int ran = OtherModSends.RAN.size(); end(c, level, h);
         check(name.equals("Home Base"), "the radio is on \"" + name + "\", Home Base asked for: " + lines); check(sends.contains("othermod:tune (station=\"Home Base\")"), "what his client sent isn't logged: " + sends);
-        check(ran == 1 && sent("gui send").contains("never told of"), "the station went out before his client was sent the list (" + ran + " sent): " + lines);
+        check(ran == 1 && sent("gui send").contains("hasn't put it up"), "the station went out before his client was sent the list (" + ran + " sent): " + lines);
+        check(sent("use_item").contains("tune (station: "), "using the radio he isn't told he can answer the list it brought: " + lines);
         check(none.contains("failed") && none.contains("home base") && none.contains("quarry") && after.equals(sends), "a station that isn't on the list: " + none);
         pass(stage, t, "a list's entry picked by its name once the mod had sent it; not before, and none that isn't on it");
         return true;
@@ -129,7 +130,7 @@ final class ClientStages {
         if (t[0] == 10) start(c, h, level, mock, OtherModSends.WAND.get());
         if (t[0] == 30) order(c, mock, "turn the wand", "gui", "send turn 5000");
         if (t[0] <= 30 || !over(t, c)) return true;
-        var pack = c.getInventory().items; ItemStack wand = pack.get(0); String much = sent("gui send"), dial = now(c, mock, "set_dial 1 2 3 5 main_hand 1 2 3"); pack.set(0, new ItemStack(OtherModSends.CHART.get())); String place = now(c, mock, "mark 900 70 -900"); pack.set(0, new ItemStack(OtherModSends.RADIO.get())); String id = now(c, mock, "tune 00000000-0000-0047-0000-000000000001"); pack.set(0, wand); int ran = OtherModSends.RAN.size(); String before = ClientEcho.lastSent, two = now(c, mock, "turn 2"); var set = c.getMainHandItem().get(DataComponents.CUSTOM_MODEL_DATA); end(c, level, h);
+        var pack = c.getInventory().items; ItemStack wand = pack.get(0); String much = sent("gui send"), dial = now(c, mock, "set_dial 1 2 3 5 main_hand 1 2 3"); pack.set(0, new ItemStack(OtherModSends.CHART.get())); String place = now(c, mock, "mark 900 70 -900"); pack.set(0, new ItemStack(OtherModSends.RADIO.get())); c.useHeld(); String id = now(c, mock, "tune 00000000-0000-0047-0000-000000000001"); pack.set(0, wand); int ran = OtherModSends.RAN.size(); String before = ClientEcho.lastSent, two = now(c, mock, "turn 2"); var set = c.getMainHandItem().get(DataComponents.CUSTOM_MODEL_DATA); end(c, level, h);
         check(ran == 0 && before.isEmpty(), "something made up was sent (" + ran + "): " + much + " | " + place + " | " + id + " | " + dial); check(dial.contains("failed") && dial.contains("nothing of othermod's") || dial.contains("isn't in my hand"), "the dial's message with no dial here: " + dial);
         check(much.contains("failed") && much.contains("5000") && much.contains("somebody told me"), "a number of his own: " + much); check(place.contains("failed") && place.contains("never showed it"), "a place of his own: " + place); check(id.contains("failed") && id.contains("never told of"), "an id of his own: " + id);
         check(set != null && set.value() == 2, "a small turn, which a wheel gives, wasn't sent: " + two);
@@ -187,6 +188,29 @@ final class ClientStages {
         check(charge >= 58 && charge <= 64, "the lance was let go after " + charge + " ticks, 60 asked for: " + lines); check(puffs >= 8 && puffs <= 12, "the sprayer puffed " + puffs + " times in 2 s, about 10 wanted: " + lines);
         pass(stage, t, "the lance let go at " + charge + " ticks, " + puffs + " puffs in 2 s"); return true;
     }
+    /**
+     * Stage 2914 (rr-audit 01:28:21 12-22, the guild master's contract: "right-clicking the guild_master with an empty hand did nothing", three times, and he told the user no menu opens for him): a click that only
+     * puts a screen up on the client. The stand-in's clerk sends "open the clerk's desk" and calls the click a FAIL: he hears what came, in words, and what that screen can send back (sign: yes or no, and a name);
+     * he signs as Riverside. Before the click the same message is refused; the porter beside her has a screen of his own, and what that one sends is refused while hers is up. A block of that shape is clicked once,
+     * not on every side, and its line goes to the place its own message named. In 20 s.
+     */
+    private static boolean st2914(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos ledger = at(h, 4, 2, 6);
+        if (t[0] == 10) { start(c, h, level, mock, null); level.setBlock(ledger, OtherModSends.LEDGER.get().defaultBlockState(), 3); clerk = stand(OtherModSends.CLERK.get().create(level), level, at(h, 4, 2, 8)); porter = stand(OtherModSends.PORTER.get().create(level), level, at(h, 4, 2, 9)); }
+        if (t[0] == 30) order(c, mock, "sign up with the clerk, call it Riverside", "gui", "send othermod:sign yes Riverside", "use_entity", "othermod:clerk", "gui", "send sign yes Riverside");
+        if (t[0] <= 30 || !over(t, c)) return true;
+        String click = sent("use_entity"), first = lines.stream().filter(l -> l.contains("gui send")).findFirst().orElse(""), carry = now(c, mock, "othermod:carry 3"), name = clerk.getCustomName() == null ? "" : clerk.getCustomName().getString(); List<String> ran = List.copyOf(OtherModSends.RAN); clerk.discard(); porter.discard();
+        if (page == 0) { page = 1; said = new String[] {click, first, carry, name, ran.toString()}; lines.clear(); OtherModSends.RAN.clear(); done = 0; t[0] = 31; order(c, mock, "write in the ledger", "use_on", "othermod:ledger", "gui", "send write " + xyz(ledger) + " \"two loads\""); return true; }
+        page = 0; String use = sent("use_on"); end(c, level, h);
+        check(!said[0].contains("did nothing") && said[0].contains("othermod:open_desk (desk: clerk, mobId: the ") && said[0].contains("clerk"), "the click that put the clerk's screen up is told as: " + said[0]);
+        check(said[0].contains("sign (signed: yes or no, name: text or none)") && !said[0].contains("carry"), "what the clerk's screen can send back isn't said, or the porter's is: " + said[0]);
+        check(said[1].contains("failed") && said[1].contains("hasn't put it up"), "signed before any screen was up: " + said[1]); check(said[3].equals("Riverside") && said[4].equals("[sign]"), "the clerk has \"" + said[3] + "\", Riverside asked for; the server got " + said[4]);
+        check(said[2].contains("failed") && said[2].contains("is another"), "the porter's message with the clerk's screen up: " + said[2]);
+        check(use.contains("othermod:open_ledger (at: " + xyz(ledger)) && use.contains("write (at: a place, line: text)"), "the ledger's click is told as: " + use); check(ran.equals(List.of("open_ledger", "write two loads")), "the ledger was clicked once and written in once; the server got " + ran);
+        pass(stage, t, "a click that puts a screen up: what came and what can be sent back are said, the contract is signed with its name; not before, not another's; a block of that shape clicked once"); return true;
+    }
+    private static net.minecraft.world.entity.Mob clerk, porter; private static int page; private static String[] said;
+    private static net.minecraft.world.entity.Mob stand(net.minecraft.world.entity.Mob m, ServerLevel level, BlockPos p) { m.setNoAi(true); m.setPersistenceRequired(); m.setPos(p.getX() + 0.5, p.getY(), p.getZ() + 0.5); level.addFreshEntity(m); return m; }
     private static int count(ClaudeEntity c, Item i) { var d = c.inventory.find(s -> s.is(i)).get(DataComponents.CUSTOM_MODEL_DATA); return d == null ? 0 : d.value(); }
     private static OtherModSends.Craft craft; private static double stood; private static int rest;
 

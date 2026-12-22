@@ -10457,10 +10457,19 @@ public class WorkGoal extends Goal {
      * a player. What came of it (a window opened, the block's state changed, his pack changed, nothing) is Hands.done's to keep
      * for the step's result.
      */
-    private int useFrom;
+    private int useFrom, useWait;
+    /** What the server told his game by the click (a screen to put up, most often: he has none, so the result has to say it), what the click did besides, whether that was nothing he can see, and whether a click elsewhere on the thing is still worth a try. */
+    private String useCame, useRes, useBack = ""; private boolean useNews, useRetry;
+    /** The click was answered with a message to his game: told once the mod's own code says what he can send back to it. null: still being read. */
+    private Boolean useAnswered() {
+        String can = com.claudemod.director.ClientEcho.answers(g); if (can == null && useWait++ < 20 * 10) return null;
+        String came = useCame; useCame = null; if (can != null && can.isEmpty() && useRetry) { useBack = "; the server told my game " + came; useN = 0; useAim = 2; return false; }
+        return com.claudemod.director.Hands.done(g, useRes + (can != null && can.isEmpty() && useNews ? "" : ": the server answered my game with " + came + (can == null ? ". What I can send back to that is still being read: look at it again in a few seconds" : can.isEmpty() ? ", and nothing else changed that I can see" : can)));
+    }
     private boolean doUse(Task.Use t) {
         ServerLevel level = (ServerLevel) g.level();
-        if (ticks == 1) { useN = 0; useAim = 0; useSpots = 0; useSaid = null; useHad = com.claudemod.director.Hands.counts(g); useBefore = null; }
+        if (ticks == 1) { useN = 0; useAim = 0; useSpots = 0; useSaid = null; useHad = com.claudemod.director.Hands.counts(g); useBefore = null; useCame = null; useBack = ""; useWait = 0; }
+        if (useCame != null) { Boolean said = useAnswered(); if (said == null) return false; if (said) return true; }
         if (ticks == 1 && t.pos() != null) com.claudemod.director.Hands.started(g);
         String with = t.item() == null ? "an empty hand" : itemName(new ItemStack(t.item()));
         if (t.pos() != null) {
@@ -10485,25 +10494,27 @@ public class WorkGoal extends Goal {
             if (useAim++ < 5) return false; // (the look settles on it, like a player lining up)
             if (useBefore == null) { useBefore = s; var be0 = level.getBlockEntity(t.pos()); useData = be0 == null ? null : be0.saveWithoutMetadata(level.registryAccess()); useWear = g.getMainHandItem().getDamageValue(); }
             BlockState beside = level.getBlockState(at.relative(face));
-            boolean ok = g.useOnAt(at, face, t.sneak(), hit); useN++; if (g.overlayTick == g.tickCount && !g.overlayLine.isBlank()) useSaid = g.overlayLine; /* (rr-audit 02:29:45 12-20: a bed click "took the click and nothing changed", the game's answer on his action bar never read) */
+            com.claudemod.director.ClientEcho.listen(g); boolean ok = g.useOnAt(at, face, t.sneak(), hit); useN++; String told = com.claudemod.director.ClientEcho.heardBack(g); if (g.overlayTick == g.tickCount && !g.overlayLine.isBlank()) useSaid = g.overlayLine; /* (rr-audit 02:29:45 12-20: a bed click "took the click and nothing changed", the game's answer on his action bar never read) */
             if (!ok) com.claudemod.ClaudeMod.LOGGER.info("[Claude hands] the click on the {} took nothing: its {} at {}, from his eye at {} (feet cell {}), holding {}, beside that face {} (WorkGoal.doUse)", what, com.claudemod.director.Hands.side(face), String.format("%.2f %.2f %.2f", hit.x, hit.y, hit.z), String.format("%.2f %.2f %.2f", g.getEyePosition().x, g.getEyePosition().y, g.getEyePosition().z), BlockPos.containing(g.getX(), g.getY() + 0.2, g.getZ()).toShortString(), g.getMainHandItem(), name(beside));
             { String put = at.equals(t.pos()) && !t.sneak() ? com.claudemod.director.Hands.placedNote(level, at, face, beside, t.item()) : ""; // (the thing took nothing and the game put his block down by it: said, never "used")
                 if (!put.isEmpty() && com.claudemod.entity.ClaudeEntity.usableBlock(level, at)) return com.claudemod.director.Hands.done(g, "failed: the " + what + " didn't take the " + with + put);
                 if (!put.isEmpty()) return com.claudemod.director.Hands.done(g, "used " + with + " on the " + what + ": it's set down against it now, " + name(level.getBlockState(at.relative(face))) + " at " + at.relative(face).toShortString()); } // (ground that holds nothing: the block going down against it is what the click is for; seeds on farmland read "didn't take the wheat seeds", a failure that ended their plan with the seed in, request bench 24)
             if (g.containerMenu != g.inventoryMenu) return com.claudemod.director.Hands.done(g, "clicked the " + what + ": " + com.claudemod.director.Hands.describe(g));
-            if (!ok && useN == 1 && com.claudemod.director.Hands.nextFace(g)) { useN = 0; useAim = 2; return false; } // (nothing on that face: the next one he can see)
             boolean still = ok && useN == 1 && t.times() == 1 && level.getBlockState(t.pos()) == useBefore && level.getBlockState(at.relative(face)) == beside && com.claudemod.director.Hands.delta(useHad, g).isEmpty() && g.getMainHandItem().getDamageValue() == useWear; // (taken, and his pack, his tool and the block's look are as they were)
             net.minecraft.nbt.CompoundTag dataNow = null; if (still) { var be1 = level.getBlockEntity(t.pos()); dataNow = be1 == null ? null : be1.saveWithoutMetadata(level.registryAccess()); }
             boolean same = still && java.util.Objects.equals(useData, dataNow); // (and what it holds: nothing he can see came of the click)
+            if (!told.isEmpty() && useBack.isEmpty() && t.times() == 1) { useCame = told; useRetry = !ok || same; useNews = !useRetry; // (rr-audit 01:28 12-22: a click that put a screen up on his client read "did nothing")
+                useRes = (ok ? "used " : "right-clicked with ") + with + " on the " + what + (useRetry ? "" : com.claudemod.director.Hands.change(useBefore, level.getBlockState(t.pos())) + com.claudemod.director.Hands.delta(useHad, g) + (still ? com.claudemod.director.Hands.dataNote(useData, dataNow) : "") + com.claudemod.director.Hands.spotNote(g)); return false; }
+            if (!ok && useN == 1 && com.claudemod.director.Hands.nextFace(g)) { useN = 0; useAim = 2; return false; } // (nothing on that face: the next one he can see)
             if (same && useSaid == null && useSpots++ < 4 && (com.claudemod.director.Hands.nextSpot(g, level) || com.claudemod.director.Hands.nextFace(g))) { useN = 0; useAim = 2; return false; }
             if (same && useSaid != null && g.tickCount - useUpTick > 20 * 30 && g.blockPosition().distSqr(t.pos()) > 2 * 2) { BlockPos by = standSpotBeside(t.pos()); // clicked from arm's length, nothing came of it and the game said why ("You may not rest now; the bed is too far away"): a player steps up to the thing and clicks it once more (stage 2950)
                 if (by != null && by.distSqr(t.pos()) < g.blockPosition().distSqr(t.pos())) { useUpTick = g.tickCount; g.tasks.addFirst(t); g.tasks.addFirst(new Task.GoTo(by, 0.6));
                     com.claudemod.ClaudeMod.LOGGER.info("[Claude hands] the {} clicked from {} did nothing, the game said \"{}\": up beside it at {}, then once more (WorkGoal.doUse)", what, g.blockPosition().toShortString(), useSaid, by.toShortString()); return true; } }
             if (same && useSaid != null) return com.claudemod.director.Hands.done(g, "used " + with + " on the " + what + ": the game said \"" + useSaid + "\""); // (its answer, as a player reads it off the action bar: no other spot clicked for it) // (a click taken for nothing: the same side lower down, then the next face, as a player clicks a thing somewhere else when the first spot did nothing: Hands.nextSpot)
             String came = com.claudemod.director.Hands.change(useBefore, level.getBlockState(t.pos())) + com.claudemod.director.Hands.delta(useHad, g) + com.claudemod.director.Hands.faceNote(g, level, ok);
-            if (!ok) return com.claudemod.director.Hands.done(g, useN == 1 ? "failed: right-clicking the " + what + " with " + with + " did nothing" + com.claudemod.director.Hands.faceNote(g, level, false) : "used " + with + " on the " + what + " " + (useN - 1) + " time(s), the next click did nothing" + came);
+            if (!ok) return com.claudemod.director.Hands.done(g, useN == 1 ? "failed: right-clicking the " + what + " with " + with + " did nothing" + useBack + com.claudemod.director.Hands.faceNote(g, level, false) : "used " + with + " on the " + what + " " + (useN - 1) + " time(s), the next click did nothing" + came);
             if (useN < t.times()) { useAim = 1; return false; }
-            if (same) return com.claudemod.director.Hands.done(g, "used " + with + " on the " + what + ": it took the click and nothing changed that I can see (not my pack, not the block, not what it holds)" + (useSpots > 1 ? ", on any spot of it I tried" : "") + (t.item() != null ? ". It may want this another way: toss puts a thing on it, look_up says how it's used" : "")); // (a click the block took and nothing came of is said so: another mod's basin "used" his ingots, held none, and he waited on a mix that never started: the pack benchmark, tools/request_bench.md, request 104)
+            if (same) return com.claudemod.director.Hands.done(g, "used " + with + " on the " + what + ": it took the click and nothing changed that I can see (not my pack, not the block, not what it holds)" + useBack + (useSpots > 1 ? ", on any spot of it I tried" : "") + (t.item() != null ? ". It may want this another way: toss puts a thing on it, look_up says how it's used" : "")); // (a click the block took and nothing came of is said so: another mod's basin "used" his ingots, held none, and he waited on a mix that never started: the pack benchmark, tools/request_bench.md, request 104)
             if (still) came += com.claudemod.director.Hands.dataNote(useData, dataNow);
             came += com.claudemod.director.Hands.spotNote(g);
             return com.claudemod.director.Hands.done(g, "used " + with + " on the " + what + (useN > 1 ? " " + useN + " times" : "") + came);
@@ -10522,16 +10533,18 @@ public class WorkGoal extends Goal {
             if (t.item() == null) com.claudemod.director.Hands.emptyHand(g); else if (!g.hold(x -> x.is(t.item()))) return com.claudemod.director.Hands.done(g, "failed: no " + with + " on me");
             Vec3 at = e.getBoundingBox().getCenter(); g.getLookControl().setLookAt(at);
             if (useAim++ < 4) return false;
-            boolean sneak = g.isShiftKeyDown(); g.setShiftKeyDown(t.sneak());
+            boolean sneak = g.isShiftKeyDown(); g.setShiftKeyDown(t.sneak()); com.claudemod.director.ClientEcho.listen(g);
             var cancel = net.neoforged.neoforge.common.CommonHooks.onInteractEntityAt(g, e, at.subtract(e.position()), InteractionHand.MAIN_HAND); // (the click a player's client sends: at the spot on it first, armor stands and the like, then the plain one)
             net.minecraft.world.InteractionResult r = cancel != null ? cancel : e.interactAt(g, at.subtract(e.position()), InteractionHand.MAIN_HAND);
             if (!r.consumesAction()) r = g.interactOn(e, InteractionHand.MAIN_HAND);
-            g.setShiftKeyDown(sneak);
+            g.setShiftKeyDown(sneak); String told = com.claudemod.director.ClientEcho.heardBack(g);
             if (r.consumesAction()) g.swing(InteractionHand.MAIN_HAND);
             if (g.containerMenu != g.inventoryMenu) return com.claudemod.director.Hands.done(g, "clicked the " + what + ": " + com.claudemod.director.Hands.describe(g));
-            if (!r.consumesAction()) return com.claudemod.director.Hands.done(g, "failed: right-clicking the " + what + " with " + with + " did nothing");
+            if (!r.consumesAction() && told.isEmpty()) return com.claudemod.director.Hands.done(g, "failed: right-clicking the " + what + " with " + with + " did nothing");
             String now = g.getVehicle() == e ? ": riding it now (move dismount gets off)" : e instanceof net.minecraft.world.entity.animal.Animal an && an.isInLove() ? ": it's in love (another fed one beside it and they breed)" : e instanceof net.minecraft.world.entity.TamableAnimal ta && ta.isOwnedBy(g) ? ": it's tame, mine" : "";
-            String got = com.claudemod.director.Hands.delta(useHad, g); if (now.isEmpty() && got.isEmpty()) now = com.claudemod.director.Hands.tookNothing(e); // (a click that was taken and changed nothing he can see is said so: "used an empty hand on the villager", five times over, read as a click that hadn't registered; bench 15 by chat)
+            String got = com.claudemod.director.Hands.delta(useHad, g);
+            if (!told.isEmpty()) { useCame = told; useRetry = false; useNews = !(now + got).isEmpty(); useRes = (r.consumesAction() ? "used " : "right-clicked with ") + with + " on the " + what + now + got; return false; } // (rr-audit 01:28 12-22: the guild master's click puts up a screen on the client and nothing else)
+            if (now.isEmpty() && got.isEmpty()) now = com.claudemod.director.Hands.tookNothing(e); // (a click that was taken and changed nothing he can see is said so: "used an empty hand on the villager", five times over, read as a click that hadn't registered; bench 15 by chat)
             return com.claudemod.director.Hands.done(g, "used " + with + " on the " + what + now + got);
         }
         if (g.isUsingItem()) { // held down, like a player's right button: food and drink finish themselves; a bow, trident or crossbow is let go once drawn
@@ -10544,7 +10557,8 @@ public class WorkGoal extends Goal {
         if (t.item() == null || !g.hold(x -> x.is(t.item()))) return com.claudemod.director.Hands.done(g, useN == 0 ? "failed: no " + with + " on me" : "used the " + with + " " + useN + " time(s), then ran out" + com.claudemod.director.Hands.delta(useHad, g));
         g.getNavigation().stop();
         if (useN == 0) useFrom = g.tickCount;
-        boolean ok = g.useHeld(); useN++; useAim = t.hold() > 0 ? 3 : 4; // (kept down, a player's client clicks again every 4 ticks a thing that isn't drawn or drunk)
+        com.claudemod.director.ClientEcho.listen(g); boolean ok = g.useHeld(); String told = com.claudemod.director.ClientEcho.heardBack(g); useN++; useAim = t.hold() > 0 ? 3 : 4; // (kept down, a player's client clicks again every 4 ticks a thing that isn't drawn or drunk)
+        if (!told.isEmpty() && t.times() == 1 && t.hold() == 0 && !g.isUsingItem() && g.containerMenu == g.inventoryMenu) { String got = com.claudemod.director.Hands.delta(useHad, g); useCame = told; useRetry = false; useNews = !got.isEmpty(); useRes = (ok ? "used the " : "right-clicked with the ") + with + got; return false; }
         if (!ok && !g.isUsingItem()) return com.claudemod.director.Hands.done(g, useN == 1 ? "failed: right-clicking with the " + with + " did nothing" : "used the " + with + " " + (useN - 1) + " time(s), the next did nothing" + com.claudemod.director.Hands.delta(useHad, g));
         return false;
     }

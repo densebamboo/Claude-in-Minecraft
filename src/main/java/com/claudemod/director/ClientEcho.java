@@ -59,12 +59,17 @@ public final class ClientEcho {
     /** What his client was told, per mod (namespace): things (with the most of each it was shown), numbers, ids, places; and what stood beside a name in it (a list's entry: its name, and the id or place that goes with it). */
     static final class Heard { final Map<Item, Integer> things = new HashMap<>(); final Set<Long> numbers = new HashSet<>(); final Set<Double> decimals = new HashSet<>(); final Set<Object> ids = new HashSet<>(); final Map<String, Set<Object>> named = new java.util.LinkedHashMap<>(); }
     private static final Map<UUID, Map<String, Heard>> heard = new HashMap<>();
+    /** A mod's message that came, by its class, and where he stood: a screen it put up is up for him while he stays there. what: null for a list too long to keep. */
+    private record Shown(CustomPacketPayload what, net.minecraft.core.GlobalPos at) {}
+    private static final Map<UUID, Map<String, Shown>> shown = new HashMap<>();
+    /** What came to his client during his own last click or message: the server's answer to it. */
+    private static final Map<UUID, List<CustomPacketPayload>> back = new HashMap<>(); private static UUID listening;
     private static final Map<String, Long> saidHeard = new HashMap<>();
     /** The last message his client sent, as its log line says it. */
     public static String lastSent = "";
 
     /** A test's clean slate (a client that was never told anything). */
-    public static void reset(ClaudeEntity g) { heard.remove(g.getUUID()); lastSent = ""; }
+    public static void reset(ClaudeEntity g) { heard.remove(g.getUUID()); shown.remove(g.getUUID()); back.remove(g.getUUID()); lastSent = ""; }
 
     /** A mod's message the server sent him: what it tells his client (FakeGameListener.send). */
     public static void heard(ServerPlayer p, CustomPacketPayload payload) {
@@ -73,9 +78,62 @@ public final class ClientEcho {
         Heard h = heard.computeIfAbsent(g.getUUID(), k -> new HashMap<>()).computeIfAbsent(id.getNamespace(), k -> new Heard());
         int[] budget = {100_000}; int before = h.things.size();
         try { read(payload, h, 0, budget, new IdentityHashMap<>()); } catch (RuntimeException e) { ClaudeMod.LOGGER.info("[Claude hands] his client couldn't read {}: {} (ClientEcho.heard)", id, e.toString()); return; }
+        if (g.getUUID().equals(listening)) back.get(listening).add(payload);
+        shown.computeIfAbsent(g.getUUID(), k -> new HashMap<>()).put(payload.getClass().getName().replace('.', '/'), new Shown(budget[0] > 98_000 ? payload : null, net.minecraft.core.GlobalPos.of(g.level().dimension(), g.blockPosition())));
         long now = System.currentTimeMillis(); Long last = saidHeard.get(g.getUUID() + " " + id);
         if (last == null || now - last > 60_000) { saidHeard.put(g.getUUID() + " " + id, now);
             ClaudeMod.LOGGER.info("[Claude hands] his client heard {}: {} thing(s) of that mod known now ({} new) (ClientEcho.heard)", id, h.things.size(), h.things.size() - before); }
+    }
+
+    /** His click goes out: what his client is sent till heardBack is the server's answer to it (it comes within the click itself; shortcut: one a mod holds back to a later tick isn't told as its answer, only kept, till some mod needs it). */
+    public static void listen(ClaudeEntity g) { listening = g.getUUID(); back.put(listening, new ArrayList<>()); }
+    /** The answer in words, each message with its values; "" when none came. A player sees a screen come up here; he has only the message that put it up. */
+    public static String heardBack(ClaudeEntity g) { listening = null; return String.join(" and ", back.getOrDefault(g.getUUID(), List.of()).stream().limit(4).map(p -> words(g, p)).toList()); }
+    /** What he can send back to it, as a player on the screen that came up; "" for nothing, null while the mod's code is still being read. */
+    public static String answers(ClaudeEntity g) {
+        List<CustomPacketPayload> came = back.getOrDefault(g.getUUID(), List.of()); if (came.isEmpty()) return ""; AbstractContainerMenu menu = g.containerMenu == g.inventoryMenu ? null : g.containerMenu; Near near = null; List<String> can = new ArrayList<>(), not = new ArrayList<>(); boolean reading = false;
+        for (CustomPacketPayload p : came) { String c = p.getClass().getName().replace('.', '/'); List<Message> ms = messages(p.type().id().getNamespace()); if (ms == null) { reading = true; continue; }
+            for (Message m : ms) { if (m.told() == null || !m.told().after().contains(c) || closed(g, m) != null) continue; if (near == null) near = near(g, menu); String no = m.shapes().stream().anyMatch(Shape::known) ? cant(g, menu, near, m) : "I can't fill it"; List<String> to = no == null ? can : not; String say = no == null ? said(m) : m.id().getPath() + ", " + no; if (!to.contains(say)) to.add(say); } }
+        if (reading) return null; if (can.isEmpty() && not.isEmpty()) return ". What a player could do there I can't: " + String.join("; ", not); if (can.isEmpty()) return "";
+        ClaudeMod.LOGGER.info("[Claude hands] to {} he can answer: {}; not: {} (ClientEcho.answers)", came.stream().map(p -> p.type().id()).toList(), can, not);
+        return ". I can answer it from here: " + String.join("; ", can) + ". " + how(g) + (not.isEmpty() ? "" : " Not mine to send: " + String.join("; ", not) + ".");
+    }
+    /** A message's own values, by name: a record's, or a plain class's fields. */
+    private static Map<String, Object> values(Object o) {
+        Map<String, Object> out = new java.util.LinkedHashMap<>();
+        try { if (o.getClass().isRecord()) for (RecordComponent rc : o.getClass().getRecordComponents()) { rc.getAccessor().setAccessible(true); out.put(rc.getName(), rc.getAccessor().invoke(o)); }
+            else for (Class<?> c = o.getClass(); c != null && !ClientCode.game(c.getName().replace('.', '/')); c = c.getSuperclass()) for (var f : c.getDeclaredFields()) if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())) { f.setAccessible(true); out.put(f.getName(), f.get(o)); } }
+        catch (ReflectiveOperationException | RuntimeException e) { ClaudeMod.LOGGER.info("[Claude hands] the values of {} couldn't be read: {} (ClientEcho.values)", o.getClass().getName(), e.toString()); } // (what was read so far stands)
+        return out;
+    }
+    private static String words(ClaudeEntity g, CustomPacketPayload p) { List<String> v = new ArrayList<>(); for (var e : values(p).entrySet()) v.add(e.getKey() + ": " + word(g, e.getKey(), e.getValue(), 0)); return p.type().id() + (v.isEmpty() ? "" : " (" + String.join(", ", v.subList(0, Math.min(8, v.size()))) + (v.size() > 8 ? ", ..." : "") + ")"); }
+    private static String word(ClaudeEntity g, String field, Object o, int deep) {
+        var e = who(g, field, o); if (e != null) return e == g ? "me" : "the " + (e instanceof ServerPlayer p ? p.getGameProfile().getName() : Knowledge.id(e.getType())) + " " + (int) Math.sqrt(e.distanceToSqr(g)) + " off";
+        if (o instanceof java.util.Optional<?> op) return op.isEmpty() ? "none" : word(g, field, op.get(), deep);
+        if (o instanceof Iterable<?> it) { List<String> in = new ArrayList<>(); int n = 0; for (Object x : it) if (n++ < 5) in.add(word(g, "", x, deep + 1)); return n + " of them" + (n == 0 ? "" : " [" + String.join("; ", in) + (n > 5 ? "; ..." : "") + "]"); }
+        if (o != null && o.getClass().isRecord() && !(o instanceof net.minecraft.core.GlobalPos) && deep < 2) { List<String> in = new ArrayList<>(); for (var x : values(o).entrySet()) in.add(x.getKey() + " " + word(g, x.getKey(), x.getValue(), deep + 1)); return String.join(" ", in); }
+        String s = o == null ? "nothing" : o instanceof Enum<?> x ? x.name().toLowerCase() : o instanceof Boolean b ? b ? "yes" : "no" : o instanceof net.minecraft.network.chat.Component c ? "\"" + c.getString() + "\"" : o instanceof ItemStack st ? st.isEmpty() ? "no item" : Hands.stack(st) : o instanceof BlockPos p ? Primitives.xyz(p) : o instanceof net.minecraft.resources.ResourceKey<?> k ? k.location().toString() : o instanceof CharSequence c ? "\"" + c + "\"" : o instanceof Number || o instanceof UUID || o instanceof ResourceLocation ? o.toString() : "a " + o.getClass().getSimpleName();
+        return s.length() > 120 ? s.substring(0, 120) + "..." : s;
+    }
+    /** The mob or player a value names, when it stands near him: the thing itself, or its number under a name that says so. */
+    private static net.minecraft.world.entity.Entity who(ClaudeEntity g, String field, Object o) {
+        var e = o instanceof net.minecraft.world.entity.Entity x ? x : o instanceof UUID u ? ((ServerLevel) g.level()).getEntity(u) : o instanceof Integer i && field.matches(ONE) ? g.level().getEntity(i) : null; return e != null && e.distanceToSqr(g) < 16 * 16 ? e : null;
+    }
+
+    /** Why the screen that sends that one isn't up for him; null when it is: the server's message that puts it up came, he's still where he was, and it named this screen when it opens one of several. */
+    private static String closed(ClaudeEntity g, Message m) {
+        Map<String, Shown> had = shown.getOrDefault(g.getUUID(), Map.of()); List<Message> its = messages(m.id().getNamespace()); String why = "the server hasn't put it up for me";
+        for (String c : m.told().after()) { Shown s = had.get(c); if (s == null) continue;
+            if (!s.at().dimension().equals(g.level().dimension()) || s.at().pos().distSqr(g.blockPosition()) > 6 * 6) { why = "I've walked away from it since"; continue; }
+            if (its == null || names(g, m, s) || its.stream().noneMatch(o -> o.told() != null && o.told().after().contains(c) && names(g, o, s))) return null; why = "the one that's up now is another"; }
+        return "only a screen the server puts up sends it (on " + m.told().after().stream().map(c -> c.substring(Math.max(c.lastIndexOf('/'), c.lastIndexOf('$')) + 1)).collect(java.util.stream.Collectors.joining(" or ")) + "), and " + why + ": right-click what opens it";
+    }
+    /** Does what the server sent name that message's own screen: by the mob or block the screen is made with, or by the screen's name? */
+    private static boolean names(ClaudeEntity g, Message m, Shown s) {
+        if (s.what() == null) return false; Set<String> via = m.told().via(); ServerLevel level = (ServerLevel) g.level();
+        for (var v : values(s.what()).entrySet()) { Object o = v.getValue(); var e = who(g, v.getKey(), o); if (e != null && kinds(e.getClass()).stream().anyMatch(via::contains) || o instanceof BlockPos p && level.isLoaded(p) && kinds(of(level, p)).stream().anyMatch(via::contains)) return true;
+            String n = (o instanceof Enum<?> x ? x.name() : o instanceof ResourceLocation r ? r.getPath() : o instanceof String t ? t : "").toLowerCase().replaceAll("[^a-z0-9]", ""); if (n.length() > 3 && via.stream().anyMatch(c -> c.substring(c.lastIndexOf('/') + 1).toLowerCase().contains(n))) return true; }
+        return false;
     }
 
     /** What stands beside a name in one entry: the name's. */
@@ -256,11 +314,13 @@ public final class ClientEcho {
         if (!t.moves().isEmpty()) return "its server puts somebody somewhere else by it, and that I never send (" + t.moves() + ")";
         if (!t.handled()) return "I can't find what its server does with it, so I can't tell that it's a player's to send";
         if (!t.lost().isEmpty()) return "I can't read all of what its server does with it, so I can't tell that it's a player's to send (" + t.lost() + ")";
+        String shut = t.after().isEmpty() ? "" : closed(g, m); // (null: the screen that sends it is up)
         boolean own = windowOf(menu, m), open = modOf(menu) != null && messages(modOf(menu)) != null && messages(modOf(menu)).contains(m);
-        if (!t.hand() && !own) return "only its " + t.windows().stream().map(w -> w.substring(w.lastIndexOf('/') + 1)).collect(java.util.stream.Collectors.joining(" or ")) + " window sends it, and that isn't open";
+        if (!t.hand() && !own && shut != null && !shut.isEmpty()) return shut;
+        if (!t.hand() && !own && shut != null) return "only its " + t.windows().stream().map(w -> w.substring(w.lastIndexOf('/') + 1)).collect(java.util.stream.Collectors.joining(" or ")) + " window sends it, and that isn't open";
         if (!own && !open && !t.gives().isEmpty()) return "its server hands out things by it with no window open, and I can't tell that from a gift (" + t.gives() + ")";
         if (!t.gives().isEmpty() && m.carries()) return "its server hands out things by it, and the message itself names the item: that would be taking what I like (" + t.gives() + ")";
-        if (!own && !(open && m.inWindow()) && t.about().stream().noneMatch(near.kinds::containsKey) && !(t.key() && (m.bare() || near.mods.keySet().stream().anyMatch(n -> messages(n) != null && messages(n).contains(m)))))
+        if (!own && shut != null && !(open && m.inWindow()) && t.about().stream().noneMatch(near.kinds::containsKey) && !(t.key() && (m.bare() || near.mods.keySet().stream().anyMatch(n -> messages(n) != null && messages(n).contains(m)))))
             return "it goes with a thing of " + mod + "'s that isn't in my hand, on me or in my reach (or I can't tell which it goes with), so a player's client standing here wouldn't send it";
         return null;
     }
@@ -284,7 +344,7 @@ public final class ClientEcho {
         if (id.getNamespace().equals("minecraft") && tagged.isEmpty()) return "";
         List<Message> ms = id.getNamespace().equals("minecraft") ? List.of() : messages(id.getNamespace()); boolean reading = ms == null; Set<String> names = kinds(of(level, thing));
         AbstractContainerMenu menu = g.containerMenu == g.inventoryMenu ? null : g.containerMenu; var near = near(g, menu); List<String> say = new ArrayList<>(); int others = 0;
-        if (ms != null) for (Message m : ms) { if (m.told() == null || !m.told().hand() || m.shapes().stream().noneMatch(Shape::known) || cant(g, menu, near, m) != null) continue; if (m.told().about().stream().anyMatch(names::contains)) say.add(said(m)); else others++; }
+        if (ms != null) for (Message m : ms) { if (m.told() == null || !m.told().hand() && m.told().after().isEmpty() || m.shapes().stream().noneMatch(Shape::known) || cant(g, menu, near, m) != null) continue; if (m.told().about().stream().anyMatch(names::contains)) say.add(said(m)); else others++; }
         for (String n : tagged) { List<Message> its = messages(n); reading |= its == null; if (its != null) for (Message m : its) if (m.told() != null && m.told().hand() && m.told().key() && m.bare() && !say.contains(said(m)) && cant(g, menu, near, m) == null) say.add(n + ":" + said(m)); }
         if (reading) return " (What else its mod lets you do with it is still being read: look again in a few seconds.)";
         if (say.isEmpty()) return others == 0 ? "" : " Its mod has " + others + " more thing(s) a player does by key or value box: know \"" + id.getNamespace() + "\" lists them.";
@@ -333,10 +393,12 @@ public final class ClientEcho {
         return t.getSimpleName() + NOT;
     }
     /** The same, for a choice he reads. */
-    private static String plain(java.lang.reflect.Type gt) { String k = kind(gt); return k.equals("int") || k.equals("long") ? "a number" : k.equals("decimal") ? "a number, with a point or not" : k.equals("place") ? "a place" : k.equals("mob") ? "a mob or somebody you reach" : k.equals("[count] item") ? "none, or an item with its window open" : k.equals("item") ? "an item" : k; }
+    private static String plain(java.lang.reflect.Type gt) { String k = kind(gt); return k.equals("int") || k.equals("long") ? "a number" : k.equals("decimal") ? "a number, with a point or not" : k.equals("place") ? "a place" : k.equals("mob") ? "a mob or somebody you reach" : k.equals("[count] item") ? "none, or an item with its window open" : k.equals("item") ? "an item" : k.startsWith("true/false") ? "yes or no" + k.substring(10) : k; }
 
     /** A value that names whoever sends the message. */
     private static final String SENDER = "(?i)(player|sender|requester)_?(uu)?id";
+    /** A value that names some one thing by its number. */
+    private static final String ONE = "(?i:id|.*(entity|mob|player|contraption|vehicle))|.*[a-z0-9](Id|ID|_id)";
     private static final class No extends Exception { No(String why) { super(why); } }
 
     /** The values of one message, taken from the words he gave and held to what his client knows. */
@@ -381,7 +443,7 @@ public final class ClientEcho {
             if (decimal(t)) { double d; try { d = Double.parseDouble(low); } catch (NumberFormatException e) { throw new No("its " + field + " takes a number, not " + v); }
                 boolean known = d >= 0 && d <= 1 || d == Math.rint(d) && d >= -1 && d < 64 || h.numbers.contains((long) d) && d == Math.rint(d) || h.decimals.stream().anyMatch(x -> Math.abs(x - d) < 1e-6) || told(v);
                 if (!known) throw new No("its " + field + " " + v + ": not a slider's 0 to 1, a small whole number, one " + mod + " sent my client or one somebody told me"); said.add("" + d); return t == float.class || t == Float.class ? (Object) (float) d : (Object) d; }
-            if (t == boolean.class || t == Boolean.class) { if (!low.equals("true") && !low.equals("false")) throw new No("its " + field + " takes true or false, not " + v); said.add(low); return Boolean.parseBoolean(low); }
+            if (t == boolean.class || t == Boolean.class) { if (!low.matches("true|false|yes|no")) throw new No("its " + field + " takes yes or no, not " + v); boolean yes = low.equals("true") || low.equals("yes"); said.add("" + yes); return yes; }
             if (t == String.class || t == net.minecraft.network.chat.Component.class) { if (v.length() > 64) throw new No("its " + field + ": typed text up to 64 letters"); String s = v.startsWith("\"") ? v.substring(1, v.length() - 1) : v.replace('_', ' '); said.add("\"" + s + "\""); return t == String.class ? s : net.minecraft.network.chat.Component.literal(s); }
             if (t.isEnum()) { for (Object e : t.getEnumConstants()) if (((Enum<?>) e).name().equalsIgnoreCase(v)) { said.add(low); return e; } throw new No("its " + field + " is one of " + kind(t) + ", not " + v); }
             if (t == BlockPos.class) { BlockPos p = place(low, field, true); return p; }
@@ -408,7 +470,7 @@ public final class ClientEcho {
         /** A number of his: small (a slot, a page, one notch of a wheel), sent by the mod, the open window's own, or said to him; for one that names somebody, only somebody he sees and reaches. */
         private long number(String v, String field) throws No {
             if (menu != null && (v.equals("window") || v.equals("" + menu.containerId) && field.matches("(?i).*(window|container|menu)_?id"))) return menu.containerId;
-            if (field.matches("(?i:id|.*(entity|mob|player|contraption|vehicle))|.*[a-z0-9](Id|ID|_id)") && !field.matches("(?i).*slot.*")) { // (it names some one thing: a mob he sees and reaches, or a number the mod sent him for it; never a small number of his own)
+            if (field.matches(ONE) && !field.matches("(?i).*slot.*")) { // (it names some one thing: a mob he sees and reaches, or a number the mod sent him for it; never a small number of his own)
                 var e = v.matches("\\d{1,9}") ? level.getEntity(Integer.parseInt(v)) : mob(v); if (field.matches(SENDER) && e != g) throw new No("its " + field + " is who sends it, and that's only ever me"); if (e != null && reaches(g, e)) return e.getId();
                 Object o = v.matches("\\d{1,18}") ? h.numbers.contains(Long.parseLong(v)) ? Long.valueOf(v) : null : named(v, Number.class, field); if (o != null && (e == null || !v.matches("\\d{1,9}"))) return ((Number) o).longValue();
                 throw new No("its " + field + " is some one thing's number: no " + v + " that I see and reach, and none " + mod + " told my client of"); }
@@ -472,13 +534,15 @@ public final class ClientEcho {
         String sent = msg.id() + " (" + String.join(", ", f.said) + ")"; lastSent = sent + (menu == null ? " with " + msg.told().about().stream().map(near.kinds::get).filter(java.util.Objects::nonNull).findFirst().orElse("no window open") : " for the " + Hands.menuName(menu) + " window"); // (what the log line says, for a stage to read)
         ClaudeMod.LOGGER.info("[Claude hands] his client sends {} (ClientEcho.send)", lastSent);
         ServerLevel level = (ServerLevel) g.level(); List<String> before = slots(g, menu); var state = f.at == null ? null : level.getBlockState(f.at); var data = data(level, f.at); ItemStack hand = g.getMainHandItem().copy(); String heardBefore = bar(g);
+        listen(g);
         try { NetworkRegistry.handleModdedPayload(g.connection, new ServerboundCustomPayloadPacket(payload)); }
         catch (RuntimeException | LinkageError e) { ClaudeMod.LOGGER.warn("[Claude hands] the server's side of {} threw (ClientEcho.send)", msg.id(), e); return "failed: my client sent " + sent + " and the mod's own server code broke on it (" + e + "): not my values, don't send it again"; }
+        finally { listening = null; }
         if (st.count() > 1) { g.skillQueue.addFirst(new Skills.Step(st.skill(), st.target(), Math.min(st.count(), 240) - 1, st.where())); g.tasks.add(new com.claudemod.entity.life.Task.Wait(5, false)); } // (a key held down: its client sends it over and over; four a second, a minute at most)
         if (menu == null) { List<String> now = new ArrayList<>();
             if (state != null && level.getBlockState(f.at) != state) now.add("the block at " + Primitives.xyz(f.at) + " is " + net.minecraft.commands.arguments.blocks.BlockStateParser.serialize(level.getBlockState(f.at)) + " now"); else if (data != null && !data.equals(data(level, f.at))) now.add("the block at " + Primitives.xyz(f.at) + " keeps something new");
             if (!ItemStack.matches(hand, g.getMainHandItem())) now.add(ItemStack.isSameItem(hand, g.getMainHandItem()) ? "what's in my hand is set differently" : "my hand holds " + Hands.stack(g.getMainHandItem()));
-            if (g.containerMenu != g.inventoryMenu) now.add("a window opened: " + Hands.describe(g)); if (!bar(g).equals(heardBefore)) now.add("the game said \"" + bar(g) + "\"");
+            if (g.containerMenu != g.inventoryMenu) now.add("a window opened: " + Hands.describe(g)); if (!bar(g).equals(heardBefore)) now.add("the game said \"" + bar(g) + "\""); String told = heardBack(g); if (!told.isEmpty()) { String more = answers(g); now.add("the server answered my game with " + told + (more == null ? "" : more)); }
             if (now.isEmpty()) ClaudeMod.LOGGER.info("[Claude hands] his client's {} changed nothing he can see (ClientEcho.send)", msg.id());
             return "my client sent " + sent + (now.isEmpty() ? "; nothing I can see changed by it" : ": " + String.join("; ", now)); }
         if (before.equals(slots(g, menu))) { // (the mod's server took it and showed nothing: said, with what such a list shows, or his planner asks again and again: request 114 by chat, 12-12)

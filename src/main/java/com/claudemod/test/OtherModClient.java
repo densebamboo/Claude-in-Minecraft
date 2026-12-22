@@ -39,6 +39,31 @@ final class OtherModClient {
     static void tick() {
         var mc = Minecraft.getInstance(); if (mc.player != null && mc.player.getVehicle() instanceof OtherModSends.Craft c && mc.player.tickCount % 5 == 0) PacketDistributor.sendToServer(new OtherModSends.Drive(c.getId(), (byte) (mc.options.keyUp.isDown() ? 1 : mc.options.keyDown.isDown() ? 2 : 0)));
     }
+    /** What the server's messages put up here (they'd be registered from this side). */
+    static void stations(OtherModSends.Stations m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) { Minecraft.getInstance().setScreen(new StationList(m)); }
+    static void ledger(OtherModSends.OpenLedger m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) { Minecraft.getInstance().setScreen(new LedgerScreen(m.at())); }
+    static void desk(OtherModSends.OpenDesk m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
+        var mc = Minecraft.getInstance(); var e = mc.level.getEntity(m.mobId()); if (e == null) return;
+        switch (m.desk()) { case CLERK -> mc.setScreen(new ClerkScreen((OtherModSends.Clerk) e)); case PORTER -> mc.setScreen(new PorterScreen((OtherModSends.Porter) e)); }
+    }
+    static final class ClerkScreen extends Screen {
+        final OtherModSends.Clerk clerk; ClerkScreen(OtherModSends.Clerk clerk) { super(Component.literal("Clerk")); this.clerk = clerk; }
+        @Override protected void init() { addRenderableWidget(net.minecraft.client.gui.components.Button.builder(Component.literal("Sign"), b -> minecraft.setScreen(new NameBox(this::sign))).build()); }
+        private void sign(String name) { PacketDistributor.sendToServer(new OtherModSends.Sign(true, java.util.Optional.ofNullable(name))); }
+    }
+    static final class NameBox extends Screen {
+        final java.util.function.Consumer<String> done; String text = ""; NameBox(java.util.function.Consumer<String> done) { super(Component.literal("Name")); this.done = done; }
+        @Override public boolean charTyped(char c, int mods) { text += c; return true; }
+        @Override public void onClose() { done.accept(text); super.onClose(); }
+    }
+    static final class PorterScreen extends Screen {
+        final OtherModSends.Porter porter; PorterScreen(OtherModSends.Porter porter) { super(Component.literal("Porter")); this.porter = porter; }
+        @Override public boolean mouseClicked(double x, double y, int button) { PacketDistributor.sendToServer(new OtherModSends.Carry((int) y / 20)); return true; }
+    }
+    static final class LedgerScreen extends Screen {
+        final net.minecraft.core.BlockPos at; String line = ""; LedgerScreen(net.minecraft.core.BlockPos at) { super(Component.literal("Ledger")); this.at = at; }
+        @Override public void onClose() { PacketDistributor.sendToServer(new OtherModSends.Write(at, line)); super.onClose(); }
+    }
     static final class DialBox extends Screen {
         final BlockHitResult hit; int value; DialBox(BlockHitResult hit) { super(Component.literal("Dial")); this.hit = hit; }
         @Override public boolean mouseReleased(double x, double y, int button) { if (minecraft.level.getBlockState(hit.getBlockPos()).getBlock() instanceof OtherModSends.Dial) PacketDistributor.sendToServer(new OtherModSends.SetDial(hit.getBlockPos(), value, InteractionHand.MAIN_HAND, hit)); onClose(); return true; }

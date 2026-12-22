@@ -50,7 +50,7 @@ public final class Mind {
         String says() { return name + (in.size() == 0 ? "" : " " + ADDRESS.matcher(in.toString()).replaceAll("[address]")); }
     }
 
-    ClaudeEntity g;
+    public ClaudeEntity g;
     final Map<String, Call> owed = new LinkedHashMap<>();                    // his calls with no result yet
     final List<String> news = new ArrayList<>();                     // lines to send after them
     final ArrayDeque<Call> line = new ArrayDeque<>();                // calls waiting for his hands, in order
@@ -255,6 +255,7 @@ public final class Mind {
         if (ground.add(BlockPos.asLong(g.getBlockX() >> 2, g.getBlockY() >> 2, g.getBlockZ() >> 2))) { lastGain = t; nextSay = 200; }
         else if (t - lastGain >= nextSay) { nextSay *= 2; event("[body] You aren't getting any closer to " + with() + ", who you're going along with: no new ground for " + (t - lastGain) / 20 + " s; " + Tools.where(g, p) + ". Your body keeps trying unless you stop it. " + Tools.you(g), true); }
         if (!off || !ClaudeLife.handsFree(g)) return;
+        if (com.claudemod.body.Body.on()) com.claudemod.body.Body.of(g).take(new com.claudemod.body.Walk(() -> { BlockPos q = ClaudeLife.groundUnder(g, p); return q == null ? at : q; }, 4)); else
         g.tasks.add(new Task.GoTo(ClaudeLife.groundUnder(g, p), 4));
     }
 
@@ -410,7 +411,7 @@ public final class Mind {
         String twice = j.twice(), why = twice != null ? twice : t - lastGain >= nextSay ? "no new ground and nothing gained for " + (t - lastGain) / 20 + " s" : j.price > 0 && !j.lateSaid && t - j.began > 40 * j.price + 300 ? "it has run " + (t - j.began) / 20 + " s, and looked like " + Math.max(1, (int) j.price) + " s when it began" : null;
         if (why == null) return;
         if (twice == null) { if (t - lastGain >= nextSay) nextSay *= 2; else j.lateSaid = true; }
-        event("[body] Job " + j.id + " (" + j.what + ") isn't getting on: " + why + ". Right now: " + (g.currentTask == null && g.tasks.peek() != null ? "about to begin " + Job.say(g, g.tasks.peek()) : Job.say(g, g.currentTask)) + "." + j.sofar() + " It goes on unless you stop it. " + Tools.you(g), true);
+        event("[body] Job " + j.id + " (" + j.what + ") isn't getting on: " + why + ". Right now: " + (com.claudemod.body.Body.on() ? com.claudemod.body.Body.of(g).now() : g.currentTask == null && g.tasks.peek() != null ? "about to begin " + Job.say(g, g.tasks.peek()) : Job.say(g, g.currentTask)) + "." + j.sofar() + " It goes on unless you stop it. " + Tools.you(g), true);
     }
 
     // ------------------------------------------------------------------ how he is reached

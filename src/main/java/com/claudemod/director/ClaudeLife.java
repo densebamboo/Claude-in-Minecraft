@@ -1845,6 +1845,7 @@ public final class ClaudeLife {
      * together, so nothing of it comes back on the next one. The cover he's sitting in stays, its way out first; its wait ends unless keepWait.
      */
     public static void interrupt(ClaudeEntity g, String why, boolean keepWait) {
+        if (g.body != null) g.body.stop();
         boolean inCover = g.currentTask != null && g.coverTasks().stream().anyMatch(x -> x == g.currentTask);
         com.claudemod.mind.Job.cut(g, why); clearTasks(g); g.skillQueue.clear(); g.stashedTasks.clear(); g.resumeAfterCommand = false;
         if (g.currentTask != null && (!inCover || g.currentTask instanceof Task.Wait && !keepWait)) { dropCurrent(g); g.getNavigation().stop(); }
@@ -2040,6 +2041,7 @@ public final class ClaudeLife {
      */
     public static void mindTick(ClaudeEntity g, ServerPlayer player) {
         ServerLevel level = (ServerLevel) g.level(); lastLevel = level; int t = g.tickCount;
+        if (com.claudemod.body.Body.on()) { com.claudemod.entity.life.MindLog.flush(); com.claudemod.entity.life.Whereabouts.tick(g, player); if (g.isSleeping() && t % 20 == 0 && dayHere(level)) g.stopSleepInBed(true, true); return; } // (what he knows; what he does is his mind's)
         com.claudemod.mind.Question.tick(g); Hands.tick(g); Brewing.reflex(g);
         if (g.justRespawned) respawnTicks().put(g.getUUID(), t);
         if (t % 100 == 47) { com.claudemod.entity.life.Clocks.pile(g, level); com.claudemod.entity.life.DeathLog.tick(g, level); }
@@ -2092,6 +2094,7 @@ public final class ClaudeLife {
     public static int collectGot(ClaudeEntity g, String target) { int h = collectHeld(g, target); Item d = h < 0 ? null : Knowledge.insteadOf((ServerLevel) g.level(), target); return d == null ? h : h + g.inventory.count(s -> s.is(d)); }
     /** Nothing of his job is left: no task, no step, no dig or place still to be checked, no exact walk. */
     public static boolean handsFree(ClaudeEntity g) {
+        if (com.claudemod.body.Body.on()) return com.claudemod.body.Body.of(g).free();
         return !g.busy && g.currentTask == null && g.tasks.isEmpty() && g.skillQueue.isEmpty() && !Primitives.waiting(g) && !com.claudemod.entity.life.ExactSpot.open(g) && !com.claudemod.mind.Job.wants(g);
     }
     /** A bite from his own pack the moment he's below full, as a player eats on the go. Never a hunt, a furnace or a walk: food he has to get is his mind's. */

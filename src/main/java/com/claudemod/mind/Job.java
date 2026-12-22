@@ -25,7 +25,7 @@ public final class Job {
     final Map<Item, Integer> pack; private final Map<String, Integer> missed = new LinkedHashMap<>(), unsaid = new LinkedHashMap<>(), feats = new LinkedHashMap<>();
     private final Task before; /** The part in hand: what he had, where he stood and what stood there as it began; what his body says it did. */ private Map<Item, Integer> had; private BlockPos from; private net.minecraft.world.level.block.state.BlockState there; private String done;
     private boolean starting = true, keeps; private int parts;
-    public String cut = ""; public int ended = -1; public String result = "";
+    public String cut = ""; public int ended = -1; public String result = ""; /** How it ended by his new body's word (com.claudemod.body); null: he stopped it, or his old body had it. */ public com.claudemod.body.End end;
     /** What it looked like taking when it began, in seconds (0: nobody priced it); the mind's own notes on it. */
     public double price; boolean lateSaid; private boolean fresh; /** A walk's end, and what stands in it when it isn't a spot to stand on. */
     BlockPos to; String beside = ""; double within = 0.8;
@@ -180,9 +180,10 @@ public final class Job {
         return String.join(" | ", out);
     }
     /** Cut off, or what was asked isn't so; where that can't be told, parts that failed and nothing in his pack to show for it (one walk short of a job that went well is no trouble). */
-    public boolean trouble() { return !cut.isEmpty() || Boolean.FALSE.equals(so) || so == null && !missed.isEmpty() && result.endsWith(SAME); }
+    public boolean trouble() { return !cut.isEmpty() || end != null && !end.ok() || Boolean.FALSE.equals(so) || so == null && !missed.isEmpty() && result.endsWith(SAME); }
 
     private String tell(ClaudeEntity g) {
+        if (end != null) return (end.ok() ? "done after " : "not done, after ") + secs(ended - began) + (end.says().isEmpty() ? "." : ": " + end.says() + ".") + (kills.isEmpty() ? "" : " Killed: " + String.join(", ", kills.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).toList()) + ".") + (pack(g).equals(pack) ? "" : " " + gained(g));
         StringBuilder b = new StringBuilder(cut.isEmpty() ? "over after " : "stopped before its end, after ").append(secs(ended - began)).append(cut.isEmpty() ? "." : ": " + cut + (cut.endsWith(".") ? "" : ".")).append(Broken.of(g, broke, false));
         if (ask != null) { var a = ask.look(g, this); so = a.so(); String own = said.isEmpty() ? "" : said.get(said.size() - 1); boolean no = so == null && own.startsWith("failed"), other = Boolean.FALSE.equals(so) && own.startsWith("done"); if (no) so = false; // (a step that says it failed is word enough)
             if (other) { so = null; if (a.how() != null) b.append(" What shows: ").append(a.how()).append("."); } // (done another way by its own word: his full bucket when a bucket was asked for. Both are told, his mind judges)

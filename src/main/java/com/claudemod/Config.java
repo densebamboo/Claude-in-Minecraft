@@ -50,6 +50,10 @@ public class Config {
             .comment("What thinks for him. \"legacy\": his rules and planner. \"mind\": one running conversation that plays the body through tools (new, being tested).")
             .define("head", "legacy");
 
+    public static final ModConfigSpec.ConfigValue<String> BODY = BUILDER
+            .comment("With head = mind: what moves him. \"old\": the body with its own rules and skills. \"new\": the one that only does what his mind says (being built).")
+            .define("body", "old");
+
     public static final ModConfigSpec.ConfigValue<String> MIND = BUILDER
             .comment("With head = mind: who his mind is. \"api\": the API, with the key above. \"session\": a Claude Code session that plays him through a small tool server in the mod (tools/mind/play.mjs starts one). Read while he plays.")
             .define("mind", "api");

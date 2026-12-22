@@ -43,6 +43,8 @@ public final class Controls {
         public void hold(Vec3 v) { faceNow(v); soft = false; }
 
         boolean active() { return want != null && p.tickCount - setTick <= 2; }
+        /** What he'd look at now, or null. */
+        public Vec3 wanted() { return active() ? want : null; }
 
         /** Turn toward the look target, or (walking with nothing to look at) the way he's going. */
         void apply(Vec3 walking) {

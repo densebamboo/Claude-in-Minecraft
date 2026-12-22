@@ -1,5 +1,6 @@
 package com.claudemod.mind;
 
+import com.claudemod.body.Body;
 import com.claudemod.director.ClaudeLife;
 import com.claudemod.director.Hands;
 import com.claudemod.director.Knowledge;
@@ -47,7 +48,7 @@ import net.minecraft.world.phys.Vec3;
  * hands (null: the call stays open till the job is over). The world's limits sit here and in the body below, never in the prompt: what he can't see or hear
  * isn't listed, what is someone else's isn't touched unless its owner said so, and a refusal says why.
  */
-final class Tools {
+public final class Tools {
     private Tools() {}
 
     /** The jobs his body can do whole, by name (ClaudeLife.runSkill): one line each here, know(<name>) gives the rest. */
@@ -120,7 +121,7 @@ final class Tools {
             {"name":"skill","description":"A whole job your body knows how to do, from start to end. The list is in your instructions.","input_schema":{"type":"object","properties":{"name":{"type":"string"},"target":{"type":"string","description":"what the skill's line asks for"},"count":{"type":"integer"},"where":{"type":"string","enum":["me","them","looked_at"],"description":"around you (default), around the person you're with, or where they're looking"},"for":{"type":"string","description":"whose idea it is: the name of the person who asked for it, or \\"me\\""}},"required":["name"]}},
             {"type":"wait_20261101","name":"wait","max_wait_seconds":600}]""";
     static JsonArray schemas() {
-        JsonArray a = JsonParser.parseString(SCHEMAS).getAsJsonArray(); // (each job for his hands says what it's for, so "why'd you do that" has an answer in the conversation and in the log)
+        JsonArray a = JsonParser.parseString(SCHEMAS).getAsJsonArray(); if (Body.on()) { JsonArray n = new JsonArray(); for (JsonElement e : a) if (!hands(e.getAsJsonObject().get("name").getAsString())) n.add(e); Body.schemas(n); return n; } // (each job for his hands says what it's for, so "why'd you do that" has an answer in the conversation and in the log)
         for (JsonElement e : a) { JsonObject t = e.getAsJsonObject(); if (!hands(t.get("name").getAsString())) continue; JsonObject p = t.getAsJsonObject("input_schema").getAsJsonObject("properties"); p.add("why", JsonParser.parseString("{\"type\":\"string\",\"description\":\"what it's for, in a few words\"}"));
             if (!p.has("permission")) p.add("permission", JsonParser.parseString("{\"type\":\"string\",\"description\":\"only when it takes you through someone else's blocks: the owner's whole line from chat, word for word, that said you could\"}")); }
         return a;
@@ -136,6 +137,7 @@ final class Tools {
     /** Its answer, or null: a job for his hands has begun (c.job). */
     static String run(Mind m, Mind.Call c) {
         JsonObject in = c.in; if (Mind.ADDRESS.matcher(in.toString()).find()) return "failed: there's an e-mail address in it, and none is ever said or written in the game.";
+        if (hands(c.name) && Body.on()) return body(m, c);
         return switch (c.name) {
             case "look" -> looked(m, in);
             case "know" -> know(m, str(in, "about"));
@@ -197,26 +199,37 @@ final class Tools {
 
     // ------------------------------------------------------------------ the tools
 
+    /** A call for his new body: its answer at once, or null and the move is his hands'. */
+    private static String body(Mind m, Mind.Call c) {
+        Object r = Body.make(m, c.name, c.in); if (r instanceof String s) return s;
+        if (c.name.equals("go")) m.follow = null; begin(m, c, false, 0); var move = (com.claudemod.body.Move) r; Job.said(m.g, move.now()); Body.of(m.g).take(move); return null;
+    }
+    /** Where a call's `to` is, and how near is there. who: it's a person, and moves. no: he knows of no such place. */
+    public record Aim(BlockPos at, double within, String what, ServerPlayer who, String no, String beside) { static Aim none(String why) { return new Aim(null, 0, null, null, why, ""); } }
     private static String go(Mind m, Mind.Call c) {
-        ClaudeEntity g = m.g; ServerLevel level = (ServerLevel) g.level(); String to = str(c.in, "to"); double within = c.in.has("within") ? Math.max(0.5, c.in.get("within").getAsDouble()) : -1; BlockPos at = xyz(to); String what = to;
+        ClaudeEntity g = m.g; ServerLevel level = (ServerLevel) g.level(); Aim a = aim(m, c.in); if (a.no != null) return a.no; BlockPos at = a.at; double within = a.within;
+        m.follow = null; double d = Math.sqrt(g.blockPosition().distSqr(at)); begin(m, c, false, Clocks.eta(g.blockPosition(), at));
+        if (Job.on(g) != null) { Job.on(g).ask = Asked.there(at.immutable(), within); Job.on(g).to = at.immutable(); Job.on(g).within = within; Job.on(g).beside = a.beside; }
+        Job.said(g, "to " + a.what + (a.what.contains(" " + at.getY() + " ") ? "" : " at " + Job.xyz(at)) + ", " + (int) d + " blocks off"); if (d > within) ClaudeLife.wayTo(g, level, at, within);
+        return null;
+    }
+    public static Aim aim(Mind m, JsonObject in) {
+        ClaudeEntity g = m.g; ServerLevel level = (ServerLevel) g.level(); String to = str(in, "to"); double within = in.has("within") ? Math.max(0.5, in.get("within").getAsDouble()) : -1; BlockPos at = xyz(to); String what = to;
         ServerPlayer p = at == null ? person(g, to) : null;
         if (p != null) {
-            if (c.in.has("follow") && c.in.get("follow").getAsBoolean()) { m.follow = p.getUUID(); return "You go along with " + what + " from now on, whenever your hands are free, till you `stop` or go somewhere else. Right now " + where(g, p) + "."; }
-            at = Whereabouts.spot(g, p); if (at == null || p.level() != level) return "failed: " + where(g, p) + ".";
+            if (in.has("follow") && in.get("follow").getAsBoolean()) { m.follow = p.getUUID(); return Aim.none("You go along with " + what + " from now on, whenever your hands are free, till you `stop` or go somewhere else. Right now " + where(g, p) + "."); }
+            at = Whereabouts.spot(g, p); if (at == null || p.level() != level) return Aim.none("failed: " + where(g, p) + ".");
             if (within < 0) within = 2.5;
         }
         if (at == null) at = place(g, to.toLowerCase(Locale.ROOT));
         if (at == null) { Entity e = nearest(g, to); if (e != null) { at = e.blockPosition(); if (within < 0) within = 3; } }
         if (at == null && Knowledge.block(to) != null) { var s = Hands.seen(g, level, Knowledge.block(to), 48, 1); if (!s.isEmpty()) at = s.get(0); }
         if (at == null) at = lastSaw(g, to);
-        if (at == null) return "failed: you don't know of any " + to + " here: not in your sight, not a place of yours, nobody by that name. `look` around, or give x y z.";
+        if (at == null) return Aim.none("failed: you don't know of any " + to + " here: not in your sight, not a place of yours, nobody by that name. `look` around, or give x y z.");
         BlockState there = level.isLoaded(at) ? level.getBlockState(at) : null; boolean solid = there != null && !there.getCollisionShape(level, at).isEmpty();
         if (solid && there.getBlock() instanceof DoorBlock) { var f = there.getValue(DoorBlock.FACING); BlockPos a = at.relative(f), b = at.relative(f.getOpposite()); at = a.distSqr(g.blockPosition()) < b.distSqr(g.blockPosition()) ? a : b; what = "the door at " + to; solid = false; within = 0.8; } // (to a door: right before it, on his side)
         if (within < 0) within = solid ? 2.5 : 0.8; // (a thing to use: beside it, not in it)
-        m.follow = null; double d = Math.sqrt(g.blockPosition().distSqr(at)); begin(m, c, false, Clocks.eta(g.blockPosition(), at));
-        if (Job.on(g) != null) { Job.on(g).ask = Asked.there(at.immutable(), within); Job.on(g).to = at.immutable(); Job.on(g).within = within; Job.on(g).beside = solid ? Knowledge.id(there.getBlock()) : ""; }
-        Job.said(g, "to " + what + (what.contains(" " + at.getY() + " ") ? "" : " at " + Job.xyz(at)) + ", " + (int) d + " blocks off"); if (d > within) ClaudeLife.wayTo(g, level, at, within);
-        return null;
+        return new Aim(at.immutable(), within, what, p, null, solid ? Knowledge.id(there.getBlock()) : "");
     }
     static ServerPlayer person(ClaudeEntity g, String who) { for (ServerPlayer p : g.getServer().getPlayerList().getPlayers()) if (p != g && p.getGameProfile().getName().equalsIgnoreCase(who)) return p; return null; }
     /** A place of his own, or one he has seen from afar, by its name. */

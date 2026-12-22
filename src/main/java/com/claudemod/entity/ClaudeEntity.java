@@ -179,6 +179,7 @@ public class ClaudeEntity extends ServerPlayer {
     public final Map<net.minecraft.core.GlobalPos, com.claudemod.mind.Broken.Hole> holes = new java.util.LinkedHashMap<>();
     /** His one mind and its conversation, while it leads (mind.Mind.of). */
     public com.claudemod.mind.Mind mind;
+    public com.claudemod.body.Body body;
     /** Their standing instructions: torches_while_digging, torch_every, torch_side, tunnel_width, stay_close, build_with. */
     public final Map<String, String> prefs = new LinkedHashMap<>();
     public String pref(String key, String fallback) { return prefs.getOrDefault(key, fallback); }
@@ -426,8 +427,8 @@ public class ClaudeEntity extends ServerPlayer {
                 tasks.clear();
             }
         }
-        Controls.apply(this, look, move, jump, nav);
-        if (!level().isClientSide) { net.minecraft.world.entity.monster.EnderMan aim = currentTask instanceof com.claudemod.entity.life.Task.Attack a0 && level() instanceof net.minecraft.server.level.ServerLevel sl0 && sl0.getEntity(a0.target()) instanceof net.minecraft.world.entity.monster.EnderMan e0 && e0.isAlive() ? e0 : null; boolean hunt = aim != null || com.claudemod.director.ClaudeLife.endermanTime(this); /* (an enderman he has set out to fight is the hunt, rods or not: World 17 19:26, pearls before rods with the fortress out of reach, 25 min with his eyes held 25 deg under the one he was after) */ net.minecraft.world.entity.monster.EnderMan free = null; boolean onMe = false; // ponytail: the user 13:30 "only engage 1 enderman at a time": in the hunt his eyes may meet only the nearest in sight, and none while one is on him (13:28: four stared at, four on him, dead in 2 s; live 14:55: every tick, the look control re-aims each tick, so an every-2nd-tick guard left odd ticks staring, 10 on him, dead)
+        boolean old = !com.claudemod.body.Body.on(); if (old) Controls.apply(this, look, move, jump, nav);
+        if (!level().isClientSide && old) { net.minecraft.world.entity.monster.EnderMan aim = currentTask instanceof com.claudemod.entity.life.Task.Attack a0 && level() instanceof net.minecraft.server.level.ServerLevel sl0 && sl0.getEntity(a0.target()) instanceof net.minecraft.world.entity.monster.EnderMan e0 && e0.isAlive() ? e0 : null; boolean hunt = aim != null || com.claudemod.director.ClaudeLife.endermanTime(this); /* (an enderman he has set out to fight is the hunt, rods or not: World 17 19:26, pearls before rods with the fortress out of reach, 25 min with his eyes held 25 deg under the one he was after) */ net.minecraft.world.entity.monster.EnderMan free = null; boolean onMe = false; // ponytail: the user 13:30 "only engage 1 enderman at a time": in the hunt his eyes may meet only the nearest in sight, and none while one is on him (13:28: four stared at, four on him, dead in 2 s; live 14:55: every tick, the look control re-aims each tick, so an every-2nd-tick guard left odd ticks staring, 10 on him, dead)
             if (hunt) for (var e : level().getEntitiesOfClass(net.minecraft.world.entity.monster.EnderMan.class, getBoundingBox().inflate(64))) { if (!e.isAlive()) continue; long angryAt = e.getPersistentData().getLong("claudeAngryAt"); if (e.getTarget() == this) { onMe = true; e.getPersistentData().putLong("claudeAngryAt", level().getGameTime()); } else if (angryAt > 0 && level().getGameTime() - angryAt < 200) onMe = true; /* ponytail: the user 20:13 "not if he keeps dying": live 20:12 a second one angered by his gaze in the Pickup with the first alive; one that just lost him (a teleport) still counts 10 s */ else if (hasLineOfSight(e) && (free == null || e.distanceToSqr(this) < free.distanceToSqr(this))) free = e; }
             if (onMe) free = null; else if (aim != null && hasLineOfSight(aim)) free = aim; /* (the one he is after is the one his eyes may meet, not the nearest in sight) */ /* the user 01:40: endermen are avoided unless it's the pearl stage and he's geared; a player never meets their eyes (vanilla's stare check: view within 0.025/dist of the eyes, in sight) */
             net.minecraft.world.phys.Vec3 view = getViewVector(1.0F).normalize();
@@ -503,8 +504,9 @@ public class ClaudeEntity extends ServerPlayer {
         if (them != null) {
             if (!mineLoaded && !mineTried) { mineTried = true; loadMine(them); mineLoaded = true; }
             if (tickCount % 200 == 0 && mineLoaded) saveMine(them); // every 10s: where his mine is and its shape survive anything
-            if (com.claudemod.mind.Mind.on(this)) com.claudemod.mind.Mind.of(this).tick(them); else { if (mind != null) mind.leave(); ClaudeLife.tick(this, them); }
+            if (com.claudemod.mind.Mind.on(this)) com.claudemod.mind.Mind.of(this).tick(them); else { body = null; if (mind != null) mind.leave(); ClaudeLife.tick(this, them); }
         }
+        if (com.claudemod.body.Body.on()) { com.claudemod.entity.life.Perception.tick(this); com.claudemod.body.Body.of(this).tick(); return; }
         // his two ways of being: playing (task queue) or hanging out
         work.shutBehind(); // (the door or gate he opened on his way: shut once he is through, working or not)
         if (work.canUse()) { workRunning = true; work.tick(); }

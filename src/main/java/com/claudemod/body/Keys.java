@@ -1,0 +1,94 @@
+package com.claudemod.body;
+
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.NeutralMob;
+import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.ItemAbilities;
+
+/**
+ * What a player's keyboard and mouse do in one tick. A move fills it in, the reflexes change what they need, then press() does it, once a tick: one owner of his feet, his eyes and his hands.
+ * It allows what the game's own client allows and nothing more: eight directions round the way he faces, a fifth of his pace behind a shield, no hit while an item is in use.
+ */
+public final class Keys {
+    /** Where to, in the world and not in W/A/S/D: a look turned elsewhere doesn't turn his way. */
+    public Vec3 walk = Vec3.ZERO;
+    /** The point his eyes are on; null: the way he goes. */
+    public Vec3 look;
+    /** His eyes have to be on it exactly (a hit, a shot): his way gives, up to 22.5 degrees. Else his eyes do. */
+    public boolean exact;
+    public boolean jump, sprint, sneak;
+    /** The left button on that one. */
+    public Entity hit;
+    /** The one his move is fighting: when to hit that one is the move's, no reflex hits it before. */
+    public Entity foe;
+    /** The right button held, with that hand; null: let go. */
+    public InteractionHand use;
+    /** The slot of his inventory to have in his hand; over 8: fetched from his pack, which takes the tick. -1: as it is. */
+    public int slot = -1;
+    /** His hands' own work this tick (a dig's tick, a click), and what it is on: the same object while it's the same piece. */
+    public Runnable work; public Object on;
+
+    public void press(ServerPlayer p) {
+        var inv = p.getInventory(); boolean swapped = slot >= 0 && slot != inv.selected, using = p.isUsingItem();
+        if (swapped && using && p.getUsedItemHand() == InteractionHand.MAIN_HAND) { p.stopUsingItem(); using = false; } // (a hotbar key drops what the right button was at)
+        if (swapped && slot < 9) inv.selected = slot;
+        else if (swapped) { feet(p, Vec3.ZERO, p.getYRot(), using); p.inventoryMenu.clicked(slot, inv.selected, ClickType.SWAP, p); return; } // (his pack open: no key walks or hits)
+        float yaw = p.getYRot(), pitch = p.getXRot(); boolean go = walk.horizontalDistanceSqr() > 1e-6; float way = go ? (float) Math.toDegrees(Math.atan2(-walk.x, walk.z)) : yaw;
+        if (look != null) { Vec3 d = look.subtract(p.getEyePosition()); if (d.horizontalDistanceSqr() > 1e-8) yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z)); pitch = (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())); }
+        else if (go) { yaw = way; pitch = 0; }
+        if (go && !exact) { float rel = Mth.wrapDegrees(way - yaw); yaw += rel - Math.round(rel / 45) * 45; }
+        p.setYRot(yaw); p.setYHeadRot(yaw); p.setXRot(Mth.clamp(pitch, -90, 90)); if (look == null || !exact) offEndermen(p);
+        if (hit != null && !using && !swapped) { // (vanilla: a click while the right button is down is lost, so a hit comes the tick after it's let go; a new item's damage counts from the next tick)
+            if (hit instanceof Player) hit = null; else if (sweeps(p, hit) != null) { jump = true; hit = null; } // (off the ground no sword sweeps)
+            if (hit != null && reaches(p, hit)) { p.attack(hit); p.swing(InteractionHand.MAIN_HAND); } }
+        if (using && use != p.getUsedItemHand()) p.releaseUsingItem();
+        else if (use != null && !using) p.gameMode.useItem(p, p.level(), p.getItemInHand(use), use);
+        if (work != null && !p.isUsingItem()) work.run();
+        feet(p, go ? walk : Vec3.ZERO, yaw, p.isUsingItem());
+    }
+
+    private void feet(ServerPlayer p, Vec3 dir, float yaw, boolean using) {
+        boolean go = dir != Vec3.ZERO; int turn = go ? Math.round(Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-dir.x, dir.z)) - yaw) / 45) : 0; // (eighths of a turn from the way he faces)
+        float ahead = !go ? 0 : Math.signum(Math.round(Mth.cos(turn * Mth.PI / 4) * 10)), left = !go ? 0 : -Math.signum(Math.round(Mth.sin(turn * Mth.PI / 4) * 10)), pace = (using && !p.isPassenger() ? 0.2f : 1) * (sneak && !p.isSwimming() ? (float) p.getAttributeValue(Attributes.SNEAKING_SPEED) : 1);
+        p.zza = ahead * pace; p.xxa = left * pace; p.setShiftKeyDown(sneak); p.setJumping(jump);
+        boolean run = sprint && ahead > 0 && canSprint(p) && (p.isSwimming() || !sneak && !(p.horizontalCollision && !p.minorHorizontalCollision) && !(p.isInWater() && !p.isUnderWater())); if (run != p.isSprinting()) p.setSprinting(run);
+        if (sneak && p.isInWater()) p.setDeltaMovement(p.getDeltaMovement().add(0, -0.04, 0)); // (the client sinks him: LivingEntity.goDownInWater)
+    }
+    /** The sprint key would do something for him (LocalPlayer.canStartSprinting). */
+    static boolean canSprint(ServerPlayer p) { return p.getFoodData().getFoodLevel() > 6 && !p.isUsingItem() && !p.hasEffect(MobEffects.BLINDNESS); }
+
+    /** The point of its box nearest his eyes: where his crosshair goes for a hit. An enderman's legs, as low as he gets: one looked in the eyes near by is gone (EndermanLookForPlayerGoal). */
+    public static Vec3 aim(ServerPlayer p, Entity e) {
+        Vec3 eye = p.getEyePosition(); var b = e.getBoundingBox().deflate(0.02); Vec3 at = new Vec3(Mth.clamp(eye.x, b.minX, b.maxX), Mth.clamp(eye.y, b.minY, b.maxY), Mth.clamp(eye.z, b.minZ, b.maxZ)); if (!(e instanceof net.minecraft.world.entity.monster.EnderMan)) return at;
+        double r = p.entityInteractionRange() - 0.05, flat = at.subtract(eye).horizontalDistance(); return flat >= r ? at : new Vec3(at.x, Mth.clamp(eye.y - Math.sqrt(r * r - flat * flat), b.minY, at.y), at.z);
+    }
+    /** In reach of a click, nothing solid between: the client's own rule. */
+    public static boolean reaches(ServerPlayer p, Entity e) { Vec3 at = aim(p, e); double r = p.entityInteractionRange(); return p.getEyePosition().distanceToSqr(at) <= r * r && open(p, p.getEyePosition(), at); }
+    static boolean open(Entity p, Vec3 from, Vec3 to) { return p.level().clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS; }
+
+    /** Whom a hit on that one would sweep that he isn't fighting (a person, a pet, a villager, a calm enderman); null: nobody. The game's own conditions for a sweep (Player.attack). */
+    static LivingEntity sweeps(ServerPlayer p, Entity target) {
+        if (!p.getMainHandItem().canPerformAction(ItemAbilities.SWORD_SWEEP) || !p.onGround() || p.isSprinting() || p.getAttackStrengthScale(0.5f) <= 0.9f || p.walkDist - p.walkDistO >= p.getSpeed()) return null;
+        for (LivingEntity m : p.level().getEntitiesOfClass(LivingEntity.class, p.getMainHandItem().getSweepHitBox(p, target), m -> m != target && m != p && m.isAlive())) if (!foe(p, m) && p.distanceToSqr(m) < Mth.square(p.entityInteractionRange())) return m;
+        return null;
+    }
+    /** After him now, or a monster by nature: never a person, a pet, or a mob that only fights back and is calm. */
+    static boolean foe(LivingEntity p, LivingEntity m) { return !(m instanceof Player) && !(m instanceof OwnableEntity o && o.getOwnerUUID() != null) && (m instanceof Mob a && a.getTarget() == p || m instanceof Enemy && !(m instanceof NeutralMob)); }
+
+    /** Meeting an enderman's eyes sets it on him (vanilla: within 0.025 / distance of them, in sight): his eyes go under it. */
+    private void offEndermen(ServerPlayer p) {
+        for (var e : p.level().getEntitiesOfClass(net.minecraft.world.entity.monster.EnderMan.class, p.getBoundingBox().inflate(64), e -> e.isAlive() && e.getTarget() != p)) {
+            Vec3 to = e.getEyePosition().subtract(p.getEyePosition()); double d = to.length(); if (p.getViewVector(1).dot(to.normalize()) > 1 - 0.0375 / d && p.hasLineOfSight(e)) p.setXRot(Math.min(90, p.getXRot() + 25)); }
+    }
+}

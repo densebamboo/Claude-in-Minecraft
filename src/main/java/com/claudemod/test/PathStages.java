@@ -81,6 +81,7 @@ final class PathStages {
             case 2831: return st2831(stage, t, c, h, level, mock);
             case 2833: return st2833(stage, t, c, h, level, mock);
             case 2850: case 2851: case 2852: case 2853: case 2854: case 2855: case 2857: case 2858: case 2860: case 2861: case 2862: return stHut(stage[0] - 2850, stage, t, c, h, level, mock);
+            case 2941: case 2944: return st2944(stage, t, c, h, level, mock);
             case 2856: return st2856(stage, t, c, h, level, mock);
             case 2859: return st2859(stage, t, c, h, level, mock);
             case 2870: return st2870(stage, t, c, h, level, mock);
@@ -2410,6 +2411,45 @@ final class PathStages {
         String how = String.format("%d walks in %.0f s, the flower's cell %.2f HP after 8 s (2 at first), %s; the thorn's %.2f HP (%s); health %.0f", s2871Walks, took / 20.0, s2871Half, s2871Gone < 0 ? "still on his record" : "off his record", thorn, s2871Thorn, hp);
         check(s2871Walks >= 3, "he never walked the lane: " + how); check(s2871Gone >= 0, "a wrong entry never comes off: " + how); check(thorn >= 1, "the thorn that does hurt faded too: " + how);
         pass(stage, t, how); return true;
+    }
+    /** What stood round him at 20..26, 62..67, 232..238 (rr-audit's incident maps of 00:37:20 12-22), rows z 232 on, x 20 on: # solid, . open. */
+    private static final String[] HUT2944 = {"#######|#######|#######|#######|##.####|##.####|##.####", ".#...#.|##...##|.......|.......|.......|##...#.|.#..##.", "##...#.|.#...##|.#.....|.#.....|.#.....|.######|....#..", ".######|#######|.#..###|.##.##.|.######|.#...##|.....##", "######.|#######|.#####.|.#..###|.######|.##.###|.....#.", "##...#.|###..##|#####..|....#..|.#####.|###.###|.....##"};
+    /** Stage 2944 (rr-audit 00:24-00:37 12-22, N4): shut in the wooden house's middle room at 22, 66, 235, the bottom two rungs of its ladder gone, the last one at 22, 68, 235, a grave upstairs beside its top (a lectern here),
+     *  his own wool walls round him (bedrock here: he left them alone). His way out was right, two blocks under him and up over the rung; "no head room to tower: ladder over his head", again and again, 13 minutes in there. A rung's thin plate is on the wall, no lid.
+     *  2941: the same with a leg of that way on the queue's record as ended with nothing changed (00:36:35, "not queueing ... for WorkGoal.queueWay"): the same way planned and dropped every 2 ticks for 30 s, no reason to be had. The walk ends there and says which leg and why. */
+    static boolean st2944(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var box = new net.minecraft.world.phys.AABB(0, 50, 215, 45, 110, 256); BlockPos goal = new BlockPos(23, 69, 235);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); hutBuilt = -1; hutTrail = ""; com.claudemod.entity.body.Controls.forgetRefusedStepsForTest(c); }
+        c.nextPlanTick = c.tickCount + 20 * 900; c.prefs.put("stay_close", "no");
+        if (t[0] == 5 || t[0] % 100 == 0) for (int cx = 0; cx <= 2; cx++) for (int cz = 13; cz <= 15; cz++) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(cx, cz), 2, new BlockPos(cx * 16, 66, cz * 16));
+        if (t[0] < 20) return true;
+        if (hutBuilt < 0) { if (ClaudeBodyTest.w15Slice(level, ClaudeBodyTest.w15(level, "rr_hut"), t[0] - 20)) hutBuilt = t[0]; return true; }
+        for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, box)) m.discard();
+        if (t[0] == hutBuilt + 5) {
+            level.setDayTime(6000); for (int x = 7; x <= 35; x++) for (int z = 223; z <= 247; z++) level.setBlock(new BlockPos(x, 84, z), Blocks.AIR.defaultBlockState(), 2);
+            for (int y = 0; y < 6; y++) { String[] rows = HUT2944[y].split("\\|"); for (int z = 0; z < 7; z++) for (int x = 0; x < 7; x++) { BlockPos q = new BlockPos(20 + x, 62 + y, 232 + z); boolean solid = !level.getBlockState(q).getCollisionShape(level, q).isEmpty();
+                if (solid != (rows[z].charAt(x) == '#')) level.setBlock(q, solid ? Blocks.AIR.defaultBlockState() : Blocks.SPRUCE_PLANKS.defaultBlockState(), 2); } }
+            for (int y = 69; y <= 71; y++) level.setBlock(new BlockPos(22, y, 235), Blocks.AIR.defaultBlockState(), 2);
+            for (BlockPos q : new BlockPos[] {new BlockPos(23, 66, 234), new BlockPos(23, 67, 234), new BlockPos(24, 67, 235)}) level.setBlock(q, Blocks.BEDROCK.defaultBlockState(), 2);
+            level.setBlock(new BlockPos(22, 69, 234), Blocks.LECTERN.defaultBlockState(), 2);
+            level.getBlockTicks().clearArea(new net.minecraft.world.level.levelgen.structure.BoundingBox(7, 57, 223, 35, 84, 247));
+            check(level.getBlockState(new BlockPos(22, 68, 235)).is(Blocks.LADDER), "no rung at 22, 68, 235: not the house of that night");
+            c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; mock[0].setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
+            for (var it : new ItemStack[] {new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COBBLESTONE, 60), new ItemStack(Items.OAK_LOG, 14), new ItemStack(Items.DARK_OAK_PLANKS, 7), new ItemStack(Items.LADDER, 2), new ItemStack(Items.CARROT, 3)}) c.getInventory().add(it);
+            c.teleportTo(level, 22.5, 66, 235.5, 90f, 0f); com.claudemod.entity.life.Watchdog.teleported(c); c.getNavigation().stop(); mock[0].teleportTo(level, 25.5, 75, 234.5, 0f, 0f);
+            c.setHealth(20); c.getFoodData().setFoodLevel(20); c.fallDistance = 0; return true; }
+        if (t[0] < hutBuilt + 25) return true;
+        c.commandActive = true; int took = t[0] - hutBuilt - 25; if (took == 0) { if (stage[0] == 2941) { var leg = new com.claudemod.entity.life.Task.GoTo(new BlockPos(22, 68, 235), 0.9); com.claudemod.entity.life.Gate.started(c, leg, null); com.claudemod.entity.life.Gate.ended(c, leg, null); } c.tasks.add(new com.claudemod.entity.life.Task.GoTo(goal, 0.9)); }
+        if (stage[0] == 2941) { var no = c.attempts.why(com.claudemod.entity.life.Attempts.Kind.WALK, goal); boolean said = no != null && no.detail() != null && no.detail().contains("22, 68, 235"); if (!said && took < 20 * 5) return true;
+            String what = took / 20.0 + " s, reason on record: " + (no == null ? "none" : no.reason() + " " + no.detail()) + ", doing " + c.currentTask + ", " + c.tasks.size() + " queued"; c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.getInventory().clearContent();
+            { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); mock[0].teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 2.5, 0f, 0f); } com.claudemod.entity.life.Watchdog.teleported(c); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            check(said, "a leg of his way turned away and the walk never says so: " + what); pass(stage, t, what); return true; }
+        if (took % 40 == 0) hutTrail += " " + c.blockPosition().toShortString().replace(", ", ",") + (c.currentTask == null ? "" : "/" + c.currentTask.getClass().getSimpleName());
+        boolean there = c.getY() >= 68.9 && c.blockPosition().distManhattan(goal) <= 1; if (!there && took < 20 * 12) return true; /* (a player: two blocks under him and up, 5 s) */
+        String how = String.format("%s after %.1f s at %.2f, %.2f, %.2f, his way:%s", there ? "up" : "not up", took / 20.0, c.getX(), c.getY(), c.getZ(), hutTrail);
+        c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.getInventory().clearContent();
+        { BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f); mock[0].teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 2.5, 0f, 0f); } com.claudemod.entity.life.Watchdog.teleported(c); c.fallDistance = 0; c.setHealth(20); mock[0].setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+        check(there, "shut in under the rung at 22, 68, 235: " + how); pass(stage, t, how); return true;
     }
     private static java.util.UUID s2856Z;
     /** Stage 2856 (rr-audit 18:36:46-49 12-21): a tower queued under the witch at 18, 63, 235, 14 up to her; a second witch's hit put a new fight in front of it and he moved off; the tower then went up where he stood by then, 11, 67, 232, 9 off from under her: a plank pole left there. Here: a zombie on a post 6 up, no way up to it, his tower queued under it, him 9 off before it starts: no block goes down out there. */

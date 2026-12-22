@@ -8885,19 +8885,19 @@ public final class ClaudeBodyTest {
             for (int y = -2; y <= tall; y++) nl.setBlock(o.offset(x, y, z), edge || y < 0 || y == tall ? rack : air, 2);
         }
     }
-    private static void nsKit(ClaudeEntity c) {
+    static void nsKit(ClaudeEntity c) {
         c.getInventory().clearContent();
         c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new ItemStack(Items.GOLDEN_HELMET));
         c.getInventory().add(new ItemStack(Items.IRON_SWORD)); c.getInventory().add(new ItemStack(Items.DIAMOND_PICKAXE)); c.getInventory().add(new ItemStack(Items.BREAD, 16));
         c.setHealth(20); c.getFoodData().setFoodLevel(20);
     }
-    private static void nsTick(ServerLevel nl, ClaudeEntity c, BlockPos o, int[] t) {
+    static void nsTick(ServerLevel nl, ClaudeEntity c, BlockPos o, int[] t) {
         if (t[0] > 10 && t[0] % 10 == 0 && c.level() == nl) {
             nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, c.chunkPosition(), 3, c.blockPosition());
             for (var e : nl.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new net.minecraft.world.phys.AABB(o).inflate(30, 30, 140))) e.discard(); // (the test's own cavern: no piglins or ghasts spawning into it)
         }
     }
-    private static void nsHome(ClaudeEntity c, GameTestHelper h, ServerLevel level) {
+    static void nsHome(ClaudeEntity c, GameTestHelper h, ServerLevel level) {
         BlockPos back = h.absolutePos(new BlockPos(8, 2, 8)); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true;
         c.teleportTo(level, back.getX() + 0.5, back.getY(), back.getZ() + 0.5, 0f, 0f);
         com.claudemod.director.Structures.testPieces().clear(); com.claudemod.entity.life.FortressScout.reset(c); com.claudemod.entity.life.Perception.reset(c); // (the stage's own brick off his sightings)
@@ -11507,7 +11507,7 @@ public final class ClaudeBodyTest {
             case 2480: return DrownStages.run(stage, t, c, h, level, mock); // (its own class: this one's constant pool is full)
             case 2989: return MindTrials.run(stage, t, c, h, level, mock); // (the real model, only when asked for: -Dclaude.mindTrial)
             case 2958: return SessionStages.run(stage, t, c, h, level, mock); // (a session is his mind)
-            case 2007, 2008, 2115, 2120, 2565, 2567, 2699, 2693, 2695, 2916, 2917, 2919, 2921, 2922, 2923, 2924, 2925, 2926, 2929, 2930, 2931, 2932, 2933, 2934, 2935, 2937, 2938, 2610, 2569: return JobStages.run(stage, t, c, h, level, mock); // (what his body tells his mind)
+            case 2018, 2019, 2007, 2008, 2115, 2120, 2565, 2567, 2699, 2693, 2695, 2916, 2917, 2919, 2921, 2922, 2923, 2924, 2925, 2926, 2929, 2930, 2931, 2932, 2933, 2934, 2935, 2937, 2938, 2610, 2569: return JobStages.run(stage, t, c, h, level, mock); // (what his body tells his mind)
             case 2036, 2037, 2038: return EyesStages.run(stage, t, c, h, level, mock); // (his eyes, and what he is told of what is round him)
             case 2951, 2952, 2953, 2959, 2960, 2961, 2962, 2963, 2964, 2965, 2966, 2967, 2968, 2969, 2939, 2940, 2942, 2943, 2945, 2946, 2977, 2978, 2979, 2980, 2981, 2982, 2983, 2984, 2985, 2986, 2987, 2970, 2971, 2972, 2973, 2003, 2004, 2005, 2006: return MindStages.run(stage, t, c, h, level, mock); // (his one mind)
             case 2950, 2954, 2955, 2956, 2957, 2974, 2975, 2976: return BrainStages.run(stage, t, c, h, level, mock); // (the brain leads; its own class: this one's constant pool is full)

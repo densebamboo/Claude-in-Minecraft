@@ -54,6 +54,7 @@ final class JobStages {
             case 2567 -> st2567(stage, t, c, h, level, mock);
             case 2007 -> st2007(stage, t, c, h, level, mock);
             case 2008 -> st2008(stage, t, c, h, level, mock);
+            case 2018, 2019 -> stLavaFall(stage, t, c, h, level, mock);
             case 2937 -> st2937(stage, t, c, h, level, mock);
             case 2938 -> st2938(stage, t, c, h, level, mock);
             case 2610 -> st2610(stage, t, c, h, level, mock);
@@ -493,6 +494,42 @@ final class JobStages {
         if (phaseAt > 0 && t[0] >= phaseAt + 20 * 8) { String did = doing(c); BlockPos at = c.blockPosition(); portal(c, level, o, false); MindStages.rules(); ClaudeBodyTest.check(all.contains("{b1}") && Job.on(c) == null && !in, "stopped in the portal: " + (in ? "still in it" : "not stopped") + " 8 s on at " + at.toShortString() + ", " + did + "; told: " + all);
             MindStages.done(stage, t, c, level, o, "stopped in the portal, out of it and still in the Overworld 8 s on"); return true; }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 40, "not in the portal in 40 s: " + doing(c) + "; told: " + all); return true;
+    }
+
+    /**
+     * Stages 2018 and 2019 (BUGS G34, his death in the dragon run, the Nether, -271 58 -253, 06:09:49-06:10:00 12-22), the cave as it was: his tunnel (z -1), his way up out of it (o, the
+     * ledge a block up south of it) and a lava fall behind the wall west of it, fed from the cell over it.
+     * 2018: he's in the shaft, the fall comes down on him, his feet 0.1 under the ledge. The jump up let go there: he hung under it for 7 s and burned. A player is on it within 2 s.
+     * 2019: in the tunnel, the shaft to dig. The last of its blocks bares the fall. He shut the fall off at that height and kept the way open: it ran over the plug and down on him. A player
+     * puts the block back and goes up somewhere else.
+     */
+    private static int inLava, dry; private static float low;
+    private static boolean stLavaFall(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        var nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); boolean out = stage[0] == 2018; BlockPos o = new BlockPos(11800, 61, out ? 8110 : 8210), ledge = o.offset(0, 1, 1), goal = o.offset(3, 2, 3);
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); inLava = dry = 0; low = 20; }
+        ClaudeBodyTest.nsTick(nl, c, o, t); if (t[0] % 10 == 0 || t[0] < 10) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 3, o);
+        if (t[0] == 5) {
+            for (int x = -5; x <= 7; x++) for (int z = -6; z <= 6; z++) for (int y = -4; y <= 8; y++) nl.setBlock(o.offset(x, y, z), (y > 1 ? Blocks.AIR : Blocks.NETHERRACK).defaultBlockState(), 2);
+            for (int x = 0; x <= 4; x++) for (int y = -1; y <= 0; y++) nl.setBlock(o.offset(x, y, -1), Blocks.AIR.defaultBlockState(), 2);
+            nl.setBlock(ledge, Blocks.AIR.defaultBlockState(), 2); if (out) for (BlockPos q : new BlockPos[] {o, o.above(), o.offset(0, 1, -1)}) nl.setBlock(q, Blocks.AIR.defaultBlockState(), 2); else nl.setBlock(o.offset(-1, 1, 0), Blocks.AIR.defaultBlockState(), 2);
+            for (int[] q : new int[][] {{-3, 0}, {-2, -1}, {-2, 1}, {-1, -1}, {-1, 1}}) nl.setBlock(o.offset(q[0], 2, q[1]), Blocks.NETHERRACK.defaultBlockState(), 2);
+            nl.setBlock(o.offset(-2, 2, 0), Blocks.LAVA.defaultBlockState(), 3);
+            ClaudeBodyTest.nsKit(c); c.getInventory().add(new ItemStack(Items.NETHERRACK, 64)); c.prefs.put("stay_close", "no"); c.teleportTo(nl, o.getX() + 3.5, o.getY() - 1, o.getZ() - 0.5, 90f, 0f); c.fallDistance = 0;
+        }
+        if (t[0] < 100) { c.nextPlanTick = c.tickCount + 20 * 600; c.setHealth(20); return true; }
+        if (t[0] == 100) {
+            ClaudeBodyTest.check(nl.getFluidState(out ? o.above() : o.offset(-1, 1, 0)).is(net.minecraft.tags.FluidTags.LAVA), "setup: no lava fall where it belongs"); c.tasks.clear(); c.skillQueue.clear(); c.clearFire();
+            if (out) { c.teleportTo(nl, o.getX() + 0.6, o.getY() + 0.85, o.getZ() + 0.6, 0f, 0f); c.tasks.add(new Task.GoTo(ledge, 0.9)); }
+            else { c.teleportTo(nl, o.getX() + 0.5, o.getY() - 1, o.getZ() - 0.5, 0f, 0f); for (BlockPos q : new BlockPos[] {o.offset(0, 1, -1), o, o.above()}) c.tasks.add(new Task.Break(q)); for (BlockPos q : new BlockPos[] {o, ledge, goal}) c.tasks.add(new Task.GoTo(q, 0.9)); }
+        }
+        c.nextPlanTick = c.tickCount + 20 * 600; c.skillQueue.clear(); int n = t[0] - 100; if (c.isInLava()) { inLava++; dry = 0; } else dry++; low = Math.min(low, c.getHealth());
+        String at = String.format(java.util.Locale.ROOT, "%.2f %.2f %.2f off o", c.getX() - o.getX(), c.getY() - o.getY(), c.getZ() - o.getZ()) + ", " + inLava + " ticks in lava, health " + c.getHealth() + " (low " + low + "), " + c.currentTask + " " + c.tasks;
+        boolean over = out ? n > 5 && dry >= 5 || inLava > 45 : c.blockPosition().closerThan(goal, 1.5) || inLava > 0 || n >= 20 * 40; if (!over) return true;
+        c.clearFire(); c.setHealth(20); ClaudeBodyTest.nsHome(c, h, level); for (int x = -5; x <= 7; x++) for (int z = -6; z <= 6; z++) for (int y = 8; y >= -4; y--) nl.setBlock(o.offset(x, y, z), Blocks.AIR.defaultBlockState(), 2);
+        for (var e : nl.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(20))) e.discard();
+        if (out) ClaudeBodyTest.check(inLava <= 45, "in a lava fall 0.1 under a ledge he isn't out in " + n / 20.0 + " s: " + at);
+        else { ClaudeBodyTest.check(inLava == 0, "the fall he shut off beside his way came down on it: " + at); ClaudeBodyTest.check(n < 20 * 40, "no way up past the fall in 40 s: " + at); }
+        ClaudeBodyTest.pass(stage, t, (out ? "out of the fall in " + inLava + " ticks: " : "up past the fall in " + n / 20.0 + " s, never in it: ") + at); return true;
     }
 
     /** Stage 2938: done is what is so in the world. One of two digs can't be (bedrock): not done, and which still stands. A block put down: done. A turn on the spot: it can't be told. */

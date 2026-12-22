@@ -38,6 +38,7 @@ final class SkillStages {
             case 3084 -> hisCave(stage, t, c, h, level, mock);
             case 3085 -> lavaMet(stage, t, c, h, level, mock);
             case 3086 -> upTop(stage, t, c, h, level, mock);
+            case 3083 -> shutWay(stage, t, c, h, level, mock);
             default -> false;
         };
     }
@@ -162,5 +163,28 @@ final class SkillStages {
         check(lit || !all.contains("over after"), "over with no portal, at " + c.blockPosition().subtract(o).toShortString() + ": " + l + "; told: " + all);
         if (lit) { c.blueprint = null; c.prefs.put("mine_model", "legacy"); fill(level, o.offset(-44, -4, -24), o.offset(24, up + 8, 24), Blocks.AIR); noPortal(c); MindStages.rules(); MindStages.done(stage, t, c, level, o, "up his stairs with the ten and the portal lit in " + s + " s"); return true; }
         check(s < 120, "not lit in 120 s, at " + c.blockPosition().subtract(o).toShortString() + ": " + l + "; " + c.currentTask + " " + c.skillQueue); return true;
+    }
+
+    /**
+     * Stage 3083 (G62, 11:39:05-11:39:12): `explore warped_forest` along a road someone built, its end past a fortress wall. The straight way was dug up to the bricks and stopped there, as it should; nothing that picks the way heard of it, and it was picked again, 41 times in 4 s from the same spot,
+     * with a walk round of a few seconds more on the list. A wall 72 wide between him and the road: he goes round it.
+     */
+    private static boolean shutWay(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos o = new BlockPos(14600, 70, 11200), end = o.offset(0, 0, 12); String nether = com.claudemod.entity.life.PortalMap.NETHER; var roads = com.claudemod.entity.life.PortalMap.net(c).segments;
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.entity.life.Highway.reset(c); roads.clear(); com.claudemod.entity.life.FortressScout.reset(c); }
+        ClaudeBodyTest.nsTick(nl, c, o, t); if (t[0] % 10 == 0 || t[0] < 10) for (int k = -48; k <= 48; k += 16) for (int m = -16; m <= 32; m += 16) nl.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.offset(k, 0, m)), 2, o.offset(k, 0, m));
+        c.nextPlanTick = c.tickCount + 20 * 600;
+        if (t[0] == 12) {
+            fill(nl, o.offset(-46, -4, -8), o.offset(46, 8, 28), Blocks.NETHERRACK); fill(nl, o.offset(-42, 0, -4), o.offset(42, 4, 24), Blocks.AIR); fill(nl, o.offset(-36, 0, 4), o.offset(36, 4, 4), Blocks.NETHER_BRICKS);
+            com.claudemod.entity.life.PortalMap.addSegment(c, nether, end.below(), end.offset(0, -1, 12), net.minecraft.core.Direction.Axis.Z, 1);
+            pack(c, of(Items.STONE_PICKAXE, 1), of(Items.COBBLESTONE, 64), of(Items.IRON_SWORD, 1), of(Items.BREAD, 16)); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.prefs.put("stay_close", "no"); c.teleportTo(nl, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); Watchdog.teleported(c);
+        }
+        if (t[0] == 20) c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("explore", "warped_forest", 1));
+        if (t[0] < 21) return true; int s = (t[0] - 20) / 20; boolean there = c.blockPosition().distSqr(end) <= 9; if (!there && s < 45) return true;
+        BlockPos at = c.blockPosition(); String l = String.valueOf(c.lastSkillLine), way = com.claudemod.entity.life.FortressScout.lastTravel;
+        boolean wall = true; for (BlockPos q : BlockPos.betweenClosed(o.offset(-36, 0, 4), o.offset(36, 4, 4))) if (!nl.getBlockState(q).is(Blocks.NETHER_BRICKS)) wall = false;
+        c.tasks.clear(); c.skillQueue.clear(); roads.clear(); c.prefs.remove("stay_close"); fill(nl, o.offset(-46, -4, -8), o.offset(46, 8, 28), Blocks.AIR); ClaudeBodyTest.nsHome(c, h, level);
+        check(there, "still at " + at.subtract(o).toShortString() + " after " + s + " s, the road at " + end.subtract(o).toShortString() + "; the way: " + way + "; last: " + l); check(wall, "a hole in the bricks");
+        ClaudeBodyTest.pass(stage, t, "round the wall to the road in " + s + " s; the way: " + way); return true;
     }
 }

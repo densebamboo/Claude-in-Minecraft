@@ -4433,11 +4433,11 @@ public class WorkGoal extends Goal {
     private BlockPos boreRoundAt; // (the column a way round lava was last planned from: once a column)
     private final java.util.Map<BlockPos, BlockPos> boreStopped = new java.util.HashMap<>(); // goal -> the cell a bore toward it was stopped at (what it met: the next straight line there is judged by it, no timer)
     /** The straight line from a to the goal runs within 2 of where a bore toward that goal was stopped. */
-    private boolean boreLineStopped(BlockPos a, BlockPos goal) {
+    public boolean boreLineStopped(BlockPos a, BlockPos goal) {
         BlockPos s = boreStopped.get(goal); if (s == null) return false;
         double dx = goal.getX() - a.getX(), dz = goal.getZ() - a.getZ(), len2 = dx * dx + dz * dz; if (len2 < 1) return false;
         double u = Math.max(0, Math.min(1, ((s.getX() - a.getX()) * dx + (s.getZ() - a.getZ()) * dz) / len2)), px = a.getX() + u * dx - s.getX(), pz = a.getZ() + u * dz - s.getZ();
-        boolean hit = px * px + pz * pz <= 4; if (hit) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] no straight line to {} from {}: it runs by {}, where the last bore there was stopped (WorkGoal.walkTo)", goal.toShortString(), a.toShortString(), s.toShortString());
+        boolean hit = px * px + pz * pz <= 4; if (hit) com.claudemod.ClaudeMod.LOGGER.info("[Claude route] no straight line to {} from {}: it runs by {}, where the last bore there was stopped (WorkGoal.boreLineStopped)", goal.toShortString(), a.toShortString(), s.toShortString());
         return hit;
     }
     /** The open cave cells round this step's cells (sides, over them, ahead of them), each a block: what's in the cave stays out of his tunnel and the line keeps on in rock, as a player plugs the hole his tunnel breaks into a cave by. A plug ahead on the line is the next step's rock, dug then, and what that opens walled then (put back behind him with his other blocks on the way). Only the hole his own dig makes into a cave (round the cells he dug this step: along a passage open already it's a walk, as before), and only a cave's: under the ground, no sky over it, never the Nether's (its bores are highways, with their shell rules); in the open a bore's line has its floor and rails. Left open: his own cells, the step's floor (floored as the bore floors), water and lava (their own rules), a pocket of air of its own, a cell one of them stands in (his fight's: hit back off the hole, then walled). Rehearsal s1-e84d 15:12:18-24: the bore out of his shut tunnel at 577, 8, -226 broke into a passage at 575-573, 5-8 up into the cave the 11 were in, floored its gap and left it open, and they came down it at him; stage 2747. */

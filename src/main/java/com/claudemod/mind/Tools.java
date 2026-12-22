@@ -250,6 +250,10 @@ final class Tools {
         if (on.matches("(?i)(button|trade) \\d+|close|(name|send) .+")) return steps(m, c, true, new Step("gui", on, n));
         String id = on.toLowerCase(Locale.ROOT).trim().replace(' ', '_');
         if (p == null && Knowledge.entity(id) != null && (Knowledge.block(id) == null || nearest(g, id) != null)) return steps(m, c, true, new Step("use_entity", id + w, n));
+        ServerLevel level = (ServerLevel) g.level(); boolean fluid = id.equals("water") || id.equals("lava");
+        if (p == null && fluid) p = (id.equals("water") ? Perception.knownWater(g) : Perception.knownLava(g)).stream().filter(q -> q.closerToCenterThan(g.position(), 24) && level.getFluidState(q).isSource()).min(java.util.Comparator.comparingDouble(q -> q.distSqr(g.blockPosition()))).orElse(null); // (a crosshair goes through it: no block he sees)
+        if (p == null && fluid) return "failed: no " + on + " you know of within 24 that a bucket could take.";
+        if (p != null && with.replace("minecraft:", "").equals("bucket") && level.getFluidState(p).isSource() && Primitives.knownHow(g, them(g), level, p) != null) return steps(m, c, true, new Step("scoop_at", Job.xyz(p), 1));
         if (p == null && Knowledge.block(id) != null) { List<BlockPos> s = List.of(); for (var b : Knowledge.blocksNamed(id)) if (s.isEmpty()) s = Hands.seen(g, (ServerLevel) g.level(), b, 24, 1); if (s.isEmpty()) return "failed: no " + on + " in your sight."; p = s.get(0); }
         if (p == null) return "failed: there's nothing called " + on + " in this game. Give a block's or mob's name, or x y z.";
         String owner = whose(g, p); m.window = owner == null ? "" : owner; // (looking into someone's chest is fine; taking out of it is asked about there)

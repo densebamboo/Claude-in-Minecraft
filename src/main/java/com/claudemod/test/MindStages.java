@@ -50,6 +50,7 @@ final class MindStages {
                 case 2970 -> st2970(stage, t, c, h, level, mock);
                 case 2972 -> st2972(stage, t, c, h, level, mock);
                 case 2973 -> st2973(stage, t, c, h, level, mock);
+                case 2961 -> st2961(stage, t, c, h, level, mock);
                 case 2960 -> st2960(stage, t, c, h, level, mock);
                 case 2959 -> st2959(stage, t, c, h, level, mock);
                 case 2951 -> st2951(stage, t, c, h, level, mock);
@@ -214,6 +215,19 @@ final class MindStages {
         if (t[0] < 41) return true; String all = api.all(); int got = c.getInventory().countItem(Items.BUCKET);
         if (got == 2) { rules(); ClaudeBodyTest.check(!all.contains("isn't getting on"), "he stood by the furnace, and was told it isn't getting on: " + all); done(stage, t, c, level, o, "6 raw iron to two buckets in " + (t[0] - 40) / 20 + " s"); return true; } // (60 s of cooking)
         ClaudeBodyTest.check(t[0] < 40 + 20 * 100, got + " buckets after 100 s; " + c.currentTask + " " + c.tasks + " " + c.skillQueue + " at " + c.blockPosition() + "; told: " + all);
+        return true;
+    }
+
+    /** Stage 2961 (the dragon run of 12-22, 04:37:03: at the lake's edge with an empty bucket, "that spot is empty: the click goes on a face beside it", then "no water in your sight", and off to the caves without water): the bucket on water fills, by the spot and by name. */
+    private static boolean st2961(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 54850, c, h, level, mock), pond = o.offset(3, -1, 0); // (two sources in the floor, two blocks before him)
+        if (t[0] == 10) { for (int x = 0; x < 2; x++) { level.setBlock(pond.offset(x, -1, 0), Blocks.STONE.defaultBlockState(), 3); level.setBlock(pond.offset(x, 0, 0), Blocks.WATER.defaultBlockState(), 3); } c.getInventory().add(new ItemStack(Items.BUCKET, 2)); }
+        if (t[0] == 20) lead(said -> said.contains("by the spot") ? call("a1", "use", "\"with\":\"bucket\",\"on\":\"" + xyz(pond) + "\"") : said.contains("by its name") ? call("a2", "use", "\"with\":\"bucket\",\"on\":\"water\"") : "");
+        if (t[0] == 40) ChatListener.respond(mock[0], "water, by the spot", false);
+        if (t[0] < 41) return true; String all = api.all(); int got = c.getInventory().countItem(Items.WATER_BUCKET);
+        if (t[0] == 160) { ClaudeBodyTest.check(got == 1, "the bucket on the water at " + xyz(pond) + ": " + all); ChatListener.respond(mock[0], "and by its name", false); }
+        if (got == 2) { rules(); done(stage, t, c, level, o, "both buckets full, by the spot and by name"); return true; }
+        ClaudeBodyTest.check(t[0] < 300, "the bucket on \"water\" with one source left two blocks off: " + all);
         return true;
     }
 

@@ -39,6 +39,7 @@ final class SkillStages {
             case 3085 -> lavaMet(stage, t, c, h, level, mock);
             case 3086 -> upTop(stage, t, c, h, level, mock);
             case 3083 -> shutWay(stage, t, c, h, level, mock);
+            case 3087 -> dragonIn(stage, t, c, h, level, mock);
             default -> false;
         };
     }
@@ -186,5 +187,19 @@ final class SkillStages {
         c.tasks.clear(); c.skillQueue.clear(); roads.clear(); c.prefs.remove("stay_close"); fill(nl, o.offset(-46, -4, -8), o.offset(46, 8, 28), Blocks.AIR); ClaudeBodyTest.nsHome(c, h, level);
         check(there, "still at " + at.subtract(o).toShortString() + " after " + s + " s, the road at " + end.subtract(o).toShortString() + "; the way: " + way + "; last: " + l); check(wall, "a hole in the bricks");
         ClaudeBodyTest.pass(stage, t, "round the wall to the road in " + s + " s; the way: " + way); return true;
+    }
+
+    /** Stage 3087 (skills audit 5, read in the code): at the lit End portal in the way he'd go in, with 7 meals for 8, fight_dragon said "failed: short for the dragon". His mind is told what's short, and in he goes. */
+    private static boolean dragonIn(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 54650, c, h, level, mock), gate = o.offset(5, 0, -1); if (t[0] == 1) at0 = -1;
+        if (t[0] == 9) fill(level, gate, gate.offset(2, 0, 2), Blocks.END_PORTAL);
+        if (t[0] == 10) { com.claudemod.entity.life.DragonFight.reset(c); com.claudemod.entity.life.PortalMap.noteEnd(c, gate, null); pack(c, of(Items.DIAMOND_SWORD, 1), of(Items.STONE_PICKAXE, 1), of(Items.BOW, 1), of(Items.ARROW, 40), of(Items.COBBLESTONE, 64), of(Items.COBBLESTONE, 64), of(Items.COBBLESTONE, 64), of(Items.COOKED_BEEF, 7)); }
+        if (t[0] == 20) MindStages.lead(said -> said.contains("says") ? MindStages.call("a1", "skill", "\"name\":\"fight_dragon\"") : "");
+        if (t[0] == 40) ChatListener.respond(mock[0], "go get that dragon", false);
+        if (t[0] < 41) return true; String l = String.valueOf(c.lastSkillLine), all = MindStages.api.all(); if (at0 < 0 && l.contains("into the End")) at0 = t[0];
+        if (at0 > 0) { c.tasks.clear(); c.currentTask = null; c.dropCurrent = true; } // (this far, not into the End itself)
+        check(!l.startsWith("fight_dragon -> failed") && !l.contains("failed: short"), "turned away at the portal: " + l);
+        if (at0 > 0 && all.contains("7 meals, 8 wanted")) { fill(level, gate, gate.offset(2, 0, 2), Blocks.AIR); com.claudemod.entity.life.DragonFight.reset(c); com.claudemod.entity.life.PortalMap.load(c, new net.minecraft.nbt.CompoundTag()); MindStages.rules(); MindStages.done(stage, t, c, level, o, "told he's a meal short, and in: " + l); return true; }
+        check(t[0] < 40 + 20 * 15, (at0 > 0 ? "in, and not told what's short" : "not on his way in after 15 s") + ": " + l + "; told: " + all); return true;
     }
 }

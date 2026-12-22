@@ -59,15 +59,7 @@ public final class DragonFight {
         boolean bow = count(g, s -> s.is(Items.BOW)) > 0, blade = count(g, s -> s.getItem() instanceof net.minecraft.world.item.SwordItem || s.getItem() instanceof net.minecraft.world.item.AxeItem) > 0;
         List<String> miss = new ArrayList<>();
         if (!bow) miss.add("a bow"); if (arrows < 32) miss.add((32 - arrows) + " more arrows"); if (blocks < 128) miss.add((128 - blocks) + " more blocks to pillar"); if (food < 8) miss.add("food (" + food + " meals, 8 wanted)"); if (!blade) miss.add("a sword"); boolean stonePick = count(g, x -> x.is(Items.STONE_PICKAXE)) > 0; if (!stonePick) miss.add("a stone pickaxe (his pillars come down block by block: stone picks for rock)");
-        if (!miss.isEmpty()) {
-            ClaudeMod.LOGGER.info("[Claude dragon] the kit is short: {} (DragonFight.skill)", String.join(", ", miss));
-            g.skillQueue.addFirst(again);
-            if (!bow) { g.skillQueue.addFirst(new Skills.Step("obtain", "bow", 1)); return "packing for the dragon: a bow first"; }
-            if (arrows < 32) { g.skillQueue.addFirst(new Skills.Step("obtain", "arrow", 64 - arrows)); return "packing for the dragon: arrows (" + arrows + " on me)"; }
-            if (blocks < 128) { g.skillQueue.addFirst(new Skills.Step("obtain", "cobblestone", count(g, s -> s.is(Items.COBBLESTONE)) + 128 - blocks)); /* (the total: obtain counts what is on him, and "obtain cobblestone 6" at 122 came back "done: already have 122" for this step to ask again, live 13:26 12-05, stage 1897) */ return "packing for the dragon: blocks to pillar (" + blocks + " on me)"; }
-            if (!stonePick) { g.skillQueue.addFirst(new Skills.Step("obtain", "stone_pickaxe", 1)); return "packing for the dragon: a stone pickaxe for the pillars"; }
-            g.skillQueue.pollFirst(); return "failed: short for the dragon: " + String.join(", ", miss);
-        }
+        if (!miss.isEmpty()) { ClaudeMod.LOGGER.info("[Claude dragon] the kit is short: {} (DragonFight.skill)", String.join(", ", miss)); com.claudemod.mind.Question.asIs(g, "fight_dragon", "Short of what your body packs for the dragon: " + String.join(", ", miss) + "."); } // (told, no refusal: at 7 meals of 8 there was no way in; stage 3087)
         String armor = armorLine(g);
         // the portal: back to it (light_end_portal walks there; it lights it first if it isn't)
         BlockPos lit = PortalMap.endPortal(g);

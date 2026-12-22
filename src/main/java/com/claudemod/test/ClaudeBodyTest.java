@@ -11755,7 +11755,7 @@ public final class ClaudeBodyTest {
             case 2889: case 2890: case 2891: case 2892: case 2893: case 2894: case 2895: case 2896: case 2911: case 2912: case 2913: case 2914: case 2915: return ClientStages.run(stage[0], stage, t, c, h, level, mock);
             case 2884: return consentStages(stage, t, c, h, level, mock);
             case 2880: case 2881: case 2882: case 2883: case 2021: case 2022: case 2023: case 2024: case 2918: case 2920: case 2568: return OwnerStages.run(stage[0], stage, t, c, h, level, mock);
-            case 3080: case 3081: case 3082: case 3084: case 3085: case 3086: case 3083: return SkillStages.run(stage, t, c, h, level, mock);
+            case 3080: case 3081: case 3082: case 3084: case 3085: case 3086: case 3083: case 3087: return SkillStages.run(stage, t, c, h, level, mock);
             case 3010: case 3011: case 3012: case 3013: case 3014: case 3015: case 3016: case 3017: return PocketStages.run(stage[0], stage, t, c, h, level, mock);
             case 2841: case 2842: case 2843: case 2844: case 2845: case 2846: case 2847: case 2848: case 2849: return ChatStages.run(stage, t, c, h, level, mock);
             case 2769: case 2771: case 2772: case 2773: case 2775: case 2777: case 2779: case 2781: case 2782: case 2783: case 2784: case 2785: case 2786: case 2787: case 2788: case 2793: case 2794: case 2795: case 2791: case 2792: case 2796: case 2797: case 2798: case 2826: case 2827: case 2828: case 2829: case 2832: case 2834: case 2835: case 2836: case 2837: case 2838: case 2839: case 2840: case 2990: case 2991: case 2992: case 2993: case 2998: case 2994: case 2999: case 2988: case 2995: case 2996: case 2997: case 2947: return RehStages.run(stage, t, c, h, level, mock);
@@ -38347,7 +38347,7 @@ public final class ClaudeBodyTest {
         return true;
     }
 
-    /** Stage 1897: the dragon pack's last six blocks. Live 13:26 12-05 World 17, the kit whole and 35 arrows, 122 of the 128 blocks to pillar on him: fight_dragon "packing for the dragon: blocks to pillar (122 on me)" asked "obtain cobblestone 6" (six more, it meant), obtain counts the total on him and came back "done: already have 122 cobblestone", and fight_dragon asked again; the plan saw the stall and went after sand, which is no pillar block. The ask is for the total: more than he has, and obtain goes and gets them. */
+    /** Stage 1897: 122 of the 128 blocks his body packs for the dragon on him. Live 13:26 12-05 World 17 the last six were asked for over and over; since 12-22 what's short is a fact to his mind and nothing is fetched first (stage 3087): no ask at all. */
     private static boolean st1897(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = h.absolutePos(new BlockPos(2, 2, 8));
         if (t[0] == 1) scenarioReset(c);
@@ -38363,12 +38363,10 @@ public final class ClaudeBodyTest {
             String s = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "fight_dragon", "ender_dragon", 1);
             var ask = c.skillQueue.stream().filter(x -> x.skill().equals("obtain")).findFirst().orElse(null); String q = String.valueOf(c.skillQueue);
             c.skillQueue.clear(); c.tasks.clear();
-            String got = ask == null ? "" : com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "obtain", ask.target(), ask.count());
             c.tasks.clear(); c.skillQueue.clear(); c.playerGoal = null;
             hEnd(c, level, o);
-            check(s.contains("blocks to pillar") && ask != null, "set up: 122 blocks of 128 and no ask for the rest: " + s + " | " + q);
-            check(!got.startsWith("done: already"), "122 of the 128 blocks to pillar: fight_dragon's ask '" + ask.skill() + " " + ask.target() + " " + ask.count() + "' came back '" + got + "', and the step asks again");
-            pass(stage, t, "122 of 128 blocks: the ask is " + ask.target() + " " + ask.count() + " -> " + (got.length() > 70 ? got.substring(0, 70) : got));
+            check(ask == null && !s.contains("packing") && !s.contains("short for the dragon"), "122 blocks of 128 and he's sent for the rest, or turned away: " + s + " | " + q);
+            pass(stage, t, "122 of 128 blocks, nothing asked for: " + s);
         }
         return true;
     }

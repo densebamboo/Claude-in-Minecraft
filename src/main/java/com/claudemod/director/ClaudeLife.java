@@ -3660,8 +3660,8 @@ public final class ClaudeLife {
                     }
                 }
                 if (em == null && !seenEm.isEmpty() && g.tickCount % 200 < 20) ClaudeMod.LOGGER.info("[Claude skill] ender_pearls: {} enderman/endermen in sight, each gone after 3 times in 2 min and not killed (out of his reach): let be, looking for another (ClaudeLife ender_pearls)", seenEm.size());
-                if (em == null) { String pp = pearlByPortal(g, level, st, have, want); if (pp != null) return pp; } // (by day, or at night to a warped forest he knows: through his portal with the kit ready)
-                if (em == null && level.dimension() == net.minecraft.world.level.Level.OVERWORLD && com.claudemod.director.ClaudeLife.dayHere(level) && !level.isThundering()) { String kd = pearlKitByDay(g, level, st, have, want); if (kd != null) return kd; ClaudeMod.LOGGER.info("[Claude skill] ender_pearls: day in the overworld at {}, none in sight: endermen spawn in the dark, the hunt waits for dusk (no Nether route: his portal {}, kit missing {}) (ClaudeLife ender_pearls)", g.blockPosition().toShortString(), hisPortal.get(g.getUUID()), Kit.missing(g, true)); return "failed: it's day, endermen spawn in the dark: the pearl hunt waits for dusk (or a warped forest): " + have + "/" + want + " pearls"; } // (01:41-01:49 he walked 900 blocks of daylight surface looking for one)
+                if (em == null) { String pp = pearlByPortal(g, level, st, have, want); if (pp != null) return pp; } // (by day, or at night to a warped forest he knows: through his portal; what he's short of for it is told as he sets out, Question.nether)
+                if (em == null && level.dimension() == net.minecraft.world.level.Level.OVERWORLD && dayHere(level) && !level.isThundering()) com.claudemod.mind.Question.fact(g, "the day", "It's day up here and endermen come with the dark: few to be met before dusk, ~" + Math.round(Math.floorMod(12542 - level.getDayTime(), 24000L) / 20.0) + " s off. In the Nether they're about at any hour, most of all in a warped forest, but you know no lit portal of yours. You look all the same: go on, or `stop` and use the day for something else."); // (told, no refusal: the call is his; stage 3089)
                 g.skillQueue.addFirst(st); // (on with it after this)
                 boolean nether = level.dimension() == net.minecraft.world.level.Level.NETHER;
                 var nx = com.claudemod.entity.life.HuntPatrol.decide(g, level, nether); // the round, one priced choice (the user 01:19 11-06): an enderman seen or heard, a known forest by its size and the trip, a new forest last; re-weighed every round
@@ -7794,10 +7794,10 @@ public final class ClaudeLife {
         Integer said = g.attempts.counters.get("pileBeforeFood"); if (said == null || g.tickCount - said > 20 * 30 || g.tickCount < said) { g.attempts.counters.put("pileBeforeFood", g.tickCount); ClaudeMod.LOGGER.info("[Claude life] hunger {}, health {}, nothing to eat: his pile at {} is on its clock ({} s of 300 gone, {} off): the run to it first, food after (ClaudeLife.pileOnItsClock)", g.getFoodData().getFoodLevel(), (int) g.getHealth(), d.at.toShortString(), d.loadedTicks / 20, (int) Math.sqrt(g.blockPosition().distSqr(d.at))); }
         return true;
     }
-    /** By day in the overworld with his portal known and the kit short: the kit now, when dusk is further off than it takes, then through the portal to a warped forest (always dark there), once a day; else null (the wait for dusk). Live 09:55-10:05 12-11 World 19: kit missing 4 cooked chicken ("hunt chicken ~244 s" priced), the hunt "waits for dusk", 9.5 min stood idle; stage 1744. */
+    /** In the overworld with his portal known, no enderman in sight: by day through the portal to a warped forest (the user: always dark there, no waiting for dusk), with what's on him (11:26:13 12-22: 13 pearls asked for, 283 s of logs, charcoal and diamonds for a kit he hadn't asked for; stages 1744, 3088); at night too when his atlas has a warped forest in the Nether not judged quiet (the user's order: an enderman seen or heard, a forest he knows, exploring last). Live 02:02:59 12-12 World 19: the kit done at night, the forest he found at 181, 49, 444 on record, "explore for a new forest ~149 s" and off over the overworld (stage 2110). Null: no portal, or a night with no forest on record or an enderman known up here. */
     static String pearlByPortal(ClaudeEntity g, ServerLevel level, Skills.Step st, int have, int want) {
         BlockPos portal = hisPortal.get(g.getUUID());
-        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD || portal == null || !Kit.missing(g, true).isEmpty()) return null;
+        if (level.dimension() != net.minecraft.world.level.Level.OVERWORLD || portal == null) return null;
         boolean day = dayHere(level) && !level.isThundering(); BlockPos forest = null;
         if (!day) { // the night: only for a forest on his atlas, and no enderman he knows of up here (that one is the round's own choice)
             if (!com.claudemod.entity.life.Perception.known(g, net.minecraft.world.entity.monster.EnderMan.class, g.getBoundingBox().inflate(48, 16, 48), x -> x.isAlive() && !com.claudemod.entity.life.HuntPatrol.letBe(g, x.getUUID())).isEmpty()) return null;
@@ -7805,23 +7805,10 @@ public final class ClaudeLife {
             if (nl != null) for (BlockPos q : com.claudemod.entity.life.Atlas.spots(g, nl, "warped_forest")) if (!com.claudemod.entity.life.Atlas.quietAt(g, nl, q) && (forest == null || q.distSqr(out) < forest.distSqr(out))) forest = q;
             if (forest == null) return null; }
         g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("enter_portal", "", 1));
-        if (day) { ClaudeMod.LOGGER.info("[Claude skill] ender_pearls: day in the overworld, kit ready: through his portal at {} to a warped forest, not waiting for dusk (ClaudeLife.pearlByPortal)", portal.toShortString());
+        if (day) { ClaudeMod.LOGGER.info("[Claude skill] ender_pearls: day in the overworld: through his portal at {} to a warped forest, not waiting for dusk (ClaudeLife.pearlByPortal)", portal.toShortString());
             return "day here: through my portal to a warped forest for endermen (" + have + "/" + want + " pearls)"; }
-        ClaudeMod.LOGGER.info("[Claude skill] ender_pearls: night in the overworld, kit ready, the warped forest at {} in the Nether on his atlas: through his portal at {} to it, no search of the overworld for the few it has (ClaudeLife.pearlByPortal)", forest.toShortString(), portal.toShortString());
+        ClaudeMod.LOGGER.info("[Claude skill] ender_pearls: night in the overworld, the warped forest at {} in the Nether on his atlas: through his portal at {} to it, no search of the overworld for the few it has (ClaudeLife.pearlByPortal)", forest.toShortString(), portal.toShortString());
         return "the warped forest I found at " + forest.toShortString() + " in the Nether is where the endermen are: through my portal to it (" + have + "/" + want + " pearls)";
-    }
-    /** By day in the overworld with his portal known and the kit short: see below; pearlByPortal above: in the overworld with his portal known and the kit ready, no enderman in sight: by day through the portal to a warped forest (the user: always dark there, no waiting for dusk); at night too when his atlas has a warped forest in the Nether not judged quiet (the user's order: an enderman seen or heard, a forest he knows, exploring last). Live 02:02:59 12-12 World 19: the kit done at night, the forest he found at 181, 49, 444 on record, "explore for a new forest ~149 s" and off over the overworld (stage 2110). Null: no portal, the kit short, or a night with no forest on record or an enderman known up here. */
-    static String pearlKitByDay(ClaudeEntity g, ServerLevel level, Skills.Step st, int have, int want) {
-        BlockPos portal = hisPortal.get(g.getUUID()); if (portal == null) return null;
-        var miss = Kit.missing(g, true); if (miss.isEmpty()) return null;
-        long t = level.getDayTime() % 24000; double duskS = ((12542 - t) % 24000 + 24000) % 24000 / 20.0, kitS = com.claudemod.entity.life.Weights.w("pearls.ready_s", 240);
-        int day = (int) ((level.getDayTime() + 541) / 24000); // (a day from first light, 23459)
-        if (g.attempts.counters.getOrDefault("pearlKitDay", -1) == day) { ClaudeMod.LOGGER.info("[Claude skill] ender_pearls: day, the kit still short of {} after its go today: the hunt waits for dusk (ClaudeLife.pearlKitByDay)", miss); return null; }
-        if (kitS >= duskS) { ClaudeMod.LOGGER.info("[Claude skill] ender_pearls: day, kit short of {}, but dusk ~{} s off is sooner than the kit's ~{} s: the hunt waits for it (ClaudeLife.pearlKitByDay)", miss, Math.round(duskS), Math.round(kitS)); return null; }
-        g.attempts.counters.put("pearlKitDay", day);
-        g.skillQueue.addFirst(st); g.skillQueue.addFirst(new Skills.Step("gear_up", "", 1));
-        ClaudeMod.LOGGER.info("[Claude skill] ender_pearls: day in the overworld, dusk ~{} s off, the kit ~{} s short of {}: the kit now, then through his portal at {} to a warped forest (ClaudeLife.pearlKitByDay)", Math.round(duskS), Math.round(kitS), miss, portal.toShortString());
-        return "day here, dusk ~" + Math.round(duskS / 60) + " min off: the kit first (" + miss.size() + " short), then through my portal to a warped forest (" + have + "/" + want + " pearls)";
     }
     public static boolean dayHere(net.minecraft.world.level.Level l) { return l.dimensionType().hasFixedTime() || l.isDay(); }
 

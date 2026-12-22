@@ -496,7 +496,7 @@ final class JobStages {
     }
 
     /** A lit portal of his, 5 off; or gone again, and he's back by it. */
-    private static void portal(ClaudeEntity c, ServerLevel level, BlockPos o, boolean up) {
+    static void portal(ClaudeEntity c, ServerLevel level, BlockPos o, boolean up) {
         for (int x = 0; x < 4; x++) for (int y = -1; y < 4; y++) { boolean in = x % 3 != 0 && y >= 0 && y < 3; level.setBlock(o.offset(4 + x, y, 3), !up ? (y < 0 ? Blocks.STONE : Blocks.AIR).defaultBlockState() : in ? Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, Direction.Axis.X) : Blocks.OBSIDIAN.defaultBlockState(), 2 | 16); }
         var net = com.claudemod.entity.life.PortalMap.net(c); net.portals.clear(); net.edges.clear(); if (up) com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.dim(level), o.offset(5, 0, 3), "him", "lit");
         else if (c.level() != level) { c.tasks.clear(); c.skillQueue.clear(); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); Watchdog.teleported(c); }

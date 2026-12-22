@@ -40,6 +40,7 @@ final class SkillStages {
             case 3086 -> upTop(stage, t, c, h, level, mock);
             case 3083 -> shutWay(stage, t, c, h, level, mock);
             case 3087 -> dragonIn(stage, t, c, h, level, mock);
+            case 3088, 3089 -> pearlsByDay(stage, t, c, h, level, mock);
             default -> false;
         };
     }
@@ -201,5 +202,22 @@ final class SkillStages {
         check(!l.startsWith("fight_dragon -> failed") && !l.contains("failed: short"), "turned away at the portal: " + l);
         if (at0 > 0 && all.contains("7 meals, 8 wanted")) { fill(level, gate, gate.offset(2, 0, 2), Blocks.AIR); com.claudemod.entity.life.DragonFight.reset(c); com.claudemod.entity.life.PortalMap.load(c, new net.minecraft.nbt.CompoundTag()); MindStages.rules(); MindStages.done(stage, t, c, level, o, "told he's a meal short, and in: " + l); return true; }
         check(t[0] < 40 + 20 * 15, (at0 > 0 ? "in, and not told what's short" : "not on his way in after 15 s") + ": " + l + "; told: " + all); return true;
+    }
+
+    /**
+     * Stages 3088, 3089 (11:26:13): `ender_pearls 13` by day. With his lit portal known the body went for a kit first, 54 logs, 32 charcoal, 3 iron and 4 diamonds, 283 s and no pearl, till he stopped it (3088: it stands 6 off, and he goes to it with what's on him, told what that is short of).
+     * With no portal the skill said "failed: it's day" (3089: he's told so, and he looks).
+     */
+    private static boolean pearlsByDay(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 54850, c, h, level, mock), gate = o.offset(5, 0, 3); boolean known = stage[0] == 3088;
+        if (t[0] == 9) level.setDayTime(3000);
+        if (t[0] == 10) { noPortal(c); if (known) { JobStages.portal(c, level, o, true); ClaudeLife.hisPortal.put(c.getUUID(), gate); } pack(c, of(Items.IRON_SWORD, 1), of(Items.IRON_PICKAXE, 1), of(Items.OAK_LOG, 8), of(Items.COBBLESTONE, 32), of(Items.COOKED_BEEF, 3)); }
+        if (t[0] == 20) MindStages.lead(said -> said.contains("says") ? MindStages.call("a1", "skill", "\"name\":\"ender_pearls\",\"count\":13,\"for\":\"me\"") : "");
+        if (t[0] == 40) ChatListener.respond(mock[0], "we need pearls, 13 of them", false);
+        if (t[0] < 41) return true; String l = String.valueOf(c.lastSkillLine), all = MindStages.api.all(); Job j = Job.last(c); String said = j == null ? "" : String.join(" / ", j.said); int s = (t[0] - 40) / 20;
+        check(!said.contains("the kit first") && !l.contains("the kit first") && !l.contains("gearing up"), "a kit nobody asked for: " + l + "; " + said); check(!l.contains("failed: it's day") && !said.contains("failed: it's day"), "no, for the clock: " + l);
+        boolean told = all.contains(known ? "You set out for the Nether" : "It's day up here"), goes = known ? c.blockPosition().closerThan(gate, 3) || c.level() != level : Job.on(c) != null && s >= 5;
+        if (told && goes) { if (known) JobStages.portal(c, level, o, false); noPortal(c); level.setDayTime(6000); MindStages.rules(); MindStages.done(stage, t, c, level, o, (known ? "to his portal with what's on him, told what it's short of, in " : "told it's day, and he looks, ") + s + " s: " + l); return true; }
+        check(s < 20, (told ? "told" : "not told") + ", " + (goes ? "on it" : "not on it") + " after 20 s: " + l + "; " + c.currentTask + " " + c.skillQueue + "; told: " + all); return true;
     }
 }

@@ -11755,7 +11755,7 @@ public final class ClaudeBodyTest {
             case 2889: case 2890: case 2891: case 2892: case 2893: case 2894: case 2895: case 2896: case 2911: case 2912: case 2913: case 2914: case 2915: return ClientStages.run(stage[0], stage, t, c, h, level, mock);
             case 2884: return consentStages(stage, t, c, h, level, mock);
             case 2880: case 2881: case 2882: case 2883: case 2021: case 2022: case 2023: case 2024: case 2918: case 2920: case 2568: return OwnerStages.run(stage[0], stage, t, c, h, level, mock);
-            case 3080: case 3081: case 3082: case 3084: case 3085: case 3086: case 3083: case 3087: return SkillStages.run(stage, t, c, h, level, mock);
+            case 3080: case 3081: case 3082: case 3084: case 3085: case 3086: case 3083: case 3087: case 3088: case 3089: return SkillStages.run(stage, t, c, h, level, mock);
             case 3010: case 3011: case 3012: case 3013: case 3014: case 3015: case 3016: case 3017: return PocketStages.run(stage[0], stage, t, c, h, level, mock);
             case 2841: case 2842: case 2843: case 2844: case 2845: case 2846: case 2847: case 2848: case 2849: return ChatStages.run(stage, t, c, h, level, mock);
             case 2769: case 2771: case 2772: case 2773: case 2775: case 2777: case 2779: case 2781: case 2782: case 2783: case 2784: case 2785: case 2786: case 2787: case 2788: case 2793: case 2794: case 2795: case 2791: case 2792: case 2796: case 2797: case 2798: case 2826: case 2827: case 2828: case 2829: case 2832: case 2834: case 2835: case 2836: case 2837: case 2838: case 2839: case 2840: case 2990: case 2991: case 2992: case 2993: case 2998: case 2994: case 2999: case 2988: case 2995: case 2996: case 2997: case 2947: return RehStages.run(stage, t, c, h, level, mock);
@@ -37280,7 +37280,7 @@ public final class ClaudeBodyTest {
         }
         if (t[0] == 20) { // (one plan, its two steps both the night's)
             c.planning = false; c.planStartTick = c.tickCount; s1861Plan = c.planStartTick; c.nextPlanTick = c.tickCount;
-            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("ender_pearls", "ender_pearl", 1)); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("get_arrows", "arrow", 32));
+            c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("get_arrows", "arrow", 32)); c.skillQueue.add(new com.claudemod.entity.life.Skills.Step("get_arrows", "arrow", 48)); // (the pearl hunt says no to no hour since 12-22, stage 3089)
         }
         if (t[0] > 20) {
             int wait = (c.attempts.counters.getOrDefault("timeWait", 0) - c.tickCount) / 20, refusals = c.attempts.counters.getOrDefault("timeWaitRefusals", 0);
@@ -37290,7 +37290,7 @@ public final class ClaudeBodyTest {
                 c.planning = false; c.skillQueue.clear(); c.tasks.clear(); c.failReason.clear(); c.failCount.clear(); c.attempts.counters.remove("timeWait"); c.attempts.counters.remove("timeWaitRefusals"); c.attempts.counters.remove("timeWaitPlan");
                 com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.playerGoal = null; c.getInventory().clearContent(); level.setDayTime(1000); c.nextPlanTick = c.tickCount + 20 * 600;
                 hEnd(c, level, o);
-                check(wait > 60, "setup: by day the pearl hunt and the arrows set no clock wait (" + wait + " s; last: " + last + "; refused: " + why + ")");
+                check(wait > 60, "setup: by day the arrows set no clock wait (" + wait + " s; last: " + last + "; refused: " + why + ")");
                 check(asked, "two steps of one plan refused by the clock (" + refusals + " counted, refused: " + why + "), " + wait + " s to dusk: the planner not asked in 30 s, he stands and waits; last: " + last);
                 pass(stage, t, "the clock held two steps of one plan: the planner asked once, both waits in view");
             }
@@ -44410,7 +44410,7 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
-    /** Stage 1744 (live 09:55-10:05 12-11 World 19): by day in the overworld, his portal lit, the kit short of food only (Kit.foodAsk priced "hunt chicken ~244 s"), the pearl hunt "waits for dusk (no Nether route: kit missing {cooked_chicken=4})" with dusk ~9.5 min off, and he stood idle till it. Here day (dusk ~9 min off), a portal on record, the kit short: the hunt readies the kit first, then the portal; asked again the same day after that, it waits for dusk (no kit loop). */
+    /** Stage 1744 (live 09:55-10:05 12-11 World 19: by day, his portal lit, the kit 4 cooked chicken short, the pearl hunt "waits for dusk" and he stood idle 9.5 min; and 11:26:13 12-22: the kit first, 283 s of logs and charcoal nobody asked for). Here day, a portal on record, the kit short: through the portal with what's on him, asked twice. */
     private static boolean st1744(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = h.absolutePos(new BlockPos(8, 2, 8));
         if (t[0] == 1) { scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.attempts.clear(); for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, c.getBoundingBox().inflate(64))) m.discard(); com.claudemod.entity.life.Perception.reset(c); }
@@ -44425,15 +44425,15 @@ public final class ClaudeBodyTest {
         if (t[0] == 20) {
             var miss = com.claudemod.director.Kit.missing(c, true);
             String r1 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "ender_pearls", "ender_pearl", 14); String q1 = c.skillQueue.toString();
-            boolean kitFirst = !c.skillQueue.isEmpty() && "gear_up".equals(c.skillQueue.peekFirst().skill());
+            boolean goes = !c.skillQueue.isEmpty() && "enter_portal".equals(c.skillQueue.peekFirst().skill());
             c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null;
             String r2 = com.claudemod.director.ClaudeLife.testSkill(c, mock[0], "ender_pearls", "ender_pearl", 14); String q2 = c.skillQueue.toString();
             c.skillQueue.clear(); c.tasks.clear(); c.currentTask = null; c.getInventory().clearContent(); for (var sl : net.minecraft.world.entity.EquipmentSlot.values()) c.setItemSlot(sl, ItemStack.EMPTY);
             com.claudemod.director.ClaudeLife.hisPortal.remove(c.getUUID()); c.attempts.clear(); level.setDayTime(6000);
             check(!miss.isEmpty(), "the kit isn't short at 3 meals: the stage proves nothing");
-            check(kitFirst && !r1.startsWith("failed"), "by day, dusk ~9 min off, the kit short of " + miss + ", his portal known: the hunt didn't ready the kit first: \"" + r1 + "\" queue " + q1);
-            check(r2.startsWith("failed") && r2.contains("dusk"), "the kit already readied today and still short: asked again, not the wait for dusk (a kit loop): \"" + r2 + "\" queue " + q2);
-            pass(stage, t, "the kit first by day (\"" + r1 + "\"), then the wait once it's had its go (\"" + r2 + "\")");
+            check(goes && r1.contains("through my portal"), "by day, the kit short of " + miss + ", his portal known: not through it with what's on him: \"" + r1 + "\" queue " + q1);
+            check(r2.contains("through my portal") && q2.startsWith("[Step[skill=enter_portal"), "asked again: \"" + r2 + "\" queue " + q2);
+            pass(stage, t, "short of " + miss + " by day: \"" + r1 + "\"");
         }
         return true;
     }

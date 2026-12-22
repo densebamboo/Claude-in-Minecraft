@@ -72,7 +72,7 @@ public final class LessonWords {
     /** What he last said about it (tests). */
     public static String lastLine = "";
 
-    public static void reset(ClaudeEntity g) { UUID u = g.getUUID(); said().remove(u); pins().remove(u); sent().remove(u); tallies().remove(u); lineTime().remove(u); resumed().remove(u); commit().remove(u); enterTries().remove(u); logOnce().remove(u); g.lessonPlaces = ""; g.lessonLast = ""; lastLine = ""; }
+    public static void reset(ClaudeEntity g) { UUID u = g.getUUID(); said().remove(u); pins().remove(u); sent().remove(u); tallies().remove(u); lineTime().remove(u); resumed().remove(u); commit().remove(u); enterTries().remove(u); logOnce().remove(u); techs().remove(u); if (ownPockets != null) ownPockets.remove(u); g.lessonPlaces = ""; g.lessonLast = ""; lastLine = ""; }
     public static Pin pin(ClaudeEntity g) { return pins().get(g.getUUID()); }
     public static Tally tally(ClaudeEntity g) { return tallies().get(g.getUUID()); }
     public static int dug(ClaudeEntity g) { Tally t = tally(g); return t == null ? -1 : t.dug; }

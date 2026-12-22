@@ -12852,9 +12852,11 @@ public final class ClaudeLife {
     /** The dig wouldn't break a block holding lava back: while the goal wants lava, that face is lava he hit (left standing; build_portal opens it with the water ready). */
     public static void lavaBehind(ClaudeEntity g, BlockPos face, BlockPos lava) {
         if (!(g.level() instanceof ServerLevel level) || !wants(g, level).contains(Want.LAVA)) return;
-        if ((portalMaking || obsMaking) && obsRouteTo != null && !g.blockPosition().equals(obsRouteTo)) { // the planned way over to the pool's top met lava it didn't know of: the rest of it is stale, planned again now the lava's known (it went on into the face beside the pool and worked that: no stand to mine from)
+        if (obsOnTheWay(g)) { // the planned way over to the pool's top met lava it didn't know of: the rest of it is stale, planned again now the lava's known (it went on into the face beside the pool and worked that: no stand to mine from)
             ClaudeMod.LOGGER.info("[Claude life] obsidian: lava at {} beside the planned way at {} (he's at {}): the rest of the way to {} dropped, planned again with it known (ClaudeLife.lavaBehind)", lava.toShortString(), face.toShortString(), g.blockPosition().toShortString(), obsRouteTo.toShortString());
-            g.tasks.clear(); obsRouteTo = null; return;
+            g.tasks.clear(); obsRouteTo = null;
+            if (lavaSeen(g).stream().noneMatch(q -> q.distSqr(face) < 4.5 * 4.5 && lavaSrc(level, q))) { BlockPos nx = obsPoolRest(g, level, face); if (nx != null) lavaNote(g, nx, "found beside the way over"); } // (known to his eyes, not on his list: with the last one on it worked off, a pool of 60 before him was "used up", stage 2964 with the block put back, 07:10 12-22)
+            return;
         }
         var seen = lavaSeen(g); if (seen.contains(face)) return;
         for (BlockPos q : new ArrayList<>(seen)) if (q.distSqr(face) <= 8 * 8 && !lavaSrc(level, q)) lavaForget(g, q, "the face at " + face.toShortString() + " stands for that pool now"); lavaNote(g, face, "a face holding lava back");
@@ -12864,6 +12866,8 @@ public final class ClaudeLife {
     static boolean obsMaking; // make_obsidian under way (obsidian for them or for him, no frame)
     public static boolean obsWorking(BlockPos p) { return (portalMaking || obsMaking) && obsStandAt != null && (p.distSqr(obsStandAt) <= 8 * 8 || (obsApproachFrom != null && nearSegment(p, obsApproachFrom, obsStandAt))); } // (the cut over to the pool too: his mine's wall upkeep patched it shut behind him, the walk never got through)
 
+    /** On the way he planned over to the pool he wants: lava he meets there is that pool's, or beside a way that's planned again. (At the pool already, a dig for the obsidian he dropped shuts lava off as any other: stage 2964.) */
+    public static boolean obsOnTheWay(ClaudeEntity g) { return (portalMaking || obsMaking) && obsRouteTo != null && !g.blockPosition().equals(obsRouteTo) && g.level() instanceof ServerLevel level && wants(g, level).contains(Want.LAVA); }
     /** The cell he's opening onto lava on purpose, the water bucket in hand to pour in the moment it's open. */
     public static boolean obsOpening(ClaudeEntity g, BlockPos pos) { return (obsPending != null && obsPending.equals(pos) || com.claudemod.entity.life.LessonWords.techOpening(g, pos)) && g.inventory.count(s -> s.is(Items.WATER_BUCKET)) > 0 || pos.equals(lavaOpening) && (holding(g, Items.BUCKET) || holding(g, Items.WATER_BUCKET)); }
     static boolean diamondPick(ClaudeEntity g) { return g.inventory.count(s -> s.is(Items.DIAMOND_PICKAXE) || s.is(Items.NETHERITE_PICKAXE)) > 0; }
@@ -13570,7 +13574,7 @@ public final class ClaudeLife {
             if (keep != null) { if (lavaSeen(g).stream().noneMatch(q -> q.distSqr(keep) <= 8 * 8)) lavaSeen(g).addFirst(keep); ClaudeMod.LOGGER.info("[Claude life] portal: nothing made this round, but lava he knows is still right here at {}: it stays on his list, the next try is there (ClaudeLife.portalMakeStep)", keep.toShortString()); }
         } /* the ones this round tried (round here): the rest he logged stay for later (the user: log every lava, come back when the goal needs it) */ // nothing came of the lava here (gone, or behind rock he can't open): off his list either way (244, -59, 46 stayed a "source" behind the wall and pulled him 294 blocks back three times) // the lava here is gone: off his list (a plugged source stayed on it, and from 172 blocks off, unloaded, it looked fine: he walked back to it twice)
         g.skillQueue.addFirst(new Skills.Step(st.skill(), "", st.count(), st.where()));
-        obsPutBack(g, level, "the frame's obsidian made"); // (after the re-queue: his patches back first)
+        obsPutBack(g, level, have > obsStartHave ? "the frame's obsidian made" : "no obsidian made here"); // (after the re-queue: his patches back first)
         ClaudeMod.LOGGER.info("[Claude life] portal: {} obsidian on him ({} made this round)", have, Math.max(0, have - obsStartHave));
         return have > obsStartHave ? "obsidian: " + have + " on me" + (have >= buildOrder.length ? ", the frame next" : ", the lava here is used up: more lava next") : "no lava I could work here (" + have + " obsidian on me): more lava next"; // (it said "obsidian made" with nothing made)
     }

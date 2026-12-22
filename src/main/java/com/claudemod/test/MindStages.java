@@ -219,6 +219,7 @@ final class MindStages {
         BlockPos o = scene(t, 55050, c, h, level, mock), mouth = o.offset(5, 0, -1), wall = mouth.north(6); // (the end wall, the pool behind it; he's in the tunnel at o)
         if (far && (t[0] == 1 || t[0] % 10 == 0)) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o.west(w + up)), 4, o.west(w + up));
         if (t[0] == 9) { // (before he's set down in it)
+            com.claudemod.entity.life.LessonWords.reset(c); // (the pocket of the stage before, solid rock in this one)
             for (BlockPos p : BlockPos.betweenClosed(o.offset(far ? -w - up - 14 : -5, -4, -14), o.offset(12, far ? up + 4 : 6, 3))) level.setBlock(p, (!far && p.getY() == o.getY() + 6 || p.getY() == o.getY() + up - 1 ? Blocks.GRASS_BLOCK : p.getY() < o.getY() + up ? Blocks.DEEPSLATE : Blocks.AIR).defaultBlockState(), 2);
             var b = new com.claudemod.entity.life.MineBlueprint(far ? o.offset(-w - up, up, 0) : o.west(5), net.minecraft.core.Direction.EAST, 1, 3); b.segments.get(0).n = far ? up + 1 : 1; b.invalidate();
             BlockPos foot = b.rows().get(b.rows().size() - 1).feet()[0].east();

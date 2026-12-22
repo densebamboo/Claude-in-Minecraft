@@ -30,7 +30,7 @@ final class PocketStages {
 
     static boolean run(int n, int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { ClaudeBodyTest.lwReset(c); ClaudeLife.lavaSeen(c).clear(); ClaudeLife.obsTestReset(c); com.claudemod.entity.life.Watchdog.reset(c); mined.clear(); on = off = idle = took = 0; grew = 0; offAt = ""; }
-        return n == 3014 || n == 3015 ? edge(n, stage, t, c, h, level, mock) : n == 3016 ? cameFor(stage, t, c, h, level, mock) : n == 3011 ? hidden(stage, t, c, h, level, mock) : pocket(n, stage, t, c, h, level, mock);
+        return n == 3014 || n == 3015 ? edge(n, stage, t, c, h, level, mock) : n == 3016 || n == 3017 ? cameFor(n, stage, t, c, h, level, mock) : n == 3011 ? hidden(stage, t, c, h, level, mock) : pocket(n, stage, t, c, h, level, mock);
     }
 
     private static void pool(ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -95,23 +95,26 @@ final class PocketStages {
         ClaudeLife.interrupt(c, "stage over", false); pass(stage, t, "in his pocket " + took + " ticks after the pour, the rock over its edge " + (level.getBlockState(rock).isAir() ? "out" : "still there")); return true;
     }
 
-    /** 3016: on his way to the lava his branch hit, a block out and two sources of that pool behind it (dragon run 05:30:19 12-22: both filled with cobblestone, "used up", 0 made). They stay lava till his water is on them, and he makes his two from that pool. */
-    private static boolean cameFor(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+    /** 3016: on his way to the lava his branch hit, a block out and two sources of that pool behind it (dragon run 05:30:19 12-22: both filled with cobblestone, "used up", 0 made). They stay lava till his water is on them, and he makes his two from that pool. 3017: five, so he goes on from pocket to pocket: between two of them lava ran at him, his bucket went on it, and that water read as theirs: "no water in sight", his only bucket of it 1 off (3016 run, 08:14:08). */
+    private static final java.util.Set<BlockPos> wasLava = new java.util.HashSet<>(), filledUp = new java.util.HashSet<>();
+    private static boolean cameFor(int n, int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         c.nextPlanTick = c.tickCount + 20 * 600;
         if (t[0] == 10) {
             pool(c, h, level, mock);
-            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = 0; y <= 9; y++) h.setBlock(new BlockPos(x, y, z), x == 7 && z >= 1 && z <= 7 && (y == 2 || y == 3) ? Blocks.AIR : Blocks.STONE);
-            ClaudeLife.lavaSeen(c).clear(); ClaudeLife.lavaSeen(c).add(h.absolutePos(new BlockPos(7, 2, 8)).immutable());
-            for (int x = 5; x <= 9; x++) for (int z = 9; z <= 12; z++) h.setBlock(new BlockPos(x, 4, z), Blocks.LAVA); h.setBlock(new BlockPos(6, 4, 8), Blocks.LAVA);
+            for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) for (int y = 0; y <= 9; y++) h.setBlock(new BlockPos(x, y, z), x == 7 && z >= 1 && z <= 11 && (y == 2 || y == 3) ? Blocks.AIR : Blocks.STONE);
+            com.claudemod.entity.life.Perception.reset(c); com.claudemod.entity.life.LessonWords.reset(c); ClaudeLife.obsTestReset(c); c.attempts.clear(); ClaudeLife.lavaSeen(c).clear(); ClaudeLife.lavaSeen(c).add(h.absolutePos(new BlockPos(7, 2, 12)).immutable()); // (the pool of the stage before is stone now: not in his memory, nor his pocket by it)
+            for (int x = 5; x <= 9; x++) for (int z = 13; z <= 14; z++) h.setBlock(new BlockPos(x, 4, z), Blocks.LAVA); h.setBlock(new BlockPos(6, 4, 12), Blocks.LAVA); // (as his lay: 527 -56 -258 and 526 -56 -259 over the end of his branch)
             c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32));
-            BlockPos me = h.absolutePos(new BlockPos(7, 2, 5)), you = h.absolutePos(new BlockPos(7, 2, 1)); c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(you.getX() + 0.5, you.getY(), you.getZ() + 0.5);
+            BlockPos me = h.absolutePos(new BlockPos(7, 2, 2)), you = h.absolutePos(new BlockPos(7, 2, 1)); /* (over 8 off: he plans a way up to the pool, nearer he opens the wall from where he stands) */ c.teleportTo(me.getX() + 0.5, me.getY(), me.getZ() + 0.5); mock[0].teleportTo(you.getX() + 0.5, you.getY(), you.getZ() + 0.5);
         }
-        if (t[0] == 20) ClaudeLife.command(c, mock[0], ClaudeBodyTest.steps1("make_obsidian", "obsidian", 2, "near_you"), "make 2 obsidian", "replace");
+        if (t[0] == 20) ClaudeLife.command(c, mock[0], ClaudeBodyTest.steps1("make_obsidian", "obsidian", n == 3017 ? 5 : 2, "near_you"), "make " + (n == 3017 ? 5 : 2) + " obsidian", "replace");
         if (t[0] <= 20) return true;
-        int filled = 0, have = c.inventory.count(x -> x.is(Items.OBSIDIAN)); for (int x = 5; x <= 9; x++) for (int z = 8; z <= 12; z++) if ((z > 8 || x == 6) && level.getBlockState(h.absolutePos(new BlockPos(x, 4, z))).is(Blocks.COBBLESTONE)) filled++;
+        if (t[0] == 21) { wasLava.clear(); filledUp.clear(); }
+        for (int x = 5; x <= 9; x++) for (int z = 12; z <= 14; z++) { BlockPos q = h.absolutePos(new BlockPos(x, 4, z)).immutable(); if (level.getFluidState(q).isSource() && level.getBlockState(q).is(Blocks.LAVA)) wasLava.add(q); else if (wasLava.remove(q) && level.getBlockState(q).is(Blocks.COBBLESTONE)) filledUp.add(q); } // (from a source straight to cobblestone; a hole he's mined out he may close, lava running into it or not)
+        int filled = filledUp.size(), have = c.inventory.count(x -> x.is(Items.OBSIDIAN));
         String now = have + " on him, " + filled + " of the pool filled, " + (t[0] - 20) / 20 + " s, at " + h.relativePos(c.blockPosition()).toShortString() + ": " + c.lastSkillLine;
-        check(c.isAlive() && c.getHealth() >= 16, "hurt (" + c.getHealth() + "): " + now); check(filled == 0, "he filled the lava he came for: " + now); check(t[0] < 20 * 180, "no end: " + now);
-        if (have < 4) return true;
+        check(c.isAlive() && c.getHealth() >= 16, "hurt (" + c.getHealth() + "): " + now); check(filled == 0, "he filled the lava he came for: " + now); check(!String.valueOf(c.lastSkillLine).contains("no water in sight"), "his own water not taken back: " + now); check(t[0] < 20 * (n == 3017 ? 240 : 180), "no end: " + now);
+        if (have < (n == 3017 ? 7 : 4)) return true;
         ClaudeLife.interrupt(c, "stage over", false); pass(stage, t, now); return true;
     }
 

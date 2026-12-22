@@ -3,11 +3,15 @@ package com.claudemod.mind;
 import com.claudemod.ClaudeMod;
 import com.claudemod.director.ClaudeLife;
 import com.claudemod.director.Kit;
+import com.claudemod.director.Procure;
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.life.Clocks;
 import com.claudemod.entity.life.Consent;
+import com.claudemod.entity.life.Decide;
+import com.claudemod.entity.life.Food;
 import com.claudemod.entity.life.Stuck;
 import com.claudemod.entity.life.Task;
+import com.claudemod.entity.life.Weights;
 import com.claudemod.entity.nav.ActionPath;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
@@ -18,8 +22,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.ItemTags;
+import net.minecraft.world.item.ArmorItem;
+import net.minecraft.world.item.ArmorMaterials;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.SwordItem;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -70,6 +78,34 @@ public final class Question {
         if (j.asIs.size() > 1) { Mind.of(g).event("[body] On " + skill + " still: " + fact + " That isn't done first unless you call for it.", true); return; }
         int torches = g.inventory.count(x -> x.is(Items.TORCH)), coal = g.inventory.count(x -> x.is(Items.COAL) || x.is(Items.CHARCOAL)), logs = g.inventory.count(x -> x.is(ItemTags.LOGS));
         Mind.of(g).event("[body] You start on " + skill + " with what's on you: " + torches + " torches, " + coal + " coal or charcoal, " + logs + " logs, " + Kit.food(g) + " meals. " + fact + " That isn't done first unless you call for it: go on, or `stop` and see to it.", true);
+    }
+
+    /**
+     * He sets out for the Nether: what a player looks over before stepping in, and what each thing he's without costs from here, by the plan `obtain` would run. Told once a job as the walk
+     * to the portal begins, and again within two minutes only when he's short of something else (Day to Day 12-22: "for the Nether that one line decides whether he lives").
+     */
+    public static void nether(ClaudeEntity g, ServerLevel level) {
+        Job j = Mind.on(g) ? Job.on(g) : null; if (j == null || !j.asIs.add("the Nether")) return; // (his old head has jobs too)
+        List<String> worn = new ArrayList<>(), bare = new ArrayList<>(), cost = new ArrayList<>(); Map<Item, Integer> iron = new LinkedHashMap<>(), all = new LinkedHashMap<>(); boolean goldOn = false, gold = ClaudeLife.hasGoldPiece(g);
+        for (Item i : new Item[] {Items.IRON_HELMET, Items.IRON_CHESTPLATE, Items.IRON_LEGGINGS, Items.IRON_BOOTS}) { var slot = ((ArmorItem) i).getEquipmentSlot(); ItemStack on = g.getItemBySlot(slot); if (on.isEmpty()) bare.add(slot.getName()); else worn.add(Job.id(on.getItem()));
+            goldOn |= on.getItem() instanceof ArmorItem a && a.getMaterial().is(ArmorMaterials.GOLD); if (!Kit.has(g, i) && (gold || i != Items.IRON_BOOTS)) iron.put(i, 1); } // (with no gold piece his feet are where one goes)
+        ItemStack sword = g.getInventory().items.stream().filter(x -> x.getItem() instanceof SwordItem).max(java.util.Comparator.comparingDouble(x -> ((SwordItem) x.getItem()).getTier().getAttackDamageBonus())).orElse(ItemStack.EMPTY);
+        boolean shield = Kit.shield(g); double hit = Weights.w("recovery.piglin_hit_hp", 7); int blocks = g.inventory.count(ActionPath::moveBlock), want = (int) Weights.w("recovery.run_blocks", 64), meals = (int) Math.ceil(Kit.foodShort(g) / Food.mealPts());
+        var food = Kit.foodAsk(g); String dark = Kit.heldForLight(g);
+        if (food != null) cost.add(Job.id(food.item()) + " " + (food.count() + g.inventory.count(x -> x.is(food.item()))) + " ~" + Math.round(Kit.foodPickS.getOrDefault(g.getUUID(), Double.NaN)) + " s"); else if (meals > 0) cost.add("food: " + (dark != null ? dark + ", once it's light" : "none nearer than what you'd find on the way"));
+        price(g, level, iron, cost, all); if (sword.isEmpty()) price(g, level, Map.of(Items.IRON_SWORD, 1), cost, all); if (!shield) price(g, level, Map.of(Items.SHIELD, 1), cost, all);
+        if (blocks < want) price(g, level, Map.of(Items.COBBLESTONE, g.inventory.count(x -> x.is(Items.COBBLESTONE)) + want - blocks), cost, all); if (!gold) price(g, level, Map.of(Items.GOLDEN_BOOTS, 1), cost, all);
+        if (all.size() > 1) { var p = Procure.planAll(g, level, all); if (p.problem() == null) cost.add("all of these" + (meals > 0 ? " but the food" : "") + " in one go ~" + Math.round(p.seconds()) + " s"); }
+        if (Mind.of(g).warned("the Nether without " + all.keySet() + (meals > 0))) return;
+        Mind.of(g).event("[body] You set out for the Nether. " + Tools.you(g) + " On you for it: " + Kit.food(g) + " meals" + (meals > 0 ? " (" + meals + " short of a long trip)" : "") + "; armor " + g.getArmorValue() + " (" + (worn.isEmpty() ? "nothing on" : String.join(", ", worn) + (bare.isEmpty() ? "" : "; bare: " + String.join(", ", bare))) + "), so a piglin's hit of " + Math.round(hit) + " takes "
+                + String.format(java.util.Locale.ROOT, "%.1f", Decide.throughArmor(g, hit)) + "; " + (sword.isEmpty() ? "no sword" : Job.id(sword.getItem())) + "; " + (shield ? "a shield" : "no shield") + "; " + blocks + " blocks to bridge and wall with; " + (goldOn ? "gold on, so piglins leave you be till you hit one, dig gold or open a chest by them" : (gold ? "gold in your pack, not on" : "no gold on") + ": piglins that see you attack") + "."
+                + (cost.isEmpty() ? "" : " What more costs from here, by your body's sums: " + String.join("; ", cost) + ". None of it is done first unless you call for it (`obtain`): go on, or `stop` and see to it."), !cost.isEmpty());
+    }
+    /** These, from here: how long, and the trips in it. */
+    private static void price(ClaudeEntity g, ServerLevel level, Map<Item, Integer> what, List<String> cost, Map<Item, Integer> all) {
+        if (what.isEmpty()) return; var p = Procure.planAll(g, level, what); all.putAll(what);
+        String how = p.problem() != null ? p.problem() : String.join(", ", p.steps().stream().filter(s -> !s.skill().equals("craft")).map(s -> s.skill() + " " + s.target() + " " + s.count()).toList());
+        cost.add(String.join(", ", what.entrySet().stream().map(e -> Job.id(e.getKey()) + (e.getValue() > 1 ? " " + e.getValue() : "")).toList()) + (p.problem() != null ? ": no way from here (" + Job.words(how) + ")" : " ~" + Math.max(1, Math.round(p.seconds())) + " s (" + (how.isEmpty() ? p.fromChests().isEmpty() ? "a craft" : "out of your chests" : how) + ")"));
     }
 
     static String text(ClaudeEntity g, Job j) {

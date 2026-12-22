@@ -71,7 +71,7 @@ public final class Kit {
         return true;
     }
     private static int spentSaid = -100000;
-    static boolean has(ClaudeEntity g, Item armor) {
+    public static boolean has(ClaudeEntity g, Item armor) {
         ArmorItem a = (ArmorItem) armor;
         ItemStack worn = g.getItemBySlot(a.getEquipmentSlot());
         if (worn.is(armor) && !spent(g, worn) || g.inventory.count(s -> s.is(armor) && !spent(g, s)) > 0) return true;
@@ -110,7 +110,7 @@ public final class Kit {
         return g.inventory.count(s -> s.getItem() instanceof SwordItem && (!iron || s.is(Items.IRON_SWORD) || s.is(Items.DIAMOND_SWORD) || s.is(Items.NETHERITE_SWORD))) > 0;
     }
 
-    static boolean shield(ClaudeEntity g) {
+    public static boolean shield(ClaudeEntity g) {
         ItemStack off = g.getItemBySlot(EquipmentSlot.OFFHAND); return off.is(Items.SHIELD) && !spent(g, off) || g.inventory.count(s -> s.is(Items.SHIELD) && !spent(g, s)) > 0;
     }
 

@@ -232,6 +232,7 @@ public final class Mind {
         String was = hands == null ? line.isEmpty() ? null : "nothing yet" : hands.job.what; if (follow != null) was = (was == null ? "" : was + ", and ") + "going along with " + with();
         ClaudeLife.interrupt(g, "you stopped it", false); follow = null; List<Call> off = new ArrayList<>(line); line.clear();
         if (hands != null) end();
+        g.lastStep = null; // (what he was at is none of his now, as when a new job begins: left on enter_portal, he was held in the portal he stood in and through it 4 s after his stop)
         for (Call c : off) answer(c, "You stopped `" + c.says() + "` before it began.", "failed");
         return was == null ? "Your hands were free already." : "Stopped: " + was + "." + (g.holdingCover() ? " You're still shut in your cover." : "");
     }

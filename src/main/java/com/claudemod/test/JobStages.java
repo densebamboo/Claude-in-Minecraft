@@ -52,6 +52,8 @@ final class JobStages {
             case 2120 -> st2120(stage, t, c, h, level, mock);
             case 2565 -> st2565(stage, t, c, h, level, mock);
             case 2567 -> st2567(stage, t, c, h, level, mock);
+            case 2007 -> st2007(stage, t, c, h, level, mock);
+            case 2008 -> st2008(stage, t, c, h, level, mock);
             case 2937 -> st2937(stage, t, c, h, level, mock);
             case 2938 -> st2938(stage, t, c, h, level, mock);
             case 2610 -> st2610(stage, t, c, h, level, mock);
@@ -449,6 +451,48 @@ final class JobStages {
         if (all.contains("{b1}") && Job.on(c) == null) { MindStages.rules(); com.claudemod.entity.life.PortalMap.net(c).portals.clear(); com.claudemod.entity.life.PortalMap.net(c).edges.clear(); c.getInventory().clearContent(); c.tasks.clear(); c.skillQueue.clear(); c.dropCurrent = true;
             for (BlockPos q : BlockPos.betweenClosed(n.offset(-7, -3, -7), n.offset(7, 4, 7))) nl.setBlock(q, Blocks.AIR.defaultBlockState(), 2); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); Watchdog.teleported(c); MindStages.done(stage, t, c, level, o, "at the rods as he is, told what the trip home is worth"); return true; }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 30, "not over in 30 s: " + doing(c) + "; told: " + all); return true;
+    }
+
+    /** A lit portal of his, 5 off; or gone again, and he's back by it. */
+    private static void portal(ClaudeEntity c, ServerLevel level, BlockPos o, boolean up) {
+        for (int x = 0; x < 4; x++) for (int y = -1; y < 4; y++) { boolean in = x % 3 != 0 && y >= 0 && y < 3; level.setBlock(o.offset(4 + x, y, 3), !up ? (y < 0 ? Blocks.STONE : Blocks.AIR).defaultBlockState() : in ? Blocks.NETHER_PORTAL.defaultBlockState().setValue(net.minecraft.world.level.block.NetherPortalBlock.AXIS, Direction.Axis.X) : Blocks.OBSIDIAN.defaultBlockState(), 2 | 16); }
+        var net = com.claudemod.entity.life.PortalMap.net(c); net.portals.clear(); net.edges.clear(); if (up) com.claudemod.entity.life.PortalMap.note(c, com.claudemod.entity.life.PortalMap.dim(level), o.offset(5, 0, 3), "him", "lit");
+        else if (c.level() != level) { c.tasks.clear(); c.skillQueue.clear(); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); Watchdog.teleported(c); }
+    }
+
+    /** Stage 2007: sent into the Nether in an iron chestplate with 3 steaks and 12 cobblestone, his chest with iron, gold and planks beside him. He hears what's on him for it and what each thing he lacks costs from here, before he's through, once; his body fetches none of it. */
+    private static boolean st2007(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 58950, c, h, level, mock), chest = o.offset(-3, 0, 0), table = o.offset(-3, 0, 2);
+        if (t[0] == 12) { portal(c, level, o, true); level.setBlock(chest, Blocks.CHEST.defaultBlockState(), 2); level.setBlock(table, Blocks.CRAFTING_TABLE.defaultBlockState(), 2);
+            var box = (net.minecraft.world.level.block.entity.ChestBlockEntity) level.getBlockEntity(chest); box.setItem(0, new ItemStack(Items.IRON_INGOT, 20)); box.setItem(1, new ItemStack(Items.GOLD_INGOT, 5)); box.setItem(2, new ItemStack(Items.OAK_PLANKS, 8));
+            c.storageChests.clear(); c.storageChests.add(chest); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.entity.life.ChestLedger.look(c, level, chest); com.claudemod.director.Kit.forgetFoodAsk(c);
+            c.getInventory().clearContent(); for (ItemStack i : new ItemStack[] {new ItemStack(Items.STONE_SWORD), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COOKED_BEEF, 3), new ItemStack(Items.COBBLESTONE, 12)}) c.getInventory().add(i); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new ItemStack(Items.IRON_CHESTPLATE)); }
+        if (t[0] == 20) { phaseAt = -1; MindStages.lead(said -> said.contains("off to the nether") ? MindStages.call("a1", "skill", "\"name\":\"enter_portal\",\"target\":\"my portal\"") : ""); }
+        if (t[0] == 40) ChatListener.respond(mock[0], "off to the nether with you", false);
+        if (t[0] < 41) return true; String all = MindStages.api.all();
+        ClaudeBodyTest.check(!queued(c, "gear_up", "obtain", "craft", "collect", "eat"), "sent through the portal, he's off for the kit first: " + doing(c) + "; told: " + all);
+        if (phaseAt < 0 && all.contains("You set out for the Nether")) phaseAt = t[0];
+        if (c.level() != level) { String did = doing(c); portal(c, level, o, false); level.setBlock(chest, Blocks.AIR.defaultBlockState(), 2 | 16); level.setBlock(table, Blocks.AIR.defaultBlockState(), 2); c.storageChests.clear(); com.claudemod.entity.life.ChestLedger.reset(c); c.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, ItemStack.EMPTY);
+            ClaudeBodyTest.check(phaseAt > 0, "through the portal with 3 meals, one piece of armor, 12 blocks and no gold, and nothing said of it (" + did + "); told: " + all); MindStages.rules(); String s = all.substring(all.indexOf("You set out for the Nether")).split("\n")[0];
+            for (String must : new String[] {"health 20", "3 meals \\(\\d+ short of a long trip\\)", "armor 6 \\(iron_chestplate; bare: head, legs, feet\\), so a piglin's hit of 7 takes \\d\\.\\d", "stone_sword; no shield; 12 blocks", "no gold on: piglins that see you attack", "iron_helmet, iron_leggings ~\\d+ s \\(out of your chests\\)", "shield ~\\d+ s \\(out of your chests\\)", "cobblestone 64 ~\\d+ s \\(collect cobblestone", "golden_boots ~\\d+ s \\(out of your chests\\)", "all of these but the food in one go ~\\d+ s", "None of it is done first unless you call for it"})
+                ClaudeBodyTest.check(java.util.regex.Pattern.compile(must).matcher(s).find(), "setting out for the Nether he isn't told \"" + must + "\": " + s);
+            ClaudeBodyTest.check(MindStages.api.heard.stream().allMatch(x -> x.indexOf("You set out for the Nether") == x.lastIndexOf("You set out for the Nether")), "told more than once: " + all);
+            MindStages.done(stage, t, c, level, o, "told what's on him and what the rest costs " + (t[0] - phaseAt) / 20.0 + " s before he was through"); return true; }
+        ClaudeBodyTest.check(t[0] < 40 + 20 * 40, "not through in 40 s: " + doing(c) + "; told: " + all); return true;
+    }
+
+    /** Stage 2008: on his way into the Nether he stands in the portal when his mind says stop: he steps out and stays this side. */
+    private static boolean st2008(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 59050, c, h, level, mock);
+        if (t[0] == 12) portal(c, level, o, true);
+        if (t[0] == 20) { phaseAt = -1; MindStages.lead(said -> said.contains("not yet") ? MindStages.call("b1", "stop", "") : said.contains("off to the nether") ? MindStages.call("a1", "skill", "\"name\":\"enter_portal\",\"target\":\"my portal\"") : ""); }
+        if (t[0] == 40) ChatListener.respond(mock[0], "off to the nether with you", false);
+        if (t[0] < 41) return true; String all = MindStages.api.all(); boolean in = c.level() == level && level.getBlockState(c.blockPosition()).is(Blocks.NETHER_PORTAL);
+        if (phaseAt < 0 && in) { phaseAt = t[0]; ChatListener.respond(mock[0], "wait, not yet", false); }
+        if (c.level() != level) { portal(c, level, o, false); ClaudeBodyTest.check(false, phaseAt < 0 ? "through before he was seen in it" : "stopped in the portal, and through it " + (t[0] - phaseAt) / 20.0 + " s after; told: " + all); }
+        if (phaseAt > 0 && t[0] >= phaseAt + 20 * 8) { String did = doing(c); BlockPos at = c.blockPosition(); portal(c, level, o, false); MindStages.rules(); ClaudeBodyTest.check(all.contains("{b1}") && Job.on(c) == null && !in, "stopped in the portal: " + (in ? "still in it" : "not stopped") + " 8 s on at " + at.toShortString() + ", " + did + "; told: " + all);
+            MindStages.done(stage, t, c, level, o, "stopped in the portal, out of it and still in the Overworld 8 s on"); return true; }
+        ClaudeBodyTest.check(t[0] < 40 + 20 * 40, "not in the portal in 40 s: " + doing(c) + "; told: " + all); return true;
     }
 
     /** Stage 2938: done is what is so in the world. One of two digs can't be (bedrock): not done, and which still stands. A block put down: done. A turn on the spot: it can't be told. */

@@ -148,8 +148,12 @@ public final class OtherModSends {
     /** Signed at the clerk's desk: yes or no, and a name that may be left out. */
     record Sign(boolean signed, java.util.Optional<String> name) implements CustomPacketPayload {
         static final Type<Sign> TYPE = OtherModSends.type("sign"); static final StreamCodec<RegistryFriendlyByteBuf, Sign> CODEC = StreamCodec.composite(ByteBufCodecs.BOOL, Sign::signed, ByteBufCodecs.optional(ByteBufCodecs.STRING_UTF8), Sign::name, Sign::new);
-        static void handle(Sign m, IPayloadContext ctx) { RAN.add("sign"); if (m.signed) for (Clerk k : ctx.player().level().getEntitiesOfClass(Clerk.class, ctx.player().getBoundingBox().inflate(8))) if (k.desk() == Desk.CLERK) m.name.filter(n -> !n.isBlank()).ifPresent(n -> k.setCustomName(Component.literal(n))); }
+        static void handle(Sign m, IPayloadContext ctx) { RAN.add("sign"); PacketDistributor.sendToPlayer((ServerPlayer) ctx.player(), new SignedUp(m.signed)); if (m.signed) for (Clerk k : ctx.player().level().getEntitiesOfClass(Clerk.class, ctx.player().getBoundingBox().inflate(8))) if (k.desk() == Desk.CLERK) m.name.filter(n -> !n.isBlank()).ifPresent(n -> k.setCustomName(Component.literal(n))); }
         @Override public Type<Sign> type() { return TYPE; } }
+    /** What the clerk's mod sends besides: her answer to a signature, somebody else's seal on it whenever that comes, and a beat it sends every client all day. */
+    record SignedUp(boolean signed) implements CustomPacketPayload { static final Type<SignedUp> TYPE = OtherModSends.type("signed_up"); static final StreamCodec<RegistryFriendlyByteBuf, SignedUp> CODEC = StreamCodec.composite(ByteBufCodecs.BOOL, SignedUp::signed, SignedUp::new); @Override public Type<SignedUp> type() { return TYPE; } }
+    record Sealed(String by) implements CustomPacketPayload { static final Type<Sealed> TYPE = OtherModSends.type("sealed"); static final StreamCodec<RegistryFriendlyByteBuf, Sealed> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Sealed::by, Sealed::new); @Override public Type<Sealed> type() { return TYPE; } }
+    record Hum(int beat) implements CustomPacketPayload { static final Type<Hum> TYPE = OtherModSends.type("hum"); static final StreamCodec<RegistryFriendlyByteBuf, Hum> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Hum::beat, Hum::new); @Override public Type<Hum> type() { return TYPE; } }
     record Carry(int bags) implements CustomPacketPayload {
         static final Type<Carry> TYPE = OtherModSends.type("carry"); static final StreamCodec<RegistryFriendlyByteBuf, Carry> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Carry::bags, Carry::new);
         static void handle(Carry m, IPayloadContext ctx) { RAN.add("carry"); for (Porter k : ctx.player().level().getEntitiesOfClass(Porter.class, ctx.player().getBoundingBox().inflate(8))) k.setCustomName(Component.literal(m.bags + " bags")); }
@@ -182,6 +186,7 @@ public final class OtherModSends {
         r.playToServer(Sign.TYPE, Sign.CODEC, Sign::handle); r.playToServer(Carry.TYPE, Carry.CODEC, Carry::handle); r.playToServer(Write.TYPE, Write.CODEC, Write::handle);
         r.playToServer(SetRule.TYPE, SetRule.CODEC, SetRule::handle); r.playToServer(SetSpeed.TYPE, SetSpeed.CODEC, SetSpeed::handle); r.playToServer(Grant.TYPE, Grant.CODEC, Grant::handle); r.playToServer(Jump.TYPE, Jump.CODEC, Jump::handle);
         r.playToClient(Stations.TYPE, Stations.CODEC, (m, ctx) -> {}); r.playToClient(OpenDesk.TYPE, OpenDesk.CODEC, (m, ctx) -> {}); r.playToClient(OpenLedger.TYPE, OpenLedger.CODEC, (m, ctx) -> {});
+        r.playToClient(SignedUp.TYPE, SignedUp.CODEC, (m, ctx) -> {}); r.playToClient(Sealed.TYPE, Sealed.CODEC, (m, ctx) -> {}); r.playToClient(Hum.TYPE, Hum.CODEC, (m, ctx) -> {});
     }
     /** Loads this class, so its things are named before the registries close (OtherMod.register). */
     static void things() {}

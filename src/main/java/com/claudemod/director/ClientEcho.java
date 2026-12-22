@@ -64,12 +64,15 @@ public final class ClientEcho {
     private static final Map<UUID, Map<String, Shown>> shown = new HashMap<>();
     /** What came to his client during his own last click or message: the server's answer to it. */
     private static final Map<UUID, List<CustomPacketPayload>> back = new HashMap<>(); private static UUID listening;
+    /** The mod whose message his last click or send brought, or went to, and where: while he stays there its screen is up, and what else it sends is news. screen: a player could answer it (ClientCode found the screen), so it's worth his ear at once. */
+    private record Up(String mod, net.minecraft.core.GlobalPos at, boolean screen) {}
+    private static final Map<UUID, Up> up = new HashMap<>(); private static final Map<UUID, Set<String>> toldLate = new HashMap<>(); private static final Map<String, Long> chatter = new HashMap<>();
     private static final Map<String, Long> saidHeard = new HashMap<>();
     /** The last message his client sent, as its log line says it. */
     public static String lastSent = "";
 
     /** A test's clean slate (a client that was never told anything). */
-    public static void reset(ClaudeEntity g) { heard.remove(g.getUUID()); shown.remove(g.getUUID()); back.remove(g.getUUID()); lastSent = ""; }
+    public static void reset(ClaudeEntity g) { heard.remove(g.getUUID()); shown.remove(g.getUUID()); back.remove(g.getUUID()); up.remove(g.getUUID()); lastSent = ""; }
 
     /** A mod's message the server sent him: what it tells his client (FakeGameListener.send). */
     public static void heard(ServerPlayer p, CustomPacketPayload payload) {
@@ -78,22 +81,38 @@ public final class ClientEcho {
         Heard h = heard.computeIfAbsent(g.getUUID(), k -> new HashMap<>()).computeIfAbsent(id.getNamespace(), k -> new Heard());
         int[] budget = {100_000}; int before = h.things.size();
         try { read(payload, h, 0, budget, new IdentityHashMap<>()); } catch (RuntimeException e) { ClaudeMod.LOGGER.info("[Claude hands] his client couldn't read {}: {} (ClientEcho.heard)", id, e.toString()); return; }
-        if (g.getUUID().equals(listening)) back.get(listening).add(payload);
-        shown.computeIfAbsent(g.getUUID(), k -> new HashMap<>()).put(payload.getClass().getName().replace('.', '/'), new Shown(budget[0] > 98_000 ? payload : null, net.minecraft.core.GlobalPos.of(g.level().dimension(), g.blockPosition())));
+        if (g.getUUID().equals(listening)) back.get(listening).add(payload); else late(g, payload);
+        shown.computeIfAbsent(g.getUUID(), k -> new HashMap<>()).put(payload.getClass().getName().replace('.', '/'), new Shown(budget[0] > 98_000 ? payload : null, spot(g)));
         long now = System.currentTimeMillis(); Long last = saidHeard.get(g.getUUID() + " " + id);
         if (last == null || now - last > 60_000) { saidHeard.put(g.getUUID() + " " + id, now);
             ClaudeMod.LOGGER.info("[Claude hands] his client heard {}: {} thing(s) of that mod known now ({} new) (ClientEcho.heard)", id, h.things.size(), h.things.size() - before); }
     }
 
+    private static net.minecraft.core.GlobalPos spot(ClaudeEntity g) { return net.minecraft.core.GlobalPos.of(g.level().dimension(), g.blockPosition()); }
+    /** He's still where he stood then: a player with a screen up doesn't walk. */
+    private static boolean still(ClaudeEntity g, net.minecraft.core.GlobalPos at) { return at.dimension().equals(g.level().dimension()) && at.pos().distSqr(g.blockPosition()) <= 6 * 6; }
+    /**
+     * A message that came on its own while a mod's screen is up for him (somebody else signed, the answer took a while): told him as news, once for each kind of message till he does the next thing,
+     * four at most, and never one the mod was sending him anyway in the minute before (a clock, a sync). It wakes him only when a player could see something in it: a screen up, and a value that reads.
+     */
+    private static void late(ClaudeEntity g, CustomPacketPayload p) {
+        String mod = p.type().id().getNamespace(), kind = g.getUUID() + " " + p.type().id(); Up u = up.get(g.getUUID()); long now = g.level().getGameTime(), last = chatter.getOrDefault(kind, -9999L);
+        if (u == null || !u.mod().equals(mod) || !still(g, u.at())) { chatter.put(kind, now); return; }
+        Set<String> told = toldLate.computeIfAbsent(g.getUUID(), k -> new HashSet<>()); if (now >= last && now - last < 1200 || told.size() >= 4 || !told.add(kind)) return;
+        var v = values(p); boolean reads = v.isEmpty() || v.entrySet().stream().anyMatch(e -> !word(g, e.getKey(), e.getValue(), 0).startsWith("a ")); String say = "after what you did there, the server told your game " + words(g, p);
+        if (com.claudemod.mind.Mind.on(g)) com.claudemod.mind.Mind.of(g).event("[game] " + say.replace("<", "&lt;").replace(">", "&gt;").replace('\n', ' '), u.screen() && reads); else if (reads) g.heard(say, false);
+    }
+
     /** His click goes out: what his client is sent till heardBack is the server's answer to it (it comes within the click itself; shortcut: one a mod holds back to a later tick isn't told as its answer, only kept, till some mod needs it). */
-    public static void listen(ClaudeEntity g) { listening = g.getUUID(); back.put(listening, new ArrayList<>()); }
+    public static void listen(ClaudeEntity g) { listening = g.getUUID(); back.put(listening, new ArrayList<>()); toldLate.remove(listening); }
     /** The answer in words, each message with its values; "" when none came. A player sees a screen come up here; he has only the message that put it up. */
-    public static String heardBack(ClaudeEntity g) { listening = null; return String.join(" and ", back.getOrDefault(g.getUUID(), List.of()).stream().limit(4).map(p -> words(g, p)).toList()); }
+    public static String heardBack(ClaudeEntity g) { listening = null; List<CustomPacketPayload> came = back.getOrDefault(g.getUUID(), List.of()); if (!came.isEmpty()) { String mod = came.get(0).type().id().getNamespace(); Up u = up.get(g.getUUID()); up.put(g.getUUID(), new Up(mod, spot(g), u != null && u.screen() && u.mod().equals(mod) && still(g, u.at()))); } return String.join(" and ", came.stream().limit(4).map(p -> words(g, p)).toList()); }
     /** What he can send back to it, as a player on the screen that came up; "" for nothing, null while the mod's code is still being read. */
     public static String answers(ClaudeEntity g) {
         List<CustomPacketPayload> came = back.getOrDefault(g.getUUID(), List.of()); if (came.isEmpty()) return ""; AbstractContainerMenu menu = g.containerMenu == g.inventoryMenu ? null : g.containerMenu; Near near = null; List<String> can = new ArrayList<>(), not = new ArrayList<>(); boolean reading = false;
         for (CustomPacketPayload p : came) { String c = p.getClass().getName().replace('.', '/'); List<Message> ms = messages(p.type().id().getNamespace()); if (ms == null) { reading = true; continue; }
             for (Message m : ms) { if (m.told() == null || !m.told().after().contains(c) || closed(g, m) != null) continue; if (near == null) near = near(g, menu); String no = m.shapes().stream().anyMatch(Shape::known) ? cant(g, menu, near, m) : "I can't fill it"; List<String> to = no == null ? can : not; String say = no == null ? said(m) : m.id().getPath() + ", " + no; if (!to.contains(say)) to.add(say); } }
+        if (!can.isEmpty() || !not.isEmpty()) up.computeIfPresent(g.getUUID(), (k, u) -> new Up(u.mod(), u.at(), true));
         if (reading) return null; if (can.isEmpty() && not.isEmpty()) return ". What a player could do there I can't: " + String.join("; ", not); if (can.isEmpty()) return "";
         ClaudeMod.LOGGER.info("[Claude hands] to {} he can answer: {}; not: {} (ClientEcho.answers)", came.stream().map(p -> p.type().id()).toList(), can, not);
         return ". I can answer it from here: " + String.join("; ", can) + ". " + how(g) + (not.isEmpty() ? "" : " Not mine to send: " + String.join("; ", not) + ".");
@@ -124,7 +143,7 @@ public final class ClientEcho {
     private static String closed(ClaudeEntity g, Message m) {
         Map<String, Shown> had = shown.getOrDefault(g.getUUID(), Map.of()); List<Message> its = messages(m.id().getNamespace()); String why = "the server hasn't put it up for me";
         for (String c : m.told().after()) { Shown s = had.get(c); if (s == null) continue;
-            if (!s.at().dimension().equals(g.level().dimension()) || s.at().pos().distSqr(g.blockPosition()) > 6 * 6) { why = "I've walked away from it since"; continue; }
+            if (!still(g, s.at())) { why = "I've walked away from it since"; continue; }
             if (its == null || names(g, m, s) || its.stream().noneMatch(o -> o.told() != null && o.told().after().contains(c) && names(g, o, s))) return null; why = "the one that's up now is another"; }
         return "only a screen the server puts up sends it (on " + m.told().after().stream().map(c -> c.substring(Math.max(c.lastIndexOf('/'), c.lastIndexOf('$')) + 1)).collect(java.util.stream.Collectors.joining(" or ")) + "), and " + why + ": right-click what opens it";
     }
@@ -534,7 +553,7 @@ public final class ClientEcho {
         String sent = msg.id() + " (" + String.join(", ", f.said) + ")"; lastSent = sent + (menu == null ? " with " + msg.told().about().stream().map(near.kinds::get).filter(java.util.Objects::nonNull).findFirst().orElse("no window open") : " for the " + Hands.menuName(menu) + " window"); // (what the log line says, for a stage to read)
         ClaudeMod.LOGGER.info("[Claude hands] his client sends {} (ClientEcho.send)", lastSent);
         ServerLevel level = (ServerLevel) g.level(); List<String> before = slots(g, menu); var state = f.at == null ? null : level.getBlockState(f.at); var data = data(level, f.at); ItemStack hand = g.getMainHandItem().copy(); String heardBefore = bar(g);
-        listen(g);
+        listen(g); up.put(g.getUUID(), new Up(msg.id().getNamespace(), spot(g), !msg.told().after().isEmpty()));
         try { NetworkRegistry.handleModdedPayload(g.connection, new ServerboundCustomPayloadPacket(payload)); }
         catch (RuntimeException | LinkageError e) { ClaudeMod.LOGGER.warn("[Claude hands] the server's side of {} threw (ClientEcho.send)", msg.id(), e); return "failed: my client sent " + sent + " and the mod's own server code broke on it (" + e + "): not my values, don't send it again"; }
         finally { listening = null; }

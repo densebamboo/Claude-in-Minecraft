@@ -37,10 +37,10 @@ final class ClientStages {
     private static int done;
 
     static boolean run(int stage0, int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        c.nextPlanTick = c.tickCount + 20 * 600; if (t[0] == 1 && stage0 != 2896) { ClaudeBodyTest.scenarioReset(c); ClientEcho.reset(c); OtherModSends.RAN.clear(); lines.clear(); last = null; done = 0; page = 0; }
+        c.nextPlanTick = c.tickCount + 20 * 600; if (t[0] == 1 && stage0 != 2896 && stage0 != 2915) { ClaudeBodyTest.scenarioReset(c); ClientEcho.reset(c); OtherModSends.RAN.clear(); lines.clear(); last = null; done = 0; page = 0; }
         if (t[0] > 30 && c.lastSkillLine != null && !c.lastSkillLine.isEmpty() && !c.lastSkillLine.equals(last)) lines.add(last = c.lastSkillLine);
         return switch (stage0) { case 2889 -> st2889(stage, t, c, h, level, mock); case 2890 -> st2890(stage, t, c, h, level, mock); case 2891 -> st2891(stage, t, c, h, level, mock); case 2892 -> st2892(stage, t, c, h, level, mock);
-            case 2893 -> st2893(stage, t, c, h, level, mock); case 2894 -> st2894(stage, t, c, h, level, mock); case 2895 -> st2895(stage, t, c, h, level, mock); case 2911 -> st2911(stage, t, c, h, level, mock); case 2912 -> st2912(stage, t, c, h, level, mock); case 2913 -> st2913(stage, t, c, h, level, mock); case 2914 -> st2914(stage, t, c, h, level, mock); default -> st2896(stage, t, c, h, level, mock); };
+            case 2893 -> st2893(stage, t, c, h, level, mock); case 2894 -> st2894(stage, t, c, h, level, mock); case 2895 -> st2895(stage, t, c, h, level, mock); case 2911 -> st2911(stage, t, c, h, level, mock); case 2912 -> st2912(stage, t, c, h, level, mock); case 2913 -> st2913(stage, t, c, h, level, mock); case 2914 -> st2914(stage, t, c, h, level, mock); case 2915 -> st2915(stage, t, c, h, level, mock); default -> st2896(stage, t, c, h, level, mock); };
     }
     private static BlockPos at(GameTestHelper h, int x, int y, int z) { return h.absolutePos(new BlockPos(x, y, z)); }
     private static void start(ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock, Item hand) { ClaudeBodyTest.hStart(c, h, level, mock, at(h, 2, 2, 8)); c.getInventory().selected = 0; if (hand != null) c.getInventory().items.set(0, new ItemStack(hand)); }
@@ -199,15 +199,34 @@ final class ClientStages {
         if (t[0] == 10) { start(c, h, level, mock, null); level.setBlock(ledger, OtherModSends.LEDGER.get().defaultBlockState(), 3); clerk = stand(OtherModSends.CLERK.get().create(level), level, at(h, 4, 2, 8)); porter = stand(OtherModSends.PORTER.get().create(level), level, at(h, 4, 2, 9)); }
         if (t[0] == 30) order(c, mock, "sign up with the clerk, call it Riverside", "gui", "send othermod:sign yes Riverside", "use_entity", "othermod:clerk", "gui", "send sign yes Riverside");
         if (t[0] <= 30 || !over(t, c)) return true;
-        String click = sent("use_entity"), first = lines.stream().filter(l -> l.contains("gui send")).findFirst().orElse(""), carry = now(c, mock, "othermod:carry 3"), name = clerk.getCustomName() == null ? "" : clerk.getCustomName().getString(); List<String> ran = List.copyOf(OtherModSends.RAN); clerk.discard(); porter.discard();
-        if (page == 0) { page = 1; said = new String[] {click, first, carry, name, ran.toString()}; lines.clear(); OtherModSends.RAN.clear(); done = 0; t[0] = 31; order(c, mock, "write in the ledger", "use_on", "othermod:ledger", "gui", "send write " + xyz(ledger) + " \"two loads\""); return true; }
+        String click = sent("use_entity"), signs = sent("gui send"), first = lines.stream().filter(l -> l.contains("gui send")).findFirst().orElse(""), carry = now(c, mock, "othermod:carry 3"), name = clerk.getCustomName() == null ? "" : clerk.getCustomName().getString(); List<String> ran = List.copyOf(OtherModSends.RAN); clerk.discard(); porter.discard();
+        if (page == 0) { page = 1; said = new String[] {click, first, carry, name, ran.toString(), signs}; lines.clear(); OtherModSends.RAN.clear(); done = 0; t[0] = 31; order(c, mock, "write in the ledger", "use_on", "othermod:ledger", "gui", "send write " + xyz(ledger) + " \"two loads\""); return true; }
         page = 0; String use = sent("use_on"); end(c, level, h);
         check(!said[0].contains("did nothing") && said[0].contains("othermod:open_desk (desk: clerk, mobId: the ") && said[0].contains("clerk"), "the click that put the clerk's screen up is told as: " + said[0]);
         check(said[0].contains("sign (signed: yes or no, name: text or none)") && !said[0].contains("carry"), "what the clerk's screen can send back isn't said, or the porter's is: " + said[0]);
         check(said[1].contains("failed") && said[1].contains("hasn't put it up"), "signed before any screen was up: " + said[1]); check(said[3].equals("Riverside") && said[4].equals("[sign]"), "the clerk has \"" + said[3] + "\", Riverside asked for; the server got " + said[4]);
+        check(said[5].contains("othermod:signed_up (signed: yes)"), "the clerk's answer to his signature isn't in the result: " + said[5]);
         check(said[2].contains("failed") && said[2].contains("is another"), "the porter's message with the clerk's screen up: " + said[2]);
         check(use.contains("othermod:open_ledger (at: " + xyz(ledger)) && use.contains("write (at: a place, line: text)"), "the ledger's click is told as: " + use); check(ran.equals(List.of("open_ledger", "write two loads")), "the ledger was clicked once and written in once; the server got " + ran);
         pass(stage, t, "a click that puts a screen up: what came and what can be sent back are said, the contract is signed with its name; not before, not another's; a block of that shape clicked once"); return true;
+    }
+    /**
+     * Stage 2915 (the same case with the new head, and the answer that comes late): "sign us up with the clerk, call it Riverside" by chat. His click brings the clerk's screen, he signs, hears "signed: yes" in the
+     * same result and says so. Three seconds on, his hands idle, somebody else's seal comes from that mod: it wakes him, once, and he passes it on. The mod's beat, sent every half second all along, never reaches him.
+     */
+    private static boolean st2915(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 57250, c, h, level, mock);
+        if (t[0] == 1) { ClientEcho.reset(c); OtherModSends.RAN.clear(); rest = 0; } if (t[0] == 10) MindStages.foes.add(clerk = stand(OtherModSends.CLERK.get().create(level), level, o.offset(3, 0, 0)));
+        if (t[0] > 12 && t[0] % 10 == 0) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(c, new OtherModSends.Hum(t[0]));
+        if (t[0] == 20) MindStages.lead(said -> said.contains("sign us up") ? MindStages.call("a1", "use", "\"on\":\"othermod:clerk\"") : said.contains("{a1}") ? MindStages.call("b1", "use", "\"on\":\"send sign yes Riverside\"") : said.contains("{b1}") ? MindStages.call("c1", "say", "\"text\":\"signed\"") : said.contains("sealed (by") ? MindStages.call("d1", "say", "\"text\":\"ana sealed it\"") : "");
+        if (t[0] == 40) ChatListener.respond(mock[0], "sign us up with the clerk, call it Riverside", false);
+        if (t[0] < 41) return true; String last = com.claudemod.director.ClaudeChat.lastSaid, all = MindStages.api.all();
+        if ("signed".equals(last) && rest++ == 60) { net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(c, new OtherModSends.Sealed("Ana")); net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(c, new OtherModSends.Sealed("Ana")); }
+        if (!"ana sealed it".equals(last)) { check(t[0] < 40 + 20 * 40, "after 40 s he last said \"" + last + "\"; the server got " + OtherModSends.RAN + "; told: " + all); return true; }
+        String name = clerk.getCustomName() == null ? "" : clerk.getCustomName().getString(); clerk.discard(); rest = 0; MindStages.rules();
+        check(name.equals("Riverside") && OtherModSends.RAN.equals(List.of("sign")), "the clerk has \"" + name + "\", the server got " + OtherModSends.RAN + ": " + all); check(all.contains("signed_up (signed: yes)"), "the clerk's own answer never reached him: " + all);
+        check(all.split("sealed \\(by", -1).length == 2, "the seal came to him " + (all.split("sealed \\(by", -1).length - 1) + " times: " + all); check(!all.contains("othermod:hum"), "the mod's beat reached him: " + all);
+        MindStages.done(stage, t, c, level, o, "asked by chat he clicks the clerk, signs with the name, hears it's signed; a seal that comes later wakes him once, the mod's steady beat never"); return true;
     }
     private static net.minecraft.world.entity.Mob clerk, porter; private static int page; private static String[] said;
     private static net.minecraft.world.entity.Mob stand(net.minecraft.world.entity.Mob m, ServerLevel level, BlockPos p) { m.setNoAi(true); m.setPersistenceRequired(); m.setPos(p.getX() + 0.5, p.getY(), p.getZ() + 0.5); level.addFreshEntity(m); return m; }

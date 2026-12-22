@@ -389,7 +389,7 @@ final class MindStages {
         foes.forEach(net.minecraft.world.entity.Entity::discard); foes.clear();
         done(stage, t, c, level, o, "no cover by itself at 16 health, cover at 8, and he hears whose doing it is"); return true;
     }
-    private static final List<net.minecraft.world.entity.Mob> foes = new ArrayList<>(); private static final List<String> bad = new ArrayList<>();
+    static final List<net.minecraft.world.entity.Mob> foes = new ArrayList<>(); private static final List<String> bad = new ArrayList<>();
     private static void want(boolean ok, String else_) { if (!ok) bad.add(else_); }
 
     /**

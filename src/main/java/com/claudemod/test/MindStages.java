@@ -42,6 +42,7 @@ final class MindStages {
                 case 2980 -> st2980(stage, t, c, h, level, mock);
                 case 2982 -> st2982(stage, t, c, h, level, mock);
                 case 2983 -> st2983(stage, t, c, h, level, mock);
+                case 2984 -> st2984(stage, t, c, h, level, mock);
                 default -> st2981(stage, t, c, h, level, mock);
             };
         } catch (AssertionError e) { Mind.testHead = null; c.mind = null; throw e; }
@@ -80,10 +81,11 @@ final class MindStages {
     private static String xyz(BlockPos p) { return p.getX() + " " + p.getY() + " " + p.getZ(); }
     private static Api api; private static int t0, mark;
 
+    private static boolean said(String what) { return what.equals(com.claudemod.director.ClaudeChat.lastSaid); }
     private static BlockPos scene(int[] t, int z, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(53154, 160, z);
         if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
-        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); ClaudeBodyTest.basePlatform(level, o, 16); c.mind = null; c.jobs.clear(); api = null; t0 = -1; mark = -1; }
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); ClaudeBodyTest.basePlatform(level, o, 16); c.mind = null; c.jobs.clear(); com.claudemod.director.ClaudeChat.lastSaid = null; api = null; t0 = -1; mark = -1; }
         for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new AABB(o).inflate(48))) if (!(m instanceof net.minecraft.world.entity.TamableAnimal)) m.discard();
         if (t[0] == 10) { ClaudeBodyTest.hStart(c, h, level, mock, o); Watchdog.teleported(c); }
         if (t[0] >= 10 && t[0] <= 12) { mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 5.5, 180f, 0f); Whereabouts.toldQuiet(c, mock[0], mock[0].position()); }
@@ -103,7 +105,7 @@ final class MindStages {
         if (t[0] == 40) ChatListener.respond(mock[0], "can you grab me 2 cobble from those rocks", false);
         if (t[0] < 41) return true;
         String all = api.all();
-        if (all.contains("{c1}")) {
+        if (said("here you go")) {
             if (t0 < 0) t0 = t[0]; if (t[0] < t0 + 60) return true; // (nothing left to say: no more requests)
             int there = mock[0].getInventory().countItem(Items.COBBLESTONE); for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, mock[0].getBoundingBox().inflate(3), i -> i.getItem().is(Items.COBBLESTONE))) there += i.getItem().getCount();
             rules(); int asks = api.heard.size();
@@ -111,7 +113,7 @@ final class MindStages {
             ClaudeBodyTest.check(all.contains("[session]") && all.contains(who + ", who you're with, says: \"can you grab me 2 cobble from those rocks\""), "what he was told: " + all);
             ClaudeBodyTest.check(all.contains("{b1} Job 1 ") && all.contains("Got 2 cobblestone"), "the dig's end as told to him: " + all);
             ClaudeBodyTest.check(all.contains("{b2} Job 2 ") && all.contains("Gone from your pack: 2 cobblestone"), "the hand-over's end as told to him: " + all);
-            ClaudeBodyTest.check(asks == 5, asks + " requests, 5 wanted (joined, their line, look and say, the two jobs, the last line)");
+            ClaudeBodyTest.check(asks == 4, asks + " requests, 4 wanted (joined, their line, look and say, the two jobs; his last word is none)");
             done(stage, t, c, level, o, "two cobble asked for, dug and handed over by his own calls, 5 requests, " + (t0 - 40) / 20 + " s"); return true;
         }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 40, "not done after 40 s; hands " + (Job.on(c) == null ? "free" : "on " + Job.on(c).what) + ", " + c.currentTask + "; told: " + all);
@@ -130,7 +132,7 @@ final class MindStages {
         if (t[0] < 62) return true;
         String all = api.all();
         if (t[0] == 63) ClaudeBodyTest.check(c.currentTask instanceof Task.GoTo go && go.pos().distSqr(near) < 4 || c.tasks.stream().anyMatch(x -> x instanceof Task.GoTo go && go.pos().distSqr(near) < 4), "stop and the new walk in one answer: " + c.currentTask + ", queued " + c.tasks + "; told: " + all);
-        if (all.contains("{e1}")) {
+        if (said("back")) {
             if (t0 < 0) t0 = t[0]; if (t[0] < t0 + 40) return true; rules();
             ClaudeBodyTest.check(mark > 0 && all.contains("{a1 running} Job " + mark + " is still running"), "the walk he was on when they spoke: " + all);
             ClaudeBodyTest.check(all.contains("{b1 running} Not begun yet: it waits for your hands behind job " + mark), "the second walk: " + all);
@@ -146,7 +148,7 @@ final class MindStages {
     private static boolean st2979(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = scene(t, 54550, c, h, level, mock), a = o.offset(4, 0, 0), b = o.offset(-4, 0, 0), top = o.offset(0, 9, -8);
         if (t[0] == 10) level.setBlock(top.below(), Blocks.STONE.defaultBlockState(), 2);
-        if (t[0] == 20) lead(said -> said.contains("walk a bit") ? call("a1", "go", "\"to\":\"" + xyz(a) + "\"") : said.contains("up there") ? call("c1", "go", "\"to\":\"" + xyz(top) + "\"") : said.contains("{c1}") ? call("c2", "go", "\"to\":\"" + xyz(top) + "\"") : said.contains("{c2}") ? call("c3", "go", "\"to\":\"" + xyz(o.offset(14, 0, 14)) + "\"") : said.contains("some iron") ? call("e1", "skill", "\"name\":\"smelt\",\"target\":\"iron_ingot\",\"count\":2") : said.contains("three times over") ? call("f1", "stop", "") : said.contains("isn't getting on") ? call(said.contains("failed twice") ? "d1" : "b1", "stop", "") : "");
+        if (t[0] == 20) lead(said -> said.contains("walk a bit") ? call("a1", "go", "\"to\":\"" + xyz(a) + "\"") : said.contains("up there") ? call("c1", "go", "\"to\":\"" + xyz(top) + "\"") : said.contains("{c1}") ? call("c2", "go", "\"to\":\"" + xyz(top) + "\"") : said.contains("{c2}") ? call("c3", "go", "\"to\":\"" + xyz(o.offset(14, 0, 14)) + "\"") : said.contains("some iron") ? call("e1", "go", "\"to\":\"" + xyz(o.offset(-14, 0, 14)) + "\"") : said.contains("three times over") ? call("f1", "stop", "") : said.contains("isn't getting on") ? call(said.contains("failed twice") ? "d1" : "b1", "stop", "") : "");
         if (t[0] == 40) ChatListener.respond(mock[0], "walk a bit", false);
         if (t[0] == 42) Job.on(c).price = 0; // (a walk priced at a second is told late after 16 s: here it is the ground and the pack that say it)
         if (t[0] >= 42 && t[0] % 10 == 2 && mark < 0 && c.tasks.size() < 3 && Job.on(c) != null) { c.tasks.addFirst(new Task.GoTo(a.offset(0, 0, t[0] / 10 % 3 - 1), 2)); c.tasks.addFirst(new Task.GoTo(b.offset(0, 0, t[0] / 10 % 3 - 1), 2)); } // (what a gather that walks past the same drops does to him)
@@ -162,7 +164,8 @@ final class MindStages {
         if (all.contains("{c2} Job 3")) ClaudeBodyTest.check(all.contains("This is the same as last time"), "the same call, the same end, and nothing said of it: " + all);
         if (t0 > 0 && Job.on(c) != null && Job.on(c).id == 4) { t0 = -2; Job.partEnded(c, new Task.GoTo(o.offset(0, 9, 8), 1), "NO_PATH no way"); Job.partEnded(c, new Task.GoTo(o.offset(0, 9, 8), 1), "the walk there failed 1 s ago: skipped"); } // (what a skill that plans the same walk anew hands in; his queue itself drops a second copy)
         if (all.contains("has now failed twice")) { if (!all.contains("{d1}")) return true; rules(); ClaudeBodyTest.check(all.contains("the last time: the walk there failed 1 s ago"), "what he was told of the second miss: " + all);
-            if (t0 == -2) { t0 = -3; mark = t[0]; c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.RAW_IRON, 2)); c.getInventory().add(new ItemStack(Items.COAL, 2)); ChatListener.respond(mock[0], "make some iron", false); return true; } // (nothing to make a furnace of, nor to dig for one: its step says so again every tick, 1199 times in a minute on 21:41:11 12-21)
+            if (t0 == -2) { t0 = -3; mark = t[0]; ChatListener.respond(mock[0], "make some iron", false); return true; }
+            if (Job.on(c) != null && Job.on(c).id == 5) for (int i = 0; i < 4; i++) Job.said(c, "starting my mine for the cobble: need a wooden_pickaxe for this first"); // (what a smelt with nothing to make a furnace of says every tick: 1199 times in a minute, 21:41:11 12-21)
             if (!all.contains("{f1}")) { ClaudeBodyTest.check(t[0] < mark + 20 * 20, "a step gave the same answer over and over and he wasn't told of it: " + all); return true; }
             ClaudeBodyTest.check(all.contains("a step of it has said the same three times over"), "what he was told of the step: " + all); done(stage, t, c, level, o, "up and down two spots: told what and where, his hands on it till he said stop; a part that failed twice: told " + (t[0] - mark) / 20 + " s in"); return true; }
         ClaudeBodyTest.check(t[0] < mark + 20 * 60, "the same walk failed twice and he wasn't told; " + c.currentTask + "; told: " + all);
@@ -212,18 +215,41 @@ final class MindStages {
     private static void drop(ServerLevel level, BlockPos p, Item it, ServerPlayer by) { var e = new ItemEntity(level, p.getX() + 0.5, p.getY() + 0.1, p.getZ() + 0.5, new ItemStack(it)); e.setDeltaMovement(0, 0, 0); if (by != null) e.setThrower(by); e.setPickUpDelay(32767); level.addFreshEntity(e); }
 
     /**
+     * Stage 2984 (the real model, 22:19-22:21 12-21): poisoned on a walk, he walks on (his body stood still 2 s at each tick of it, as if a bush hurt him, and the walk was over
+     * 11 short). With a full pack, a chest to craft says there is no room for it and nothing of his lands on the ground (it threw 64 logs away for it, marked not to be picked
+     * up again). And `say` with `wait` beside it is one answer: he isn't asked again till the walk is over; after a `say` alone, not till there's something to hear.
+     */
+    private static boolean st2984(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 55050, c, h, level, mock), a = o.offset(14, 0, 0), b = o.offset(-14, 0, 0);
+        if (t[0] == 20) lead(said -> said.contains("make a chest") ? call("c1", "skill", "\"name\":\"craft\",\"target\":\"chest\",\"count\":1") : said.contains("{c1}") ? call("c2", "say", "\"text\":\"no room for it\"") : said.contains("{a1}") && !said.contains("running") ? call("b1", "go", "\"to\":\"" + xyz(b) + "\"") + "," + call("b2", "say", "\"text\":\"omw\"") + "," + call("b3", "wait", "") : said.contains("says") && said.contains("walk about") ? call("a1", "go", "\"to\":\"" + xyz(a) + "\"") : "");
+        if (t[0] == 40) { ChatListener.respond(mock[0], "walk about", false); c.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.POISON, 20 * 60, 1)); }
+        if (t[0] > 40 && c.getHealth() < 6) c.setHealth(20);
+        if (t[0] < 41) return true; String all = api.all();
+        if (all.contains("{b1") && all.contains("Job 2") && !all.contains("{b1 running}") && t0 < 0) { t0 = t[0]; ClaudeBodyTest.check(all.split("You're there\\.", -1).length == 3, "two walks with poison in him, and he didn't get there both times: " + all);
+            ClaudeBodyTest.check(t0 < 40 + 20 * 14, "14 and 28 blocks took " + (t0 - 40) / 20 + " s with poison in him"); ClaudeBodyTest.check(!all.contains("No news"), "asked again with nothing new to tell him: " + all); c.removeAllEffects(); c.setHealth(20);
+            Item[] good = {Items.IRON_INGOT, Items.DIAMOND, Items.COAL, Items.REDSTONE, Items.OAK_LOG, Items.COBBLED_DEEPSLATE, Items.TORCH, Items.BREAD}; for (int i = 0; i < 36; i++) c.getInventory().items.set(i, new ItemStack(good[i % good.length], 64)); level.setBlock(o.offset(-12, 0, 2), Blocks.CRAFTING_TABLE.defaultBlockState(), 2); }
+        if (t0 > 0 && t[0] == t0 + 30) ChatListener.respond(mock[0], "make a chest", false);
+        if (all.contains("{c1}") && mark < 0) { mark = t[0]; return true; }
+        if (mark > 0 && t[0] == mark + 60) { ClaudeBodyTest.check(api.heard.stream().noneMatch(x -> x.contains("{c2}")), "asked again for nothing but his own \"Said.\": " + all); ChatListener.respond(mock[0], "ah ok", false); }
+        if (all.contains("{c2}")) { rules(); int lying = level.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(40)).size();
+            ClaudeBodyTest.check(lying == 0, lying + " stack(s) of his thrown on the ground for a chest nobody told him to make room for: " + all); ClaudeBodyTest.check(c.inventory.count(s -> s.is(Items.OAK_LOG)) >= 64 * 4, "his logs went: " + c.inventory.count(s -> s.is(Items.OAK_LOG)));
+            ClaudeBodyTest.check(all.contains("room in"), "why there's no chest, as told to him: " + all); done(stage, t, c, level, o, "poisoned and walking, " + (t0 - 40) / 20 + " s for both walks; a full pack said so, nothing thrown"); return true; }
+        ClaudeBodyTest.check(t[0] < 40 + 20 * 60, "not through in a minute; " + c.currentTask + "; told: " + all);
+        return true;
+    }
+    /**
      * Stage 2983 (the real model, 21:50:43-21:51:19 12-21: one stack of netherrack took 11 calls, each ended with what was in sight dug): asked for 48, one call goes on till
-     * he has 48. Asked again with no room for it, the end says his pack is full, where it said "going to mine 18" and nothing of the 18 on the ground.
+     * he has 48. Asked again with no room for it, the end says his pack is full, where it said "going to mine 18" and nothing of the 18 on the ground; and the stack he puts down then is that and no more (22:46:32: that job went on with the collect before it).
      */
     private static boolean st2983(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = scene(t, 54950, c, h, level, mock);
         if (t[0] == 10) { for (BlockPos q : BlockPos.betweenClosed(o.offset(6, 0, -4), o.offset(12, 1, 4))) level.setBlock(q, Blocks.NETHERRACK.defaultBlockState(), 2); c.getInventory().items.set(0, new ItemStack(Items.IRON_PICKAXE)); c.getInventory().items.set(1, new ItemStack(Items.OAK_LOG, 8)); }
-        if (t[0] == 20) lead(said -> said.contains("some more") ? call("a2", "skill", "\"name\":\"collect\",\"target\":\"netherrack\",\"count\":128") : said.contains("says") && said.contains("get netherrack") ? call("a1", "skill", "\"name\":\"collect\",\"target\":\"netherrack\",\"count\":48") : "");
+        if (t[0] == 20) lead(said -> said.contains("{a2}") ? call("a3", "put", "\"what\":\"iron_ingot\",\"count\":64,\"to\":\"ground\"") : said.contains("some more") ? call("a2", "skill", "\"name\":\"collect\",\"target\":\"netherrack\",\"count\":128") : said.contains("says") && said.contains("get netherrack") ? call("a1", "skill", "\"name\":\"collect\",\"target\":\"netherrack\",\"count\":48") : "");
         if (t[0] == 40) ChatListener.respond(mock[0], "get netherrack", false);
         if (t[0] < 41) return true; String all = api.all(); int has = c.inventory.count(s -> s.is(Items.NETHERRACK));
         if (all.contains("{a1}") && t0 < 0) { t0 = t[0]; ClaudeBodyTest.check(has >= 48, "one call for 48 of it ended with " + has + ": " + all);
             for (int i = 2; i < 36; i++) c.getInventory().items.set(i, new ItemStack(Items.IRON_INGOT, 64)); c.getInventory().items.set(1, new ItemStack(Items.NETHERRACK, 64)); ChatListener.respond(mock[0], "some more", false); }
-        if (all.contains("{a2}")) { rules(); ClaudeBodyTest.check(all.contains("your pack is full: no room for any more netherrack"), "what he was told with a full pack: " + all); done(stage, t, c, level, o, "48 netherrack in one call, " + (t0 - 40) / 20 + " s; told when his pack was full"); return true; }
+        if (all.contains("{a3}")) { rules(); ClaudeBodyTest.check(all.contains("Job 3 dropped in front of you. It is over"), "a stack put down after a collect that said no: " + all); ClaudeBodyTest.check(all.contains("your pack is full: no room for any more netherrack"), "what he was told with a full pack: " + all); done(stage, t, c, level, o, "48 netherrack in one call, " + (t0 - 40) / 20 + " s; told when his pack was full"); return true; }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 90, "not through in 90 s, " + has + " on him; " + c.currentTask + "; told: " + all);
         return true;
     }

@@ -69,6 +69,7 @@ public final class Mind {
     private Call hands;                                                      // the call his hands are on
     private boolean wake, late, asking, person; private int retryAt = -1, fails, asks, gen;
     public UUID follow;
+    private boolean packFull, /* his last answer was words alone: "Said." is no reason to ask him again */ spoke;
     /** The spots his looks named: seen. */
     public final it.unimi.dsi.fastutil.longs.LongOpenHashSet shown = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(); String window = "";
     private final List<String[]> heard = new ArrayList<>();                  // what people really said: {name, words}
@@ -191,6 +192,7 @@ public final class Mind {
         hp = now;
         if (hurtAt >= 0 && t - hurtAt > 60 && now > 0) { if (hpFrom - now >= 6 || now <= 8 && hpFrom - now >= 2) event("[body] You were hurt by " + hurtBy + ": " + (int) Math.ceil(hpFrom) + " -> " + (int) Math.ceil(now) + " health. " + Tools.you(g), true); hurtAt = -1; }
         if (t % 20 != 5) return;
+        boolean full = g.getInventory().getFreeSlot() < 0; if (full && !packFull && hands != null) event("[body] Your pack is full: of a new kind of thing, what you dig or walk over now stays on the ground.", true); packFull = full;
         ServerLevel level = (ServerLevel) g.level();
         if (!level.dimensionType().hasFixedTime()) { long d = level.getDayTime() % 24000;
             if (dayTime >= 0) { if (dayTime < 10742 && d >= 10742 && d < 12542) event("[world] It gets dark in " + (12542 - d) / 20 + " s: beds work from then on, and mobs spawn in the open soon after.", true);
@@ -228,9 +230,10 @@ public final class Mind {
     private void send() {
         if (asking || g.tickCount < retryAt) return;
         boolean again = retryAt >= 0;
-        if (!again && !wake && (!owed.isEmpty() || results.isEmpty())) return; // (his answer's calls still at work are held open; nothing new to say otherwise)
+        boolean waited = !owed.isEmpty() && hands == null && line.isEmpty() && owed.values().stream().allMatch(c -> c.name.equals("wait")); if (waited) late = true; // (what he waited for is done)
+        if (!again && !wake && (!owed.isEmpty() && !waited || results.isEmpty() || spoke)) return; // (his answer's calls still at work are held open; nothing new to say otherwise)
         if (Spend.over()) { if (!Spend.said) { Spend.said = true; ClaudeMod.LOGGER.warn("[Claude mind] {} USD spent, the budget is {}: no more asking", Spend.total(), Config.MIND_BUDGET.get()); } return; }
-        retryAt = -1;
+        retryAt = -1; spoke = false;
         boolean alone = late && person && Config.MIND_MODEL.get().contains("haiku"); // (it passes over a late result more often with a person's words in the same message)
         for (Call c : List.copyOf(owed.values())) {
             if (c.name.equals("wait")) answer(c, (late ? "A result arrived." : "No news. The wait ended after " + (g.tickCount - c.at) / 20 + " seconds.") + (person && !alone && (hands != null || !line.isEmpty()) ? MORE : ""), null);
@@ -297,15 +300,18 @@ public final class Mind {
         if (content.isEmpty()) return; // (nothing to add: the next message goes into the last one)
         JsonObject m = new JsonObject(); m.addProperty("role", "assistant"); m.add("content", content); messages.add(m);
         if (!stop.equals("tool_use")) return;
-        boolean blocked = false; int n = calls.size();
-        for (Call c : calls) owed.put(c.id, c);
+        boolean blocked = false;
+        for (Call c : calls) owed.put(c.id, c); spoke = calls.stream().allMatch(c -> c.name.equals("say"));
         for (Call c : calls) {
             c.at = g.tickCount;
             if (c.name.equals("stop")) { answer(c, stop(), null); blocked = false; }
-            else if (c.name.equals("wait")) { if (n > 1 || hands == null && line.isEmpty()) answer(c, hands == null && line.isEmpty() ? "No call is running." : "No news. The wait ended after 0 seconds.", null); }
+            else if (c.name.equals("wait")) continue;
             else if (blocked || Tools.hands(c.name) && (hands != null || !line.isEmpty())) { if (!blocked) wake = true; line.add(c); blocked = true; } // (behind an older job: told so at once)
             else { begin(c); blocked = hands == c; }
         }
+        // (a wait beside a call that came straight back isn't held: the message would hold that result up. "Said." is no news, and a call his hands are on has none yet)
+        boolean idle = hands == null && line.isEmpty(), news = calls.stream().anyMatch(x -> results.containsKey(x.id) && !x.name.equals("say"));
+        for (Call c : calls) if (c.name.equals("wait") && (idle || news)) answer(c, idle ? "No call is running." : "No news. The wait ended after 0 seconds.", null);
     }
     /** The conversation can't go on: a new one, his hands and what he was told still there. */
     private void fresh() {

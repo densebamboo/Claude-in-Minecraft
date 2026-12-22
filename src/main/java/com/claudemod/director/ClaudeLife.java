@@ -2037,13 +2037,13 @@ public final class ClaudeLife {
         if (t % 20 == 0 && g.urgentAttacker == null) guard(g, player);
         if (t % 20 == 11) unansweredBite(g);
         if (g.busy || g.currentTask != null || !g.tasks.isEmpty() || com.claudemod.entity.life.ExactSpot.settle(g, player) || Primitives.settle(g, player)) return;
-        if (g.skillQueue.isEmpty()) { Skills.Step on = com.claudemod.mind.Job.more(g, collectHeldFor(g), g.lastStep != null && collectItem(g.lastStep.target()) instanceof Item it && !g.inventory.hasRoomFor(new ItemStack(it))); if (on == null) return; g.skillQueue.add(on); }
+        if (g.skillQueue.isEmpty()) { Skills.Step on = com.claudemod.mind.Job.more(g, collectHeldFor(g)); if (on == null) return; g.skillQueue.add(on); }
         mindStep(g, player, g.skillQueue.poll());
     }
     /** One step of his mind's job begun: its line, kept on the job. A step that fails takes the steps after it along, unless each stands on its own (dig_at, place_at). */
     public static String mindStep(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
-        String r; g.lastStep = st;
-        try { r = st.skill().equals("dig_at") ? Primitives.digAt(g, player, st) : st.skill().equals("place_at") ? Primitives.placeAt(g, player, st) : runSkill(g, player, st); }
+        String r; g.lastStep = st; com.claudemod.mind.Job.step(g, st);
+        try { r = st.skill().equals("collect") && collectItem(st.target()) instanceof Item it && !g.inventory.hasRoomFor(new ItemStack(it)) ? "failed: your pack is full: no room for any more " + st.target() + ", what you dig of it stays on the ground" : st.skill().equals("dig_at") ? Primitives.digAt(g, player, st) : st.skill().equals("place_at") ? Primitives.placeAt(g, player, st) : runSkill(g, player, st); }
         catch (RuntimeException e) { r = "failed: " + e.getClass().getSimpleName() + " (a fault in the skill)"; ClaudeMod.LOGGER.warn("[Claude skill] {} threw", st, e); }
         if (r == null) r = "failed: nothing called " + st.skill() + " that my hands know";
         g.lastSkillLine = st.skill() + " -> " + r; com.claudemod.mind.Job.said(g, r);
@@ -2052,7 +2052,7 @@ public final class ClaudeLife {
         return r;
     }
     /** What he holds of the thing the collect in hand is after (-1: that step isn't one with a count of its own). */
-    private static int collectHeldFor(ClaudeEntity g) { Skills.Step st = g.lastStep; return st == null || !st.skill().equals("collect") || st.count() <= 1 ? -1 : collectHeld(g, st.target()); }
+    private static int collectHeldFor(ClaudeEntity g) { Skills.Step st = com.claudemod.mind.Job.step(g); return st == null || !st.skill().equals("collect") || st.count() <= 1 ? -1 : collectHeld(g, st.target()); }
     /** Nothing of his job is left: no task, no step, no dig or place still to be checked, no exact walk. */
     public static boolean handsFree(ClaudeEntity g) {
         return !g.busy && g.currentTask == null && g.tasks.isEmpty() && g.skillQueue.isEmpty() && !Primitives.waiting(g) && !com.claudemod.entity.life.ExactSpot.open(g);
@@ -3949,7 +3949,7 @@ public final class ClaudeLife {
                             return "the " + r.missing() + " is in my furnace at " + f.toShortString() + ", getting it";
                         }
                     }
-                    if (r.missing() != null && r.missing().startsWith("room in my pack") && g.tickCount - g.gatherForCraftTick > 20 * 10) { // pack full: the junk goes (or into his chest), then the craft
+                    if (r.missing() != null && r.missing().startsWith("room in my pack") && !com.claudemod.mind.Mind.on(g) && g.tickCount - g.gatherForCraftTick > 20 * 10) { // pack full: the junk goes (or into his chest), then the craft
                         g.gatherForCraftTick = g.tickCount;
                         dumpJunk(g);
                         g.skillQueue.addFirst(st);
@@ -6334,7 +6334,7 @@ public final class ClaudeLife {
         out.sort(java.util.Comparator.comparingDouble(p -> p.distSqr(f))); return out.size() > n ? new java.util.ArrayList<>(out.subList(0, n)) : out;
     }
     private static void dumpJunk(ClaudeEntity g) {
-        if (dumping) return;
+        if (dumping || com.claudemod.mind.Mind.on(g)) return; // (what goes out of his pack is his mind's to say: 64 oak logs went for a chest's sake, 22:20:49 12-21)
         dumping = true; try { dumpJunk0(g); } finally { dumping = false; }
     }
     /** What's on him now, as a player sorting his pack judges it, or null: a mob's hit in the last 5 s, or a mob after him in reach (3.5) or in sight within 8. Not CombatLog.inFight: that episode is his fight's record, open while anything within 16 has him as its target, cave zombies behind the rock included (live World 20 17:10-17:58 12-13: "the junk waits" 124 times, his last hit at 17:10; stage 2329). */
@@ -12053,7 +12053,7 @@ public final class ClaudeLife {
     public static void makeRoom(ClaudeEntity g, Vec3 forIt, ItemStack want) {
         int need = want == null ? 1 : slotsAt(g, forIt); // room for every stack lying in his reach there, at once: his body takes them all the tick there's room, in no order he picks (rehearsal s1-2370 12-16 19:09:24-26: the one slot made for a piece went each tick to the pile's coal, roots and fungus lying with it; the shield, diamond helmet and gold boots, last in the drop's order, despawned; stage 2530)
         if (want != null) faceAway(g, forIt); // (his junk toss's last resort drops where he looks: on the pile, at his feet)
-        dumpJunk(g); if (freeSlots(g) >= need) return;
+        dumpJunk(g); if (freeSlots(g) >= need || com.claudemod.mind.Mind.on(g)) return;
         double budget = worthAt(g, forIt), spent = 0; int thrown = 0; boolean dupe0 = false;
         while (freeSlots(g) < need) {
             int[] pk; if (thrown == 0) { pk = roomPick(g, want); dupe0 = pk[1] == 1; int c0 = dupe0 ? -1 : extraPick(g, false); if (c0 >= 0) pk = new int[] {c0, 0}; } else pk = new int[] {extraPick(g, true), 0}; // (the first: what his junk toss gives up before his stone or kit, the pile's roots he just took in included; past it, spare gear too, priced against what lies there)
@@ -12074,6 +12074,7 @@ public final class ClaudeLife {
     static boolean stoneItem(ItemStack st) { return cobbleItem(st) || st.is(Items.NETHERRACK) || st.is(Items.BLACKSTONE); }
     /** A stack of his for the set's room past its first slot: only what his junk toss gives up (junk, stone past the two stacks he keeps, spare gear, what his pack keeps no use for), the cheapest first; never his kit, logs or the last of his stone (stage 2530: his logs, planks and every stone stack went for the slots of the pile's roots he'd throw straight back out). */
     private static int extraPick(ClaudeEntity g, boolean spares) {
+        if (com.claudemod.mind.Mind.on(g)) return -1;
         var inv = g.getInventory(); int blocks = 0; for (var st : inv.items) if (com.claudemod.entity.nav.ActionPath.moveBlock(st)) blocks += st.getCount();
         int keepBlocks = (int) com.claudemod.entity.life.Weights.w("recovery.run_blocks", 64); // (the run's blocks are its kit, as run_blocks prices them: rock past them is spoils, the rest stays; rehearsal s1-e9256173-1 09:46:37: two stacks kept by count, all of it bridged and pillared away by C's ledge with nothing asked again; stage 2777)
         int pick = extraPick0(g, spares, false, blocks, keepBlocks); if (pick >= 0 || !spares) return pick;

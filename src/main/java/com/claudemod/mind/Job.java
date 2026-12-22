@@ -64,11 +64,13 @@ public final class Job {
     String twice() { String t = twice; twice = null; return t; }
     /** What went wrong in it so far, for a job still running. */
     String sofar() { return missed.isEmpty() ? "" : " So far " + missed.values().stream().mapToInt(x -> x).sum() + " of " + parts + " parts missed, the last: " + List.copyOf(missed.keySet()).get(missed.size() - 1) + "."; }
-    private int held = -1, dry;
+    private int held = -1, dry; private com.claudemod.entity.life.Skills.Step step;
+    /** The step of this job his hands are on (null: it has none, or none yet; the one before it was another job's). */
+    public static com.claudemod.entity.life.Skills.Step step(ClaudeEntity g) { Job j = on(g); return j == null ? null : j.step; }
+    public static void step(ClaudeEntity g, com.claudemod.entity.life.Skills.Step st) { Job j = on(g); if (j != null) j.step = st; }
     /** A collect digs what is in sight and ends: short of its own count it goes on, like a player asked for a stack, until two goes in a row gain nothing (18 calls for one stack of netherrack, 21:50 12-21). */
-    public static com.claudemod.entity.life.Skills.Step more(ClaudeEntity g, int has, boolean full) {
-        Job j = on(g); var st = g.lastStep; if (j == null || has < 0 || !j.cut.isEmpty() || has >= st.count() || j.said.isEmpty() || j.said.get(j.said.size() - 1).startsWith("failed")) return null;
-        if (full) { said(g, "your pack is full: no room for any more " + st.target() + ", what you dig of it stays on the ground"); return null; }
+    public static com.claudemod.entity.life.Skills.Step more(ClaudeEntity g, int has) {
+        Job j = on(g); var st = step(g); if (j == null || has < 0 || !j.cut.isEmpty() || has >= st.count() || j.said.isEmpty() || j.said.get(j.said.size() - 1).startsWith("failed")) return null;
         j.dry = has > j.held ? 0 : j.dry + 1; j.held = has; return j.dry >= 2 ? null : st;
     }
     /** Something wiped his work (not the job's own first step). It is over once his hands are empty, and the end says this. */

@@ -197,7 +197,7 @@ public final class Clocks {
     }
 
     /** One furnace's clock: what's in, the next item and the last, the fuel. Null when it's empty. */
-    static String furnace(AbstractFurnaceBlockEntity fb, ServerLevel level) {
+    public static String furnace(AbstractFurnaceBlockEntity fb, ServerLevel level) {
         ItemStack in = fb.getItem(0), fuel = fb.getItem(1), out = fb.getItem(2);
         if (in.isEmpty() && out.isEmpty()) return null;
         CompoundTag tag = fb.saveWithoutMetadata(level.registryAccess());

@@ -46,5 +46,21 @@ public class Config {
             .comment("Extra logs (token counts, notes). The important lines are always logged.")
             .define("debugLogging", false);
 
+    public static final ModConfigSpec.ConfigValue<String> HEAD = BUILDER
+            .comment("What thinks for him. \"legacy\": his rules and planner. \"mind\": one running conversation that plays the body through tools (new, being tested).")
+            .define("head", "legacy");
+
+    public static final ModConfigSpec.ConfigValue<String> MIND_MODEL = BUILDER
+            .comment("With head = mind: the model he thinks with.")
+            .define("mindModel", "claude-opus-5-6");
+
+    public static final ModConfigSpec.ConfigValue<String> MIND_EFFORT = BUILDER
+            .comment("With head = mind: how hard he thinks (low, medium, high).")
+            .define("mindEffort", "medium");
+
+    public static final ModConfigSpec.DoubleValue MIND_BUDGET = BUILDER
+            .comment("With head = mind: he stops asking once this many US dollars are spent, counted in claude-mind-spend.txt in the game folder. 0: no limit.")
+            .defineInRange("mindBudget", 3.0, 0.0, 1000.0);
+
     static final ModConfigSpec SPEC = BUILDER.build();
 }

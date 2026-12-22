@@ -48,7 +48,7 @@ import net.minecraft.world.phys.Vec3;
 public final class Primitives {
     private Primitives() {}
 
-    static final Pattern XYZ = Pattern.compile("(-?\\d+)[ ,_]+(-?\\d+)[ ,_]+(-?\\d+)(?:[ ,_]+(?:minecraft:)?([a-z0-9_]+))?");
+    static final Pattern XYZ = Pattern.compile("(-?\\d+)[ ,_]+(-?\\d+)[ ,_]+(-?\\d+)(?:[ ,_]+(?:minecraft:)?([a-z0-9_.-]+(?::[a-z0-9_./-]+)?))?");
     static final Pattern ANY_XYZ = Pattern.compile("(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)");
     public static final Set<String> SEQ = Set.of("dig_at", "place_at", "go_to", "pick_up"); // the steps a primitive sequence is made of
 
@@ -67,7 +67,7 @@ public final class Primitives {
     public static boolean open(ClaudeEntity g) { return seqs().containsKey(g.getUUID()); }
 
     /** Its last dig or place is still to be checked in the world. */
-    static boolean waiting(ClaudeEntity g) { Seq s = seqs().get(g.getUUID()); return s != null && s.pendingAt != null; }
+    public static boolean waiting(ClaudeEntity g) { Seq s = seqs().get(g.getUUID()); return s != null && s.pendingAt != null; }
     /** Its tasks are gone, stopped or replaced: no check of them is due any more (ClaudeLife.letGo). */
     static void drop(ClaudeEntity g, String why) { Seq s = seqs().get(g.getUUID()); if (s != null) close(g, s, "cut" + (s.pendingAt == null ? "" : " at " + s.pendingLine) + ": " + why); }
 
@@ -114,7 +114,7 @@ public final class Primitives {
     }
 
     /** How he knows what's at the spot, or null: in sight now, ore he saw, his own build or events, fluid he saw, told of it, or on the way in to one of those. */
-    static String knownHow(ClaudeEntity g, ServerPlayer player, ServerLevel level, BlockPos p) {
+    public static String knownHow(ClaudeEntity g, ServerPlayer player, ServerLevel level, BlockPos p) {
         if (ClaudeLife.canSee(g, level, p)) return "in sight";
         if (level.getBlockState(p).isAir() && g.getEyePosition().distanceTo(net.minecraft.world.phys.Vec3.atCenterOf(p)) <= 16) { // (16, as far as a named block is looked for: the inside of a portal frame 8.3 off in plain view read "never seen") // an open cell: seen if nothing stands between his eyes and it (16:15 a portal corner 2 off read "never seen")
             var hit = level.clip(new net.minecraft.world.level.ClipContext(g.getEyePosition(), net.minecraft.world.phys.Vec3.atCenterOf(p), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
@@ -124,6 +124,7 @@ public final class Primitives {
         if (ClaudeLife.seenOre(g).contains(p) || g.spottedDiamonds.contains(p)) return "ore I saw there";
         Seq s = seqs().get(g.getUUID()); if (s != null && s.dug.contains(p)) return "a block I just took out";
         String own = ownBuild(g, p); if (own != null) return own;
+        if (g.mind != null && g.mind.shown.contains(p.asLong())) return "I saw it when I looked round"; // (a door his look listed read "never seen" from under its step, 21:34:05 12-21)
         if (Undo.mine(g, p)) return "a cell of the job I'm undoing";
         { String fr = ClaudeLife.portalFrameKnown(g, p); if (fr != null) return fr; } // (a frame in view they had him fill)
         for (OwnEvents.Event e : OwnEvents.all(g)) if (e.at.equals(p) && e.dim == level.dimension()) return "on my own events (" + e.kind.name().toLowerCase() + " " + e.what + ")";
@@ -153,7 +154,7 @@ public final class Primitives {
         return null;
     }
 
-    static BlockPos coords(Matcher m) { return new BlockPos(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3))); }
+    public static BlockPos coords(Matcher m) { return new BlockPos(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3))); }
 
     static String refuse(String method, String what, String why) {
         ClaudeMod.LOGGER.info("[Claude prim] {}: refused, {} (Primitives.{})", what, why, method);
@@ -162,6 +163,11 @@ public final class Primitives {
 
     /** The rules a dig of this block meets at the block (WorkGoal.doBreak's guards), asked before it's queued: the reason it's refused, or null. */
     static String digGuard(ClaudeEntity g, ServerPlayer player, ServerLevel level, BlockPos p, BlockState s) {
+        if (com.claudemod.mind.Mind.on(g)) {
+            for (Direction d : Direction.values()) { BlockPos q = p.relative(d); if (level.getFluidState(q).is(net.minecraft.tags.FluidTags.LAVA) && Perception.knowsLava(g, q) && !com.claudemod.mind.Mind.of(g).warned("lava " + xyz(q)))
+                return "it holds back the lava at " + xyz(q) + ". Nothing dug. The same call again digs it anyway"; }
+            return null;
+        }
         BlockPos feetW = g.blockPosition(); boolean waterGuard = false; for (Direction d0 : Direction.Plane.HORIZONTAL) { var wf0 = level.getFluidState(p.relative(d0)); if (wf0.is(net.minecraft.tags.FluidTags.WATER)) waterGuard = true; } if (waterGuard && p.equals(g.blockPosition().below())) waterGuard = false; // (the block under his feet: the hold asks Consent, live 15:59) (their word over the hold: Consent.theirWord below) // (any water source beside it at its level, as in WorkGoal.doBreak) // the user's way: standing in his own water beside it, the water runs into the hole and the lava behind turns to obsidian (refused at -34,-55,-220 in their lesson, 15:10)
         if (!waterGuard) for (Direction d : Direction.values()) if (level.getFluidState(p.relative(d)).is(net.minecraft.tags.FluidTags.LAVA) && Perception.knowsLava(g, p.relative(d))) {
             if (com.claudemod.entity.life.Consent.theirWord(g, p, "lava behind", (d == Direction.UP ? "lava over it at " : d == Direction.DOWN ? "lava under it at " : "lava behind it at ") + xyz(p.relative(d)), p.relative(d))) break; // (their word: the same dig the safe way, WorkGoal.doBreak)
@@ -377,7 +383,7 @@ public final class Primitives {
         BlockPos p = coords(m); String what = "place_at " + xyz(p);
         if (m.group(4) == null) return refuse("placeAt", what, "no block named (place_at x y z cobblestone)");
         { String fl = m.group(4); if (fl.equals("water") || fl.equals("water_bucket") || fl.equals("lava") || fl.equals("lava_bucket")) return pourAt(g, player, st, p, fl.startsWith("water") ? net.minecraft.world.item.Items.WATER_BUCKET : net.minecraft.world.item.Items.LAVA_BUCKET); } // (a fluid: the bucket poured there)
-        Item item = BuiltInRegistries.ITEM.getOptional(net.minecraft.resources.ResourceLocation.withDefaultNamespace(m.group(4))).orElse(null);
+        Item item = ClaudeLife.item(m.group(4)); // (another mod's too, by its whole id or its bare name)
         if (!(item instanceof BlockItem bi)) return refuse("placeAt", what, "'" + m.group(4) + "' isn't a block I can put down");
         what += " " + m.group(4);
         if (!level.isLoaded(p)) return refuse("placeAt", what, "that spot isn't loaded (too far off to know it)");
@@ -389,7 +395,7 @@ public final class Primitives {
         if (!s.canBeReplaced()) return refuse("placeAt", what, "the " + name(s) + " is in that spot (dig_at it first)");
         Seq q0 = seqs().get(g.getUUID());
         boolean putBack = q0 != null && q0.dug.contains(p);
-        if (!putBack && ownBuild(g, p) == null && !com.claudemod.entity.life.Highway.fills(g, p) /* (a cell his highway lays: his build, as its laid blocks are; not in ownBuild, which says he knows what stands there) */ && !com.claudemod.entity.life.Consent.theirWord(g, p, "litter", "a block out in the world on my own guess", null)) return refuse("placeAt", what, "a block out in the world on my own guess is litter (only into my own builds, back where I took one out, or when they ask)");
+        if (!com.claudemod.mind.Mind.on(g) && !putBack && ownBuild(g, p) == null && !com.claudemod.entity.life.Highway.fills(g, p) /* (a cell his highway lays: his build, as its laid blocks are; not in ownBuild, which says he knows what stands there) */ && !com.claudemod.entity.life.Consent.theirWord(g, p, "litter", "a block out in the world on my own guess", null)) return refuse("placeAt", what, "a block out in the world on my own guess is litter (only into my own builds, back where I took one out, or when they ask)");
         for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, new AABB(p))) if (e != g && e.isAlive() && !e.isSpectator()) return refuse("placeAt", what, e.getName().getString() + " is standing in it"); // (himself: he steps out to a spot that sees a face, below)
         BlockPos stand = viewSpot(g, level, p);
         if (stand == null) return refuse("placeAt", what, "no face of it I can see to put it against, from here or anywhere I can walk to (it's sealed in the rock)");
@@ -483,7 +489,7 @@ public final class Primitives {
                 g.lastSkillLine = full; PlayerProfile.noteDoing(player, full);
                 if (g.commandActive) g.commandResults.add(full);
                 g.failCount.merge(s.pendingSkill + " " + xyz(p), 1, Integer::sum); g.failReason.put(s.pendingSkill, result);
-                g.skillQueue.clear(); g.nextPlanTick = Math.max(g.tickCount, g.planStartTick + 100); // the plan no longer holds: think again
+                if (com.claudemod.mind.Mind.on(g)) com.claudemod.mind.Job.said(g, result); else g.skillQueue.clear(); g.nextPlanTick = Math.max(g.tickCount, g.planStartTick + 100); // the plan no longer holds: think again (his mind's list goes on: each dig in it stands on its own)
                 ClaudeMod.LOGGER.info("[Claude prim] {} (Primitives.settle)", full);
                 ClaudeLife.dropOrderPrims(g, line + " missed"); // (their order's rest of this sequence: moot now)
                 s.steps.add(line + " -> " + result);

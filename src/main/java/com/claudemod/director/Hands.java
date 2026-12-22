@@ -127,7 +127,7 @@ public final class Hands {
     static String asked(String t) { return t.replace(DONE, "").trim(); }
 
     /** That block where he sees it (or it's his own), nearest first. */
-    static List<BlockPos> seen(ClaudeEntity g, ServerLevel level, Block b, int r, int max) { return seen(g, level, s -> s.is(b), r, max); }
+    public static List<BlockPos> seen(ClaudeEntity g, ServerLevel level, Block b, int r, int max) { return seen(g, level, s -> s.is(b), r, max); }
     static List<BlockPos> seen(ClaudeEntity g, ServerLevel level, java.util.function.Predicate<BlockState> b, int r, int max) {
         BlockPos me = g.blockPosition(); List<BlockPos> out = new ArrayList<>();
         for (BlockPos q : BlockPos.betweenClosed(me.offset(-r, -8, -r), me.offset(r, 8, r)))

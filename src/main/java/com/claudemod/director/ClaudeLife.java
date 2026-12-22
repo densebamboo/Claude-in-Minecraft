@@ -951,7 +951,7 @@ public final class ClaudeLife {
         return null;
     }
     /** The beds he knows of his own in this world, at any distance, the sleep skill's own: his spawn point, his house's and his nooks' beds, his own beds on his stations list. One read where its land is loaded (a bed still, nothing round it that makes it no bed); where it isn't, his record stands. */
-    static java.util.List<BlockPos> knownBeds(ClaudeEntity g, ServerLevel level) {
+    public static java.util.List<BlockPos> knownBeds(ClaudeEntity g, ServerLevel level) {
         java.util.LinkedHashSet<BlockPos> s = new java.util.LinkedHashSet<>();
         if (g.getRespawnPosition() != null && g.getRespawnDimension() == level.dimension()) s.add(g.getRespawnPosition().immutable());
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) { if (g.house != null) s.add(g.house.bedHead().immutable()); for (var n0 : allNooks(g)) s.add(n0.bedFoot().immutable()); } // (the sleep skill's own beds of his: it walks to the nearest of them)
@@ -1031,7 +1031,7 @@ public final class ClaudeLife {
         return null;
     }
     /** Whose bed it is, for every rule that asks: his (he put it down): null; a player's who put it down, whose spawn point it is (BaseChoice.theirBed: in a village for that night), or whose home it stands in (his book); null: nobody's. */
-    static String bedOwner(ClaudeEntity g, ServerLevel level, BlockPos hd) {
+    public static String bedOwner(ClaudeEntity g, ServerLevel level, BlockPos hd) {
         if (hisBed(g, level, hd)) return null;
         BlockPos ft = bedFootOf(level, hd);
         for (ServerPlayer p : level.getServer().getPlayerList().getPlayers()) { if (p instanceof ClaudeEntity) continue;
@@ -1838,7 +1838,7 @@ public final class ClaudeLife {
      */
     public static void interrupt(ClaudeEntity g, String why, boolean keepWait) {
         boolean inCover = g.currentTask != null && g.coverTasks().stream().anyMatch(x -> x == g.currentTask);
-        clearTasks(g); g.skillQueue.clear(); g.stashedTasks.clear(); g.resumeAfterCommand = false;
+        com.claudemod.mind.Job.cut(g, why); clearTasks(g); g.skillQueue.clear(); g.stashedTasks.clear(); g.resumeAfterCommand = false;
         if (g.currentTask != null && (!inCover || g.currentTask instanceof Task.Wait && !keepWait)) { dropCurrent(g); g.getNavigation().stop(); }
         letGo(g, why);
     }
@@ -2012,8 +2012,61 @@ public final class ClaudeLife {
         ClaudeMod.LOGGER.info("[Claude life] tidying up: taking down {} cover block(s) he left at {}", n, best.toShortString());
     }
 
+    /**
+     * His body while his one mind leads (mind.Mind): what he senses, his clocks, and the reflexes no player thinks about (a bite from his own pack, his best
+     * armor, water under a fall, a mob on the one he's with), then the steps of the job his mind began. None of the rules that pick work for him.
+     */
+    public static void mindTick(ClaudeEntity g, ServerPlayer player) {
+        ServerLevel level = (ServerLevel) g.level(); lastLevel = level; int t = g.tickCount;
+        Hands.tick(g); Brewing.reflex(g);
+        if (g.justRespawned) respawnTicks().put(g.getUUID(), t);
+        if (t % 100 == 47) { com.claudemod.entity.life.Clocks.pile(g, level); com.claudemod.entity.life.DeathLog.tick(g, level); }
+        com.claudemod.entity.life.MindLog.flush(); com.claudemod.entity.life.Whereabouts.tick(g, player); g.ensureLiveFields(); rememberMine(g);
+        if (g.isSleeping()) { if (t % 20 == 0 && dayHere(level)) g.stopSleepInBed(true, true); return; }
+        com.claudemod.entity.life.News.tick(g, player);
+        if (t % 100 == 0 || spareShieldDue(g)) equipArmor(g);
+        if (t % 20 == 10) bite(g);
+        if (t % 60 == 33) readTheRock(g, level);
+        if (t % 20 == 9) noteSeenOre(g, level);
+        if (t % 5 == 2) com.claudemod.entity.life.CaveMap.tick(g, level);
+        if (t % 100 == 19) noteLava(g, level);
+        if (t % 100 == 29) noteBeds(g, level);
+        if (t % 200 == 3) logWhere(g, player, g.level() == player.level() ? g.distanceTo(player) : -1);
+        if (g.holdingCover()) return;
+        mlg(g, level); if (g.clutchAt != null) fillBucket(g, level); // (only the water he threw under himself)
+        if (t % 20 == 0 && g.urgentAttacker == null) guard(g, player);
+        if (t % 20 == 11) unansweredBite(g);
+        if (g.busy || g.currentTask != null || !g.tasks.isEmpty() || com.claudemod.entity.life.ExactSpot.settle(g, player) || Primitives.settle(g, player)) return;
+        if (g.skillQueue.isEmpty()) { Skills.Step on = com.claudemod.mind.Job.more(g, collectHeldFor(g), g.lastStep != null && collectItem(g.lastStep.target()) instanceof Item it && !g.inventory.hasRoomFor(new ItemStack(it))); if (on == null) return; g.skillQueue.add(on); }
+        mindStep(g, player, g.skillQueue.poll());
+    }
+    /** One step of his mind's job begun: its line, kept on the job. A step that fails takes the steps after it along, unless each stands on its own (dig_at, place_at). */
+    public static String mindStep(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
+        String r; g.lastStep = st;
+        try { r = st.skill().equals("dig_at") ? Primitives.digAt(g, player, st) : st.skill().equals("place_at") ? Primitives.placeAt(g, player, st) : runSkill(g, player, st); }
+        catch (RuntimeException e) { r = "failed: " + e.getClass().getSimpleName() + " (a fault in the skill)"; ClaudeMod.LOGGER.warn("[Claude skill] {} threw", st, e); }
+        if (r == null) r = "failed: nothing called " + st.skill() + " that my hands know";
+        g.lastSkillLine = st.skill() + " -> " + r; com.claudemod.mind.Job.said(g, r);
+        ClaudeMod.LOGGER.info("[Claude skill] {} {} -> {} (ClaudeLife.mindStep)", st.skill(), st.target(), r);
+        if (r.startsWith("failed") && !st.skill().equals("dig_at") && !st.skill().equals("place_at")) g.skillQueue.clear();
+        return r;
+    }
+    /** What he holds of the thing the collect in hand is after (-1: that step isn't one with a count of its own). */
+    private static int collectHeldFor(ClaudeEntity g) { Skills.Step st = g.lastStep; return st == null || !st.skill().equals("collect") || st.count() <= 1 ? -1 : collectHeld(g, st.target()); }
+    /** Nothing of his job is left: no task, no step, no dig or place still to be checked, no exact walk. */
+    public static boolean handsFree(ClaudeEntity g) {
+        return !g.busy && g.currentTask == null && g.tasks.isEmpty() && g.skillQueue.isEmpty() && !Primitives.waiting(g) && !com.claudemod.entity.life.ExactSpot.open(g);
+    }
+    /** A bite from his own pack the moment he's below full, as a player eats on the go. Never a hunt, a furnace or a walk: food he has to get is his mind's. */
+    private static void bite(ClaudeEntity g) {
+        int food = g.getFoodData().getFoodLevel();
+        if (food >= 20 || g.isUsingItem() || g.currentTask instanceof Task.Eat || g.buildingCover() || g.work.mealInReach()) return;
+        for (Task t : g.tasks) if (t instanceof Task.Eat) { mealFirst(g, t); return; }
+        Item eat = foodToEat(g, food <= 6 || g.getHealth() <= 4); if (eat != null) g.tasks.addFirst(new Task.Eat(eat));
+    }
+
     /** His brain can be asked: the key's there and on, or a stage stands in for it. */
-    public static boolean brain() { return ClaudeEntity.brainDriven() || ClaudeApi.testHead != null; }
+    public static boolean brain() { return ClaudeEntity.brainDriven() || ClaudeApi.testHead != null || com.claudemod.mind.Mind.leads(); }
     /**
      * A job of theirs is in hand, open between its legs, or a lesson is on: nothing of his own starts beside it till it's done,
      * they say otherwise or his brain picks it (the user 12-21: "lets go fuck up that witch" at 18:36:19, and 31 walks more after
@@ -2497,14 +2550,15 @@ public final class ClaudeLife {
     /** A skill whose every queued job the no-progress gate refused (each ended last time with nothing changed) comes back failed, with why: the plan decides, not asks again. */
     private static String runSkill(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
         int ref0 = com.claudemod.entity.life.Gate.refused(g), q0 = g.tasks.size();
-        { String first = pileAhead(g, st); if (first != null) return first; }
-        { String gone = planStepGone(g, st); if (gone != null) return gone; }
+        final boolean mind = com.claudemod.mind.Mind.on(g); // (his own rules on whether a step should run at all: his mind chose it)
+        if (!mind) { String first = pileAhead(g, st); if (first != null) return first; }
+        if (!mind) { String gone = planStepGone(g, st); if (gone != null) return gone; }
         if (st.skill().equals("smelt") && item(st.target()) instanceof Item it0) { Item to = smeltRawNamed((ServerLevel) g.level(), g, it0, st.target()); if (to != null) st = new Skills.Step("smelt", Crafting.name(to), st.count(), st.where()); } // (here, not in runSkill0: it's at the 64 KB method limit)
         if (st.skill().equals("give")) { st = Receiver.plain(player, st); Receiver.before(g, player, st); } // ("X to me" is the ordinary give)
         String r = Hands.step(g, player, st);
         if (r == null) r = Receiver.give(g, player, st); // (a give to another player by name, "diamond to Alex"; here, not in runSkill0: that one is at the JVM's 64 KB)
-        if (r == null && st.skill().equals("recover_drops")) r = lightHold(g, (ServerLevel) g.level(), st, com.claudemod.entity.life.DeathLog.next(g, g.level().dimension().location().getPath())); // (its run priced at first light: that run, in cover till then; stage 1948. Here, not in runSkill0: that one is at the JVM's 64 KB)
-        if (r == null && st.skill().equals("recover_drops")) r = pileNotWorth(g, (ServerLevel) g.level()); // (a pile here his list prices as not worth its run: left, never fetched as "drops near"; stage 1954. Here, not in runSkill0: that one is at the JVM's 64 KB)
+        if (r == null && !mind && st.skill().equals("recover_drops")) r = lightHold(g, (ServerLevel) g.level(), st, com.claudemod.entity.life.DeathLog.next(g, g.level().dimension().location().getPath())); // (its run priced at first light: that run, in cover till then; stage 1948. Here, not in runSkill0: that one is at the JVM's 64 KB)
+        if (r == null && !mind && st.skill().equals("recover_drops")) r = pileNotWorth(g, (ServerLevel) g.level()); // (a pile here his list prices as not worth its run: left, never fetched as "drops near"; stage 1954. Here, not in runSkill0: that one is at the JVM's 64 KB)
         if (r == null && st.skill().equals("look_in")) r = ChestLook.step(g, player, st); // (their chests opened and read out: request bench 57)
         if (r == null && st.skill().equals("design_build")) r = FieldBuild.step(g, player, st); // (a small field their size where they are: request bench 55)
         if (r == null && st.skill().equals("design_build")) r = PathBuild.step(g, player, st); // (a path between two places he knows: request bench 56)
@@ -6663,7 +6717,7 @@ public final class ClaudeLife {
     private static java.util.Map<String, String> nookSaid;
     /** A line said once per change (a decision re-made every round says itself when what it saw changes, not every 2 s). */
     /** A walk there; a long Nether leg (48+) by FortressScout.travel first: a bridge or bore when that's the fastest, the walk finishing it (Day to Day 18:48 World 17: recover_drops walked 240 blocks, "no way in the loaded land", till the pile despawned). */
-    static void wayTo(ClaudeEntity g, ServerLevel level, BlockPos to, double within) { wayTo(g, level, g.blockPosition(), to, within); }
+    public static void wayTo(ClaudeEntity g, ServerLevel level, BlockPos to, double within) { wayTo(g, level, g.blockPosition(), to, within); }
     /** The same from where the leg starts (the end of the walk queued before it). */
     static void wayTo(ClaudeEntity g, ServerLevel level, BlockPos from, BlockPos to, double within) {
         if (level.dimension() == net.minecraft.world.level.Level.NETHER && from.distSqr(to) > 48 * 48) { Task tr = com.claudemod.entity.life.FortressScout.travel(g, level, to); if (tr instanceof Task.Bore) g.tasks.add(tr); }
@@ -10318,7 +10372,7 @@ public final class ClaudeLife {
         return null;
     }
     static Item giveItem(String t) { Item i = item(t); return i != null ? i : Knowledge.potionItem(t); } // ("give awkward_potion": the bottle it comes in)
-    static Item item(String t) {
+    public static Item item(String t) {
         var rl = t == null ? null : t.contains(":") ? net.minecraft.resources.ResourceLocation.tryParse(t) : net.minecraft.resources.ResourceLocation.tryBuild("minecraft", t); if (rl == null) return null; /* (another mod's item by its full id, "create:shaft") */ // a target that's no item name ("@242 60 509", a step's spot): no item; withDefaultNamespace threw, the brain catch cleared his queue every food check (live 06:44 11-07, stage 739)
         var it = BuiltInRegistries.ITEM.getOptional(rl);
         if (it.isPresent() && it.get() != Items.AIR) return it.get();

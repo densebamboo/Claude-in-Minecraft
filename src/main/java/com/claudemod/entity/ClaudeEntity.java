@@ -175,6 +175,8 @@ public class ClaudeEntity extends ServerPlayer {
     public final List<String> commandResults = new ArrayList<>();
     /** His last jobs with how each really ended, the one he's on last (mind.Job). */
     public final java.util.ArrayDeque<com.claudemod.mind.Job> jobs = new java.util.ArrayDeque<>();
+    /** His one mind and its conversation, while it leads (mind.Mind.of). */
+    public com.claudemod.mind.Mind mind;
     /** Their standing instructions: torches_while_digging, torch_every, torch_side, tunnel_width, stay_close, build_with. */
     public final Map<String, String> prefs = new LinkedHashMap<>();
     public String pref(String key, String fallback) { return prefs.getOrDefault(key, fallback); }
@@ -286,7 +288,7 @@ public class ClaudeEntity extends ServerPlayer {
     public int gearTick = -100000; // last time he went for his kit (no looping on a kit he can't finish)
     public java.util.Map<String, int[]> lineRepeats; // each step line: {when it last came up, times in a row within seconds} (live-added: starts null)
 
-    @Nullable private ServerPlayer owner;
+    @Nullable private ServerPlayer owner; @Nullable public ServerPlayer owner() { return owner; }
     @Nullable private UUID ownerId;
     /** The game's last line on his action bar and its tick (a bed's "You may not rest now; there are monsters nearby"): what his hands made of a click reads it. */
     public String overlayLine = ""; public int overlayTick = -1;
@@ -486,7 +488,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (them != null) {
             if (!mineLoaded && !mineTried) { mineTried = true; loadMine(them); mineLoaded = true; }
             if (tickCount % 200 == 0 && mineLoaded) saveMine(them); // every 10s: where his mine is and its shape survive anything
-            ClaudeLife.tick(this, them);
+            if (com.claudemod.mind.Mind.on(this)) com.claudemod.mind.Mind.of(this).tick(them); else ClaudeLife.tick(this, them);
         }
         // his two ways of being: playing (task queue) or hanging out
         work.shutBehind(); // (the door or gate he opened on his way: shut once he is through, working or not)
@@ -979,7 +981,7 @@ public class ClaudeEntity extends ServerPlayer {
     public void copyBrainFrom(ClaudeEntity old) {
         lessonOpen = old.lessonOpen; lessonLast = old.lessonLast; lessonPlaces = old.lessonPlaces; wornChoice = old.wornChoice; nookOld = old.nookOld; // (saved by saveMine, never carried over: a death mid-lesson or mid-nook-move wiped them, and the new body's save wrote the blanks)
         tickCount = old.tickCount; // (his clock goes on: the static stamps keyed by his UUID read a fresh 0 as "just now" for a whole life's length, planners and guards off)
-        prefs.clear(); prefs.putAll(old.prefs);
+        prefs.clear(); prefs.putAll(old.prefs); mind = old.mind; jobs.addAll(old.jobs);
         playerGoal = old.playerGoal;
         ironSetMade = old.ironSetMade; // (never carried: the 18:27 11-15 death sent him back for a second iron set; stage 1759)
         ownerId = old.ownerId;

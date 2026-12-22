@@ -24,6 +24,7 @@ public class FollowGoal extends Goal {
 
     @Override
     public boolean canUse() {
+        if (com.claudemod.mind.Mind.on(g) && com.claudemod.mind.Mind.of(g).follow == null) return false; // (his mind leads: he goes along with someone when he means to)
         return g.currentRoll() == ClaudeEntity.Roll.FRIENDLY && g.getTarget() != null && g.isAlive() && g.getTarget().level() == g.level(); // (in another world: nobody here to follow)
     }
 

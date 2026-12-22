@@ -289,6 +289,8 @@ public final class Perception {
         Contact s = m.seen.get(id), h = m.heard.get(id), t = m.felt.get(id);
         return s != null && now - s.tick <= SEEN_MEMORY || h != null && now - h.tick <= HEARD_MEMORY || t != null && now - t.tick <= FELT_MEMORY;
     }
+    /** Where he last had it in his eyes, within the minute he keeps it; null: never, or longer ago. */
+    public static Vec3 lastSeen(ClaudeEntity g, Entity e) { Contact s = mind(g).seen.get(e.getUUID()); return s != null && g.tickCount - s.tick <= 1200 ? s.at : null; }
     /** In his view this moment (or a tick or two ago): for aiming, chasing, judging exactly where it is. */
     public static boolean seesNow(ClaudeEntity g, Entity e) { Contact s = mind(g).seen.get(e.getUUID()); return s != null && g.tickCount - s.tick <= 8; }
     /** Where he believes it is: where he sees it, where he last saw it, or where he heard it. Null: he doesn't know of it. */
@@ -532,6 +534,8 @@ public final class Perception {
             this.id = id; this.dim = dim; this.saw = at.immutable(); this.block = block; this.sure = sure; this.tick = tick;
             minX = maxX = at.getX(); minY = maxY = at.getY(); minZ = maxZ = at.getZ(); add(at, tick);
         }
+        /** In words: what it looks like, by what, and how far it goes as far as he has seen. */
+        public String told() { return (sure ? "" : "maybe ") + "a " + id.replace('_', ' ') + " (by its " + block + "), from " + minX + " " + minY + " " + minZ + " to " + maxX + " " + maxY + " " + maxZ + " as far as you've seen"; }
         void add(BlockPos p, int now) {
             if (cells.size() < 4096) cells.add(p.immutable()); // (a fortress is thousands of bricks: its first 512 seen were all the search had to go on)
             minX = Math.min(minX, p.getX()); minY = Math.min(minY, p.getY()); minZ = Math.min(minZ, p.getZ()); maxX = Math.max(maxX, p.getX()); maxY = Math.max(maxY, p.getY()); maxZ = Math.max(maxZ, p.getZ());

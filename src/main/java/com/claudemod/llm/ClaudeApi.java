@@ -256,6 +256,7 @@ public final class ClaudeApi {
     }
 
     private static CompletableFuture<String> complete(String systemPrompt, String guide, String userMessage, JsonObject schema, String effortLevel, String model) {
+        if (com.claudemod.mind.Mind.leads()) return CompletableFuture.failedFuture(new IllegalStateException("his one mind leads (head = mind): the old head isn't asked")); // (one place: planner, chat, notes, reviewer and think-throughs all come through here)
         if (!Config.ENABLE_LLM.get()) {
             return CompletableFuture.failedFuture(
                     new IllegalStateException("Claude LLM integration is disabled in config."));

@@ -24,6 +24,10 @@ public final class Job {
     private final Map<Item, Integer> pack; private final Map<String, Integer> missed = new LinkedHashMap<>();
     private String why0; private boolean starting = true, keeps; private int parts;
     public String cut = ""; public int ended = -1; public String result = "";
+    /** What it looked like taking when it began, in seconds (0: nobody priced it); the mind's own notes on it. */
+    public double price; boolean lateSaid; private boolean fresh; /** A walk's end, and what stands in it when it isn't a spot to stand on. */
+    BlockPos to; String beside = "";
+    private String twice; /** What its steps said since it last got anywhere, and how often. */ final Map<String, Integer> lines = new java.util.HashMap<>(); private final Map<String, Integer> fails = new java.util.HashMap<>(); private final java.util.Set<String> did = new java.util.HashSet<>();
 
     private static final String SAME = "Your pack is as it was.";
 
@@ -41,7 +45,8 @@ public final class Job {
         return j;
     }
     /** A step of it was called and said this. From here a wipe of his queue is a wipe of the job (a step clearing the way for its own work isn't). */
-    public static void said(ClaudeEntity g, String line) { Job j = on(g); if (j == null) return; j.starting = false; if (j.said.isEmpty() || !j.said.get(j.said.size() - 1).equals(line)) j.said.add(line); if (j.said.size() > 8) j.said.remove(0); }
+    public static void said(ClaudeEntity g, String line) { Job j = on(g); if (j == null) return; j.starting = false; if (j.said.isEmpty() || !j.said.get(j.said.size() - 1).equals(line)) j.said.add(line); if (j.said.size() > 8) j.said.remove(0);
+        if (j.lines.merge(line, 1, Integer::sum) == 3) j.twice = "a step of it has said the same three times over, with nothing gained in between: \"" + line + "\""; }
 
     /** WorkGoal: a part begins (why: the last part's exit line, still standing) ... */
     public static void partStarted(ClaudeEntity g, String why) { Job j = on(g); if (j != null) j.why0 = why; }
@@ -50,7 +55,21 @@ public final class Job {
         Job j = on(g); if (j == null || g.tasks.contains(t) || g.coverTasks().stream().anyMatch(x -> x == t)) return; // (put back by itself: not its end. His cover is the body's own)
         Boolean ok = Watchdog.achieved(g, t); if (why == j.why0) why = null; // (the part before it left that line)
         j.parts++;
-        if (!Boolean.TRUE.equals(ok) && (ok != null || why != null)) j.missed.merge(say(g, t) + ": " + (why == null ? "no reason given" : why), 1, Integer::sum);
+        if (!Boolean.TRUE.equals(ok) && (ok != null || why != null)) { String part = say(g, t), w = why == null ? "no reason given" : why; j.missed.merge(part + ": " + w, 1, Integer::sum); if (j.fails.merge(part, 1, Integer::sum) == 2) j.twice = part + " has now failed twice, the last time: " + w; }
+        else if (!(t instanceof Task.GoTo) && !(t instanceof Task.Pickup) && j.did.add(say(g, t))) j.fresh = true; // (a walk's headway is the ground under him, a pickup's is his pack)
+    }
+    /** A part got done since the last look that this job had not done before (the same block dug twice is no headway). */
+    boolean fresh() { boolean f = fresh; fresh = false; return f; }
+    /** A part that has now failed twice (whatever the words: the second is often "failed a moment ago"), told once. */
+    String twice() { String t = twice; twice = null; return t; }
+    /** What went wrong in it so far, for a job still running. */
+    String sofar() { return missed.isEmpty() ? "" : " So far " + missed.values().stream().mapToInt(x -> x).sum() + " of " + parts + " parts missed, the last: " + List.copyOf(missed.keySet()).get(missed.size() - 1) + "."; }
+    private int held = -1, dry;
+    /** A collect digs what is in sight and ends: short of its own count it goes on, like a player asked for a stack, until two goes in a row gain nothing (18 calls for one stack of netherrack, 21:50 12-21). */
+    public static com.claudemod.entity.life.Skills.Step more(ClaudeEntity g, int has, boolean full) {
+        Job j = on(g); var st = g.lastStep; if (j == null || has < 0 || !j.cut.isEmpty() || has >= st.count() || j.said.isEmpty() || j.said.get(j.said.size() - 1).startsWith("failed")) return null;
+        if (full) { said(g, "your pack is full: no room for any more " + st.target() + ", what you dig of it stays on the ground"); return null; }
+        j.dry = has > j.held ? 0 : j.dry + 1; j.held = has; return j.dry >= 2 ? null : st;
     }
     /** Something wiped his work (not the job's own first step). It is over once his hands are empty, and the end says this. */
     public static void cut(ClaudeEntity g, String why) { Job j = on(g); if (j != null && !j.starting && j.cut.isEmpty()) j.cut = why; }
@@ -83,6 +102,7 @@ public final class Job {
 
     private String tell(ClaudeEntity g) {
         StringBuilder b = new StringBuilder(cut.isEmpty() ? "over after " : "stopped before its end, after ").append(secs(ended - began)).append(cut.isEmpty() ? "." : ": " + cut + ".");
+        if (to != null) { double d = Math.sqrt(to.distSqr(g.blockPosition())); b.append(d < 1 ? " You're there." : " You're " + (d < 10 ? String.format(java.util.Locale.ROOT, "%.1f", d) : "" + (int) d) + " blocks from it" + (!beside.isEmpty() && d <= 4 ? ", beside the " + beside + " that fills that spot" : "") + "."); }
         if (!missed.isEmpty()) {
             int n = missed.values().stream().mapToInt(x -> x).sum(), i = 0; b.append(" ").append(n).append(" of ").append(parts).append(" parts did not do what they were for: ");
             for (var e : missed.entrySet()) { if (i == 4) { b.append("; and ").append(missed.size() - 4).append(" more"); break; } b.append(i++ == 0 ? "" : "; ").append(e.getKey()).append(e.getValue() > 1 ? " (" + e.getValue() + " times)" : ""); }
@@ -96,7 +116,7 @@ public final class Job {
         for (Item i : all) { int d = now.getOrDefault(i, 0) - pack.getOrDefault(i, 0); if (d > 0) up.add(d + " " + id(i)); else if (d < 0) down.add(-d + " " + id(i)); }
         return up.isEmpty() && down.isEmpty() ? SAME : (up.isEmpty() ? "" : "Got " + String.join(", ", up) + ".") + (down.isEmpty() ? "" : (up.isEmpty() ? "" : " ") + "Gone from your pack: " + String.join(", ", down) + ".");
     }
-    private static Map<Item, Integer> pack(ClaudeEntity g) {
+    static Map<Item, Integer> pack(ClaudeEntity g) {
         Map<Item, Integer> m = new LinkedHashMap<>(); var inv = g.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) { var s = inv.getItem(i); if (!s.isEmpty()) m.merge(s.getItem(), s.getCount(), Integer::sum); }
         return m;

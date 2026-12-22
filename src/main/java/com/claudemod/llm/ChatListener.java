@@ -30,6 +30,7 @@ public final class ChatListener {
     /** directed = /claude ask. Chat counts when it says his name, he is near, or they are answering him. */
     public static void respond(ServerPlayer player, String rawMessage, boolean directed) {
         com.claudemod.entity.life.Whereabouts.heardChat(player, rawMessage); // "i'm at 120 64 -30": where they are, told
+        if (com.claudemod.mind.Mind.leads()) { com.claudemod.director.Primitives.heard(player, rawMessage); com.claudemod.mind.Mind.heard(player, rawMessage, directed); return; }
         com.claudemod.director.Primitives.heard(player, rawMessage); // "the diamonds are at 10 -58 4": a spot he was told of (dig_at / place_at may aim there)
         var heard = ClaudeEntity.activeFor(player); // "it despawned": his own clock on his things answers that, exactly (gone: he agrees and stops; time left: he says how much)
         if (heard.isPresent()) com.claudemod.entity.life.ExactSpot.heardEnd(heard.get(), rawMessage);
@@ -87,6 +88,7 @@ public final class ChatListener {
     /** Something happened with the person he's with, and nobody said a word (News): put to his brain as their chat is, at once, so he can speak, act, both or neither. No rule acts for him. */
     public static void happened(ServerPlayer player, String what) {
         if (!ClaudeLife.brain() || ClaudeEntity.activeFor(player).isEmpty()) return;
+        if (com.claudemod.mind.Mind.leads()) { com.claudemod.mind.Mind.of(ClaudeEntity.activeFor(player).get()).event("[world] About " + player.getGameProfile().getName() + ": " + what + ".", true); return; }
         com.claudemod.ClaudeMod.LOGGER.info("[Claude news] {}: his brain is asked (ChatListener.happened)", what);
         final UUID id = player.getUUID();
         ClaudeApi.happened(player, what, ClaudeChat.truthFor(player, what)).whenComplete((reply, err) -> player.server.execute(() -> {

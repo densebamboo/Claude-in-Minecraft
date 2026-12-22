@@ -84,7 +84,7 @@ async function sit() {
       if (e.type === 'message_start') { calls = {}; usage = e.message.usage ?? {}; if (e.message.model !== model) { model = e.message.model; say('model:', model); } }
       if (e.type === 'message_delta') { count(model, { ...usage, ...Object.fromEntries(Object.entries(e.usage ?? {}).filter(([, v]) => v !== null)) }); keep({ at: Date.now(), type: 'usage', model, usage: { ...usage, ...e.usage }, stop: e.delta?.stop_reason }); hold(); }
       return; }
-    keep({ at: Date.now(), ...j });
+    keep({ at: Date.now(), ...j }); if (over && j.type !== 'result') return; // (cut off in a call, Claude Code answers it itself: "STOP what you are doing and wait for the user". Nobody said that to him)
     if (j.type === 'system' && j.subtype === 'init') { say('Claude Code', j.claude_code_version, '| tools:', j.tools.map(t => t.replace('mcp__game__', '')).join(' '), '| servers:', j.mcp_servers.map(s => s.name + ' ' + s.status).join(', '), '| signed in by:', j.apiKeySource); 
       const more = [...j.tools.filter(t => !t.startsWith('mcp__game__')), ...j.mcp_servers.map(s => s.name).filter(n => n !== 'game'), ...['plugins', 'skills', 'slash_commands'].flatMap(k => (j[k] ?? []).map(x => k + ' ' + (x.name ?? x)))];
       if (more.length) { say('stopped: it was given more than the game\'s tools: ' + more.join(', ')); c.kill(); process.exit(3); } }

@@ -60,6 +60,36 @@ final class PlaceStages {
         } else ClaudeBodyTest.check(what.contains("ruby_crawler") && what.contains("othermod:ruby") && what.contains("cut_copper"), "\"look_up watchtower\": " + what);
         ClaudeBodyTest.pass(stage, t, here); return true;
     }
+    /** Stage 3037 (G42, the dragon run of 12-22, 08:04:15 and 08:13:24): on the bridge of a Nether fortress, a crimson forest round it, 17 off its spawner with a blaze about, "what is this place" said "somebody's own house or build ... Nothing in sight that only a structure has": the forest's own stems, shroomlight and glowstone passed for a player's walls. Then a hut a player put up of the same bricks, in the same forest: that's never a fortress for certain. */
+    static boolean st3037(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(54800, 160, 56000); var biomes = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.BIOME);
+        if (t[0] == 1) { since = System.nanoTime(); ClaudeBodyTest.scenarioReset(c); Perception.reset(c); FarSight.reset(c); FarSight.forgetSurfaces(c); PlaceCard.ready(level.getServer()); }
+        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 5, o);
+        c.nextPlanTick = c.tickCount + 20 * 600; if (t[0] < 10) return true;
+        if (t[0] == 10) { ground3037(level, o); biome(level, o, biomes.getHolderOrThrow(net.minecraft.world.level.biome.Biomes.CRIMSON_FOREST)); ClaudeBodyTest.hStart(c, h, level, mock, o); com.claudemod.entity.life.Watchdog.teleported(c); c.staying = true;
+            for (int x = -10; x <= 14; x++) for (int z = -2; z <= 2; z++) { level.setBlock(o.offset(x, -1, z), Blocks.NETHER_BRICKS.defaultBlockState(), 2); if (Math.abs(z) == 2) level.setBlock(o.offset(x, 0, z), (x % 4 == 0 ? Blocks.NETHER_BRICKS : Blocks.NETHER_BRICK_FENCE).defaultBlockState(), 2); }
+            for (int z = -1; z <= 1; z++) level.setBlock(o.offset(12, 0, z), Blocks.NETHER_BRICK_STAIRS.defaultBlockState(), 2); level.setBlock(o.offset(14, 0, 0), Blocks.SPAWNER.defaultBlockState(), 2);
+            var b = net.minecraft.world.entity.EntityType.BLAZE.create(level); b.moveTo(o.getX() + 10.5, o.getY() + 1, o.getZ() + 0.5, 90, 0); b.setNoAi(true); b.setNoGravity(true); b.setPersistenceRequired(); level.addFreshEntity(b); }
+        if (t[0] < 20) return true;
+        if (!PlaceCard.ready(level.getServer())) { ClaudeBodyTest.check(System.nanoTime() - since < 60_000_000_000L, "the structures' cards aren't read after a minute"); t[0]--; return true; }
+        String here = ask(c, "this place"); level.getEntitiesOfClass(net.minecraft.world.entity.monster.Blaze.class, new net.minecraft.world.phys.AABB(o).inflate(40)).forEach(net.minecraft.world.entity.Entity::discard);
+        ground3037(level, o); Perception.reset(c); FarSight.reset(c); FarSight.forgetSurfaces(c); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); String land = ask(c, "this place");
+        for (int x = 5; x <= 11; x++) for (int z = -3; z <= 3; z++) for (int y = 0; y <= 4; y++) { boolean edge = x == 5 || x == 11 || z == -3 || z == 3; if (y == 4) level.setBlock(o.offset(x, y, z), (edge ? Blocks.NETHER_BRICK_STAIRS : Blocks.NETHER_BRICKS).defaultBlockState(), 2); else if (edge && !(x == 5 && z == 0 && y < 2)) level.setBlock(o.offset(x, y, z), (y == 2 && (x + z) % 3 == 0 ? Blocks.NETHER_BRICK_FENCE : Blocks.NETHER_BRICKS).defaultBlockState(), 2); }
+        FarSight.forgetSurfaces(c); String hut = ask(c, "this place");
+        ClaudeBodyTest.basePlatform(level, o, 26); biome(level, o, biomes.getHolderOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS)); ClaudeBodyTest.hEnd(c, level, o); FarSight.reset(c); FarSight.forgetSurfaces(c);
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 3037: here: {} | the forest alone: {} | a player's hut: {}", here, land, hut);
+        ClaudeBodyTest.check(here.contains("looks like fortress") && !here.contains("a guess"), "on a fortress's bridge, \"what is this place\": " + here);
+        ClaudeBodyTest.check(land.contains("Nothing built in sight"), "nothing but the forest round him: " + land);
+        ClaudeBodyTest.check(hut.contains("somebody's own") && !hut.contains("nearly certain"), "a player's hut of the same bricks: " + hut);
+        ClaudeBodyTest.pass(stage, t, here); return true;
+    }
+    /** A crimson forest's floor with what grows on it: three of its trees, glowstone, magma. */
+    private static void ground3037(ServerLevel level, BlockPos o) {
+        ClaudeBodyTest.basePlatform(level, o, 26); BlockPos.betweenClosed(o.offset(-24, -1, -24), o.offset(24, -1, 24)).forEach(q -> level.setBlock(q, Blocks.CRIMSON_NYLIUM.defaultBlockState(), 2));
+        for (int[] a : new int[][] {{-6, 8}, {4, 10}, {9, -9}}) for (int y = 0; y < 7; y++) { level.setBlock(o.offset(a[0], y, a[1]), Blocks.CRIMSON_STEM.defaultBlockState(), 2); if (y > 4) { level.setBlock(o.offset(a[0] + 1, y, a[1]), Blocks.SHROOMLIGHT.defaultBlockState(), 2); level.setBlock(o.offset(a[0], y, a[1] + (a[1] > 0 ? -1 : 1)), Blocks.NETHER_WART_BLOCK.defaultBlockState(), 2); } }
+        for (int i = 0; i < 6; i++) { level.setBlock(o.offset(-9 + i % 3, 5 - i / 3, -7), Blocks.GLOWSTONE.defaultBlockState(), 2); level.setBlock(o.offset(-4 + i % 3, -1, 6 + i / 3), Blocks.MAGMA_BLOCK.defaultBlockState(), 2); }
+    }
+    private static void biome(ServerLevel level, BlockPos o, net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> b) { net.minecraft.server.commands.FillBiomeCommand.fill(level, o.offset(-24, -4, -24), o.offset(24, 6, 24), b).ifRight(e -> ClaudeBodyTest.check(false, "setup: the biome isn't set: " + e.getMessage())); }
     private static String ask(ClaudeEntity c, String of) { return Hands.lookUp(c, new Skills.Step("look_up", of, 1)); }
     private static void put(ServerLevel level, String id, BlockPos at) {
         level.getStructureManager().getOrCreate(ResourceLocation.parse(id)).placeInWorld(level, at, at, new StructurePlaceSettings().addProcessor(BlockIgnoreProcessor.STRUCTURE_BLOCK).addProcessor(JigsawReplacementProcessor.INSTANCE), level.getRandom(), 2);

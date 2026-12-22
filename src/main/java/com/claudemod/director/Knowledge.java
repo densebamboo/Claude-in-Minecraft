@@ -280,6 +280,8 @@ public final class Knowledge {
         if (known == null) { known = java.util.Optional.ofNullable(source0(level, item)); sources.put(item, known); }
         return known.orElse(null);
     }
+    /** A block nobody can carry off and set down again: it drops nothing and no recipe makes it (a monster spawner, a vault), so where it stands no player put it. */
+    static boolean nobodys(ServerLevel level, Block b) { Item i = b.asItem(); if (i == net.minecraft.world.item.Items.AIR) return false; source(level, i); return !blockDrops.containsKey(b) && !recipeMade.contains(i); }
     private static Raw source0(ServerLevel level, Item item) {
         List<Block> cands = new ArrayList<>(fromBlocks.getOrDefault(item, List.of()));
         if (item instanceof BlockItem bi) { cands.remove(bi.getBlock()); if (!recipeMade.contains(item)) cands.add(0, bi.getBlock()); } // (the thing itself, dug up, first; never a block some recipe makes: a block of rubies isn't found lying about, and "9 rubies from a ruby block you collect" is no way to rubies)

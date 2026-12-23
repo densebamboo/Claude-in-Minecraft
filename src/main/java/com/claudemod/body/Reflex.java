@@ -36,7 +36,7 @@ import net.neoforged.neoforge.common.ItemAbilities;
 
 /**
  * What his body does by itself, faster than a mind can answer: each tick it changes the keys his move has pressed, and nothing else. It never ends a move, starts one, or picks what he does. It holds his feet only while
- * he burns, chokes or drowns, or a creeper is about to go off with no shield up for it; a dig of his waits while he hits back.
+ * he burns, chokes or drowns, or a creeper is about to go off with no shield up for it (one he's fighting: as long as there's time, it goes out at 7 blocks); a dig of his waits while he hits back.
  */
 public final class Reflex {
     static final Act STANCE = new Act("stance", "Say beforehand how your body acts by itself while your hands and feet are at something. It holds till you say otherwise; what you leave out stays as it is. Your answer is how it stands now.",
@@ -73,9 +73,9 @@ public final class Reflex {
 
     public void tick(Keys k) {
         went = was == null || was.distanceToSqr(p.position()) > 4 ? Vec3.ZERO : p.position().subtract(was); was = p.position(); coming = null; does = null;
-        String feet = out(k); if (feet == null) feet = fall(k); if (feet != null) { does = feet; note(null, k); if (++stuck % 100 == 0) Body.tell(p, "Still at it after " + stuck / 20 + " s: " + feet + ". You're at " + Fight.at(p.position()) + ", " + Math.round(p.getHealth()) + " health.", true); return; } stuck = 0;
+        String feet = out(k); if (feet == null) feet = fall(k); if (feet != null) { does = feet; note(null, k); if (++stuck % 100 == 0) Body.tell(p, "Still at it after " + stuck / 20 + " s: " + feet + ". You're at " + Fight.at(p.position()) + ", " + Math.round(p.getHealth()) + " health.", true); return; } stuck = 0; thrown(k);
         Mob on = onHimInReach(); Blow blow = coming = blow(went.multiply(1, 0, 1));
-        if (blow != null && blow.by instanceof Creeper c && !shield()) { away(k, c); does = "you run from it, it's about to go off"; note(c, k); return; }
+        boolean roars = blow != null && blow.in <= 12 && roars(blow.by); if (roars || blow != null && blow.by instanceof Creeper && (!shield() || blow.by == k.foe && blow.in > WARM)) { away(k, blow.by); does = "you run from it, it's about to " + (roars ? "roar" : "go off"); note(blow.by, k); return; }
         Mob after = p.getHealth() < below ? nearest(16, m -> true) : null; if (after != null) { away(k, after); does = "you back off from it, as you said for under " + Math.round(below) + " health"; note(after, k); return; }
         Projectile back = sentBack(); boolean shot = blow != null && blow.in <= WARM + 1;
         if (back != null) { k.hit = back; k.look = sendTo(back); k.exact = true; k.use = null; k.work = null; does = "you hit its shot back"; note(back.getOwner() instanceof Mob m ? m : null, k); return; }
@@ -127,7 +127,7 @@ public final class Reflex {
     private Blow first(Blow a, Blow b) { if (b.in <= WARM + 2) all.add(b); return b.in >= 99 ? a : a == null || b.in < a.in ? b : a; }
     /** In how many ticks that one's next hit lands on him, by what can be seen of it; 99: nothing to be seen. */
     int next(Mob m) {
-        double d = m.distanceTo(p); if (m instanceof Ravager r && (r.getStunnedTick() > 0 || r.getRoarTick() > 10)) return d > 7 ? 99 : r.getStunnedTick() > 0 ? r.getStunnedTick() + 10 : r.getRoarTick() - 10; // (a shield dazes it for 40 ticks; then it roars, 4 blocks round it)
+        double d = m.distanceTo(p); if (roars(m)) { Ravager r = (Ravager) m; return d > 6.5 ? 99 : r.getStunnedTick() > 0 ? r.getStunnedTick() + 10 : r.getRoarTick() - 10; } // (a shield dazes it for 40 ticks; then it roars, 4 blocks round it)
         int loose = 99, fly = (int) (d / 1.6);
         if (m instanceof Creeper c) { if (c.getSwellDir() <= 0 || d > 7) return 99; return 30 - Math.round(c.getSwelling(1) * 28); } // (it goes at 30, a tick each)
         if (m instanceof Blaze) { if (!m.isOnFire()) lit.remove(m.getUUID()); else { int t = p.tickCount - lit.computeIfAbsent(m.getUUID(), u -> p.tickCount); for (int s = 60; s <= 72 && loose == 99; s += 6) if (t <= s) loose = s - t; fly = flight(d, 0.1); } } // (lit, then a shot at 60, 66 and 72)
@@ -145,6 +145,8 @@ public final class Reflex {
         int here = t > 0 ? 0 : p.tickCount - near.computeIfAbsent(id, u -> p.tickCount), since = p.tickCount - struck.getOrDefault(id, -999), each = m instanceof Slime ? 10 : m instanceof net.minecraft.world.entity.monster.EnderMan ? 5 : 20; // (a slime hurts by touch, as often as he can be hurt; an enderman's swing starts anew each time it's looked at)
         return since < each ? Math.max(t, each - since) : here < 15 || m instanceof Slime ? t : 99; // (a swing each 20 ticks, the first the moment it's there; one that has stood there and swung at nothing isn't about to)
     }
+    /** Dazed or drawing breath: its roar throws whoever is near, shield or not. */
+    private static boolean roars(Mob m) { return m instanceof Ravager r && (r.getStunnedTick() > 0 || r.getRoarTick() > 10); }
     /** It hurts with a swing, and a hit in time stops that; not a shot, nor a fuse. */
     private static boolean swings(Mob m) { return !(m instanceof Creeper || m instanceof Blaze && m.isOnFire() || m.isUsingItem() || CrossbowItem.isCharged(m.getMainHandItem())); }
     /** In how many ticks it's in his box, he going on as he goes, a jump of his counted in; 99: not in the next second. */
@@ -171,6 +173,14 @@ public final class Reflex {
     }
 
     // ---- his feet ----
+    /** Which way something threw him, by a jolt his legs can't give (a sprint-jump: 0.33 in a tick); null: nothing did, or he's got his feet back. And his pace the tick before. */
+    private Vec3 flung, pace = Vec3.ZERO;
+    /** Thrown, and on paper he goes over an edge as he is: he steers against it, on foot and in the air. */
+    private void thrown(Keys k) {
+        Vec3 v = p.getDeltaMovement().multiply(1, 0, 1); boolean jolt = v.length() > 0.45 && v.distanceTo(pace) > 0.35 && !p.isFallFlying() && !p.isPassenger(); pace = v; if (jolt) flung = v; else if (flung != null && (p.isInWater() || p.onGround() && v.dot(flung) <= 0)) flung = null; if (flung == null) return;
+        Ghost z = new Ghost(p); Vec3 to = k.walk == null || k.walk.lengthSqr() < 1e-6 ? null : k.walk.multiply(1, 0, 1).normalize(); for (int n = 0; n < 30 && z.at.y > p.getY() - 4; n++) z.tick(to, false, false);
+        if (z.at.y <= p.getY() - 4) { k.walk = flung.scale(-1); k.sprint = true; k.jump = false; if (!k.exact) k.look = null; } else if (p.onGround() && v.length() < 0.2) flung = null;
+    }
     /** Lava, fire, powder snow, a block he's in, no air: the way out, till he's out. Null: none of it. */
     private String out(Keys k) {
         BlockPos at = p.blockPosition(); var in = p.level().getBlockState(at); boolean hot = p.isInLava() || burns(p.level(), p.getBoundingBox()), cold = p.isInPowderSnow, stuck = p.isInWall();

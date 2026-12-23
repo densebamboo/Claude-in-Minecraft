@@ -8,12 +8,13 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.List;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 
 /** His body: one move at a time, by a player's keys. It does what it's told, exactly, and says what came of it. */
 public final class Body {
     /** The tools of his hands, each from its own file. */
-    static final List<Act> ACTS = java.util.stream.Stream.concat(java.util.stream.Stream.of(Walk.GO, Dig.ACT, Place.ACT, PickUp.ACT, Pack.THROW, Pack.HOLD, Fight.FIGHT, Reflex.STANCE), Hand.ACTS.stream()).toList();
+    static final List<Act> ACTS = java.util.stream.Stream.concat(java.util.stream.Stream.of(Walk.GO, Dig.ACT, Place.ACT, PickUp.ACT, Collect.ACT, Pack.THROW, Pack.HOLD, Fight.FIGHT, Reflex.STANCE), Hand.ACTS.stream()).toList();
 
     /** A stage's: this body, whatever the config says. */
     public static boolean test;
@@ -54,6 +55,9 @@ public final class Body {
         if (!g.onGround()) return false;
         Ghost z = new Ghost(g); for (int n = 0; n < 20 && (z.v.horizontalDistance() > 1e-3 || !z.ground); n++) z.tick(null, false, false); return z.at.y < g.getY() - 1.01;
     }
+
+    /** A look of his named that block: he has seen it. */
+    public static void saw(ClaudeEntity g, BlockPos p) { if (on()) of(g).seen.add(p.asLong()); }
 
     public void take(Move m) { move = m; }
     /** Stopped in the air he comes down where he was going to: what he does next waits for that. */

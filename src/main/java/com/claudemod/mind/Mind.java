@@ -213,7 +213,7 @@ public final class Mind {
     final com.claudemod.director.Lookout lookout = new com.claudemod.director.Lookout();
     private void watch() { String s = g.tickCount % 20 == 15 ? lookout.tick(g) : null; if (s != null) event("[world] In sight now, what you're watching for: " + s + ".", true); }
     /** He has seen that block there and was told. */
-    public void saw(net.minecraft.world.level.block.Block k, BlockPos q) { kinds.computeIfAbsent(g.level().dimension(), w -> new java.util.HashMap<>()).put(k, q); shown.add(q.asLong()); }
+    public void saw(net.minecraft.world.level.block.Block k, BlockPos q) { kinds.computeIfAbsent(g.level().dimension(), w -> new java.util.HashMap<>()).put(k, q); shown.add(q.asLong()); com.claudemod.body.Body.saw(g, q); }
     /** For the stages. */
     public List<String> kinds() { return kinds.values().stream().flatMap(k -> k.entrySet().stream()).map(e -> com.claudemod.director.Knowledge.id(e.getKey()) + " " + Job.xyz(e.getValue())).toList(); }
     /** Where he last saw something of that name, for when it's out of his sight; "" if never. */

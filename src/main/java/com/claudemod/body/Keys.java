@@ -49,8 +49,8 @@ public final class Keys {
         if (swapped && using && p.getUsedItemHand() == InteractionHand.MAIN_HAND) { p.stopUsingItem(); using = false; } // (a hotbar key drops what the right button was at)
         if (swapped && slot < 9) inv.selected = slot;
         else if (swapped) { feet(p, Vec3.ZERO, p.getYRot(), using); p.inventoryMenu.clicked(slot, inv.selected, ClickType.SWAP, p); return; } // (his pack open: no key walks or hits)
-        float yaw = p.getYRot(), pitch = p.getXRot(); boolean go = walk.horizontalDistanceSqr() > 1e-6; float way = go ? (float) Math.toDegrees(Math.atan2(-walk.x, walk.z)) : yaw;
-        if (look != null) { Vec3 d = look.subtract(p.getEyePosition()); if (d.horizontalDistanceSqr() > 1e-8) yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z)); pitch = (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())); }
+        float yaw = p.getYRot(), pitch = p.getXRot(); boolean go = walk.horizontalDistanceSqr() > 1e-6; float way = go ? yaw(walk) : yaw;
+        if (look != null) { Vec3 d = look.subtract(p.getEyePosition()); yaw = yaw(p, look); pitch = (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())); }
         else if (go) { yaw = way; pitch = 0; }
         if (go && !exact) { float rel = Mth.wrapDegrees(way - yaw); yaw += rel - Math.round(rel / 45) * 45; }
         p.setYRot(yaw); p.setYHeadRot(yaw); p.setXRot(Mth.clamp(pitch, -90, 90)); if (look == null || !exact) offEndermen(p);
@@ -64,12 +64,17 @@ public final class Keys {
     }
 
     private void feet(ServerPlayer p, Vec3 dir, float yaw, boolean using) {
-        boolean go = dir != Vec3.ZERO; int turn = go ? Math.round(Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-dir.x, dir.z)) - yaw) / 45) : 0; // (eighths of a turn from the way he faces)
+        boolean go = dir != Vec3.ZERO; int turn = go ? Math.round(Mth.wrapDegrees(yaw(dir) - yaw) / 45) : 0; // (eighths of a turn from the way he faces)
         float ahead = !go ? 0 : Math.signum(Math.round(Mth.cos(turn * Mth.PI / 4) * 10)), left = !go ? 0 : -Math.signum(Math.round(Mth.sin(turn * Mth.PI / 4) * 10)), pace = (using && !p.isPassenger() ? 0.2f : 1) * (sneak && !p.isSwimming() ? (float) p.getAttributeValue(Attributes.SNEAKING_SPEED) : 1);
         p.zza = ahead * pace; p.xxa = left * pace; p.setShiftKeyDown(sneak); p.setJumping(jump);
         boolean run = sprint && ahead > 0 && canSprint(p) && (p.isSwimming() || p.isUnderWater() || !sneak && !(p.horizontalCollision && !p.minorHorizontalCollision) && !p.isInWater()); if (run != p.isSprinting()) p.setSprinting(run);
         if (sneak && p.isInWater()) p.setDeltaMovement(p.getDeltaMovement().add(0, -0.04, 0)); // (the client sinks him: LivingEntity.goDownInWater)
     }
+    /** The nearest to that way of the eight his keys take him, his eyes on the other. */
+    static Vec3 eighth(Vec3 way, float yaw) { return Vec3.directionFromRotation(0, yaw + Math.round((yaw(way) - yaw) / 45) * 45); }
+    /** The way he faces with his eyes on that point; straight up or down: as he does now. */
+    static float yaw(ServerPlayer p, Vec3 look) { Vec3 d = look.subtract(p.getEyePosition()); return d.horizontalDistanceSqr() > 1e-8 ? yaw(d) : p.getYRot(); }
+    private static float yaw(Vec3 way) { return (float) Math.toDegrees(Math.atan2(-way.x, way.z)); }
     /** The sprint key would do something for him (LocalPlayer.canStartSprinting). */
     static boolean canSprint(ServerPlayer p) { return p.getFoodData().getFoodLevel() > 6 && !p.isUsingItem() && !p.hasEffect(MobEffects.BLINDNESS); }
 

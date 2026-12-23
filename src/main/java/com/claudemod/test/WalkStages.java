@@ -31,11 +31,11 @@ import net.minecraft.world.phys.AABB;
 final class WalkStages {
     private WalkStages() {}
     /** most: ticks it may take. cant: he's to say it can't be done, naming that. */
-    private record Leg(String name, BlockPos start, BlockPos to, int most, String cant, Runnable set, String calls, java.util.function.BooleanSupplier did) { }
+    record Leg(String name, BlockPos start, BlockPos to, int most, String cant, Runnable set, String calls, java.util.function.BooleanSupplier did) { }
     private static List<Leg> legs; private static List<String> table; private static int at, t0, began, bad; private static BlockPos o; private static long nextTick; private static int heard, ended;
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        if (t[0] == 1) { Body.test = true; at = bad = 0; t0 = 1; table = new ArrayList<>(); o = new BlockPos(66000, 160, 66000 + 100 * (stage[0] - 3210)); legs = legs(stage[0], c, level); }
+        if (t[0] == 1) { Body.test = true; at = bad = 0; t0 = 1; table = new ArrayList<>(); o = new BlockPos(66000, 160, 66000 + 100 * (stage[0] - 3210)); legs = legs(stage[0], c, level).stream().filter(l -> l.name.contains(System.getProperty("claude.leg", ""))).toList(); }
         int in = t[0] - t0; Leg leg = legs.get(at);
         if (in % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 5, o);
         if (in < 10) return true;
@@ -65,6 +65,7 @@ final class WalkStages {
     private static String f(double d) { return String.format(Locale.ROOT, "%.2f", d); }
 
     private static List<Leg> legs(int stage, ClaudeEntity c, ServerLevel level) {
+        if (stage < 3210) return BodyJobStages.legs(stage, c, level, o);
         List<Leg> l = new ArrayList<>(); BlockState stone = Blocks.STONE.defaultBlockState();
         if (stage == 3210) { // the ground
             l.add(leg("open", o.offset(-15, 0, 0), o.offset(15, 0, 0), run(30), () -> { }));
@@ -121,10 +122,10 @@ final class WalkStages {
         return l;
     }
     private static void kit(ClaudeEntity c) { for (var i : List.of(new ItemStack(Items.IRON_SWORD), new ItemStack(Items.DIRT, 20), new ItemStack(Items.IRON_PICKAXE), new ItemStack(Items.OAK_STAIRS, 4))) c.getInventory().add(i); }
-    private static ServerPlayer owner(ServerLevel level) { return level.getServer().getPlayerList().getPlayers().stream().filter(p -> !ClaudeEntity.isClaude(p)).findFirst().orElseThrow(); }
+    static ServerPlayer owner(ServerLevel level) { return level.getServer().getPlayerList().getPlayers().stream().filter(p -> !ClaudeEntity.isClaude(p)).findFirst().orElseThrow(); }
     private static Leg leg(String name, BlockPos start, BlockPos to, int most, Runnable set) { return new Leg(name, start, to, most, null, set, null, null); }
     /** A quarter over the exact player's, and half a second to set off. */
-    private static int run(double blocks) { double x = 0, v = 0, y = 0, vy = 0; int t = 0; while (x < blocks) { t++; boolean ground = y <= 0; if (ground) { vy = 0.42; v += 0.2; } x += v += (ground ? 0.13 : 0.026) * 0.98; y = Math.max(0, y + vy); v *= ground ? 0.546 : 0.91; vy = y > 0 ? (vy - 0.08) * 0.98 : 0; } return t * 5 / 4 + 10; }
-    private static void fill(ServerLevel level, BlockPos a, BlockPos b, BlockState s) { for (BlockPos q : BlockPos.betweenClosed(a, b)) level.setBlock(q, s, 2 | 16); }
+    static int run(double blocks) { double x = 0, v = 0, y = 0, vy = 0; int t = 0; while (x < blocks) { t++; boolean ground = y <= 0; if (ground) { vy = 0.42; v += 0.2; } x += v += (ground ? 0.13 : 0.026) * 0.98; y = Math.max(0, y + vy); v *= ground ? 0.546 : 0.91; vy = y > 0 ? (vy - 0.08) * 0.98 : 0; } return t * 5 / 4 + 10; }
+    static void fill(ServerLevel level, BlockPos a, BlockPos b, BlockState s) { for (BlockPos q : BlockPos.betweenClosed(a, b)) level.setBlock(q, s, 2 | 16); }
     private static void room(ServerLevel level, BlockPos a, BlockPos b, BlockState s) { fill(level, a, b, s); fill(level, a.offset(1, 0, 1), b.offset(-1, -1, -1), Blocks.AIR.defaultBlockState()); }
 }

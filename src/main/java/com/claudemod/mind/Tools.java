@@ -424,7 +424,7 @@ public final class Tools {
             for (long t0 = System.nanoTime(); found.size() < 24 && cells.hasNext(); ) {
                 if (System.nanoTime() - t0 > nanos) return false; BlockPos q = cells.next(); if (!level.isLoaded(q)) continue; BlockState s = level.getBlockState(q); var k = s.getBlock();
                 if (s.isAir() || found.containsKey(k) || buried(level, q, at) || tries.merge(k, 1, Integer::sum) > 60) continue; // (rock with rock on every side is no try: 60 of it under him hid the stone ledge over his head)
-                if (k instanceof net.minecraft.world.level.block.LiquidBlock ? Perception.seesFluid(g, level, q) : ClaudeLife.canSee(g, level, q)) found.put(k, q.immutable());
+                if (k instanceof net.minecraft.world.level.block.LiquidBlock ? Perception.seesFluid(g, level, q) : ClaudeLife.canSee(g, level, q)) { found.put(k, q.immutable()); Body.saw(g, q); }
             }
             return true;
         }

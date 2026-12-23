@@ -150,7 +150,7 @@ final class Way {
         int r = (int) within; if (ok == null && r > 4) return false; LongOpenHashSet in = new LongOpenHashSet(); ArrayDeque<BlockPos> todo = new ArrayDeque<>();
         for (BlockPos p : BlockPos.betweenClosed(goal.offset(-r, -r, -r), goal.offset(r, r, r))) if (Math.sqrt(goal.distSqr(p)) <= within) {
             Cell c = cell(p.getX(), p.getY(), p.getZ()); boolean stand = c.open() && c.kind != Kind.AIR;
-            if (c.kind == Kind.UNSEEN ? !under(p) && (ok == null || Direction.stream().anyMatch(d -> cell(p.getX() + d.getStepX(), p.getY() + d.getStepY(), p.getZ() + d.getStepZ()).open())) : ok == null ? stand || could(p) : stand && ok.test(new Vec3(p.getX() + 0.5, c.floor, p.getZ() + 0.5))) { in.add(p.asLong()); todo.add(p.immutable()); }
+            if (c.kind == Kind.UNSEEN ? !under(p) && (ok == null || Direction.stream().anyMatch(d -> cell(p.getX() + d.getStepX(), p.getY() + d.getStepY(), p.getZ() + d.getStepZ()).open())) : (stand || could(p)) && (ok == null || ok.test(new Vec3(p.getX() + 0.5, c.floor, p.getZ() + 0.5)))) { in.add(p.asLong()); todo.add(p.immutable()); }
         }
         try {
             while ((into = todo.poll()) != null) {
@@ -324,12 +324,12 @@ final class Way {
 
     static boolean seen(ClaudeEntity g, BlockPos p) { return new Way(g).seen(p.getX(), p.getY(), p.getZ()); }
     /** He has seen that cell, or sees it from where he stands (or leaning out from there), or he's in it. */
-    private boolean seen(int x, int y, int z) {
+    boolean seen(int x, int y, int z) {
         long k = BlockPos.asLong(x, y, z); if (body.seen.contains(k)) return true;
         int dx = Math.abs(x - me.getX()), dy = y - me.getY(), dz = Math.abs(z - me.getZ()); boolean by = dx == 0 && dz == 0 && dy >= 0 && dy <= 1;
         for (int i = 0; i < eyes.size() && !by && (i == 0 || dy <= 0 && dx + dz <= 12); i++) {
-            Vec3 e = eyes.get(i), at = new Vec3(x + 0.5, y + 0.5, z + 0.5), d = at.subtract(e); by = Perception.clear(l, e, at); // (its middle, or one of the faces it turns to him: all there is to see of a solid one)
-            for (int f = 0; f < 3 && !by; f++) { double far = f == 0 ? d.x : f == 1 ? d.y : d.z; if (Math.abs(far) > 0.51) { double s = -0.51 * Math.signum(far); by = Perception.clear(l, e, at.add(f == 0 ? s : 0, f == 1 ? s : 0, f == 2 ? s : 0)); } }
+            Vec3 e = eyes.get(i), at = new Vec3(x + 0.5, y + 0.5, z + 0.5), d = at.subtract(e); by = Perception.clear(l, e, at); // (its middle, or just inside one of the faces it turns to him: all there is to see of a solid one)
+            for (int f = 0; f < 3 && !by; f++) { double far = f == 0 ? d.x : f == 1 ? d.y : d.z; if (Math.abs(far) > 0.51) { double s = -0.49 * Math.signum(far); by = Perception.clear(l, e, at.add(f == 0 ? s : 0, f == 1 ? s : 0, f == 2 ? s : 0)); } }
         }
         if (by) body.seen.add(k); return by;
     }

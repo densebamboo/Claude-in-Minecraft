@@ -2,19 +2,23 @@ package com.claudemod.body;
 
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.life.Owners;
+import com.claudemod.entity.life.Perception;
 import com.claudemod.mind.Job;
 import com.claudemod.mind.Tools;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.IntConsumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -37,11 +41,12 @@ final class Dig implements Move {
     @Override public End tick(ClaudeEntity g, Keys k) {
         BlockState s = g.level().getBlockState(at);
         if (how > 0) return End.done(Way.name(was) + " at " + Job.xyz(at) + " is broken" + dropped(g));
-        if (how < 0) return End.cant("the game doesn't let you break the " + Way.name(was) + " at " + Job.xyz(at));
+        if (how < 0) return End.cant("the game doesn't let you break the " + Way.name(s) + " at " + Job.xyz(at));
         BlockHitResult h = sight(g, g.getEyePosition(), at);
         if ((was == null || s.getBlock() != was.getBlock()) && (h != null || Way.seen(g, at))) { String no = no(g, s); if (no != null) return End.cant(no); was = s; }
+        BlockHitResult leaf = h != null ? null : through(g, g.getEyePosition()); if (leaf != null) { walk = null; hold(g, k, leaf, tool(g, g.level().getBlockState(leaf.getBlockPos()), null), r -> how = Math.min(r, 0)); return null; }
         if (h == null) {
-            if (walk == null) walk = new Walk(() -> at, 6, v -> sight(g, v.add(0, g.getEyeHeight(), 0), at) != null, false, theirs);
+            if (walk == null) walk = new Walk(() -> at, 6, v -> { Vec3 eye = v.add(0, g.getEyeHeight(), 0); return sight(g, eye, at) != null || through(g, eye) != null; }, false, theirs);
             End e = walk.tick(g, k); return e == null || e.ok() ? null : e;
         }
         walk = null; hold(g, k, h, tool(g, s, with), r -> how = r); return null;
@@ -52,12 +57,21 @@ final class Dig implements Move {
         String who = theirs ? null : Owners.whose(g, at); if (who != null) return "the " + Way.name(s) + " at " + Job.xyz(at) + " is " + who + "'s and stands as it was";
         return tool(g, s, with) < 0 ? "there's no " + with + " on you" : null;
     }
+    /** Only leaves, grass or snow between him and it, as thin as his hand goes through: the first of them, to go before it. */
+    private BlockHitResult through(ClaudeEntity g, Vec3 eye) {
+        Vec3 to = Vec3.atCenterOf(at); if (eye.distanceTo(to) > g.blockInteractionRange()) return null; BlockHitResult[] first = {null};
+        return BlockGetter.traverseBlocks(eye, to, g.level(), (l, p) -> { BlockState s = l.getBlockState(p); BlockHitResult h = s.getShape(l, p, CollisionContext.of(g)).clip(eye, to, p.immutable()); if (h == null) return null; if (first[0] == null) first[0] = h;
+            return p.equals(at) ? Optional.of(first[0]) : (s.is(BlockTags.LEAVES) || s.canBeReplaced()) && (theirs || Owners.whose(g, p) == null) ? null : Optional.<BlockHitResult>empty(); }, l -> Optional.<BlockHitResult>empty()).orElse(null);
+    }
     private String dropped(ClaudeEntity g) {
-        List<String> l = g.level().getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(0.5), i -> i.getAge() < 3).stream().peek(i -> com.claudemod.entity.life.Perception.shown(g, i)).map(i -> i.getItem().getCount() + " " + Job.id(i.getItem().getItem())).toList();
+        List<String> l = drops(g, at).stream().map(i -> i.getItem().getCount() + " " + Job.id(i.getItem().getItem())).toList();
         return !l.isEmpty() ? "; there lies " + String.join(", ", l) : was.requiresCorrectToolForDrops() && !g.getMainHandItem().isCorrectToolForDrops(was) ? "; it gave nothing, that takes another tool than " + (g.getMainHandItem().isEmpty() ? "a bare hand" : "your " + Job.id(g.getMainHandItem().getItem())) : "";
     }
 
     // ------------------------------------------------------------------ for every move that digs
+
+    /** What has just come out of that block. */
+    static List<ItemEntity> drops(ClaudeEntity g, BlockPos p) { List<ItemEntity> l = g.level().getEntitiesOfClass(ItemEntity.class, new AABB(p), i -> i.getAge() < 3 && i.blockPosition().equals(p)); l.forEach(i -> Perception.shown(g, i)); return l; }
 
     /** His left button on that this tick, his eyes with it. then: what came of it (Button.hold). */
     static void hold(ClaudeEntity g, Keys k, BlockHitResult h, int slot, IntConsumer then) {
@@ -85,7 +99,7 @@ final class Dig implements Move {
             double v = 1 / ticks(g, s, 1, t) + (gets(s, t) ? 1000 : 0); if (best < 0 || v > most + 1e-9) { best = i; most = v; } }
         return best;
     }
-    private static boolean gets(BlockState s, ItemStack t) { return !s.requiresCorrectToolForDrops() || t.isCorrectToolForDrops(s); }
+    static boolean gets(BlockState s, ItemStack t) { return !s.requiresCorrectToolForDrops() || t.isCorrectToolForDrops(s); }
     /** That thing goes by that name; "": an empty hand. */
     static boolean named(ItemStack t, String name) { var k = BuiltInRegistries.ITEM.getKey(t.getItem()); return name.isEmpty() ? t.isEmpty() : !t.isEmpty() && (k.getPath().equalsIgnoreCase(name.replace(' ', '_')) || k.toString().equalsIgnoreCase(name) || t.getHoverName().getString().equalsIgnoreCase(name)); }
     /** Ticks from one block of that kind to the next with that in his hand, standing on dry ground (Player.getDigSpeed, BlockStateBase.getDestroyProgress, Button). shortcut: haste and fatigue left out, they only sway what a way is reckoned to cost. */

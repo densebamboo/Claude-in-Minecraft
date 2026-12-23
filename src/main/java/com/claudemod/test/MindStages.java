@@ -989,16 +989,30 @@ final class MindStages {
         done(stage, t, c, level, o, "the other head took over and gave him back mid-walk; quiet with no money and with nobody on, and himself again after"); return true;
     }
     /** Stage 3177 (user 12-23, for the main server): two are on. With nobody named both wake him; with one named the other's words wait for the next thing he hears, and once only the other is on he has nobody. */
+    private static final List<String> missed = new ArrayList<>();
     private static boolean st3177(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = scene(t, 55650, c, h, level, mock); var wakes = com.claudemod.Config.MIND_WAKES;
-        if (t[0] == 20) { lead(said -> ""); wakes.set(""); guest = RequestScene.named(h, "guest"); guest.teleportTo(level, o.getX() + 3.5, o.getY(), o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] == 20) { lead(said -> said.contains("off to bed") ? call("z1", "wait", "\"timeout_seconds\":240") : said.contains("seen any beds") ? call("z2", "look", "\"at\":\"#beds\"") + "," + call("z3", "look", "\"at\":\"around\"") : ""); wakes.set(""); guest = RequestScene.named(h, "guest"); guest.teleportTo(level, o.getX() + 3.5, o.getY(), o.getZ() + 0.5, 0f, 0f); }
         if (t[0] == 60) { mark = api.heard.size(); ChatListener.respond(guest, "one is here", false); }
         if (t[0] == 100) { ClaudeBodyTest.check(api.heard.size() == mark + 1 && api.all().contains("one is here"), "nobody named, and the guest didn't wake him: " + api.all()); wakes.set("someone, " + mock[0].getGameProfile().getName().toUpperCase(java.util.Locale.ROOT)); mark = api.heard.size(); ChatListener.respond(guest, "two is here", false); }
         if (t[0] == 140) { ClaudeBodyTest.check(api.heard.size() == mark, "the guest woke him: " + api.all()); ChatListener.respond(mock[0], "three is here", false); }
         if (t[0] == 180) { ClaudeBodyTest.check(api.heard.size() == mark + 1 && api.heard.get(mark).contains("two is here") && api.heard.get(mark).contains("three is here"), "his own person spoke: " + api.all()); mark = api.heard.size(); System.setProperty("claude.playAlone", "true"); AloneStages.listed(level, mock[0], false); }
         if (t[0] == 220) { ClaudeBodyTest.check(api.heard.size() == mark + 1 && api.heard.get(mark).contains("Nobody who can wake you is on now"), "only the guest is left: " + api.all()); AloneStages.listed(level, mock[0], true); wakes.set(""); System.clearProperty("claude.playAlone"); RequestScene.gone(guest); }
-        if (t[0] < 240) return true;
-        done(stage, t, c, level, o, "the one named wakes him, the other's words ride along, and alone with the other he has nobody"); return true;
+        // (somebody lies down: main, 12-23, 13:22:07, "1/2 players sleeping" rode along, he sat in `wait` and came 57 s later, when they called him; and `where` had nothing of it two blocks off, `look` no "#beds")
+        BlockPos bed = o.offset(2, 0, 3); Runnable lies = () -> { mock[0].startSleeping(bed); level.updateSleepingPlayerList(); };
+        if (t[0] == 230) { missed.clear(); level.setDayTime(13000); for (var half : net.minecraft.world.level.block.state.properties.BedPart.values()) level.setBlock(half == net.minecraft.world.level.block.state.properties.BedPart.FOOT ? bed.north() : bed, Blocks.RED_BED.defaultBlockState().setValue(net.minecraft.world.level.block.BedBlock.PART, half).setValue(net.minecraft.world.level.block.BedBlock.FACING, net.minecraft.core.Direction.SOUTH), 18); ChatListener.respond(mock[0], "i'm off to bed", false); }
+        if (t[0] == 280) { mark = api.heard.size(); lies.run(); }
+        if (t[0] == 320) { if (api.heard.size() == mark || !api.heard.get(mark).contains("players sleeping")) missed.add("they lay down and it didn't wake him"); ChatListener.respond(mock[0], "seen any beds?", false); }
+        if (t[0] == 380) { if (!api.all().contains("red_bed in sight")) missed.add("`look` at #beds"); if (!api.all().contains("asleep in bed")) missed.add("`look` around says nothing of their lying in it"); mark = api.heard.size(); mock[0].stopSleepInBed(true, true); }
+        if (t[0] == 420) { if (api.heard.size() != mark) missed.add("their getting up woke him"); lies.run(); }
+        // (up and down again within the minute is told each time; the next night's first is as new as the last one's; his own lying down is no news)
+        if (t[0] == 460) { if (api.heard.size() == mark || api.heard.get(mark).split("players sleeping", -1).length < 3) missed.add("up and down again: " + String.join(" | ", api.heard.subList(mark, api.heard.size())));
+            try { var up = ServerLevel.class.getDeclaredMethod("wakeUpAllPlayers"); up.setAccessible(true); up.invoke(level); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); } level.setDayTime(24000 + 13000); mark = api.heard.size(); lies.run(); }
+        if (t[0] == 500) { if (api.heard.size() == mark) missed.add("the next night's didn't wake him"); mock[0].stopSleepInBed(true, true); }
+        if (t[0] == 540) { mark = api.heard.size(); c.startSleeping(bed); level.updateSleepingPlayerList(); }
+        if (t[0] == 580) { if (api.heard.size() != mark) missed.add("his own lying down woke him"); c.stopSleepInBed(true, true); ClaudeBodyTest.check(missed.isEmpty(), String.join("; ", missed) + ". He heard: " + api.all()); }
+        if (t[0] < 590) return true;
+        done(stage, t, c, level, o, "the one named wakes him, the other's words ride along, and alone with the other he has nobody; somebody lying down wakes him, and he sees them in it"); return true;
     }
     /** Stage 3180 (death 48, 12-23): his food falls while he walks, with nothing to eat on him. He hears it at 10, once, before he can't sprint any more; not while he has something to eat. */
     private static boolean st3180(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

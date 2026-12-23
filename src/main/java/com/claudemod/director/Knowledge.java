@@ -100,7 +100,7 @@ public final class Knowledge {
 
     /** The tags a general word names, in any namespace ("bed" -> minecraft:beds, "wool", "ore" -> c:ores): the game's own lists of a kind, every mod's things in them. */
     static <T> List<net.minecraft.tags.TagKey<T>> tags(Registry<T> reg, String name) {
-        String t = name == null ? "" : name.trim().toLowerCase().replace(' ', '_'), w = t.substring(t.indexOf(':') + 1);
+        String t = name == null ? "" : name.trim().toLowerCase().replace(' ', '_').replaceFirst("^#", ""), w = t.substring(t.indexOf(':') + 1);
         return w.length() < 3 ? List.of() : reg.getTagNames().filter(k -> { String p = k.location().getPath(); return p.equals(w) || p.equals(w + "s") || p.equals(w + "es"); }).toList();
     }
     /** What a word names: the one thing of that name, else everything in the tags of that name; null: neither (rr-audit 18:13:44 12-21: "find bed -> nothing called that in this game"). */

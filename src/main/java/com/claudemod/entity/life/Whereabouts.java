@@ -188,7 +188,7 @@ public final class Whereabouts {
         Spot s = of(g, p);
         if (seesNow(g, p)) {
             double d = g.distanceTo(p);
-            return "you can see them, " + Math.round(d) + " blocks " + Perception.compass(g.position(), p.position()) + " of you (at " + p.blockPosition().toShortString() + ")" + (d < 8 ? ", right by you" : "");
+            return "you can see them, " + Math.round(d) + " blocks " + Perception.compass(g.position(), p.position()) + " of you (at " + p.blockPosition().toShortString() + ")" + (d < 8 ? ", right by you" : "") + (p.isSleeping() ? ", asleep in bed" : "");
         }
         if (s == null) return "you don't know where they are: you haven't seen or heard them (they can tell you their coords; ask if you need them)";
         String at = BlockPos.containing(s.at).toShortString(), age = ago(now(g) - s.time);

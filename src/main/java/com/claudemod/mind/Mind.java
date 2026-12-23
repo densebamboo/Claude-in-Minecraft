@@ -101,10 +101,17 @@ public final class Mind {
     private static boolean wakes(ServerPlayer p) { String who = Config.MIND_WAKES.get(); return who.isBlank() || java.util.Arrays.stream(who.split(",")).anyMatch(n -> n.trim().equalsIgnoreCase(p.getGameProfile().getName())); }
     static String nobody() { return Config.MIND_WAKES.get().isBlank() ? "Nobody else is on" : "Nobody who can wake you is on"; }
     /** A line the game put in his chat or over his hotbar, word for word: read with the next thing sent, never a reason to ask him. Not his own, and not one that is still coming (a bar's changing numbers are the same line). */
-    public void game(String text, boolean bar) {
-        String s = text.replace('\n', ' ').trim(); if (s.startsWith("<" + g.getGameProfile().getName() + ">")) return;
+    public void game(Component said, boolean bar) {
+        String s = said.getString().replace('\n', ' ').trim(); if (s.startsWith("<" + g.getGameProfile().getName() + ">") || beds(said, s)) return;
         Integer was = told.put(bar ? s.replaceAll("\\d+", "#") : s, g.tickCount); if (told.size() > 200) told.remove(told.keySet().iterator().next());
         if (was == null || g.tickCount - was > 1200) event("[game] \"" + esc(s.length() > 600 ? s.substring(0, 600) + "..." : s) + "\"", false);
+    }
+    private int abed; private long night;
+    /** The game's line on who lies in bed, by its key: the number is the news, so it's told each time. Somebody more has lain down and he's up: he hears it now (main, 12-23, 13:22:07: "1/2 players sleeping" rode along, and he sat in `wait` till they called him, 57 s). */
+    private boolean beds(Component said, String s) {
+        if (!(said.getContents() instanceof net.minecraft.network.chat.contents.TranslatableContents t) || !t.getKey().matches("sleep\\.(players_sleeping|skipping_night)")) return false;
+        int n = t.getArgs().length > 0 && t.getArgs()[0] instanceof Number x ? x.intValue() : 99; long d = g.level().getDayTime() / 24000; // (99: enough of them for the night to pass)
+        event("[game] \"" + esc(s) + "\"", n > (d == night ? abed : 0) && !g.isSleeping()); abed = n; night = d; return true;
     }
     private final Map<String, Map<Item, Integer>> given = new LinkedHashMap<>(); private int givenAt;
     /** He picked up what someone threw: told as one line once the last of it is in (G21 12-22: a bucket and a pick thrown to him, his mind never told, and he crafted a bucket). */

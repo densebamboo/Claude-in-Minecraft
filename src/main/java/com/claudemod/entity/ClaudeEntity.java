@@ -306,9 +306,9 @@ public class ClaudeEntity extends ServerPlayer {
      * message, a death, a broadcast) onto what he remembers of the talk with them. rr-audit 12-20: Tale of Kingdoms' "The Guild lies at
      * X: -240, Z: -496" never reached him, "i dont see the guild coords in my chat log"; a bed's refusal read as "nothing changed".
      */
-    public void heard(String text, boolean overlay) {
-        if (text == null || text.isBlank()) return;
-        if (com.claudemod.mind.Mind.on(this)) com.claudemod.mind.Mind.of(this).game(text, overlay);
+    public void heard(net.minecraft.network.chat.Component said, boolean overlay) {
+        String text = said.getString(); if (text.isBlank()) return;
+        if (com.claudemod.mind.Mind.on(this)) com.claudemod.mind.Mind.of(this).game(said, overlay);
         if (clicking) com.claudemod.entity.life.Refusals.onClick(this, clickSubject, clickWhat, text); // (said during his own click: the game's answer to it, a lock's or a bed's, kept per item)
         if (overlay) { overlayLine = text; overlayTick = tickCount; return; }
         if (text.equals(heardLast) && tickCount - heardLastTick < 20 * 60 && tickCount >= heardLastTick) return; // (the same broadcast again within a minute: one line of his memory)

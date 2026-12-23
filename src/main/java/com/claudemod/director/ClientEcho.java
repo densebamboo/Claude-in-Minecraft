@@ -100,7 +100,7 @@ public final class ClientEcho {
         if (u == null || !u.mod().equals(mod) || !still(g, u.at())) { chatter.put(kind, now); return; }
         Set<String> told = toldLate.computeIfAbsent(g.getUUID(), k -> new HashSet<>()); if (now >= last && now - last < 1200 || told.size() >= 4 || !told.add(kind)) return;
         var v = values(p); boolean reads = v.isEmpty() || v.entrySet().stream().anyMatch(e -> !word(g, e.getKey(), e.getValue(), 0).startsWith("a ")); String say = "after what you did there, the server told your game " + words(g, p);
-        if (com.claudemod.mind.Mind.on(g)) com.claudemod.mind.Mind.of(g).event("[game] " + say.replace("<", "&lt;").replace(">", "&gt;").replace('\n', ' '), u.screen() && reads); else if (reads) g.heard(say, false);
+        if (com.claudemod.mind.Mind.on(g)) com.claudemod.mind.Mind.of(g).event("[game] " + say.replace("<", "&lt;").replace(">", "&gt;").replace('\n', ' '), u.screen() && reads); else if (reads) g.heard(net.minecraft.network.chat.Component.literal(say), false);
     }
 
     /** His click goes out: what his client is sent till heardBack is the server's answer to it (it comes within the click itself; shortcut: one a mod holds back to a later tick isn't told as its answer, only kept, till some mod needs it). */

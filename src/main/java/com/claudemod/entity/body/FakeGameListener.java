@@ -26,8 +26,8 @@ public final class FakeGameListener extends ServerGamePacketListenerImpl {
         com.claudemod.body.Window.heard(player, packet);
         if (packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket cp) com.claudemod.director.ClientEcho.heard(player, cp.payload());
         else if (packet instanceof net.minecraft.network.protocol.game.ClientboundBundlePacket bp) { for (var sub : bp.subPackets()) if (sub instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket cp) com.claudemod.director.ClientEcho.heard(player, cp.payload()); }
-        else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSystemChatPacket sc && player instanceof com.claudemod.entity.ClaudeEntity c) c.heard(sc.content().getString(), sc.overlay()); // (what a player reads: chat, and the action bar's line; rr-audit 12-20: the guild's spot from a mod, a bed's refusal, both dropped)
+        else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSystemChatPacket sc && player instanceof com.claudemod.entity.ClaudeEntity c) c.heard(sc.content(), sc.overlay()); // (what a player reads: chat, and the action bar's line; rr-audit 12-20: the guild's spot from a mod, a bed's refusal, both dropped)
         else if (packet instanceof net.minecraft.network.protocol.game.ClientboundLevelEventPacket le && player instanceof com.claudemod.entity.ClaudeEntity c) com.claudemod.entity.life.Perception.heardEvent(c, le.getType(), le.getPos());
-        else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket ab && player instanceof com.claudemod.entity.ClaudeEntity c) c.heard(ab.text().getString(), true);
+        else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket ab && player instanceof com.claudemod.entity.ClaudeEntity c) c.heard(ab.text(), true);
     }
 }

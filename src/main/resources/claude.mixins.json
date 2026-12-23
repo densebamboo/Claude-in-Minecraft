@@ -8,6 +8,7 @@
     "HisHurtMixin",
     "HisTickMixin",
     "MapSearchMixin",
+    "SetDownMixin",
     "WornMixin",
     "VehicleControlMixin"
   ],

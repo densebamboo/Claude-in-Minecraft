@@ -24,6 +24,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.MinecraftServer;
@@ -40,6 +41,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.event.entity.item.ItemTossEvent;
@@ -68,25 +70,29 @@ public final class Owners {
     static final class Put { String name; final LongOpenHashSet at = new LongOpenHashSet(); Put(String name) { this.name = name; } }
     static final class Ledger extends SavedData {
         static final SavedData.Factory<Ledger> FACTORY = new SavedData.Factory<>(Ledger::new, Ledger::load);
-        final Map<UUID, Put> by = new LinkedHashMap<>();
+        final Map<UUID, Put> by = new LinkedHashMap<>(); final Set<BoundingBox> down = new HashSet<>();
         static Ledger load(CompoundTag t, HolderLookup.Provider r) {
             Ledger l = new Ledger();
             for (Tag x : t.getList("players", Tag.TAG_COMPOUND)) { CompoundTag c = (CompoundTag) x; Put p = new Put(c.getString("name")); for (long q : c.getLongArray("at")) p.at.add(q); l.by.put(c.getUUID("id"), p); }
+            for (Tag x : t.getList("down", Tag.TAG_INT_ARRAY)) { int[] c = ((IntArrayTag) x).getAsIntArray(); l.down.add(new BoundingBox(c[0], c[1], c[2], c[3], c[4], c[5])); }
             return l;
         }
         @Override public CompoundTag save(CompoundTag t, HolderLookup.Provider r) {
             ListTag l = new ListTag();
             for (var e : by.entrySet()) { CompoundTag c = new CompoundTag(); c.putUUID("id", e.getKey()); c.putString("name", e.getValue().name); c.putLongArray("at", e.getValue().at.toLongArray()); l.add(c); }
-            t.put("players", l); return t;
+            ListTag d = new ListTag(); for (BoundingBox b : down) d.add(new IntArrayTag(new int[] {b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()}));
+            t.put("players", l); t.put("down", d); return t;
         }
         void drop(BlockPos p) { long k = p.asLong(); for (Put x : by.values()) if (x.at.remove(k)) setDirty(); }
     }
     /** Nobody has put anything down or said a word yet: the arena the last stage's players built in is laid afresh (tests). */
-    public static void resetForTest(MinecraftServer server) { for (ServerLevel l : server.getAllLevels()) ledger(l).by.clear(); OUT.clear(); Consent.forgetLines(); }
+    public static void resetForTest(MinecraftServer server) { for (ServerLevel l : server.getAllLevels()) { ledger(l).by.clear(); ledger(l).down.clear(); } OUT.clear(); Consent.forgetLines(); }
     /** The record as a restart leaves it: written out, read back (tests). */
     public static void restartForTest(ServerLevel level) { Ledger l = ledger(level); level.getDataStorage().set(FILE, Ledger.load(l.save(new CompoundTag(), level.registryAccess()), level.registryAccess())); OUT.clear(); }
     private static Ledger ledger(ServerLevel level) { return level.getDataStorage().computeIfAbsent(Ledger.FACTORY, FILE); }
 
+    /** A building was set down whole in that box, by a mod's code or a command (mixin.SetDownMixin). */
+    public static void down(ServerLevel level, BoundingBox box) { Ledger l = ledger(level); if (l.down.add(box)) l.setDirty(); }
     /** That player put a block down there: theirs from now on, whoever's it was. */
     public static void put(ServerPlayer who, ServerLevel level, BlockPos p) { put(new Who(who.getUUID(), name(who)), level, p); }
     private static void put(Who who, ServerLevel level, BlockPos p) {
@@ -173,8 +179,8 @@ public final class Owners {
     }
     /** Part of a building nobody is on record for. The Nether's and the End's own structures are nobody's; so is a mineshaft (Structures knows it, and doesn't count it as kept). */
     public static boolean built(ClaudeEntity g, ServerLevel level, BlockPos p, BlockState s) {
-        if (level.dimension() == Level.NETHER || level.dimension() == Level.END || s.is(BlockTags.CROPS)) return false;
-        return (ActionPath.structureDigOk(level, p) || ActionPath.structureBlock(level, p) || (ActionPath.madeBlock(s) || !com.claudemod.director.PlaceCard.wild(s) && !s.getCollisionShape(level, p).isEmpty()) && Structures.piecesNear(level, p, 0).stream().anyMatch(x -> x.box().isInside(p) && Structures.key(x.id()) == null)) && !his(g, level, p); // (any mod's building: a piece the game generated there, and a block that is neither ground nor growth by the game's own tags)
+        if (level.dimension() == Level.NETHER || level.dimension() == Level.END || s.is(BlockTags.CROPS) || s.is(BlockTags.LOGS) && ActionPath.naturalTree(level, p)) return false;
+        return (ActionPath.structureDigOk(level, p) || ActionPath.structureBlock(level, p) || (ActionPath.madeBlock(s) || !com.claudemod.director.PlaceCard.wild(s) && !s.getCollisionShape(level, p).isEmpty()) && (ledger(level).down.stream().anyMatch(x -> x.isInside(p)) || Structures.piecesNear(level, p, 0).stream().anyMatch(x -> x.box().isInside(p) && Structures.key(x.id()) == null))) && !his(g, level, p); // (any mod's building: a piece the game generated there, and a block that is neither ground nor growth by the game's own tags)
     }
     /** He put it there himself. */
     private static boolean his(ClaudeEntity g, ServerLevel level, BlockPos p) {

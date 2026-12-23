@@ -84,10 +84,13 @@ public final class Reflex {
 
     public void tick(Keys k) {
         bolts = keeps = false; acts(k); if (!bolts) floor(k); if (!keeps) run = null;
+        if (k.hit != null && !p.onGround() && p.isSprinting() && lands(k.walk, false, k.sprint, 1) && !lands(k.walk, false, false, 0.6)) k.hit = null; // (a blow at a sprint takes four tenths of his pace, Player.attack: in the middle of a leap he fell short by it)
         if (p.isInWater() && (p.isUnderWater() || !p.onGround()) && k.walk.lengthSqr() < 1e-6 && !k.jump && !k.sneak && k.work == null && !Window.up(p)) k.jump = true; // (nothing to do, or he's still finding the way: his head stays over the water)
     }
     /** His feet are this one's now, not his move's: what doesn't get on meanwhile isn't blocked. */
     boolean holds() { return up || stuck > 0 || keeps; }
+    /** In a leap of his move's, and nothing has thrown him out of it. */
+    private boolean leaps() { return flung == null && Body.of(p).leaps(); }
     /** Something is on him and his feet are at that: what he was doing waits. */
     boolean fights() { return duel != null; }
     private boolean bolts, keeps; private Walk run; private Entity from; private double far; private int shut; // (bolts: from a blast, a burn a step is the cheaper one)
@@ -106,7 +109,7 @@ public final class Reflex {
         if (duel != null) idle = Keys.reaches(p, rival) ? 0 : idle + 1;
         if (duel != null && (!rival.isAlive() || off || his instanceof Fight || leaves && his != job /* (sent off in the middle of it) */ || rival.distanceTo(p) > 6 && (shield() || !shoots(rival)) || idle > 60 && !shoots(rival))) { duel = null; if (idle > 60) tired = p.tickCount + 100; }
         if (duel == null && hitBack && !off && !(his instanceof Fight) && !clicks && !bites) { Mob one = close != null && !leaves ? close : fire && !flees ? archer : null; if (one != null && (p.tickCount >= tired || on == one)) { rival = one; job = his; idle = 0; duel = new Fight(p, "one", m -> m == rival, 1, null); } }
-        boolean fights = duel != null; if (fights) { does = shoots(rival) && !shield() ? "you go at it, it shoots and you have no shield up" : "you fight it off" + (his == null ? "" : ", what you were doing waits till that's over"); note(rival, k); go(k, null); k.walk = Vec3.ZERO; k.jump = false; keeps = true; End e = duel.tick(p, k); if (e != null) { duel = null; if (!e.ok()) tired = p.tickCount + 100; } }
+        boolean fights = duel != null; if (fights) { does = shoots(rival) && !shield() ? "you go at it, it shoots and you have no shield up" : "you fight it off" + (his == null ? "" : ", what you were doing waits till that's over"); note(rival, k); Vec3 way = k.walk; boolean run = k.sprint; go(k, null); k.walk = Vec3.ZERO; k.jump = false; keeps = true; End e = duel.tick(p, k); if (leaps()) { k.walk = way; k.sprint = run; k.jump = false; } if (e != null) { duel = null; if (!e.ok()) tired = p.tickCount + 100; } }
         if (thrown(k)) { does = "you steer for the ground, or you'd go over the edge"; return; }
         foe = k.foe; Ghost z = new Ghost(p); Vec3 way = k.walk.horizontalDistanceSqr() < 1e-6 ? null : k.walk.multiply(1, 0, 1).normalize(); for (int t = 1; t < path.length; t++) { z.tick(way, k.jump && t == 1, k.sprint); path[t] = z.at.subtract(p.position()); }
         Blow blow = coming = blow(went.multiply(1, 0, 1));
@@ -253,9 +256,10 @@ public final class Reflex {
         k.walk = to; k.sprint = true; k.sneak = false; k.use = null; if (!k.exact) k.look = null; return true;
     }
     /** On paper: that way till he stands again, then nothing pressed, and he hasn't gone four blocks down (into water: any depth). */
-    boolean lands(Vec3 way, boolean jump, boolean sprint) {
-        Ghost z = new Ghost(p); Vec3 dir = way == null || way.horizontalDistanceSqr() < 1e-6 ? null : way.multiply(1, 0, 1).normalize();
-        for (int n = 0; n < 30; n++) { z.tick(n > 0 && z.ground ? null : dir, jump && n == 0, sprint); if (z.water || z.climbs) return true; if (z.at.y <= p.getY() - 4) return false; } return true;
+    boolean lands(Vec3 way, boolean jump, boolean sprint) { return lands(way, jump, sprint, 1); }
+    private boolean lands(Vec3 way, boolean jump, boolean sprint, double pace) {
+        Ghost z = new Ghost(p); z.v = z.v.multiply(pace, 1, pace); Vec3 dir = way == null || way.horizontalDistanceSqr() < 1e-6 ? null : way.multiply(1, 0, 1).normalize();
+        for (int n = 0; n < 30; n++) { z.tick(n > 0 && z.ground ? null : dir, jump && n == 0, sprint); if (z.water || z.climbs) return true; if (z.at.y <= p.getY() - 4 || p.level().getFluidState(BlockPos.containing(z.at)).is(FluidTags.LAVA) && !p.isInLava()) return false; } return true;
     }
     /** Lava, fire, powder snow, a block he's in, no air: the way out, till he's out. Null: none of it. */
     private String out(Keys k) {
@@ -296,8 +300,9 @@ public final class Reflex {
     }
     /** The shortest way on foot that gets him that far from it (a direction chosen anew each tick had him dither before a hillside while the fuse burned). False: there is none, he's down a hole or it leads past what he's backing off from, and he has to stand (pressed to its wall, back off, he let a zombie beat him to death). */
     private boolean away(Keys k, Entity e, double r) {
-        if (r > 7 && breaks(k)) { keeps = true; return true; } if (p.tickCount < shut) return false; if (run == null || from != e || far != r) { from = e; far = r; run = new Walk(e::blockPosition, r + 5, v -> v.distanceTo(e.position()) > r, true, false); run.full = e; }
-        Keys to = new Keys(); End end = run.tick(p, to); if (end != null) run = null;
+        if (leaps()) return keeps = true;
+        if (r > 7 && breaks(k)) { keeps = true; return true; } if (p.tickCount < shut) return false; if (run == null || from != e || far != r) { from = e; far = r; run = new Walk(e::blockPosition, r + 5, v -> v.distanceTo(e.position()) > r, true, false); run.full = e; run.past = e instanceof Creeper; }
+        Keys to = new Keys(); End end = run.tick(p, to); if (end != null && !end.ok() && !run.past) { run = new Walk(e::blockPosition, r + 5, v -> v.distanceTo(e.position()) > r, true, false); run.full = e; run.past = true; end = run.tick(p, to = new Keys()); } if (end != null) run = null; // (only off from it first: the shortest way to 20 off led him back into an archer's sight, death 27)
         if (end != null && !end.ok() || r > 7 && e.distanceTo(p) < 4 && to.walk.dot(e.position().subtract(p.position())) > 0) { shut = p.tickCount + 20; return false; } // (past a lit creeper is right: it stands still, and burns on whether he goes or not)
         keeps = true; go(k, null); k.walk = to.walk; k.jump = to.jump; k.sprint = to.sprint; k.sneak = to.sneak; k.look = to.look; k.work = to.work; k.on = to.on; return true;
     }

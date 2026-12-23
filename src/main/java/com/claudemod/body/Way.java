@@ -59,15 +59,15 @@ final class Way {
         Vec3 at() { return new Vec3(x + 0.5, c.floor, z + 0.5); }
         BlockPos under() { return new BlockPos(x, y - 1, z); }
     }
-    /** What his hands may do on the way, and with how many blocks. full: what he backs off from stands there. lost: ticks this walk has taken so far without getting him nearer. */
-    record Hands(boolean foot, boolean theirs, int blocks, double lost, AABB full) { }
+    /** What his hands may do on the way, and with how many blocks. full: what he backs off from stands there; off: no step nearer to it than that (unless it leads away). lost: ticks this walk has taken so far without getting him nearer. */
+    record Hands(boolean foot, boolean theirs, int blocks, double lost, AABB full, double off) { }
     /** A step up where that one stands: on the level he pushes past a mob, here it holds him where he jumps. */
     static boolean pressed(ClaudeEntity g, AABB full, Step a, Step b) { var size = g.getDimensions(net.minecraft.world.entity.Pose.STANDING); return full != null && b.c.floor > a.c.floor + 0.6 && (size.makeBoundingBox(a.at()).intersects(full) || size.makeBoundingBox(b.at()).intersects(full)); }
     /** How many blocks of rock he sees between him and it, down to it (it's under ground he sees) or up (he's under a roof himself). */
     private int rock; private boolean down;
     /** The goal itself: then only what he hasn't seen may be rock. */
     private boolean seen;
-    private Hands hands = new Hands(true, false, 0, 0, null); private double stone; private Predicate<Vec3> ok;
+    private Hands hands = new Hands(true, false, 0, 0, null, 0); private double stone; private Predicate<Vec3> ok;
 
     private final ClaudeEntity g; private final ServerLevel l; private final Body body; private final BlockPos goal, me; private final double within, safe; private final LongSet bad; private final List<Vec3> eyes = new ArrayList<>();
     private final Long2ObjectOpenHashMap<Cell> cells = new Long2ObjectOpenHashMap<>(); private final Long2ObjectOpenHashMap<Step> steps = new Long2ObjectOpenHashMap<>();
@@ -166,7 +166,7 @@ final class Way {
     private static final int[] DX = {1, -1, 0, 0, 1, 1, -1, -1}, DZ = {0, 0, 1, -1, 1, -1, 1, -1};
 
     /** Seen from the goal: nothing leads to it, whatever else he'd go and look at. Then only how near he gets on foot is left to find. */
-    private boolean sealed() { if (sealed == null) { sealed = shut(); if (sealed) hands = new Hands(true, hands.theirs, 0, 0, hands.full); } return sealed; }
+    private boolean sealed() { if (sealed == null) { sealed = shut(); if (sealed) hands = new Hands(true, hands.theirs, 0, 0, hands.full, hands.off); } return sealed; }
     private Boolean sealed;
     private boolean shut() {
         int r = (int) within; if (ok == null && r > 4) return false; LongOpenHashSet in = new LongOpenHashSet(); ArrayDeque<BlockPos> todo = new ArrayDeque<>();
@@ -201,7 +201,7 @@ final class Way {
         if (c.kind == Kind.UNSEEN && from.c.dug) { if (x != from.x && z != from.z) return; c = new Cell(); c.kind = Kind.UNSEEN; c.dug = true; ticks = 2 * stone + RUN; } // (what he can't see past rock is rock, for all he knows)
         double cost = from.cost + ticks * c.slow + (c.door ? 6 : 0); long k = BlockPos.asLong(x, y, z); Step s = steps.get(k); if (s != null && s.cost <= cost) return;
         double air = c.kind == Kind.SWIM && cell(x, y + 1, z).kind != Kind.AIR ? from.air - ticks : 300; if (air < 20) return;
-        s = new Step(x, y, z, c); s.from = from; s.put = from.put + (c.set ? 1 : 0); if (!bad.isEmpty() && bad.contains(key(from, s)) || pressed(g, hands.full, from, s)) return;
+        s = new Step(x, y, z, c); s.from = from; s.put = from.put + (c.set ? 1 : 0); if (!bad.isEmpty() && bad.contains(key(from, s)) || pressed(g, hands.full, from, s) || hands.off > 0 && s.at().distanceTo(hands.full.getCenter()) < Math.min(hands.off, from.at().distanceTo(hands.full.getCenter()))) return;
         s.cost = cost; s.air = air; s.left = left(x, y, z, null, stone); if (c.kind == Kind.UNSEEN) s.more = left(x, y, z, c, stone) - s.left + (c.dug ? 0 : hands.lost); steps.put(k, s); open.add(s);
     }
 

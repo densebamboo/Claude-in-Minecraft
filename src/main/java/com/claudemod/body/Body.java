@@ -40,14 +40,14 @@ public final class Body {
     /** Each tick, after his mind and his senses. */
     public void tick() {
         Keys k = new Keys(); var was = world; world = g.level().dimension(); if (was != world) { seen.clear(); jump = null; }
-        if (g.onGround() || g.isInWater() || g.onClimbable()) jump = null;
-        Move on = jump != null ? jump : move;
-        if (on != null && (on == jump || was != world || !reflex.fights())) { // (what waits gets no turn: a hoglin that fell past the spot ended a `place`)
+        boolean stands = g.onGround() || g.isInWater() || g.onClimbable(); if (stands) jump = null;
+        Move on = jump != null ? jump : move; boolean feet = jump != null && (jump != move || reflex.fights());
+        if (on != null && (feet || was != world || !reflex.fights())) { // (what waits gets no turn: a hoglin that fell past the spot ended a `place`)
             End e; if (was != null && was != world) e = End.cant("you're in the " + world.location().getPath() + " now, and that was for the " + was.location().getPath()); else try { e = on.tick(g, k); } catch (RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.error("[Claude body] {} broke (Body.tick)", on.now(), x); e = End.cant("something in your own body broke at it: " + x); k = new Keys(); }
-            if (on == jump) { Keys feet = new Keys(); feet.walk = k.walk; feet.sprint = k.sprint; feet.look = k.look; k = feet; stood = g.position(); }
+            if (feet) { Keys all = k; k = new Keys(); k.walk = all.walk; k.sprint = all.sprint; k.look = all.look; if (jump != move) stood = g.position(); }
             else if (e != null) { move = null; Job j = Job.on(g); if (j != null) j.end = e; }
         } else k.look = g.getLookControl().wanted(); // (whoever speaks to him, a sound: Mind.gaze, Perception)
-        reflex.tick(k); if (k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) k.sneak |= slides(); Window.keys(g, k); keys = k; k.press(g); left.tick(g);
+        reflex.tick(k); if (stands && !reflex.holds()) jump = move; if (k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) k.sneak |= slides(); Window.keys(g, k); keys = k; k.press(g); left.tick(g);
     }
 
     /** With no key held he'd slide over an edge, more than a block down (done, stopped, or his way not found yet). */
@@ -62,9 +62,10 @@ public final class Body {
     public void take(Move m) { move = m; stood = g.position(); }
     /** Where he was when he was told, and what he had in his reach there: a fight may have taken him off before his hands got to it. */
     net.minecraft.world.phys.Vec3 stood;
-    /** Stopped in the air he comes down where he was going to: what he does next waits for that. */
+    /** Whose his feet were when he last stood: in the air they stay with that one, or he comes down short of where he leapt to. Stopped, sent elsewhere or set upon, he does the next thing from there; his hands, his eyes and his shield don't wait. */
     private Move jump;
-    public void stop() { if (move != null) jump = move; move = null; }
+    boolean leaps() { return jump != null; }
+    public void stop() { move = null; }
     public boolean free() { return move == null; }
     /** What he's at, "" when his hands are free. */
     public String now() { return move == null ? "" : move.now(); }

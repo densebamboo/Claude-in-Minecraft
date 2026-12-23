@@ -114,9 +114,11 @@ public final class Walk implements Move {
         double lost = Math.max(0, g.tickCount - began - (far - Math.sqrt(goal.distSqr(g.blockPosition()))) * Way.RUN);
         next = way(g, s, goal, within, ok, lost); since = n; soughtAt = g.tickCount;
     }
-    private Way way(ClaudeEntity g, Way.Step s, BlockPos to, double within, Predicate<Vec3> ok, double lost) { return new Way(g, s, to, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : g.getInventory().items.stream().filter(Walk::builds).mapToInt(ItemStack::getCount).sum(), lost, full == null ? null : full.getBoundingBox())); }
+    private Way way(ClaudeEntity g, Way.Step s, BlockPos to, double within, Predicate<Vec3> ok, double lost) { return new Way(g, s, to, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : g.getInventory().items.stream().filter(Walk::builds).mapToInt(ItemStack::getCount).sum(), lost, full == null ? null : full.getBoundingBox(), full == null || past ? 0 : full.getBoundingBox().getCenter().distanceTo(g.position()) - 0.5)); }
     /** What he's getting away from. */
     Entity full;
+    /** There's no way but past it. */
+    boolean past;
     /** A whole block, plain and staying where it's put: what a bridge or a tower is made of. */
     static boolean builds(ItemStack t) { return t.getItem() instanceof BlockItem b && !(b.getBlock() instanceof FallingBlock) && !b.getBlock().defaultBlockState().hasBlockEntity() && Block.isShapeFullBlock(b.getBlock().defaultBlockState().getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)); }
 

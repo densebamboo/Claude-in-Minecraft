@@ -58,7 +58,7 @@ public final class Mods {
     private static void later(Object what, Runnable r) { if (asked.add(what)) READER.execute(() -> { long from = System.nanoTime(); try { index(); r.run(); } catch (RuntimeException | LinkageError e) { ClaudeMod.LOGGER.warn("[Claude client] {} couldn't be read (Mods.later)", what, e); } ClaudeMod.LOGGER.info("[Claude client] {} read in {} ms (Mods.later)", what, (System.nanoTime() - from) / 1_000_000); }); }
 
     /** The code of the mod file that class is in. null: still being read, ask again. */
-    static Code of(String cls) {
+    public static Code of(String cls) {
         if (home == null) { later(cls, () -> of(cls)); return null; } IModFile f = file(cls); return f == null ? NONE : of(f);
     }
     static Code of(IModFile f) {

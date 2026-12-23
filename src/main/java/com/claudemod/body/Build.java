@@ -1,0 +1,128 @@
+package com.claudemod.body;
+
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.PlaceAim;
+import com.claudemod.mind.Job;
+import com.mojang.brigadier.StringReader;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import net.minecraft.commands.arguments.blocks.BlockInput;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** A given design, cell by cell, from the lowest course up. What to build, of what and where is all in the call. */
+final class Build implements Move {
+    static final Act ACT = new Act("build", "Build a design of yours, every cell of it given. What stands in its cells goes first, then it's set from the lowest course up; towers and planks you only set to reach it come down again. What's right already stays, so the same call goes on with one that's half done.",
+        "{\"type\":\"object\",\"properties\":{\"blocks\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"lines as for /setblock and /fill: \\\"x y z block\\\" or \\\"x y z x y z block\\\", like \\\"10 64 5 14 64 9 oak_planks\\\" or \\\"12 65 5 oak_door[facing=south]\\\". A later line goes over an earlier one, air keeps a cell empty\"}," + Body.THEIRS + "},\"required\":[\"blocks\"]}",
+        (m, in) -> { List<String> lines = new ArrayList<>(); if (in.has("blocks") && in.get("blocks").isJsonArray()) in.getAsJsonArray("blocks").forEach(l -> lines.add(l.getAsString())); if (lines.isEmpty()) return "failed: `blocks` is a list of lines, like \"10 64 5 14 64 9 oak_planks\".";
+            try { return new Build(m.g, read(m.g.serverLevel(), lines), Body.theirs(in)); } catch (IllegalArgumentException e) { return "failed: " + e.getMessage(); } });
+
+    private final ClaudeEntity me; private final Map<BlockPos, BlockInput> cells; private final boolean theirs; private Move now; private BlockPos at;
+    /** On foot first; what he can't get to that way, with his hands: what he sets for it is none of the design's. */
+    private boolean foot = true, did, tidied; private final Set<BlockPos> before; private final Map<BlockPos, String> left = new HashMap<>(); private final Map<BlockPos, Integer> times = new HashMap<>();
+    private Build(ClaudeEntity g, Map<BlockPos, BlockInput> cells, boolean theirs) { me = g; this.cells = cells; this.theirs = theirs; before = Set.copyOf(Body.of(g).set.keySet()); Way w = new Way(g); cells.keySet().forEach(p -> w.seen(p.getX(), p.getY(), p.getZ())); } // (a look over it all, before the walls hide what's inside)
+
+    @Override public String now() { return "building, " + cells.keySet().stream().filter(p -> right(me, p, cells.get(p))).count() + " of " + cells.size() + " cells as drawn" + lacks() + (now == null ? "" : ", " + now.now()); }
+    /** What it takes that isn't on him. */
+    private String lacks() {
+        String n = takes(me, cells).entrySet().stream().map(e -> Map.entry(Job.id(e.getKey()), e.getValue() - me.getInventory().countItem(e.getKey()))).filter(e -> e.getValue() > 0).sorted(Map.Entry.comparingByKey()).map(e -> e.getValue() + " " + e.getKey()).collect(Collectors.joining(", "));
+        return n.isEmpty() ? "" : ", " + n + " short";
+    }
+
+    @Override public End tick(ClaudeEntity g, Keys k) {
+        ServerLevel l = g.serverLevel(); Body.of(g).set.keySet().removeAll(cells.keySet()); // (a bridge that's part of it stays)
+        while (true) { // (the next one begins in the tick the last one ended)
+            if (now != null) { End e = now.tick(g, k); if (e == null) return null; if (now instanceof Tidy) tidied = true; else if (e.ok()) { did = true; if (now instanceof Place) times.merge(at, 1, Integer::sum); } else left.put(at, e.says()); now = null; }
+            at = cells.keySet().stream().filter(p -> !left.containsKey(p) && inTheWay(g, p, cells.get(p))).min(Comparator.<BlockPos>comparingInt(p -> -p.getY()).thenComparingDouble(p -> p.distToCenterSqr(g.getEyePosition()))).orElse(null);
+            if (at != null) { now = new Dig(at, null, theirs, foot); continue; }
+            at = next(g, cells, left.keySet());
+            if (at != null) {
+                BlockState want = cells.get(at).getState(); if (times.getOrDefault(at, 0) > 2) { left.put(at, "it's your only way to another of its cells, and went each time"); continue; }
+                now = new Place(at, (BlockItem) want.getBlock().asItem(), s -> PlaceAim.same(s, want) || PlaceAim.growsInto(s, want), Job.id(want.getBlock().asItem()), foot); continue;
+            }
+            if (!left.isEmpty() && (did || foot)) { if (!did) foot = false; did = false; left.clear(); continue; } // (what's there now may be what it lacked; and when nothing on foot is left, with his hands)
+            if (!tidied) { now = new Tidy(p -> !before.contains(p)); continue; }
+            var off = cells.keySet().stream().filter(p -> !right(g, p, cells.get(p))).toList(); if (off.isEmpty()) return End.done("all " + cells.size() + " cells as drawn");
+            var seen = off.stream().filter(p -> Way.seen(g, p)).toList(); String says = cells.size() - off.size() + " of " + cells.size() + " cells as drawn" + lacks() + (seen.size() < off.size() ? ", " + (off.size() - seen.size()) + " you haven't seen" : ""); if (seen.isEmpty()) return End.cant(says);
+            BlockPos p = seen.stream().filter(left::containsKey).findFirst().orElse(seen.get(0));
+            return End.cant(says + ". Not at " + Job.xyz(p) + ": " + left.getOrDefault(p, "there's " + Way.name(l.getBlockState(p))));
+        }
+    }
+
+    // ------------------------------------------------------------------ the design
+
+    private static final Pattern LINE = Pattern.compile("(-?\\d+) (-?\\d+) (-?\\d+)(?: (-?\\d+) (-?\\d+) (-?\\d+))? (\\S.*)");
+
+    /** Lines as for /setblock and /fill ("x y z block", "x y z x y z block"), a later one over an earlier; what a line doesn't say of a block is the game's default. A door's top and a bed's head come with their other half.
+     *  shortcut: an unnamed hinge is left, though the game picks it from the blocks beside it; when `place` minds only what is named, this does too. */
+    static Map<BlockPos, BlockInput> read(ServerLevel level, List<String> lines) {
+        Map<BlockPos, BlockInput> cells = new LinkedHashMap<>(); int most = level.getGameRules().getInt(GameRules.RULE_COMMAND_MODIFICATION_BLOCK_LIMIT); double n = 0;
+        for (String line : lines) {
+            Matcher m = LINE.matcher(line.trim()); if (!m.matches()) throw new IllegalArgumentException("\"" + line + "\" isn't \"x y z block\" or \"x y z x y z block\"");
+            BlockStateParser.BlockResult r; StringReader text = new StringReader(m.group(7));
+            try { r = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), text, false); } catch (CommandSyntaxException e) { throw new IllegalArgumentException("\"" + line + "\": " + e.getMessage()); }
+            if (text.canRead()) throw new IllegalArgumentException("\"" + line + "\": \"" + text.getRemaining().trim() + "\" means nothing here, only a block and its [properties]");
+            BlockState s = r.blockState(); if (!s.isAir() && !(s.getBlock().asItem() instanceof BlockItem)) throw new IllegalArgumentException("\"" + line + "\": no block item sets that down");
+            BlockPos a = at(m, 1), b = m.group(4) == null ? a : at(m, 4);
+            n += (1 + Math.abs((double) a.getX() - b.getX())) * (1 + Math.abs((double) a.getY() - b.getY())) * (1 + Math.abs((double) a.getZ() - b.getZ()));
+            if (n > most) throw new IllegalArgumentException("more than " + most + " cells, the game's own limit for /fill");
+            if (!level.isLoaded(a) || !level.isLoaded(b)) throw new IllegalArgumentException("\"" + line + "\" is out of the world's height or too far from anyone to be loaded");
+            for (BlockPos q : BlockPos.betweenClosed(a, b)) { BlockPos p = q.immutable(); var named = r.properties().keySet(); cells.put(p, new BlockInput(s, named, null));
+                if (is(s, BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER)) cells.put(p.above(), new BlockInput(s.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER), named, null));
+                if (is(s, BlockStateProperties.BED_PART, BedPart.FOOT)) cells.put(p.relative(s.getValue(BlockStateProperties.HORIZONTAL_FACING)), new BlockInput(s.setValue(BlockStateProperties.BED_PART, BedPart.HEAD), named, null)); }
+        }
+        return cells;
+    }
+    private static BlockPos at(Matcher m, int k) { return new BlockPos(Integer.parseInt(m.group(k)), Integer.parseInt(m.group(k + 1)), Integer.parseInt(m.group(k + 2))); }
+    private static <T extends Comparable<T>> boolean is(BlockState s, Property<T> p, T v) { return s.hasProperty(p) && s.getValue(p) == v; }
+    private static boolean otherHalf(BlockState s) { return is(s, BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER) || is(s, BlockStateProperties.BED_PART, BedPart.HEAD); }
+
+    /** As drawn, that he has seen: the block, the way a click sets it, and whatever else its line names (a repeater's delay, how many candles). */
+    private static boolean right(ClaudeEntity g, BlockPos p, BlockInput want) { return PlaceAim.same(g.level().getBlockState(p), want.getState()) && (want.getState().isAir() || want.test(g.serverLevel(), p)) && Way.seen(g, p); }
+
+    /** Something else stands in that cell, as he has seen, and has to go first, grass too: his crosshair would be on it. */
+    private static boolean inTheWay(ClaudeEntity g, BlockPos p, BlockInput want) { BlockState now = g.level().getBlockState(p); return !now.getShape(g.level(), p).isEmpty() && !PlaceAim.same(now, want.getState()) && !PlaceAim.growsInto(now, want.getState()) && Way.seen(g, p); }
+
+    /** The items it still takes. shortcut: several candles, layers or pickles in a cell count as one and one is set, the rest shows in the check; when a design needs them, `place` has to click again. */
+    private static Map<Item, Integer> takes(ClaudeEntity g, Map<BlockPos, BlockInput> cells) {
+        Map<Item, Integer> n = new HashMap<>();
+        cells.forEach((p, w) -> { BlockState s = w.getState(), now = g.level().getBlockState(p); if (!s.isAir() && !otherHalf(s) && !(PlaceAim.same(now, s) && Way.seen(g, p))) n.merge(s.getBlock().asItem(), is(s, BlockStateProperties.SLAB_TYPE, SlabType.DOUBLE) && !PlaceAim.growsInto(now, s) ? 2 : 1, Integer::sum); });
+        return n;
+    }
+
+    /** The cell to set next: the lowest course with one he has the block for and something to set it against; in it the furthest a click reaches from here, so none ends up behind another, else the nearest. Null: none. */
+    private static BlockPos next(ClaudeEntity g, Map<BlockPos, BlockInput> cells, Set<BlockPos> not) {
+        ServerLevel level = g.serverLevel(); Vec3 eye = g.getEyePosition();
+        List<BlockPos> can = cells.keySet().stream().filter(p -> { BlockState s = cells.get(p).getState(), now = level.getBlockState(p); Item it = s.getBlock().asItem();
+            return !not.contains(p) && !s.isAir() && !otherHalf(s) && !PlaceAim.same(now, s) && !inTheWay(g, p, cells.get(p)) && g.getInventory().contains(i -> i.is(it))
+                    && (PlaceAim.growsInto(now, s) || Direction.stream().anyMatch(d -> !level.getBlockState(p.relative(d)).canBeReplaced())) && Way.seen(g, p); }).toList();
+        int y = can.stream().mapToInt(BlockPos::getY).min().orElse(0);
+        List<BlockPos> course = can.stream().filter(p -> p.getY() == y).sorted(Comparator.comparingDouble((BlockPos p) -> p.distToCenterSqr(eye)).reversed()).toList();
+        for (BlockPos p : course) { BlockState s = cells.get(p).getState(); if (!g.getBoundingBox().intersects(new AABB(p)) && PlaceAim.from(g, level, eye, p, new ItemStack(s.getBlock()), s) != null) return p; }
+        return course.isEmpty() ? null : course.getLast();
+    }
+}

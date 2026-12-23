@@ -55,7 +55,7 @@ final class Dig implements Move {
         if (leaf != null) { walk = null; hold(g, k, leaf, tool(g, g.level().getBlockState(leaf.getBlockPos()), null), r -> how = Math.min(r, 0)); return null; }
         if (h == null) {
             if (walk == null) com.claudemod.ClaudeMod.LOGGER.info("[Claude body] no sight of the {} at {} from {}: over to where there is (Dig.tick)", Way.name(s), Job.xyz(at), g.position());
-            if (walk == null) walk = new Walk(() -> at, 6, v -> { Vec3 eye = v.add(0, g.getEyeHeight(), 0); return sight(g, eye, at) != null || through(g, eye, at, theirs) != null || !foot && bares(g, v); }, foot, theirs);
+            if (walk == null) walk = new Walk(() -> at, 6, v -> { Vec3 eye = v.add(0, g.getEyeHeight(), 0); return sight(g, eye, at) != null || through(g, eye, at, theirs) != null || !foot && bares(g, v); }, foot, theirs).known(foot);
             End e = walk.tick(g, k); return e == null || e.ok() ? null : e;
         }
         walk = null; hold(g, k, h, tool(g, s, with), r -> how = r); return null;

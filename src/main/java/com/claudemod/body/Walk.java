@@ -56,6 +56,8 @@ public final class Walk implements Move {
     public Walk(Supplier<BlockPos> to, double within) { this(to, within, null, true, false); }
     /** ok: what else has to hold where he stands at the end of it. foot: with nothing broken and nothing set down. theirs: what is somebody's may be broken too. */
     Walk(Supplier<BlockPos> to, double within, Predicate<Vec3> ok, boolean foot, boolean theirs) { this.to = to; this.within = within; this.ok = ok; this.foot = foot; this.theirs = theirs; }
+    /** For work beside him: only over what he has seen. (On foot, with no spot to do it from, he ran round all he hadn't seen yet for one: 53 s for a coal.) */
+    private boolean known; Walk known(boolean only) { known = only; return this; }
 
     @Override public String now() { return "walking to " + Job.xyz(goal == null ? to.get() : goal) + (path == null ? ", finding the way" : ""); }
     @Override public End soon(ClaudeEntity g) { return path == null || !last ? null : End.done("you'll be at " + Job.xyz(path.get(path.size() - 1).cell())); }
@@ -91,7 +93,7 @@ public final class Walk implements Move {
         }
         if (next == null || !next.run(path == null || i + 8 >= path.size() - 1 ? 15_000_000 : 2_000_000) || !stands) return null; // (his keys in the air belong to the leap: new steps that led back turned him round over the gap, death 23)
         Way w = next; next = null;
-        if (w.end == null) {
+        if (w.end == null || known && w.unseen()) {
             if (since < 0) return End.cant("no way there " + (foot ? "on foot " : "") + "over what you've seen: " + w.none() + by + (hands().isEmpty() ? "" : ". And " + hands()));
             last = true; path = new ArrayList<>(path.subList(0, Math.min(path.size(), Math.max(since, i + 1) + 1))); return null; // (the rest was no way: from the end of this one, or the step he's on, he looks once more)
         }
@@ -112,7 +114,7 @@ public final class Walk implements Move {
         p.addAll(path.subList(n + 1, path.size())); path = p; i = 0; bestStep = -1; bestAt = g.tickCount; undone(); com.claudemod.ClaudeMod.LOGGER.info("[Claude body] off his way at {}, back onto it at {} (Walk.rejoin)", g.position(), Job.xyz(w.end.cell())); return true;
     }
     private void seek(ClaudeEntity g, Way.Step s, int n) {
-        double lost = Math.max(0, g.tickCount - began - (far - Math.sqrt(goal.distSqr(g.blockPosition()))) * Way.RUN);
+        double lost = known ? Double.POSITIVE_INFINITY : Math.max(0, g.tickCount - began - (far - Math.sqrt(goal.distSqr(g.blockPosition()))) * Way.RUN);
         next = way(g, s, goal, within, ok, lost); since = n; soughtAt = g.tickCount;
     }
     private Way way(ClaudeEntity g, Way.Step s, BlockPos to, double within, Predicate<Vec3> ok, double lost) { return new Way(g, s, to, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : g.getInventory().items.stream().filter(Walk::builds).mapToInt(ItemStack::getCount).sum(), lost, full == null ? null : full.getBoundingBox(), full == null || past ? 0 : full.getBoundingBox().getCenter().distanceTo(g.position()) - 0.5)); }

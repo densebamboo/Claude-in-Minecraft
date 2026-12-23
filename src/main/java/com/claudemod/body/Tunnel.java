@@ -116,7 +116,7 @@ final class Tunnel implements Move {
             at = p.immutable(); now = new Dig(at, null, theirs); return true;
         }
         var lies = Perception.known(g, ItemEntity.class, g.getBoundingBox().inflate(6), i -> !had.contains(i) && (holes.contains(i.blockPosition()) || path.contains(i.blockPosition()) && cells(feet).noneMatch(i.blockPosition()::equals)));
-        if (!lies.isEmpty()) { thing = lies.stream().min(Comparator.comparingDouble(g::distanceToSqr)).get(); now = new PickUp(thing, theirs); return true; }
+        if (!lies.isEmpty()) { thing = lies.stream().min(Comparator.comparingDouble(g::distanceToSqr)).get(); now = new PickUp(thing, theirs, false); return true; }
         // the holes that left, the deepest first; then what's open in the shell
         for (BlockPos p : holes.stream().sorted(nearest.reversed()).toList()) if (!solid(g, p) && fill(g, p)) return true;
         for (BlockPos r : near) if (rows.indexOf(r) >= digs) for (BlockPos p : shell(r)) if (open(g, p) && fill(g, p)) return true;
@@ -133,7 +133,7 @@ final class Tunnel implements Move {
     }
     private boolean walk(ClaudeEntity g) {
         BlockPos f = last(); for (int x = 0; x < width; x++) if (g.blockPosition().equals(f.relative(right(), x))) return false;
-        BlockPos p = java.util.stream.IntStream.range(0, width).mapToObj(x -> f.relative(right(), x)).min(Comparator.comparingDouble(q -> q.distToCenterSqr(g.position()))).get(); now = new Walk(() -> p, 0, null, digs >= 0 && rows.size() > 1, theirs); return true;
+        BlockPos p = java.util.stream.IntStream.range(0, width).mapToObj(x -> f.relative(right(), x)).min(Comparator.comparingDouble(q -> q.distToCenterSqr(g.position()))).get(); boolean in = digs >= 0 && rows.size() > 1; now = new Walk(() -> p, 0, null, in, theirs).known(in); return true;
     }
     /** In one of the next rows, if it goes on as it does: his pick gets there anyway. */
     private boolean ahead(BlockPos p) {

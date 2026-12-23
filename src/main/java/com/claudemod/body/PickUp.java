@@ -18,13 +18,13 @@ import net.minecraft.world.entity.item.ItemEntity;
 final class PickUp implements Move {
     static final Act ACT = new Act("pick_up", "Fetch what lies on the ground in your sight.",
         "{\"type\":\"object\",\"properties\":{\"what\":{\"type\":\"string\",\"description\":\"an item; left out: everything lying there\"},\"count\":{\"type\":\"integer\",\"description\":\"enough of it; left out: all\"}," + Body.THEIRS + "}}",
-        (m, in) -> { PickUp p = new PickUp(Tools.str(in, "what"), in.has("count") ? in.get("count").getAsInt() : Integer.MAX_VALUE, Body.theirs(in)); p.look(m.g); return p.want.isEmpty() ? "failed: you see no " + (p.what.isEmpty() ? "things" : p.what) + " lying about." : p; });
+        (m, in) -> { PickUp p = new PickUp(Tools.str(in, "what"), in.has("count") ? in.get("count").getAsInt() : Integer.MAX_VALUE, Body.theirs(in), false); p.look(m.g); return p.want.isEmpty() ? "failed: you see no " + (p.what.isEmpty() ? "things" : p.what) + " lying about." : p; });
 
-    private final String what; private final int count; private final boolean theirs; private final Set<ItemEntity> want = new LinkedHashSet<>(); private final List<String> left = new ArrayList<>(); private final Set<ItemEntity> no = new LinkedHashSet<>();
+    private final String what; private final int count; private final boolean theirs, foot; private final Set<ItemEntity> want = new LinkedHashSet<>(); private final List<String> left = new ArrayList<>(); private final Set<ItemEntity> no = new LinkedHashSet<>();
     private boolean one; private ItemEntity now; private Walk walk; private int had = -1, by;
-    /** That one and no other. */
-    PickUp(ItemEntity i, boolean theirs) { this(Job.id(i.getItem().getItem()), Integer.MAX_VALUE, theirs); one = true; want.add(i); }
-    PickUp(String what, int count, boolean theirs) { this.what = what; this.count = count; this.theirs = theirs; }
+    /** That one and no other. foot: nothing broken and nothing set down for it. */
+    PickUp(ItemEntity i, boolean theirs, boolean foot) { this(Job.id(i.getItem().getItem()), Integer.MAX_VALUE, theirs, foot); one = true; want.add(i); }
+    private PickUp(String what, int count, boolean theirs, boolean foot) { this.foot = foot; this.what = what; this.count = count; this.theirs = theirs; }
 
     @Override public String now() { return "picking up " + (now == null ? what.isEmpty() ? "what lies there" : what : say(now)); }
     @Override public End soon(ClaudeEntity g) { return want.stream().max(Comparator.comparingDouble(g::distanceToSqr)).map(i -> new End(left.isEmpty(), "the last is " + say(i) + (left.isEmpty() ? "" : "; left lying: " + String.join("; ", left)))).orElse(null); }
@@ -40,7 +40,7 @@ final class PickUp implements Move {
         var inv = g.getInventory(); if (inv.getFreeSlot() < 0 && inv.getSlotWithRemainingSpace(now.getItem()) < 0) return leave("no room for it in your pack");
         ItemEntity i = now; if (g.getBoundingBox().inflate(1, 0.5, 1).intersects(i.getBoundingBox())) return ++by > 100 ? leave("you stand by it and it doesn't come to you") : null; // (one just thrown takes two seconds: ItemEntity.pickupDelay)
         if (!i.onGround() && !i.isInWater() && !i.isInLava() && !i.isNoGravity()) { walk = null; return null; } // (still in the air: he lets it come down)
-        by = 0; if (walk == null) walk = new Walk(i::blockPosition, 3, v -> g.getDimensions(Pose.STANDING).makeBoundingBox(v).inflate(0.9, 0.4, 0.9).intersects(i.getBoundingBox()), false, theirs);
+        by = 0; if (walk == null) walk = new Walk(i::blockPosition, 3, v -> g.getDimensions(Pose.STANDING).makeBoundingBox(v).inflate(0.9, 0.4, 0.9).intersects(i.getBoundingBox()), foot, theirs).known(foot);
         End e = walk.tick(g, k); if (e == null) return null; walk = null; return e.ok() ? null : leave(e.says());
     }
     private End leave(String why) { left.add(say(now) + ", " + why); no.add(now); want.remove(now); now = null; return null; }

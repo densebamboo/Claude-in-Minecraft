@@ -40,6 +40,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -86,7 +87,7 @@ public final class Owners {
         void drop(BlockPos p) { long k = p.asLong(); for (Put x : by.values()) if (x.at.remove(k)) setDirty(); }
     }
     /** Nobody has put anything down or said a word yet: the arena the last stage's players built in is laid afresh (tests). */
-    public static void resetForTest(MinecraftServer server) { for (ServerLevel l : server.getAllLevels()) { ledger(l).by.clear(); ledger(l).down.clear(); } OUT.clear(); Consent.forgetLines(); }
+    public static void resetForTest(MinecraftServer server) { for (ServerLevel l : server.getAllLevels()) { ledger(l).by.clear(); ledger(l).down.clear(); } FELLED.clear(); OUT.clear(); Consent.forgetLines(); }
     /** The record as a restart leaves it: written out, read back (tests). */
     public static void restartForTest(ServerLevel level) { Ledger l = ledger(level); level.getDataStorage().set(FILE, Ledger.load(l.save(new CompoundTag(), level.registryAccess()), level.registryAccess())); OUT.clear(); }
     private static Ledger ledger(ServerLevel level) { return level.getDataStorage().computeIfAbsent(Ledger.FACTORY, FILE); }
@@ -132,7 +133,8 @@ public final class Owners {
     public static void onBreak(BlockEvent.BreakEvent e) {
         if (!(e.getLevel() instanceof ServerLevel level)) return;
         Who w = ClaudeEntity.isClaude(e.getPlayer()) ? at(level, e.getPos()) : null; if (w != null) OUT.put(GlobalPos.of(level.dimension(), e.getPos()), new Out(w, e.getState().getBlock()));
-        ledger(level).drop(e.getPos());
+        if (e.getState().is(BlockTags.LOGS) && grew(level, e.getPos())) for (BlockPos q : BlockPos.betweenClosed(e.getPos().offset(-1, -1, -1), e.getPos().offset(1, 1, 1))) if (level.getBlockState(q).is(e.getState().getBlock())) FELLED.add(GlobalPos.of(level.dimension(), q.immutable()));
+        FELLED.remove(GlobalPos.of(level.dimension(), e.getPos())); ledger(level).drop(e.getPos());
     }
     /** A sapling somebody planted grows: the tree is a tree, chopped and replanted like any. */
     public static void onGrow(BlockGrowFeatureEvent e) {
@@ -175,7 +177,16 @@ public final class Owners {
     public static String stays(ClaudeEntity g, BlockPos p) {
         String who = whose(g, p); if (who != null) return who + "'s"; ServerLevel l = (ServerLevel) g.level(); BlockState s = l.getBlockState(p);
         if (built(g, l, p, s)) return "part of a building that isn't yours";
-        return s.is(BlockTags.LOGS_THAT_BURN) /* (a huge fungus has no leaves) */ && !ActionPath.naturalTree(l, p) && !his(g, l, p) ? "no tree's, so maybe somebody's" : null;
+        return s.is(BlockTags.LOGS_THAT_BURN) /* (a huge fungus has no leaves) */ && !grew(l, p) && !his(g, l, p) ? "no tree's, so maybe somebody's" : null;
+    }
+    /** Logs of trees somebody began to fell: the last of one has no leaves near it any more. */
+    private static final Set<GlobalPos> FELLED = new HashSet<>(); // shortcut: not saved, after a restart such a last log is "no tree's"; save it with the ledger if a log ever shows one
+    /** A tree's: leaves that grew touch it, or a log it hangs together with. */
+    private static boolean grew(ServerLevel level, BlockPos p) {
+        if (FELLED.contains(GlobalPos.of(level.dimension(), p))) return true; Set<BlockPos> logs = new HashSet<>(Set.of(p)); ArrayDeque<BlockPos> next = new ArrayDeque<>(logs);
+        while (!next.isEmpty() && logs.size() < 300) { BlockPos c = next.pop(); for (BlockPos q : BlockPos.betweenClosed(c.offset(-1, -1, -1), c.offset(1, 1, 1))) {
+            BlockState s = level.getBlockState(q); if (s.getBlock() instanceof LeavesBlock && !s.getValue(LeavesBlock.PERSISTENT)) return true; if (s.is(BlockTags.LOGS) && !logs.contains(q)) { logs.add(q.immutable()); next.push(q.immutable()); } } }
+        return false;
     }
     /** Part of a building nobody is on record for. The Nether's and the End's own structures are nobody's; so is a mineshaft (Structures knows it, and doesn't count it as kept). */
     public static boolean built(ClaudeEntity g, ServerLevel level, BlockPos p, BlockState s) {

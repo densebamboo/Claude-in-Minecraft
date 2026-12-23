@@ -477,7 +477,7 @@ public final class FarSight {
         long t0 = System.nanoTime();
         View v = view(g); v.from = g.getEyePosition(); v.ways.clear(); v.far.clear();
         if (passed != null && g.tickCount % 1200 < SCAN_EVERY) passed(g).clear(); // (a minute on: the weak ones looked at again)
-        Vec3 eye = g.getEyePosition(), f = round == 0 ? g.getViewVector(1f) : Vec3.directionFromRotation(0, g.getYHeadRot() + 90 * round); if (round == 0) { v.land = v.fresh; v.to = v.till; v.fresh = new Map[8]; v.till = new double[8]; }
+        Vec3 eye = g.getEyePosition(), f = round == 0 ? g.getViewVector(1f) : Vec3.directionFromRotation(0, g.getYHeadRot() + 90 * round); if (round == 0 || v.fresh == null) { /* (his first look after a server's start goes left, at tick 8) */ v.land = v.fresh; v.to = v.till; v.fresh = new Map[8]; v.till = new double[8]; }
         Vec3 r = f.cross(new Vec3(0, 1, 0)); r = r.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : r.normalize(); Vec3 u = r.cross(f).normalize();
         double reach = reach(level);
         int w = dense ? DENSE_W : FAN_W, hh = dense ? DENSE_H : FAN_H;

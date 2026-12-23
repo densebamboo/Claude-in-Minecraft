@@ -43,17 +43,17 @@ public final class Craft implements Move {
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (how == null) { End e = craft(g, k); if (e == null) return null; if (station.stands()) Client.of(g).close(); how = e; } return station.back(g, k, how);
     }
-    private final Station station = new Station(); private End how;
+    private Station station = new Station(); private End how; private boolean own;
     private End craft(ClaudeEntity g, Keys k) {
         if (plan == null) { Object p = plan(g); if (p instanceof String no) return End.cant(no); had = Stacks.on(g).getOrDefault(what, 0); }
         if (at >= plan.size()) { if (opened) Client.of(g).close(); int made = Stacks.on(g).getOrDefault(what, 0) - had; String out = "made " + made + " " + Stacks.id(what) + (plan.size() > 1 ? ", by way of " + plan.stream().limit(plan.size() - 1).map(x -> x.times * x.per + " " + Stacks.id(x.makes)).collect(Collectors.joining(", then ")) : ""); String on = made > 0 ? com.claudemod.entity.life.OwnEvents.wear(g, new ItemStack(what)) : null; if (on != null) out += ", and it's " + on; ClaudeMod.LOGGER.info("[Claude craft] {} (Craft.tick)", out); return End.done(out); }
         Go go = plan.get(at); AbstractContainerMenu m = g.containerMenu;
-        if (go.wide == 0) { if (sub == null) { if (m != g.inventoryMenu) Client.of(g).close(); sub = new Smelt(Stacks.id(go.cells[0]), go.times, fuel); } End e = sub.tick(g, k); if (e == null) return null; sub = null; at++; return e.ok() ? null : End.cant("the " + Stacks.id(go.makes) + " for it: " + e.says()); }
+        if (go.wide == 0) { if (sub == null) { if (m != g.inventoryMenu) Client.of(g).close(); sub = new Smelt(Stacks.id(go.cells[0]), go.times, fuel, false); } End e = sub.tick(g, k); if (e == null) return null; sub = null; at++; return e.ok() ? null : End.cant("the " + Stacks.id(go.makes) + " for it: " + e.says()); }
         int[] grid = grid(m, go);
         if (sub != null && grid != null) { sub = null; opened = true; } // (at once: whatever comes at him in between would have his hands, and the window be shut)
         if (sub != null) { End e = sub.tick(g, k); if (e == null) return null; sub = null; return Client.of(g).shut ? null : End.cant("the crafting table opened no 3x3 grid: " + e.says()); }
         if (grid == null && m != g.inventoryMenu) { Client.of(g).close(); return null; }
-        if (grid == null) { BlockPos t = station.sets() ? null : table(g); if (t == null) { End e = station.down(g, k, Craft::table); return e == null || e.ok() ? null : End.cant(Stacks.id(go.makes) + " takes a 3x3 grid, and no crafting table is in your reach" + e.says()); } sub = new Use(t, null, null, false, 1, 0); return null; }
+        if (grid == null) { BlockPos t = station.sets() ? null : table(g); if (t == null) { End e = station.down(g, k, Craft::table); return e == null || e.ok() || own(g) ? null : End.cant(Stacks.id(go.makes) + " takes a 3x3 grid, and no crafting table is in your reach" + e.says()); } sub = new Use(t, null, null, false, 1, 0); return null; }
         String no = fill(g, m, grid, go); if (no != null) { if (opened) Client.of(g).close(); return End.cant(no); } at++; return null;
     }
     private static boolean table(BlockState s) { return s.getBlock() instanceof CraftingTableBlock || s.is(net.neoforged.neoforge.common.Tags.Blocks.PLAYER_WORKSTATIONS_CRAFTING_TABLES); }
@@ -92,19 +92,28 @@ public final class Craft implements Move {
         of = rm.getRecipes(); made = all; hot = more; return heat ? hot : made;
     }
 
+    /** No table for him anywhere, and enough on him for one: that first, the rest out of what's left. (12-23: at the start of every life "no table", with three logs on him, and 17 calls behind it fell away.) */
+    private boolean own(ClaudeEntity g) {
+        if (own || Place.slot(g, s -> tables(s.getItem())) >= 0) return false; own = true; var all = recipes(g, !fuel.isBlank());
+        for (Item i : all.keySet().stream().filter(Craft::tables).sorted(Comparator.comparing(i -> i != net.minecraft.world.item.Items.CRAFTING_TABLE)).toList()) {
+            var stock = stock(g); List<Go> first = steps(all, i, 1, stock); if (first == null || first.stream().anyMatch(Go::big)) continue; stock.merge(i, -1, (a, b) -> a + b == 0 ? null : a + b); List<Go> then = steps(all, what, count, stock); if (then == null) continue;
+            first.addAll(then); plan = first; at = 0; station = new Station(); return true; }
+        return false;
+    }
+    private static boolean tables(Item i) { return i instanceof net.minecraft.world.item.BlockItem b && table(b.getBlock().defaultBlockState()); }
     /** Fills in the plan; or a String: why there's none. */
     private Object plan(ClaudeEntity g) {
         var all = recipes(g, !fuel.isBlank()); Map<Item, Integer> stock = stock(g);
         List<Item> named = Stacks.called(name); if (named.isEmpty()) return "nothing in this game is called " + name; List<Item> can = named.stream().filter(all::containsKey).toList();
         if (can.isEmpty()) return Stacks.id(named.get(0)) + " isn't made in a crafting grid" + ways(g, named.get(0)); if (can.size() > 1) return "more than one is called " + name + ": " + can.stream().map(Stacks::id).collect(Collectors.joining(", "));
-        what = can.get(0); burns = stock.keySet().stream().filter(i -> Stacks.is(new ItemStack(i), fuel)).findFirst().orElse(null); List<Go> steps = steps(all, stock); if (steps == null) { String lacks = "for " + count + " " + Stacks.id(what) + " you're short of " + short_.stream().sorted(Comparator.comparingInt(Craft::sum)).limit(3).map(l -> l.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).collect(Collectors.joining(" + "))).distinct().collect(Collectors.joining(", or ")) + ways(g, what);
-            List<Go> heat = fuel.isBlank() ? steps(recipes(g, true), stock) : null; return lacks + (heat == null ? "" : ". With `fuel` named it can be done: " + heat.stream().filter(x -> x.wide == 0).map(x -> x.times + " " + Stacks.id(x.cells[0])).collect(Collectors.joining(", ")) + " would go through a furnace first"); }
+        what = can.get(0); burns = stock.keySet().stream().filter(i -> Stacks.is(new ItemStack(i), fuel)).findFirst().orElse(null); List<Go> steps = steps(all, what, count, stock); if (steps == null) { String lacks = "for " + count + " " + Stacks.id(what) + " you're short of " + short_.stream().sorted(Comparator.comparingInt(Craft::sum)).limit(3).map(l -> l.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).collect(Collectors.joining(" + "))).distinct().collect(Collectors.joining(", or ")) + ways(g, what);
+            List<Go> heat = fuel.isBlank() ? steps(recipes(g, true), what, count, stock) : null; return lacks + (heat == null ? "" : ". With `fuel` named it can be done: " + heat.stream().filter(x -> x.wide == 0).map(x -> x.times + " " + Stacks.id(x.cells[0])).collect(Collectors.joining(", ")) + " would go through a furnace first"); }
         plan = steps; return null;
     }
     /** The first of these he could make in a grid, table and all steps between, out of what's on him; null: none. */
     public static Item could(ClaudeEntity g, List<Item> of) {
         var all = recipes(g, false); var stock = stock(g); var reach = reach(all, stock);
-        return of.stream().filter(reach::contains).filter(i -> { Craft c = new Craft("", 1, null); c.what = i; return c.steps(all, stock) != null; }).findFirst().orElse(null);
+        return of.stream().filter(reach::contains).filter(i -> new Craft("", 1, null).steps(all, i, 1, stock) != null).findFirst().orElse(null);
     }
     private static Map<Item, Integer> stock(ClaudeEntity g) { Map<Item, Integer> stock = new LinkedHashMap<>(); for (ItemStack s : g.getInventory().items) if (!s.isEmpty() && plain(s)) stock.merge(s.getItem(), s.getCount(), Integer::sum); return stock; }
     /** What can be made at all out of that, whatever the number. */
@@ -112,9 +121,9 @@ public final class Craft implements Move {
         Set<Item> reach = new HashSet<>(stock.keySet()); for (boolean more = true; more; ) { more = false; for (var e : all.entrySet()) if (!reach.contains(e.getKey()) && e.getValue().stream().anyMatch(r -> r.cells.stream().allMatch(c -> c == null || c.stream().anyMatch(reach::contains)))) more |= reach.add(e.getKey()); }
         return reach;
     }
-    /** What makes it out of that; null: something's missing. */
-    private List<Go> steps(Map<Item, List<R>> all, Map<Item, Integer> stock) {
-        Set<Item> reach = reach(all, stock); left = 20_000; List<Go> steps = new ArrayList<>(); return make(all, reach, what, count, new LinkedHashMap<>(stock), new HashSet<>(), steps).isEmpty() ? steps : null;
+    /** What makes that many of it out of stock, which is left with the rest; null: something's missing. */
+    private List<Go> steps(Map<Item, List<R>> all, Item it, int n, Map<Item, Integer> stock) {
+        Set<Item> reach = reach(all, stock); left = 20_000; List<Go> steps = new ArrayList<>(); return make(all, reach, it, n, stock, new HashSet<>(), steps).isEmpty() ? steps : null;
     }
     /** What he burns, of what's on him. */ private Item burns;
     private int left; /** What each of its own recipes lacks. */ private final List<Map<String, Integer>> short_ = new ArrayList<>();

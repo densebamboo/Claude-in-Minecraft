@@ -135,7 +135,7 @@ public final class Body {
     public static Object make(Mind m, String tool, JsonObject in) {
         for (Act a : ACTS) if (a.name().equals(tool)) {
             Object o = a.make().of(m, in); if (!in.has("until") || !(o instanceof Move v)) return o;
-            try { return new Until(v, Collect.kind(in.get("until").getAsString())); } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) { return "failed: " + e.getMessage(); }
+            String kind = in.get("until").getAsString().strip(); try { return new Until(v, Collect.kind(kind)); } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) { var id = net.minecraft.resources.ResourceLocation.tryParse(kind.toLowerCase(java.util.Locale.ROOT).replace(' ', '_')); return id != null && net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.containsKey(id) ? new Until(v, id.toString()) : "failed: `until` takes a block or a creature, and none is called " + kind + "."; }
         }
         return "failed: there is no tool called " + tool + ".";
     }

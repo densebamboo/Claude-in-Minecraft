@@ -36,14 +36,17 @@ final class Station {
     End down(ClaudeEntity g, Keys k, Predicate<BlockState> kind) {
         if (stands) return End.cant("; the one you set down at " + Job.xyz(at) + " is out of your reach");
         if (sets == null) {
-            if (hole == null) { int slot = Place.slot(g, s -> s.getItem() instanceof BlockItem b && kind.test(b.getBlock().defaultBlockState())); if (slot < 0 || way != null) return go(g, k, kind); it = g.getInventory().getItem(slot).copy(); BlockPos feet = g.blockPosition();
-            at = BlockPos.betweenClosedStream(feet.offset(-2, -1, -2), feet.offset(2, 1, 2)).filter(p -> g.level().getBlockState(p).canBeReplaced() && g.level().getFluidState(p).isEmpty() && Place.in(g, p) == null && Place.click(g, g.getEyePosition(), p, it, s -> true) != null).map(BlockPos::immutable).min(Comparator.comparingDouble(p -> p.distSqr(feet))).orElse(null);
+            if (hole == null) { int slot = Place.slot(g, s -> s.getItem() instanceof BlockItem b && kind.test(b.getBlock().defaultBlockState())); if (slot < 0 || way != null) return go(g, k, kind); it = g.getInventory().getItem(slot).copy(); at = room(g, it);
             if (at == null) { at = wall(g); if (at == null) return End.cant("; there's one on you, and no room for it round you"); hole = new Dig(at, null, false, true); } }
             if (hole != null) { End e = hole.tick(g, k); if (e == null) return null; if (!e.ok()) return End.cant("; there's one on you, and no room for it round you: " + e.says()); }
             sets = new Place(at, (BlockItem) it.getItem(), s -> true, Job.id(it.getItem()), true);
         }
         End e = sets.tick(g, k); if (e == null) return null; if (!e.ok()) return End.cant("; the one on you won't go down: " + e.says());
         stands = true; Body.of(g).set.put(at, g.level().getBlockState(at).getBlock()); return e;
+    }
+    /** The nearest free spot round him he can set that down on; null: none. */
+    static BlockPos room(ClaudeEntity g, ItemStack it) {
+        BlockPos feet = g.blockPosition(); return BlockPos.betweenClosedStream(feet.offset(-2, -1, -2), feet.offset(2, 1, 2)).filter(p -> g.level().getBlockState(p).canBeReplaced() && g.level().getFluidState(p).isEmpty() && Place.in(g, p) == null && Place.click(g, g.getEyePosition(), p, it, s -> true) != null).map(BlockPos::immutable).min(Comparator.comparingDouble(p -> p.distSqr(feet))).orElse(null);
     }
     /** A block of the wall round him that it can stand in, so he stays shut in: out of his reach none, none that's somebody's or that lets sand down, none he knows to be open behind. (Death 61, 12-23: he dug two of his own wall away for the room, and nine seconds later a zombie stood in it.) */
     private static BlockPos wall(ClaudeEntity g) {

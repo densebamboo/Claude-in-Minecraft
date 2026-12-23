@@ -17,6 +17,7 @@ import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -47,7 +48,7 @@ final class Dig implements Move {
     /** His mind's own order: gone already is done. (For what's part of a job it's a cell that gave nothing.) */
     private Dig said() { says = true; return this; }
     /** Off that block, to where he still has it in sight, breaking and setting nothing. */
-    static Walk aside(ClaudeEntity g, BlockPos at) { return new Walk(() -> at, 4, v -> !Collect.on(v, at) && sight(g, v.add(0, g.getEyeHeight(), 0), at) != null, true, false).known(true); }
+    static Walk aside(ClaudeEntity g, BlockPos at) { return new Walk(() -> at, 4, v -> !Collect.on(v, at) && sight(g, eye(g, v), at) != null, true, false).known(true); }
 
     @Override public String now() { return walk != null ? walk.now() + " to dig" : "digging " + (was == null ? "" : Way.name(was) + " at ") + Job.xyz(at); }
     @Override public End soon(ClaudeEntity g) { return was == null ? null : End.done("the " + Way.name(was) + " at " + Job.xyz(at) + (gets(was, g.getInventory().getItem(Math.max(0, tool(g, was, with)))) ? "" : ", which gives nothing with what's on you")); }
@@ -65,11 +66,11 @@ final class Dig implements Move {
         if (leaf != null) { walk = null; hold(g, k, leaf, tool(g, g.level().getBlockState(leaf.getBlockPos()), null), r -> how = Math.min(r, 0)); return null; }
         if (h == null) {
             if (walk == null) Body.why(g, (g.isInWater() && !g.onGround() ? "you're afloat, and from where the water holds you" : "from where you stand") + " there's no sight of the " + Way.name(s) + " at " + Job.xyz(at), "no sight of the {} at {} from {}: over to where there is (Dig.tick)", Way.name(s), Job.xyz(at), g.position());
-            if (walk == null) walk = new Walk(() -> at, 6, v -> { Vec3 eye = v.add(0, g.getEyeHeight(), 0); return !floats(g, v) && (sight(g, eye, at) != null || through(g, eye, at, theirs) != null || !foot && bares(g, v)); }, foot, theirs).known(foot);
+            if (walk == null) walk = new Walk(() -> at, 6, v -> { Vec3 eye = eye(g, v); return !floats(g, v) && (sight(g, eye, at) != null || through(g, eye, at, theirs) != null || !foot && bares(g, v)); }, foot, theirs).known(foot);
             End e = walk.tick(g, k); return e == null || e.ok() ? null : e;
         }
-        if (walk != null) stand = walk.end(); walk = null; hold(g, k, h, tool(g, s, with), r -> how = r);
-        if (stand != null && g.isInWater()) { Vec3 d = stand.subtract(g.position()); if (d.length() < 1.5) { if (d.horizontalDistance() > 0.1) k.walk = d.multiply(1, 0, 1); k.jump = d.y > 0.05; } } // (against the current, and up where he swam: it took him out of sight of it again and again)
+        if (walk != null || stand == null) { stand = walk == null ? null : walk.end(); if (stand == null || stand.distanceTo(g.position()) > 1.2) stand = g.position().add(g.getDeltaMovement().scale(4)); } // (or where he comes to rest)
+        walk = null; hold(g, k, h, tool(g, s, with), r -> how = r); if (g.isInWater() && stand.distanceTo(g.position()) < 1.5) Walk.hold(g, k, stand);
         return null;
     }
     private Vec3 stand;
@@ -105,17 +106,22 @@ final class Dig implements Move {
         k.slot = slot; k.look = h.getLocation(); k.exact = true; k.on = h.getBlockPos(); k.work = () -> then.accept(Body.of(g).left.hold(g, h));
     }
 
+    /** Where his eyes are once he's at that spot, as he fits in there: upright, crouched under a low roof, flat in water under a block. (By the height they had just then, as he swam: at the surface, upright, he saw nothing of it, 80 times in 59 s before one ore.) */
+    static Vec3 eye(ClaudeEntity g, Vec3 v) {
+        Pose as = Pose.STANDING; for (Pose p : new Pose[] {Pose.STANDING, Pose.CROUCHING, Pose.SWIMMING}) if ((p != Pose.SWIMMING || g.level().getFluidState(BlockPos.containing(v)).is(FluidTags.WATER)) && !g.level().getBlockCollisions(g, g.getDimensions(p).makeBoundingBox(v).deflate(0.001)).iterator().hasNext()) { as = p; break; }
+        return v.add(0, g.getEyeHeight(as), 0);
+    }
     /** A point of that block his crosshair can be on from there, nothing between; null: none in reach. */
     static BlockHitResult sight(ClaudeEntity g, Vec3 eye, BlockPos p) {
         double r = g.blockInteractionRange(); BlockHitResult best = null; if (eye.distanceToSqr(Vec3.atCenterOf(p)) > (r + 1) * (r + 1)) return null;
-        for (AABB b : g.level().getBlockState(p).getShape(g.level(), p, CollisionContext.of(g)).toAabbs()) for (double x : AT) for (double y : AT) for (double z : AT) {
+        for (AABB b : g.level().getBlockState(p).getShape(g.level(), p, CollisionContext.of(g)).toAabbs()) for (double x : SEES) for (double y : SEES) for (double z : SEES) {
             Vec3 to = new Vec3(p.getX() + b.minX + x * b.getXsize(), p.getY() + b.minY + y * b.getYsize(), p.getZ() + b.minZ + z * b.getZsize());
             BlockHitResult h = clip(g, eye, to); if (h.getType() == HitResult.Type.MISS || !h.getBlockPos().equals(p) || h.getLocation().distanceToSqr(eye) > r * r) continue;
             if (x == 0.5 && y == 0.5 && z == 0.5) return h; if (best == null) best = h;
         }
         return best;
     }
-    static final double[] AT = {0.5, 0.1, 0.9};
+    static final double[] AT = {0.5, 0.1, 0.9}; private static final double[] SEES = {0.5, 0.02, 0.98}; // (right behind its faces: along a wall he sees one at a slant)
     /** What his crosshair is on when he looks at that point. */
     static BlockHitResult clip(ClaudeEntity g, Vec3 eye, Vec3 to) { return g.level().clip(new ClipContext(eye, to.add(to.subtract(eye).normalize()), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, g)); }
 

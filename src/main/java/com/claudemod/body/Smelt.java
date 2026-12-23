@@ -62,7 +62,7 @@ final class Smelt implements Move {
     /** The furnace in his reach that does it, the quickest first. What's in the way, or null. */
     private String find(ClaudeEntity g) {
         net.minecraft.world.phys.Vec3 on = Body.of(g).stood; BlockPos from = BlockPos.containing(on); int r = (int) Math.ceil(g.blockInteractionRange()), best = Integer.MAX_VALUE, seen = 0; for (BlockPos p : BlockPos.betweenClosedStream(from.offset(-r, -r, -r), from.offset(r, r + 1, r)).map(BlockPos::immutable).sorted(Comparator.comparingDouble(p -> p.distSqr(from))).toList()) {
-            BlockState s = g.level().getBlockState(p); if (!(s.getBlock() instanceof AbstractFurnaceBlock) || Use.sight(g, on.add(0, g.getEyeHeight(), 0), p) == null) continue; seen++; var t = type(s);
+            BlockState s = g.level().getBlockState(p); if (!(s.getBlock() instanceof AbstractFurnaceBlock) || Use.sight(g, Dig.eye(g, on), p) == null) continue; seen++; var t = type(s);
             var rec = recipe(g, t); if (rec != null && rec.value().getCookingTime() < best) { best = rec.value().getCookingTime(); at = p; type = t; recipe = rec; } }
         return at != null ? null : seen == 0 ? "no furnace is in your reach" : item + " doesn't smelt in the furnace here";
     }

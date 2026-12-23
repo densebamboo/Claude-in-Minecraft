@@ -25,7 +25,7 @@ final class Station {
         if (way == null) {
             if (look == null) look = new Collect.Look(kind, p -> true); if (!look.run(g, 5_000_000)) return null; if (look.best == null) return End.cant(", and there's none for it on you"); far = look.best;
             double off = Math.sqrt(far.distToCenterSqr(g.position())); if (off > 32) return End.cant(", and there's none for it on you; the nearest you've seen is at " + Job.xyz(far) + ", " + Math.round(off) + " blocks off");
-            way = new Walk(() -> far, 6, v -> Use.sight(g, v.add(0, g.getEyeHeight(), 0), far) != null, true, false).known(true);
+            way = new Walk(() -> far, 6, v -> Use.sight(g, Dig.eye(g, v), far) != null, true, false).known(true);
         }
         End e = way.tick(g, k); if (e == null) return null; if (!e.ok()) return End.cant("; you didn't get to the one at " + Job.xyz(far) + ": " + e.says()); there = 1; Body.of(g).stood = g.position(); return null; // (from here on he looks for it round this spot, not round where he was told)
     }

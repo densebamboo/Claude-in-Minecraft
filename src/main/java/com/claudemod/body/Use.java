@@ -53,7 +53,7 @@ final class Use implements Move {
         return over(g, c);
     }
     /** Where his eyes are for that click, when he stands there. */
-    private Vec3 eye(ClaudeEntity g, Vec3 at) { return at.add(0, crouch ? g.getEyeHeight(net.minecraft.world.entity.Pose.CROUCHING) : g.getEyeHeight(), 0); }
+    private Vec3 eye(ClaudeEntity g, Vec3 at) { return crouch ? at.add(0, g.getEyeHeight(net.minecraft.world.entity.Pose.CROUCHING), 0) : Dig.eye(g, at); }
     /** With his eyes there, he can click it. */
     private boolean from(ClaudeEntity g, Vec3 eye) { if (block != null) { Vec3 d = eye.subtract(eye(g, Vec3.atBottomCenterOf(block))); return sight(g, eye, block) != null && (!g.level().getBlockState(block).isBed(g.level(), block, g) || Math.abs(d.x) <= 3 && Math.abs(d.y) <= 2 && Math.abs(d.z) <= 3); /* (a bed takes nobody from further off: ServerPlayer.bedInRange) */ } Vec3 at = Keys.near(eye, who); return eye.distanceTo(at) <= g.entityInteractionRange() && Keys.open(g, eye, at); }
 

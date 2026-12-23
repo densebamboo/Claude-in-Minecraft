@@ -53,7 +53,7 @@ final class Pack {
         private int has(ClaudeEntity g) { return g.getInventory().items.stream().filter(t -> java.util.Arrays.stream(kinds).anyMatch(n -> Dig.named(t, n))).mapToInt(net.minecraft.world.item.ItemStack::getCount).sum(); }
         /** Nothing between his eyes from there and them, or it falls back at his feet. */
         private boolean free(ClaudeEntity g, Vec3 from) {
-            BlockPos p = to.get(); var h = g.level().clip(new net.minecraft.world.level.ClipContext(from.add(0, g.getEyeHeight(), 0), who != null ? who.getEyePosition() : Vec3.atCenterOf(p), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
+            BlockPos p = to.get(); var h = g.level().clip(new net.minecraft.world.level.ClipContext(Dig.eye(g, from), who != null ? who.getEyePosition() : Vec3.atCenterOf(p), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
             return h.getType() == net.minecraft.world.phys.HitResult.Type.MISS || who == null && h.getBlockPos().equals(p);
         }
     }

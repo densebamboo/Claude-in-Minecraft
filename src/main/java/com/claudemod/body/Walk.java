@@ -91,8 +91,8 @@ public final class Walk implements Move {
         if (!foot || from.getY() - g.getBlockY() < 2) return ""; Way back = way(g, Way.here(g), from, 1, null, Double.POSITIVE_INFINITY, 0); // shortcut: a tick's look, no word of it when that's too short
         return back.run(15_000_000) && (back.end == null || back.unseen()) ? "you're " + (from.getY() - g.getBlockY()) + " lower than where you set out, and over what you've seen there's no way back up on foot" : "";
     }
-    /** Where the way he has ends; null: he has none. */
-    Vec3 end() { return path == null ? null : path.get(path.size() - 1).at(); }
+    /** Where the way he has ends; null: he has none that leads there. */
+    Vec3 end() { return path == null || !last ? null : path.get(path.size() - 1).at(); }
     private boolean gasp; private BlockPos from; private double near; private int nearAt;
 
     // ------------------------------------------------------------------ the way
@@ -326,6 +326,7 @@ public final class Walk implements Move {
     private void swim(ClaudeEntity g, Keys k) {
         Along at = along(g.position()); Way.Step a = step(at.step), b = step(at.step + 1); boolean out = b.c.kind != Way.Kind.SWIM;
         Vec3 to = out && !b.c.wet ? b.at() : spot(at.on + 2) /* (never to the middle of a wet cell and no further: there he let go, and the current held him in front of it) */, d = to.subtract(g.position()); k.walk = d.horizontalDistance() < 0.1 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); boolean digs = !a.c.wet && stop == at.step + 1; if ((a.c.wet || digs) && work(g, k, at.step)) return; if (stuck(g, at, 40)) { held(g, a, b); return; }
+        if (ok != null && last && at.step + 2 >= path.size() && b.c.kind == Way.Kind.SWIM && b.at().distanceTo(g.position()) < 1.2) { hold(g, k, b.at()); return; } // (what he sees from that spot he sees from there, not a head higher)
         if (digs && k.work != null) { d = a.at().subtract(g.position()); k.walk = d.horizontalDistance() < 0.2 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); k.jump = d.y + 0.5 > 0; return; } // (he floats where he is till it's out of his way)
         if (out) { k.jump = b.c.floor > g.getY() - 0.1; k.sprint = true; if (k.walk != Vec3.ZERO) k.look = g.getEyePosition().add(k.walk.normalize().scale(4)); return; }
         BlockPos in = g.blockPosition(); boolean air = k.top = g.level().getBlockState(b.cell().above()).isAir() && b.c.floor >= in.getY();
@@ -335,6 +336,8 @@ public final class Walk implements Move {
         else k.jump = dy > 0;
     }
 
+    /** In the water upright and still at that spot, against a current too, as a player does with jump and sneak: his work goes on from there. */
+    static void hold(ClaudeEntity g, Keys k, Vec3 at) { Vec3 d = at.subtract(g.position()).subtract(g.getDeltaMovement().scale(4)); k.walk = d.horizontalDistance() < 0.06 ? Vec3.ZERO : d.multiply(1, 0, 1); k.jump = d.y > 0.05; k.sneak = d.y < -0.3; k.sprint = false; }
     /** Under water he goes where he looks: that much higher or lower, and where he walks to. */
     static void dive(ClaudeEntity g, Keys k, double dy) {
         k.sprint = true; k.look = g.getEyePosition().add(k.walk.normalize().scale(3).add(0, Math.max(-3, Math.min(3, dy * 4)), 0)); k.jump = dy > 0.1; k.sneak = k.walk == Vec3.ZERO && dy < -0.1; if (k.jump && k.walk == Vec3.ZERO) k.walk = Vec3.directionFromRotation(0, g.getYRot()); // (no swim without W: the jump key alone is half as fast, and nothing against bubbles that pull down)

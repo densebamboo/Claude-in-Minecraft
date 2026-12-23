@@ -57,7 +57,7 @@ final class Place implements Move {
             if (!s.canBeReplaced() && Direction.stream().allMatch(f -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at).relative(f, 2), at, t, at, f, Vec3.atCenterOf(at).relative(f, 0.5)) == null)) { BlockPos free = there != null ? null : Station.room(g, t); return there != null ? there : End.cant(Way.name(s) + " stands at " + spot + (free == null ? "" : "; free beside you is " + Job.xyz(free))); }
             if (Direction.stream().allMatch(d -> g.level().getBlockState(at.relative(d)).getShape(g.level(), at.relative(d)).isEmpty())) return End.cant("there's nothing beside " + spot + " to set it against");
         }
-        if (walk == null) walk = new Walk(() -> at, 6, v -> !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && click(g, v.add(0, g.getEyeHeight(), 0), at, t, ok) != null, foot, false).known(foot);
+        if (walk == null) walk = new Walk(() -> at, 6, v -> !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && click(g, Dig.eye(g, v), Dig.eye(g, v).y - v.y, at, t, ok) != null, foot, false).known(foot);
         End e = walk.tick(g, k); return e == null || e.ok() ? null : End.cant("you find no spot round " + spot + " to stand on from where a click sets " + what + " down there");
     }
 
@@ -78,9 +78,11 @@ final class Place implements Move {
     }
 
     /** The click from that eye that sets it there so that `ok` holds, by the game's own placement rule; null: none. */
-    static BlockHitResult click(ClaudeEntity g, Vec3 eye, BlockPos at, ItemStack t, Predicate<BlockState> ok) {
-        double r = g.blockInteractionRange(); if (eye.distanceToSqr(Vec3.atCenterOf(at)) > (r + 1.5) * (r + 1.5)) return null;
-        for (int n = 0; n < 7; n++) { BlockPos on = n == 6 ? at : at.relative(Direction.values()[n]); var shape = g.level().getBlockState(on).getShape(g.level(), on); if (shape.isEmpty()) continue; AABB b = shape.bounds(); // (6: the grass in that cell, the slab a second one goes on)
+    static BlockHitResult click(ClaudeEntity g, Vec3 eye, BlockPos at, ItemStack t, Predicate<BlockState> ok) { return click(g, eye, g.getEyeHeight(), at, t, ok); }
+    /** high: how far over his feet that eye is. What opens under a click he clicks on crouched (set), so it's seen from there. (Over the door he saw it only upright: he crouched, stood up, crouched, for five minutes.) */
+    private static BlockHitResult click(ClaudeEntity g, Vec3 up, double high, BlockPos at, ItemStack t, Predicate<BlockState> ok) {
+        Vec3 low = up.add(0, Math.min(0, g.getEyeHeight(net.minecraft.world.entity.Pose.CROUCHING) - high), 0), eye = up; double r = g.blockInteractionRange(); if (eye.distanceToSqr(Vec3.atCenterOf(at)) > (r + 1.5) * (r + 1.5)) return null;
+        for (int n = 0; n < 7; n++) { BlockPos on = n == 6 ? at : at.relative(Direction.values()[n]); var shape = g.level().getBlockState(on).getShape(g.level(), on); if (shape.isEmpty()) continue; AABB b = shape.bounds(); eye = ClaudeEntity.usableBlock(g.serverLevel(), on) ? low : up; // (6: the grass in that cell, the slab a second one goes on)
             for (Direction f : n == 6 ? Direction.values() : new Direction[] {Direction.values()[n].getOpposite()}) for (double u : Dig.AT) for (double v : Dig.AT) {
                 var x = f.getAxis(); double px = x == Direction.Axis.X ? f.getStepX() > 0 ? 1 : 0 : u, py = x == Direction.Axis.Y ? f.getStepY() > 0 ? 1 : 0 : x == Direction.Axis.X ? u : v, pz = x == Direction.Axis.Z ? f.getStepZ() > 0 ? 1 : 0 : v;
                 Vec3 to = new Vec3(on.getX() + b.minX + px * b.getXsize(), on.getY() + b.minY + py * b.getYsize(), on.getZ() + b.minZ + pz * b.getZsize()); if (eye.distanceToSqr(to) > r * r) continue;

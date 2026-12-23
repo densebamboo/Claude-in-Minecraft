@@ -147,7 +147,7 @@ public final class Window {
         return paid ? End.done("made trade " + n) : End.cant("not enough on you for trade " + n + ": " + Stacks.say(o.getCostA()) + (o.getCostB().isEmpty() ? "" : " + " + Stacks.say(o.getCostB())));
     }
 
-    public static Move craft(String item, int count) { return new Craft(item, count); }
+    public static Move craft(String item, int count, String fuel) { return new Craft(item, count, fuel); }
     public static Move smelt(String item, int count, String fuel) { return new Smelt(item, count, fuel); }
     /** A right-click: Use. */
     public static Move use(net.minecraft.core.BlockPos block, net.minecraft.world.entity.Entity who, String with, boolean crouch, int times, int hold) { return new Use(block, who, with, crouch, times, hold); }

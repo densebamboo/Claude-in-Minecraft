@@ -20,7 +20,7 @@ final class Station {
     End down(ClaudeEntity g, Keys k, Predicate<BlockState> kind) {
         if (stands) return End.cant("; the one you set down at " + Job.xyz(at) + " is out of your reach");
         if (sets == null) {
-            int slot = Place.slot(g, s -> s.getItem() instanceof BlockItem b && kind.test(b.getBlock().defaultBlockState())); if (slot < 0) return End.cant(" and none on you"); it = g.getInventory().getItem(slot).copy(); BlockPos feet = g.blockPosition();
+            int slot = Place.slot(g, s -> s.getItem() instanceof BlockItem b && kind.test(b.getBlock().defaultBlockState())); if (slot < 0) return End.cant(", and there's none for it on you"); it = g.getInventory().getItem(slot).copy(); BlockPos feet = g.blockPosition();
             at = BlockPos.betweenClosedStream(feet.offset(-2, -1, -2), feet.offset(2, 1, 2)).filter(p -> g.level().getBlockState(p).canBeReplaced() && g.level().getFluidState(p).isEmpty() && Place.in(g, p) == null && Place.click(g, g.getEyePosition(), p, it, s -> true) != null).map(BlockPos::immutable).min(Comparator.comparingDouble(p -> p.distSqr(feet))).orElse(null);
             if (at == null) return End.cant("; there's one on you, and no room for it round you"); sets = new Place(at, (BlockItem) it.getItem(), s -> true, Job.id(it.getItem()), true);
         }

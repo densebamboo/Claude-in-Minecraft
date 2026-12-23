@@ -29,7 +29,12 @@ final class Smelt implements Move {
     @Override public double left(ClaudeEntity g) { return recipe == null || !(g.containerMenu instanceof AbstractFurnaceMenu m) || !m.isLit() ? -1 : (count - got() - m.getBurnProgress()) * recipe.value().getCookingTime(); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (one == null) { for (ItemStack s : g.getInventory().items) if (one == null && Stacks.is(s, item)) one = s.copyWithCount(1); if (one == null) return End.cant("there's no " + item + " on you"); int have = have(g); if (count <= 0) count = have; if (have < count) return End.cant("there are only " + have + " " + item + " on you"); String no = find(g); if (no != null) return End.cant(no); sub = new Use(at, null, null, false, 1, 0); }
+        if (how == null) { End e = smelt(g, k); if (e == null || !station.stands()) return e; Client.of(g).close(); how = e; } return station.back(g, k, how);
+    }
+    private final Station station = new Station(); private End how;
+    private End smelt(ClaudeEntity g, Keys k) {
+        if (one == null) { for (ItemStack s : g.getInventory().items) if (one == null && Stacks.is(s, item)) one = s.copyWithCount(1); if (one == null) return End.cant("there's no " + item + " on you"); int have = have(g); if (count <= 0) count = have; if (have < count) return End.cant("there are only " + have + " " + item + " on you"); }
+        if (at == null) { String no = station.sets() ? "" : find(g); if (no != null) { End e = station.down(g, k, s -> s.getBlock() instanceof AbstractFurnaceBlock && recipe(g, type(s)) != null); return e == null || e.ok() ? null : End.cant(no + e.says()); } sub = new Use(at, null, null, false, 1, 0); }
         if (sub != null) { End e = sub.tick(g, k); if (e == null) return null; sub = null; if (!(g.containerMenu instanceof AbstractFurnaceMenu)) return Client.of(g).shut ? null : End.cant("the furnace at " + at.toShortString() + " didn't open: " + e.says()); open = true; }
         if (!(g.containerMenu instanceof AbstractFurnaceMenu m)) { if (!(g.level().getBlockState(at).getBlock() instanceof AbstractFurnaceBlock)) return End.cant("the furnace is gone; " + tally()); sub = new Use(at, null, null, false, 1, 0); return null; } // (his hands or feet were needed elsewhere)
         ItemStack inside = m.getSlot(0).getItem(); if (!inside.isEmpty() && !ItemStack.isSameItem(inside, one)) return end(g, End.cant(Stacks.say(inside) + " is in it already")); ItemStack res = recipe.value().getResultItem(g.registryAccess());
@@ -48,9 +53,10 @@ final class Smelt implements Move {
     /** The furnace in his reach that does it, the quickest first. What's in the way, or null. */
     private String find(ClaudeEntity g) {
         net.minecraft.world.phys.Vec3 on = Body.of(g).stood; BlockPos from = BlockPos.containing(on); int r = (int) Math.ceil(g.blockInteractionRange()), best = Integer.MAX_VALUE, seen = 0; for (BlockPos p : BlockPos.betweenClosedStream(from.offset(-r, -r, -r), from.offset(r, r + 1, r)).map(BlockPos::immutable).sorted(Comparator.comparingDouble(p -> p.distSqr(from))).toList()) {
-            BlockState s = g.level().getBlockState(p); if (!(s.getBlock() instanceof AbstractFurnaceBlock) || Use.sight(g, on.add(0, g.getEyeHeight(), 0), p) == null) continue; seen++; RecipeType<? extends AbstractCookingRecipe> t = s.getBlock() instanceof BlastFurnaceBlock ? RecipeType.BLASTING : s.getBlock() instanceof SmokerBlock ? RecipeType.SMOKING : RecipeType.SMELTING; // (a mod's own kind: most go by the furnace's recipes)
+            BlockState s = g.level().getBlockState(p); if (!(s.getBlock() instanceof AbstractFurnaceBlock) || Use.sight(g, on.add(0, g.getEyeHeight(), 0), p) == null) continue; seen++; var t = type(s);
             var rec = recipe(g, t); if (rec != null && rec.value().getCookingTime() < best) { best = rec.value().getCookingTime(); at = p; type = t; recipe = rec; } }
         return at != null ? null : seen == 0 ? "no furnace is in your reach" : item + " doesn't smelt in the furnace here";
     }
+    private static RecipeType<? extends AbstractCookingRecipe> type(BlockState s) { return s.getBlock() instanceof BlastFurnaceBlock ? RecipeType.BLASTING : s.getBlock() instanceof SmokerBlock ? RecipeType.SMOKING : RecipeType.SMELTING; } // (a mod's own kind: most go by the furnace's recipes)
     @SuppressWarnings("unchecked") private <T extends AbstractCookingRecipe> RecipeHolder<T> recipe(ClaudeEntity g, RecipeType<?> t) { return (RecipeHolder<T>) g.getServer().getRecipeManager().getRecipeFor((RecipeType<T>) t, new SingleRecipeInput(one), g.level()).orElse(null); }
 }

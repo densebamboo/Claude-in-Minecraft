@@ -33,12 +33,12 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** A thing made in a crafting grid out of what's on him, and all that goes into it made first: any mod's, by the game's own recipes. What's missing it says, and gets nothing. */
 final class Craft implements Move {
-    private final String name; private final int count;
+    private final String name, fuel; private final int count;
     private List<Go> plan; private Item what; private int at, had, wait; private Move sub; private boolean opened;
-    /** One filling of the grid, done that many times: the thing in each cell (null: none), row by row, that wide. */
+    /** One filling of the grid, done that many times: the thing in each cell (null: none), row by row, that wide; 0: no grid, its one thing goes through the furnace. */
     private record Go(Item makes, int per, int wide, Item[] cells, int times) { boolean big() { return wide > 2 || cells.length > wide * 2; } }
-    Craft(String name, int count) { this.name = name; this.count = Math.max(1, count); }
-    @Override public String now() { return "crafting " + count + " " + name; }
+    Craft(String name, int count, String fuel) { this.name = name; this.count = Math.max(1, count); this.fuel = fuel == null ? "" : fuel; }
+    @Override public String now() { return "crafting " + count + " " + name + (sub instanceof Smelt ? ", " + sub.now() : ""); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (how == null) { End e = craft(g, k); if (e == null || !station.stands()) return e; Client.of(g).close(); how = e; } return station.back(g, k, how);
@@ -47,7 +47,9 @@ final class Craft implements Move {
     private End craft(ClaudeEntity g, Keys k) {
         if (plan == null) { Object p = plan(g); if (p instanceof String no) return End.cant(no); had = Stacks.on(g).getOrDefault(what, 0); }
         if (at >= plan.size()) { if (opened) Client.of(g).close(); int made = Stacks.on(g).getOrDefault(what, 0) - had; String out = "made " + made + " " + Stacks.id(what) + (plan.size() > 1 ? ", by way of " + plan.stream().limit(plan.size() - 1).map(x -> x.times * x.per + " " + Stacks.id(x.makes)).collect(Collectors.joining(", then ")) : ""); ClaudeMod.LOGGER.info("[Claude craft] {} (Craft.tick)", out); return End.done(out); }
-        Go go = plan.get(at); AbstractContainerMenu m = g.containerMenu; int[] grid = grid(m, go);
+        Go go = plan.get(at); AbstractContainerMenu m = g.containerMenu;
+        if (go.wide == 0) { if (sub == null) { if (m != g.inventoryMenu) Client.of(g).close(); sub = new Smelt(Stacks.id(go.cells[0]), go.times, fuel); } End e = sub.tick(g, k); if (e == null) return null; sub = null; at++; return e.ok() ? null : End.cant("the " + Stacks.id(go.makes) + " for it: " + e.says()); }
+        int[] grid = grid(m, go);
         if (sub != null && grid != null) { sub = null; opened = true; } // (at once: whatever comes at him in between would have his hands, and the window be shut)
         if (sub != null) { End e = sub.tick(g, k); if (e == null) return null; sub = null; return Client.of(g).shut ? null : End.cant("the crafting table opened no 3x3 grid: " + e.says()); }
         if (grid == null && m != g.inventoryMenu) { Client.of(g).close(); return null; }
@@ -77,23 +79,34 @@ final class Craft implements Move {
 
     /** Nothing done to it since it was made: what's enchanted, named or filled isn't used up for a craft. */
     private static boolean plain(ItemStack s) { return s.getComponentsPatch().isEmpty(); }
-    private record R(ItemStack makes, int wide, List<Set<Item>> cells) {}
-    private static Object of; private static Map<Item, List<R>> made; private static final Map<Ingredient, Set<Item>> OPTIONS = new IdentityHashMap<>();
-    private static Map<Item, List<R>> recipes(ClaudeEntity g) {
-        var rm = g.getServer().getRecipeManager(); if (of == rm.getRecipes() && made != null) return made; Map<Item, List<R>> all = new LinkedHashMap<>(); OPTIONS.clear();
+    /** ticks: how long the furnace has one of it, 0 for the grid's. */
+    private record R(ItemStack makes, int wide, List<Set<Item>> cells, int ticks) {}
+    private static Object of; private static Map<Item, List<R>> made, hot; private static final Map<Ingredient, Set<Item>> OPTIONS = new IdentityHashMap<>();
+    /** What makes what: in the grid, or, `heat`, in the furnace too. */
+    private static Map<Item, List<R>> recipes(ClaudeEntity g, boolean heat) {
+        var rm = g.getServer().getRecipeManager(); if (of == rm.getRecipes() && made != null) return heat ? hot : made; Map<Item, List<R>> all = new LinkedHashMap<>(); OPTIONS.clear();
         for (RecipeHolder<CraftingRecipe> h : rm.getAllRecipesFor(RecipeType.CRAFTING)) { CraftingRecipe r = h.value(); ItemStack out = r.getResultItem(g.registryAccess()); var in = r.getIngredients(); if (r.isSpecial() || out.isEmpty() || in.isEmpty() || in.size() > 9) continue; int wide = r instanceof ShapedRecipe s ? s.getWidth() : in.size() <= 4 ? 2 : 3;
-            List<Set<Item>> cells = in.stream().map(i -> i.isEmpty() ? null : OPTIONS.computeIfAbsent(i, x -> Arrays.stream(x.getItems()).map(ItemStack::getItem).collect(Collectors.toCollection(java.util.LinkedHashSet::new)))).toList(); if (cells.stream().anyMatch(c -> c != null && c.isEmpty())) continue; all.computeIfAbsent(out.getItem(), k -> new ArrayList<>()).add(new R(out, wide, cells)); } // (one with an empty tag in it can't be made)
-        of = rm.getRecipes(); return made = all;
+            List<Set<Item>> cells = in.stream().map(i -> i.isEmpty() ? null : OPTIONS.computeIfAbsent(i, x -> Arrays.stream(x.getItems()).map(ItemStack::getItem).collect(Collectors.toCollection(java.util.LinkedHashSet::new)))).toList(); if (cells.stream().anyMatch(c -> c != null && c.isEmpty())) continue; all.computeIfAbsent(out.getItem(), k -> new ArrayList<>()).add(new R(out, wide, cells, 0)); } // (one with an empty tag in it can't be made)
+        Map<Item, List<R>> more = new LinkedHashMap<>(); all.forEach((i, l) -> more.put(i, new ArrayList<>(l)));
+        for (var h : rm.getAllRecipesFor(RecipeType.SMELTING)) { var r = h.value(); ItemStack out = r.getResultItem(g.registryAccess()); Set<Item> in = r.getIngredients().stream().flatMap(i -> Arrays.stream(i.getItems())).map(ItemStack::getItem).collect(Collectors.toCollection(java.util.LinkedHashSet::new)); if (!out.isEmpty() && !in.isEmpty()) more.computeIfAbsent(out.getItem(), k -> new ArrayList<>()).add(new R(out, 0, List.of(in), Math.max(1, r.getCookingTime()))); }
+        of = rm.getRecipes(); made = all; hot = more; return heat ? hot : made;
     }
 
     /** Fills in the plan; or a String: why there's none. */
     private Object plan(ClaudeEntity g) {
-        var all = recipes(g); Map<Item, Integer> stock = new LinkedHashMap<>(); for (ItemStack s : g.getInventory().items) if (!s.isEmpty() && plain(s)) stock.merge(s.getItem(), s.getCount(), Integer::sum);
+        var all = recipes(g, !fuel.isBlank()); Map<Item, Integer> stock = new LinkedHashMap<>(); for (ItemStack s : g.getInventory().items) if (!s.isEmpty() && plain(s)) stock.merge(s.getItem(), s.getCount(), Integer::sum);
         List<Item> named = Stacks.called(name); if (named.isEmpty()) return "nothing in this game is called " + name; List<Item> can = named.stream().filter(all::containsKey).toList();
         if (can.isEmpty()) return Stacks.id(named.get(0)) + " isn't made in a crafting grid" + ways(g, named.get(0)); if (can.size() > 1) return "more than one is called " + name + ": " + can.stream().map(Stacks::id).collect(Collectors.joining(", "));
-        what = can.get(0); Set<Item> reach = new HashSet<>(stock.keySet()); for (boolean more = true; more; ) { more = false; for (var e : all.entrySet()) if (!reach.contains(e.getKey()) && e.getValue().stream().anyMatch(r -> r.cells.stream().allMatch(c -> c == null || c.stream().anyMatch(reach::contains)))) more |= reach.add(e.getKey()); } // (what can be made at all out of what's on him)
-        left = 20_000; List<Go> steps = new ArrayList<>(); if (!make(all, reach, what, count, stock, new HashSet<>(), steps).isEmpty()) return "for " + count + " " + Stacks.id(what) + " you're short of " + short_.stream().sorted(Comparator.comparingInt(Craft::sum)).limit(3).map(l -> l.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).collect(Collectors.joining(" + "))).distinct().collect(Collectors.joining(", or ")) + ways(g, what); plan = steps; return null;
+        what = can.get(0); burns = stock.keySet().stream().filter(i -> Stacks.is(new ItemStack(i), fuel)).findFirst().orElse(null); List<Go> steps = steps(all, stock); if (steps == null) { String lacks = "for " + count + " " + Stacks.id(what) + " you're short of " + short_.stream().sorted(Comparator.comparingInt(Craft::sum)).limit(3).map(l -> l.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).collect(Collectors.joining(" + "))).distinct().collect(Collectors.joining(", or ")) + ways(g, what);
+            List<Go> heat = fuel.isBlank() ? steps(recipes(g, true), stock) : null; return lacks + (heat == null ? "" : ". With `fuel` named it can be done: " + heat.stream().filter(x -> x.wide == 0).map(x -> x.times + " " + Stacks.id(x.cells[0])).collect(Collectors.joining(", ")) + " would go through a furnace first"); }
+        plan = steps; return null;
     }
+    /** What makes it out of that; null: something's missing. */
+    private List<Go> steps(Map<Item, List<R>> all, Map<Item, Integer> stock) {
+        Set<Item> reach = new HashSet<>(stock.keySet()); for (boolean more = true; more; ) { more = false; for (var e : all.entrySet()) if (!reach.contains(e.getKey()) && e.getValue().stream().anyMatch(r -> r.cells.stream().allMatch(c -> c == null || c.stream().anyMatch(reach::contains)))) more |= reach.add(e.getKey()); } // (what can be made at all out of what's on him)
+        left = 20_000; List<Go> steps = new ArrayList<>(); return make(all, reach, what, count, new LinkedHashMap<>(stock), new HashSet<>(), steps).isEmpty() ? steps : null;
+    }
+    /** What he burns, of what's on him. */ private Item burns;
     private int left; /** What each of its own recipes lacks. */ private final List<Map<String, Integer>> short_ = new ArrayList<>();
     /** Adds to steps what makes n more of it, taking from stock; what's missing for that, by the recipe that lacks the least. */
     private Map<String, Integer> make(Map<Item, List<R>> all, Set<Item> reach, Item it, int n, Map<Item, Integer> stock, Set<Item> path, List<Go> steps) {
@@ -104,6 +117,7 @@ final class Craft implements Move {
                 if (got.size() < want) for (Item o : e.getKey()) { if (!reach.contains(o) || !all.containsKey(o) || path.contains(o)) continue; Map<Item, Integer> st2 = new LinkedHashMap<>(st); List<Go> go2 = new ArrayList<>(); int more = want - got.size(); if (!make(all, reach, o, more, st2, path, go2).isEmpty()) continue; st = st2; go.addAll(go2); takes(Set.of(o), st, got, want); break; }
                 if (got.size() < want) { Set<Item> o = e.getKey(); lack.merge(o.size() == 1 ? Stacks.id(o.iterator().next()) : o.stream().limit(3).map(Stacks::id).collect(Collectors.joining(" or ")) + (o.size() > 3 ? " (or " + (o.size() - 3) + " more)" : ""), want - got.size(), Integer::sum); continue; }
                 for (int i = 0; i < want; i++) lay[i % times][e.getValue().get(i / times)] = got.get(i); }
+            if (r.wide == 0 && burns != null) { int one = new ItemStack(burns).getBurnTime(RecipeType.SMELTING), want = one <= 0 ? 0 : (times * r.ticks + one - 1) / one, has = st.getOrDefault(burns, 0); if (has < want) lack.merge(Stacks.id(burns), want - has, Integer::sum); else if (want > 0) st.merge(burns, -want, (a, b) -> a + b == 0 ? null : a + b); } // (what it burns can't go into the piece as well)
             if (lack.isEmpty()) { int max = Arrays.stream(lay).flatMap(Arrays::stream).filter(java.util.Objects::nonNull).mapToInt(i -> new ItemStack(i).getMaxStackSize()).min().orElse(64); for (int i = 0; i < times; ) { int j = i; while (j < times && j - i < max && Arrays.equals(lay[j], lay[i])) j++; go.add(new Go(it, per, r.wide, lay[i], j - i)); i = j; } st.merge(it, times * per, Integer::sum); }
             if (path.size() == 1) short_.add(lack); if (best == null || sum(lack) < sum(best) || lack.isEmpty() && best.isEmpty() && go.size() < bestSteps.size()) { best = lack; bestStock = st; bestSteps = go; } }
         path.remove(it); if (best == null) return Map.of(Stacks.id(it), n); if (best.isEmpty()) { stock.clear(); stock.putAll(bestStock); steps.addAll(bestSteps); } return best;

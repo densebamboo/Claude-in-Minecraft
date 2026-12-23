@@ -27,6 +27,7 @@ final class PickUp implements Move {
     PickUp(String what, int count, boolean theirs) { this.what = what; this.count = count; this.theirs = theirs; }
 
     @Override public String now() { return "picking up " + (now == null ? what.isEmpty() ? "what lies there" : what : say(now)); }
+    @Override public End soon(ClaudeEntity g) { return want.stream().max(Comparator.comparingDouble(g::distanceToSqr)).map(i -> new End(left.isEmpty(), "the last is " + say(i) + (left.isEmpty() ? "" : "; left lying: " + String.join("; ", left)))).orElse(null); }
     @Override public double left(ClaudeEntity g) { return want.stream().mapToDouble(g::distanceTo).max().orElse(0) * Way.RUN; }
 
     @Override public End tick(ClaudeEntity g, Keys k) {

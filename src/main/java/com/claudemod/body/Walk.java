@@ -58,6 +58,7 @@ public final class Walk implements Move {
     Walk(Supplier<BlockPos> to, double within, Predicate<Vec3> ok, boolean foot, boolean theirs) { this.to = to; this.within = within; this.ok = ok; this.foot = foot; this.theirs = theirs; }
 
     @Override public String now() { return "walking to " + Job.xyz(goal == null ? to.get() : goal) + (path == null ? ", finding the way" : ""); }
+    @Override public End soon(ClaudeEntity g) { return path == null || !last ? null : End.done("you'll be at " + Job.xyz(path.get(path.size() - 1).cell())); }
     /** At the pace he has had: a way is reckoned at a sprint, and over open ground he jumps along, a fifth quicker. */
     @Override public double left(ClaudeEntity g) { if (path == null || !last) return -1; double n = Way.time(g, path, i); return n * Math.max(0.8, Math.min(1, (g.tickCount - began) / Math.max(1, told - n))); }
 

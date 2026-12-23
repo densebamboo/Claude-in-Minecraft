@@ -45,7 +45,7 @@ public final class Mind {
 
     /** One tool call of his. */
     static final class Call {
-        final String id, name; final JsonObject in; Job job; boolean told, /* the conversation that made it is over: its end comes as a line */ loose; int at; Door.In open;
+        final String id, name; final JsonObject in; Job job; boolean told, /* the conversation that made it is over: its end comes as a line */ loose; int at, /* he has heard that its end is near, and till this tick that counts */ near; Door.In open;
         Call(String id, String name, JsonObject in) { this.id = id; this.name = name; this.in = in; }
         String says() { return name + (in.size() == 0 ? "" : " " + ADDRESS.matcher(in.toString()).replaceAll("[address]")); }
     }
@@ -163,8 +163,8 @@ public final class Mind {
         body(them); wear(); given(); watch(); gazing = gaze(them);
         if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, " + (gap(g).isEmpty() ? "safe" : "but" + gap(g)) + Tools.dawn(g) + (g.coverStays() ? ". You stay in there till you say otherwise: go anywhere, or `stop` with only \"cover\"" : ". Your body climbs out by itself " + (g.reflexCover() != 0 ? "once what's about has gone" : "when it's light"))); Job.close(g); } } // (a night in cover is no job for a pair of hands)
         if (hands != null && hands.job.ended >= 0) end();
-        while (hands == null && !line.isEmpty()) begin(line.poll());
-        if (hands != null) { headway(); ending(); } else { along(); safe(); }
+        while (hands == null && !line.isEmpty()) { Call c = line.poll(); if (!begin(c)) fall(c); }
+        if (hands != null) { headway(); ending(); overdue(); } else { along(); safe(); }
         eyes();
         for (Call c : List.copyOf(owed.values())) if (c.name.equals("wait") && g.tickCount - c.at >= 20 * Math.min(WAIT_MAX, Tools.num(c.in, "timeout_seconds", WAIT_MAX)))
             answer(c, "No news. The wait ended after " + (g.tickCount - c.at) / 20 + " seconds.", null);
@@ -172,20 +172,23 @@ public final class Mind {
         talk.tick();
     }
 
-    /** The job whose end he has heard of before it came; an end he hasn't been told yet, that goes along with the next thing. */
-    private Job near; boolean unheard;
+    /** An end he hasn't been told yet, that goes along with the next thing. */
+    boolean unheard;
     /**
-     * Nothing comes after his job and its end is about an answer of his away (9 of 10 took under 5.7 s): he hears it now, thinks while his body is still at it, and what he calls waits behind it.
+     * Nothing comes after his job, or only what's done in a moment ("collect, craft, look": stage 3121), and its end is about an answer of his away (9 of 10 took under 5.7 s): he hears it now, thinks while his body is still at it, and what he calls waits behind it.
      * Before, his hands had nothing for 19 of 148 minutes of the dragon run (12-22) while he thought. Under a second it isn't worth it: he'd choose without knowing how it went. (stage 3117)
      */
     private void ending() {
-        if (nearly() || !line.isEmpty() || resting() || g.tickCount % 5 != 0 || !talk.hears()) return; double n = com.claudemod.body.Body.of(g).left(); if (n < 20 || n > 120) return;
-        near = hands.job; event("[body] About " + Math.round(n / 20) + " s left on job " + near.id + ", nothing after it.", true);
+        if (hands.near > 0 || !line.stream().allMatch(c -> Tools.brief(c.name)) || resting() || g.tickCount % 5 != 0 || !talk.hears()) return; double n = com.claudemod.body.Body.of(g).left(); if (n < 20 || n > 120) return;
+        int till = g.tickCount + (int) n + 20; hands.near = till; line.forEach(c -> c.near = till); /* (it's right to within a second) */ var how = com.claudemod.body.Body.of(g).soon(); // (told only that it was ending, he waited to see how: 7 times out of 7, the dragon run of 12-22)
+        event("[body] About " + Math.round(n / 20) + " s left on job " + hands.job.id + (line.isEmpty() ? ", nothing after it." : ", and after it only " + String.join(", ", line.stream().map(c -> "`" + c.says() + "`").toList()) + ".") + (how == null ? "" : (how.ok() ? " On track: " : " So far: ") + how.says() + ".") + " If you know what comes next, call it now instead of `wait`: it begins the moment this is over, and only if it went well.", true);
     }
-    /** His job is one he knows is about to end. */
-    boolean nearly() { return hands != null && hands.job == near; }
+    /** His job is one he knows is about to end, and it isn't late. */
+    boolean nearly() { return hands != null && g.tickCount < hands.near; }
+    /** It is: what he has called since hears that it waits, as it would have without the word (death 33, the dragon run of 12-23: nine blocks round himself behind a walk his own backing off kept from its end, and 9 s without a word; stage 3122). */
+    private void overdue() { if (hands.near > 0 && !nearly() && line.stream().anyMatch(c -> owed.containsKey(c.id))) wake = true; }
     /** That end is no reason to ask him: he knew it was coming, it went well, and he has the next thing in line or is thinking of it. */
-    boolean rides(Call c) { boolean r = c.job != null && c.job == near && !c.job.trouble() && (!line.isEmpty() || !talk.hears()); unheard |= r; return r; }
+    boolean rides(Call c) { boolean r = c.near > 0 && c.job != null && !c.job.trouble() && (!line.isEmpty() || !talk.hears()); unheard |= r; return r; }
 
     private UUID with; private Vec3 spot; private int turnedAt; private boolean gazing; // (who has his eyes; the spot he looked at last, and when he turned)
     /** A look is his head turning: to that person, who keeps his eyes, or to that spot for a while. Whoever speaks gets them too. */
@@ -285,6 +288,7 @@ public final class Mind {
         for (Job o : g.jobs) if (o != j && o.what.equals(j.what) && o.ended >= 0 && g.tickCount - o.ended < 20 * 600) was = o;
         String again = was != null && was.trouble() && j.trouble() ? " This is the same as last time, " + (g.tickCount - was.ended) / 20 + " s ago." : "";
         answer(c, "Job " + j.id + " " + String.join("; ", j.said.subList(Math.max(0, j.said.size() - 4), j.said.size())) + (j.said.isEmpty() ? "" : ". ") + "It is " + j.result + again + " " + Tools.you(g), null);
+        if (j.trouble()) fall(c);
         freeSince = g.tickCount; freeSaid = false;
     }
     /** He died and hasn't been told: what he calls now he meant for the body that died (the dragon run of 12-22, 06:10:01: five blocks against the lava, set 650 off in another world; stage 2958). */
@@ -293,13 +297,18 @@ public final class Mind {
     private String over = "You died"; private net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> world;
     private void over(String how) { over = how; died = true; List<Call> off = new ArrayList<>(line); line.clear(); for (Call c : off) tooLate(c); }
     void tooLate(Call c) { answer(c, over + " before `" + c.says() + "` began.", "failed"); }
-    /** One call of his, its turn come. */
-    void begin(Call c) {
+    /** The last call of his hands that failed: the rest of its answer may still be on its way. */
+    Call bad;
+    /** A call of his hands failed: what he lined up behind it was meant for after it went well, so it falls away, and he hears that with it. (He'd line up more if he could count on that, he said on 12-22; stage 3119) */
+    void fall(Call c) { if (!com.claudemod.body.Body.on() || !Tools.hands(c.name)) return; bad = c; List<Call> off = List.copyOf(line); line.clear(); for (Call x : off) fell(x, c); }
+    void fell(Call x, Call c) { if (x.name.equals("look") || x.name.equals("know")) begin(x); else answer(x, "`" + x.says() + "` fell away, unbegun: `" + c.says() + "` before it failed.", "failed"); }
+    /** One call of his, its turn come; false: it failed there and then. */
+    boolean begin(Call c) {
         String r;
         try { r = Tools.run(this, c); }
         catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude mind] {} threw", c.says(), e); r = "failed: the tool broke (" + e.getClass().getSimpleName() + "). That's a fault in it, not in what you asked."; }
-        if (r != null) { answer(c, r, r.startsWith("failed") ? "failed" : null); return; }
-        hands = c; watched = null;
+        if (r != null) { boolean no = r.startsWith("failed"); answer(c, r, no ? "failed" : null); return !no; }
+        hands = c; watched = null; return true;
     }
     void answer(Call c, String text, String status) {
         owed.remove(c.id); ClaudeMod.LOGGER.info("[Claude mind] {} -> {}{}", c.says(), status == null ? "" : "(" + status + ") ", text.replace("\n", " // "));
@@ -328,7 +337,7 @@ public final class Mind {
         ClaudeLife.interrupt(g, "you stopped it", false); follow = null; List<Call> off = new ArrayList<>(line); line.clear();
         if (hands != null) end();
         g.lastStep = null; // (what he was at is none of his now, as when a new job begins: left on enter_portal, he was held in the portal he stood in and through it 4 s after his stop)
-        for (Call c : off) answer(c, "You stopped `" + c.says() + "` before it began.", "failed");
+        for (Call c : off) answer(c, "You stopped `" + c.says() + "` before it began.", "failed"); bad = null;
         return was == null ? "Your hands were free already." : "Stopped: " + was + "." + (g.holdingCover() ? " You're still shut in your cover" + (gap(g).isEmpty() ? "" : ", but" + gap(g)) + "." : "");
     }
     /** Nothing on his mind: no answer awaited, no call open, nothing to send. */

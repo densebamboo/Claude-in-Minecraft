@@ -83,9 +83,17 @@ public final class Reflex {
     Reflex(ClaudeEntity p) { this.p = p; }
 
     public void tick(Keys k) {
-        bolts = keeps = false; acts(k); if (!bolts) floor(k); if (!keeps) run = null;
+        bolts = keeps = false; acts(k); if (!bolts) floor(k); if (!keeps) run = null; else lost();
         if (k.hit != null && !p.onGround() && p.isSprinting() && lands(k.walk, false, k.sprint, 1) && !lands(k.walk, false, false, 0.6)) k.hit = null; // (a blow at a sprint takes four tenths of his pace, Player.attack: in the middle of a leap he fell short by it)
         if (p.isInWater() && (p.isUnderWater() || !p.onGround()) && k.walk.lengthSqr() < 1e-6 && !k.jump && !k.sneak && k.work == null && !Window.up(p)) k.jump = true; // (nothing to do, or he's still finding the way: his head stays over the water)
+    }
+    /** What his order has lost to that: ticks without a turn, and where he was at the first of them. He hears it after 8 s, and each time it has doubled (death 28, the dragon run of 12-23: 95 s and 110 blocks away from the hole he was digging, and no word of it; stage 3120). */
+    private Move order; private int lost; private Vec3 left;
+    private void lost() {
+        Move his = Body.of(p).move; if (his != order) { order = his; lost = 0; } if (his == null) return; if (lost++ == 0) left = p.position();
+        var j = com.claudemod.mind.Job.on(p); if (j == null || lost % 160 != 0 || Integer.bitCount(lost / 160) != 1) return;
+        String on = onHim(20).stream().sorted(java.util.Comparator.comparingDouble(p::distanceToSqr)).limit(4).map(m -> m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " " + Math.round(m.distanceTo(p)) + " off").collect(java.util.stream.Collectors.joining(", "));
+        Body.tell(p, "Job " + j.id + " (" + j.what + ") got no turn for " + lost / 20 + " of its " + (p.tickCount - j.began) / 20 + " s: " + does + ". You're " + Math.round(p.position().distanceTo(left)) + " blocks from where that began, " + Fight.at(left) + "." + (on.isEmpty() ? "" : " On you: " + on + ".") + " It goes on when that's over, unless you stop it.", true);
     }
     /** His feet are this one's now, not his move's: what doesn't get on meanwhile isn't blocked. */
     boolean holds() { return up || stuck > 0 || keeps; }

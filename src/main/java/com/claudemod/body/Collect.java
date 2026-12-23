@@ -61,6 +61,10 @@ final class Collect implements Move {
     private int got(ClaudeEntity g) { return had == null ? 0 : Stacks.on(g).entrySet().stream().filter(e -> counts(e.getKey())).mapToInt(e -> e.getValue() - had.getOrDefault(e.getKey(), 0)).sum(); }
 
     @Override public String now() { return "collecting " + what + (now == null ? "" : ", " + now.now()); }
+    @Override public End soon(ClaudeEntity g) {
+        var lies = lie.stream().filter(ItemEntity::isAlive).toList(); int got = got(g), n = lies.stream().mapToInt(i -> i.getItem().getCount()).sum(); var far = lies.stream().max(Comparator.comparingDouble(g::distanceToSqr));
+        return new End(got + n + (now instanceof Dig ? 1 : 0) >= count, got + " of " + count + " on you" + far.map(i -> ", " + n + " lying at " + Job.xyz(i.blockPosition())).orElse("") + (now instanceof Dig ? ", the next block at " + Job.xyz(at) : "") + (lost.isEmpty() ? "" : "; " + String.join("; ", lost.values())));
+    }
     /** The block he's at, the way to what lies there, and for what's missing after that the pace he has had so far. */
     @Override public double left(ClaudeEntity g) {
         var lies = lie.stream().filter(ItemEntity::isAlive).toList(); int out = got(g) + lies.stream().mapToInt(i -> i.getItem().getCount()).sum(), more = count - out - (now instanceof PickUp ? 0 : 1); double n = now == null ? -1 : now instanceof PickUp ? 0 : now.left(g);

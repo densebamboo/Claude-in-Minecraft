@@ -71,6 +71,7 @@ public final class Body {
     public String now() { return move == null ? "" : move.now(); }
     public int got() { return move == null ? 0 : move.got(); }
     public double left() { return move == null ? -1 : move.left(g); }
+    public End soon() { return move == null ? null : move.soon(g); }
 
     /** A fact for his mind. wakes: he hears it now, else with the next thing. */
     public static void tell(ClaudeEntity g, String text, boolean wakes) { Mind.of(g).event("[body] " + text, wakes); }

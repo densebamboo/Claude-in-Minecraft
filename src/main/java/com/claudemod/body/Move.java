@@ -12,4 +12,6 @@ public interface Move {
     default int got() { return 0; }
     /** Ticks till it's over, as near as can be told while he's at it; -1: no telling. */
     default double left(ClaudeEntity g) { return -1; }
+    /** How it's going, once there's a telling: ok when nothing stands against it any more. */
+    default End soon(ClaudeEntity g) { return null; }
 }

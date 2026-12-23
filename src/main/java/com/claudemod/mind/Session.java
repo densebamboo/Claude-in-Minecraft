@@ -45,10 +45,11 @@ final class Session implements Mind.Talk {
         ClaudeMod.LOGGER.info("[Claude mind] call {}: {}", asks, c.says());
         if (c.name.equals("stop")) { boolean news = m.wake; int was = toldAt; String by = toldBy; m.stop(c); if (!news) { toldAt = was; toldBy = by; } } // (how his own stop ended things is nothing to break in with: what he calls next in that answer stays open)
         else if (c.name.equals("wait")) { if (m.owed.values().stream().anyMatch(o -> o != c && o.name.equals("wait"))) reply(c, "You're waiting already: one `wait` is enough.", false); return; } // (each came back with the same words, and his next answer held one more: up to six at a time)
+        else if (m.bad != null && c.at - m.bad.at < WRITING && Door.with(m.bad.id) == Door.with(c.id)) m.fell(c, m.bad); // (the rest of the answer whose call failed)
         else if (c.name.equals("say") && !script) { String r = Tools.run(m, c); if (!"Said.".equals(r)) m.answer(c, r, r.startsWith("failed") ? "failed" : null); }
         else if (Tools.hands(c.name) && (m.died || diedTold && before(c.id))) m.tooLate(c);
         else if (script || Tools.hands(m, c) && (m.hands != null || !m.line.isEmpty())) { m.line.add(c); if (!script && !m.nearly()) m.running(c); }
-        else m.begin(c);
+        else if (!m.begin(c)) m.fall(c);
     }
     /** A call from the answer he was writing when he was last told something: he reads that once all of its calls are back, so none of them is held open. */
     private boolean before(String id) { if (toldBy == null) return false; var with = Door.with(toldBy); return with == null ? m.g.tickCount - toldAt < WRITING : with.containsKey(id); }

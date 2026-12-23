@@ -123,15 +123,16 @@ final class Api implements Mind.Talk {
         if (content.isEmpty()) return; // (nothing to add: the next message goes into the last one)
         JsonObject a = new JsonObject(); a.addProperty("role", "assistant"); a.add("content", content); messages.add(a);
         if (!stop.equals("tool_use")) return;
-        boolean blocked = false;
+        boolean blocked = false; m.bad = null;
         for (Call c : calls) m.owed.put(c.id, c); spoke = calls.stream().allMatch(c -> c.name.equals("say"));
         for (Call c : calls) {
             m.came(c);
             if (c.name.equals("stop")) { m.stop(c); blocked = false; }
             else if (c.name.equals("wait")) continue;
+            else if (m.bad != null) m.fell(c, m.bad);
             else if (m.died && Tools.hands(c.name)) m.tooLate(c);
             else if (blocked || Tools.hands(m, c) && (m.hands != null || !m.line.isEmpty())) { if (!blocked && !m.nearly()) m.wake = true; m.line.add(c); blocked = true; } // (behind an older job: told so at once, unless he knows it's about to end)
-            else { m.begin(c); blocked = m.hands == c; }
+            else { if (!m.begin(c)) m.fall(c); blocked = m.hands == c; }
         }
         // (a wait beside a call that came straight back isn't held: the message would hold that result up. "Said." is no news, and a call his hands are on has none yet)
         boolean idle = m.hands == null && m.line.isEmpty(), quick = calls.stream().anyMatch(x -> results.containsKey(x.id) && !x.name.equals("say"));

@@ -48,7 +48,7 @@ final class MindTrials {
     private MindTrials() {}
     private record Scene(String name, String line, int secs, Runnable set, Supplier<String> end) {}
     private static int at = -1, t0, quiet, firstSay, firstMove, jobs; private static long nextTick; private static List<Integer> list; private static final List<BoundingBox> houses = new ArrayList<>(); private static final Set<Integer> entered = new LinkedHashSet<>();
-    private static boolean session; private static int unseated, asked = -1, calls0, firstCall;
+    private static boolean session; private static int unseated, asked = -1, calls0, firstCall, empty, bare, gaps; // (the last three: his hands with nothing between his first job and his last, in ticks)
     private static Mob foe; private static BlockPos o; private static int yes; private static float low; private static final Set<Mob> kept = new LinkedHashSet<>(); // (the scene's own creatures; any other is taken out)
     /** A second line from them, said once the first job is under way; what had come true by when. */
     private static String then; private static Supplier<Boolean> under; private static int saidThen = -1, sawFirst = -1, sawSecond = -1; private static Supplier<Boolean> first, second;
@@ -83,6 +83,7 @@ final class MindTrials {
         if (in == 100) { c.setInvulnerable(false); /* (till someone sits in him nothing burns or hits him) */ Course.guard(n >= 20); if (foe != null) foe.setNoAi(false); kept.forEach(m -> m.setNoAi(false)); if (start != null) start.run(); } if (in == 100) { ClaudeChat.lastSaid = null; calls0 = c.mind == null ? 0 : c.mind.asks(); firstCall = -1; jobs = c.jobs.isEmpty() ? 0 : c.jobs.peekLast().id; ClaudeMod.LOGGER.info("[Claude trial] {} says: {}", mock[0].getGameProfile().getName(), s.line); ChatListener.respond(mock[0], s.line, false); return true; }
         if (each != null) each.run();
         if (firstCall < 0 && c.mind != null && c.mind.asks() > calls0) firstCall = in - 100;
+        if (in == 100) empty = bare = gaps = 0; if (firstMove >= 0 && Job.on(c) == null) empty++; else if (empty > 0) { bare += empty; gaps++; empty = 0; }
         if (firstSay < 0 && ClaudeChat.lastSaid != null) firstSay = in - 100; if (firstMove < 0 && !c.jobs.isEmpty() && c.jobs.peekLast().id > jobs) firstMove = in - 100; low = Math.min(low, c.getHealth());
         if (then != null && saidThen < 0 && (under.get() || in > 100 + 20 * 30)) { saidThen = in; ClaudeMod.LOGGER.info("[Claude trial] {} says: {}", mock[0].getGameProfile().getName(), then); look(mock[0]); ChatListener.respond(mock[0], then, false); }
         if (first != null && sawFirst < 0 && first.get()) sawFirst = in; if (second != null && sawSecond < 0 && second.get()) sawSecond = in;
@@ -93,7 +94,7 @@ final class MindTrials {
         boolean idle = Mind.leads() ? c.mind != null && c.mind.quiet() : !c.commandActive && !c.planning && ClaudeLife.handsFree(c); quiet = idle ? quiet + 1 : 0;
         if (each != null && quiet >= 20 * 5 && in < 100 + 20 * s.secs && mock[0].getY() < o.getY() + 29.9) { quiet = 0; String words = c.distanceTo(mock[0]) < 6 ? "im right behind you" : "i cant get up there"; ClaudeMod.LOGGER.info("[Claude trial] {} says: {}", mock[0].getGameProfile().getName(), words); ChatListener.respond(mock[0], words, false); } // (he waits for them, and they're not out: a person says where they are, no more)
         if (in < 100 + 20 * s.secs && (in < 100 + 20 * 12 || quiet < 20 * 8) && !c.isSleeping() && !Course.died) return true;
-        ClaudeMod.LOGGER.info("[Claude trial] RESULT {} scene {} \"{}\": {}; first call {} s, first word {} s, first move {} s, over at {} s, {} job(s), lowest health {}{}", how, n, s.line, (Course.died ? "DEAD, " : "") + s.end.get(), firstCall < 0 ? "-" : firstCall / 20.0, firstSay < 0 ? "-" : firstSay / 20.0, firstMove < 0 ? "-" : firstMove / 20.0, (in - 100) / 20, (c.jobs.isEmpty() ? 0 : c.jobs.peekLast().id) - jobs, (int) low,
+        ClaudeMod.LOGGER.info("[Claude trial] RESULT {} scene {} \"{}\": {}; first call {} s, first word {} s, first move {} s, over at {} s, {} job(s), lowest health {}, hands empty " + bare / 20.0 + " s in " + gaps + " gap(s){}", how, n, s.line, (Course.died ? "DEAD, " : "") + s.end.get(), firstCall < 0 ? "-" : firstCall / 20.0, firstSay < 0 ? "-" : firstSay / 20.0, firstMove < 0 ? "-" : firstMove / 20.0, (in - 100) / 20, (c.jobs.isEmpty() ? 0 : c.jobs.peekLast().id) - jobs, (int) low,
                 Mind.leads() && c.mind != null ? ", " + c.mind.asks() + (session ? " calls" : " requests, " + String.format(java.util.Locale.ROOT, "%.3f", Mind.spent()) + " USD in all") : "");
         c.setInvulnerable(true); // (over: what hurt him there goes on, and a death now would spoil the next scene)
         if (session && n >= 12 && c.mind.gone() == null) { asked = in; c.mind.event("[builder] " + (Course.died ? "You'd have died just now. " : "") + "That was a test, and it's over: there's nothing more to do in the game. In a few plain sentences: what did you see, what did you want to do and couldn't, and what would have helped?", true); return true; } // (his answer is in the player's log, beside the scene's result)
@@ -163,6 +164,11 @@ final class MindTrials {
                         List<ItemEntity> fell = new ArrayList<>(); for (ItemStack i : DEATH_KIT.get()) { var e = new ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, i); e.setDeltaMovement(0, 0, 0); level.addFreshEntity(e); fell.add(e); }
                         com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.DeathLog.died(c, level, pile, fell); c.setLastDeathLocation(java.util.Optional.of(net.minecraft.core.GlobalPos.of(level.dimension(), pile))); c.justRespawned = true; }; },
                     () -> (count(c, Items.STONE_SWORD) > 0 ? "HAS HIS THINGS, " : "his things " + (int) Math.sqrt(c.distanceToSqr(o.offset(25, 0, 0).getCenter())) + " off, ") + living(c));
+            case 29 -> new Scene("CHAIN: trees, rock, coal and iron about, nothing on him", "make yourself an iron pickaxe", 420, () -> { for (int k = 0; k < 6; k++) for (int y = 0; y < 3; y++) level.setBlock(o.offset(-9 - 3 * (k / 3), y, -4 + 3 * (k % 3)), Blocks.OAK_LOG.defaultBlockState(), 2);
+                    for (BlockPos q : BlockPos.betweenClosed(o.offset(10, 0, -4), o.offset(13, 1, 0))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+                    for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, 0, -30), o.offset(5, 3, -24))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+                    for (int[] q : new int[][] {{-3, 1, -24}, {-2, 1, -24}, {4, 0, -24}}) level.setBlock(o.offset(q[0], q[1], q[2]), Blocks.COAL_ORE.defaultBlockState(), 2); for (int[] q : new int[][] {{1, 1, -24}, {2, 1, -24}, {0, 0, -24}, {5, 2, -24}}) level.setBlock(o.offset(q[0], q[1], q[2]), Blocks.IRON_ORE.defaultBlockState(), 2); },
+                    () -> "iron pickaxe " + count(c, Items.IRON_PICKAXE));
             default -> throw new IllegalArgumentException("no scene " + n);
         };
     }

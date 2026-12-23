@@ -16,6 +16,7 @@ final class Until implements Move {
 
     @Override public String now() { return move.now(); }
     @Override public double left(ClaudeEntity g) { return move.left(g); }
+    @Override public End soon(ClaudeEntity g) { return move.soon(g); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (!began) { began = true; Collect.nearest(g, is, p -> { had.add(p.asLong()); return false; }); }

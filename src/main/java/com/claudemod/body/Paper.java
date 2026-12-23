@@ -194,14 +194,23 @@ final class Paper {
     /** Lists and the like: his own may well hold what's the server's. */ private static final java.util.regex.Pattern LIB = java.util.regex.Pattern.compile("(java|com/google/common|it/unimi)/.*");
     private Object real(Object on, String owner, String name, String desc, Object[] a, boolean made) {
         Type ret = Type.getReturnType(desc); Object in = w.instead(on, owner, name, desc, a); if (in != NO) return in;
-        if (on != null && on.getClass().isArray()) return name.equals("clone") ? copy(on) : w.none(ret);
+        if (on != null && on.getClass().isArray()) { if (!name.equals("clone")) return w.none(ret); Object c = copy(on); w.own(c); return c; }
         Class<?> k = real(owner); if (on != null && (k == null || !k.isInstance(on))) k = on.getClass(); if (k == null) return w.none(ret); Class<?> of = k;
         Method m = methods.computeIfAbsent(k.getName() + "." + name + desc, x -> Optional.ofNullable(method(of, name, desc))).orElse(null); if (m == null) return w.none(ret);
         Object[] args = given(m.getParameterTypes(), a); if (args == null) return w.none(ret); if (!w.may(on, owner, name)) { on = w.apart(on); if (on == null) return w.none(ret); m = method(on.getClass(), name, desc); if (m == null) return w.none(ret); }
-        try { Object r = m.invoke(on, args); r = m.getReturnType().isPrimitive() ? whole(r) : w.seen(r); if (made && !((LIB.matcher(owner).matches() || on instanceof Iterable<?> || on instanceof Map<?, ?>) && r != null && !LIB.matcher(r.getClass().getName().replace('.', '/')).matches()) || name.startsWith("copy")) w.own(r); return r; }
+        boolean lib = LIB.matcher(owner).matches(), theirs = false;
+        if (lib && on == null) for (int i = 0; i < args.length; i++) if (box(args[i]) && !w.his(args[i])) { if (!m.getReturnType().isPrimitive()) theirs = true; else if (!owner.equals("java/util/Objects") && !name.equals("identityHashCode")) args[i] = twin(args[i]); } // (sort, fill, addAll: what it does to the server's, it does to a copy)
+        try { Object r = m.invoke(on, args); r = m.getReturnType().isPrimitive() ? whole(r) : w.seen(r); boolean flow = on instanceof java.util.stream.BaseStream<?, ?>, fresh = made ? !theirs || name.matches("(new|copy).*") : lib && (name.equals("toArray") || !box(on) && (flow || !(r instanceof Map<?, ?>)));
+            boolean put = lib && !flow && m.getReturnType() == Object.class && !(r instanceof Map.Entry<?, ?> && on != null && on.getClass().getName().contains("Entr")); // (what somebody had put in, not what the call made; but an entry of his own map is his)
+            boolean game = r != null && (lib ? !r.getClass().isArray() : on instanceof Iterable<?> || on instanceof Map<?, ?>) && !LIB.matcher(r.getClass().getName().replace('.', '/')).matches();
+            if (fresh && !put && !game || name.startsWith("copy")) w.own(r); return r; }
         catch (InvocationTargetException e) { if (e.getCause() instanceof Thrown || e.getCause() instanceof Enough) throw (RuntimeException) e.getCause(); throw new Thrown(e.getCause()); }
         catch (IllegalAccessException | IllegalArgumentException | LinkageError e) { return w.none(ret); }
     }
+    /** It only holds things. What's got out of the server's (a view, an entry, a list in a list) is the server's as well. */
+    private static boolean box(Object o) { return o instanceof Iterable<?> || o instanceof java.util.Iterator<?> || o instanceof Map<?, ?> || o instanceof Map.Entry<?, ?> || o instanceof java.nio.Buffer || o instanceof com.google.common.collect.Multimap<?, ?> || o instanceof com.google.common.collect.Table<?, ?, ?> || o != null && o.getClass().isArray(); }
+    private static Object twin(Object o) { return o.getClass().isArray() ? copy(o) : o instanceof Map<?, ?> m ? new java.util.LinkedHashMap<>(m) : o instanceof Set<?> s ? new java.util.LinkedHashSet<>(s) : o instanceof java.util.Collection<?> c ? new ArrayList<>(c) : o; }
+    private Object mine(Object arr) { w.own(arr); if (arr instanceof Object[] all) for (Object o : all) if (o != null) mine(o); return arr; }
     private static Object copy(Object arr) { int n = Array.getLength(arr); Object r = Array.newInstance(arr.getClass().getComponentType(), n); System.arraycopy(arr, 0, r, 0, n); return r; }
     private static Method method(Class<?> k, String name, String desc) {
         Deque<Class<?>> todo = new ArrayDeque<>(); Set<Class<?>> been = new HashSet<>(); for (Class<?> c = k; c != null; c = c.getSuperclass()) todo.add(c); if (k.isInterface()) todo.add(Object.class);
@@ -340,7 +349,7 @@ final class Paper {
                         case Opcodes.NEW -> { begin(t); s.push(real(t) == null ? new Thing(t) : new Fresh(t, new Object[0])); }
                         case Opcodes.ANEWARRAY -> { Class<?> k = real(t); s.push(Array.newInstance(k == null ? Object.class : k, num(s.pop()))); w.own(s.top()); }
                         case Opcodes.CHECKCAST -> s.push(cast(s.pop(), t)); default -> s.push(is(s.pop(), t) ? 1 : 0); } }
-                    case AbstractInsnNode.MULTIANEWARRAY_INSN -> { MultiANewArrayInsnNode n = (MultiANewArrayInsnNode) x; int[] d = new int[n.dims]; for (int i = n.dims - 1; i >= 0; i--) d[i] = num(s.pop()); Class<?> k = real(n.desc); for (int i = 0; i < n.dims && k != null; i++) k = k.getComponentType(); s.push(Array.newInstance(k == null ? Object.class : k, d)); }
+                    case AbstractInsnNode.MULTIANEWARRAY_INSN -> { MultiANewArrayInsnNode n = (MultiANewArrayInsnNode) x; int[] d = new int[n.dims]; for (int i = n.dims - 1; i >= 0; i--) d[i] = num(s.pop()); Class<?> k = real(n.desc); for (int i = 0; i < n.dims && k != null; i++) k = k.getComponentType(); s.push(mine(Array.newInstance(k == null ? Object.class : k, d))); }
                     default -> { if (op >= Opcodes.IRETURN && op <= Opcodes.ARETURN) return s.pop(); if (op == Opcodes.RETURN) return null; if (op == Opcodes.ATHROW) { Object e = s.pop(); throw new Thrown(e == null ? new NullPointerException() : e); } plain(op, s); }
                 }
             }

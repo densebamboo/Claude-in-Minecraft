@@ -67,7 +67,7 @@ final class PackTry {
         3113, """
             /give @s othermod:charm
             key nonsense => no mod here has a key called that.*othermod
-            key othermod belt => Belt.*Worn at the waist.*Empty slots: 0 \\(A charm goes here\\)
+            key othermod belt => Belt.*Own 795ab23br4h1.*Worn at the waist.*Empty slots: 0 \\(A charm goes here\\)
             ran open_belt
             put charm in 0 => put 1 charm in slot 0
             look => SLOTS: 0: 1 othermod:charm
@@ -320,7 +320,7 @@ final class PackTry {
         if (s.startsWith("/")) { var out = new ArrayList<String>(); c.getServer().getCommands().performPrefixedCommand(new net.minecraft.commands.CommandSourceStack(new net.minecraft.commands.CommandSource() { @Override public void sendSystemMessage(net.minecraft.network.chat.Component m) { out.add(m.getString()); } @Override public boolean acceptsSuccess() { return true; } @Override public boolean acceptsFailure() { return true; } @Override public boolean shouldInformAdmins() { return false; } }, c.position(), c.getRotationVector(), (ServerLevel) c.level(), 4, "try", c.getDisplayName(), c.getServer(), c), s.substring(1)); return next(l, String.join(" ", out)); }
         if (s.startsWith("wait ")) return since < Integer.parseInt(s.substring(5).strip()) || next(l, "over");
         if (s.startsWith("hungry ")) { c.getFoodData().setFoodLevel(Integer.parseInt(s.substring(7).strip())); return next(l, "so he is"); }
-        if (s.startsWith("ran")) { String want = s.substring(3).strip(), all = String.join(", ", OtherModSends.RAN); boolean ok = want.isEmpty() ? all.isEmpty() : all.contains(want); if (!ok && since < 10) return true; OtherModSends.RAN.clear(); if (!ok) wrong.add("the mod's server got \"" + all + "\", not \"" + want + "\""); return next(new String[] {s}, all); }
+        if (s.startsWith("ran")) { String want = s.substring(3).strip(), all = String.join(", ", OtherModSends.RAN) + (OtherModSends.kept().equals("{charm=4} 3 minecraft:diamond [5, 6] [tnt] [b, a] [7, 8] [[wood]] 3") ? "" : " his client changed the server's own: " + OtherModSends.kept()); boolean ok = want.isEmpty() ? all.isEmpty() : all.contains(want); if (!ok && since < 10) return true; OtherModSends.RAN.clear(); if (!ok) wrong.add("the mod's server got \"" + all + "\", not \"" + want + "\""); return next(new String[] {s}, all); }
         if (s.startsWith("saved ")) { var all = c.saveWithoutId(new net.minecraft.nbt.CompoundTag()); all.remove("Inventory"); all.remove("SelectedItem"); String t = all.toString(); int i = t.indexOf(s.substring(6).strip()); return next(l, i < 0 ? "no" : "yes: " + t.substring(Math.max(0, i - 160), Math.min(t.length(), i + 80))); }
         cut = s.startsWith("cut "); shut = s.startsWith("shut "); if (cut || shut) s = s.substring(s.indexOf(' ') + 1);
         End e; try { if (move == null) { move = move(c, s); if (move == null) return next(l, "no " + s.replaceFirst("use (crouched )?mob ", "") + " near"); ended = null; Body.of(c).take(heard(move)); } e = ended; } catch (RuntimeException | LinkageError x) { ClaudeMod.LOGGER.error("[Claude try] threw", x); e = End.cant("threw " + x); }

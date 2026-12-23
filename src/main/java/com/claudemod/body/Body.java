@@ -76,7 +76,7 @@ public final class Body {
             else if (e != null) { move = null; Job j = Job.on(g); if (j != null) j.end = e.ok() ? e : because(e); }
         } else k.look = g.getLookControl().wanted(); // (whoever speaks to him, a sound: Mind.gaze, Perception)
         Keys his = k.copy(); boolean waits = on != null && !feet && was == world && reflex.fights();
-        reflex.tick(k); if (stands && !reflex.holds()) jump = move; if (k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast && !k.sneak && slides()) { k.sneak = true; reflex.because("standing, you'd slide over the edge there"); } Window.keys(g, k); keys = k; k.press(g); own(his, k, waits); left.tick(g);
+        reflex.tick(k); if (stands && !reflex.holds()) jump = move; if ((k.slot > 8 /* (the tick he has his pack open: no key takes him on or stops him) */ || k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) && !k.sneak && slides()) { k.sneak = true; reflex.because("standing, you'd slide over the edge there"); } Window.keys(g, k); keys = k; k.press(g); own(his, k, waits); left.tick(g);
     }
 
     /** What his body does that his order hasn't asked for, each kind for as long as it goes on. */

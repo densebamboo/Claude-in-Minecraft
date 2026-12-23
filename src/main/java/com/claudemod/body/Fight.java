@@ -51,6 +51,11 @@ public final class Fight implements Move {
         if (shoots) return shoot(k);
         k.slot = Reflex.weapon(p, foe); double up = 1.62 + 1.25 + reach() - 0.3; int wait = 400; // (what a jump and his arm get to from the ground; a phantom comes down every 5 to 15 s)
         if (bow == null && arrows()) { wait = 40; if (foe.getY() - p.getY() > up || !hand && under(foe.position(), up) == null) { shoots = true; return shoot(k); } } // (over all his hand gets to from here, and he has a bow: that, at once)
+        if (foe.isInWater() && p.isInWater() && !p.onGround()) { // (swimming: at it, up and down too)
+            End no = toward(foe.position(), 4, k); if (no != null && !no.ok() || apart > wait) return cant(no);
+            if (no != null) { k.walk = foe.position().subtract(p.position()).multiply(1, 0, 1); k.look = foe.getBoundingBox().getCenter(); k.sprint = true; k.sneak = !p.isSwimming() && foe.getY() < p.getY(); }
+            if (Keys.reaches(p, foe)) { k.look = Keys.aim(p, foe); k.exact = true; if (p.getAttackStrengthScale(0.5f) >= 1) k.hit = foe; } return null;
+        }
         if (off > 6 || !hand || waited > 10 && off > reach()) { // (or half a second and his feet found no way in: fire, a fence)
             Vec3 to = under(foe.position(), up); if (to == null) { feet(k, 0); k.look = foe.getEyePosition(); return apart > wait ? cant(null) : null; } // (up in the air, over his hand's reach from the ground there)
             End no = toward(to, 2.5, k); if (no != null) { k.look = foe.getEyePosition(); if (no.ok()) feet(k, 0); } return no != null && !no.ok() || apart > wait ? cant(no) : null;
@@ -66,8 +71,8 @@ public final class Fight implements Move {
         return null;
     }
 
-    /** The ground under that spot, no more than that far down (his eyes 1.62 up, 1.25 more in a jump, and his reach); else null. */
-    private Vec3 under(Vec3 at, double most) { BlockPos b = BlockPos.containing(at); int deep = 0; while (deep < most && deep < 64 && p.level().getBlockState(b.below(deep + 1)).getCollisionShape(p.level(), b.below(deep + 1)).isEmpty()) deep++; return at.y - b.getY() + deep > most ? null : new Vec3(at.x, b.getY() - deep, at.z); }
+    /** That spot itself in water, he swims there; else the ground under it, no more than that far down (his eyes 1.62 up, 1.25 more in a jump, and his reach); else null. */
+    private Vec3 under(Vec3 at, double most) { BlockPos b = BlockPos.containing(at); if (p.level().getFluidState(b).is(FluidTags.WATER)) return at; int deep = 0; while (deep < most && deep < 64 && p.level().getBlockState(b.below(deep + 1)).getCollisionShape(p.level(), b.below(deep + 1)).isEmpty()) deep++; return at.y - b.getY() + deep > most ? null : new Vec3(at.x, b.getY() - deep, at.z); }
     /** Out of his sight: to where he last knew it, and a look all round from there. */
     private End search(Keys k) {
         k.slot = shoots ? bowSlot() : Reflex.weapon(p, foe); // (in his hand on the way already: a weapon taken up has to charge first)
@@ -83,7 +88,7 @@ public final class Fight implements Move {
     static String at(Vec3 v) { return BlockPos.containing(v).toShortString().replace(",", ""); }
     /** Not with his hands: the bow if he left that open and has one, else what is where. */
     private End cant(End no) {
-        if (bow == null && bowSlot() >= 0 && arrows()) { shoots = true; apart = 0; return null; } BlockPos b = foe.blockPosition(); int high = 0; while (high < 32 && p.level().getBlockState(b.below(high + 1)).getCollisionShape(p.level(), b.below(high + 1)).isEmpty()) high++;
+        if (bow == null && bowSlot() >= 0 && arrows()) { shoots = true; apart = 0; return null; } BlockPos b = foe.blockPosition(); int high = 0; while (!foe.isInWater() && high < 32 && p.level().getBlockState(b.below(high + 1)).getCollisionShape(p.level(), b.below(high + 1)).isEmpty()) high++;
         return End.cant("the " + name() + " is at " + at(foe.position()) + ", " + (high > 0 ? high + " over the ground there, " : "") + String.format("%.0f", foe.distanceTo(p)) + " from you, and doesn't come nearer" + (no == null || no.ok() ? "" : "; on the way: " + no.says()) + "; " + (bow != null ? "by hand only, as you said" : bowSlot() < 0 ? "you have no bow" : "you have no arrows") + (killed > 0 ? "; killed " + tally() : ""));
     }
 

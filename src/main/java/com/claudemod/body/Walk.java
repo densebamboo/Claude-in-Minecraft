@@ -209,7 +209,7 @@ public final class Walk implements Move {
     private Vec3 back; private final LongOpenHashSet ran = new LongOpenHashSet();
 
     private boolean stuck(ClaudeEntity g, Along at, int ticks) {
-        if (at.step > bestStep || at.on > best + 0.3) { bestStep = at.step; best = at.on; bestAt = g.tickCount; }
+        if (at.step > bestStep || at.on > best + 0.3 || Body.of(g).reflex.holds()) { bestStep = at.step; best = at.on; bestAt = g.tickCount; }
         return g.tickCount - bestAt > ticks;
     }
     /** A second on the ground and no nearer: something the way didn't count on. That step is out for this walk. */
@@ -232,11 +232,11 @@ public final class Walk implements Move {
         Along at = along(g.position()); Way.Step a = step(at.step), b = step(at.step + 1); boolean out = b.c.kind != Way.Kind.SWIM;
         Vec3 to = out ? b.at() : spot(at.on + 2), d = to.subtract(g.position()); k.walk = d.horizontalDistance() < 0.1 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); if (stuck(g, at, 40)) { held(g, a, b); return; }
         if (out) { k.jump = b.c.floor > g.getY() - 0.1; k.sprint = true; if (k.walk != Vec3.ZERO) k.look = g.getEyePosition().add(k.walk.normalize().scale(4)); return; }
-        BlockPos in = g.blockPosition(); boolean air = g.level().getBlockState(b.cell().above()).isAir() && b.c.floor >= in.getY();
-        double dy = b.c.floor + (air ? 0.65 : 0.4) - g.getY() - 3.2 * g.getDeltaMovement().y; // (0.75 of his rise or fall is left each tick: that's how far it still takes him)
+        BlockPos in = g.blockPosition(); boolean air = k.top = g.level().getBlockState(b.cell().above()).isAir() && b.c.floor >= in.getY();
+        double dy = (k.walk == Vec3.ZERO ? Math.min(b.c.floor, to.y) : b.c.floor) /* (straight down: on past the next step, or he hangs over it) */ + (air ? 0.65 : 0.4) - g.getY() - 3.2 * g.getDeltaMovement().y; // (0.75 of his rise or fall is left each tick: that's how far it still takes him)
         if (g.isSwimming() || g.isUnderWater()) { // he goes where he looks
             k.sprint = true; k.look = g.getEyePosition().add(k.walk.normalize().scale(3).add(0, Math.max(-3, Math.min(3, dy * 4)), 0)); k.jump = dy > 0.1; k.sneak = k.walk == Vec3.ZERO && dy < -0.1; if (k.jump && k.walk == Vec3.ZERO) k.walk = Vec3.directionFromRotation(0, g.getYRot()); // (no swim without W: the jump key alone is half as fast, and nothing against bubbles that pull down)
-        } else if (g.level().getFluidState(in.below()).is(net.minecraft.tags.FluidTags.WATER) || !air) { k.sneak = true; k.sprint = true; } // (his eyes under, and the sprint is a swim)
+        } else if (g.level().getFluidState(in.below()).is(net.minecraft.tags.FluidTags.WATER) && Keys.canSprint(g) || !air) { k.sneak = true; k.sprint = true; } // (his eyes under, and the sprint is a swim)
         else k.jump = dy > 0;
     }
 

@@ -71,11 +71,16 @@ public final class Reflex {
 
     Reflex(ClaudeEntity p) { this.p = p; }
 
-    public void tick(Keys k) { bolts = false; acts(k); if (!bolts) floor(k); }
+    public void tick(Keys k) {
+        bolts = false; acts(k); if (!bolts) floor(k);
+        if (p.isInWater() && (p.isUnderWater() || !p.onGround()) && k.walk.lengthSqr() < 1e-6 && !k.jump && !k.sneak && k.work == null && !Window.up(p)) k.jump = true; // (nothing to do, or he's still finding the way: his head stays over the water)
+    }
+    /** His feet are this one's now, not his move's: what doesn't get on meanwhile isn't blocked. */
+    boolean holds() { return up || stuck > 0; }
     private boolean bolts; // (from a blast: a burn a step is the cheaper one)
     private void acts(Keys k) {
         went = was == null || was.distanceToSqr(p.position()) > 4 ? Vec3.ZERO : p.position().subtract(was); was = p.position(); coming = null; does = null;
-        String feet = out(k); if (feet == null) feet = fall(k); if (feet != null) { does = feet; note(null, k); if (++stuck % 100 == 0) Body.tell(p, "Still at it after " + stuck / 20 + " s: " + feet + ". You're at " + Fight.at(p.position()) + ", " + Math.round(p.getHealth()) + " health.", true); return; } stuck = 0; if (thrown(k)) { does = "you steer for the ground, or you'd go over the edge"; return; }
+        String feet = out(k); if (feet == null) feet = fall(k); if (feet != null) { does = feet; if (!up) note(null, k); /* (a breath is no news) */ if (++stuck % 100 == 0) Body.tell(p, "Still at it after " + stuck / 20 + " s: " + feet + ". You're at " + Fight.at(p.position()) + ", " + Math.round(p.getHealth()) + " health.", true); return; } stuck = 0; if (thrown(k)) { does = "you steer for the ground, or you'd go over the edge"; return; }
         Mob on = onHimInReach(); Blow blow = coming = blow(went.multiply(1, 0, 1));
         boolean roars = blow != null && blow.in <= 12 && roars(blow.by); if (roars || blow != null && blow.by instanceof Creeper && (!shield() || blow.by == k.foe && blow.in > WARM)) { bolts = true; away(k, blow.by); does = "you run from it, it's about to " + (roars ? "roar" : "go off"); note(blow.by, k); return; }
         Mob after = p.getHealth() < below ? nearest(16, m -> true) : null; if (after != null) { away(k, after); does = "you back off from it, as you said for under " + Math.round(below) + " health"; note(after, k); return; }
@@ -207,9 +212,10 @@ public final class Reflex {
     private String out(Keys k) {
         BlockPos at = p.blockPosition(); var in = p.level().getBlockState(at); boolean hot = p.isInLava() || burns(p.level(), p.getBoundingBox()), cold = p.isInPowderSnow, stuck = p.isInWall();
         if (hot && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) || cold || stuck) { Vec3 to = way(at, 10, c -> !solid(c) && !solid(c.above()), this::stands); if (hot && stands(at)) to = Vec3.atBottomCenterOf(at); if (to == null && !hot) return null; go(k, to); k.sprint = k.jump = p.isInLava() || cold || stuck; /* (beside a fire: a step, no leap) */ return hot ? "you get out of the " + (p.isInLava() ? "lava" : "fire") : cold ? "you get out of the powder snow" : "you get out of the block you're in"; }
+        if (k.top && p.getAirSupply() > 60) up = false; // (he gets the rest of it on his way)
         if (!p.isUnderWater() || p.hasEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING)) {
             if (!up || p.getAirSupply() >= p.getMaxAirSupply() || p.onGround() && !p.isInWater()) { up = false; return null; }
-            k.walk = Vec3.ZERO; k.jump = true; k.sneak = k.sprint = false; k.work = null; return "you get your breath back"; // (a tick out of the water as he bobs isn't the end of it)
+            k.jump = true; k.sneak = false; if (k.look != null && k.look.y < p.getEyeY()) k.look = null; return null; // (his way goes on, along the top, till his breath is full; a tick out of the water as he bobs isn't the end of it)
         }
         BlockPos eye = BlockPos.containing(p.getEyePosition()); if (p.tickCount % 5 == 0 || air == null) { air = way(eye, 40, c -> !solid(c), c -> !solid(c) && p.level().getFluidState(c).isEmpty()); airS = steps; }
         if (air == null || !up && p.getAirSupply() > airS * 8 + 30) return null; up = true; go(k, air); k.jump = air.y > p.getEyeY() - 0.3; k.sneak = !k.jump && air.y < p.getEyeY() - 1; return "you go up for air"; // (a block in 8 ticks, as he swims with the jump key held)

@@ -30,6 +30,8 @@ public final class Keys {
     public boolean jump, sprint, sneak;
     /** No key to walk with, and on purpose: his way needs the slide. */
     boolean coast;
+    /** His way is along the top of the water: he breathes on it. */
+    boolean top;
     /** The left button on that one. */
     public Entity hit;
     /** The one his move is fighting: when to hit that one is the move's, no reflex hits it before. */

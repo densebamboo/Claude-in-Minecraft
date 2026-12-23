@@ -134,7 +134,7 @@ public final class Walk implements Move {
         next = way(g, s, goal, within, ok, lost, 0); if (n > 0) next.behind(path.get(n - 1)); else if (came != null) next.behind(came); since = n; soughtAt = g.tickCount;
     }
     private Way way(ClaudeEntity g, Way.Step s, BlockPos to, double within, Predicate<Vec3> ok, double lost, int spare) { boolean foot = this.foot || kept > 1; Way.Step on = s.put + s.fell == 0 ? s : step(i); /* (what he has set by now has left his pack) */ return new Way(g, s, to, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : on.put + spare + count(g, Walk::builds), foot ? 0 : on.fell + count(g, Walk::falls), lost, shy(g))); }
-    private List<Way.Shy> shy(ClaudeEntity g) { return full.stream().filter(Entity::isAlive).map(m -> new Way.Shy(m.getBoundingBox(), past ? 0 : m.getBoundingBox().getCenter().distanceTo(g.position()) - 0.5)).toList(); }
+    private List<Way.Shy> shy(ClaudeEntity g) { return full.stream().filter(Entity::isAlive).map(m -> new Way.Shy(m.getBoundingBox(), past ? m instanceof net.minecraft.world.entity.monster.Creeper c && c.getSwellDir() <= 0 ? 3.5 : 0 /* (three blocks light it) */ : m.getBoundingBox().getCenter().distanceTo(g.position()) - 0.5)).toList(); }
     /** What he's getting away from. */
     List<? extends Entity> full = List.of();
     /** There's no way but past it. */
@@ -223,7 +223,7 @@ public final class Walk implements Move {
         int slot = inv.items.stream().filter(t -> builds(t) || up && falls(t)).max(java.util.Comparator.comparing(Walk::falls).thenComparing(Tunnel::rubble).thenComparing(t -> inv.countItem(t.getItem()))).map(ItemStack::getItem).map(x -> Place.slot(g, t -> t.is(x))).orElse(-1); if (slot < 0) { out(a, b); return true; }
         BlockHitResult h = Place.in(g, p) != null ? null : Place.click(g, g.getEyePosition(), p, inv.getItem(slot), x -> true); Vec3 d = (up ? a : b).at().subtract(g.position());
         if (h != null && !up && wide(g, k, a, b, slot)) h = null; // (this tick's click isn't his floor)
-        String what = Job.id(inv.getItem(slot).getItem()); if (h != null) Place.set(g, k, h, slot, r -> { if (r > 0 && !g.level().getBlockState(p).canBeReplaced()) { kept = 0; Body.of(g).set.put(p, g.level().getBlockState(p).getBlock()); soughtAt = -100; } else { kept(g, "The " + what + " you set at " + Job.xyz(p) + " didn't stay"); out(a, b); } });
+        String what = Job.id(inv.getItem(slot).getItem()); if (h != null) Place.set(g, k, h, slot, r -> { if (r > 0 && !g.level().getBlockState(p).canBeReplaced()) { kept = 0; Body.of(g).set.put(p, g.level().getBlockState(p).getBlock()); soughtAt = -100; } else { kept(g, "The " + what + " you set at " + Job.xyz(p) + " didn't stay"); out(a, b); } }); k.floor = k.work;
         if (!up && !g.onGround()) return false; // (his feet stay with the leap: with W held toward that block nothing braked him, and he shot past the corner where his bridge began)
         if (up) Place.up(g, k, p);
         else { k.walk = new Vec3(d.x, 0, d.z); k.sprint = Keys.canSprint(g); Ghost z = new Ghost(g); for (int n = 0; n < 2; n++) z.tick(k.walk.normalize(), false, k.sprint && h == null); if (h == null && !z.ground) k.sneak = true; } // (over the edge next tick, and no block there yet: held on it. Two ticks on paper: the one that takes him over it still finds ground)

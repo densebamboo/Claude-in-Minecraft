@@ -45,6 +45,8 @@ public final class Keys {
     public int slot = -1;
     /** His hands' own work this tick (a dig's tick, a click), and what it is on: the same object while it's the same piece. */
     public Runnable work; public Object on;
+    /** The click his next step stands on. Something else took it, or his hand is at something (a shield up, a meal): he crouches, or his feet go on over the edge (death 45). */
+    Runnable floor;
 
     public void press(ServerPlayer p) {
         if (walk == null) walk = Vec3.ZERO;
@@ -63,6 +65,7 @@ public final class Keys {
         if (using && use != p.getUsedItemHand() && !((p.getUseItem().getItem() instanceof net.minecraft.world.item.ProjectileWeaponItem || p.getUseItem().getItem() instanceof net.minecraft.world.item.TridentItem) && someone(p))) { p.releaseUsingItem(); dropped = true; } // (a shot let go at a person: never, he holds it)
         else if (use != null && !using) p.gameMode.useItem(p, p.level(), p.getItemInHand(use), use);
         if (work != null && !p.isUsingItem()) work.run();
+        if (floor != null && (work != floor || p.isUsingItem())) sneak = true;
         feet(p, go ? walk : Vec3.ZERO, yaw, p.isUsingItem());
     }
 

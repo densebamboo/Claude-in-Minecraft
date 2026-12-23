@@ -48,6 +48,9 @@ final class PackTry {
             ran
             /kill @e[type=othermod:clerk]
             /summon othermod:porter ~2 ~ ~ {NoAI:1b}
+            use mob othermod:porter => 3 bags \\| 4 \\[gold purse\\] \\[marks 2\\] \\[icon\\]
+            press 4 [gold purse] => clicked on
+            ran carry
             use mob othermod:porter => 3 bags
             press 3 bags => clicked on
             ran carry
@@ -331,7 +334,7 @@ final class PackTry {
         @Override public End tick(ClaudeEntity g, Keys k) { try { ended = m.tick(g, k); boolean up = shut && g.containerMenu != g.inventoryMenu; if (up || cut && (since < 6 || since > 20 && since < 26)) { boolean shield = g.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD); k.use = shield ? net.minecraft.world.InteractionHand.OFF_HAND : null; k.work = null; if (shield) k.slot = (g.getInventory().selected + 1) % 9; shut &= !up; } } catch (RuntimeException | LinkageError x) { ClaudeMod.LOGGER.error("[Claude try] threw", x); ended = End.cant("threw " + x); } return ended; }
         @Override public String now() { return m.now(); } }; }
     private static boolean next(String[] l, String what) {
-        ClaudeMod.LOGGER.info("[Claude try] {} => {}", l[0], what); boolean not = l.length > 1 && l[1].startsWith("!"), ok = l.length < 2 || java.util.regex.Pattern.compile(not ? l[1].substring(1) : l[1], java.util.regex.Pattern.DOTALL).matcher(what).find() != not; if (!ok) { ClaudeMod.LOGGER.warn("[Claude try] NOT AS WANTED: {}", l[1]); wrong.add("\"" + l[0] + "\" should say \"" + l[1] + "\", it says: " + what); }
+        what = com.claudemod.body.Mods.icons(what); ClaudeMod.LOGGER.info("[Claude try] {} => {}", l[0], what); boolean not = l.length > 1 && l[1].startsWith("!"), ok = l.length < 2 || java.util.regex.Pattern.compile(not ? l[1].substring(1) : l[1], java.util.regex.Pattern.DOTALL).matcher(what).find() != not; if (!ok) { ClaudeMod.LOGGER.warn("[Claude try] NOT AS WANTED: {}", l[1]); wrong.add("\"" + l[0] + "\" should say \"" + l[1] + "\", it says: " + what); }
         at++; since = 0; return true;
     }
 

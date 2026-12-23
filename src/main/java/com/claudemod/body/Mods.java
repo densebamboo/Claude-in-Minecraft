@@ -30,7 +30,7 @@ import net.neoforged.fml.ModList;
 import net.neoforged.neoforgespi.locating.IModFile;
 
 /** The mods' own class files: where a mod's client takes a message, a window or a key. Read on a thread of its own, one mod at a time and only when something of it comes up. */
-final class Mods {
+public final class Mods {
     private Mods() {}
     private static final String[] GAME = {"net/minecraft/", "net/neoforged/", "com/mojang/", "java/", "javax/", "jdk/", "sun/", "[", "it/unimi/", "com/google/", "io/netty/", "org/slf4j/", "org/apache/", "org/joml/", "org/lwjgl/", "org/spongepowered/", "org/objectweb/", "org/jetbrains/"};
     /** The game's, the loader's or a library's they ship: never a mod's. */
@@ -53,6 +53,8 @@ final class Mods {
     /** The classes the mods' own files name for that service, as Java's ServiceLoader finds them. */
     static List<String> services(String itf) { return named.computeIfAbsent(itf, k -> { List<String> out = new ArrayList<>(); for (var f : ModList.get().getModFiles()) try { var p = f.getFile().findResource("META-INF/services/" + k.replace('/', '.')); if (p != null && Files.exists(p)) for (String l : Files.readAllLines(p)) { String c = l.replaceAll("#.*", "").strip().replace('.', '/'); if (!c.isEmpty()) out.add(c); } } catch (IOException e) { /* (not to be read: none) */ } return out; }); }
     private static final Map<String, List<String>> named = new HashMap<>();
+    /** The mods' files, read from now on out of the game's way: his first window, key or icon needs them, and shouldn't have to wait. */
+    static void ready() { if (home == null) later("the mods' files", () -> { }); }
     private static void later(Object what, Runnable r) { if (asked.add(what)) READER.execute(() -> { long from = System.nanoTime(); try { index(); r.run(); } catch (RuntimeException | LinkageError e) { ClaudeMod.LOGGER.warn("[Claude client] {} couldn't be read (Mods.later)", what, e); } ClaudeMod.LOGGER.info("[Claude client] {} read in {} ms (Mods.later)", what, (System.nanoTime() - from) / 1_000_000); }); }
 
     /** The code of the mod file that class is in. null: still being read, ask again. */
@@ -74,11 +76,24 @@ final class Mods {
     }
     private static boolean holds(byte[] in, byte[] word) { outer: for (int i = 0; i <= in.length - word.length; i++) { for (int j = 0; j < word.length; j++) if (in[i + j] != word[j]) continue outer; return true; } return false; }
 
+    /** Characters that are pictures of a mod's own font (Unicode leaves some to whoever wants them): what the picture's file is called is all there is to read of it, "[coin]" for a coin.png; one that only keeps a distance is nothing. */
+    private static volatile Map<Integer, String> icons = Map.of();
+    // shortcut: only those characters; a font that draws its pictures for plain letters reads as the letters, till a mod does that
+    public static String icons(String s) {
+        if (s.codePoints().noneMatch(Mods::own)) return s; ready();
+        StringBuilder b = new StringBuilder(); s.codePoints().forEach(c -> { if (own(c)) b.append(icons.getOrDefault(c, "[icon]")); else b.appendCodePoint(c); }); return b.toString();
+    }
+    private static boolean own(int c) { return Character.getType(c) == Character.PRIVATE_USE; }
+    private static void icons(com.google.gson.JsonObject font, Map<Integer, String> out) {
+        for (var e : font.getAsJsonArray("providers")) { var p = e.getAsJsonObject(); if (p.has("advances")) p.getAsJsonObject("advances").keySet().forEach(k -> out.put(k.codePointAt(0), "")); if (!p.has("chars") || !p.has("file")) continue;
+            String is = p.get("file").getAsString().replaceAll(".*[:/]|\\.\\w+$", "").replace('_', ' '); int[] all = p.getAsJsonArray("chars").asList().stream().flatMapToInt(l -> l.getAsString().codePoints()).filter(c -> c != 0).toArray(); for (int i = 0; i < all.length; i++) out.put(all[i], "[" + is + (all.length > 1 ? " " + (i + 1) : "") + "]"); }
+    }
     private static void index() {
         if (home != null) return; Map<String, IModFile> in = new HashMap<>(); kids = new HashMap<>();
         for (var f : ModList.get().getModFiles()) for (var c : f.getFile().getScanResult().getClasses()) { String n = c.clazz().getInternalName(); if (game(n) || in.putIfAbsent(n, f.getFile()) != null) continue;
             if (c.parent() != null) kids.computeIfAbsent(c.parent().getInternalName(), k -> new ArrayList<>()).add(n); for (var i : c.interfaces()) kids.computeIfAbsent(i.getInternalName(), k -> new ArrayList<>()).add(n); }
         assets = new net.minecraft.server.packs.resources.MultiPackResourceManager(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, ModList.get().getModFiles().stream().map(f -> net.neoforged.neoforge.resource.ResourcePackLoader.createPackForMod(f).openPrimary(new net.minecraft.server.packs.PackLocationInfo(f.getFile().getFileName(), net.minecraft.network.chat.Component.empty(), net.minecraft.server.packs.repository.PackSource.DEFAULT, java.util.Optional.empty()))).toList());
+        Map<Integer, String> pics = new HashMap<>(); assets.listResourceStacks("font", k -> k.getPath().endsWith(".json")).forEach((k, l) -> l.forEach(r -> { try (var f = r.openAsReader()) { icons(net.minecraft.util.GsonHelper.parse(f), pics); } catch (IOException | RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude client] the font {} of {} couldn't be read (Mods.index)", k, r.sourcePackId(), e); } })); icons = pics;
         home = in;
     }
     private static Set<String> under(String cls) { Set<String> out = new HashSet<>(); Deque<String> grow = new ArrayDeque<>(List.of(cls)); while (!grow.isEmpty()) for (String k : kids.getOrDefault(grow.poll(), List.of())) if (out.add(k)) grow.add(k); return out; }

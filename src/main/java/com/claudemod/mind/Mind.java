@@ -124,7 +124,7 @@ public final class Mind {
     }
     /** A line about the world or his body. wakes: he hears it now; else it rides along with the next thing sent. */
     public void event(String text, boolean wakes) {
-        news.add(text); wake |= wakes;
+        text = com.claudemod.body.Mods.icons(text); news.add(text); wake |= wakes;
         if (news.size() > 30) { int old = 0; while (old < news.size() && !news.get(old).startsWith("[game]")) old++; news.remove(old < news.size() ? old : 0); } // (the game's chatter goes before anyone's words)
         ClaudeMod.LOGGER.info("[Claude mind] event{}: {}", wakes ? "" : " (rides along)", text);
     }
@@ -311,7 +311,7 @@ public final class Mind {
         hands = c; watched = null; return true;
     }
     void answer(Call c, String text, String status) {
-        owed.remove(c.id); ClaudeMod.LOGGER.info("[Claude mind] {} -> {}{}", c.says(), status == null ? "" : "(" + status + ") ", text.replace("\n", " // "));
+        text = com.claudemod.body.Mods.icons(text); owed.remove(c.id); ClaudeMod.LOGGER.info("[Claude mind] {} -> {}{}", c.says(), status == null ? "" : "(" + status + ") ", text.replace("\n", " // "));
         if (c.loose) event("[body] " + text, true); else talk.answer(c, text, status);
     }
     /** The open calls come back "running" (something he has to hear breaks in): each one's end follows later. */

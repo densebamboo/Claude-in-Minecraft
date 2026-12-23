@@ -137,7 +137,7 @@ final class OtherModClient {
     }
     static final class PorterScreen extends Screen {
         final OtherModSends.Porter porter; PorterScreen(OtherModSends.Porter porter) { super(Component.literal("Porter")); this.porter = porter; }
-        @Override public void render(GuiGraphics g, int x, int y, float part) { super.render(g, x, y, part); for (int i = 0; i < 5; i++) g.drawString(font, i + " bags", 10, i * 20, -1); }
+        @Override public void render(GuiGraphics g, int x, int y, float part) { super.render(g, x, y, part); for (int i = 0; i < 5; i++) g.drawString(font, i + (i == 4 ? " \uE0C3\uE0C0 \uE0C2 \uE0C9" : " bags"), 10, i * 20, -1); }
         @Override public boolean mouseClicked(double x, double y, int button) { PacketDistributor.sendToServer(new OtherModSends.Carry((int) y / 20)); return true; }
     }
     static final class LedgerScreen extends Screen {

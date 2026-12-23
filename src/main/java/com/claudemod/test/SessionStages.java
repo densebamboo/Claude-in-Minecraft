@@ -167,13 +167,13 @@ final class SessionStages {
                 : said.contains("number 1") ? MindStages.call("x1", "go", go) + "," + MindStages.call("y1", "go", back) + "," + MindStages.call("z1", "say", "\"text\":\"got there\"")
                 : said.contains("number 2") ? MindStages.call("x2", "go", go) : said.contains("after that") ? MindStages.call("y2", "go", back) : ""; });
         if (t[0] < 30) return true; if (at == 0) { for (BlockPos q : BlockPos.betweenClosed(a.offset(-1, 0, -1), a.offset(1, 2, 1))) level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3); c.teleportTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5); from = MindStages.api.heard.size(); answers = c.jobs.isEmpty() ? 0 : c.jobs.peekLast().id; }
-        at++; if (at == 20) ChatListener.respond(mock[0], "please do number " + step, false); if (at == 40 && step == 2) ChatListener.respond(mock[0], "and back after that", false);
+        at++; if (at == 20) ChatListener.respond(mock[0], "please do number " + step + " \uE0C0", false); if (at == 40 && step == 2) ChatListener.respond(mock[0], "and back after that", false);
         if (at == 50 && step > 0) for (BlockPos q : BlockPos.betweenClosed(a.offset(-1, 0, -1), a.offset(1, 2, 1))) level.setBlock(q, net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState(), 3);
         if (at < 60 || !c.mind.quiet() && at < 20 * 40) return true;
         String heard = String.join("\n", MindStages.api.heard.subList(from, MindStages.api.heard.size())), last = MindStages.api.heard.stream().filter(s -> s.contains("{y" + step + " failed}")).findFirst().orElse(""); int jobs = c.jobs.isEmpty() ? 0 : c.jobs.peekLast().id - answers;
         ClaudeBodyTest.check(last.contains("{x" + step) && last.contains("fell away") && !last.contains("{y" + step + " failed} You stopped"), "number " + step + ": the first failed, what waited behind it: " + heard);
         ClaudeBodyTest.check(jobs == 1 && c.blockPosition().distSqr(z) > 25, "number " + step + ": " + jobs + " jobs begun, he's at " + c.blockPosition() + ": " + heard);
-        ClaudeBodyTest.check(step != 0 || last.contains("{z0} You're at "), "a look behind it: " + heard); ClaudeBodyTest.check(!MindStages.said("got there"), "he said he got there: " + heard);
+        ClaudeBodyTest.check(step != 0 || last.contains("{z0} You're at "), "a look behind it: " + heard); ClaudeBodyTest.check(heard.contains("number " + step + " [gold purse]"), "a picture of a mod's font in their line: " + heard); ClaudeBodyTest.check(!MindStages.said("got there"), "he said he got there: " + heard);
         at = 0; if (++step < 3) return true;
         com.claudemod.body.Body.test = false; MindStages.rules(); MindStages.done(stage, t, c, level, o, "what waits behind a call that failed falls away, told with it: in one answer, behind a walk, lined up later; a look still comes"); return true;
     }

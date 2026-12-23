@@ -35,7 +35,7 @@ public final class Body {
     public final LongOpenHashSet seen = new LongOpenHashSet();
     private net.minecraft.resources.ResourceKey<Level> world;
 
-    private Body(ClaudeEntity g) { this.g = g; reflex = new Reflex(g); }
+    private Body(ClaudeEntity g) { this.g = g; reflex = new Reflex(g); Mods.ready(); }
 
     /** Each tick, after his mind and his senses. */
     public void tick() {

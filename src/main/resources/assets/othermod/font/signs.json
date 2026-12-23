@@ -1,0 +1,1 @@
+{"providers": [{"type": "bitmap", "file": "othermod:font/gold_purse.png", "ascent": 8, "chars": ["\uE0C0"]}, {"type": "bitmap", "file": "othermod:font/marks.png", "ascent": 8, "chars": ["\uE0C1\uE0C2"]}, {"type": "space", "advances": {"\uE0C3": -4}}]}

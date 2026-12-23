@@ -102,7 +102,7 @@ public final class Window {
 
     // ------------------------------------------------------------------ a hand on it
 
-    private static String flat(String s) { String f = s.toLowerCase().replaceAll("[^\\p{L}\\p{N}#]+", " ").strip(); return f.isEmpty() ? s.strip() : f; } // ("+" and "-" are names too)
+    private static String flat(String s) { String f = Mods.icons(s).toLowerCase().replaceAll("[^\\p{L}\\p{N}#]+", " ").strip(); return f.isEmpty() ? s.strip() : f; } // ("+" and "-" are names too)
     /** The one he means: by the words on it, else the only one those words are a part of. */
     private static Object pick(Client c, String what, boolean box) {
         List<Client.Spot> all = new ArrayList<>(); c.draw(all); List<Client.Spot> of = all.stream().filter(s -> s.box() == box).toList(); String w = flat(what);

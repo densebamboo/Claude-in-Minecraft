@@ -175,6 +175,18 @@ final class PackTry {
             /setblock ~1 ~1 ~ stone_slab
             /setblock ~2 ~1 ~ note_block
             use crouched block ~2 ~1 ~ => note 0 -> 1
+            /clear @s
+            /give @s iron_chestplate
+            /give @s diamond_chestplate
+            /give @s elytra
+            use with iron_chestplate => you wear.*iron_chestplate
+            use with diamond_chestplate => you wear.*diamond_chestplate now; in your hand now: 1 iron_chestplate
+            use with diamond_chestplate => there's no diamond_chestplate
+            use with elytra => you wear.*elytra
+            take elytra => took your elytra off
+            take elytra => you wear no elytra
+            /item replace entity @s armor.head with carved_pumpkin[enchantments={levels:{"minecraft:binding_curse":1}}]
+            take carved_pumpkin => doesn't come off
             look => No window is open""",
         // Out of what's on him, through the recipe tree: by hand, at a table, short of something, not made in a grid at all; and a furnace.
         3115, """

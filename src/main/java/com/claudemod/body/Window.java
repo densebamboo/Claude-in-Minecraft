@@ -18,6 +18,7 @@ import net.minecraft.world.inventory.BrewingStandMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.EnchantmentMenu;
 import net.minecraft.world.inventory.MerchantMenu;
+import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.inventory.StonecutterMenu;
 import net.minecraft.world.item.Item;
@@ -164,9 +165,11 @@ public final class Window {
     /** The window's slots he names ("4", "0-2"), or null: no number. */
     private static int[] range(String s) { var x = java.util.regex.Pattern.compile("(?i)(?:slots? )?(\\d+)(?:-(\\d+))?").matcher(s.strip()); return x.matches() ? new int[] {Integer.parseInt(x.group(1)), Integer.parseInt(x.group(2) == null ? x.group(1) : x.group(2))} : null; }
 
-    /** Out of it into his pack: a slot, a row of them, or an item by its name; count 0: all that's there (of what it makes: one go). */
+    /** Out of it into his pack: a slot, a row of them, or an item by its name; with no window open, what he wears. count 0: all that's there (of what it makes: one go). */
     public static Move take(String what, int count) {
-        return new Step("taking " + what, 1, c -> { var g = (ClaudeEntity) c.p; AbstractContainerMenu m = g.containerMenu; if (m == g.inventoryMenu) return End.cant("no window with slots is open"); int[] r = range(what); List<Integer> of = new ArrayList<>();
+        return new Step("taking " + what, 1, c -> { var g = (ClaudeEntity) c.p; AbstractContainerMenu m = g.containerMenu;
+            if (m == g.inventoryMenu) { for (int i = InventoryMenu.ARMOR_SLOT_START; i < InventoryMenu.ARMOR_SLOT_END; i++) { Slot s = m.getSlot(i); if (!Stacks.is(s.getItem(), what)) continue; if (!s.mayPickup(g)) return End.cant("the " + what + " you wear doesn't come off"); click(g, m, i, 0, ClickType.QUICK_MOVE); return s.hasItem() ? End.cant("your pack is full") : End.done("took your " + what + " off"); } return End.cant("no window with slots is open, and you wear no " + what); }
+            int[] r = range(what); List<Integer> of = new ArrayList<>();
             for (int i = 0; i < m.slots.size(); i++) { Slot s = m.getSlot(i); if (s.hasItem() && (r != null ? i >= r[0] && i <= r[1] : s.container != g.getInventory() && Stacks.is(s.getItem(), what))) of.add(i); }
             if (of.isEmpty()) return End.cant(r != null ? "nothing is in slot " + what : "there's no " + what + " in it"); of.sort(java.util.Comparator.comparing((Integer i) -> !m.getSlot(i).mayPickup(g)).thenComparing(i -> m.getSlot(i).mayPlace(m.getSlot(i).getItem()))); // (what it made before what was put in)
             var before = Stacks.on(g); String stuck = null; int left = count == 0 ? Integer.MAX_VALUE : count; for (int i : of) { if (left <= 0) break; Slot s = m.getSlot(i); if (!s.mayPickup(g)) { stuck = "slot " + i + " can't be taken from now"; continue; } ItemStack was = s.getItem().copy(); int had = held(g);

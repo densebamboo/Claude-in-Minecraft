@@ -28,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
 /** The right button: on a block, on a creature, or just with what's in his hand; held as long as the thing wants it. It tells what the game made of it. */
 final class Use implements Move {
     private final BlockPos block; private final Entity who; private final String with; private final boolean crouch; private final int hold; private int times;
-    private int at, held, done, since = -1; private Walk way; private boolean clicked; private String what; private BlockState was; private Map<Item, Integer> had; private ItemStack stack; private float health; private int food, levels; private Map<Holder<MobEffect>, Integer> effects; private Entity rode; private boolean slept, took; private List<String> all = new ArrayList<>();
+    private int at, held, done, since = -1; private Walk way; private boolean clicked; private String what; private BlockState was; private Map<Item, Integer> had; private List<Item> worn; private ItemStack stack; private float health; private int food, levels; private Map<Holder<MobEffect>, Integer> effects; private Entity rode; private boolean slept, took; private List<String> all = new ArrayList<>();
 
     /** block or who: what the click goes on; neither: the thing in his hand. with: what's in that hand; null: as it is, "": nothing. hold: ticks to keep one down that has no end of its own (a bow). */
     Use(BlockPos block, Entity who, String with, boolean crouch, int times, int hold) { this.block = block; this.who = who; this.with = with; this.crouch = crouch; this.times = Math.max(1, times); this.hold = hold <= 0 ? 20 : hold; what = who != null ? who.getName().getString() : block != null ? "what's at " + block.toShortString() : with == null || with.isEmpty() ? "what's in your hand" : with; }
@@ -44,7 +44,7 @@ final class Use implements Move {
             if (way != null || (who != null || block != null) && !from(g, eye)) {
                 if (way == null) way = new Walk(() -> who != null ? who.blockPosition() : block, 6, v -> from(g, eye(g, v)), true, false); End e = way.tick(g, k); if (e == null) return null; way = null; return e.ok() ? null : e; }
             k.look = who != null ? Keys.aim(g, who) : hit == null ? null : hit.getLocation(); k.sneak = crouch; if (block != null) { what = BuiltInRegistries.BLOCK.getKey(g.level().getBlockState(block).getBlock()).getPath() + " at " + block.toShortString(); if (wet(g, block)) hit = null; } // (a click goes through water: the bucket finds it by where he looks)
-            k.exact = k.look != null; if (at++ < 1) return null; HitResult on = hit; k.work = () -> { took |= click(g, on); clicked = true; }; since = 0; return null; // (his eyes and his crouch first, the click a tick later)
+            k.exact = k.look != null; if (at++ < 1) return null; HitResult on = hit; if (done == 0) stack = g.getMainHandItem().copy(); k.work = () -> { took |= click(g, on); clicked = true; }; since = 0; return null; // (his eyes and his crouch first, the click a tick later)
         }
         if (!c.sync() || ++since < (times > 1 ? 4 : 5)) return null; done++; if (--times > 0) { since = -1; at = 0; held = 0; clicked = false; return null; } // (four ticks between two clicks: the game's own pace for a button held)
         return over(g, c);
@@ -79,11 +79,12 @@ final class Use implements Move {
 
     // ------------------------------------------------------------------ what came of it
 
-    private void note(ClaudeEntity g) { had = Stacks.on(g); stack = g.getMainHandItem().copy(); health = g.getHealth(); food = g.getFoodData().getFoodLevel(); levels = g.experienceLevel; effects = effects(g); rode = g.getVehicle(); slept = g.isSleeping(); was = block == null ? null : g.level().getBlockState(block); }
+    private void note(ClaudeEntity g) { had = Stacks.on(g); worn = g.getInventory().armor.stream().map(ItemStack::getItem).toList(); health = g.getHealth(); food = g.getFoodData().getFoodLevel(); levels = g.experienceLevel; effects = effects(g); rode = g.getVehicle(); slept = g.isSleeping(); was = block == null ? null : g.level().getBlockState(block); }
     private static Map<Holder<MobEffect>, Integer> effects(ClaudeEntity g) { Map<Holder<MobEffect>, Integer> m = new HashMap<>(); g.getActiveEffects().forEach(e -> m.put(e.getEffect(), e.getAmplifier())); return m; }
     private End over(ClaudeEntity g, Client c) {
         if (block != null) { BlockState is = g.level().getBlockState(block); if (is.getBlock() != was.getBlock()) all.add("it's " + (is.isAir() ? "gone" : BuiltInRegistries.BLOCK.getKey(is.getBlock()).getPath()) + " now"); else for (var p : was.getProperties()) if (!was.getValue(p).equals(is.getValue(p))) all.add(p.getName() + " " + was.getValue(p) + " -> " + is.getValue(p)); }
-        String pack = Stacks.since(had, g); if (!pack.isEmpty()) all.add("your pack: " + pack); else if (with != null && !with.isEmpty() && !ItemStack.isSameItemSameComponents(stack, g.getMainHandItem()) && Stacks.is(stack, with)) all.add("it's another now: " + Stacks.say(g.getMainHandItem()));
+        for (int i = 0; i < worn.size(); i++) { ItemStack s = g.getInventory().armor.get(i); if (!s.isEmpty() && s.getItem() != worn.get(i)) all.add("you wear " + Stacks.say(s) + " now"); }
+        String pack = Stacks.since(had, g); if (!pack.isEmpty()) all.add("your pack: " + pack); else if (with != null && !with.isEmpty() && !ItemStack.isSameItemSameComponents(stack, g.getMainHandItem())) all.add("in your hand now: " + Stacks.say(g.getMainHandItem()));
         if (g.getFoodData().getFoodLevel() != food) all.add("food " + food + " -> " + g.getFoodData().getFoodLevel()); if (Math.abs(g.getHealth() - health) > 0.01) all.add(String.format("health %.1f -> %.1f", health, g.getHealth())); if (g.experienceLevel != levels) all.add("levels " + levels + " -> " + g.experienceLevel);
         g.getActiveEffects().forEach(e -> { if (!Integer.valueOf(e.getAmplifier()).equals(effects.get(e.getEffect()))) all.add("on you: " + e.getEffect().value().getDisplayName().getString() + " " + (e.getAmplifier() + 1) + " for " + e.getDuration() / 20 + " s"); });
         if (g.getVehicle() != rode) all.add(g.getVehicle() == null ? "you got off" : "you're in the " + g.getVehicle().getName().getString()); if (g.isSleeping() != slept) all.add(g.isSleeping() ? "you're in the bed" : "you're up"); for (String s : new LinkedHashSet<>(c.told)) all.add("it says: " + s);

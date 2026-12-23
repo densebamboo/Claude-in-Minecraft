@@ -16,6 +16,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
@@ -256,11 +257,21 @@ public final class Perception {
     public static void onSoundAt(net.neoforged.neoforge.event.PlayLevelSoundEvent.AtPosition e) { heard(e.getLevel(), e.getPosition(), null, e.getSound(), e.getSource(), e.getNewVolume()); }
     public static void onSoundFrom(net.neoforged.neoforge.event.PlayLevelSoundEvent.AtEntity e) { if (e.getEntity() != null) heard(e.getLevel(), e.getEntity().position(), e.getEntity(), e.getSound(), e.getSource(), e.getNewVolume()); }
 
-    static void heard(net.minecraft.world.level.Level lv, Vec3 at, Entity from, Holder<SoundEvent> sound, SoundSource src, float volume) {
+    /** What the game sends as a number, and only a client knows the sound to (LevelRenderer.levelEvent): shots, a ghast's warning, a door hit or broken in. (Death 37 on 12-23: a blaze's shots from 30 off, out of his view, threw him off his bridge, and not a sound of them.) */
+    public static void heardEvent(ClaudeEntity g, int id, BlockPos pos) {
+        SoundEvent s = switch (id) { case 1015 -> SoundEvents.GHAST_WARN; case 1016 -> SoundEvents.GHAST_SHOOT; case 1017 -> SoundEvents.ENDER_DRAGON_SHOOT; case 1018 -> SoundEvents.BLAZE_SHOOT; case 1019 -> SoundEvents.ZOMBIE_ATTACK_WOODEN_DOOR; case 1020 -> SoundEvents.ZOMBIE_ATTACK_IRON_DOOR; case 1021 -> SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR; case 1024 -> SoundEvents.WITHER_SHOOT; default -> null; };
+        if (s != null) heard(g, g.level(), Vec3.atCenterOf(pos), null, net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(s), SoundSource.HOSTILE, id <= 1017 ? 10 : 2);
+    }
+    /** He has heard it since that many ticks ago: its shot, as it went off. */
+    public static boolean heardSince(ClaudeEntity g, Entity e, int ticks) { Contact h = mind(g).heard.get(e.getUUID()); return h != null && g.tickCount - h.tick <= ticks; }
+
+    static void heard(net.minecraft.world.level.Level lv, Vec3 at, Entity from, Holder<SoundEvent> sound, SoundSource src, float volume) { heard(null, lv, at, from, sound, src, volume); }
+    /** (only: for him alone, as a packet to him is; null: for all of them) */
+    private static void heard(ClaudeEntity only, net.minecraft.world.level.Level lv, Vec3 at, Entity from, Holder<SoundEvent> sound, SoundSource src, float volume) {
         if (lv.isClientSide || sound == null || src == SoundSource.MUSIC || src == SoundSource.RECORDS || src == SoundSource.WEATHER || src == SoundSource.AMBIENT || src == SoundSource.VOICE) return;
         double range = sound.value().getRange(volume);
         for (var ref : listeners) {
-            ClaudeEntity g = ref.get(); if (g == null || g.isRemoved() || g.level() != lv) continue;
+            ClaudeEntity g = ref.get(); if (g == null || only != null && g != only || g.isRemoved() || g.level() != lv) continue;
             double d = g.getEyePosition().distanceTo(at); if (d > range) continue;
             Entity src0 = from;
             if (src0 == null && (g.clicking() || src == SoundSource.PLAYERS && g.position().distanceToSqr(at) < 0.01)) continue; // his own: the sound of a click of his in mid-use (his bucket poured or filled, a block set), or a player's sound from the very spot he stands on (his steps, his meal, his bucket). "Whatever stands where the sound came from" gave those to the zombie standing on him, and his sword was drawn for it in the middle of the bucket's use (World 21's copy 12-17 08:13:04, stage 2583)

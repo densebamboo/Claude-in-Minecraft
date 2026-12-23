@@ -1,6 +1,7 @@
 package com.claudemod.body;
 
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Owners;
 import com.claudemod.mind.Job;
 import com.claudemod.mind.Tools;
 import java.util.ArrayList;
@@ -14,11 +15,11 @@ import net.neoforged.neoforge.common.Tags;
 final class Box implements Move {
     static final Act STORE = new Act("store", "Put things away in a chest, a barrel, anything with a window: you go there on foot, open it, put them in and shut it again. What lies in there is still yours after a death. With no `in` the chest on you goes down beside you, and stays there. `take` with `from` is the way back out.",
         "{\"type\":\"object\",\"properties\":{\"what\":{\"type\":\"string\",\"description\":\"one thing, or several: diamond, iron_ingot, bread\"},\"count\":{\"type\":\"integer\",\"description\":\"of each; left out: all of it\"},\"in\":{\"type\":\"string\",\"description\":\"x y z of what to put it in\"}},\"required\":[\"what\"]}",
-        (m, in) -> { BlockPos at = Tools.xyz(Tools.str(in, "in")); return at == null && in.has("in") ? "failed: `in` is a spot, like 12 64 -30." : new Box(at, Tools.str(in, "what"), Hand.num(in, "count"), true); });
+        (m, in) -> { BlockPos at = Tools.xyz(Tools.str(in, "in")); return at == null && in.has("in") ? "failed: `in` is a spot, like 12 64 -30." : new Box(at, Tools.str(in, "what"), Hand.num(in, "count"), true, true); });
 
-    private final String what; private final String[] kinds; private final int count; private final boolean in; private BlockPos at, down; private Move now; private boolean open; private int n; private final List<String> did = new ArrayList<>(), no = new ArrayList<>(); private String holds = "";
-    /** at: where it stands; null: the chest on him, set down for it. count: of each; 0: all. in: into it, else out. */
-    Box(BlockPos at, String what, int count, boolean in) { this.at = at; this.what = what; kinds = what.strip().split("\\s*,\\s*"); this.count = count; this.in = in; }
+    private final String what; private final String[] kinds; private final int count; private final boolean in, theirs; private BlockPos at, down; private Move now; private boolean open; private int n; private final List<String> did = new ArrayList<>(), no = new ArrayList<>(); private String holds = "";
+    /** at: where it stands; null: the chest on him, set down for it. count: of each; 0: all. in: into it, else out. theirs: also out of what's somebody's; else he takes nothing yet when it is, or when a line of the game's came as it opened: that he reads first, like anybody. */
+    Box(BlockPos at, String what, int count, boolean in, boolean theirs) { this.theirs = theirs; this.at = at; this.what = what; kinds = what.strip().split("\\s*,\\s*"); this.count = count; this.in = in; }
     @Override public String now() { return (in ? "putting " + what + " away" : "taking " + what) + (at == null ? "" : (in ? " in" : " out of") + " what's at " + Job.xyz(at)) + (open || now == null ? "" : ", " + now.now()); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
@@ -26,9 +27,10 @@ final class Box implements Move {
             if (now == null) { int slot = Place.slot(g, Box::chest); if (slot < 0) return End.cant("there's no chest on you, and you named none with `in`"); ItemStack t = g.getInventory().getItem(slot); down = Station.room(g, t); if (down == null) return End.cant("there's no room beside you to set your " + Job.id(t.getItem()) + " down"); now = new Place(down, (BlockItem) t.getItem(), s -> true, Job.id(t.getItem()), true); }
             End e = now.tick(g, k); if (e == null) return null; now = null; if (!e.ok()) return e; at = down; return null;
         }
+        if (now == null && !open && Client.of(g).boxed == g.containerMenu && at.equals(Client.of(g).box)) open = Window.up(g); // (he had it open already, and has read what came with it)
         if (now == null) now = !open ? new Use(at, null, null, false, 1, 0) : in ? Window.put(kinds[n], null, count) : Window.take(kinds[n], count);
         End e = now.tick(g, k); if (e == null) return null; now = null; boolean cut = Client.of(g).shut;
-        if (!open) { open = Window.up(g); return open || cut ? null : e.ok() ? End.cant("no window opened there: " + e.says()) : e; }
+        if (!open) { open = Window.up(g); if (open && !theirs && (Owners.whose(g, at) != null || !Client.of(g).told.isEmpty())) return End.cant("it's open, and you've taken nothing yet: `take` with `theirs` takes it all the same. " + e.says()); return open || cut ? null : e.ok() ? End.cant("no window opened there: " + e.says()) : e; }
         if (!e.ok() && cut) { open = false; return null; } // (his hands were needed elsewhere, and it was shut: once more)
         String[] says = e.says().split("\\.? ?OPEN: ", 2); (e.ok() ? did : no).add(says[0]); if (says.length > 1) holds = says[1]; if (++n < kinds.length) return null;
         Client.of(g).close(); String out = String.join("; ", did) + (did.isEmpty() || no.isEmpty() ? "" : "; but ") + String.join("; ", no) + (down == null ? "" : ". Your chest stands at " + Job.xyz(at)) + (holds.isEmpty() ? "" : ". You shut it again: " + holds); return new End(!did.isEmpty(), out);

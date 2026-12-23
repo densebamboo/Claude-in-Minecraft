@@ -9,6 +9,7 @@ import java.util.Map;
 import com.claudemod.ClaudeMod;
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.life.Harm;
+import com.claudemod.entity.life.Owners;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -100,7 +101,7 @@ final class Use implements Move {
         if (g.getVehicle() != rode) all.add(g.getVehicle() == null ? "you got off" : "you're in the " + g.getVehicle().getName().getString()); if (g.isSleeping() != slept) all.add(g.isSleeping() ? "you're in the bed" : "you're up"); for (String s : new LinkedHashSet<>(c.told)) all.add("it says: " + s); all.addAll(Window.missed(c)); if (c.shut) all.add(Client.SHUT);
         boolean none = hits == 0 && all.isEmpty(); var food = stack == null ? null : stack.getFoodProperties(g); String why = food != null && !g.canEat(food.canAlwaysEat()) ? "you're not hungry" : "", hurt = Math.abs(g.getHealth() - health) > 0.01 ? String.format("health %.1f -> %.1f", health, g.getHealth()) : ""; // (a blow that fell meanwhile is no sign the click did anything)
         if (!hurt.isEmpty()) all.add(hurt); if (hits > 0 && hits < done) all.add(done - hits + " of " + done + " clicks did nothing" + (why.isEmpty() ? "" : ": " + why));
-        if (block != null && g.containerMenu != g.inventoryMenu) { c.boxed = g.containerMenu; c.box = block; }
+        if (block != null && g.containerMenu != g.inventoryMenu) { c.boxed = g.containerMenu; c.box = block; String whose = Owners.whose(g, block); if (whose != null) all.add("it's " + whose + "'s"); }
         if (on != null && c.over()) all.add("the click went on to the " + on + " in your hand, and what that opened lies on top: with an empty hand you'd have only what " + what + " opened");
         String up = Window.see(g), out = "right-clicked " + what + (done > 1 ? " " + done + " times" : "") + (all.isEmpty() ? "" : ": " + String.join("; ", all)) + (up.isEmpty() ? "" : ". " + up); ClaudeMod.LOGGER.info("[Claude use] {} (Use.over)", out);
         if (none && up.isEmpty() && !why.isEmpty() && block == null && who == null) return End.done("you're full already: food " + g.getFoodData().getFoodLevel() + (hurt.isEmpty() ? "" : "; " + hurt));

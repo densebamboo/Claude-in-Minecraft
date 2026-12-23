@@ -358,7 +358,7 @@ public final class Mind {
     Call bad;
     /** A call of his hands failed: what he lined up behind it was meant for after it went well, so it falls away, and he hears that with it. (He'd line up more if he could count on that, he said on 12-22; stage 3119) */
     void fall(Call c) { if (!com.claudemod.body.Body.on() || !Tools.hands(c.name)) return; bad = c; List<Call> off = List.copyOf(line); line.clear(); for (Call x : off) fell(x, c); }
-    void fell(Call x, Call c) { if (x.name.equals("look") || x.name.equals("know")) begin(x); else answer(x, "`" + x.says() + "` fell away, unbegun: `" + c.says() + "` before it failed.", "failed"); }
+    void fell(Call x, Call c) { if (List.of("look", "know", "stance").contains(x.name)) begin(x); else answer(x, "`" + x.says() + "` fell away, unbegun: `" + c.says() + "` before it failed.", "failed"); }
     /** One call of his, its turn come; false: it failed there and then. */
     boolean begin(Call c) {
         String r;

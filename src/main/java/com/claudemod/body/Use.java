@@ -42,7 +42,7 @@ final class Use implements Move {
         else if (holds && g.isUsingItem()) { ItemStack s = g.getUseItem(); mine = null; if (s.getUseDuration(g) < 72000 ? !s.useOnRelease() || g.getUseItemRemainingTicks() > 0 : held < hold) { k.use = g.getUsedItemHand(); held++; mine = k; } since = 0; return null; } // (let go by leaving the key alone; a shield a reflex put up isn't this)
         else { mine = null; holds = false; }
         if (since < 0) {
-            if (with != null) { int slot = slot(g); if (slot < 0) return End.cant(with.isEmpty() ? "both your hands and your pack are full: no empty hand" : "there's no " + with + " on you"); if (slot != g.getInventory().selected) { k.slot = slot; k.exact = true; return null; } }
+            if (with != null) { int slot = slot(g); if (slot < 0 && block == null && who == null && g.getInventory().armor.stream().anyMatch(s -> Stacks.is(s, with))) return End.done("you wear your " + with + " already"); if (slot < 0) return End.cant(with.isEmpty() ? "both your hands and your pack are full: no empty hand" : "there's no " + with + " on you"); if (slot != g.getInventory().selected) { k.slot = slot; k.exact = true; return null; } }
             if (who != null && !who.isAlive()) return End.cant(what + " is gone"); Vec3 eye = eye(g, g.position()); BlockHitResult hit = block == null ? null : sight(g, eye, block); if (block != null && g.level().getBlockState(block).isAir() && Keys.open(g, g.getEyePosition(), Vec3.atCenterOf(block))) return End.cant("there's nothing at " + block.toShortString());
             if (way != null || (who != null || block != null) && !from(g, eye)) {
                 if (way == null) way = new Walk(() -> who != null ? who.blockPosition() : block, 6, v -> from(g, eye(g, v)), true, false); End e = way.tick(g, k); if (e == null) return null; way = null; return e.ok() ? null : e; }
@@ -101,6 +101,7 @@ final class Use implements Move {
         if (!hurt.isEmpty()) all.add(hurt); if (hits > 0 && hits < done) all.add(done - hits + " of " + done + " clicks did nothing" + (why.isEmpty() ? "" : ": " + why));
         if (block != null && g.containerMenu != g.inventoryMenu) { c.boxed = g.containerMenu; c.box = block; }
         String up = Window.see(g), out = "right-clicked " + what + (done > 1 ? " " + done + " times" : "") + (all.isEmpty() ? "" : ": " + String.join("; ", all)) + (up.isEmpty() ? "" : ". " + up); ClaudeMod.LOGGER.info("[Claude use] {} (Use.over)", out);
-        return none && up.isEmpty() ? End.cant((!why.isEmpty() && block == null && who == null ? why : "the game does nothing with a right-click on " + what + " with " + (g.getMainHandItem().isEmpty() ? "an empty hand" : Stacks.id(g.getMainHandItem().getItem())) + (crouch ? ", crouched" : "") + (why.isEmpty() ? "" : ": " + why)) + (hurt.isEmpty() ? "" : "; " + hurt)) : End.done(out);
+        if (none && up.isEmpty() && !why.isEmpty() && block == null && who == null) return End.done("you're full already: food " + g.getFoodData().getFoodLevel() + (hurt.isEmpty() ? "" : "; " + hurt));
+        return none && up.isEmpty() ? End.cant("the game does nothing with a right-click on " + what + " with " + (g.getMainHandItem().isEmpty() ? "an empty hand" : Stacks.id(g.getMainHandItem().getItem())) + (crouch ? ", crouched" : "") + (why.isEmpty() ? "" : ": " + why) + (hurt.isEmpty() ? "" : "; " + hurt)) : End.done(out);
     }
 }

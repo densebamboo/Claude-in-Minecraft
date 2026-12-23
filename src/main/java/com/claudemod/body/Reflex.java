@@ -483,11 +483,19 @@ public final class Reflex {
         double[] v = {1, 4}; s.forEachModifier(net.minecraft.world.entity.EquipmentSlot.MAINHAND, (a, m) -> { if (m.operation() == net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE) { if (a.is(Attributes.ATTACK_DAMAGE)) v[0] += m.amount(); else if (a.is(Attributes.ATTACK_SPEED)) v[1] += m.amount(); } });
         return net.minecraft.world.item.enchantment.EnchantmentHelper.modifyDamage(p.serverLevel(), s, at == null ? p : at, p.damageSources().playerAttack(p), (float) v[0]) * Math.min(v[1], 2);
     }
+    /** His body's own meal: his mind didn't order it, so it's told, with the next thing he hears; the last one at once: without food he doesn't heal. */
+    private Keys meal; private int fed;
+    static { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish e) -> {
+        if (!(e.getEntity() instanceof ClaudeEntity g) || g.body == null || g.body.keys == null || g.body.keys != g.body.reflex.meal) return; var item = e.getItem().getItem();
+        String food = Stacks.id(item) + ": food " + g.body.reflex.fed + " -> " + g.getFoodData().getFoodLevel(); var rest = g.getInventory().items.stream().filter(s -> s.getFoodProperties(g) != null).toList();
+        if (rest.stream().anyMatch(s -> s.getFoodProperties(g).effects().isEmpty())) Body.tell(g, "You ate a " + food + ", " + g.getInventory().countItem(item) + " left.", false);
+        else Body.tell(g, "You ate your last meal, a " + food + ". Nothing to eat left on you" + (rest.isEmpty() ? "" : " but " + rest.stream().map(Stacks::say).collect(java.util.stream.Collectors.joining(", "))) + ".", true);
+    }); }
     /** Hungry and nothing on him: a bite of what fits best and does nothing else (no golden apple, nothing that poisons). */
     private void meal(Keys k) {
         if (k.walk.lengthSqr() > 1e-6 || k.jump) for (int i = 0; i < 8; i++) if (!Fight.ground(p, p.position().add(Vec3.directionFromRotation(0, i * 45).scale(1.5)))) return; // (on his way past a drop or lava: no leap reaches at a fifth of his pace. He eats before it or after)
         if (!eats || Window.up(p) || k.use != null || k.hit != null || k.exact || p.getFoodData().getFoodLevel() >= 20) return; int miss = 20 - p.getFoodData().getFoodLevel(), heal = p.getHealth() < p.getMaxHealth() && miss > 2 ? miss - 2 : 99, best = -1, fits = -1; // (from 18 on he heals: hurt, the smallest that gets him there, else the biggest that fits whole)
         for (int i = 0; i < 36; i++) { var f = p.getInventory().getItem(i).getFoodProperties(p); if (f == null || !f.effects().isEmpty()) continue; int worth = f.nutrition() >= heal ? 99 - f.nutrition() : f.nutrition() <= miss ? f.nutrition() : -1; if (worth > fits) { best = i; fits = worth; } }
-        if (best < 0) return; k.slot = best; k.use = InteractionHand.MAIN_HAND; k.work = null;
+        if (best < 0) return; k.slot = best; k.use = InteractionHand.MAIN_HAND; k.work = null; meal = k; fed = p.getFoodData().getFoodLevel();
     }
 }

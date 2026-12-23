@@ -46,13 +46,14 @@ final class Place implements Move {
         BlockState s = g.level().getBlockState(at); String spot = Job.xyz(at);
         if (how > 0) return End.done(s.getBlock().getName().getString().toLowerCase(java.util.Locale.ROOT) + " stands at " + spot);
         if (how < 0) return End.cant("the game doesn't let you set " + what + " down at " + spot);
-        int slot = slot(g, t -> t.is(item)); if (slot < 0) return End.cant("there's no " + Job.id(item) + " on you");
+        End there = Way.seen(g, at) && s.getBlock().asItem() == item && ok.test(s) ? End.done(Way.name(s) + " stands at " + spot + " already") : null; // (what's already so is done: what he ordered behind it goes on)
+        int slot = slot(g, t -> t.is(item)); if (slot < 0) return there != null ? there : End.cant("there's no " + Job.id(item) + " on you");
         ItemStack t = g.getInventory().getItem(slot); Entity by = in(g, at);
         BlockHitResult h = by == g ? null : click(g, g.getEyePosition(), at, t, ok);
         if (h != null) { walk = null; if (by != null && !by.isAlive()) return null; /* (what he just killed is in the way for a second more) */ if (by != null) return End.cant("the " + by.getName().getString() + " is standing in " + spot); set(g, k, h, slot, r -> how = r); return null; }
         if (jumps < 40 && by == g && at.equals(g.blockPosition()) && s.canBeReplaced() && g.level().noCollision(g, g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(Vec3.atBottomCenterOf(at.above())))) { jumps++; walk = null; up(g, k, at); return null; } // (two seconds of it: on honey he doesn't get that high, and steps aside)
         if (Way.seen(g, at)) {
-            if (!s.canBeReplaced() && Direction.stream().allMatch(f -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at).relative(f, 2), at, t, at, f, Vec3.atCenterOf(at).relative(f, 0.5)) == null)) return End.cant(Way.name(s) + " stands at " + spot + (s.is(item.getBlock()) && ok.test(s) ? " already" : ""));
+            if (!s.canBeReplaced() && Direction.stream().allMatch(f -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at).relative(f, 2), at, t, at, f, Vec3.atCenterOf(at).relative(f, 0.5)) == null)) return there != null ? there : End.cant(Way.name(s) + " stands at " + spot);
             if (Direction.stream().allMatch(d -> g.level().getBlockState(at.relative(d)).getShape(g.level(), at.relative(d)).isEmpty())) return End.cant("there's nothing beside " + spot + " to set it against");
         }
         if (walk == null) walk = new Walk(() -> at, 6, v -> !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && click(g, v.add(0, g.getEyeHeight(), 0), at, t, ok) != null, foot, false).known(foot);

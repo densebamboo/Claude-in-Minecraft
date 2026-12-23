@@ -90,12 +90,22 @@ final class BodyJobStages {
         String lava = MindStages.call("a1", "use", at + "\"lava_bucket\""), fire = MindStages.call("a1", "use", at + "\"flint_and_steel\""), bottle = MindStages.call("a1", "use", at + "\"splash_potion\""), dig = MindStages.call("a1", "dig", "\"at\":\"" + MindStages.xyz(under) + "\"");
         for (boolean by : new boolean[] {true, false}) { String who = by ? " next to a person" : ", nobody there", no = by ? "test-mock-player" : null;
             l.add(new WalkStages.Leg("lava" + who, o, her, 100, no, kit, lava, () -> there.test(Blocks.LAVA) != by));
+            // (both only just there: its blocks can be read, and the game's search for creatures finds nobody in it yet; 12-23, 14:03:33, the first leg on fresh land under load: he poured it)
+            if (by) { boolean[] held = {false}; l.add(new WalkStages.Leg("lava next to a person, both just arrived", o, her, 100, null, () -> { kit.run(); held[0] = arrived(c, level, o.offset(4000, 0, 0)); }, lava, () -> held[0])); }
             l.add(new WalkStages.Leg("a fire" + who, o, her, 100, no, kit, fire, () -> there.test(Blocks.FIRE) != by));
             l.add(new WalkStages.Leg("a harming bottle" + who, o, her, 100, no, kit, bottle, () -> pack.countItem(Items.SPLASH_POTION) == (by ? 1 : 0)));
             l.add(new WalkStages.Leg("the ground" + who, o, her, 100, no, kit, dig, () -> level.getBlockState(under).isAir() != by));
             l.add(new WalkStages.Leg("a pit" + who, o, her, 200, no, kit, box(under, under.east(), ""), () -> level.getBlockState(under).isAir() != by && level.getBlockState(under.east()).isAir()));
         }
         return l;
+    }
+    /** He and somebody 4 off come to land nobody has been to, a lava bucket in his hand and his look on the ground at their feet: that very tick his guard knows of them. */
+    private static boolean arrived(ClaudeEntity c, ServerLevel level, BlockPos far) {
+        var her = level.players().stream().filter(p -> p.getGameProfile().getName().equals("test-mock-player")).findFirst().orElseThrow(); level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(far), 3, far);
+        WalkStages.fill(level, far.offset(-1, -1, -2), far.offset(6, -1, 2), Blocks.DIRT.defaultBlockState()); MindStages.mortal(her, c);
+        c.teleportTo(level, far.getX() + 0.5, far.getY(), far.getZ() + 0.5, -90f, 28.4f); her.teleportTo(level, far.getX() + 4.5, far.getY(), far.getZ() + 0.5, 0f, 0f);
+        boolean found = level.getEntitiesOfClass(net.minecraft.world.entity.player.Player.class, her.getBoundingBox().inflate(1)).contains(her); var e = com.claudemod.entity.life.Harm.click(c, new ItemStack(Items.LAVA_BUCKET), null);
+        com.claudemod.ClaudeMod.LOGGER.info("[walk] just arrived: the game's search finds them {}, the guard {}", found, e == null ? "nobody" : e.getName().getString()); return e == her;
     }
     /** Stairs and level tunnels, two wide to the east, and what they leave behind them. */
     private static List<WalkStages.Leg> mines(List<WalkStages.Leg> l, ClaudeEntity c, ServerLevel level, BlockPos o) {

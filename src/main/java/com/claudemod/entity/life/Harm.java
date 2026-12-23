@@ -28,9 +28,11 @@ public final class Harm {
     static boolean person(ClaudeEntity g, LivingEntity e) { return e instanceof Player p ? !p.getAbilities().invulnerable : e instanceof OwnableEntity o && o.getOwnerUUID() != null || e instanceof net.minecraft.world.entity.npc.AbstractVillager; }
     /** Nothing of his to fight: no foe (CombatBrain.foe). */
     static boolean calm(ClaudeEntity g, LivingEntity e) { return !CombatBrain.foe(g, e) && !(e instanceof net.minecraft.world.entity.decoration.ArmorStand); }
-    /** Those there he can know of: seen, heard, or with nothing between. */
+    /** Those there he can know of: seen, heard, or with nothing between. Players off the list of who's in this world too: on land that has only just been ordered (a portal, a teleport) the game's search for creatures finds nobody yet, though the blocks are there (12-23, 14:03:33: lava at somebody's feet). */
     private static java.util.List<LivingEntity> near(ClaudeEntity g, AABB box, java.util.function.Predicate<LivingEntity> which) {
-        return g.level().getEntitiesOfClass(LivingEntity.class, box, e -> e != g && e.isAlive() && which.test(e) && (g.hasLineOfSight(e) || Perception.aware(g, e)));
+        java.util.function.Predicate<LivingEntity> knows = e -> e != g && e.isAlive() && which.test(e) && (g.hasLineOfSight(e) || Perception.aware(g, e));
+        var out = g.level().getEntitiesOfClass(LivingEntity.class, box, knows); for (Player p : g.level().players()) if (p.getBoundingBox().intersects(box) && !out.contains(p) && knows.test(p)) out.add(p);
+        return out;
     }
 
     /** Who letting go of what he has drawn would hit, or null. */

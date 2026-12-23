@@ -54,6 +54,7 @@ final class MindStages {
                 case 2987 -> st2987(stage, t, c, h, level, mock);
                 case 2971 -> st2971(stage, t, c, h, level, mock);
                 case 3177 -> st3177(stage, t, c, h, level, mock);
+                case 3180 -> st3180(stage, t, c, h, level, mock);
                 case 2970 -> st2970(stage, t, c, h, level, mock);
                 case 2972 -> st2972(stage, t, c, h, level, mock);
                 case 2973 -> st2973(stage, t, c, h, level, mock);
@@ -997,6 +998,18 @@ final class MindStages {
         if (t[0] == 220) { ClaudeBodyTest.check(api.heard.size() == mark + 1 && api.heard.get(mark).contains("Nobody who can wake you is on now"), "only the guest is left: " + api.all()); AloneStages.listed(level, mock[0], true); wakes.set(""); System.clearProperty("claude.playAlone"); RequestScene.gone(guest); }
         if (t[0] < 240) return true;
         done(stage, t, c, level, o, "the one named wakes him, the other's words ride along, and alone with the other he has nobody"); return true;
+    }
+    /** Stage 3180 (death 48, 12-23): his food falls while he walks, with nothing to eat on him. He hears it at 10, once, before he can't sprint any more; not while he has something to eat. */
+    private static boolean st3180(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 55650, c, h, level, mock); String low = "of 20, and there's nothing to eat on you. At 6 you can't sprint any more."; java.util.function.IntSupplier said = () -> api.all().split(java.util.regex.Pattern.quote(low), -1).length - 1;
+        if (t[0] == 10) { com.claudemod.body.Body.test = true; c.body = null; }
+        if (t[0] == 20) { lead(x -> ""); c.getInventory().add(new ItemStack(Items.BREAD)); c.getFoodData().setFoodLevel(10); }
+        if (t[0] == 60) { ClaudeBodyTest.check(said.getAsInt() == 0, "bread on him, and told of his food: " + api.all()); c.getInventory().clearContent(); c.getFoodData().setFoodLevel(11); }
+        if (t[0] == 100) { ClaudeBodyTest.check(said.getAsInt() == 0, "told at 11 already: " + api.all()); c.getFoodData().setFoodLevel(10); }
+        if (t[0] == 140) { ClaudeBodyTest.check(said.getAsInt() == 1 && api.all().contains("Your food is at 10 " + low), "at 10 with nothing to eat he heard: " + api.all()); mark = api.heard.size(); c.getFoodData().setFoodLevel(9); }
+        if (t[0] == 180) ClaudeBodyTest.check(api.heard.size() == mark, "told again: " + api.all());
+        if (t[0] < 200) return true;
+        com.claudemod.body.Body.test = false; c.body = null; c.getFoodData().setFoodLevel(20); done(stage, t, c, level, o, "at 10 food with nothing to eat on him he hears it, once"); return true;
     }
     private static ServerPlayer guest;
     private static net.minecraft.world.entity.Mob[] n6Mobs; private static float n6Low; private static double n6Far; private static boolean n6Cover, n6In; private static int n6Ins, n6Out, n6Rel, n6Turn;

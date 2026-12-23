@@ -30,10 +30,10 @@ final class SessionStages {
     private static final StringBuilder api = new StringBuilder();
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        try { return st2958(stage, t, c, h, level, mock); }
+        try { return stage[0] == 3117 ? st3117(stage, t, c, h, level, mock) : stage[0] == 3118 ? st3118(stage, t, c, h, level, mock) : st2958(stage, t, c, h, level, mock); }
         catch (AssertionError | RuntimeException e) { end(c); throw e instanceof AssertionError a ? a : new AssertionError(e.toString(), e); }
     }
-    private static void end(ClaudeEntity c) { Mind.testHead = null; if (c.mind != null) c.mind.close(); c.mind = null; if (one != null) one.live = false; if (two != null) two.live = false; one = two = null; for (ServerPlayer p : out) AloneStages.listed(p.serverLevel(), p, true); out = java.util.List.of(); if (was != null) { Config.HEAD.set(was[0]); Config.MIND.set(was[1]); Config.MIND_LISTEN.set(was[2]); was = null; } }
+    private static void end(ClaudeEntity c) { Mind.testHead = null; com.claudemod.body.Body.test = false; if (c.mind != null) c.mind.close(); c.mind = null; if (one != null) one.live = false; if (two != null) two.live = false; one = two = null; for (ServerPlayer p : out) AloneStages.listed(p.serverLevel(), p, true); out = java.util.List.of(); if (was != null) { Config.HEAD.set(was[0]); Config.MIND.set(was[1]); Config.MIND_LISTEN.set(was[2]); was = null; } }
 
     private static boolean st2958(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         try { Thread.sleep(Math.max(0, 48 - (System.nanoTime() - last) / 1_000_000)); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } last = System.nanoTime();
@@ -96,6 +96,61 @@ final class SessionStages {
             default -> { }
         }
         return true;
+    }
+    private static int answers, still, from; private static String told;
+    /** 5 s after something reached him his answer is there. */
+    private static boolean thought() { if (from == 0) from = at; if (at - from < 100) return false; from = 0; answers++; return true; }
+    /**
+     * Stage 3117 (the user 12-22, "he should be able to multitask to avoid lag time"; in the dragon run his hands had nothing for 19 of 148 minutes while he thought): two walks one after the other,
+     * and a mind that takes 5 s for each answer. He hears of the end before it's there, what he calls then waits behind the walk, and his feet never stand. No more answers than without it.
+     */
+    private static boolean st3117(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        try { Thread.sleep(Math.max(0, 48 - (System.nanoTime() - last) / 1_000_000)); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } last = System.nanoTime();
+        BlockPos o = new BlockPos(53154, 160, 54900), far = o.offset(60, 0, 0);
+        if (t[0] == 1) { step = at = answers = still = from = 0; told = ""; ClaudeBodyTest.scenarioReset(c); ClaudeBodyTest.basePlatform(level, o, 16); c.mind = null; c.jobs.clear();
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(17, -1, -2), o.offset(63, 4, 2))) level.setBlock(q, (q.getY() < o.getY() ? net.minecraft.world.level.block.Blocks.STONE : net.minecraft.world.level.block.Blocks.AIR).defaultBlockState(), 2 | 16); }
+        if (t[0] == 10) { ClaudeBodyTest.hStart(c, h, level, mock, o); Watchdog.teleported(c); mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 5.5, 180f, 0f); Whereabouts.toldQuiet(c, mock[0], mock[0].position()); com.claudemod.body.Body.test = true;
+            was = new String[] {Config.HEAD.get(), Config.MIND.get(), Config.MIND_LISTEN.get()}; Config.HEAD.set("mind"); Config.MIND.set("session"); Config.MIND_LISTEN.set("127.0.0.1:0"); }
+        if (t[0] < 20) return true; at++; var keys = com.claudemod.body.Body.of(c).keys;
+        ClaudeBodyTest.check(at < 20 * 40, "stuck at step " + step + ": call " + show(call) + ", he's at " + c.blockPosition());
+        if (step > 2 && !(step > 4 && c.blockPosition().distSqr(o) <= 4) && keys.walk.lengthSqr() < 1e-6 && !keys.jump) still++;
+        switch (step) {
+            case 0 -> { if (!Files.exists(file())) return true; one = new Seat(); ClaudeBodyTest.check(one.post("/start", "").join().startsWith("200"), "the seat was refused"); one.beat(); next = one.next(); ChatListener.respond(mock[0], "run over there and back", false); step(1); }
+            case 1 -> { if (next.isDone() && thought()) { call = one.tool("go", "{\"to\":\"" + xyz(far) + "\"}"); one.ends(); step(2); } }
+            case 2 -> { if (c.blockPosition().distSqr(o) > 9) step(3); }
+            case 3 -> { if (call.isDone() && thought()) { told = show(call).replace("\n", " "); call = one.tool("go", "{\"to\":\"" + xyz(o) + "\"}"); one.ends(); step(4); } }
+            case 4 -> { if (c.blockPosition().distSqr(far) <= 4) step(5); }
+            case 5 -> { if (call.isDone() && thought()) { next = one.next(); step(6); } } // (nothing more to do: his turn ends)
+            case 6 -> { if (at < 100 && !next.isDone()) return true; String b = show(call).replace("\n", " "), n = show(next); int stood = still, asked = answers; end(c); ClaudeBodyTest.hEnd(c, level, o);
+                ClaudeBodyTest.check(stood <= 4, "two walks in a row, and no key held for " + stood + " ticks in between; " + asked + " answers. He heard " + told + " and " + b); ClaudeBodyTest.check(asked == 3, asked + " answers for two walks");
+                ClaudeBodyTest.check(told.contains("left on job 1, nothing after it") && b.contains("[body] Job 1 ") && b.contains("It is done") && b.contains("left on job 2"), "he heard " + told + " and " + b); ClaudeBodyTest.check(n.contains("It is done"), "the last walk is over, and he heard: " + n);
+                ClaudeBodyTest.pass(stage, t, "two walks in a row with 5 s of thought for each answer: " + stood + " ticks with no key, " + asked + " answers"); }
+        }
+        return true;
+    }
+    private static void fire(ServerLevel level, BlockPos o, net.minecraft.world.item.Item in) { var f = (net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity) level.getBlockEntity(o.offset(-3, 0, 5)); f.setItem(0, new net.minecraft.world.item.ItemStack(in)); f.setItem(1, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COAL)); }
+    private static final java.util.List<String> table = new java.util.ArrayList<>(); private static int near, says;
+    /** Stage 3118: how long he's told a job still takes is about right, for each kind that says so; two in a row cost one answer each; and one that fails after all, the next already in line, he hears of at once. */
+    private static boolean st3118(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { com.claudemod.body.Body.test = true; step = 0; at = 0; table.clear(); } BlockPos o = MindStages.scene(t, 54700, c, h, level, mock), a = o.offset(14, 0, 0), b = o.offset(-8, 0, 0); if (t[0] < 20) return true;
+        String[][] all = {{"go", "\"to\":\"" + xyz(a) + "\""}, {"dig", "\"at\":\"" + xyz(o.offset(10, 0, 4)) + "\""}, {"dig", "\"at\":\"" + xyz(o.offset(4, 0, 4)) + "\",\"to\":\"" + xyz(o.offset(6, 1, 4)) + "\""}, {"collect", "\"what\":\"oak_log\",\"count\":4"},
+            {"pick_up", "\"what\":\"diamond\""}, {"smelt", "\"item\":\"raw_iron\",\"fuel\":\"coal\""}, {"go", "\"to\":\"" + xyz(a) + "\""}, {"go", "\"to\":\"" + xyz(a) + "\""}};
+        if (t[0] == 20) { MindStages.lead(said -> { for (int i = 0; i < all.length; i++) if (said.contains("number " + i)) return MindStages.call("a" + i, all[i][0], all[i][1]); return step >= 6 && said.contains("left on job") && !said.contains("{b") ? MindStages.call("b" + step, "go", "\"to\":\"" + xyz(b) + "\"") : ""; });
+            level.setBlock(o.offset(10, 0, 4), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3); for (int x = 4; x < 7; x++) for (int y = 0; y < 2; y++) level.setBlock(o.offset(x, y, 4), net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(), 3);
+            for (int x = 0; x < 4; x++) level.setBlock(o.offset(-6 + 2 * x, 0, -5), net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState(), 3); level.setBlock(o.offset(-3, 0, 5), net.minecraft.world.level.block.Blocks.FURNACE.defaultBlockState(), 3); }
+        if (t[0] < 30) return true; if (at == 0) { if (step == 4) for (int x = 0; x < 2; x++) level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(level, a.getX() - 4 * x, a.getY(), a.getZ() - 9.5, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND), 0, 0, 0));
+            if (step == 5) { c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RAW_IRON)); c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COAL)); c.teleportTo(o.getX() - 2.5, o.getY(), o.getZ() + 3.5); }
+            if (step == 5) { fire(level, o, net.minecraft.world.item.Items.RAW_IRON); c.openMenu((net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity) level.getBlockEntity(o.offset(-3, 0, 5))); } // (it burns and its window is open: a smelt from the line is asked how long it takes before its first tick)
+            if (step >= 6) c.teleportTo(b.getX() + 0.5, b.getY(), b.getZ() + 0.5); near = -1; from = MindStages.api.heard.size(); }
+        at++; if (at == 10 && step == 5) { ClaudeBodyTest.check(c.containerMenu instanceof net.minecraft.world.inventory.AbstractFurnaceMenu m && m.isLit() && ((com.claudemod.body.Move) com.claudemod.body.Body.make(c.mind, "smelt", JsonParser.parseString("{\"item\":\"raw_iron\"}").getAsJsonObject())).left(c) < 0, "a smelt that hasn't begun says how long it takes"); fire(level, o, net.minecraft.world.item.Items.AIR); } if (at == 25) ChatListener.respond(mock[0], "please do number " + step, false); if (at < 30) return true;
+        var heard = MindStages.api.heard.subList(from, MindStages.api.heard.size()); var job = c.jobs.peekLast(); ClaudeBodyTest.check(at < 20 * 60, all[step][0] + " isn't over after a minute: " + heard);
+        if (near < 0 && job != null) for (String s : heard) { var m = java.util.regex.Pattern.compile("About (\\d+) s left on job " + job.id + ", nothing after it").matcher(s); if (m.find()) { near = at; says = Integer.parseInt(m.group(1)); if (step == 7) for (BlockPos q : BlockPos.betweenClosed(a.offset(-1, 0, -1), a.offset(1, 2, 1))) level.setBlock(q, net.minecraft.world.level.block.Blocks.BEDROCK.defaultBlockState(), 3); break; } }
+        if (step < 6) { if (job.ended < 0) return true; int took = c.tickCount - job.ended; double real = (at - took - near) / 20.0; table.add(all[step][0] + " " + (near < 0 ? "no word" : says + " s, it was " + real) + (job.trouble() ? " (" + job.result + ")" : "")); ClaudeBodyTest.check(!job.trouble() && near >= 0 && Math.abs(says - real) <= 1.6, "how long it still takes: " + table); }
+        else { if (!c.mind.quiet() || c.blockPosition().distSqr(b) > 4) return true; String after = heard.size() < 3 ? "" : heard.get(2);
+            if (step == 6) ClaudeBodyTest.check(heard.size() == 4 && after.contains("{a6} Job") && after.contains("It is done") && after.contains("left on job"), "two walks in a row, and he was asked: " + heard); // (the order; the first one's end is near; how it went, with the second one's; the second is over)
+            else ClaudeBodyTest.check(after.contains("{a7} Job") && after.contains("not done") && after.contains("{b7 running}"), "the first walk failed with the next in line, and he was asked: " + heard); }
+        step++; at = 0; if (step < all.length) return true;
+        com.claudemod.body.Body.test = false; MindStages.rules(); MindStages.done(stage, t, c, level, o, "told of an end before it came: " + String.join("; ", table) + ". One answer a job, and a failure at once"); return true;
     }
     private static void step(int n) { step = n; at = 0; }
     private static String xyz(BlockPos p) { return p.getX() + " " + p.getY() + " " + p.getZ(); }

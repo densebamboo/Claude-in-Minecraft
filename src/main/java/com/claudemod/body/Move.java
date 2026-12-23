@@ -10,4 +10,6 @@ public interface Move {
     String now();
     /** How much of it is done, for one that gets on where neither his feet nor his pack show it. */
     default int got() { return 0; }
+    /** Ticks till it's over, as near as can be told while he's at it; -1: no telling. */
+    default double left(ClaudeEntity g) { return -1; }
 }

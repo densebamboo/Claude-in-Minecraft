@@ -22,6 +22,8 @@ final class DigOut implements Move {
     DigOut(BlockPos a, BlockPos b, String with, boolean theirs, boolean foot) { this.a = a; this.b = b; this.with = with; this.theirs = theirs; this.foot = foot; }
 
     @Override public String now() { return "digging out " + Job.xyz(a) + " to " + Job.xyz(b) + (now == null ? "" : ", " + now.now()); }
+    /** The rest of it as if it were all like the block he's at (no more than 200 counted: that many are far from done). */
+    @Override public double left(ClaudeEntity g) { double n = now == null ? -1 : now.left(g); return n < 0 ? -1 : n + (BlockPos.betweenClosedStream(a, b).filter(p -> !left.containsKey(p) && !g.level().getBlockState(p).getShape(g.level(), p).isEmpty()).limit(200).count() - 1) * Collect.ticks(g, at); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         while (true) { // (the next one begins in the tick the last one ended)

@@ -41,7 +41,7 @@ final class Collect implements Move {
             return c.near(m.g) != null || c.under != null || !c.left.isEmpty() ? c : "failed: you haven't seen any " + what + ".";
         });
 
-    private final String what, item; private final Predicate<BlockState> is; private final int count; private final boolean theirs;
+    private final String what, item; private final Predicate<BlockState> is; private final int count; private int began; private final boolean theirs;
     private Map<Item, Integer> had; private final Set<Item> gives = new HashSet<>();
     /** What he's at: a dig of `at`, a step off `under`, the one he stands on, or fetching `thing`. */
     private Move now; private BlockPos at, under; private ItemEntity thing; private boolean dug, told;
@@ -61,9 +61,14 @@ final class Collect implements Move {
     private int got(ClaudeEntity g) { return had == null ? 0 : Stacks.on(g).entrySet().stream().filter(e -> counts(e.getKey())).mapToInt(e -> e.getValue() - had.getOrDefault(e.getKey(), 0)).sum(); }
 
     @Override public String now() { return "collecting " + what + (now == null ? "" : ", " + now.now()); }
+    /** The block he's at, the way to what lies there, and for what's missing after that the pace he has had so far. */
+    @Override public double left(ClaudeEntity g) {
+        var lies = lie.stream().filter(ItemEntity::isAlive).toList(); int out = got(g) + lies.stream().mapToInt(i -> i.getItem().getCount()).sum(), more = count - out - (now instanceof PickUp ? 0 : 1); double n = now == null ? -1 : now instanceof PickUp ? 0 : now.left(g);
+        return n < 0 || more > 0 && out == 0 ? -1 : n + lies.stream().mapToDouble(g::distanceTo).max().orElse(0) * Way.RUN + (more > 0 ? more * (g.tickCount - began) / (double) out : 0);
+    }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (had == null) had = Stacks.on(g);
+        if (had == null) { had = Stacks.on(g); began = g.tickCount; }
         while (true) { // (the next thing begins in the tick the last one ended)
             int got = got(g); if (got >= count) return End.done("");
             if (now instanceof PickUp && thing.distanceTo(g) > 48) now = null;
@@ -77,7 +82,7 @@ final class Collect implements Move {
             return End.cant(got + " of " + count + ", and that's all the " + what + " you've seen" + stays(g, left, is) + (lost.isEmpty() ? "" : ". And " + String.join("; ", lost.values())));
         }
     }
-    private static double ticks(ClaudeEntity g, BlockPos p) { BlockState s = g.level().getBlockState(p); return Dig.ticks(g, s, s.getDestroySpeed(g.level(), p), g.getInventory().getItem(Dig.tool(g, s, null))); }
+    static double ticks(ClaudeEntity g, BlockPos p) { BlockState s = g.level().getBlockState(p); return Dig.ticks(g, s, s.getDestroySpeed(g.level(), p), g.getInventory().getItem(Dig.tool(g, s, null))); }
     /** That's over: what came out, or why it stays. */
     private void over(ClaudeEntity g, End e) {
         if (!e.ok()) ClaudeMod.LOGGER.info("[Claude body] collect {}: {} at {} not done: {} (Collect.over)", what, now.getClass().getSimpleName(), Job.xyz(now instanceof PickUp ? thing.blockPosition() : at), e.says());

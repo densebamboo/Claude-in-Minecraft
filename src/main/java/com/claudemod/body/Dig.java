@@ -41,6 +41,7 @@ final class Dig implements Move {
     Dig(BlockPos at, String with, boolean theirs, boolean foot) { this.at = at; this.with = with; this.theirs = theirs; this.foot = foot; }
 
     @Override public String now() { return walk != null ? walk.now() + " to dig" : "digging " + (was == null ? "" : Way.name(was) + " at ") + Job.xyz(at); }
+    @Override public double left(ClaudeEntity g) { double n = walk == null ? 0 : walk.left(g); return was == null || n < 0 ? -1 : n + ticks(g, was, was.getDestroySpeed(g.level(), at), g.getInventory().getItem(Math.max(0, tool(g, was, with)))) * (1 - (at.equals(Body.of(g).left.at) ? Body.of(g).left.done : 0)); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         BlockState s = g.level().getBlockState(at);

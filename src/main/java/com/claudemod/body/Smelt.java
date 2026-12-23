@@ -25,6 +25,7 @@ final class Smelt implements Move {
     Smelt(String item, int count, String fuel) { this.item = item; this.count = count; this.fuel = fuel; }
     @Override public String now() { return "smelting " + item + ", " + got() + " of " + count + " done"; }
     @Override public int got() { return out + ready; }
+    @Override public double left(ClaudeEntity g) { return recipe == null || !(g.containerMenu instanceof AbstractFurnaceMenu m) || !m.isLit() ? -1 : (count - got() - m.getBurnProgress()) * recipe.value().getCookingTime(); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (one == null) { for (ItemStack s : g.getInventory().items) if (one == null && Stacks.is(s, item)) one = s.copyWithCount(1); if (one == null) return End.cant("there's no " + item + " on you"); int have = have(g); if (count <= 0) count = have; if (have < count) return End.cant("there are only " + have + " " + item + " on you"); String no = find(g); if (no != null) return End.cant(no); sub = new Use(at, null, null, false, 1, 0); }

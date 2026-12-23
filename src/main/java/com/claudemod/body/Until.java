@@ -15,6 +15,7 @@ final class Until implements Move {
     Until(Move move, Predicate<BlockState> is) { this.move = move; this.is = is; }
 
     @Override public String now() { return move.now(); }
+    @Override public double left(ClaudeEntity g) { return move.left(g); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (!began) { began = true; Collect.nearest(g, is, p -> { had.add(p.asLong()); return false; }); }

@@ -164,12 +164,28 @@ public final class Mind {
         if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, " + (gap(g).isEmpty() ? "safe" : "but" + gap(g)) + Tools.dawn(g) + (g.coverStays() ? ". You stay in there till you say otherwise: go anywhere, or `stop` with only \"cover\"" : ". Your body climbs out by itself " + (g.reflexCover() != 0 ? "once what's about has gone" : "when it's light"))); Job.close(g); } } // (a night in cover is no job for a pair of hands)
         if (hands != null && hands.job.ended >= 0) end();
         while (hands == null && !line.isEmpty()) begin(line.poll());
-        if (hands != null) headway(); else { along(); safe(); }
+        if (hands != null) { headway(); ending(); } else { along(); safe(); }
         eyes();
         for (Call c : List.copyOf(owed.values())) if (c.name.equals("wait") && g.tickCount - c.at >= 20 * Math.min(WAIT_MAX, Tools.num(c.in, "timeout_seconds", WAIT_MAX)))
             answer(c, "No news. The wait ended after " + (g.tickCount - c.at) / 20 + " seconds.", null);
+        if (unheard && hands == null && line.isEmpty() && talk.hears()) wake = true; // (he put nothing after it: then the end itself is what he hears next)
         talk.tick();
     }
+
+    /** The job whose end he has heard of before it came; an end he hasn't been told yet, that goes along with the next thing. */
+    private Job near; boolean unheard;
+    /**
+     * Nothing comes after his job and its end is about an answer of his away (9 of 10 took under 5.7 s): he hears it now, thinks while his body is still at it, and what he calls waits behind it.
+     * Before, his hands had nothing for 19 of 148 minutes of the dragon run (12-22) while he thought. Under a second it isn't worth it: he'd choose without knowing how it went. (stage 3117)
+     */
+    private void ending() {
+        if (nearly() || !line.isEmpty() || resting() || g.tickCount % 5 != 0 || !talk.hears()) return; double n = com.claudemod.body.Body.of(g).left(); if (n < 20 || n > 120) return;
+        near = hands.job; event("[body] About " + Math.round(n / 20) + " s left on job " + near.id + ", nothing after it.", true);
+    }
+    /** His job is one he knows is about to end. */
+    boolean nearly() { return hands != null && hands.job == near; }
+    /** That end is no reason to ask him: he knew it was coming, it went well, and he has the next thing in line or is thinking of it. */
+    boolean rides(Call c) { boolean r = c.job != null && c.job == near && !c.job.trouble() && (!line.isEmpty() || !talk.hears()); unheard |= r; return r; }
 
     private UUID with; private Vec3 spot; private int turnedAt; private boolean gazing; // (who has his eyes; the spot he looked at last, and when he turned)
     /** A look is his head turning: to that person, who keeps his eyes, or to that spot for a while. Whoever speaks gets them too. */
@@ -427,6 +443,8 @@ public final class Mind {
         void tick();
         /** What came of a call; status "running", "failed" or null. */
         void answer(Call c, String text, String status);
+        /** What wakes him now reaches him now: he isn't in the middle of an answer. */
+        boolean hears();
         /** He's at it: thinking, or a call of his still open that isn't just waiting. */
         boolean busy();
         /** Nothing more comes of him until something happens. */

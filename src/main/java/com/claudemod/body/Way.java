@@ -153,8 +153,11 @@ final class Way {
     /** The ticks it'll take him in all, as far as he can tell (NEAT is a price, not time). */
     double time() {
         double t = end.cost + left(end.x, end.y, end.z, unseen() ? end.c : null, stone - NEAT);
-        for (Step s = end; s.from != null; s = s.from) t -= NEAT * ((s.c.set ? 1 : 0) + (!s.c.dug ? 0 : s.c.kind == Kind.UNSEEN ? 2 : inWay(g, s.from, s).size())); return t;
+        for (Step s = end; s.from != null; s = s.from) t -= neat(g, s); return t;
     }
+    /** The same for the rest of a way, from that step on. */
+    static double time(ClaudeEntity g, List<Step> way, int i) { double t = 0; for (Step s : way.subList(i + 1, way.size())) if (s.from != null) t += s.cost - s.from.cost - neat(g, s); return t; }
+    private static double neat(ClaudeEntity g, Step s) { return NEAT * ((s.c.set ? 1 : 0) + (!s.c.dug ? 0 : s.c.kind == Kind.UNSEEN ? 2 : inWay(g, s.from, s).size())); }
 
     // ------------------------------------------------------------------ from one cell to the next
 

@@ -32,8 +32,9 @@ final class Api implements Mind.Talk {
 
     @Override public void answer(Call c, String text, String status) {
         JsonObject b = new JsonObject(); b.addProperty("type", "tool_result"); b.addProperty("tool_use_id", c.id); b.addProperty("content", Mind.esc(text)); if (status != null) b.addProperty("status", status);
-        results.put(c.id, b); if (c.told && !"running".equals(status)) { m.wake = true; m.late = true; }
+        results.put(c.id, b); if (c.told && !"running".equals(status) && !m.rides(c)) { m.wake = true; m.late = true; }
     }
+    @Override public boolean hears() { return !asking; }
     @Override public boolean busy() { return asking || !m.owed.isEmpty(); }
     @Override public boolean quiet() { return !asking && retryAt < 0 && m.owed.isEmpty() && (results.isEmpty() || spoke); }
     @Override public String gone() { return Spend.over() ? Spend.till() : away != null && retryAt >= 0 ? "now: " + away + ". He tries again in " + Math.max(1, (retryAt - m.g.tickCount) / 20) + " s" : null; }
@@ -59,7 +60,7 @@ final class Api implements Mind.Talk {
             if (c.name.equals("wait")) m.answer(c, (m.late ? "A result arrived." : "No news. The wait ended after " + (m.g.tickCount - c.at) / 20 + " seconds.") + (m.person && !alone && (m.hands != null || !m.line.isEmpty()) ? MORE : ""), null);
             else m.running(c);
         }
-        JsonArray add = new JsonArray(); results.values().forEach(add::add); results.clear(); m.late = false;
+        JsonArray add = new JsonArray(); results.values().forEach(add::add); results.clear(); m.late = false; m.unheard = false;
         if (!alone) { for (String n : m.news) { JsonObject b = new JsonObject(); b.addProperty("type", "text"); b.addProperty("text", n); add.add(b); } m.news.clear(); m.person = false; m.died = false; }
         m.wake = alone;
         merge(add);
@@ -129,7 +130,7 @@ final class Api implements Mind.Talk {
             if (c.name.equals("stop")) { m.stop(c); blocked = false; }
             else if (c.name.equals("wait")) continue;
             else if (m.died && Tools.hands(c.name)) m.tooLate(c);
-            else if (blocked || Tools.hands(m, c) && (m.hands != null || !m.line.isEmpty())) { if (!blocked) m.wake = true; m.line.add(c); blocked = true; } // (behind an older job: told so at once)
+            else if (blocked || Tools.hands(m, c) && (m.hands != null || !m.line.isEmpty())) { if (!blocked && !m.nearly()) m.wake = true; m.line.add(c); blocked = true; } // (behind an older job: told so at once, unless he knows it's about to end)
             else { m.begin(c); blocked = m.hands == c; }
         }
         // (a wait beside a call that came straight back isn't held: the message would hold that result up. "Said." is no news, and a call his hands are on has none yet)

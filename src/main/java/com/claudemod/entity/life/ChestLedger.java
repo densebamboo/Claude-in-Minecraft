@@ -82,6 +82,12 @@ public final class ChestLedger {
     /** He opened this chest himself: his own goes on the ledger as it is now; anyone else's is none of its business. */
     public static void opened(ClaudeEntity g, ServerLevel level, BlockPos p) { if (his(g, p)) look(g, level, p); }
 
+    /** What lay in it as he closed it (the new body, Window.shut): the block of any window that keeps things. A double chest is one. */
+    public static void saw(ClaudeEntity g, ServerLevel level, BlockPos p, Map<Item, Integer> in) {
+        if (level.getBlockEntity(p) == null) return; BlockState s = level.getBlockState(p); if (s.getBlock() instanceof ChestBlock && s.getValue(ChestBlock.TYPE) != ChestType.SINGLE && knows(g, p.relative(ChestBlock.getConnectedDirection(s)))) p = p.relative(ChestBlock.getConnectedDirection(s));
+        if (in.isEmpty()) book(g).remove(p); else book(g).put(p.immutable(), new Entry(dim(level), in, level.getGameTime())); ClaudeMod.LOGGER.info("[Claude ledger] in the {} at {}: {} (ChestLedger.saw)", BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath(), p.toShortString(), in.isEmpty() ? "nothing" : names(in, 99));
+    }
+
     private static void put(ClaudeEntity g, ServerLevel level, BlockPos p, Container box) {
         Map<Item, Integer> m = new LinkedHashMap<>();
         for (int i = 0; i < box.getContainerSize(); i++) { ItemStack s = box.getItem(i); if (!s.isEmpty()) m.merge(s.getItem(), s.getCount(), Integer::sum); }
@@ -160,7 +166,7 @@ public final class ChestLedger {
         StringBuilder sb = new StringBuilder(); int n = 0;
         for (var e : es) {
             if (n++ >= max) { sb.append("; and ").append(es.size() - max).append(" more"); break; }
-            sb.append(sb.length() == 0 ? "" : "; ").append(e.getKey().toShortString()).append(" (").append((int) Math.sqrt(e.getKey().distSqr(g.blockPosition()))).append(" blocks from you, looked inside ")
+            String who = Owners.whose(g, e.getKey()); sb.append(sb.length() == 0 ? "" : "; ").append(e.getKey().toShortString()).append(" (").append(who == null ? "" : who + "'s, ").append((int) Math.sqrt(e.getKey().distSqr(g.blockPosition()))).append(" blocks from you, looked inside ")
               .append(ago(level.getGameTime() - e.getValue().seen())).append("): ").append(names(e.getValue().items(), 8));
         }
         return sb.toString();
@@ -216,12 +222,13 @@ public final class ChestLedger {
         Set<BlockPos> open = openNow.computeIfAbsent(g.getUUID(), k -> new HashSet<>());
         for (BlockPos p : cand) {
             if (!level.isLoaded(p)) continue;
-            boolean chest = level.getBlockEntity(p) instanceof Container c0 && !(c0 instanceof AbstractFurnaceBlockEntity);
+            boolean on = com.claudemod.body.Body.on(), chest = on ? level.getBlockEntity(p) != null : level.getBlockEntity(p) instanceof Container c0 && !(c0 instanceof AbstractFurnaceBlockEntity);
             boolean known = b.containsKey(p) || furnaceBook(g).containsKey(p);
             if (!chest && level.getBlockEntity(p) instanceof AbstractFurnaceBlockEntity && g.myStations.contains(p)) { furnaceSaw(g, level, p); continue; } // a furnace of his: what's done in it, on his furnace book
             if (!chest && !known) continue; // a table of his
             if (!Perception.seesBlock(g, level, p)) continue; // out of sight: as he last saw it
             if (!chest) { forget(g, p, "is gone (he sees the spot)"); Entry fe = furnaceBook(g).remove(p); if (fe != null) ClaudeMod.LOGGER.info("[Claude ledger] his furnace at {} is gone (he sees the spot): {} off his furnace book", p.toShortString(), names(fe.items(), 99)); open.remove(p); continue; } // (live 12:36 11-08: 5 cooked salmon read off a furnace gone from its spot, a 194-block trip each time, round in circles at it)
+            if (on) continue; // (what's in it he knows from his own window)
             boolean openHere = level.getBlockEntity(p) instanceof ChestBlockEntity && ChestBlockEntity.getOpenCount(level, p) > 0 && Vec3.atCenterOf(p).distanceTo(g.getEyePosition()) <= 8;
             if (openHere) { look(g, level, p); open.add(p.immutable()); }
             else if (open.remove(p)) look(g, level, p);

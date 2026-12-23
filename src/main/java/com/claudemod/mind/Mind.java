@@ -393,9 +393,9 @@ public final class Mind {
     }
     private void body(ServerPlayer them) {
         float now = g.getHealth(); int t = g.tickCount;
-        if (g.justRespawned) { g.justRespawned = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + " and came back. " + Tools.you(g) + Question.night(g) + Question.lost(g), true);
+        if (g.justRespawned) { g.justRespawned = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + " and came back. " + Tools.you(g) + Question.night(g) + Question.lost(g) + Tools.boxes(g), true);
             world = g.level().dimension(); over("You died"); }
-        if (world != g.level().dimension()) { boolean through = world != null; world = g.level().dimension(); if (through && com.claudemod.body.Body.on()) { event("[body] You've changed worlds. " + Tools.you(g), true); over("You'd changed worlds"); } }
+        if (world != g.level().dimension()) { boolean through = world != null; world = g.level().dimension(); if (through && com.claudemod.body.Body.on()) { event("[body] You've changed worlds. " + Tools.you(g) + Tools.has(g), true); over("You'd changed worlds"); } }
         if (hp >= 0 && now < hp - 0.01f) { if (hurtAt < 0) { hpFrom = hp; hurts.clear(); toldLoss = 0; } hurtAt = t; outAt = -9999; var src = g.getLastDamageSource();
             hurts.merge(src == null ? "something" : src.getEntity() != null ? "a " + src.getEntity().getType().getDescription().getString().toLowerCase(Locale.ROOT) : src.getMsgId(), hp - now, Float::sum); }
         hp = now;

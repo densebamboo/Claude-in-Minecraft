@@ -490,7 +490,7 @@ public final class Tools {
     private static String me(Mind m, ServerLevel level) {
         ClaudeEntity g = m.g; StringBuilder b = new StringBuilder(you(g)); List<String> pack = pack(g), places = places(g, level);
         b.append("\nOn you: ").append(pack.isEmpty() ? "nothing" : String.join(", ", pack)).append(". Empty slots: ").append(g.getInventory().items.stream().filter(ItemStack::isEmpty).count()).append(".");
-        b.append("\nPlaces: ").append(places.isEmpty() ? "none of your own yet" : String.join("; ", places)).append(".");
+        b.append("\nPlaces: ").append(places.isEmpty() ? "none of your own yet" : String.join("; ", places)).append(".").append(boxes(g)).append(back(g));
         Job j = Job.on(g); b.append("\nYour hands: ").append(j == null ? "free" : "on job " + j.id + " (" + j.what + "), " + (g.tickCount - j.began) / 20 + " s so far").append(m.follow == null ? "" : "; going along with " + name(g, m.follow)).append(".").append(m.lookout.names().isEmpty() ? "" : " Watching for: " + m.lookout.names() + ".");
         if (!g.getMainHandItem().isEmpty()) b.append(com.claudemod.director.ClientEcho.offer(g, g.getMainHandItem().getItem()));
         b.append(Broken.open(g)); String left = Broken.left(g, false); if (!left.isEmpty()) b.append("\n").append(left); String win = Hands.describe(g); return win.isEmpty() ? b.toString() : b.append("\n").append(win).toString();
@@ -500,6 +500,12 @@ public final class Tools {
     static List<String> places(ClaudeEntity g, ServerLevel level) {
         List<String> out = new ArrayList<>(); if (g.house != null) out.add("your house at " + spot(g, g.house.outside())); if (g.farm != null) out.add("your farm at " + spot(g, g.farm.outside())); if (g.nook != null) out.add("your chests at " + spot(g, g.nook.mouth())); if (g.blueprint != null && !g.blueprint.isEmpty()) out.add("your mine at " + spot(g, g.blueprint.outside()));
         for (BlockPos q : ClaudeLife.knownBeds(g, level)) if (out.size() < 10) out.add("a bed at " + spot(g, q) + (whose(g, q) == null ? "" : " (" + whose(g, q) + "'s)")); return out;
+    }
+    /** What lies in the blocks he has opened, as he last saw it. */
+    static String boxes(ClaudeEntity g) { String s = com.claudemod.entity.life.ChestLedger.describe(g, (ServerLevel) g.level(), 6); return s.isEmpty() ? "" : " Lying in what you've opened: " + s + "."; }
+    private static String back(ClaudeEntity g) {
+        BlockPos q = g.getRespawnPosition(); var dim = q == null ? net.minecraft.world.level.Level.OVERWORLD : g.getRespawnDimension(); String how = q == null ? "where the world begins, " : "by the bed or anchor you last used, "; if (q == null) q = g.getServer().overworld().getSharedSpawnPos();
+        return " If you die you come back " + how + (dim == g.level().dimension() ? spot(g, q) : Job.xyz(q) + " in the " + dim.location().getPath()) + ".";
     }
     private static String spot(ClaudeEntity g, BlockPos q) { return Job.xyz(q) + ", " + (int) Math.sqrt(q.distToCenterSqr(g.position())) + " off"; }
 
@@ -533,9 +539,11 @@ public final class Tools {
                 + (g.level().dimensionType().ambientLight() == 0 && g.level().getMaxLocalRawBrightness(BlockPos.containing(g.getEyePosition())) == 0 ? " It's pitch dark here." : "") + (com.claudemod.body.Fight.drops(g).isEmpty() ? "" : " A drop right beside you: " + com.claudemod.body.Fight.drops(g) + ".") + (after(g).isEmpty() ? "" : " Near you:" + after(g).substring(5) + ".");
     }
     static String death(ClaudeEntity g) { var at = g.getLastDeathLocation().orElse(null); return at == null ? "" : " at " + Job.xyz(at.pos()) + " in the " + at.dimension().location().getPath(); }
+    /** All he carries; what he wears and holds is in his line about himself. */
+    static String has(ClaudeEntity g) { return " On you: " + (pack(g).isEmpty() ? "nothing" : String.join(", ", pack(g))) + "."; }
     /** How things stand as his conversation begins. */
     static String arrival(ClaudeEntity g, ServerPlayer them) {
         boolean alone = them == null || them == g; long day = g.level().getDayTime() / 24000 + 1;
-        return "[session] You're in the game" + (alone ? ", with nobody else on" : ". The person you're with is " + them.getGameProfile().getName() + ": " + where(g, them)) + ". It's day " + day + ". " + you(g) + " On you: " + (pack(g).isEmpty() ? "nothing" : String.join(", ", pack(g))) + ".";
+        return "[session] You're in the game" + (alone ? ", with nobody else on" : ". The person you're with is " + them.getGameProfile().getName() + ": " + where(g, them)) + ". It's day " + day + ". " + you(g) + has(g);
     }
 }

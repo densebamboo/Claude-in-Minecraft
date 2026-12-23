@@ -682,6 +682,10 @@ public class ClaudeEntity extends ServerPlayer {
         nav.stop();
     }
 
+    /** A window of his closes, by his hand or not. */
+    @Override
+    public void doCloseContainer() { var m = containerMenu; super.doCloseContainer(); com.claudemod.body.Window.shut(this, m); }
+
     /** Logging off / leaving the world: write down his mine first. */
     @Override
     public void remove(RemovalReason reason) {

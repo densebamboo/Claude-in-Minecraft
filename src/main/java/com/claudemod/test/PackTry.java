@@ -227,6 +227,15 @@ final class PackTry {
             /item replace entity @s weapon.offhand with shield => .
             hungry 10
             cut use with bread => -1 bread.*food 10 -> 15
+            /item replace entity @s weapon.offhand with air => .
+            /give @s salmon 2
+            hungry 16
+            use with salmon x2 => -2 salmon; food 16 -> 20
+            /give @s cooked_salmon 2
+            hungry 16
+            use with cooked_salmon x2 => -1 cooked_salmon; food 16 -> 20.*1 of 2 clicks did nothing: you're not hungry
+            use with cooked_salmon => does nothing with a right-click on cooked_salmon.*not hungry
+            /item replace entity @s weapon.offhand with shield => .
             craft iron_pickaxe => no crafting table is in your reach
             /setblock ~-2 ~ ~ crafting_table
             craft iron_pickaxe => made 1 iron_pickaxe
@@ -244,7 +253,7 @@ final class PackTry {
             /setblock ~ ~2 ~ air
             hungry 10
             /xp set @s 5 levels
-            use with omen => -1 othermod:omen, \\+1 flint, \\+1 clay_ball; food 10 -> 11; health 19.0 -> 18.0; levels 5 -> 6;.*answers: rain, 2;
+            use with omen => -1 othermod:omen, \\+1 flint, \\+1 clay_ball; food 10 -> 11; levels 5 -> 6;.*answers: rain, 2;.*health 19.0 -> 18.0
             /setblock ~ ~2 ~ air
             use block ~-2 ~ ~ with omen => crafting_table.*OPEN: Crafting
             use block ~-2 ~ ~ with omen => !it says

@@ -98,6 +98,7 @@ public final class OwnEvents {
                 lb.append(d.getName()).append(' ').append(q.toShortString()).append(fq.isSource() ? " source" : " flow " + fq.getAmount() + (fq.getValue(net.minecraft.world.level.material.FlowingFluid.FALLING) ? " falling" : "")).append(", known ").append(Perception.knowsLavaBody(g, lsl, q)).append("; "); }
             if (lb.length() > 0) ClaudeMod.LOGGER.info("[Claude dig] broke {} at {} with lava on its faces: {}he's at {}, task {} (OwnEvents.onBreak)", id, e.getPos().toShortString(), lb, g.blockPosition().toShortString(), g.currentTask); }
         LessonWords.broke(g, e.getState(), e.getPos()); // (their lesson's count: dug by him)
+        ChestLedger.forget(g, e.getPos(), "broken by him"); // (else he'd hear that it's gone)
     }
 
     /** What he picked up; a drop he'd left, picked back up, closes that LEFT. */

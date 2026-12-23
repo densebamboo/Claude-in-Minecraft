@@ -2042,7 +2042,7 @@ public final class ClaudeLife {
     public static void mindTick(ClaudeEntity g, ServerPlayer player) {
         ServerLevel level = (ServerLevel) g.level(); lastLevel = level; int t = g.tickCount;
         if (t % 100 == 47) { com.claudemod.entity.life.Clocks.pile(g, level); com.claudemod.entity.life.DeathLog.tick(g, level); } // (in the new body too: he heard nothing of any pile of his, went for one he'd found empty an hour before and died there, death 59, 12-23)
-        if (com.claudemod.body.Body.on()) { com.claudemod.entity.life.MindLog.flush(); com.claudemod.entity.life.Whereabouts.tick(g, player); if (g.isSleeping() && t % 20 == 0 && dayHere(level)) g.stopSleepInBed(true, true); return; } // (what he knows; what he does is his mind's)
+        if (com.claudemod.body.Body.on()) { com.claudemod.entity.life.MindLog.flush(); com.claudemod.entity.life.Whereabouts.tick(g, player); com.claudemod.entity.life.News.tick(g, player); if (g.isSleeping() && t % 20 == 0 && dayHere(level)) g.stopSleepInBed(true, true); return; } // (what he knows; what he does is his mind's)
         com.claudemod.mind.Question.tick(g); Hands.tick(g); Brewing.reflex(g);
         if (g.justRespawned) respawnTicks().put(g.getUUID(), t);
         com.claudemod.entity.life.MindLog.flush(); com.claudemod.entity.life.Whereabouts.tick(g, player); g.ensureLiveFields(); rememberMine(g);

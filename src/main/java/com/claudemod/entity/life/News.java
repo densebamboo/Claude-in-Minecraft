@@ -51,7 +51,8 @@ public final class News {
         var last = Whereabouts.believed(g, p); BlockPos at = Whereabouts.aware(g, p) ? p.blockPosition() : last == null ? null : BlockPos.containing(last);
         String how = src.getLocalizedDeathMessage(p).getString();
         FELL.put(g.getUUID(), new Fell(at, p.level().dimension(), p.level().getGameTime(), how)); HITS.remove(g.getUUID());
-        ASKS.put(g.getUUID(), new Ask("they just died: \"" + how + "\"", g.tickCount + 20)); // (a second: what they had is on the ground by then)
+        String where = at == null ? ", you don't know where" : (Whereabouts.aware(g, p) ? " at " : ", you didn't see where: the last you knew of them was ") + com.claudemod.mind.Job.xyz(at) + ", " + (int) Math.sqrt(at.distToCenterSqr(g.position())) + " off";
+        ASKS.put(g.getUUID(), new Ask("they just died" + where + ": \"" + how + "\"", g.tickCount + 20)); // (a second: what they had is on the ground by then)
         ClaudeMod.LOGGER.info("[Claude news] they died ({}), {}: his brain hears it (News.died)", how, at == null ? "he doesn't know where" : "at " + at.toShortString() + " as he knows it");
     }
 
@@ -113,7 +114,7 @@ public final class News {
         Ask a = ASKS.get(g.getUUID());
         if (a != null && g.tickCount >= a.at) {
             Fell f = FELL.get(g.getUUID()); // (they fell near him: he turns to look before he says anything, their things on the ground there)
-            if (f != null && f.at != null && f.dim.equals(g.level().dimension()) && g.level().getGameTime() - f.time <= 60 && f.at.closerThan(g.blockPosition(), 32)) { g.getLookControl().faceNow(net.minecraft.world.phys.Vec3.atCenterOf(f.at)); Perception.lookNow(g); }
+            if (!com.claudemod.body.Body.on() && f != null && f.at != null && f.dim.equals(g.level().dimension()) && g.level().getGameTime() - f.time <= 60 && f.at.closerThan(g.blockPosition(), 32)) { g.getLookControl().faceNow(net.minecraft.world.phys.Vec3.atCenterOf(f.at)); Perception.lookNow(g); }
             ASKS.remove(g.getUUID()); com.claudemod.llm.ChatListener.happened(player, a.what); return; }
         if (a != null || g.tickCount % 20 != 11 || !ClaudeLife.brain() || g.isSleeping() || g.holdingCover() || g.tickCount < g.answeringUntil || ClaudeLife.theirJob(g, player)
                 || g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee) return;

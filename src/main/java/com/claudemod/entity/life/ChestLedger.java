@@ -206,8 +206,8 @@ public final class ChestLedger {
      */
     public static void tick(ClaudeEntity g) {
         if (g.tickCount % 10 != 7 || !(g.level() instanceof ServerLevel level)) return;
-        Set<BlockPos> pend = pending.get(g.getUUID());
-        if (pend != null && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) for (Iterator<BlockPos> it = pend.iterator(); it.hasNext();) { // a save from before the ledger: what he'd put in them
+        boolean on = com.claudemod.body.Body.on(); Set<BlockPos> pend = pending.get(g.getUUID());
+        if (!on && pend != null && level.dimension() == net.minecraft.world.level.Level.OVERWORLD) for (Iterator<BlockPos> it = pend.iterator(); it.hasNext();) { // a save from before the ledger: what he'd put in them
             BlockPos p = it.next();
             if (!level.isLoaded(p)) continue;
             if (!knows(g, p) && level.getBlockEntity(p) instanceof ChestBlockEntity) look(g, level, p);
@@ -215,19 +215,19 @@ public final class ChestLedger {
         }
         Map<BlockPos, Entry> b = book(g); BlockPos me = g.blockPosition(); String d = dim(level);
         Set<BlockPos> cand = new HashSet<>();
-        for (var e : b.entrySet()) if (e.getValue().dim().equals(d) && e.getKey().distSqr(me) <= 24 * 24) cand.add(e.getKey());
+        for (var e : b.entrySet()) if (e.getValue().dim().equals(d) && (on || e.getKey().distSqr(me) <= 24 * 24)) cand.add(e.getKey());
         for (var e : furnaceBook(g).entrySet()) if (e.getValue().dim().equals(d) && e.getKey().distSqr(me) <= 24 * 24) cand.add(e.getKey()); // (a furnace on his book: gone from its spot is seen like a chest's)
         for (BlockPos p : g.myStations) if (p.distSqr(me) <= 24 * 24 && !elsewhere(g, p, d)) cand.add(p);
         for (BlockPos p : g.storageChests) if (p.distSqr(me) <= 24 * 24 && !elsewhere(g, p, d)) cand.add(p); /* (his spots carry no dimension: a chest of his on his books in another world isn't this spot's. Live 20:37:01 12-07: in the Nether 18 off the x/y/z of his overworld chest, "is gone (he sees the spot)", 5 blaze rods off his count; stage 1949) */
         Set<BlockPos> open = openNow.computeIfAbsent(g.getUUID(), k -> new HashSet<>());
         for (BlockPos p : cand) {
             if (!level.isLoaded(p)) continue;
-            boolean on = com.claudemod.body.Body.on(), chest = on ? level.getBlockEntity(p) != null : level.getBlockEntity(p) instanceof Container c0 && !(c0 instanceof AbstractFurnaceBlockEntity);
+            boolean chest = on ? level.getBlockEntity(p) != null : level.getBlockEntity(p) instanceof Container c0 && !(c0 instanceof AbstractFurnaceBlockEntity);
             boolean known = b.containsKey(p) || furnaceBook(g).containsKey(p);
             if (!chest && level.getBlockEntity(p) instanceof AbstractFurnaceBlockEntity && g.myStations.contains(p)) { furnaceSaw(g, level, p); continue; } // a furnace of his: what's done in it, on his furnace book
             if (!chest && !known) continue; // a table of his
             if (!Perception.seesBlock(g, level, p)) continue; // out of sight: as he last saw it
-            if (!chest) { forget(g, p, "is gone (he sees the spot)"); Entry fe = furnaceBook(g).remove(p); if (fe != null) ClaudeMod.LOGGER.info("[Claude ledger] his furnace at {} is gone (he sees the spot): {} off his furnace book", p.toShortString(), names(fe.items(), 99)); open.remove(p); continue; } // (live 12:36 11-08: 5 cooked salmon read off a furnace gone from its spot, a 194-block trip each time, round in circles at it)
+            if (!chest) { Entry was = b.get(p); forget(g, p, "is gone (he sees the spot)"); if (on && was != null) com.claudemod.mind.Mind.of(g).event("[world] What you'd opened at " + com.claudemod.mind.Job.xyz(p) + ", " + (int) Math.sqrt(p.distSqr(me)) + " off, isn't there any more. In it when you last looked: " + names(was.items(), 99) + ".", true); Entry fe = furnaceBook(g).remove(p); if (fe != null) ClaudeMod.LOGGER.info("[Claude ledger] his furnace at {} is gone (he sees the spot): {} off his furnace book", p.toShortString(), names(fe.items(), 99)); open.remove(p); continue; } // (live 12:36 11-08: 5 cooked salmon read off a furnace gone from its spot, a 194-block trip each time, round in circles at it)
             if (on) continue; // (what's in it he knows from his own window)
             boolean openHere = level.getBlockEntity(p) instanceof ChestBlockEntity && ChestBlockEntity.getOpenCount(level, p) > 0 && Vec3.atCenterOf(p).distanceTo(g.getEyePosition()) <= 8;
             if (openHere) { look(g, level, p); open.add(p.immutable()); }

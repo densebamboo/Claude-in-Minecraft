@@ -371,6 +371,11 @@ public class ClaudeEntity extends ServerPlayer {
     // ------------------------------------------------------------------ ticking: brain, then hands, then real player physics
 
     private int zeroHpTicks;
+    /** The swirl on a player's screen: any portal that takes its time, told once as it begins. Staying in it is his call. */
+    private void inPortal() {
+        if (portalProcess == null || !portalProcess.isInsidePortalThisTick() || portalProcess.getPortalTime() != 10 || !(level().getBlockState(portalProcess.getEntryPosition()).getBlock() instanceof net.minecraft.world.level.block.Portal by)) return;
+        int left = by.getPortalTransitionTime(serverLevel(), this) - 10; if (left > 0) com.claudemod.body.Body.tell(this, "You're standing in the " + com.claudemod.director.Knowledge.id((net.minecraft.world.level.block.Block) by) + " at " + com.claudemod.mind.Job.xyz(portalProcess.getEntryPosition()) + ": it takes you through in " + String.format("%.1f", left / 20.0) + " s unless you step out.", true);
+    }
     /** In a portal with no step through it (a save loaded with him standing in it, a meal eaten in it after his plan changed): a step out to its open side, like a player, before it takes him. Rehearsals 07:34 and 07:40 12-08 of the save at portal #5: he logged in eating in it, crossed 4 s on with no step of his own (his run kit wanted gearing first), and died at the far side's fortress both times; stage 1957. */
     private void stepOutOfPortal() {
         BlockPos f = blockPosition(), out = null;
@@ -397,7 +402,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (!level().isClientSide && tickCount % 100 == 37) com.claudemod.director.ClaudeLife.noteMyBeds(this);
         if (!level().isClientSide) com.claudemod.entity.life.NightSky.tick(this); // (his stretches under the night sky, measured)
         if (!level().isClientSide && tickCount % 10 == 0 && onGround() && !isInWater() && level().getFluidState(blockPosition()).isEmpty() && level().getFluidState(blockPosition().below()).isEmpty() && !level().getBlockState(blockPosition().below()).isAir()) lastLand = net.minecraft.core.GlobalPos.of(level().dimension(), blockPosition().immutable());
-        if (!level().isClientSide && portalProcess != null && portalProcess.isInsidePortalThisTick() && portalProcess.getPortalTime() > 0 && portalProcess.getPortalTime() % 20 == 0 && !"enter_portal".equals(skillQueue.isEmpty() ? null : skillQueue.peekFirst().skill()) && !(lastStep != null && "enter_portal".equals(lastStep.skill()))) stepOutOfPortal();
+        if (com.claudemod.body.Body.on()) inPortal(); else if (!level().isClientSide && portalProcess != null && portalProcess.isInsidePortalThisTick() && portalProcess.getPortalTime() > 0 && portalProcess.getPortalTime() % 20 == 0 && !"enter_portal".equals(skillQueue.isEmpty() ? null : skillQueue.peekFirst().skill()) && !(lastStep != null && "enter_portal".equals(lastStep.skill()))) stepOutOfPortal();
         if (!level().isClientSide && portalProcess != null && portalProcess.isInsidePortalThisTick() && portalProcess.getPortalTime() > 0 && portalProcess.getPortalTime() % 20 == 0 && !"enter_portal".equals(skillQueue.isEmpty() ? null : skillQueue.peekFirst().skill())) /* in a portal with no portal step: what held him there, each second (D2D death 11:33:46 11-12: a walk to his table, 4 s silent, then the Nether; no trace of why) */
             com.claudemod.ClaudeMod.LOGGER.info("[Claude portal] {} ticks in the portal at {} with no portal step (at {}, v {}, on ground {}, task {}, path next {}, queue {}) (ClaudeEntity.tick)", portalProcess.getPortalTime(), portalProcess.getEntryPosition().toShortString(), String.format("%.2f %.2f %.2f", getX(), getY(), getZ()), String.format("%.2f %.2f %.2f", getDeltaMovement().x, getDeltaMovement().y, getDeltaMovement().z), onGround(), currentTask, getNavigation().getPath() == null || getNavigation().getPath().isDone() ? "none" : getNavigation().getPath().getNextNodePos().toShortString(), tasks.stream().limit(3).toList());
         if (isChangingDimension()) { hasChangedDimension(); com.claudemod.entity.life.PortalMap.arrived(this); com.claudemod.entity.life.ExactSpot.reset(this); com.claudemod.entity.nav.Route.changedDimension(this); com.claudemod.entity.life.FarSight.forgetSurfaces(this); /* a spot given in the other dimension means nothing here; nor does the trail */ if (!level().getBlockState(blockPosition()).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL) && !level().getBlockState(blockPosition().above()).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) { tasks.clear(); com.claudemod.director.ClaudeLife.dropCurrent(this); nav.stop(); move.clear(); /* (the straight-line step target too: test 819->820, he walked 3 blocks toward the overworld spot of the walk he was on, facing away from the blaze) */ for (var it = skillQueue.iterator(); it.hasNext(); ) if ("enter_portal".equals(it.next().skill())) it.remove(); ClaudeMod.LOGGER.info("[Claude life] moved to {} not by a portal: the walks and portal steps planned in the other world dropped, re-planning here (ClaudeEntity.tick)", level().dimension().location().getPath()); } /* ponytail: live 13:55, respawned in the overworld, recover_drops queued enter_portal + its overworld route; a /tp into the Nether kept it, he pillared to y 80 and died in lava */ stoppedTick = tickCount; /* ponytail: live 13:30, a plan asked for in the overworld landed after the tp into the Nether: go_to the overworld portal 70 68 65 there */
@@ -499,14 +504,14 @@ public class ClaudeEntity extends ServerPlayer {
 
     private void brainTick() {
         resolveOwner();
-        unstick();
+        if (!com.claudemod.body.Body.on()) unstick(); // (Reflex digs him out)
         ServerPlayer them = owner != null ? owner : ClaudeSpawner.alone() ? this : null; // playing alone with nobody on: he is his own "them" (his profile, mine and base kept under his own name)
         if (them != null) {
             if (!mineLoaded && !mineTried) { mineTried = true; loadMine(them); mineLoaded = true; }
             if (tickCount % 200 == 0 && mineLoaded) saveMine(them); // every 10s: where his mine is and its shape survive anything
             if (com.claudemod.mind.Mind.on(this)) com.claudemod.mind.Mind.of(this).tick(them); else { body = null; if (mind != null) mind.leave(); ClaudeLife.tick(this, them); }
         }
-        if (com.claudemod.body.Body.on()) { com.claudemod.entity.life.Perception.tick(this); com.claudemod.body.Body.of(this).tick(); return; }
+        if (com.claudemod.body.Body.on()) { com.claudemod.entity.life.Perception.tick(this); com.claudemod.entity.life.ChestLedger.tick(this); com.claudemod.body.Body.of(this).tick(); return; }
         // his two ways of being: playing (task queue) or hanging out
         work.shutBehind(); // (the door or gate he opened on his way: shut once he is through, working or not)
         if (work.canUse()) { workRunning = true; work.tick(); }

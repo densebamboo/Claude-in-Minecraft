@@ -214,10 +214,10 @@ public final class Reflex {
     }
     /** Which way something threw him: a hit (behind a shield too), or a jolt his legs can't give (a sprint-jump: 0.33 in a tick); null: nothing did, or he's got his feet back. And his pace the tick before. */
     private Vec3 flung, pace = Vec3.ZERO; private int hurtBefore;
-    /** Thrown, or off the ground in a fight, and on paper he goes over an edge as he is: on the ground he crouches, so he can't slide off it; in the air he steers for ground and does nothing else (behind a shield he hardly moves): true. */
+    /** Thrown, or off the ground in a fight or with nobody steering (a new way begun in mid-leap), and on paper he goes over an edge as he is: on the ground he crouches, so he can't slide off it; in the air he steers for ground and does nothing else (behind a shield he hardly moves): true. */
     private boolean thrown(Keys k) {
         Vec3 v = p.getDeltaMovement().multiply(1, 0, 1); double jolt = p.isFallFlying() || p.isPassenger() ? 0 : v.distanceTo(pace); if (jolt > 0.35 && v.length() > 0.45 || jolt > 0.1 && p.hurtTime > hurtBefore) flung = v; else if (flung != null && (p.isInWater() || p.onGround() && v.length() < 0.1)) flung = null; pace = v; hurtBefore = p.hurtTime;
-        if (flung == null && (k.foe == null || p.onGround()) || lands(k.walk, k.jump, k.sprint)) return false;
+        if (flung == null && (p.onGround() || k.foe == null && (k.coast || k.walk.lengthSqr() > 1e-6)) || lands(k.walk, k.jump, k.sprint)) return false;
         k.jump = false; if (p.onGround()) { k.sneak = true; return false; }
         Vec3 back = v.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : v.scale(-1).normalize(), to = back; for (int i = 0; i < 8; i++) { Vec3 d = back.yRot((i + 1) / 2 * (i % 2 == 0 ? 1 : -1) * (float) Math.PI / 4); if (lands(d, false, true)) { to = d; break; } }
         k.walk = to; k.sprint = true; k.sneak = false; k.use = null; if (!k.exact) k.look = null; return true;

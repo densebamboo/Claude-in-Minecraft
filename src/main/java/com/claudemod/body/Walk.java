@@ -74,10 +74,10 @@ public final class Walk implements Move {
     // ------------------------------------------------------------------ the way
 
     private End plan(ClaudeEntity g, boolean stands) {
-        boolean ends = false; if (path != null) {
+        if (path != null) {
             Along at = along(g.position()); i = at.step; Vec3 left = path.get(path.size() - 1).at().subtract(g.position());
-            if (stands && at.off > 1.3) { path = null; next = null; } // (knocked off it)
-            else if (stands && i >= path.size() - 2 && left.horizontalDistance() < 0.4 && Math.abs(left.y) < 0.6) { ends = true; bestAt = g.tickCount; if (next == null) path = null; } // (at the end of it: on from here, or as soon as he's found the rest)
+            if (stands && at.off > 1.3) { if (!rejoin(g)) { path = null; next = null; } } // (knocked off it)
+            else if (stands && i >= path.size() - 2 && left.horizontalDistance() < 0.4 && Math.abs(left.y) < 0.6) { bestAt = g.tickCount; if (next == null) path = null; } // (at the end of it: on from here, or as soon as he's found the rest)
             if (path != null && stands && g.tickCount % 4 == 0) for (int n = i + 1; n < stop && n < i + 7; n++) if (!path.get(n).c.door && !Way.now(g, path.get(n)).same(path.get(n).c)) { path = null; next = null; break; } // (it isn't as it was. In a leap he steers by it all the same: without one he pressed nothing, and fell short)
         }
         if (path == null && !stands) return null;
@@ -85,11 +85,11 @@ public final class Walk implements Move {
             if (path == null) seek(g, Way.here(g), -1);
             else if (!last && g.tickCount - soughtAt >= (i + 8 >= path.size() - 1 ? 5 : 30)) seek(g, path.get(Math.min(path.size() - 1, i + 6)), Math.min(path.size() - 1, i + 6));
         }
-        if (next == null || !next.run(path == null || ends ? 15_000_000 : 2_000_000)) return null;
+        if (next == null || !next.run(path == null || i + 8 >= path.size() - 1 ? 15_000_000 : 2_000_000)) return null;
         Way w = next; next = null;
         if (w.end == null) {
             if (since < 0) return End.cant("no way there " + (foot ? "on foot " : "") + "over what you've seen: " + w.none() + by + (hands().isEmpty() ? "" : ". And " + hands()));
-            last = true; path = new ArrayList<>(path.subList(0, since + 1)); return null; // (the rest was no way: from the end of this one he looks once more)
+            last = true; path = new ArrayList<>(path.subList(0, Math.min(path.size(), Math.max(since, i + 1) + 1))); return null; // (the rest was no way: from the end of this one, or the step he's on, he looks once more)
         }
         if (since >= 0 && i > since) { if (stands) path = null; return stands ? plan(g, stands) : null; } // (he's past where it goes on from)
         List<Way.Step> on = w.steps(); double all = w.time();
@@ -101,10 +101,17 @@ public final class Walk implements Move {
         if (path.size() < 2 && !last) path = null;
         return null;
     }
+    /** Back onto it a few steps on, and the rest of it stands. (He looked for the whole way anew after each blow: a zombie took him from 20 to 0 in 7.5 s, most of them standing.) */
+    private boolean rejoin(ClaudeEntity g) {
+        int n = Math.max(i, Math.min(stop - 1, i + 3)); Way w = way(g, Way.here(g), path.get(n).cell(), 0.5, null, 0); if (!w.run(5_000_000) || w.end == null || w.unseen()) return false;
+        List<Way.Step> p = w.steps(); if (next != null && since > n) since += p.size() - 1 - n; else next = null;
+        p.addAll(path.subList(n + 1, path.size())); path = p; i = 0; bestStep = -1; bestAt = g.tickCount; undone(); return true;
+    }
     private void seek(ClaudeEntity g, Way.Step s, int n) {
         double lost = Math.max(0, g.tickCount - began - (far - Math.sqrt(goal.distSqr(g.blockPosition()))) * Way.RUN);
-        next = new Way(g, s, goal, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : g.getInventory().items.stream().filter(Walk::builds).mapToInt(ItemStack::getCount).sum(), lost)); since = n; soughtAt = g.tickCount;
+        next = way(g, s, goal, within, ok, lost); since = n; soughtAt = g.tickCount;
     }
+    private Way way(ClaudeEntity g, Way.Step s, BlockPos to, double within, Predicate<Vec3> ok, double lost) { return new Way(g, s, to, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : g.getInventory().items.stream().filter(Walk::builds).mapToInt(ItemStack::getCount).sum(), lost)); }
     /** A whole block, plain and staying where it's put: what a bridge or a tower is made of. */
     private static boolean builds(ItemStack t) { return t.getItem() instanceof BlockItem b && !(b.getBlock() instanceof FallingBlock) && !b.getBlock().defaultBlockState().hasBlockEntity() && Block.isShapeFullBlock(b.getBlock().defaultBlockState().getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)); }
 

@@ -167,7 +167,7 @@ final class Way {
         int r = (int) within; if (ok == null && r > 4) return false; LongOpenHashSet in = new LongOpenHashSet(); ArrayDeque<BlockPos> todo = new ArrayDeque<>();
         for (BlockPos p : BlockPos.betweenClosed(goal.offset(-r, -r, -r), goal.offset(r, r, r))) if (Math.sqrt(goal.distSqr(p)) <= within) {
             Cell c = cell(p.getX(), p.getY(), p.getZ()); boolean stand = c.open() && c.kind != Kind.AIR;
-            if (c.kind == Kind.UNSEEN ? !under(p) && (ok == null || Direction.stream().anyMatch(d -> cell(p.getX() + d.getStepX(), p.getY() + d.getStepY(), p.getZ() + d.getStepZ()).open())) : (stand || could(p)) && (ok == null || ok.test(new Vec3(p.getX() + 0.5, c.floor, p.getZ() + 0.5)))) { in.add(p.asLong()); todo.add(p.immutable()); }
+            if (c.kind == Kind.UNSEEN ? !under(p) && (ok == null || !hands.foot && goal.distSqr(p) <= 1 /* (he digs his way in beside it: Dig.bares) */ || Direction.stream().anyMatch(d -> cell(p.getX() + d.getStepX(), p.getY() + d.getStepY(), p.getZ() + d.getStepZ()).open())) : (stand || could(p)) && (ok == null || ok.test(new Vec3(p.getX() + 0.5, stand ? c.floor : p.getY(), p.getZ() + 0.5)))) { in.add(p.asLong()); todo.add(p.immutable()); }
         }
         try {
             while ((into = todo.poll()) != null) {

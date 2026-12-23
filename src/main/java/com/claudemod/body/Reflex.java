@@ -370,16 +370,17 @@ public final class Reflex {
             k.jump = true; k.sneak = false; if (k.look != null && k.look.y < p.getEyeY()) k.look = null; because("you stay at the top till your breath is full"); return null; // (his way goes on, along the top, till his breath is full; a tick out of the water as he bobs isn't the end of it)
         }
         BlockPos eye = BlockPos.containing(p.getEyePosition()); int been = trail.indexOf(eye); if (been >= 0) trail.subList(been + 1, trail.size()).clear(); else if (!trail.isEmpty()) trail.add(eye);
+        boolean flat = Keys.fit(p); int each = flat ? 6 : 10; // (ticks for a block: lying flat at a sprint, or upright)
         if (p.tickCount % 5 == 0 || air == null) { // (straight up first: he sees that far through water, and nothing is surer; death 41: the nearest air was a cave under the lake's bed)
             BlockPos top = eye; while (!solid(top) && top.getY() - eye.getY() < 64 && !p.level().getFluidState(top).isEmpty()) top = top.above(); boolean clear = !solid(top) && p.level().getFluidState(top).isEmpty(); air = clear ? Vec3.atBottomCenterOf(top) : null; airS = top.getY() - eye.getY(); airAt = top;
-            if (!clear || airS * 6 > p.getAirSupply()) { Vec3 by = way(eye, 40, c -> !solid(c), c -> !solid(c) && p.level().getFluidState(c).isEmpty()); if (by != null && (!clear || steps < airS)) { air = by; airS = steps; airAt = end; } }
+            if (!clear || airS * each > p.getAirSupply()) { Vec3 by = way(eye, 40, c -> !solid(c) && (flat || !solid(c.below())), c -> !solid(c) && p.level().getFluidState(c).isEmpty()); if (by != null && (!clear || steps < airS)) { air = by; airS = steps; airAt = end; } }
         }
         BlockPos last = trail.isEmpty() ? null : trail.get(0); if (air == null && last != null && !solid(last) && p.level().getFluidState(last).getHeight(p.level(), last) < 0.9 /* (its top, or thin water: his head was out of that) */ && trail.stream().noneMatch(this::solid)) { air = Vec3.atBottomCenterOf(trail.get(Math.max(0, trail.size() - 3))); airS = trail.size(); airAt = last; } // (the way he came, however far: in a wide lake the look round him ends after 6000 cells, some 12 blocks)
         if (air == null) {
             if (p.getAirSupply() <= said) { said = p.getAirSupply() > 100 ? 100 : -100; Body.tell(p, "You're under water, and there's no air you could get to that you know of. Your breath lasts " + Math.max(0, p.getAirSupply() / 20) + " s more." + (last == null ? "" : " The last you had was at " + Fight.at(Vec3.atLowerCornerOf(last)) + ", " + Math.round(Math.sqrt(last.distSqr(eye))) + " off: the way back to it is shut."), true); }
             return null;
         }
-        if (!up && !k.gasp && p.getAirSupply() > airS * 6 + 30) return null; up = true; go(k, air); if (k.walk.length() < 0.1) k.walk = Vec3.ZERO; Walk.dive(p, k, air.y + 0.2 - p.getY() - 3.2 * p.getDeltaMovement().y); k.sneak &= !p.onGround(); /* (or it keeps him from stepping off the rim of the hole he's to go down) */ return "you swim for air, at " + Fight.at(Vec3.atLowerCornerOf(airAt)) + (airAt.getY() > eye.getY() ? ", " + (airAt.getY() - eye.getY()) + " up" : ""); // (a block in 6 ticks, at a swim)
+        if (!up && !k.gasp && p.getAirSupply() > airS * each + 30) return null; up = true; go(k, air); if (k.walk.length() < 0.1) k.walk = Vec3.ZERO; Walk.dive(p, k, air.y + (flat ? 0.2 : -0.92) /* (that cell is for his eyes: upright his feet are one lower. Death 65: his head against the ice, 13 s) */ - p.getY() - 3.2 * p.getDeltaMovement().y); k.sneak &= !p.onGround(); /* (or it keeps him from stepping off the rim of the hole he's to go down) */ return "you swim for air, at " + Fight.at(Vec3.atLowerCornerOf(airAt)) + (airAt.getY() > eye.getY() ? ", " + (airAt.getY() - eye.getY()) + " up" : "");
     }
     /** A block of his in there, where the lava has just come in beside him. False: none on him, or he can't click it. */
     private boolean stops(Keys k, BlockPos hole) {

@@ -330,7 +330,7 @@ public final class Walk implements Move {
         if (digs && k.work != null) { d = a.at().subtract(g.position()); k.walk = d.horizontalDistance() < 0.2 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); k.jump = d.y + 0.5 > 0; return; } // (he floats where he is till it's out of his way)
         if (out) { k.jump = b.c.floor > g.getY() - 0.1; k.sprint = true; if (k.walk != Vec3.ZERO) k.look = g.getEyePosition().add(k.walk.normalize().scale(4)); return; }
         BlockPos in = g.blockPosition(); boolean air = k.top = g.level().getBlockState(b.cell().above()).isAir() && b.c.floor >= in.getY();
-        double dy = (k.walk == Vec3.ZERO ? Math.min(b.c.floor, to.y) : b.c.floor) /* (straight down: on past the next step, or he hangs over it) */ + (air ? 0.65 : 0.2 /* (he's 0.6 high lying flat: the middle of a gap one block high. At 0.4 its top edge held him, for two minutes under an iceberg) */) - g.getY() - 3.2 * g.getDeltaMovement().y; // (0.75 of his rise or fall is left each tick: that's how far it still takes him)
+        double dy = (k.walk == Vec3.ZERO ? Math.min(b.c.floor, to.y) : b.c.floor) /* (straight down: on past the next step, or he hangs over it) */ + (air ? 0.65 : !Keys.fit(g) ? 0.1 /* (upright: 1.8 of two) */ : 0.2 /* (he's 0.6 high lying flat: the middle of a gap one block high. At 0.4 its top edge held him, for two minutes under an iceberg) */) - g.getY() - 3.2 * g.getDeltaMovement().y; // (0.75 of his rise or fall is left each tick: that's how far it still takes him)
         if (g.isSwimming() || g.isUnderWater()) { dive(g, k, dy);
         } else if (g.level().getFluidState(in.below()).is(net.minecraft.tags.FluidTags.WATER) && Keys.canSprint(g) && g.level().noCollision(g, g.getBoundingBox().inflate(0.09, 0, 0.09).move(0, -0.5, 0)) /* (off the rim with all of him first: crouched he makes a third of the way, and the current had him back on it) */ || !air) { k.sneak = true; k.sprint = true; } // (his eyes under, and the sprint is a swim)
         else k.jump = dy > 0;
@@ -340,6 +340,7 @@ public final class Walk implements Move {
     static void hold(ClaudeEntity g, Keys k, Vec3 at) { Vec3 d = at.subtract(g.position()).subtract(g.getDeltaMovement().scale(4)); k.walk = d.horizontalDistance() < 0.06 ? Vec3.ZERO : d.multiply(1, 0, 1); k.jump = d.y > 0.05; k.sneak = d.y < -0.3; k.sprint = false; }
     /** Under water he goes where he looks: that much higher or lower, and where he walks to. */
     static void dive(ClaudeEntity g, Keys k, double dy) {
+        if (!Keys.fit(g)) { k.jump = dy > 0.05; k.sneak = dy < -0.3; return; } // (no sprint, no lying flat: where he looks takes him nowhere)
         k.sprint = true; k.look = g.getEyePosition().add(k.walk.normalize().scale(3).add(0, Math.max(-3, Math.min(3, dy * 4)), 0)); k.jump = dy > 0.1; k.sneak = k.walk == Vec3.ZERO && dy < -0.1; if (k.jump && k.walk == Vec3.ZERO) k.walk = Vec3.directionFromRotation(0, g.getYRot()); // (no swim without W: the jump key alone is half as fast, and nothing against bubbles that pull down)
     }
 

@@ -93,7 +93,7 @@ final class Way {
 
     /** bad: steps his body has found it can't take from where it stood (Walk). */
     Way(ClaudeEntity g, Step from, BlockPos goal, double within, Predicate<Vec3> ok, LongSet bad, Hands hands) {
-        this.hands = hands; this.ok = ok; this.g = g; l = g.serverLevel();
+        this.hands = hands; this.ok = ok; this.g = g; l = g.serverLevel(); flat = Keys.fit(g); swim = flat ? RUN : 2.8 * RUN;
         BlockState most = l.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator n ? n.generatorSettings().value().defaultBlock() : Blocks.STONE.defaultBlockState(); // (what this world is made of)
         stone = Dig.ticks(g, most, most.getDestroySpeed(l, goal), g.getInventory().getItem(Dig.tool(g, most, null))) + NEAT;
         body = Body.of(g); this.goal = goal; this.within = within; this.bad = bad; me = g.blockPosition(); safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE);
@@ -121,7 +121,7 @@ final class Way {
         if (best != null) return best;
         Cell c = new Cell(); c.kind = Kind.STAND; c.floor = g.getY(); return new Step(b.getX(), b.getY(), b.getZ(), c); // (pressed into something odd: from where he is)
     }
-    Way(ClaudeEntity g) { this.g = g; l = g.serverLevel(); body = Body.of(g); goal = me = g.blockPosition(); within = safe = 0; bad = null; eyes.add(g.getEyePosition()); }
+    Way(ClaudeEntity g) { this.g = g; l = g.serverLevel(); body = Body.of(g); goal = me = g.blockPosition(); flat = Keys.fit(g); swim = flat ? RUN : 2.8 * RUN; within = safe = 0; bad = null; eyes.add(g.getEyePosition()); }
     /** A cell as it is now. */
     static Cell now(ClaudeEntity g, Step s) { return new Way(g).cell(s.x, s.y, s.z); }
 
@@ -148,7 +148,9 @@ final class Way {
     List<Step> steps() { List<Step> out = new ArrayList<>(); for (Step s = unseen() ? end.from : end; s != null; s = s.from) out.add(s); Collections.reverse(out); return out; }
 
     /** What stands between him and it, when there's no way: as near as he'd get, and what's there. */
-    private boolean breath;
+    private boolean breath; private BlockPos tight;
+    /** In water he lies flat only at a sprint: too hungry for one he stays upright, needs two high, and does a block in ten ticks. */
+    private final boolean flat; private final double swim;
     String none() {
         int dx = Integer.signum(goal.getX() - near.x), dz = Integer.signum(goal.getZ() - near.z); String what = null;
         Cell c = cell(goal.getX(), goal.getY(), goal.getZ());
@@ -156,7 +158,7 @@ final class Way {
         else if (within < 1 && c.kind == Kind.AIR) what = "there's nothing to stand on at " + Job.xyz(goal);
         for (int[] d : new int[][] {{dx, 0}, {0, dz}, {dx, dz}}) for (int y = 0; y < 2 && what == null; y++) { Cell w = cell(near.x + d[0], near.y + y, near.z + d[1]); if (w.kind != Kind.SHUT || w.why == null) continue; BlockPos p = w.at; String stays = hands.theirs ? null : Owners.stays(g, p); what = name(w.why) + " is in the way at " + Job.xyz(p) + (stays == null ? "" : ", " + stays); }
         for (int[] d : new int[][] {{dx, 0}, {0, dz}}) if (what == null && (d[0] != 0 || d[1] != 0) && cell(near.x + d[0], near.y, near.z + d[1]).kind == Kind.AIR) what = "the ground ends there, toward " + (near.x + d[0]) + " " + near.y + " " + (near.z + d[1]);
-        return (what == null ? "it's cut off from there" : what) + ". The nearest you'd get is " + near.x + " " + near.y + " " + near.z + ", " + Math.round(Math.sqrt(goal.distToLowCornerSqr(near.x, near.y, near.z))) + " blocks from it" + (breath ? ". There's more under water, farther than one breath takes you there and back" : "");
+        return (what == null ? "it's cut off from there" : what) + ". The nearest you'd get is " + near.x + " " + near.y + " " + near.z + ", " + Math.round(Math.sqrt(goal.distToLowCornerSqr(near.x, near.y, near.z))) + " blocks from it" + (breath ? ". There's more under water, farther than one breath takes you there and back" : "") + (tight != null ? ". At " + Job.xyz(tight) + " the water is one block high: you'd fit through swimming flat, and for that you're too hungry" : "");
     }
     static String name(BlockState s) { return s.getBlock().getName().getString().toLowerCase(java.util.Locale.ROOT); }
 
@@ -284,11 +286,11 @@ final class Way {
         work(s);
         int x = s.x, y = s.y, z = s.z; Cell c = s.c; double h = c.floor; boolean swims = c.kind == Kind.SWIM, climbs = c.kind == Kind.CLIMB, up1 = cell(x, y + 1, z).open(); // (up1: room over him to jump)
         Cell o = cell(x, y + 1, z); double head = swims || o.kind != Kind.SHUT || o.at.getY() != y + 2 ? 9 : y + 2 + shape(o.why, o.at).low - h - 1.8; // (how far up he gets before his head is at the roof: half a step takes that room here, not there)
-        double pace = c.wet ? 2.5 * RUN : RUN; if (cell(x, y + 1, z).kind == Kind.UNSEEN) add(s, x, y + 1, z, cell(x, y + 1, z), 1); // (is there room over it? he goes there and looks)
+        double pace = c.wet ? 2.5 * RUN : swims ? swim : RUN; if (cell(x, y + 1, z).kind == Kind.UNSEEN) add(s, x, y + 1, z, cell(x, y + 1, z), 1); // (is there room over it? he goes there and looks)
         if (swims || climbs) {
             Cell u = cell(x, y + 1, z), d = cell(x, y - 1, z);
-            int pull = pull(x, y, z); if (u.kind == Kind.SWIM || u.kind == Kind.CLIMB) add(s, x, y + 1, z, u, u.kind == Kind.SWIM ? pull < 0 ? 12 : RUN : 8.5); // (0.2 up a tick on a ladder, less the fall: 0.1176)
-            if (pull <= 0 && (d.kind == Kind.SWIM || d.kind == Kind.CLIMB || climbs && d.kind == Kind.STAND)) add(s, x, y - 1, z, d, d.kind == Kind.SWIM ? RUN : 6.7);
+            int pull = pull(x, y, z); if (u.kind == Kind.SWIM && (flat || !u.lying) || u.kind == Kind.CLIMB) add(s, x, y + 1, z, u, u.kind == Kind.SWIM ? pull < 0 ? 12 : swim : 8.5); // (0.2 up a tick on a ladder, less the fall: 0.1176)
+            if (pull <= 0 && (d.kind == Kind.SWIM || d.kind == Kind.CLIMB || climbs && d.kind == Kind.STAND)) add(s, x, y - 1, z, d, d.kind == Kind.SWIM ? swim : 6.7);
         }
         for (int i = 0; i < 8; i++) {
             int dx = DX[i], dz = DZ[i], tx = x + dx, tz = z + dz; boolean diagonal = i > 3; double len = diagonal ? 1.4142 : 1;
@@ -301,7 +303,7 @@ final class Way {
             else if (over.kind == Kind.UNSEEN && t.kind == Kind.SHUT && up1) add(s, tx, y + 1, tz, over, pace * len + 3); // (the top of a ladder, a bank)
             switch (t.kind) {
                 case UNSEEN -> add(s, tx, y, tz, t, pace * len);
-                case STAND, SWIM, CLIMB -> { double rise = t.floor - h; if (t.lying && !swims) continue; if (rise <= (c.low ? 0.01 : Math.min(0.6, head)) || rise <= 1.25 && up1 && !t.low) add(s, tx, y, tz, t, (t.wet || t.kind == Kind.SWIM && !swims ? 2.5 * RUN : pace) * len + (rise > 0.6 ? 3 : 0)); }
+                case STAND, SWIM, CLIMB -> { double rise = t.floor - h; if (t.lying && !(swims && (flat || c.lying))) { if (swims) tight = new BlockPos(tx, y, tz); continue; } if (rise <= (c.low ? 0.01 : Math.min(0.6, head)) || rise <= 1.25 && up1 && !t.low) add(s, tx, y, tz, t, (t.wet || t.kind == Kind.SWIM && !swims ? 2.5 * RUN : pace) * len + (rise > 0.6 ? 3 : 0)); }
                 case AIR -> {
                     if (!c.low) down(s, tx, tz, swims ? h + 1 : h /* (he floats at the top of it: 19.72, not 19, and half a heart was all he had) */, pace * len); // shortcut: crouched he holds on to an edge, so no way leads from under a low roof straight off one; worth it if such a place ever turns up
                     if (!diagonal && c.kind == Kind.STAND && !c.wet && up1) leap(s, dx, dz, h);

@@ -32,7 +32,7 @@ public final class Window {
         if (m instanceof net.minecraft.network.protocol.game.ClientboundBundlePacket b) b.subPackets().forEach(x -> heard(p, x)); else if (m instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket c) Client.heard(p, c.payload()); // (kept with the old body too: much is sent only once, when he joins)
         else if (!Body.on()) return; else if (m instanceof net.minecraft.network.protocol.game.ClientboundOpenScreenPacket o) Client.of(p).title = o.getTitle(); else if (m instanceof net.minecraft.network.protocol.game.ClientboundSystemChatPacket s) Client.of(p).told.add(s.content().getString()); else if (m instanceof net.minecraft.network.protocol.game.ClientboundSetActionBarTextPacket s) Client.of(p).told.add(s.text().getString());
     }
-    static boolean up(ClaudeEntity g) { return g.containerMenu != g.inventoryMenu || Client.of(g).screen != null; }
+    static boolean up(ClaudeEntity g) { Client c = Client.of(g); c.gone(); return g.containerMenu != g.inventoryMenu || c.screen != null; } // (with that screen left up he no longer ate: stage 3180 after 3370)
     /** Nobody walks, hits or turns his head with a screen up: any key is Esc first, his eyes stay where they are. */
     static void keys(ClaudeEntity g, Keys k) {
         if (!up(g)) return; if (k.walk.lengthSqr() > 1e-6 || k.jump || k.sneak || k.hit != null || k.use != null || k.work != null || k.slot >= 0) { Client.of(g).close(); Client.of(g).shut = true; } else k.look = null;

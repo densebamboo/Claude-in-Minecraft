@@ -108,12 +108,14 @@ final class Client implements Paper.World {
 
     // ------------------------------------------------------------------ the screen that's up
 
+    /** The server shut his window (he was moved off, its block is gone): its screen goes with it, as in a player's game. */
+    void gone() { if (menu == null || p.containerMenu != p.inventoryMenu) return; if (screen != null && screen.has.get("menu") == menu) screen = null; menu = null; }
     private int late;
     /** The window that's open and the screen the mod draws for it; or the screen a message put up; or none. false: still reading that mod's code, for 30 s at most (4.4 is the longest it has taken). */
     boolean sync() { if (!synced()) { if (++late < 600) return false; ClaudeMod.LOGGER.warn("[Claude client] not read after 30 s, he goes on without: window {}, waiting {} (Client.sync)", p.containerMenu.getClass().getName(), heard.entrySet().stream().filter(e -> !e.getValue().run).map(Map.Entry::getKey).toList()); sent.add("the mod's own code is still being read, so what it puts up there can't be shown to you yet"); } late = 0; return true; }
     private boolean synced() {
         if (screen == null) byServer = false; copies.clear(); AbstractContainerMenu open = p.containerMenu == p.inventoryMenu ? null : p.containerMenu; if (!listen(open == menu ? null : open)) return false;
-        if (open == null && menu != null) { if (screen != null && screen.has.get("menu") == menu) screen = null; menu = null; }
+        gone();
         if (open == null && screen != null && at != null && at.distSqr(p.blockPosition()) > 9) { at(screen.cls); run("walked off", () -> virtual(screen, "onClose", "()V")); screen = null; } // (no player walks with a screen up)
         if (open != null && open != menu) { menu = open; screen = front = null; String cls = Type.getInternalName(open.getClass()); if (!Mods.game(cls)) { var code = Mods.of(cls); if (code == null) { menu = null; return false; }
                 at(cls); start(code); if (code.file() != null && asked.add(code.file())) for (String[] by : code.windows()) { Paper.M f = paper.find(by[0], by[1], by[2]); if (f != null) run("its windows", 1000, () -> paper.run(f, f.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(f.m().desc, null))); }

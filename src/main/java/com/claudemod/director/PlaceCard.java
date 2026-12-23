@@ -264,7 +264,7 @@ public final class PlaceCard {
     /** How much a kind of block seen n times says: a wall of one is one choice, not fifty. */
     private static double weight(int n) { return Math.min(2, Math.log(1 + n) / 2); }
     /** One thing that wide is as many houses side by side as fit in it: nobody's one house is 118 across (a stronghold, seen from inside, was one house and no name, stage 3363). */
-    public static int houses(int wide) { return 1 + wide / 48; }
+    public static int houses(int wide) { return 1 + wide / 32; }
     /** How many separate builds those blocks make: more than 3 of open ground between two is two of them; a path joins nothing. */
     private static int builds(ServerLevel level, Set<BlockPos> at) {
         Set<Long> left = new java.util.HashSet<>(); for (BlockPos q : at) if (!level.getBlockState(q).is(Blocks.DIRT_PATH)) left.add(net.minecraft.world.level.ChunkPos.asLong(q.getX(), q.getZ())); int n = 0;
@@ -280,16 +280,16 @@ public final class PlaceCard {
         FarSight.lookAllRound(g, level); Map<Block, Integer> seen = new HashMap<>(); Set<BlockPos> at = new java.util.HashSet<>();
         for (BlockPos q : FarSight.builtSeen(g, level, 48, s -> !wild(s))) if (!land(level, q, level.getBlockState(q)) && whose(g, level, q) == null) { seen.merge(level.getBlockState(q).getBlock(), 1, Integer::sum); at.add(q.immutable()); }
         Set<String> alive = new TreeSet<>(); for (var m : Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(48), m -> m.isAlive())) alive.add(Knowledge.id(m.getType()));
-        String line = biome + " " + match(level, all, seen, builds(level, at), alive, g.blockPosition()).all(); ClaudeMod.LOGGER.info("[Claude hands] what is this place: {} (seen {}; {}) (PlaceCard.here)", line, names(seen, 12), alive); return line;
+        String line = biome + " " + match(level, all, seen, builds(level, at), alive, g.blockPosition(), FarSight.kind(g, g.blockPosition())).all(); ClaudeMod.LOGGER.info("[Claude hands] what is this place: {} (seen {}; {}) (PlaceCard.here)", line, names(seen, 12), alive); return line;
     }
     public static String biomeAt(ServerLevel level, BlockPos p) { return level.getBiome(p).unwrapKey().map(k -> Knowledge.id(k.location())).orElse("unknown"); }
     /** What a match came to: all of it in words; and with a kind it's likelier to be than somebody's own, that kind, its name, how sure that is and by what (else null). */
     public record Look(String all, String kind, String name, String sure, String by) {}
     private static final Map<Object, Look> looks = new LinkedHashMap<>(64, 0.75f, true) { @Override protected boolean removeEldestEntry(Map.Entry<Object, Look> e) { return size() > 64; } }; // (weighed again only once he has seen more of it)
-    /** What these look like, so many builds standing together, with those creatures about; null: nothing to tell it by. */
-    public static Look look(ServerLevel level, Map<Block, Integer> seen, int builds, Set<String> alive, BlockPos at) {
+    /** What these look like, so many builds standing together, with those creatures about, and he had made it out as that kind before (was; "": he hadn't); null: nothing to tell it by. */
+    public static Look look(ServerLevel level, Map<Block, Integer> seen, int builds, Set<String> alive, BlockPos at, String was) {
         List<Kind> all = kinds(level.getServer()).getNow(null); if (all == null || seen.isEmpty()) return null; Map<Block, Integer> about = new HashMap<>(seen); about.replaceAll((b, n) -> 32 - Integer.numberOfLeadingZeros(n));
-        Look l = looks.computeIfAbsent(List.of(all.size(), biomeAt(level, at), about, builds, Set.copyOf(alive)), k -> match(level, all, seen, builds, alive, at)); return l.kind() == null ? null : l;
+        Look l = looks.computeIfAbsent(List.of(all.size(), biomeAt(level, at), about, builds, Set.copyOf(alive), was), k -> match(level, all, seen, builds, alive, at, was)); return l.kind() == null ? null : l;
     }
     /** The kinds of structure that have it, a block's or a creature's id: more than three, or a creature this land brings forth by itself, tells nothing (""). */
     public static String of(ServerLevel level, Block b, EntityType<?> mob, BlockPos at) {
@@ -302,10 +302,10 @@ public final class PlaceCard {
     }
     private static String names(Map<Block, Integer> n, int max) { return some(n.entrySet().stream().sorted(Map.Entry.<Block, Integer>comparingByValue().reversed()).map(e -> Knowledge.id(e.getKey())).toList(), max); }
     /** Bayes over the cards: each seen block weighs by how much likelier it is in that structure than in structures at large; against them stand "a player's house" and "something no card knows", which explains nothing better than that. */
-    static Look match(ServerLevel level, List<Kind> all, Map<Block, Integer> seen, int builds, Set<String> alive, BlockPos at) {
+    static Look match(ServerLevel level, List<Kind> all, Map<Block, Integer> seen, int builds, Set<String> alive, BlockPos at, String was) {
         if (seen.isEmpty()) return new Look("Nothing built in sight round you: only the land itself.", null, null, null, null);
         Map<Block, Double> bg = background(all); Map<String, Long> live = new HashMap<>(); for (String m : alive) live.put(m, all.stream().filter(x -> x.mobs().contains(m)).count()); Holder<Biome> bio = level.getBiome(at); Map<String, Double> fam = new HashMap<>(); Map<String, Kind> top = new HashMap<>(); Map<String, Double> best = new HashMap<>(); Map<String, Long> size = new HashMap<>(); all.forEach(k -> size.merge(k.family(), 1L, Long::sum));
-        for (Kind k : all) { if (k.looks().isEmpty()) continue; double s = k.biomes().contains(bio) ? 0 : -3; // (a village's edge can lie a biome over from where it stands)
+        for (Kind k : all) { if (k.looks().isEmpty()) continue; double s = (k.biomes().contains(bio) ? 0 : -3) + (k.family().equals(was) ? 3 : 0); /* (what he took it for he goes on taking it for, till what he sees speaks clearly for something else: told of a stronghold, he stood in its library and it was "somebody's house", stage 3363) */ // (a village's edge can lie a biome over from where it stands)
             for (var e : seen.entrySet()) s += weight(e.getValue()) * Math.log((k.looks().getOrDefault(e.getKey(), 0.0) + EPS) / (bg.getOrDefault(e.getKey(), 0.0) + EPS));
             for (String m : alive) { long with = live.get(m); if (with > 0) s += k.mobs().contains(m) ? Math.log((double) all.size() / with) : -1; }
             double w = Math.exp(Math.min(200, s)) / size.get(k.family()); fam.merge(k.family(), w, Double::sum); if (w > best.getOrDefault(k.family(), -1.0)) { best.put(k.family(), w); top.put(k.family(), k); } }

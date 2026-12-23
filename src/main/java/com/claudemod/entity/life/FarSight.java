@@ -416,15 +416,18 @@ public final class FarSight {
             Map<Block, Integer> seen = new HashMap<>(); for (Lump l : site) for (Stood s : l.of) if (!his.contains(s.at) && Owners.at(level, s.at) == null) seen.merge(s.of, 1, Integer::sum);
             var box = net.minecraft.world.level.levelgen.structure.BoundingBox.encapsulatingBoxes(site.stream().map(Lump::box).toList()).orElseThrow(); BlockPos near = site.stream().min(java.util.Comparator.comparingDouble(Lump::off)).orElseThrow().near;
             Set<String> alive = new java.util.TreeSet<>(); for (var m : Perception.known(g, net.minecraft.world.entity.Mob.class, AABB.of(box).inflate(8), Entity::isAlive)) alive.add(com.claudemod.director.Knowledge.id(m.getType()));
-            for (Named o : view(g).named) if (o.dim == level.dimension() && o.box.intersects(box)) alive.addAll(o.alive); /* (seen there once, that counts as its blocks do: on top of an outpost, its pillagers out of sight, he no longer knew it for one, stage 3363) */ Named here = new Named(level.dimension(), box, Set.copyOf(alive), ""); all.add(here);
-            var k = PlaceCard.look(level, seen, site.stream().filter(l -> l.of.stream().map(s -> net.minecraft.world.level.ChunkPos.asLong(s.at.getX(), s.at.getZ())).distinct().count() >= 4).mapToInt(l -> PlaceCard.houses(l.wide())).sum(), alive, near); if (k == null || k.sure().equals("a guess")) continue; all.set(all.size() - 1, new Named(here.dim, box, here.alive, k.name() + ", " + k.sure()));
+            for (Named o : view(g).named) if (o.dim == level.dimension() && o.box.intersects(box)) alive.addAll(o.alive); /* (seen there once, that counts as its blocks do: on top of an outpost, its pillagers out of sight, he no longer knew it for one, stage 3363) */ Named here = new Named(level.dimension(), box, Set.copyOf(alive), "", ""); all.add(here); String was = view(g).named.stream().filter(o -> !o.kind.isEmpty() && o.dim == here.dim && o.box.intersects(box)).findFirst().map(Named::kind).orElse("");
+            var k = PlaceCard.look(level, seen, site.stream().filter(l -> l.of.stream().map(s -> net.minecraft.world.level.ChunkPos.asLong(s.at.getX(), s.at.getZ())).distinct().count() >= 4).mapToInt(l -> PlaceCard.houses(l.wide())).sum(), alive, near, was); if (k == null || k.sure().equals("a guess")) continue; all.set(all.size() - 1, new Named(here.dim, box, here.alive, k.name() + ", " + k.sure(), k.kind()));
             if (g.mind != null && g.mind.place(k.kind(), near)) g.mind.event("[world] What you've seen " + where(g, near) + " looks like " + k.name() + ", " + k.sure() + ", " + k.by() + ". The nearest of it is at " + com.claudemod.mind.Job.xyz(near) + ".", true);
         }
         view(g).named = all; long ns = System.nanoTime() - t0; if (ns > BUDGET_NS) ClaudeMod.LOGGER.info("[Claude sense] names for what stands there: {} lumps in {} ms (FarSight.names)", n, ns / 1_000_000);
     }
-    private record Named(net.minecraft.resources.ResourceKey<Level> dim, net.minecraft.world.level.levelgen.structure.BoundingBox box, Set<String> alive, String what) {}
+    private record Named(net.minecraft.resources.ResourceKey<Level> dim, net.minecraft.world.level.levelgen.structure.BoundingBox box, Set<String> alive, String what, String kind) {}
     /** The place that spot is in, if he has made one out, and how sure he is; "": none. */
-    public static String in(ClaudeEntity g, BlockPos at) { for (Named n : view(g).named) if (!n.what.isEmpty() && n.dim == g.level().dimension() && n.box.inflatedBy(2).isInside(at)) return n.what; return ""; }
+    public static String in(ClaudeEntity g, BlockPos at) { Named n = named(g, at); return n == null ? "" : n.what; }
+    /** And its kind. */
+    public static String kind(ClaudeEntity g, BlockPos at) { Named n = named(g, at); return n == null ? "" : n.kind; }
+    private static Named named(ClaudeEntity g, BlockPos at) { for (Named n : view(g).named) if (!n.what.isEmpty() && n.dim == g.level().dimension() && n.box.inflatedBy(2).isInside(at)) return n; return null; }
     /** What he has seen further off that isn't plain land: which way, how far, how big, of what, and what it looks like. "": nothing. */
     public static String standing(ClaudeEntity g, ServerLevel level) {
         long t0 = System.nanoTime(), now = level.getGameTime(); BlockPos me = g.blockPosition(); int n = stood(g).size();

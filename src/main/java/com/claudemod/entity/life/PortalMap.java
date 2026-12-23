@@ -132,6 +132,7 @@ public final class PortalMap {
         for (Perception.Sighting s : Perception.landmarks(g)) // far sight: what he saw by line of sight
             if (s.id().equals("nether_portal") || s.id().equals("ruined_portal") || s.id().equals("obsidian")) { // (a frame seen first files as "obsidian")
                 BlockPos c = s.nearestCell(g.getEyePosition()), at = c;
+                if (net.minecraft.world.level.ChunkPos.rangeClosed(new net.minecraft.world.level.ChunkPos(c.offset(-6, 0, -6)), new net.minecraft.world.level.ChunkPos(c.offset(6, 0, 6))).anyMatch(q -> !FarSight.there(level, q.x, q.z))) continue; // (seen from afar, and the land there is gone by now: reading it, the server built it anew and stood still for 11.4 s, main 12-23, 13:20:55; next time, when it's there)
                 for (BlockPos q : BlockPos.betweenClosed(c.offset(-3, -3, -3), c.offset(3, 3, 3))) if (level.getBlockState(q).is(Blocks.NETHER_PORTAL)) { at = lowest(level, q); break; }
                 if (find(g, dim(level), at) != null) { note(g, dim(level), at, "unknown", null); continue; } // (the state only when new: refresh owns it after)
                 String st0 = stateAt(level, at); if (!"lit".equals(st0) && !"unlit".equals(st0) && !s.id().equals("ruined_portal")) continue; // obsidian that isn't a frame (lava met water): not a portal

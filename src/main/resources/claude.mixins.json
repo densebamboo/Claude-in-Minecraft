@@ -10,7 +10,8 @@
     "MapSearchMixin",
     "SetDownMixin",
     "WornMixin",
-    "VehicleControlMixin"
+    "VehicleControlMixin",
+    "WaitsMixin"
   ],
   "client": [
     "ClaudeSkinMixin"

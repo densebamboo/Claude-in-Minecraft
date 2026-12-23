@@ -654,6 +654,7 @@ public final class Perception {
     /** Tests: he has just seen {@code e} (a stage's blaze, known to his planner without the wait for his eyes). */
     public static void noteHeardTest(ClaudeEntity g, Entity e) { mind(g).heard.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), g.tickCount, How.HEARD, "test")); }
     public static void noteSeenTest(ClaudeEntity g, Entity e) { mind(g).seen.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), g.tickCount, How.SEEN, null)); }
+    public static void noteLandmarkTest(ClaudeEntity g, String id, BlockPos p) { sightList(g).add(new Sighting(id, g.level().dimension(), p, g.tickCount, id, true)); }
     public static void noteSignTest(ClaudeEntity g, BlockPos p, String what) { seenSigns(g).put(p.immutable(), what); }
     /** The signs he has seen, kept across a relaunch like his seen ore (live 12:09 11-10: the relaunch dropped death 76's spawner and the spiders came again). Heard ones are only a guess at where: not kept. */
     /** The structures he has seen (villages, fortresses, temples: all his sightings, every dimension), for his save: a player back in his world still knows where the village was. Each with how long ago he last saw it. */

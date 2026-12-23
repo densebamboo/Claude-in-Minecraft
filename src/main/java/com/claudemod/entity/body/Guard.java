@@ -52,6 +52,15 @@ public final class Guard {
         return "the game";
     }
 
+    /** The places in our code that had the server wait for land, each said once. (tests) */
+    public static final java.util.Set<String> WAITS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** The server is about to stand still till that land is there: whose line of ours asked, and what of the game's it called. What isn't loaded nobody sees: that line has to ask first (FarSight.there). (11.4 s for everybody, main 12-23, 13:20:55) */
+    public static void waits(int cx, int cz) {
+        String asked = "?"; for (var f : Thread.currentThread().getStackTrace()) { String cls = f.getClassName(), at = cls.substring(cls.lastIndexOf('.') + 1) + "." + f.getMethodName();
+            if (cls.startsWith("com.claudemod.") && !cls.startsWith("com.claudemod.entity.body.Guard")) { at += ":" + f.getLineNumber(); if (!cls.startsWith("com.claudemod.test.") && WAITS.add(at)) ClaudeMod.LOGGER.warn("[Claude guard] the server waits for land at chunk {} {}: {} called {} there (Guard.waits)", cx, cz, at, asked); return; }
+            if (cls.startsWith("net.minecraft.") && !cls.endsWith(".ServerChunkCache")) asked = at; }
+    }
+
     /** An entity whose tick is his doing: himself, what he rides, or a shot, a cloud or lit TNT of his. */
     public static boolean his(Entity e) { return e instanceof ClaudeEntity || shot(e) || e.hasPassenger(p -> p instanceof ClaudeEntity); }
     /** (a thing he dropped is no shot: it stays, whatever threw) */

@@ -48,7 +48,7 @@ final class Told {
         NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (BlockEvent.EntityPlaceEvent e) -> { if (e.getEntity() == g) got(e.getPos().immutable(), 0); if (e.getEntity() == g) cells.add(new Cell(e.getPos().immutable(), e.getBlockSnapshot().getState(), Job.on(g))); });
         NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.LeftClickBlock e) -> { if (e.getEntity() == g && e.getAction() == PlayerInteractEvent.LeftClickBlock.Action.START) got("dig " + e.getPos(), (int) Math.min(9999, 1 / g.level().getBlockState(e.getPos()).getDestroyProgress(g, g.level(), e.getPos()))); }); // (begun on the first time: as long as it takes)
         var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false); // (every word to his mind is a line of the log: an answer, or an event)
-        var app = new org.apache.logging.log4j.core.appender.AbstractAppender("told", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { String m = e.getMessage().getFormattedMessage(); if (m.startsWith("[Claude mind] ") && (m.contains("-> ") || m.startsWith("[Claude mind] event"))) synchronized (words) { words.append(m).append('\n'); } } };
+        var app = new org.apache.logging.log4j.core.appender.AbstractAppender("told", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { String m = e.getMessage().getFormattedMessage(); if (m.startsWith("[Claude guard] the server waits")) synchronized (out) { out.add(m.substring(15)); } if (m.startsWith("[Claude mind] ") && (m.contains("-> ") || m.startsWith("[Claude mind] event"))) synchronized (words) { words.append(m).append('\n'); } } };
         app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers();
     }
     /** Between a scene's own tick and his body's: a move he has just got gets its job, one that's over is looked at. */
@@ -69,6 +69,13 @@ final class Told {
         if (g.getLastHurtMobTimestamp() > gotAt || b.reflex.does != null || g.isUsingItem() || g.isSleeping() || now.isEmpty() || now.equals("a scene") || now.contains("smelting")) gotAt = Math.max(gotAt, t);
         if (still || t - gotAt <= 110 || !b.why(false).isEmpty()) return;
         still = true; out.add("why he gets nowhere: " + now.replaceAll("-?\\d+ -?\\d+ -?\\d+", "x y z")); ClaudeMod.LOGGER.info("[Claude told] nowhere for {} s and no reason: {}, at {}", (t - gotAt) / 20, now, g.position());
+    }
+
+    /** Stage 3134 (main, 12-23, 13:20:55: 11.4 s of nothing for everybody on the server): obsidian seen far off, and its land isn't there any more. Nobody has it built for a look. */
+    static boolean st3134(int[] stage, int[] t, ClaudeEntity c, net.minecraft.gametest.framework.GameTestHelper h, net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 54950, c, h, level, mock); if (t[0] == 1) com.claudemod.entity.body.Guard.WAITS.clear(); if (t[0] == 20) com.claudemod.entity.life.Perception.noteLandmarkTest(c, "obsidian", o.offset(3000, 0, 0));
+        if (t[0] < 120) return true; var by = com.claudemod.entity.body.Guard.WAITS.stream().filter(w -> w.startsWith("PortalMap.")).toList(); ClaudeBodyTest.check(by.isEmpty(), "the server had to wait for land for " + by);
+        MindStages.done(stage, t, c, level, o, "obsidian 3000 off, and its land stays as it is; others that had the server wait: " + com.claudemod.entity.body.Guard.WAITS); return true;
     }
 
     private static final String WHY = "isn't getting on: you don't get a blow at the zombie"; private static int times;

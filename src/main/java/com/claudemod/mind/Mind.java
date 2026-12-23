@@ -351,7 +351,7 @@ public final class Mind {
         freeSince = g.tickCount; freeSaid = false;
     }
     /** He died and hasn't been told: what he calls now he meant for the body that died (the dragon run of 12-22, 06:10:01: five blocks against the lava, set 650 off in another world; stage 2958). */
-    boolean died;
+    boolean died; /** ... and the line on the death screen. */ public String diedOf = "";
     /** The same for a portal he has gone through (17:04:17: a step into it, begun behind it, and 107 s through the Nether to the overworld's numbers). */
     private String over = "You died"; private net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> world;
     private void over(String how) { over = how; died = true; List<Call> off = new ArrayList<>(line); line.clear(); for (Call c : off) tooLate(c); }
@@ -451,8 +451,8 @@ public final class Mind {
     }
     private void body(ServerPlayer them) {
         float now = g.getHealth(); int t = g.tickCount;
-        if (g.justRespawned) { g.justRespawned = bareSaid = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + " and came back. " + (com.claudemod.body.Body.on() ? com.claudemod.body.Body.of(g).fell() : "") + Tools.you(g) + Question.night(g) + Question.lost(g) + Tools.boxes(g), true);
-            world = g.level().dimension(); over("You died"); }
+        if (g.justRespawned) { g.justRespawned = bareSaid = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + (diedOf.isEmpty() ? "" : " (\"" + diedOf + "\")") + " and came back. " + (com.claudemod.body.Body.on() ? com.claudemod.body.Body.of(g).fell() : "") + Tools.you(g) + Question.night(g) + Question.lost(g) + Tools.boxes(g), true);
+            diedOf = ""; world = g.level().dimension(); over("You died"); }
         if (world != g.level().dimension()) { boolean through = world != null; world = g.level().dimension(); if (through && com.claudemod.body.Body.on()) { event("[body] You've changed worlds. " + Tools.you(g) + Tools.has(g), true); over("You'd changed worlds"); } }
         if (hp >= 0 && now < hp - 0.01f) { if (hurtAt < 0) { hpFrom = hp; hurts.clear(); toldLoss = 0; } hurtAt = t; outAt = -9999; var src = g.getLastDamageSource();
             hurts.merge(src == null ? "something" : src.getEntity() != null ? "a " + src.getEntity().getType().getDescription().getString().toLowerCase(Locale.ROOT) : src.getMsgId(), hp - now, Float::sum); }

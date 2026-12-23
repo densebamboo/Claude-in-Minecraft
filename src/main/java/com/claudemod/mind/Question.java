@@ -104,6 +104,11 @@ public final class Question {
                 + String.format(java.util.Locale.ROOT, "%.1f", Decide.throughArmor(g, hit)) + "; " + (sword.isEmpty() ? "no sword" : Job.id(sword.getItem())) + "; " + (shield ? "a shield" : "no shield") + "; " + blocks + " blocks to bridge and wall with; " + (goldOn ? "gold on, so piglins leave you be till you hit one, dig gold or open a chest by them" : (gold ? "gold in your pack, not on" : "no gold on") + ": piglins that see you attack") + "."
                 + (cost.isEmpty() ? "" : " What more costs from here, by your body's sums: " + String.join("; ", cost) + ". None of it is done first unless you call for it (`obtain`): go on, or `stop` and see to it."), !cost.isEmpty());
     }
+    /** He sets out for a portal, or stands in one, that leads out of the world he lives in: how he is and what he has on him, while he can still turn back (what a player looks over first; the prices in `nether` are his old body's). "": he's heard it within two minutes, or it's no such portal. */
+    public static String leaving(ClaudeEntity g, net.minecraft.world.level.block.Block b) {
+        if (!(b instanceof net.minecraft.world.level.block.Portal) || g.level().dimension() != net.minecraft.world.level.Level.OVERWORLD || Mind.of(g).warned("out through a portal")) return "";
+        return " " + Tools.you(g) + Tools.has(g);
+    }
     /**
      * What lies where he died, as a player weighs going back: what it is, how long it still lies there, the way, what he knows to be about, and what all of it would cost to get again. His
      * call, never his body's (it dropped the job he was on and ran back by itself; stage 2013). Told with the death, and once more when its clock starts to run (Mind.pile).

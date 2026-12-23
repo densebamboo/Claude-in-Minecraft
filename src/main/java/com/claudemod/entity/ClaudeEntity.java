@@ -374,7 +374,7 @@ public class ClaudeEntity extends ServerPlayer {
     /** The swirl on a player's screen: any portal that takes its time, told once as it begins. Staying in it is his call. */
     private void inPortal() {
         if (portalProcess == null || !portalProcess.isInsidePortalThisTick() || portalProcess.getPortalTime() != 10 || !(level().getBlockState(portalProcess.getEntryPosition()).getBlock() instanceof net.minecraft.world.level.block.Portal by)) return;
-        int left = by.getPortalTransitionTime(serverLevel(), this) - 10; if (left > 0) com.claudemod.body.Body.tell(this, "You're standing in the " + com.claudemod.director.Knowledge.id((net.minecraft.world.level.block.Block) by) + " at " + com.claudemod.mind.Job.xyz(portalProcess.getEntryPosition()) + ": it takes you through in " + String.format("%.1f", left / 20.0) + " s unless you step out." + com.claudemod.mind.Mind.of(this).bare(), true);
+        int left = by.getPortalTransitionTime(serverLevel(), this) - 10; if (left > 0) com.claudemod.body.Body.tell(this, "You're standing in the " + com.claudemod.director.Knowledge.id((net.minecraft.world.level.block.Block) by) + " at " + com.claudemod.mind.Job.xyz(portalProcess.getEntryPosition()) + ": it takes you through in " + String.format("%.1f", left / 20.0) + " s unless you step out." + com.claudemod.mind.Mind.of(this).bare() + com.claudemod.mind.Question.leaving(this, (net.minecraft.world.level.block.Block) by), true);
     }
     /** In a portal with no step through it (a save loaded with him standing in it, a meal eaten in it after his plan changed): a step out to its open side, like a player, before it takes him. Rehearsals 07:34 and 07:40 12-08 of the save at portal #5: he logged in eating in it, crossed 4 s on with no step of his own (his run kit wanted gearing first), and died at the far side's fortress both times; stage 1957. */
     private void stepOutOfPortal() {
@@ -675,6 +675,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (!level().isClientSide) com.claudemod.entity.life.CombatLog.died(this, source);
         if (!level().isClientSide) com.claudemod.entity.life.Splits.event(this, "death", false); // (his splits count the deaths in each segment)
         try { com.claudemod.entity.life.Watchdog.death(this, "died to " + source.getMsgId() + (source.getEntity() == null ? "" : " (" + source.getEntity().getType().getDescription().getString() + ")") + " at " + blockPosition().toShortString()); } catch (Throwable e) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude watchdog] death report threw", e); }
+        if (mind != null) mind.diedOf = getCombatTracker().getDeathMessage().getString();
         ClaudeLife.noteDeath(this, source); // what did it and how he stood, for the respawned body's reading of the spot
         ClaudeLife.lesson(this, "died to " + source.getMsgId() + (source.getEntity() == null ? "" : " (" + source.getEntity().getType().getDescription().getString() + ")")
                 + " while " + (currentTask == null ? "idle" : currentTask.getClass().getSimpleName().toLowerCase()) + (lastStep == null ? "" : " on " + lastStep.skill())

@@ -42,7 +42,7 @@ public final class Body {
         Keys k = new Keys(); var was = world; world = g.level().dimension(); if (was != world) { seen.clear(); jump = null; }
         if (g.onGround() || g.isInWater() || g.onClimbable()) jump = null;
         Move on = jump != null ? jump : move;
-        if (on != null) {
+        if (on != null && (on == jump || was != world || !reflex.fights())) { // (what waits gets no turn: a hoglin that fell past the spot ended a `place`)
             End e; if (was != null && was != world) e = End.cant("you're in the " + world.location().getPath() + " now, and that was for the " + was.location().getPath()); else try { e = on.tick(g, k); } catch (RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.error("[Claude body] {} broke (Body.tick)", on.now(), x); e = End.cant("something in your own body broke at it: " + x); k = new Keys(); }
             if (on == jump) { Keys feet = new Keys(); feet.walk = k.walk; feet.sprint = k.sprint; feet.look = k.look; k = feet; }
             else if (e != null) { move = null; Job j = Job.on(g); if (j != null) j.end = e; }

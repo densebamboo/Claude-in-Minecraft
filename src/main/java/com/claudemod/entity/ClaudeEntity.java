@@ -937,6 +937,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (mine != null) for (long p : mine.getLongArray("stations")) myStations.add(BlockPos.of(p));
         if (mine != null) for (long p : mine.getLongArray("beds")) myBeds.add(BlockPos.of(p));
         if (mine != null) for (long p : mine.getLongArray("storage")) storageChests.add(BlockPos.of(p));
+        if (mine != null && mine.contains("stance")) part("stance", () -> com.claudemod.body.Reflex.word(this, mine.getString("stance")));
         if (mine != null && mine.contains("owners")) part("owners", () -> com.claudemod.entity.life.BaseChoice.load(this, mine.getCompound("owners")));
         if (mine != null && mine.contains("holes")) part("holes", () -> com.claudemod.mind.Broken.load(this, mine.getList("holes", 10)));
         if (mine != null && mine.contains("craters")) part("craters", () -> com.claudemod.director.BaseYard.load(this, mine.getCompound("craters")));
@@ -957,7 +958,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (isAlive() && onGround()) { mine.putLong("lastPos", blockPosition().asLong()); mine.putString("lastDim", level().dimension().location().toString()); } // (where he is, every 10 s: a restart puts him back here, like any player logging in where he logged off)
         if (blueprint != null) mine.put("blueprint", blueprint.toNbt());
         mine.putBoolean("recoverPending", recoverPending); // (mine or no mine: it sat under the mine face's block)
-        mine.putBoolean("ironSetMade", ironSetMade);
+        mine.putBoolean("ironSetMade", ironSetMade); mine.putString("stance", com.claudemod.body.Reflex.word(this));
         com.claudemod.entity.life.BaseNook.saveAll(mine, nooks, nook); // (every nook of his; the current one under "nook" too)
         if (nookOld != null) mine.put("nookOld", nookOld.toNbt());
         if (farm != null) mine.put("farm", farm.toNbt());

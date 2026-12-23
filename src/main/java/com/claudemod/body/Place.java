@@ -49,7 +49,7 @@ final class Place implements Move {
         int slot = slot(g, t -> t.is(item)); if (slot < 0) return End.cant("there's no " + Job.id(item) + " on you");
         ItemStack t = g.getInventory().getItem(slot); Entity by = in(g, at);
         BlockHitResult h = by == g ? null : click(g, g.getEyePosition(), at, t, ok);
-        if (h != null) { walk = null; if (by != null) return End.cant("the " + by.getName().getString() + " is standing in " + spot); set(g, k, h, slot, r -> how = r); return null; }
+        if (h != null) { walk = null; if (by != null && !by.isAlive()) return null; /* (what he just killed is in the way for a second more) */ if (by != null) return End.cant("the " + by.getName().getString() + " is standing in " + spot); set(g, k, h, slot, r -> how = r); return null; }
         if (Way.seen(g, at)) {
             if (!s.canBeReplaced() && Direction.stream().allMatch(f -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at).relative(f, 2), at, t, at, f, Vec3.atCenterOf(at).relative(f, 0.5)) == null)) return End.cant(Way.name(s) + " stands at " + spot + (s.is(item.getBlock()) && ok.test(s) ? " already" : ""));
             if (Direction.stream().allMatch(d -> g.level().getBlockState(at.relative(d)).getShape(g.level(), at.relative(d)).isEmpty())) return End.cant("there's nothing beside " + spot + " to set it against");
@@ -63,7 +63,7 @@ final class Place implements Move {
     /** The first slot, his hand's before the others, that holds such a thing; -1: none. */
     static int slot(ClaudeEntity g, Predicate<ItemStack> is) { var inv = g.getInventory(); if (is.test(inv.getSelected())) return inv.selected; for (int i = 0; i < 36; i++) if (is.test(inv.getItem(i))) return i; return -1; }
     /** Who stands where that block would be; null: nobody. */
-    static Entity in(ClaudeEntity g, BlockPos p) { return g.level().getEntities((Entity) null, new AABB(p), e -> e.blocksBuilding && e.isAlive()).stream().findFirst().orElse(null); }
+    static Entity in(ClaudeEntity g, BlockPos p) { return g.level().getEntities((Entity) null, new AABB(p), e -> e.blocksBuilding).stream().findFirst().orElse(null); }
 
     /** The right button on that this tick, crouched where it would open what it's on. then: 1 it stands, -1 the game didn't take it. */
     static void set(ClaudeEntity g, Keys k, BlockHitResult h, int slot, IntConsumer then) {

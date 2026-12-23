@@ -58,6 +58,9 @@ public final class Walk implements Move {
 
     @Override public String now() { return "walking to " + Job.xyz(goal == null ? to.get() : goal) + (path == null ? ", finding the way" : ""); }
 
+    /** Which way it leads, as the crow flies, and how far. */
+    Vec3 leads(Vec3 from) { return Vec3.atBottomCenterOf(to.get()).subtract(from).multiply(1, 0, 1); }
+
     @Override public End tick(ClaudeEntity g, Keys k) {
         BlockPos was = goal; goal = to.get(); me = g; double d = Math.sqrt(goal.distSqr(g.blockPosition())); if (was == null || was.distSqr(goal) > 2) { last = false; began = g.tickCount; far = d; } // (they've moved on)
         boolean stands = g.onGround() || g.isInWater() || g.onClimbable();

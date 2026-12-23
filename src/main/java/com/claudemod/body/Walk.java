@@ -84,7 +84,7 @@ public final class Walk implements Move {
             Along at = along(g.position()); i = at.step; Vec3 left = path.get(path.size() - 1).at().subtract(g.position());
             if (stands && at.off > 1.3) { if (g.isInWater() || !rejoin(g)) { path = null; next = null; } } // (knocked off it. A swim drifts: from where it has taken him)
             else if (stands && i >= path.size() - 2 && left.horizontalDistance() < 0.4 && Math.abs(left.y) < 0.6) { bestAt = g.tickCount; if (next == null) path = null; } // (at the end of it: on from here, or as soon as he's found the rest)
-            if (path != null && stands && g.tickCount % 4 == 0) for (int n = i + 1; n < path.size() && n <= stop && n < i + 7; n++) if (full != null && Way.pressed(g, full.getBoundingBox(), path.get(n - 1), path.get(n)) || (n < stop ? !path.get(n).c.door && !Way.now(g, path.get(n)).same(path.get(n).c) : !path.get(n).c.dug && !Way.inWay(g, path.get(n - 1), path.get(n)).isEmpty())) { path = null; next = null; break; } // (it isn't as it was. In a leap he steers by it all the same: without one he pressed nothing, and fell short)
+            if (path != null && stands && g.tickCount % 4 == 0) for (int n = i + 1; n < path.size() && n <= stop && n < i + 7; n++) if (Way.pressed(g, shy(g), path.get(n - 1), path.get(n)) || (n < stop ? !path.get(n).c.door && !Way.now(g, path.get(n)).same(path.get(n).c) : !path.get(n).c.dug && !Way.inWay(g, path.get(n - 1), path.get(n)).isEmpty())) { path = null; next = null; break; } // (it isn't as it was. In a leap he steers by it all the same: without one he pressed nothing, and fell short)
         }
         if (path == null && !stands) return null;
         if (next == null) {
@@ -121,9 +121,10 @@ public final class Walk implements Move {
         double lost = known ? Double.POSITIVE_INFINITY : Math.max(0, g.tickCount - began - (far - Math.sqrt(goal.distSqr(g.blockPosition()))) * Way.RUN);
         next = way(g, s, goal, within, ok, lost, 0); since = n; soughtAt = g.tickCount;
     }
-    private Way way(ClaudeEntity g, Way.Step s, BlockPos to, double within, Predicate<Vec3> ok, double lost, int spare) { Way.Step on = s.put + s.fell == 0 ? s : step(i); /* (what he has set by now has left his pack) */ return new Way(g, s, to, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : on.put + spare + count(g, Walk::builds), foot ? 0 : on.fell + count(g, Walk::falls), lost, full == null ? null : full.getBoundingBox(), full == null || past ? 0 : full.getBoundingBox().getCenter().distanceTo(g.position()) - 0.5)); }
+    private Way way(ClaudeEntity g, Way.Step s, BlockPos to, double within, Predicate<Vec3> ok, double lost, int spare) { Way.Step on = s.put + s.fell == 0 ? s : step(i); /* (what he has set by now has left his pack) */ return new Way(g, s, to, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : on.put + spare + count(g, Walk::builds), foot ? 0 : on.fell + count(g, Walk::falls), lost, shy(g))); }
+    private List<Way.Shy> shy(ClaudeEntity g) { return full.stream().filter(Entity::isAlive).map(m -> new Way.Shy(m.getBoundingBox(), past ? 0 : m.getBoundingBox().getCenter().distanceTo(g.position()) - 0.5)).toList(); }
     /** What he's getting away from. */
-    Entity full;
+    List<? extends Entity> full = List.of();
     /** There's no way but past it. */
     boolean past;
     private static int count(ClaudeEntity g, Predicate<ItemStack> is) { return g.getInventory().items.stream().filter(is).mapToInt(ItemStack::getCount).sum(); }

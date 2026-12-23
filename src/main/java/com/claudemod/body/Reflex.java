@@ -326,13 +326,17 @@ public final class Reflex {
     /** The shortest way on foot that gets him that far from it (a direction chosen anew each tick had him dither before a hillside while the fuse burned). False: there is none, he's down a hole or it leads past what he's backing off from, and he has to stand (pressed to its wall, back off, he let a zombie beat him to death). */
     private boolean away(Keys k, Entity e, double r) {
         if (leaps()) return keeps = true;
-        if (p.tickCount < shut) return false; if (r > 7 && breaks(k)) { keeps = true; return true; } if (run == null || from != e || far != r) { from = e; far = r; run = off(e, r, e instanceof Creeper); }
-        Keys to = new Keys(); End end = run.tick(p, to); if (end != null && !end.ok() && !run.past) { run = off(e, r, true); end = run.tick(p, to); } if (end != null) run = null; // (only off from it first: the shortest way to 20 off led him back into an archer's sight, death 27)
-        if (end != null && !end.ok() || r > 7 && onHim(4).stream().anyMatch(m -> to.walk.dot(m.position().subtract(p.position())) > 0)) { shut = p.tickCount + 20; return false; } // (past a lit creeper is right: it stands still, and burns on whether he goes or not)
+        if (p.tickCount < shut) return false; if (r > 7 && breaks(k)) { keeps = true; return true; } if (run == null || far != r || (r > 7 ? how < 2 && !run.full.containsAll(onHim(24)) : from != e)) { run = off(e, r, e instanceof Creeper ? 2 : r > 7 ? 0 : 1); round = false; } from = e; far = r; // (one way off, kept till he's there, another one joins them or it's shut: made anew each time another one was the nearest, he swam on the spot between two guardians, death 36)
+        Keys to = new Keys(); End end = run.tick(p, to); if (end == null && !round && ahead(to, r)) { round = true; run = off(e, r, 0); end = run.tick(p, to = new Keys()); } while (end != null && !end.ok() && how < 2) { run = off(e, r, how + 1); end = run.tick(p, to); } if (end != null) run = null; // (only off from it first: the shortest way to 20 off led him back into an archer's sight, death 27)
+        if (end != null && !end.ok() || ahead(to, r)) { shut = p.tickCount + 20; run = null; return false; } // (past a lit creeper is right: it stands still, and burns on whether he goes or not)
         keeps = true; go(k, null); k.walk = to.walk; k.jump = to.jump; k.sprint = to.sprint; k.sneak = to.sneak; k.look = to.look; k.work = to.work; k.on = to.on; return true;
     }
 
-    private static Walk off(Entity e, double r, boolean past) { Walk w = new Walk(e::blockPosition, r + 5, v -> v.distanceTo(e.position()) > r, true, false); w.full = e; w.past = past; return w; }
+    /** To where all that are after him now are that far off. 0: ten farther, or they've come after him by the time he's there, and he stands and looks for the next bit; 1: just that; 2: no such way, so past them, and off from that one. */
+    private Walk off(Entity e, double r, int how) { this.how = how; double clear = how == 0 ? r + 10 : r; java.util.List<Entity> all = new java.util.ArrayList<>(how == 2 || r <= 7 ? java.util.List.of() : onHim(24)); if (!all.contains(e)) all.add(e); Walk w = new Walk(e::blockPosition, clear + 5, v -> all.stream().allMatch(m -> !m.isAlive() || v.distanceTo(m.position()) > clear), true, false); w.full = all; w.past = how == 2; return w; }
+    private int how; private boolean round;
+    /** One of them stands where he's going. (One more look for a way round it, then it's no way off.) */
+    private boolean ahead(Keys to, double r) { return r > 7 && onHim(4).stream().anyMatch(m -> to.walk.dot(m.position().subtract(p.position())) > 0); }
 
     /** No way off from one that's lit: a block of his into the line between them. It goes out when it can't see him, and what lies behind a block isn't hurt. False: no block on him, or no spot for one. */
     private boolean shuts(Keys k, Mob m) {

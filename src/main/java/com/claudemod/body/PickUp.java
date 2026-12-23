@@ -1,0 +1,45 @@
+package com.claudemod.body;
+
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Owners;
+import com.claudemod.entity.life.Perception;
+import com.claudemod.mind.Job;
+import com.claudemod.mind.Tools;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.item.ItemEntity;
+
+/** Fetching what lies on the ground: the nearest first, till none he has seen is left. */
+final class PickUp implements Move {
+    static final Act ACT = new Act("pick_up", "Fetch what lies on the ground in your sight.",
+        "{\"type\":\"object\",\"properties\":{\"what\":{\"type\":\"string\",\"description\":\"an item; left out: everything lying there\"},\"count\":{\"type\":\"integer\",\"description\":\"enough of it; left out: all\"}," + Body.THEIRS + "}}",
+        (m, in) -> { PickUp p = new PickUp(Tools.str(in, "what"), in.has("count") ? in.get("count").getAsInt() : Integer.MAX_VALUE, Body.theirs(in)); p.look(m.g); return p.want.isEmpty() ? "failed: you see no " + (p.what.isEmpty() ? "things" : p.what) + " lying about." : p; });
+
+    private final String what; private final int count; private final boolean theirs; private final Set<ItemEntity> want = new LinkedHashSet<>(); private final List<String> left = new ArrayList<>(); private final Set<ItemEntity> no = new LinkedHashSet<>();
+    private ItemEntity now; private Walk walk; private int had = -1, by;
+    PickUp(String what, int count, boolean theirs) { this.what = what; this.count = count; this.theirs = theirs; }
+
+    @Override public String now() { return "picking up " + (now == null ? what.isEmpty() ? "what lies there" : what : say(now)); }
+
+    @Override public End tick(ClaudeEntity g, Keys k) {
+        if (g.tickCount % 5 == 0 || had < 0) look(g); if (had < 0) had = has(g);
+        if (has(g) - had >= count) return End.done("");
+        if (now != null && !now.isAlive()) { want.remove(now); now = null; }
+        if (now == null) { want.removeIf(i -> !i.isAlive()); now = want.stream().min(Comparator.comparingDouble(g::distanceToSqr)).orElse(null); walk = null; by = 0; }
+        if (now == null) return left.isEmpty() ? End.done("") : End.cant("left lying: " + String.join("; ", left));
+        String who = theirs ? null : Owners.whose(g, now); if (who != null) return leave(who + "'s");
+        var inv = g.getInventory(); if (inv.getFreeSlot() < 0 && inv.getSlotWithRemainingSpace(now.getItem()) < 0) return leave("no room for it in your pack");
+        ItemEntity i = now; if (g.getBoundingBox().inflate(1, 0.5, 1).intersects(i.getBoundingBox())) return ++by > 100 ? leave("you stand by it and it doesn't come to you") : null; // (one just thrown takes two seconds: ItemEntity.pickupDelay)
+        by = 0; if (walk == null) walk = new Walk(i::blockPosition, 3, v -> g.getDimensions(Pose.STANDING).makeBoundingBox(v).inflate(0.9, 0.4, 0.9).intersects(i.getBoundingBox()), false, theirs);
+        End e = walk.tick(g, k); if (e == null) return null; walk = null; return e.ok() ? null : leave(e.says());
+    }
+    private End leave(String why) { left.add(say(now) + ", " + why); no.add(now); want.remove(now); now = null; return null; }
+    private void look(ClaudeEntity g) { for (ItemEntity i : Perception.known(g, ItemEntity.class, g.getBoundingBox().inflate(48), i -> (what.isEmpty() || Dig.named(i.getItem(), what)) && !no.contains(i))) want.add(i); }
+    private int has(ClaudeEntity g) { int n = 0; for (int i = 0; i < g.getInventory().getContainerSize(); i++) { var t = g.getInventory().getItem(i); if (what.isEmpty() ? !t.isEmpty() : Dig.named(t, what)) n += t.getCount(); } return n; }
+    private static String say(Entity e) { var t = ((ItemEntity) e).getItem(); return t.getCount() + " " + Job.id(t.getItem()) + " at " + Job.xyz(e.blockPosition()); }
+}

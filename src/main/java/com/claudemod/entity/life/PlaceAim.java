@@ -169,7 +169,7 @@ public final class PlaceAim {
     }
 
     /** What the game would put at pos for this click, his look along eye->hit (the rule each block runs for any player); null: nothing there. */
-    static BlockState predict(ClaudeEntity g, ServerLevel level, Vec3 eye, BlockPos pos, ItemStack stack, BlockPos clicked, Direction face, Vec3 hit) {
+    public static BlockState predict(ClaudeEntity g, ServerLevel level, Vec3 eye, BlockPos pos, ItemStack stack, BlockPos clicked, Direction face, Vec3 hit) {
         double dx = hit.x - eye.x, dy = hit.y - eye.y, dz = hit.z - eye.z;
         float yaw = Mth.wrapDegrees((float) (Mth.atan2(dz, dx) * Mth.RAD_TO_DEG) - 90.0f), pitch = Mth.clamp((float) -(Mth.atan2(dy, Math.sqrt(dx * dx + dz * dz)) * Mth.RAD_TO_DEG), -90f, 90f); // (Controls.Look's own angles: the click faces exactly this way)
         float y0 = g.getYRot(), x0 = g.getXRot(), h0 = g.getYHeadRot(); boolean s0 = g.isShiftKeyDown();

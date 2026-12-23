@@ -211,7 +211,7 @@ public final class Job {
         for (int i = 0; i < inv.getContainerSize(); i++) { var s = inv.getItem(i); if (!s.isEmpty()) m.merge(s.getItem(), s.getCount(), Integer::sum); }
         return m;
     }
-    static String id(Item i) { var k = BuiltInRegistries.ITEM.getKey(i); return k.getNamespace().equals("minecraft") ? k.getPath() : k.toString(); }
+    public static String id(Item i) { var k = BuiltInRegistries.ITEM.getKey(i); return k.getNamespace().equals("minecraft") ? k.getPath() : k.toString(); }
     static String secs(int ticks) { return ticks < 200 ? String.format(java.util.Locale.ROOT, "%.1f s", ticks / 20.0) : ticks / 20 + " s"; }
     public static String xyz(BlockPos p) { return p.getX() + " " + p.getY() + " " + p.getZ(); }
     /** A part of his work in words. */

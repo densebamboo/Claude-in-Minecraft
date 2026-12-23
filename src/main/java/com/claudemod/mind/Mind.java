@@ -229,7 +229,7 @@ public final class Mind {
         sheltered = true; own("shelter", "nobody can think for you, and it's dark");
     }
     /** A job his body gives itself, his hands free: its end comes to him as a line. */
-    private void own(String skill, String why) { JsonObject in = new JsonObject(); in.addProperty("name", skill); in.addProperty("why", why); Call c = new Call("own", "skill", in); c.loose = true; begin(c); }
+    private void own(String skill, String why) { if (com.claudemod.body.Body.on()) return; JsonObject in = new JsonObject(); in.addProperty("name", skill); in.addProperty("why", why); Call c = new Call("own", "skill", in); c.loose = true; begin(c); }
 
     private int spoke = -1; // (the server's tick of his last call that wasn't a wait)
     /** A call of his has come in. */

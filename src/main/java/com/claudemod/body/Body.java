@@ -13,18 +13,23 @@ import net.minecraft.world.level.Level;
 /** His body: one move at a time, by a player's keys. It does what it's told, exactly, and says what came of it. */
 public final class Body {
     /** The tools of his hands, each from its own file. */
-    static final List<Act> ACTS = java.util.stream.Stream.concat(java.util.stream.Stream.of(Walk.GO, Fight.FIGHT, Reflex.STANCE), Hand.ACTS.stream()).toList();
+    static final List<Act> ACTS = java.util.stream.Stream.concat(java.util.stream.Stream.of(Walk.GO, Dig.ACT, Place.ACT, PickUp.ACT, Fight.FIGHT, Reflex.STANCE), Hand.ACTS.stream()).toList();
 
     /** A stage's: this body, whatever the config says. */
     public static boolean test;
     public static boolean on() { return (test || "new".equalsIgnoreCase(Config.BODY.get())) && Mind.leads(); }
     public static Body of(ClaudeEntity g) { if (g.body == null) g.body = new Body(g); return g.body; }
 
+    /** What is somebody's stands till a call of his names it: one word, the same for every tool that breaks or takes. */
+    static final String THEIRS = "\"theirs\":{\"type\":\"boolean\",\"description\":\"true: what is somebody's too. Left out, that stays and you hear whose it is\"}";
+    static boolean theirs(JsonObject in) { return in.has("theirs") && in.get("theirs").getAsBoolean(); }
+
     private final ClaudeEntity g;
     private Move move;
     public final Reflex reflex;
     /** What was pressed last. */
     public Keys keys;
+    final Dig.Button left = new Dig.Button();
     /** The cells he has seen in this world: all a way of his is made of. shortcut: kept till he changes worlds or the game restarts, 16 bytes a cell; a store by chunk if a long run makes it big. */
     final LongOpenHashSet seen = new LongOpenHashSet();
     private net.minecraft.resources.ResourceKey<Level> world;
@@ -36,10 +41,10 @@ public final class Body {
         if (world != g.level().dimension()) { world = g.level().dimension(); seen.clear(); }
         Keys k = new Keys();
         if (move != null) {
-            End e = move.tick(g, k);
+            End e; try { e = move.tick(g, k); } catch (RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.error("[Claude body] {} broke (Body.tick)", move.now(), x); e = End.cant("something in your own body broke at it: " + x); k = new Keys(); }
             if (e != null) { move = null; Job j = Job.on(g); if (j != null) j.end = e; }
         } else k.look = g.getLookControl().wanted(); // (whoever speaks to him, a sound: Mind.gaze, Perception)
-        reflex.tick(k); Window.keys(g, k); keys = k; k.press(g);
+        reflex.tick(k); Window.keys(g, k); keys = k; k.press(g); left.tick(g);
     }
 
     public void take(Move m) { move = m; }

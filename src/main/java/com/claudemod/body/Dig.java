@@ -1,0 +1,113 @@
+package com.claudemod.body;
+
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Owners;
+import com.claudemod.mind.Job;
+import com.claudemod.mind.Tools;
+import java.util.List;
+import java.util.function.IntConsumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+
+/** Breaking a block: from where his crosshair can be on it, by the game's own clock. */
+final class Dig implements Move {
+    static final Act ACT = new Act("dig", "Break a block. Your body goes to where it can reach it, and takes what's quickest on you and still gets the drop. What drops lies there: `pick_up` fetches it.",
+        "{\"type\":\"object\",\"properties\":{\"at\":{\"type\":\"string\",\"description\":\"x y z\"},\"with\":{\"type\":\"string\",\"description\":\"break it with this and nothing else; \\\"\\\": your bare hand\"}," + Body.THEIRS + "},\"required\":[\"at\"]}",
+        (m, in) -> { BlockPos p = Tools.xyz(Tools.str(in, "at")); return p == null ? "failed: `at` is a spot, like 12 64 -30." : new Dig(p, in.has("with") ? Tools.str(in, "with") : null, Body.theirs(in)); });
+
+    private final BlockPos at; private final String with; private final boolean theirs; private Walk walk; private BlockState was; private int how;
+    Dig(BlockPos at, String with, boolean theirs) { this.at = at; this.with = with; this.theirs = theirs; }
+
+    @Override public String now() { return walk != null ? walk.now() + " to dig" : "digging " + (was == null ? "" : Way.name(was) + " at ") + Job.xyz(at); }
+
+    @Override public End tick(ClaudeEntity g, Keys k) {
+        BlockState s = g.level().getBlockState(at);
+        if (how > 0) return End.done(Way.name(was) + " at " + Job.xyz(at) + " is broken" + dropped(g));
+        if (how < 0) return End.cant("the game doesn't let you break the " + Way.name(was) + " at " + Job.xyz(at));
+        BlockHitResult h = sight(g, g.getEyePosition(), at);
+        if ((was == null || s.getBlock() != was.getBlock()) && (h != null || Way.seen(g, at))) { String no = no(g, s); if (no != null) return End.cant(no); was = s; }
+        if (h == null) {
+            if (walk == null) walk = new Walk(() -> at, 6, v -> sight(g, v.add(0, g.getEyeHeight(), 0), at) != null, false, theirs);
+            End e = walk.tick(g, k); return e == null || e.ok() ? null : e;
+        }
+        walk = null; hold(g, k, h, tool(g, s, with), r -> how = r); return null;
+    }
+    private String no(ClaudeEntity g, BlockState s) {
+        if (s.getShape(g.level(), at).isEmpty()) return "there's nothing to break at " + Job.xyz(at) + ": " + Way.name(s);
+        if (s.getDestroySpeed(g.level(), at) < 0) return "nothing breaks the " + Way.name(s) + " at " + Job.xyz(at);
+        String who = theirs ? null : Owners.whose(g, at); if (who != null) return "the " + Way.name(s) + " at " + Job.xyz(at) + " is " + who + "'s and stands as it was";
+        return tool(g, s, with) < 0 ? "there's no " + with + " on you" : null;
+    }
+    private String dropped(ClaudeEntity g) {
+        List<String> l = g.level().getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(0.5), i -> i.getAge() < 3).stream().map(i -> i.getItem().getCount() + " " + Job.id(i.getItem().getItem())).toList();
+        return !l.isEmpty() ? "; there lies " + String.join(", ", l) : was.requiresCorrectToolForDrops() && !g.getMainHandItem().isCorrectToolForDrops(was) ? "; it gave nothing, that takes another tool than " + (g.getMainHandItem().isEmpty() ? "a bare hand" : "your " + Job.id(g.getMainHandItem().getItem())) : "";
+    }
+
+    // ------------------------------------------------------------------ for every move that digs
+
+    /** His left button on that this tick, his eyes with it. then: what came of it (Button.hold). */
+    static void hold(ClaudeEntity g, Keys k, BlockHitResult h, int slot, IntConsumer then) {
+        k.slot = slot; k.look = h.getLocation(); k.exact = true; k.on = h.getBlockPos(); k.work = () -> then.accept(Body.of(g).left.hold(g, h));
+    }
+
+    /** A point of that block his crosshair can be on from there, nothing between; null: none in reach. */
+    static BlockHitResult sight(ClaudeEntity g, Vec3 eye, BlockPos p) {
+        double r = g.blockInteractionRange(); BlockHitResult best = null; if (eye.distanceToSqr(Vec3.atCenterOf(p)) > (r + 1) * (r + 1)) return null;
+        for (AABB b : g.level().getBlockState(p).getShape(g.level(), p, CollisionContext.of(g)).toAabbs()) for (double x : AT) for (double y : AT) for (double z : AT) {
+            Vec3 to = new Vec3(p.getX() + b.minX + x * b.getXsize(), p.getY() + b.minY + y * b.getYsize(), p.getZ() + b.minZ + z * b.getZsize());
+            BlockHitResult h = clip(g, eye, to); if (h.getType() == HitResult.Type.MISS || !h.getBlockPos().equals(p) || h.getLocation().distanceToSqr(eye) > r * r) continue;
+            if (x == 0.5 && y == 0.5 && z == 0.5) return h; if (best == null) best = h;
+        }
+        return best;
+    }
+    static final double[] AT = {0.5, 0.1, 0.9};
+    /** What his crosshair is on when he looks at that point. */
+    static BlockHitResult clip(ClaudeEntity g, Vec3 eye, Vec3 to) { return g.level().clip(new ClipContext(eye, to.add(to.subtract(eye).normalize()), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, g)); }
+
+    /** The slot of what gets its drop and is quickest at it, what's in his hand first; `with`: only that. -1: it isn't on him. */
+    static int tool(ClaudeEntity g, BlockState s, String with) {
+        var inv = g.getInventory(); int best = -1; double most = 0;
+        for (int n = -1; n < 36; n++) { int i = n < 0 ? inv.selected : n; ItemStack t = inv.getItem(i); if (with != null && !named(t, with)) continue;
+            double v = 1 / ticks(g, s, 1, t) + (gets(s, t) ? 1000 : 0); if (best < 0 || v > most + 1e-9) { best = i; most = v; } }
+        return best;
+    }
+    private static boolean gets(BlockState s, ItemStack t) { return !s.requiresCorrectToolForDrops() || t.isCorrectToolForDrops(s); }
+    /** That thing goes by that name; "": an empty hand. */
+    static boolean named(ItemStack t, String name) { var k = BuiltInRegistries.ITEM.getKey(t.getItem()); return name.isEmpty() ? t.isEmpty() : !t.isEmpty() && (k.getPath().equalsIgnoreCase(name.replace(' ', '_')) || k.toString().equalsIgnoreCase(name) || t.getHoverName().getString().equalsIgnoreCase(name)); }
+    /** Ticks from one block of that kind to the next with that in his hand, standing on dry ground (Player.getDigSpeed, BlockStateBase.getDestroyProgress, Button). shortcut: haste and fatigue left out, they only sway what a way is reckoned to cost. */
+    static double ticks(ClaudeEntity g, BlockState s, float hard, ItemStack t) {
+        double[] f = {t.getDestroySpeed(s)}; if (f[0] > 1) t.forEachModifier(EquipmentSlot.MAINHAND, (a, x) -> { if (a.is(Attributes.MINING_EFFICIENCY)) f[0] += x.amount(); });
+        double n = hard * (gets(s, t) ? 30 : 100) / f[0]; return n <= 1 ? 1 : Math.ceil(n) + 6;
+    }
+
+    /** The left button on a block as the game's client counts it (MultiPlayerGameMode.continueDestroyBlock): a tick to begin, its ticks to break, five more before the next. One that breaks at a touch has no wait. */
+    static final class Button {
+        private BlockPos at; private ItemStack with; private float done; private int wait; private boolean held;
+
+        /** A tick of it: 1 broken, -1 the game doesn't give it up, 0 still at it. */
+        int hold(ClaudeEntity g, BlockHitResult h) {
+            ServerLevel l = g.serverLevel(); BlockPos p = h.getBlockPos(); BlockState s = l.getBlockState(p); float step = s.getDestroyProgress(g, l, p); held = true; g.swing(InteractionHand.MAIN_HAND);
+            if (wait > 0 && step < 1) return 0;
+            if (!p.equals(at) || with != g.getMainHandItem()) { off(g); at = p; with = g.getMainHandItem(); done = 0; g.gameMode.handleBlockBreakAction(p, Action.START_DESTROY_BLOCK, h.getDirection(), l.getMaxBuildHeight(), 0); if (l.getBlockState(p) == s) return 0; at = null; return 1; }
+            if ((done += step) < 1) return 0;
+            g.gameMode.handleBlockBreakAction(p, Action.STOP_DESTROY_BLOCK, h.getDirection(), l.getMaxBuildHeight(), 0); at = null; wait = 6; return l.getBlockState(p) == s ? -1 : 1;
+        }
+        /** Each tick, after his keys. */
+        void tick(ClaudeEntity g) { if (!held) off(g); held = false; if (wait > 0) wait--; }
+        private void off(ClaudeEntity g) { if (at != null) g.gameMode.handleBlockBreakAction(at, Action.ABORT_DESTROY_BLOCK, net.minecraft.core.Direction.UP, g.level().getMaxBuildHeight(), 0); at = null; }
+    }
+}

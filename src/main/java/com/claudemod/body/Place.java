@@ -1,0 +1,86 @@
+package com.claudemod.body;
+
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.PlaceAim;
+import com.claudemod.mind.Job;
+import com.claudemod.mind.Tools;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import java.util.function.IntConsumer;
+import java.util.function.Predicate;
+import net.minecraft.commands.arguments.blocks.BlockStateParser;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/** Setting a block down: the click that makes it stand as he was told, from where his crosshair can be on what it's set against. */
+final class Place implements Move {
+    static final Act ACT = new Act("place", "Set a block from your pack down. Your body goes to where it can reach the spot.",
+        "{\"type\":\"object\",\"properties\":{\"item\":{\"type\":\"string\",\"description\":\"the block; to have it stand a certain way, as in /setblock: oak_stairs[facing=east,half=top]\"},\"at\":{\"type\":\"string\",\"description\":\"x y z\"}},\"required\":[\"item\",\"at\"]}",
+        (m, in) -> {
+            BlockPos p = Tools.xyz(Tools.str(in, "at")); if (p == null) return "failed: `at` is a spot, like 12 64 -30.";
+            String[] w = Tools.str(in, "item").split("(?=\\[)", 2); ResourceLocation id = ResourceLocation.tryParse(w[0].trim().toLowerCase(java.util.Locale.ROOT).replace(' ', '_'));
+            if (id == null || !(BuiltInRegistries.ITEM.get(id) instanceof BlockItem b)) return "failed: " + w[0] + " isn't a block. What isn't one, `use` is for.";
+            if (w.length == 1) return new Place(p, b, s -> true, w[0]);
+            try { var r = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), BuiltInRegistries.BLOCK.getKey(b.getBlock()) + w[1], false); return new Place(p, b, s -> r.properties().entrySet().stream().allMatch(e -> s.hasProperty(e.getKey()) && s.getValue(e.getKey()).equals(e.getValue())), w[0] + w[1]); }
+            catch (CommandSyntaxException e) { return "failed: " + e.getMessage(); }
+        });
+
+    private final BlockPos at; private final BlockItem item; private final Predicate<BlockState> ok; private final String what; private Walk walk; private int how;
+    /** ok: how it's to stand. */
+    Place(BlockPos at, BlockItem item, Predicate<BlockState> ok, String what) { this.at = at; this.item = item; this.ok = ok; this.what = what; }
+
+    @Override public String now() { return walk != null ? walk.now() + " to set " + what + " down" : "setting " + what + " down at " + Job.xyz(at); }
+
+    @Override public End tick(ClaudeEntity g, Keys k) {
+        BlockState s = g.level().getBlockState(at); String spot = Job.xyz(at);
+        if (how > 0) return End.done(s.getBlock().getName().getString().toLowerCase(java.util.Locale.ROOT) + " stands at " + spot);
+        if (how < 0) return End.cant("the game doesn't let you set " + what + " down at " + spot);
+        int slot = slot(g, t -> t.is(item)); if (slot < 0) return End.cant("there's no " + Job.id(item) + " on you");
+        ItemStack t = g.getInventory().getItem(slot); Entity by = in(g, at);
+        BlockHitResult h = by == g ? null : click(g, g.getEyePosition(), at, t, ok);
+        if (h != null) { walk = null; if (by != null) return End.cant("the " + by.getName().getString() + " is standing in " + spot); set(g, k, h, slot, r -> how = r); return null; }
+        if (Way.seen(g, at)) {
+            if (!s.canBeReplaced() && Direction.stream().allMatch(f -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at).relative(f, 2), at, t, at, f, Vec3.atCenterOf(at).relative(f, 0.5)) == null)) return End.cant(Way.name(s) + " stands at " + spot + (s.is(item.getBlock()) && ok.test(s) ? " already" : ""));
+            if (Direction.stream().allMatch(d -> g.level().getBlockState(at.relative(d)).getShape(g.level(), at.relative(d)).isEmpty())) return End.cant("there's nothing beside " + spot + " to set it against");
+        }
+        if (walk == null) walk = new Walk(() -> at, 6, v -> !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && click(g, v.add(0, g.getEyeHeight(), 0), at, t, ok) != null, false, false);
+        End e = walk.tick(g, k); return e == null || e.ok() ? null : End.cant("you find no spot round " + spot + " to stand on from where a click sets " + what + " down there");
+    }
+
+    // ------------------------------------------------------------------ for every move that sets blocks
+
+    /** The first slot, his hand's before the others, that holds such a thing; -1: none. */
+    static int slot(ClaudeEntity g, Predicate<ItemStack> is) { var inv = g.getInventory(); if (is.test(inv.getSelected())) return inv.selected; for (int i = 0; i < 36; i++) if (is.test(inv.getItem(i))) return i; return -1; }
+    /** Who stands where that block would be; null: nobody. */
+    static Entity in(ClaudeEntity g, BlockPos p) { return g.level().getEntities((Entity) null, new AABB(p), e -> e.blocksBuilding && e.isAlive()).stream().findFirst().orElse(null); }
+
+    /** The right button on that this tick, crouched where it would open what it's on. then: 1 it stands, -1 the game didn't take it. */
+    static void set(ClaudeEntity g, Keys k, BlockHitResult h, int slot, IntConsumer then) {
+        k.slot = slot; k.look = h.getLocation(); k.exact = true; k.on = h.getBlockPos();
+        if (ClaudeEntity.usableBlock(g.serverLevel(), h.getBlockPos())) { k.sneak = true; if (!g.isShiftKeyDown()) return; } // (crouched first, the click a tick later)
+        k.work = () -> { boolean took = g.gameMode.useItemOn(g, g.level(), g.getMainHandItem(), InteractionHand.MAIN_HAND, h).consumesAction(); if (took) g.swing(InteractionHand.MAIN_HAND, true); then.accept(took ? 1 : -1); };
+    }
+
+    /** The click from that eye that sets it there so that `ok` holds, by the game's own placement rule; null: none. */
+    static BlockHitResult click(ClaudeEntity g, Vec3 eye, BlockPos at, ItemStack t, Predicate<BlockState> ok) {
+        double r = g.blockInteractionRange(); if (eye.distanceToSqr(Vec3.atCenterOf(at)) > (r + 1.5) * (r + 1.5)) return null;
+        for (int n = 0; n < 7; n++) { BlockPos on = n == 6 ? at : at.relative(Direction.values()[n]); var shape = g.level().getBlockState(on).getShape(g.level(), on); if (shape.isEmpty()) continue; AABB b = shape.bounds(); // (6: the grass in that cell, the slab a second one goes on)
+            for (Direction f : n == 6 ? Direction.values() : new Direction[] {Direction.values()[n].getOpposite()}) for (double u : Dig.AT) for (double v : Dig.AT) {
+                var x = f.getAxis(); double px = x == Direction.Axis.X ? f.getStepX() > 0 ? 1 : 0 : u, py = x == Direction.Axis.Y ? f.getStepY() > 0 ? 1 : 0 : x == Direction.Axis.X ? u : v, pz = x == Direction.Axis.Z ? f.getStepZ() > 0 ? 1 : 0 : v;
+                Vec3 to = new Vec3(on.getX() + b.minX + px * b.getXsize(), on.getY() + b.minY + py * b.getYsize(), on.getZ() + b.minZ + pz * b.getZsize()); if (eye.distanceToSqr(to) > r * r) continue;
+                BlockHitResult h = Dig.clip(g, eye, to); if (h.getType() == HitResult.Type.MISS || !h.getBlockPos().equals(on) || h.getDirection() != f || h.getLocation().distanceToSqr(eye) > r * r) continue;
+                BlockState s = PlaceAim.predict(g, g.serverLevel(), eye, at, t, on, f, h.getLocation()); if (s != null && ok.test(s)) return h;
+            } }
+        return null;
+    }
+}

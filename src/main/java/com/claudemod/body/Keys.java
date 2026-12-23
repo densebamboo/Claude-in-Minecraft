@@ -38,6 +38,8 @@ public final class Keys {
     public Entity foe;
     /** The right button held, with that hand; null: let go. */
     public InteractionHand use;
+    /** What the right button was at was cut short this tick: let go of, or another thing taken in that hand. */
+    boolean dropped;
     /** The slot of his inventory to have in his hand; over 8: fetched from his pack, which takes the tick. -1: as it is. */
     public int slot = -1;
     /** His hands' own work this tick (a dig's tick, a click), and what it is on: the same object while it's the same piece. */
@@ -46,7 +48,7 @@ public final class Keys {
     public void press(ServerPlayer p) {
         if (walk == null) walk = Vec3.ZERO;
         var inv = p.getInventory(); boolean swapped = slot >= 0 && slot != inv.selected, using = p.isUsingItem();
-        if (swapped && using && p.getUsedItemHand() == InteractionHand.MAIN_HAND) { p.stopUsingItem(); using = false; } // (a hotbar key drops what the right button was at)
+        if (swapped && using && p.getUsedItemHand() == InteractionHand.MAIN_HAND) { p.stopUsingItem(); using = false; dropped = true; } // (a hotbar key drops what the right button was at)
         if (swapped && slot < 9) inv.selected = slot;
         else if (swapped) { feet(p, Vec3.ZERO, p.getYRot(), using); p.inventoryMenu.clicked(slot, inv.selected, ClickType.SWAP, p); return; } // (his pack open: no key walks or hits)
         float yaw = p.getYRot(), pitch = p.getXRot(); boolean go = walk.horizontalDistanceSqr() > 1e-6; float way = go ? yaw(walk) : yaw;
@@ -57,7 +59,7 @@ public final class Keys {
         if (hit != null && !using && !swapped) { // (vanilla: a click while the right button is down is lost, so a hit comes the tick after it's let go; a new item's damage counts from the next tick)
             if (hit instanceof Player) hit = null; else if (sweeps(p, hit) != null) { jump = true; hit = null; } // (off the ground no sword sweeps)
             if (hit != null && reaches(p, hit)) { p.attack(hit); p.swing(InteractionHand.MAIN_HAND); } }
-        if (using && use != p.getUsedItemHand() && !((p.getUseItem().getItem() instanceof net.minecraft.world.item.ProjectileWeaponItem || p.getUseItem().getItem() instanceof net.minecraft.world.item.TridentItem) && someone(p))) p.releaseUsingItem(); // (a shot let go at a person: never, he holds it)
+        if (using && use != p.getUsedItemHand() && !((p.getUseItem().getItem() instanceof net.minecraft.world.item.ProjectileWeaponItem || p.getUseItem().getItem() instanceof net.minecraft.world.item.TridentItem) && someone(p))) { p.releaseUsingItem(); dropped = true; } // (a shot let go at a person: never, he holds it)
         else if (use != null && !using) p.gameMode.useItem(p, p.level(), p.getItemInHand(use), use);
         if (work != null && !p.isUsingItem()) work.run();
         feet(p, go ? walk : Vec3.ZERO, yaw, p.isUsingItem());

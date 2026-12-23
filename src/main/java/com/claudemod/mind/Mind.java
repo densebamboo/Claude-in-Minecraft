@@ -66,7 +66,7 @@ public final class Mind {
     private int aloneAt = -1;                                                // when the last other player left (-1: somebody is on)
     private final Map<BlockPos, String> cooking = new LinkedHashMap<>();
     // the watch on the job in hand
-    private Job watched; private int lastGain, nextSay; private final Set<Long> ground = new HashSet<>(); private final Map<Item, Integer> most = new HashMap<>(); private float foe;
+    private Job watched; private int lastGain, nextSay, got; private final Set<Long> ground = new HashSet<>(); private final Map<Item, Integer> most = new HashMap<>(); private float foe;
     // the body, for its events
     private float hp = -1, hpFrom, toldLoss, toldHp; private int hurtAt = -1, freeSince = -1, lostFor, goneFor; private final Map<String, Float> hurts = new LinkedHashMap<>(); private Job fullSaid; private String going = ""; private long dayTime = -1; private boolean freeSaid, begun;
 
@@ -405,11 +405,12 @@ public final class Mind {
      */
     private void headway() {
         Job j = hands.job; int t = g.tickCount;
-        if (j != watched) { watched = j; ground.clear(); most.clear(); foe = Float.MAX_VALUE; lastGain = t; nextSay = 600; }
+        if (j != watched) { watched = j; ground.clear(); most.clear(); foe = Float.MAX_VALUE; got = 0; lastGain = t; nextSay = 600; }
         if (t % 10 != 0) return;
         boolean gain = ground.add(BlockPos.asLong(g.getBlockX() >> 2, g.getBlockY() >> 2, g.getBlockZ() >> 2)) | j.fresh();
         for (var e : Job.pack(g).entrySet()) if (e.getValue() > most.getOrDefault(e.getKey(), 0)) { gain |= t > j.began + 10; most.put(e.getKey(), e.getValue()); }
         if (g.currentTask instanceof Task.Attack a && ((ServerLevel) g.level()).getEntity(a.target()) instanceof net.minecraft.world.entity.LivingEntity e && e.getHealth() < foe) { foe = e.getHealth(); gain = true; }
+        if (com.claudemod.body.Body.on()) { int now = com.claudemod.body.Body.of(g).got(); gain |= now > got; got = Math.max(got, now); }
         gain |= g.currentTask instanceof Task.Pocket && g.getLastHurtMobTimestamp() > lastGain; // (the time alone: the game forgets the mob itself once it's dead, and the hit that killed was the one that didn't count, stage 3036; each hit from his pocket by a spawner: one after another in, a blaze dead, and he heard twice that nothing was gained; stage 3042)
         if (gain || g.currentTask instanceof Task.FurnaceTake || g.isSleeping() || g.holdingCover() && g.getHealth() <= 8 && dry() == null) { lastGain = t; nextSay = 600; j.lines.clear(); }
         String twice = j.twice(), why = twice != null ? twice : t - lastGain >= nextSay ? "no new ground and nothing gained for " + (t - lastGain) / 20 + " s" : j.price > 0 && !j.lateSaid && t - j.began > 40 * j.price + 300 ? "it has run " + (t - j.began) / 20 + " s, and looked like " + Math.max(1, (int) j.price) + " s when it began" : null;

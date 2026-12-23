@@ -8,4 +8,6 @@ public interface Move {
     End tick(ClaudeEntity g, Keys k);
     /** What he's at, in his words. */
     String now();
+    /** How much of it is done, for one that gets on where neither his feet nor his pack show it. */
+    default int got() { return 0; }
 }

@@ -221,6 +221,9 @@ final class PackTry {
             /give @s raw_iron 3
             /give @s coal 2
             smelt raw_iron over coal x3 => 3 of 3 raw_iron smelted
+            /give @s bread 3
+            hungry 10
+            cut use with bread x2 => -2 bread.*food 10 -> 20
             craft iron_pickaxe => no crafting table is in your reach
             /setblock ~-2 ~ ~ crafting_table
             craft iron_pickaxe => made 1 iron_pickaxe
@@ -253,6 +256,17 @@ final class PackTry {
             ClaudeBodyTest.pass(stage, t, steps.size() + " lines tried"); }
         return true;
     }
+    /** Stage 3116 (the dragon run of 12-22, 16:55, 16:56 and 17:56:30: "smelt raw_iron isn't getting on: nothing gained for 30 s ... 0 of 10 out", the furnace at work all along): what's done in the fire is headway, and he's told how much. */
+    static boolean st3116(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) Body.test = true; BlockPos o = MindStages.scene(t, 54850, c, h, level, mock);
+        if (t[0] == 10) { level.setBlock(o.offset(2, 0, 0), net.minecraft.world.level.block.Blocks.FURNACE.defaultBlockState(), 3); c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RAW_IRON, 5)); c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.COAL, 1)); }
+        if (t[0] == 20) MindStages.lead(said -> said.contains("smelt it") ? MindStages.call("a1", "smelt", "\"item\":\"raw_iron\",\"fuel\":\"coal\"") : "");
+        if (t[0] == 40) com.claudemod.llm.ChatListener.respond(mock[0], "smelt it", false);
+        if (t[0] < 41) return true; String all = MindStages.api.all(); boolean over = c.getInventory().countItem(net.minecraft.world.item.Items.IRON_INGOT) == 5;
+        if (!over) { ClaudeBodyTest.check(t[0] < 40 + 20 * 80, "5 raw iron not out after 80 s: " + all); return true; }
+        Body.test = false; MindStages.rules(); int i = all.indexOf("isn't getting on"); ClaudeBodyTest.check(i < 0, "50 s of smelting, and he was told it " + (i < 0 ? "" : all.substring(i, Math.min(all.length(), i + 160))));
+        MindStages.done(stage, t, c, level, o, "5 raw iron in " + (t[0] - 40) / 20 + " s, and no word that it isn't getting on"); return true;
+    }
     /** With -Dclaude.try on a pack's own server: what a library only refuses while its mod is being written (Registrate: a callback nobody used) is a line in the log, as on the live one. */
     static void asLive() { if (System.getProperty("claude.try") != null && System.getProperty("claude.stages") == null) try { var f = net.neoforged.fml.loading.FMLLoader.class.getDeclaredField("production"); f.setAccessible(true); f.setBoolean(null, true); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); } }
     static void onServerTick(ServerTickEvent.Post e) {
@@ -269,14 +283,16 @@ final class PackTry {
         if (at >= steps.size()) return false; c.nextPlanTick = c.tickCount + 20 * 600; String[] l = steps.get(at).split(" => ", 2); if (since++ == 0) began = System.nanoTime(); String s = l[0];
         if (s.startsWith("/")) { var out = new ArrayList<String>(); c.getServer().getCommands().performPrefixedCommand(new net.minecraft.commands.CommandSourceStack(new net.minecraft.commands.CommandSource() { @Override public void sendSystemMessage(net.minecraft.network.chat.Component m) { out.add(m.getString()); } @Override public boolean acceptsSuccess() { return true; } @Override public boolean acceptsFailure() { return true; } @Override public boolean shouldInformAdmins() { return false; } }, c.position(), c.getRotationVector(), (ServerLevel) c.level(), 4, "try", c.getDisplayName(), c.getServer(), c), s.substring(1)); return next(l, String.join(" ", out)); }
         if (s.startsWith("wait ")) return since < Integer.parseInt(s.substring(5).strip()) || next(l, "over");
+        if (s.startsWith("hungry ")) { c.getFoodData().setFoodLevel(Integer.parseInt(s.substring(7).strip())); return next(l, "so he is"); }
         if (s.startsWith("ran")) { String want = s.substring(3).strip(), all = String.join(", ", OtherModSends.RAN); boolean ok = want.isEmpty() ? all.isEmpty() : all.contains(want); if (!ok && since < 10) return true; OtherModSends.RAN.clear(); if (!ok) wrong.add("the mod's server got \"" + all + "\", not \"" + want + "\""); return next(new String[] {s}, all); }
         if (s.startsWith("saved ")) { var all = c.saveWithoutId(new net.minecraft.nbt.CompoundTag()); all.remove("Inventory"); all.remove("SelectedItem"); String t = all.toString(); int i = t.indexOf(s.substring(6).strip()); return next(l, i < 0 ? "no" : "yes: " + t.substring(Math.max(0, i - 160), Math.min(t.length(), i + 80))); }
+        cut = s.startsWith("cut "); if (cut) s = s.substring(4);
         End e; try { if (move == null) { move = move(c, s); if (move == null) return next(l, "no " + s.replaceFirst("use (crouched )?mob ", "") + " near"); ended = null; Body.of(c).take(heard(move)); } e = ended; } catch (RuntimeException | LinkageError x) { ClaudeMod.LOGGER.error("[Claude try] threw", x); e = End.cant("threw " + x); }
         if (e == null && (since < 20 * 60 || System.nanoTime() - began < 60_000_000_000L)) return true; move = null; Body.of(c).stop(); return next(l, e == null ? "not over after 60 s" : (e.ok() ? "" : "CAN'T: ") + e.says());
     }
-    private static End ended;
+    private static End ended; /** Something quicker than his order takes his hands off it, twice: at the click, and halfway through. */ private static boolean cut;
     private static Move heard(Move m) { return new Move() {
-        @Override public End tick(ClaudeEntity g, Keys k) { try { ended = m.tick(g, k); } catch (RuntimeException | LinkageError x) { ClaudeMod.LOGGER.error("[Claude try] threw", x); ended = End.cant("threw " + x); } return ended; }
+        @Override public End tick(ClaudeEntity g, Keys k) { try { ended = m.tick(g, k); if (cut && (since < 6 || since > 20 && since < 26)) { k.use = null; k.work = null; } } catch (RuntimeException | LinkageError x) { ClaudeMod.LOGGER.error("[Claude try] threw", x); ended = End.cant("threw " + x); } return ended; }
         @Override public String now() { return m.now(); } }; }
     private static boolean next(String[] l, String what) {
         ClaudeMod.LOGGER.info("[Claude try] {} => {}", l[0], what); boolean not = l.length > 1 && l[1].startsWith("!"), ok = l.length < 2 || java.util.regex.Pattern.compile(not ? l[1].substring(1) : l[1], java.util.regex.Pattern.DOTALL).matcher(what).find() != not; if (!ok) { ClaudeMod.LOGGER.warn("[Claude try] NOT AS WANTED: {}", l[1]); wrong.add("\"" + l[0] + "\" should say \"" + l[1] + "\", it says: " + what); }

@@ -27,24 +27,26 @@ import net.minecraft.world.phys.Vec3;
 
 /** The right button: on a block, on a creature, or just with what's in his hand; held as long as the thing wants it. It tells what the game made of it. */
 final class Use implements Move {
-    private final BlockPos block; private final Entity who; private final String with; private final boolean crouch; private final int hold; private int times;
-    private int at, held, done, since = -1; private Walk way; private boolean clicked; private String what; private BlockState was; private Map<Item, Integer> had; private List<Item> worn; private ItemStack stack; private float health; private int food, levels; private Map<Holder<MobEffect>, Integer> effects; private Entity rode; private boolean slept, took; private List<String> all = new ArrayList<>();
+    private final BlockPos block; private final Entity who; private String with; private final boolean crouch; private final int hold; private int times;
+    private int at, held, done, since = -1; private Walk way; private boolean clicked; private String what; private BlockState was; private Map<Item, Integer> had; private List<Item> worn; private ItemStack stack; private float health; private int food, levels; private Map<Holder<MobEffect>, Integer> effects; private Entity rode; private boolean slept, took; private Keys mine; private int cut; private List<String> all = new ArrayList<>();
 
     /** block or who: what the click goes on; neither: the thing in his hand. with: what's in that hand; null: as it is, "": nothing. hold: ticks to keep one down that has no end of its own (a bow). */
     Use(BlockPos block, Entity who, String with, boolean crouch, int times, int hold) { this.block = block; this.who = who; this.with = with; this.crouch = crouch; this.times = Math.max(1, times); this.hold = hold <= 0 ? 20 : hold; what = who != null ? who.getName().getString() : block != null ? "what's at " + block.toShortString() : with == null || with.isEmpty() ? "what's in your hand" : with; }
 
-    @Override public String now() { return way != null ? way.now() + " to use it" : "using " + what; }
+    @Override public String now() { return way != null ? way.now() + " to use it" : "using " + what + (cut > 0 ? ", broken off " + cut + " times: your hands were needed for something quicker" : ""); }
     @Override public End tick(ClaudeEntity g, Keys k) {
         Client c = Client.of(g);
         if (had == null) { note(g); c.sent.clear(); c.told.clear(); }
-        if (g.isUsingItem() && clicked) { ItemStack s = g.getUseItem(); boolean own = s.getUseDuration(g) < 72000; if (own ? !s.useOnRelease() || g.getUseItemRemainingTicks() > 0 : held < hold) { k.use = g.getUsedItemHand(); held++; } since = 0; return null; } // (let go by leaving the key alone)
+        if (g.isUsingItem() && clicked) { ItemStack s = g.getUseItem(); boolean own = s.getUseDuration(g) < 72000; if (own ? !s.useOnRelease() || g.getUseItemRemainingTicks() > 0 : held < hold) { k.use = g.getUsedItemHand(); held++; mine = own ? k : null; } since = 0; return null; } // (let go by leaving the key alone)
+        if (since >= 0 && !clicked || mine != null && mine.dropped) { cut++; if (with == null && who == null && block == null) with = Stacks.id(stack.getItem()); mine = null; since = -1; at = held = 0; clicked = false; } // (a reflex had his hands: no click came of it, or half a meal. Once more, from the click)
+        else mine = null;
         if (since < 0) {
-            if (with != null) { int slot = slot(g); if (slot < 0) return End.cant(with.isEmpty() ? "both your hands and your pack are full: no empty hand" : "there's no " + with + " on you"); if (slot != g.getInventory().selected) { k.slot = slot; return null; } }
+            if (with != null) { int slot = slot(g); if (slot < 0) return End.cant(with.isEmpty() ? "both your hands and your pack are full: no empty hand" : "there's no " + with + " on you"); if (slot != g.getInventory().selected) { k.slot = slot; k.exact = true; return null; } }
             if (who != null && !who.isAlive()) return End.cant(what + " is gone"); Vec3 eye = eye(g, g.position()); BlockHitResult hit = block == null ? null : sight(g, eye, block); if (block != null && g.level().getBlockState(block).isAir() && Keys.open(g, g.getEyePosition(), Vec3.atCenterOf(block))) return End.cant("there's nothing at " + block.toShortString());
             if (way != null || (who != null || block != null) && !from(g, eye)) {
                 if (way == null) way = new Walk(() -> who != null ? who.blockPosition() : block, 6, v -> from(g, eye(g, v)), true, false); End e = way.tick(g, k); if (e == null) return null; way = null; return e.ok() ? null : e; }
             k.look = who != null ? Keys.aim(g, who) : hit == null ? null : hit.getLocation(); k.sneak = crouch; if (block != null) { what = BuiltInRegistries.BLOCK.getKey(g.level().getBlockState(block).getBlock()).getPath() + " at " + block.toShortString(); if (wet(g, block)) hit = null; } // (a click goes through water: the bucket finds it by where he looks)
-            k.exact = k.look != null; if (at++ < 1) return null; HitResult on = hit; if (done == 0) stack = g.getMainHandItem().copy(); k.work = () -> { took |= click(g, on); clicked = true; }; since = 0; return null; // (his eyes and his crouch first, the click a tick later)
+            k.exact = true; if (at++ < 1) return null; HitResult on = hit; if (done == 0) stack = g.getMainHandItem().copy(); k.work = () -> { took |= click(g, on); clicked = true; }; since = 0; return null; // (his eyes and his crouch first, the click a tick later; exact: no meal of his own begins in between and takes the click)
         }
         if (!c.sync() || ++since < (times > 1 ? 4 : 5)) return null; done++; if (--times > 0) { since = -1; at = 0; held = 0; clicked = false; return null; } // (four ticks between two clicks: the game's own pace for a button held)
         return over(g, c);

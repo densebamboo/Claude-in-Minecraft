@@ -21,9 +21,10 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** So many of a thing through a furnace in his reach, any kind of one: in with it, the fuel he named under it, and there till all of it is out. */
 final class Smelt implements Move {
-    private final String item, fuel; private int count, in, out, dark; private BlockPos at; private RecipeType<? extends AbstractCookingRecipe> type; private RecipeHolder<? extends AbstractCookingRecipe> recipe; private ItemStack one; private Move sub; private boolean open;
+    private final String item, fuel; private int count, in, out, ready, dark; private BlockPos at; private RecipeType<? extends AbstractCookingRecipe> type; private RecipeHolder<? extends AbstractCookingRecipe> recipe; private ItemStack one; private Move sub; private boolean open;
     Smelt(String item, int count, String fuel) { this.item = item; this.count = count; this.fuel = fuel; }
-    @Override public String now() { return "smelting " + item + ", " + out + " of " + count + " out"; }
+    @Override public String now() { return "smelting " + item + ", " + got() + " of " + count + " done"; }
+    @Override public int got() { return out + ready; }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (one == null) { for (ItemStack s : g.getInventory().items) if (one == null && Stacks.is(s, item)) one = s.copyWithCount(1); if (one == null) return End.cant("there's no " + item + " on you"); int have = have(g); if (count <= 0) count = have; if (have < count) return End.cant("there are only " + have + " " + item + " on you"); String no = find(g); if (no != null) return End.cant(no); sub = new Use(at, null, null, false, 1, 0); }
@@ -32,6 +33,7 @@ final class Smelt implements Move {
         ItemStack inside = m.getSlot(0).getItem(); if (!inside.isEmpty() && !ItemStack.isSameItem(inside, one)) return end(g, End.cant(Stacks.say(inside) + " is in it already")); ItemStack res = recipe.value().getResultItem(g.registryAccess());
         if (in < count && inside.getCount() < one.getMaxStackSize()) { int was = have(g); Window.into(g, m, item, 0, Math.min(count - in, one.getMaxStackSize() - inside.getCount())); in += was - have(g); if (in == 0) return end(g, End.cant("its input takes no " + item)); }
         ItemStack done = m.getSlot(2).getItem(); if (!done.isEmpty() && (!done.is(res.getItem()) || done.getCount() >= done.getMaxStackSize() || done.getCount() >= (count - out) * res.getCount() || m.getSlot(0).getItem().isEmpty())) { int n = done.getCount(); boolean own = done.is(res.getItem()); Window.click(g, m, 2, 0, ClickType.QUICK_MOVE); int left = m.getSlot(2).getItem().getCount(); if (left == n) return end(g, End.cant("your pack is full: " + Stacks.say(done) + " stays in it")); if (own) out += (n - left) / res.getCount(); }
+        ready = m.getSlot(2).getItem().is(res.getItem()) ? m.getSlot(2).getItem().getCount() / res.getCount() : 0;
         if (in >= count && m.getSlot(0).getItem().isEmpty() && m.getSlot(2).getItem().isEmpty()) return end(g, End.done(tally()));
         if (!m.isLit() && m.getSlot(1).getItem().isEmpty()) { int need = m.getSlot(0).getItem().getCount() * recipe.value().getCookingTime(); if (fuel != null && !fuel.isBlank()) for (ItemStack s : g.getInventory().items) if (Stacks.is(s, fuel)) { int each = s.getBurnTime(type); if (each <= 0) return end(g, End.cant(fuel + " doesn't burn")); Window.into(g, m, fuel, 1, Math.min(s.getMaxStackSize(), (need + each - 1) / each)); break; } }
         dark = m.isLit() || !m.getSlot(1).getItem().isEmpty() ? 0 : dark + 1; return dark < 4 ? null : end(g, End.cant((fuel == null || fuel.isBlank() ? "there's no fire in it and no fuel was named" : "there's no " + fuel + " left for it") + ", " + Stacks.say(m.getSlot(0).getItem()) + " still in it; " + tally() + fuels(g)));

@@ -125,9 +125,9 @@ final class MindStages {
     }
     static BlockPos scene(int[] t, int z, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(53154, 160, z);
-        if (t[0] == 1 || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
+        if (t[0] == 1 || t[0] == 9 /* (it lasts 300 ticks, and he may wait there longer) */ || t[0] % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 4, o);
         if (t[0] == 1) { foes.forEach(net.minecraft.world.entity.Entity::discard); foes.clear(); ClaudeBodyTest.scenarioReset(c); ClaudeBodyTest.basePlatform(level, o, 16); c.mind = null; c.jobs.clear(); com.claudemod.director.ClaudeChat.lastSaid = null; api = null; t0 = -1; mark = -1; }
-        if (t[0] == 9 && !level.isPositionEntityTicking(o)) t[0]--; // (fresh land: till the game has released it, its look for creatures finds none, and the first scene of a run heard "you neither see nor hear a zombie")
+        if (t[0] == 9 && !level.isPositionEntityTicking(o)) { t[0]--; c.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO); c.resetFallDistance(); /* (the last one's floor is gone: he fell all that time and died of it on the new floor, a new body the test doesn't steer) */ java.util.concurrent.locks.LockSupport.parkNanos(10_000_000); } // (fresh land: till the game has released it, its look for creatures finds none, and the first scene of a run heard "you neither see nor hear a zombie")
         for (var m : level.getEntitiesOfClass(net.minecraft.world.entity.Mob.class, new AABB(o).inflate(48))) if (!(m instanceof net.minecraft.world.entity.TamableAnimal) && !foes.contains(m)) m.discard();
         if (t[0] == 10) { if (c.isSleeping()) c.stopSleepInBed(true, true); ClaudeBodyTest.hStart(c, h, level, mock, o); Watchdog.teleported(c); } // (the old head had put him in the last stage's bed: he stayed in it, 2983 red after 2982)
         if (t[0] >= 10 && t[0] <= 12) { mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 5.5, 180f, 0f); Whereabouts.toldQuiet(c, mock[0], mock[0].position()); }

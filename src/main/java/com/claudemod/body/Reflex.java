@@ -323,6 +323,7 @@ public final class Reflex {
     }
     /** Hungry and nothing on him: a bite of what fits best and does nothing else (no golden apple, nothing that poisons). */
     private void meal(Keys k) {
+        if (k.walk.lengthSqr() > 1e-6 || k.jump) for (int i = 0; i < 8; i++) if (!Fight.ground(p, p.position().add(Vec3.directionFromRotation(0, i * 45).scale(1.5)))) return; // (on his way past a drop or lava: no leap reaches at a fifth of his pace. He eats before it or after)
         if (!eats || Window.up(p) || k.use != null || k.hit != null || k.exact || p.getFoodData().getFoodLevel() >= 20) return; int miss = 20 - p.getFoodData().getFoodLevel(), best = -1, fits = -1;
         for (int i = 0; i < 36; i++) { var f = p.getInventory().getItem(i).getFoodProperties(p); if (f != null && f.effects().isEmpty() && f.nutrition() <= miss && f.nutrition() > fits) { best = i; fits = f.nutrition(); } }
         if (best < 0) return; k.slot = best; k.use = InteractionHand.MAIN_HAND; k.work = null;

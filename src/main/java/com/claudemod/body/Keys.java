@@ -78,7 +78,9 @@ public final class Keys {
     static float yaw(ServerPlayer p, Vec3 look) { Vec3 d = look.subtract(p.getEyePosition()); return d.horizontalDistanceSqr() > 1e-8 ? yaw(d) : p.getYRot(); }
     private static float yaw(Vec3 way) { return (float) Math.toDegrees(Math.atan2(-way.x, way.z)); }
     /** The sprint key would do something for him (LocalPlayer.canStartSprinting). */
-    static boolean canSprint(ServerPlayer p) { return p.getFoodData().getFoodLevel() > 6 && !p.isUsingItem() && !p.hasEffect(MobEffects.BLINDNESS); }
+    static boolean canSprint(ServerPlayer p) { return fit(p) && !p.isUsingItem(); }
+    /** The same but for what's in his hand this moment: a way is for longer than a meal, or a shield put up. */
+    static boolean fit(ServerPlayer p) { return p.getFoodData().getFoodLevel() > 6 && !p.hasEffect(MobEffects.BLINDNESS); }
 
     /** The point of its box nearest his eyes: how far his hand has to get. */
     static Vec3 near(ServerPlayer p, Entity e) { return near(p.getEyePosition(), e); }

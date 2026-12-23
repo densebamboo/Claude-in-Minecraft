@@ -122,7 +122,7 @@ public final class Fight implements Move {
         return !Reflex.burns(l, b) && ground(p, to);
     }
     /** Something to stand on there, three blocks down at most, and it doesn't burn him. */
-    private static boolean ground(ClaudeEntity p, Vec3 to) {
+    static boolean ground(ClaudeEntity p, Vec3 to) {
         BlockPos c = BlockPos.containing(to.x, to.y + 0.1, to.z); var l = p.level();
         for (int d = 1; d <= 3; d++) { BlockPos u = c.below(d); if (l.getFluidState(u).is(FluidTags.LAVA) || l.getBlockState(u).is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK)) return false; if (!l.getBlockState(u).getCollisionShape(l, u).isEmpty()) return true; }
         return false;

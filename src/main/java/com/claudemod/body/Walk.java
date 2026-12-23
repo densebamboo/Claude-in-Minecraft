@@ -204,7 +204,7 @@ public final class Walk implements Move {
 
     /** Those keys on paper till he stands again: how far along that gets him, a tick lost counted as the blocks it's worth. No good at all: off the way and down, into lava or a fire's corner, or a fall that hurts. */
     private double attempt(ClaudeEntity g, double ahead, int how, boolean sprint) {
-        Ghost z = new Ghost(g); double safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); int n = 0, down = 0; Along a = along(z.at);
+        Ghost z = new Ghost(g); z.slow = g.isUsingItem() ? g.getUseItemRemainingTicks() : 0; double safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); int n = 0, down = 0; Along a = along(z.at);
         for (; n < 40 || !z.ground && !z.water && !z.climbs && n < 120; n++) { // (a fall to its end)
             Way.Step on = step(a.step), then = step(a.step + 1); Vec3 to = ahead == BRAKE && z.v.horizontalDistance() > 0.03 ? z.v.scale(-1) : deep(on, then) || ahead == SLOW && !z.ground && then.c.floor < on.c.floor - 1 ? onto(then, z.at, z.v, z.ground) : spot(a.on + ahead).subtract(z.at); Vec3 dir = to.horizontalDistanceSqr() < 0.0025 ? null : held != null ? Keys.eighth(to, held) : new Vec3(to.x, 0, to.z).normalize();
             if (!z.ground && deep(on, then)) down++; // (the fall itself is no time lost: he wants down)
@@ -231,7 +231,7 @@ public final class Walk implements Move {
     private boolean named; private Vec3 back; private final LongOpenHashSet ran = new LongOpenHashSet();
 
     private boolean stuck(ClaudeEntity g, Along at, int ticks) {
-        if (at.step > bestStep || at.on > best + 0.3 || Body.of(g).reflex.holds()) { bestStep = at.step; best = at.on; bestAt = g.tickCount; }
+        if (at.step > bestStep || at.on > best + 0.3 || Body.of(g).reflex.holds() || g.isUsingItem()) { bestStep = at.step; best = at.on; bestAt = g.tickCount; }
         return g.tickCount - bestAt > ticks;
     }
     /** A second on the ground and no nearer: something the way didn't count on. That step is out for this walk. */

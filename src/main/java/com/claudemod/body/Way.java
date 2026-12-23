@@ -290,7 +290,7 @@ final class Way {
     private void leap(Step s, int dx, int dz, double h) {
         int run = 0, back = behind(s, dx, dz); for (Step a = s; run < 2 && a.from != null && a.from.x == a.x - dx && a.from.z == a.z - dz && a.from.y == a.y && a.from.c.kind == Kind.STAND && !a.from.c.wet; a = a.from) run++;
         if (s.from == null && moving.x * dx + moving.z * dz > 0.13) back = run = 2; // (at a run already)
-        if (s.c.slow > 1 || !Keys.canSprint(g)) return;
+        if (s.c.slow > 1 || !Keys.fit(g)) return;
         for (int gap = 1; gap <= CLEARS[back]; gap++) {
             int ax = s.x + dx * gap, az = s.z + dz * gap; for (int y = s.y; y <= s.y + 1; y++) if (cell(ax, y, az).kind == Kind.UNSEEN) { add(s, ax, y, az, cell(ax, y, az), gap * RUN); return; }
             if (cell(ax, s.y, az).kind != Kind.AIR || !cell(ax, s.y + 1, az).open()) return;

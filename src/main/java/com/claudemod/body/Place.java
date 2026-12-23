@@ -36,10 +36,13 @@ final class Place implements Move {
             catch (CommandSyntaxException e) { return "failed: " + e.getMessage(); }
         });
 
-    private final BlockPos at; private final BlockItem item; private final Predicate<BlockState> ok; private final String what; private final boolean foot; private Walk walk; private int how, jumps;
+    private final BlockPos at; private final BlockItem item; private final Predicate<BlockState> ok; private final String what; private final boolean foot; private Walk walk; private int how, jumps; private BlockPos cell;
     Place(BlockPos at, BlockItem item, Predicate<BlockState> ok, String what) { this(at, item, ok, what, false); }
     /** ok: how it's to stand. foot: he gets to it with nothing broken and nothing else set down. */
     Place(BlockPos at, BlockItem item, Predicate<BlockState> ok, String what, boolean foot) { this.foot = foot; this.at = at; this.item = item; this.ok = ok; this.what = what; }
+
+    /** From that cell and no other: with a jump, or out over its edge. */
+    Place from(BlockPos cell) { this.cell = cell; return this; }
 
     @Override public String now() { return walk != null ? walk.now() + " to set " + what + " down" : "setting " + what + " down at " + Job.xyz(at); }
 
@@ -51,6 +54,7 @@ final class Place implements Move {
         int slot = slot(g, t -> t.is(item)); if (slot < 0) return there != null ? there : End.cant("there's no " + Job.id(item) + " on you");
         ItemStack t = g.getInventory().getItem(slot); Entity by = in(g, at);
         BlockHitResult h = by == g ? null : click(g, g.getEyePosition(), at, t, ok);
+        if (cell != null) { Vec3 v = stretch(g, cell, at, t, ok); boolean out = v != null && v.y == cell.getY(); k.sneak |= out; if (h == null) { if (v == null || jumps++ > 60) return End.cant("there's nothing in your reach to set a block against there"); if (out) k.walk = v.subtract(g.position()).multiply(1, 0, 1); else up(g, k, cell); return null; } }
         if (h != null) { walk = null; if (by != null && !by.isAlive()) return null; /* (what he just killed is in the way for a second more) */ if (by != null) return End.cant("the " + by.getName().getString() + " is standing in " + spot); set(g, k, h, slot, r -> how = r); return null; }
         if (jumps < 40 && by == g && at.equals(g.blockPosition()) && s.canBeReplaced() && g.level().noCollision(g, g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(Vec3.atBottomCenterOf(at.above())))) { jumps++; walk = null; up(g, k, at); return null; } // (two seconds of it: on honey he doesn't get that high, and steps aside)
         if (Way.seen(g, at)) {
@@ -65,6 +69,13 @@ final class Place implements Move {
 
     /** Up off the middle of that cell: the block goes under him as his feet are past it. */
     static void up(ClaudeEntity g, Keys k, BlockPos p) { Vec3 d = Vec3.atBottomCenterOf(p).subtract(g.position()); double off = d.horizontalDistance(); k.walk = off < 0.05 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); k.sneak |= g.onGround() && off > 0.2; k.jump = off < 0.2 && g.getDeltaMovement().horizontalDistance() < 0.1; }
+    /** What he can't click from the middle of that cell: where he can, with a jump or crouched out over the edge (as on a bridge); null: neither. */
+    static Vec3 stretch(ClaudeEntity g, BlockPos cell, BlockPos at, ItemStack t, Predicate<BlockState> ok) {
+        Vec3 m = Vec3.atBottomCenterOf(cell), up = m.add(0, 1.2, 0); var tall = g.getDimensions(net.minecraft.world.entity.Pose.STANDING); var low = g.getDimensions(net.minecraft.world.entity.Pose.CROUCHING);
+        if (g.level().noCollision(g, tall.makeBoundingBox(up)) && click(g, up.add(0, tall.eyeHeight(), 0), tall.eyeHeight(), at, t, ok) != null) return up;
+        for (Direction d : Direction.Plane.HORIZONTAL) { Vec3 v = m.relative(d, 0.77); if (g.level().noCollision(g, low.makeBoundingBox(v)) && click(g, v.add(0, low.eyeHeight(), 0), low.eyeHeight(), at, t, ok) != null) return v; }
+        return null;
+    }
     /** The first slot, his hand's before the others, that holds such a thing; -1: none. */
     static int slot(ClaudeEntity g, Predicate<ItemStack> is) { var inv = g.getInventory(); if (is.test(inv.getSelected())) return inv.selected; for (int i = 0; i < 36; i++) if (is.test(inv.getItem(i))) return i; return -1; }
     /** Who stands where that block would be; null: nobody. */

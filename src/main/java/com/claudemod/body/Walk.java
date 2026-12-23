@@ -65,8 +65,11 @@ public final class Walk implements Move {
     /** At the pace he has had: a way is reckoned at a sprint, and over open ground he jumps along, a fifth quicker. */
     @Override public double left(ClaudeEntity g) { if (path == null || !last) return -1; double n = Way.time(g, path, i); return n * Math.max(0.8, Math.min(1, (g.tickCount - began) / Math.max(1, told - n))); }
 
+    /** It goes by there. */
+    boolean leads(Vec3 p) { return path != null && along(p).off <= 1.3; }
+
     @Override public End tick(ClaudeEntity g, Keys k) {
-        BlockPos was = goal; goal = to.get(); me = g; if (from == null) from = g.blockPosition(); double d = Math.sqrt(goal.distSqr(g.blockPosition())); if (was == null || was.distSqr(goal) > 2) { last = false; began = g.tickCount; far = near = d; nearAt = g.tickCount; } // (they've moved on)
+        Fall f = Body.of(g).fall; f.way = this; f.walked = g.tickCount; BlockPos was = goal; goal = to.get(); me = g; if (from == null) from = g.blockPosition(); double d = Math.sqrt(goal.distSqr(g.blockPosition())); if (was == null || was.distSqr(goal) > 2) { last = false; began = g.tickCount; far = near = d; nearAt = g.tickCount; } // (they've moved on)
         if (d < near - 1) { near = d; nearAt = g.tickCount; } else if (g.tickCount - nearAt >= 1200) { nearAt = g.tickCount; Body.tell(g, "A minute on the way to " + Job.xyz(goal) + ", and no nearer to it: you're " + Math.round(d) + " blocks off, " + Math.round(near) + " at best. You go on.", true); } // (death 38: four minutes about the surface, over his things in the cave, and not a word)
         boolean stands = g.onGround() || g.isInWater() || g.onClimbable();
         if (stands && d <= within && (ok == null || ok.test(g.position()))) return End.done(below(g));

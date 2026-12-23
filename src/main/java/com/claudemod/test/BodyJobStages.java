@@ -33,6 +33,7 @@ final class BodyJobStages {
         if (stage == 3174) return hands(l, c, level, o);
         if (stage == 3175) return designs(l, c, level, o);
         if (stage == 3179) return tables(l, c, level, o);
+        if (stage == 3182) return falls(l, c, level, o);
         if (stage == 3176) return kept(l, c, level, o, () -> tree.accept(TreeFeatures.OAK, 2));
         l.add(new WalkStages.Leg("three logs", o.offset(-3, 0, 0), p, WalkStages.run(8) + 3 * 16 + 40, null, () -> { kit.run(); tree.accept(TreeFeatures.OAK, 2); }, collect("#logs", 3), () -> pack.countItem(Items.OAK_LOG) == 3));
         for (var k : Map.of("a whole oak", TreeFeatures.OAK, "a whole birch", TreeFeatures.BIRCH, "a whole spruce", TreeFeatures.SPRUCE, "a big oak", TreeFeatures.FANCY_OAK, "an acacia", TreeFeatures.ACACIA, "a cherry", TreeFeatures.CHERRY).entrySet())
@@ -134,6 +135,17 @@ final class BodyJobStages {
     private static int slotOf(net.minecraft.world.entity.player.Inventory pack, net.minecraft.world.item.Item i) { for (int n = 0; n < 36; n++) if (pack.getItem(n).is(i)) return n; return 99; }
     private static String tunnel(String way, String more) { return MindStages.call("a1", "tunnel", "\"way\":\"" + way + "\"," + more); }
     /** The table on him: 47 of his 229 `craft` failed on 12-22 for want of one in reach, some with it in his pack. */
+    /** Why he came off his footing, in one true sentence (death 62, 12-23); not a word where his way led down. */
+    private static List<WalkStages.Leg> falls(List<WalkStages.Leg> l, ClaudeEntity c, ServerLevel level, BlockPos o) {
+        BlockState stone = Blocks.STONE.defaultBlockState(); BlockPos up = o.above(4); String on = "the stone at " + MindStages.xyz(up.below()), at = " while using bread", none = ", and nobody had hit you."; Runnable eats = () -> { WalkStages.fill(level, o.offset(-6, 3, -2), o.offset(0, 3, 2), stone); c.getFoodData().setFoodLevel(10); c.getInventory().add(new ItemStack(Items.BREAD, 3)); }; String bread = MindStages.call("a1", "use", "\"with\":\"bread\"");
+        l.add(new WalkStages.Leg("off his footing, slid", up, up, 100, null, eats, bread, () -> WalkStages.heard("You fell 4 down at ", ": you slid off " + on + ", no key of yours was pressed" + at + none)));
+        l.add(new WalkStages.Leg("off his footing, hit", up, up, 100, null, eats, bread, () -> WalkStages.heard("You fell 4 down at ", ": the hoglin's blow threw you off " + on + ".")));
+        l.add(new WalkStages.Leg("off his footing, the block gone", up, up, 100, null, eats, bread, () -> WalkStages.heard("You fell 4 down at ", ": " + on + " under you was gone, and you hadn't dug it" + at + ".")));
+        l.add(new WalkStages.Leg("off his footing, a jump come down short", up.west(5), up.east(8), 300, null, () -> { WalkStages.fill(level, o.offset(-7, 3, -2), o.offset(0, 3, 2), stone); WalkStages.fill(level, o.offset(4, 3, -2), o.offset(12, 3, 2), stone); }, null, () -> WalkStages.heard("You fell 4 down at ", ": you jumped off " + on + " yourself while walking to " + MindStages.xyz(up.east(8)) + none)));
+        l.add(new WalkStages.Leg("off his footing, slid into lava, and dies", up, up, 100, null, () -> { eats.run(); WalkStages.fill(level, o.offset(1, -1, -2), o.offset(5, -1, 2), Blocks.LAVA.defaultBlockState()); }, bread, () -> WalkStages.heard("down into lava at ", " and came back. How you came to fall: you slid off " + on + ", no key of yours was pressed" + at + none)));
+        l.add(new WalkStages.Leg("off his footing, 3 and 2 down by his own way", o.offset(-6, 5, 0), o.offset(8, 0, 0), WalkStages.run(17), null, () -> { WalkStages.fill(level, o.offset(-10, 0, -3), o.offset(-1, 4, 3), stone); WalkStages.fill(level, o.offset(0, 0, -3), o.offset(3, 1, 3), stone); }, null, () -> WalkStages.heard("done after") && !WalkStages.heard("You fell ")));
+        return l;
+    }
     private static List<WalkStages.Leg> tables(List<WalkStages.Leg> l, ClaudeEntity c, ServerLevel level, BlockPos o) {
         var pack = c.getInventory(); Runnable kit = () -> { pack.add(new ItemStack(Items.COBBLESTONE, 8)); pack.add(new ItemStack(Items.CRAFTING_TABLE)); }; String furnace = MindStages.call("a1", "craft", "\"item\":\"furnace\"");
         java.util.function.BooleanSupplier none = () -> BlockPos.betweenClosedStream(o.offset(-6, -2, -6), o.offset(6, 4, 6)).noneMatch(q -> level.getBlockState(q).is(Blocks.CRAFTING_TABLE)) && pack.countItem(Items.CRAFTING_TABLE) == 1;

@@ -36,7 +36,7 @@ public final class Body {
 
     private final ClaudeEntity g;
     Move move;
-    public final Reflex reflex;
+    public final Reflex reflex; Fall fall; /** What led to his last death, for the one who came back. */ public String fell() { return fall.word; }
     /** What was pressed last. */
     public Keys keys;
     final Dig.Button left = new Dig.Button();
@@ -47,9 +47,9 @@ public final class Body {
     private ResourceKey<Level> world;
 
     private Body(ClaudeEntity g) { this(g, new HashMap<>()); }
-    private Body(ClaudeEntity g, Map<String, Seen> worlds) { this.g = g; this.worlds = worlds; reflex = new Reflex(g); in(g.level().dimension()); Mods.ready(); }
+    private Body(ClaudeEntity g, Map<String, Seen> worlds) { this.g = g; this.worlds = worlds; reflex = new Reflex(g); fall = new Fall(g); in(g.level().dimension()); Mods.ready(); }
     /** The same him, after a death. */
-    public Body(ClaudeEntity g, Body was) { this(g, was.worlds); }
+    public Body(ClaudeEntity g, Body was) { this(g, was.worlds); fall = new Fall(g, was.fall); }
     /** What of him stays over a restart: all he has seen, in a file beside the game's own of him. (Megabytes after a long run: packed and written off the server's thread. How he stands: Reflex.word.) */
     public static void keep(PlayerEvent.SaveToFile e) {
         if (!(e.getEntity() instanceof ClaudeEntity g) || g.body == null) return; long t = System.nanoTime(); var f = e.getPlayerFile("seen").toPath();
@@ -68,7 +68,7 @@ public final class Body {
     /** Each tick, after his mind and his senses. */
     public void tick() {
         Keys k = new Keys(); var was = world; world = g.level().dimension(); if (was != world) { in(world); set.clear(); jump = null; }
-        boolean stands = g.onGround() || g.isInWater() || g.onClimbable(); if (stands) jump = null;
+        fall.tick(keys, was != world); boolean stands = g.onGround() || g.isInWater() || g.onClimbable(); if (stands) jump = null;
         Move on = jump != null ? jump : move; boolean feet = jump != null && (jump != move || reflex.fights());
         if (on != null && (feet || was != world || !reflex.fights())) { // (what waits gets no turn: a hoglin that fell past the spot ended a `place`)
             End e; if (was != null && was != world) e = End.cant("you're in the " + world.location().getPath() + " now, and that was for the " + was.location().getPath()); else try { e = on.tick(g, k); } catch (RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.error("[Claude body] {} broke (Body.tick)", on.now(), x); e = End.cant("something in your own body broke at it: " + x); k = new Keys(); }

@@ -39,7 +39,7 @@ final class Fall {
         boolean go = last != null && last.walk.horizontalDistanceSqr() > 1e-6; hit(); if (pushed && !air && g.tickCount > struck + 1 && stands && (go || g.getDeltaMovement().horizontalDistance() < 0.05)) pushed = false;
         if (!air && !stands && at != null) leaves(p, last, go);
         if (air && (stands || lava)) { air = false; down(p, lava, burns); at = p; }
-        if (g.isPassenger() || g.getAbilities().flying || g.isFallFlying()) at = null; else if (stands) { at = p; BlockPos q = g.onGround() ? g.getOnPos() : g.blockPosition(); BlockState s = g.level().getBlockState(q); if (!g.onGround() || !q.equals(on) || !s.getCollisionShape(g.level(), q).isEmpty()) { on = q; under = s; } /* (the block just gone from under him: he counts as standing for a tick more) */ if (!burns && !g.isOnFire()) why = null; }
+        if (g.isPassenger() || g.getAbilities().flying || g.isFallFlying()) { at = null; why = null; } else if (stands) { at = p; BlockPos q = g.onGround() ? g.getOnPos() : g.blockPosition(); BlockState s = g.level().getBlockState(q); if (!g.onGround() || !q.equals(on) || !s.getCollisionShape(g.level(), q).isEmpty()) { on = q; under = s; } /* (the block just gone from under him: he counts as standing for a tick more) */ if (!burns && !g.isOnFire()) why = null; }
     }
 
     /** A new blow of somebody's that throws him. */

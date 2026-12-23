@@ -44,7 +44,7 @@ public final class Body {
         Move on = jump != null ? jump : move;
         if (on != null && (on == jump || was != world || !reflex.fights())) { // (what waits gets no turn: a hoglin that fell past the spot ended a `place`)
             End e; if (was != null && was != world) e = End.cant("you're in the " + world.location().getPath() + " now, and that was for the " + was.location().getPath()); else try { e = on.tick(g, k); } catch (RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.error("[Claude body] {} broke (Body.tick)", on.now(), x); e = End.cant("something in your own body broke at it: " + x); k = new Keys(); }
-            if (on == jump) { Keys feet = new Keys(); feet.walk = k.walk; feet.sprint = k.sprint; feet.look = k.look; k = feet; }
+            if (on == jump) { Keys feet = new Keys(); feet.walk = k.walk; feet.sprint = k.sprint; feet.look = k.look; k = feet; stood = g.position(); }
             else if (e != null) { move = null; Job j = Job.on(g); if (j != null) j.end = e; }
         } else k.look = g.getLookControl().wanted(); // (whoever speaks to him, a sound: Mind.gaze, Perception)
         reflex.tick(k); if (k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) k.sneak |= slides(); Window.keys(g, k); keys = k; k.press(g); left.tick(g);
@@ -59,7 +59,9 @@ public final class Body {
     /** A look of his named that block: he has seen it. */
     public static void saw(ClaudeEntity g, BlockPos p) { if (on()) of(g).seen.add(p.asLong()); }
 
-    public void take(Move m) { move = m; }
+    public void take(Move m) { move = m; stood = g.position(); }
+    /** Where he was when he was told, and what he had in his reach there: a fight may have taken him off before his hands got to it. */
+    net.minecraft.world.phys.Vec3 stood;
     /** Stopped in the air he comes down where he was going to: what he does next waits for that. */
     private Move jump;
     public void stop() { if (move != null) jump = move; move = null; }

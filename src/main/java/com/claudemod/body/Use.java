@@ -63,7 +63,7 @@ final class Use implements Move {
     private static boolean wet(ClaudeEntity g, BlockPos p) { BlockState s = g.level().getBlockState(p); return !s.getFluidState().isEmpty() && s.getShape(g.level(), p).isEmpty(); }
     /** A point of that block his crosshair can be on, nothing between; null: none in reach. */
     static BlockHitResult sight(ClaudeEntity g, BlockPos p) { return sight(g, g.getEyePosition(), p); }
-    private static BlockHitResult sight(ClaudeEntity g, Vec3 eye, BlockPos p) {
+    static BlockHitResult sight(ClaudeEntity g, Vec3 eye, BlockPos p) {
         double r = g.blockInteractionRange(); BlockHitResult best = null; var through = !wet(g, p) ? ClipContext.Fluid.NONE : g.level().getFluidState(p).isSource() ? ClipContext.Fluid.SOURCE_ONLY : ClipContext.Fluid.ANY; var shape = g.level().getBlockState(p).getShape(g.level(), p, net.minecraft.world.phys.shapes.CollisionContext.of(g));
         for (AABB b : shape.isEmpty() ? List.of(new AABB(0, 0, 0, 1, 1, 1)) : shape.toAabbs()) for (double x : new double[] {0.5, 0.1, 0.9}) for (double y : new double[] {0.5, 0.1, 0.9}) for (double z : new double[] {0.5, 0.1, 0.9}) {
             Vec3 to = new Vec3(p.getX() + b.minX + x * b.getXsize(), p.getY() + b.minY + y * b.getYsize(), p.getZ() + b.minZ + z * b.getZsize()); BlockHitResult h = g.level().clip(new ClipContext(eye, to.add(to.subtract(eye).normalize()), ClipContext.Block.OUTLINE, through, g));

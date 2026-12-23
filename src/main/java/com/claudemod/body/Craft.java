@@ -50,7 +50,7 @@ final class Craft implements Move {
         String no = fill(g, m, grid, go); if (no != null) { if (opened) Client.of(g).close(); return End.cant(no); } at++; return null;
     }
     private static BlockPos table(ClaudeEntity g) {
-        int r = (int) Math.ceil(g.blockInteractionRange()); return BlockPos.betweenClosedStream(g.blockPosition().offset(-r, -r, -r), g.blockPosition().offset(r, r + 1, r)).filter(p -> g.level().getBlockState(p).getBlock() instanceof CraftingTableBlock || g.level().getBlockState(p).is(net.neoforged.neoforge.common.Tags.Blocks.PLAYER_WORKSTATIONS_CRAFTING_TABLES)).map(BlockPos::immutable).filter(p -> Use.sight(g, p) != null).min(Comparator.comparingDouble(p -> p.distSqr(g.blockPosition()))).orElse(null);
+        net.minecraft.world.phys.Vec3 at = Body.of(g).stood; BlockPos from = BlockPos.containing(at); int r = (int) Math.ceil(g.blockInteractionRange()); return BlockPos.betweenClosedStream(from.offset(-r, -r, -r), from.offset(r, r + 1, r)).filter(p -> g.level().getBlockState(p).getBlock() instanceof CraftingTableBlock || g.level().getBlockState(p).is(net.neoforged.neoforge.common.Tags.Blocks.PLAYER_WORKSTATIONS_CRAFTING_TABLES)).map(BlockPos::immutable).filter(p -> Use.sight(g, at.add(0, g.getEyeHeight(), 0), p) != null).min(Comparator.comparingDouble(p -> p.distSqr(from))).orElse(null);
     }
 
     /** The window's slots for that filling's cells, the result's slot last; null: it has no such grid. */

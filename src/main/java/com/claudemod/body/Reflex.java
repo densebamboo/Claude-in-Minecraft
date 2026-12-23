@@ -55,10 +55,10 @@ public final class Reflex {
 
     /** His word in advance (`stance`). Without one: he hits back what comes in his reach, blocks what's about to land, eats when it's quiet, and never backs off. guarded: the shield up as long as something is in his reach. */
     boolean hitBack = true, eats = true, blocks = true, guarded; float below = -1;
-    /** Under that much health he backs off: what he said, or without a word of his what can land on him at once, the hardest of it that many times. */
-    float low(int times) {
-        if (below >= 0) return below; double all = 0, most = 0; for (Mob m : onHim(16)) { double d = shoots(m) ? 5 : m.getAttribute(Attributes.ATTACK_DAMAGE) == null ? 0 : m.getAttributeValue(Attributes.ATTACK_DAMAGE); d = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, (float) d, p.damageSources().mobAttack(m), p.getArmorValue(), (float) p.getAttributeValue(Attributes.ARMOR_TOUGHNESS)); most = Math.max(most, d); if (m.distanceTo(p) < 4 || shoots(m)) all += d; }
-        return (float) Math.min(p.getMaxHealth(), Math.max(all, most) + (times - 1) * most);
+    /** Under that much health he backs off: what he said, or without a word of his all that can land on him in one round: a bow's twice (one more while he leaves), with his shield up all but the hardest. Once off, one blow more, or he'd turn round at the first heart. */
+    float low() {
+        if (below >= 0) return below; double all = 0, most = 0; for (Mob m : onHim(dies ? 20 : 16)) { double d = shoots(m) ? 5 : m.getAttribute(Attributes.ATTACK_DAMAGE) == null ? 0 : m.getAttributeValue(Attributes.ATTACK_DAMAGE); d = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, (float) d, p.damageSources().mobAttack(m), p.getArmorValue(), (float) p.getAttributeValue(Attributes.ARMOR_TOUGHNESS)); if (shoots(m) && !shield()) d *= 2; most = Math.max(most, d); if (m.distanceTo(p) < 4 || shoots(m)) all += d; }
+        return (float) Math.min(p.getMaxHealth(), Math.max(most, shield() ? all - most : all) + (dies ? most : 0));
     }
 
     /** The next hit that can be seen coming: in how many ticks, from where (a shield has to face that), by whom, and the shot if it's in the air already. */
@@ -98,7 +98,7 @@ public final class Reflex {
     private void acts(Keys k) {
         went = was == null || was.distanceToSqr(p.position()) > 4 ? Vec3.ZERO : p.position().subtract(was); was = p.position(); coming = null; does = null;
         String feet = out(k); if (feet == null) feet = fall(k); if (feet != null) { does = feet; if (!up) note(null, k); /* (a breath is no news) */ if (++stuck % 100 == 0) Body.tell(p, "Still at it after " + stuck / 20 + " s: " + feet + ". You're at " + Fight.at(p.position()) + ", " + Math.round(p.getHealth()) + " health.", true); return; } stuck = 0;
-        Move his = Body.of(p).move; boolean walks = his instanceof Walk; dies = (p.getHealth() < low(his instanceof Fight ? 1 : 2) || dies && nearest(20, m -> true) != null) && (below >= 0 || !walks); /* (once off, till none is after him: a heart more and he turned round and was shot again) */ Mob on = onHimInReach(), archer = nearest(flees ? 20 : 16, this::shoots), close = hitBack && !p.isPassenger() ? nearest(4.5, m -> !(m instanceof Creeper) && !(walks && shoots(m)) /* (he runs past a bow) */ && m.getAttribute(Attributes.ATTACK_DAMAGE) != null && p.hasLineOfSight(m) && (Keys.reaches(p, m) || Math.abs(m.getY() - p.getY()) < 1.5)) : null;
+        Move his = Body.of(p).move; boolean walks = his instanceof Walk; dies = p.getHealth() < low() && (below >= 0 || !walks); Mob on = onHimInReach(), archer = nearest(flees ? 20 : 16, this::shoots), close = hitBack && !p.isPassenger() ? nearest(4.5, m -> !(m instanceof Creeper) && !(walks && shoots(m)) /* (he runs past a bow) */ && m.getAttribute(Attributes.ATTACK_DAMAGE) != null && p.hasLineOfSight(m) && (Keys.reaches(p, m) || Math.abs(m.getY() - p.getY()) < 1.5)) : null;
         boolean digs = k.work != null && k.on != null && k.on.equals(piece), clicks = k.work != null && !digs, bites = p.isUsingItem() && p.getUseItem().getFoodProperties(p) != null && p.getUseItemRemainingTicks() < 10; piece = k.on;
         boolean fire = archer != null && !shield() && (digs || !walks && k.walk.lengthSqr() < 1e-6 && !k.jump && k.use == null) && p.hasLineOfSight(archer); // (he'd stand there and be shot at)
         flees = archer != null && !shield() && his == null && (flees || p.tickCount < tired || archer.distanceTo(p) / 5.6 + onHim(16).stream().mapToDouble(m -> m.getMaxHealth() / dps(p, p.getInventory().getItem(weapon(p, m)), m)).sum() > 6); // (it shoots every 3 s: twice, and it's cheaper out of its range)

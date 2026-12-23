@@ -112,7 +112,7 @@ public final class Reflex {
     private Fight duel; private Move job; private Mob rival; private int tired, beset, idle; private int hides, hidAt = -999; private Move bold; private boolean flees, dies; private final Map<UUID, Integer> fired = new HashMap<>();
     /** What can be seen of it: a bow, a crossbow, a trident in its hand, or it shot at him in the last ten seconds. */
     private static boolean lights(Mob m) { return m instanceof net.minecraft.world.entity.monster.Guardian b && b.hasActiveAttackTarget(); }
-    private boolean shoots(Mob m) { var i = m.getMainHandItem().getItem(); return i instanceof net.minecraft.world.item.ProjectileWeaponItem || i instanceof TridentItem || p.tickCount - fired.getOrDefault(m.getUUID(), -999) < 200; }
+    boolean shoots(Mob m) { var i = m.getMainHandItem().getItem(); return i instanceof net.minecraft.world.item.ProjectileWeaponItem || i instanceof TridentItem || p.tickCount - fired.getOrDefault(m.getUUID(), -999) < 200; }
     private void acts(Keys k) {
         coming = null; does = null; backs = false; eyes.clear();
         String feet = out(k); if (feet == null) feet = fall(k); if (feet != null) { does = feet; if (!up) note(null, k); /* (a breath is no news) */ if (++stuck % 100 == 0) Body.tell(p, "Still at it after " + stuck / 20 + " s: " + feet + ". You're at " + Fight.at(p.position()) + ", " + Math.round(p.getHealth()) + " health.", true); return; } stuck = 0;
@@ -120,7 +120,7 @@ public final class Reflex {
         boolean dares = dares(his), stays = his != null && (his.stays() || dares && !walks && !(his instanceof Fight)); dies = p.getHealth() < low() && (below >= 0 || !walks) && !dares && !stays; Mob on = onHimInReach(), archer = nearest(flees ? 20 : 16, this::shoots), close = hitBack && !p.isPassenger() ? nearest(4.5, m -> !(m instanceof Creeper) && !(walks && shoots(m)) /* (he runs past a bow) */ && m.getAttribute(Attributes.ATTACK_DAMAGE) != null && p.hasLineOfSight(m) && (Keys.reaches(p, m) || Math.abs(m.getY() - p.getY()) < 1.5)) : null;
         boolean digs = k.work != null && k.on != null && k.on.equals(piece), clicks = k.work != null && !digs, bites = p.isUsingItem() && p.getUseItem().getFoodProperties(p) != null && p.getUseItemRemainingTicks() < 10; piece = k.on;
         boolean fire = archer != null && !shield() && (digs || !walks && k.walk.lengthSqr() < 1e-6 && !k.jump && k.use == null) && p.hasLineOfSight(archer); // (he'd stand there and be shot at)
-        flees = archer != null && !shield() && (his == null || his != bold && !walks && (fire || flees)) && (flees || his == null && p.tickCount < tired || archer.distanceTo(p) / 5.6 + onHim(16).stream().mapToDouble(m -> m.getMaxHealth() / dps(p, p.getInventory().getItem(weapon(p, m)), m)).sum() > (his == null ? 6 : 0.3 * p.getHealth())); // (it shoots every 3 s, four or so each: with nothing to do he's better out of its sight after two, else before it costs him 40 %)
+        flees = archer != null && !shield() && !(his != null && his.stays()) && (his == null || his != bold && !walks && (fire || flees)) && (flees || his == null && p.tickCount < tired || archer.distanceTo(p) / 5.6 + onHim(16).stream().mapToDouble(m -> m.getMaxHealth() / dps(p, p.getInventory().getItem(weapon(p, m)), m)).sum() > (his == null ? 6 : 0.3 * p.getHealth())); // (it shoots every 3 s, four or so each: with nothing to do he's better out of its sight after two, else before it costs him 40 %)
         if (flees) { if (p.tickCount - hidAt > 600) hides = p.tickCount; hidAt = p.tickCount; if (his != null && Body.of(p).asked > hides) { bold = his; flees = false; } } // (he was told of it, and orders that all the same: it goes on under fire)
         tight &= dies || flees; boolean hid = (dies || flees) && safe(p.position(), after(), 20, tight); if (!hid) held = 0;
         beset = duel == null && close != null && close.isWithinMeleeAttackRange(p) ? beset + 1 : 0; boolean leaves = walks && !digs && beset < 20, off = (dies || flees) && !hid && p.tickCount >= shut; // (a way of his goes on, past them too, as long as it does get him off)
@@ -180,7 +180,7 @@ public final class Reflex {
 
     /** In his reach and after him or the one he's with: the nearest. */
     Mob onHimInReach() { return nearest(5, m -> Keys.reaches(p, m)); }
-    private java.util.List<Mob> onHim(double r) { return Perception.known(p, Mob.class, p.getBoundingBox().inflate(r), m -> m.isAlive() && m.getTarget() == p); }
+    java.util.List<Mob> onHim(double r) { return Perception.known(p, Mob.class, p.getBoundingBox().inflate(r), m -> m.isAlive() && m.getTarget() == p); }
     private Mob nearest(double r, Predicate<Mob> which) {
         Mob best = null; for (Mob m : Perception.known(p, Mob.class, p.getBoundingBox().inflate(r), m -> m.isAlive() && m.getTarget() != null && (m.getTarget() == p || m.getTarget() == p.owner()) && !(m instanceof OwnableEntity o && o.getOwnerUUID() != null) && which.test(m)))
             if (best == null || m.distanceToSqr(p) < best.distanceToSqr(p)) best = m;

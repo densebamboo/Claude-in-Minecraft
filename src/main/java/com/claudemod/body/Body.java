@@ -14,7 +14,7 @@ import net.minecraft.world.level.Level;
 /** His body: one move at a time, by a player's keys. It does what it's told, exactly, and says what came of it. */
 public final class Body {
     /** The tools of his hands, each from its own file. */
-    static final List<Act> ACTS = java.util.stream.Stream.concat(java.util.stream.Stream.of(Walk.GO, Dig.ACT, Tunnel.ACT, Tidy.ACT, Place.ACT, Build.ACT, PickUp.ACT, Collect.ACT, Pack.THROW, Pack.HOLD, Fight.FIGHT, Reflex.STANCE), Hand.ACTS.stream()).toList();
+    static final List<Act> ACTS = java.util.stream.Stream.concat(java.util.stream.Stream.of(Walk.GO, Dig.ACT, Tunnel.ACT, Tidy.ACT, Place.ACT, Shut.ACT, Build.ACT, PickUp.ACT, Collect.ACT, Pack.THROW, Pack.HOLD, Fight.FIGHT, Reflex.STANCE), Hand.ACTS.stream()).toList();
 
     /** A stage's: this body, whatever the config says. */
     public static boolean test;

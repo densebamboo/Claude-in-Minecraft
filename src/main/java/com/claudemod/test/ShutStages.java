@@ -1,0 +1,77 @@
+package com.claudemod.test;
+
+import com.claudemod.body.Body;
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.llm.ChatListener;
+import com.claudemod.mind.Job;
+import java.util.ArrayList;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/** Stage 3178, `shut_in`: deaths 27, 28, 30, 31 and 33 (12-23), he tried it by hand in three to nine calls and was dead before the lid. One call, closed in time, alive ten seconds later and still in there; or a word on why not. */
+final class ShutStages {
+    /** cant: what he hears where it can't be done; null: it can. most: in seconds; cost: in health. */
+    private record Scene(String name, double most, float cost, String cant, Runnable set) { }
+    private static List<Scene> scenes; private static List<String> table; private static int at, from, calls; private static float was, lost; private static int hits; private static boolean bad; private static String next = "";
+
+    static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 55750, c, h, level, mock);
+        if (t[0] == 1) { Body.test = true; at = 0; from = -1; bad = false; table = new ArrayList<>(); scenes = scenes(c, level, o).stream().filter(s -> s.name.contains(System.getProperty("claude.leg", ""))).toList(); }
+        if (t[0] == 20) MindStages.lead(said -> { String r = next; next = ""; return r; });
+        if (t[0] < 40) return true;
+        Scene s = scenes.get(at); if (from < 0) {
+            MindStages.foes.forEach(net.minecraft.world.entity.Entity::discard); MindStages.foes.clear(); ground(level, o, Blocks.DIRT); c.getInventory().clearContent(); c.removeAllEffects(); for (var e : EquipmentSlot.values()) c.setItemSlot(e, ItemStack.EMPTY); level.setDayTime(1000); c.body = null; c.jobs.clear(); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0, 0); c.setDeltaMovement(Vec3.ZERO); c.getFoodData().setFoodLevel(16); c.getFoodData().setSaturation(0); c.setHealth(7);
+            mock[0].teleportTo(level, o.getX() - 12.5, o.getY(), o.getZ() - 12.5, 0, 0); s.set.run(); from = t[0]; lost = hits = 0; was = c.getHealth() + c.getAbsorptionAmount(); return true; }
+        int n = t[0] - from; float has = c.getHealth() + c.getAbsorptionAmount(); if (has < was) { lost += was - has; hits++; } was = has; for (var e : MindStages.foes) if (e instanceof Mob m && m.isAlive() && m.getTarget() != c) m.setTarget(c);
+        if (n == 14 && s.name.contains("comes")) mob(level, EntityType.SKELETON, o.offset(14, 0, 0));
+        if (n == 10 && s.name.contains("walk")) say(mock[0], MindStages.call("w" + calls++, "go", "\"to\":\"" + MindStages.xyz(o.offset(14, 0, 0)) + "\""));
+        if (n == 10 && s.name.contains("collect")) say(mock[0], MindStages.call("w" + calls++, "collect", "\"what\":\"coal_ore\",\"count\":6"));
+        if (n == (s.name.contains("walk") || s.name.contains("collect") ? 25 : 10)) say(mock[0], MindStages.call("s" + calls++, "shut_in", ""));
+        Job j = c.jobs.stream().filter(x -> x.what.startsWith("shut_in") && x.ended >= 0).findFirst().orElse(null); boolean dead = c.getHealth() <= 1 || lost > 12; if (!dead && n < (s.most + 10) * 20 && (j == null || c.tickCount - j.ended < 200)) return true;
+        BlockPos f = c.blockPosition(); boolean shut = Direction.Plane.HORIZONTAL.stream().allMatch(d -> solid(level, f.relative(d)) && solid(level, f.above().relative(d))) && solid(level, f.above(2)) && solid(level, f.below());
+        boolean ok = !dead && j != null && lost <= s.cost && (s.cant != null ? j.result.contains(s.cant) : j.result.startsWith("done") && shut && j.ended - j.began <= s.most * 20) && (!s.name.contains("4 health") || hits <= 2 && f.closerThan(o, 3)) && (!s.name.contains("walk") && !s.name.contains("collect") || c.jobs.stream().anyMatch(x -> (x.what.startsWith("go") || x.what.startsWith("collect")) && x.result != null && x.result.contains("you shut yourself in instead")));
+        bad |= !ok; String line = "| " + (ok ? "ok " : "BAD") + " " + s.name + ": " + (j == null ? "no end" : String.format("%.1f s", (j.ended - j.began) / 20.0)) + " (at most " + s.most + "), " + String.format("%.1f", lost) + " lost in " + hits + " (at most " + s.cost + ")" + (dead ? ", dead" : "") + (shut ? ", shut" : ", open") + ": " + (j == null ? c.jobs.stream().map(x -> x.what + " " + x.result).toList() : j.result); com.claudemod.ClaudeMod.LOGGER.info("[walk] {}", line); table.add(line);
+        from = -1; if (++at < scenes.size()) return true;
+        Body.test = false; next = ""; c.body = null; c.setHealth(20); if (!Boolean.getBoolean("claude.collect")) ClaudeBodyTest.check(!bad, String.join("\n", table)); com.claudemod.ClaudeMod.LOGGER.info("[Claude body] RESULT 3178 {}", bad ? "RED" : "OK");
+        MindStages.foes.forEach(net.minecraft.world.entity.Entity::discard); MindStages.foes.clear(); MindStages.done(stage, t, c, level, o, "shut in"); return true;
+    }
+    private static void say(ServerPlayer who, String call) { next = call; ChatListener.respond(who, "now", false); }
+    private static boolean solid(ServerLevel l, BlockPos p) { return !l.getBlockState(p).getCollisionShape(l, p).isEmpty(); }
+    private static void ground(ServerLevel l, BlockPos o, Block b) { WalkStages.fill(l, o.offset(-32, 0, -32), o.offset(32, 8, 32), Blocks.AIR.defaultBlockState()); WalkStages.fill(l, o.offset(-32, -7, -32), o.offset(32, -7, 32), Blocks.STONE.defaultBlockState()); WalkStages.fill(l, o.offset(-32, -6, -32), o.offset(32, -1, 32), b.defaultBlockState()); } // (as far as he runs from two zombies; and sand needs a floor)
+    private static void mob(ServerLevel l, EntityType<? extends Mob> k, BlockPos p) { Mob m = k.create(l); m.moveTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0, 0); m.setPersistenceRequired(); m.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET)); if (k == EntityType.SKELETON) m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW)); l.addFreshEntity(m); MindStages.foes.add(m); }
+
+    private static List<Scene> scenes(ClaudeEntity c, ServerLevel l, BlockPos o) {
+        java.util.function.BiConsumer<Item, Integer> has = (i, n) -> c.getInventory().add(new ItemStack(i, n)); Runnable two = () -> { mob(l, EntityType.ZOMBIE, o.offset(4, 0, 0)); mob(l, EntityType.ZOMBIE, o.offset(3, 0, 3)); };
+        Runnable hall = () -> { WalkStages.fill(l, o.offset(-16, 0, -3), o.offset(16, 5, 3), Blocks.STONE.defaultBlockState()); WalkStages.fill(l, o.offset(-16, 0, 0), o.offset(16, 1, 0), Blocks.AIR.defaultBlockState()); };
+        // (absorption takes the arrows, or the first would end the scene: his health stays at 4)
+        Runnable low = () -> { has.accept(Items.COBBLESTONE, 8); has.accept(Items.STONE_PICKAXE, 1); c.setHealth(4); c.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.ABSORPTION, 1200, 4)); com.claudemod.body.Reflex.word(c, "{\"back_off_below\":8}"); mob(l, EntityType.SKELETON, o.offset(14, 0, 0)); };
+        return List.of(
+            new Scene("nobody there, a block and a pickaxe", 5, 0, null, () -> { has.accept(Items.DIRT, 1); has.accept(Items.STONE_PICKAXE, 1); }),
+            new Scene("two zombies 4 off, a block and a pickaxe", 14, 3, null, () -> { has.accept(Items.DIRT, 1); has.accept(Items.STONE_PICKAXE, 1); two.run(); }),
+            new Scene("two zombies 4 off, 20 blocks", 14, 3, null, () -> { has.accept(Items.COBBLESTONE, 20); two.run(); }),
+            new Scene("a walk on, a zombie 8 off", 14, 3, null, () -> { has.accept(Items.DIRT, 2); mob(l, EntityType.ZOMBIE, o.offset(-8, 0, 0)); }),
+            new Scene("a tunnel, a zombie 6 off", 5, 3, null, () -> { hall.run(); has.accept(Items.COBBLESTONE, 6); mob(l, EntityType.ZOMBIE, o.offset(6, 0, 0)); }),
+            new Scene("a tunnel, a bow 10 off", 5, 5, null, () -> { hall.run(); has.accept(Items.COBBLESTONE, 6); mob(l, EntityType.SKELETON, o.offset(10, 0, 0)); }),
+            new Scene("4 health, backing off under 8, a bow 14 off", 5, 10, null, () -> low.run()),
+            new Scene("4 health, backing off under 8, a bow comes 14 off", 5, 10, null, () -> { low.run(); MindStages.foes.forEach(net.minecraft.world.entity.Entity::discard); MindStages.foes.clear(); }),
+            new Scene("a collect on, 5 health, zombies 6 and 9 off", 14, 3, null, () -> { ground(l, o, Blocks.STONE); WalkStages.fill(l, o.offset(2, 0, -3), o.offset(2, 1, 3), Blocks.COAL_ORE.defaultBlockState()); has.accept(Items.STONE_PICKAXE, 1); c.setHealth(5); mob(l, EntityType.ZOMBIE, o.offset(-6, 0, 0)); mob(l, EntityType.ZOMBIE, o.offset(0, 0, 9)); }),
+            // (death 48, 12-23 07:41: three `place` calls to wall himself in, no cobblestone on him, dead 13 s later)
+            new Scene("5 health, no block, a dark cave, zombies 5, 7 and 14 off", 14, 3, null, () -> { ground(l, o, Blocks.STONE); WalkStages.fill(l, o.offset(-32, 4, -32), o.offset(32, 4, 32), Blocks.STONE.defaultBlockState()); l.setDayTime(18000); has.accept(Items.STONE_PICKAXE, 1); has.accept(Items.STONE_SWORD, 1); c.setHealth(5); mob(l, EntityType.ZOMBIE, o.offset(5, 0, 0)); mob(l, EntityType.ZOMBIE, o.offset(-5, 0, 5)); mob(l, EntityType.ZOMBIE, o.offset(14, 0, 0)); }),
+            new Scene("stone, a pickaxe, nothing else", 5, 0, null, () -> { ground(l, o, Blocks.STONE); has.accept(Items.STONE_PICKAXE, 1); }),
+            new Scene("stone, bare hands", 2, 0, "it takes more blocks than you have", () -> ground(l, o, Blocks.STONE)),
+            new Scene("sand, nothing else", 5, 0, "you're not shut in", () -> ground(l, o, Blocks.SAND)));
+    }
+}

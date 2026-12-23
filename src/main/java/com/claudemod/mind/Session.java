@@ -39,7 +39,7 @@ final class Session implements Mind.Talk {
     }
     /** One call of his. While one before it still has his hands and is open, it is the next line of the same answer: it waits its turn, whatever it is. */
     private void take(Door.In in) {
-        Call c = new Call(in.id, in.name, in.args); c.open = in; m.came(c); asks++; if (!before(c.id)) unsure.clear();
+        Call c = new Call(in.id, in.name, in.args); c.open = in; m.came(c); { boolean news = m.wake; int was = toldAt; String by = toldBy; if (m.now(c) && !news) { toldAt = was; toldBy = by; } } asks++; if (!before(c.id)) unsure.clear();
         boolean script = m.owed.values().stream().anyMatch(o -> Tools.hands(o.name)) || m.line.stream().anyMatch(o -> !o.told && !o.loose); m.owed.put(c.id, c);
         if (m.resting()) { if (!still(c)) reply(c, "failed: nobody else is on, so you rest till someone is back. End your turn: you'll be woken then.", true); return; }
         ClaudeMod.LOGGER.info("[Claude mind] call {}: {}", asks, c.says());

@@ -158,7 +158,7 @@ final class Tunnel implements Move {
         ClaudeMod.LOGGER.info("[Claude body] tunnel row {} at {}: {} at {} gets {} (Tunnel.fill)", rows.size(), Job.xyz(last()), Way.name(g.level().getBlockState(p)), Job.xyz(p), Job.id(item));
         at = p.immutable(); now = new Place(at, (BlockItem) item, s -> true, Job.id(item), !path.contains(at.above())); return true; // (a floor he sets from its edge, as a bridge)
     }
-    private static boolean rubble(ItemStack t) {
+    static boolean rubble(ItemStack t) {
         if (!(t.getItem() instanceof BlockItem i) || i.getBlock() instanceof FallingBlock) return false; BlockState s = i.getBlock().defaultBlockState();
         return s.is(Tags.Blocks.COBBLESTONES) || s.is(Tags.Blocks.STONES) || s.is(Tags.Blocks.NETHERRACKS) || s.is(Tags.Blocks.END_STONES) || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.BASE_STONE_NETHER) || s.is(BlockTags.DIRT);
     }

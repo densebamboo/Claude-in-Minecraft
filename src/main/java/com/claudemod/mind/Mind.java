@@ -336,9 +336,12 @@ public final class Mind {
         g.outOfCover(); outAt = g.tickCount; return "Your body no longer holds you in." + (hands == null ? " Go anywhere and it makes its way out." : " Job " + hands.job.id + " (" + hands.job.what + ") goes on.");
     }
     /** His hands empty at once, every call before it over. */
-    String stop() {
+    String stop() { return stop("you stopped it"); }
+    /** `shut_in` waits behind nothing: whoever calls that means now. */
+    boolean now(Call c) { if (!c.name.equals("shut_in") || !com.claudemod.body.Body.on()) return false; stop("you shut yourself in instead"); return true; }
+    private String stop(String why) {
         String was = hands == null ? line.isEmpty() ? null : "nothing yet" : hands.job.what; if (follow != null) was = (was == null ? "" : was + ", and ") + "going along with " + with();
-        ClaudeLife.interrupt(g, "you stopped it", false); follow = null; List<Call> off = new ArrayList<>(line); line.clear();
+        ClaudeLife.interrupt(g, why, false); follow = null; List<Call> off = new ArrayList<>(line); line.clear();
         if (hands != null) end();
         g.lastStep = null; // (what he was at is none of his now, as when a new job begins: left on enter_portal, he was held in the portal he stood in and through it 4 s after his stop)
         for (Call c : off) answer(c, "You stopped `" + c.says() + "` before it began.", "failed"); bad = null;
@@ -363,7 +366,7 @@ public final class Mind {
     }
     private static boolean clear(ClaudeEntity g, BlockPos q) { return g.level().getBlockState(q).getCollisionShape(g.level(), q).isEmpty(); }
     /** Hurt, and he doesn't heal where he is: why. Null: he heals, or has nothing to heal. */
-    private String dry() { int food = g.getFoodData().getFoodLevel(); return g.getHealth() >= g.getMaxHealth() || food >= 18 || ClaudeLife.foodToEat(g, true) != null ? null : "that takes 18 food, you're at " + food + " and have nothing to eat on you"; }
+    public String dry() { int food = g.getFoodData().getFoodLevel(); return g.getHealth() >= g.getMaxHealth() || food >= 18 || ClaudeLife.foodToEat(g, true) != null ? null : "that takes 18 food, you're at " + food + " and have nothing to eat on you"; }
     private boolean drySaid; private int dryAt; // (told once, till he can heal again, in his cover or out of it: the dragon run of 12-22, 06:21:25 to 06:23:44, 139 s at 2 health waiting for what never came; stage 3030)
     private int outAt = -9999;
     /** He said to come out: that stands a minute or till something hurts him (5 blocks on his body walled him in again for the same zombie; stage 3030). */

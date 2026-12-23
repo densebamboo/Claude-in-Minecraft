@@ -504,7 +504,7 @@ public final class Tools {
     private static String spot(ClaudeEntity g, BlockPos q) { return Job.xyz(q) + ", " + (int) Math.sqrt(q.distToCenterSqr(g.position())) + " off"; }
 
     /** The nearest of what he knows to be after him. */
-    static String after(ClaudeEntity g) {
+    public static String after(ClaudeEntity g) {
         var on = Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), e -> e.isAlive() && e instanceof net.minecraft.world.entity.monster.Enemy); on.sort(Comparator.comparingDouble(g::distanceToSqr));
         return on.isEmpty() ? "" : " from " + String.join(" and ", on.stream().limit(3).map(e -> "a " + Knowledge.id(e.getType()) + " " + (int) g.distanceTo(e) + " off" + (seen(g, e) ? "" : " (out of your sight)")).toList());
     }

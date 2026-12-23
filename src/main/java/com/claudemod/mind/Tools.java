@@ -222,7 +222,7 @@ public final class Tools {
     /** A call for his new body: its answer at once, or null and the move is his hands'. */
     private static String body(Mind m, Mind.Call c) {
         Object r = Body.make(m, c.name, c.in); if (r instanceof String s) return s;
-        if (c.name.equals("go")) m.follow = null; begin(m, c, false, 0); var move = (com.claudemod.body.Move) r; Job.said(m.g, move.now()); Body.of(m.g).take(move); return null;
+        if (c.name.equals("go")) m.follow = null; begin(m, c, false, 0); var move = (com.claudemod.body.Move) r; Job.said(m.g, move.now()); Body.of(m.g).take(move, c.at); return null;
     }
     /** Where a call's `to` is, and how near is there. who: it's a person, and moves. no: he knows of no such place. */
     public record Aim(BlockPos at, double within, String what, ServerPlayer who, String no, String beside) { static Aim none(String why) { return new Aim(null, 0, null, null, why, ""); } }

@@ -8,6 +8,8 @@ public interface Move {
     End tick(ClaudeEntity g, Keys k);
     /** What he's at, in his words. */
     String now();
+    /** His feet stay at it, whatever is after him: no backing off from it, no fight on foot, a blow only at what's about to hit him. */
+    default boolean stays() { return false; }
     /** How much of it is done, for one that gets on where neither his feet nor his pack show it. */
     default int got() { return 0; }
     /** Ticks till it's over, as near as can be told while he's at it; -1: no telling. */

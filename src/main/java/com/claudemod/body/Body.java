@@ -61,7 +61,10 @@ public final class Body {
     /** A look of his named that block: he has seen it. */
     public static void saw(ClaudeEntity g, BlockPos p) { if (on()) of(g).seen.add(p.asLong()); }
 
-    public void take(Move m) { move = m; stood = g.position(); }
+    public void take(Move m) { take(m, g.tickCount); }
+    /** at: the tick he said so; it may have waited in line. */
+    public void take(Move m, int at) { move = m; asked = at; stood = g.position(); }
+    int asked;
     /** Where he was when he was told, and what he had in his reach there: a fight may have taken him off before his hands got to it. */
     net.minecraft.world.phys.Vec3 stood;
     /** Whose his feet were when he last stood: in the air they stay with that one, or he comes down short of where he leapt to. Stopped, sent elsewhere or set upon, he does the next thing from there; his hands, his eyes and his shield don't wait. */

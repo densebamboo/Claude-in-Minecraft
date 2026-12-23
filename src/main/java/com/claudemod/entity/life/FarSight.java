@@ -67,6 +67,9 @@ public final class FarSight {
     /** How far he sees here: 320 (20 chunks), or the Nether's fog at 96. */
     public static double reach(ServerLevel level) { return level.dimension() == Level.NETHER ? Math.min(Perception.RENDER, 192) * 0.5 : Perception.RENDER; }
 
+    /** That land is there now. `isLoaded` says yes to land still on its way in too, and the server waits for that: 3.3 s in one tick (12-23, stage 3128). */
+    static boolean there(ServerLevel level, int cx, int cz) { return level.getChunkSource().getChunkNow(cx, cz) != null; }
+
     // ---- the ray ----
     public static final int HIT = 0, OPEN = 1, UNLOADED = 2, LAVA = 3;
     /** A ray's end: the cell and block it stopped on (HIT, LAVA), or where it ran out (OPEN: past its reach or out of the world; UNLOADED: an unloaded chunk). */
@@ -383,13 +386,16 @@ public final class FarSight {
             if (news) { String s = where(g, BlockPos.containing(at)) + ", of " + com.claudemod.director.Knowledge.id(of); ClaudeMod.LOGGER.info("[Claude sense] a ship, its blocks at {}: {} (FarSight.ships)", p.toShortString(), s); if (g.mind != null) g.mind.event("[world] In your sight now, built of blocks but no part of the land, so it can move: " + s + ".", true); }
         }
     }
+    /** (tests) those rays now, and how many of them. */
+    public static int shipsForTest(ClaudeEntity g, ServerLevel level) { int n = view(g).ways.size(); ships(g, level); return n - view(g).ways.size(); }
     private static BlockHitResult elsewhere(ClaudeEntity g, ServerLevel level, Vec3 from, Vec3 d, double far) {
-        BlockHitResult h = level.clip(new net.minecraft.world.level.ClipContext(from, from.add(d.scale(far)), net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g)); if (h.getType() == net.minecraft.world.phys.HitResult.Type.MISS) return null;
+        Vec3 to = from.add(d.scale(far)); if (net.minecraft.world.level.BlockGetter.traverseBlocks(from.scale(1 / 16.0), to.scale(1 / 16.0), level, (l, c) -> there(l, c.getX(), c.getZ()) ? null : c, l -> null) != null) return null; // (the game's ray gets what land it lacks: chunk by chunk first)
+        BlockHitResult h = level.clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g)); if (h.getType() == net.minecraft.world.phys.HitResult.Type.MISS) return null;
         Vec3 off = Vec3.atCenterOf(h.getBlockPos()).subtract(from); double along = off.dot(d); return along > -2 && along < far + 2 && off.subtract(d.scale(along)).lengthSqr() < 4 ? null : h;
     }
     /** What he has seen further off that isn't plain land, in lumps: which way, how far, how big, of what. By tags and by what the biomes grow, whatever mod it's from, and no name to it: what it is he works out himself. "": nothing. */
     public static String standing(ClaudeEntity g, ServerLevel level) {
-        long t0 = System.nanoTime(), now = level.getGameTime(); Vec3 eye = g.getEyePosition(); BlockPos me = g.blockPosition(); stood(g).values().removeIf(s -> s.off == null && level.isLoaded(s.at) && !level.getBlockState(s.at).is(s.of) && Perception.clear(level, eye, Vec3.atCenterOf(s.at))); List<Stood> left = new ArrayList<>(stood(g).values()); /* (without what he can see is gone) */ int n = left.size(); double reach = reach(level); left.removeIf(s -> !s.at.closerThan(me, reach) || s.off == null && PlaceCard.grows(level, level.getBiome(s.at), s.of));
+        long t0 = System.nanoTime(), now = level.getGameTime(); Vec3 eye = g.getEyePosition(); BlockPos me = g.blockPosition(); stood(g).values().removeIf(s -> s.off == null && there(level, s.at.getX() >> 4, s.at.getZ() >> 4) && !level.getBlockState(s.at).is(s.of) && Perception.clear(level, eye, Vec3.atCenterOf(s.at))); List<Stood> left = new ArrayList<>(stood(g).values()); /* (without what he can see is gone) */ int n = left.size(); double reach = reach(level); left.removeIf(s -> !s.at.closerThan(me, reach) || s.off == null && PlaceCard.grows(level, level.getBiome(s.at), s.of));
         record Lump(List<Stood> of, int wide, int high, double off, BlockPos near) {} List<Lump> lumps = new ArrayList<>();
         while (!left.isEmpty()) {
             List<Stood> of = new ArrayList<>(List.of(left.remove(left.size() - 1)));
@@ -428,7 +434,7 @@ public final class FarSight {
     /** The cells of these within r he has seen: on his record, or in his sight now (glass, fences, beds and lanterns a ray goes past, within 16). */
     public static List<BlockPos> builtSeen(ClaudeEntity g, ServerLevel level, int r, java.util.function.Predicate<BlockState> is) {
         java.util.Set<BlockPos> out = new java.util.LinkedHashSet<>(); BlockPos me = g.blockPosition(); var s = surfaces == null ? null : surfaces.get(g.getUUID());
-        if (s != null) for (var it = s.iterator(); it.hasNext(); ) { BlockPos q = BlockPos.of(it.nextLong()); if (q.distSqr(me) <= (long) r * r && level.isLoaded(q) && is.test(level.getBlockState(q))) out.add(q); }
+        if (s != null) for (var it = s.iterator(); it.hasNext(); ) { BlockPos q = BlockPos.of(it.nextLong()); if (q.distSqr(me) <= (long) r * r && there(level, q.getX() >> 4, q.getZ() >> 4) && is.test(level.getBlockState(q))) out.add(q); }
         for (BlockPos q : BlockPos.betweenClosed(me.offset(-16, -8, -16), me.offset(16, 8, 16))) { if (!level.isLoaded(q)) continue; BlockState b = level.getBlockState(q); if (!b.canOcclude() && is.test(b) && !out.contains(q) && seeCell(g, level, q) != null) out.add(q.immutable()); }
         return new ArrayList<>(out);
     }
@@ -484,7 +490,7 @@ public final class FarSight {
             Vec3 d = dirOf(f, r, u, a, b);
             if (!Perception.inView(eye, f, r, u, eye.add(d))) continue; // (the corners of the angle grid fall off the screen)
             rays++;
-            Ray ry = cast(level, eye, d, reach, cache); if ((i + j) % 2 == 0) { v.ways.add(d); v.far.add(ry.dist()); } // (for ships every second one: they're big, and each scan's rays fall between the last one's)
+            Ray ry = cast(level, eye, d, reach, cache); if ((i + j) % 2 == 0) { v.ways.add(d); v.far.add(ry.dist() - 0.1); } // (for ships every second one: they're big, and each scan's rays fall between the last one's)
             if (ry.end() == HIT || ry.end() == LAVA) sawSurface(g, ry.cell());
             String what = ry.end() == HIT ? BuiltInRegistries.BLOCK.getKey(ry.state().getBlock()).getPath().replace('_', ' ') : ry.end() == LAVA ? "lava" : ry.end() == UNLOADED ? "unloaded" : "open";
             tally.merge(what, 1, Integer::sum);

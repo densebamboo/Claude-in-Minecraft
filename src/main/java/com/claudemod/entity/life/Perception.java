@@ -204,7 +204,7 @@ public final class Perception {
         BlockPos fromCell = BlockPos.containing(from), toCell = BlockPos.containing(to); int[] leaves = {0};
         Boolean ok = BlockGetter.traverseBlocks(from, to, level, (lv, pos) -> {
             if (pos.equals(fromCell) || pos.equals(toCell)) return null;
-            if (!level.hasChunkAt(pos)) return Boolean.FALSE; // land not loaded: no sight into it, as for a player, and no chunk loaded to look (Loops 11-08: a sight line to the mock millions off loaded every chunk on the way, the test server hung)
+            if (!FarSight.there(level, pos.getX() >> 4, pos.getZ() >> 4)) return Boolean.FALSE; // land not loaded: no sight into it, as for a player, and no chunk loaded to look (Loops 11-08: a sight line to the mock millions off loaded every chunk on the way, the test server hung)
             var s = lv.getBlockState(pos); if (s.isAir()) return null;
             if (lv.getFluidState(pos).is(FluidTags.LAVA)) return Boolean.FALSE;
             if (s.is(net.minecraft.tags.BlockTags.LEAVES) && ++leaves[0] >= 3) return Boolean.FALSE; // (a forest is a wall)

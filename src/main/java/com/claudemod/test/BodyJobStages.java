@@ -237,7 +237,7 @@ final class BodyJobStages {
         for (int k = 1; k < 4; k++) l.add(new WalkStages.Leg("a forest " + k, o.offset(-26, 0, 0), o.offset(26, 0, 0), 420, null, () -> { kit.run(); var oaks = level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE).getOrThrow(TreeFeatures.OAK); // (what the question costs his walk: the ms of "steps and cells looked at" in the log)
             for (int x = -22; x < 23; x += 4) for (int z = -26; z < 27; z += 4) oaks.place(level, level.getChunkSource().getGenerator(), RandomSource.create(31 * x + z), o.offset(x, 0, z + (x >> 2 & 1) * 2)); }, null, null));
         for (String whose : List.of("logs", "a village's", "a mod's")) {
-            BlockState wall = (whose.equals("logs") ? Blocks.OAK_LOG : Blocks.COBBLESTONE).defaultBlockState(); String why = whose.equals("logs") ? "no tree's, so maybe somebody's" : "part of a building that isn't yours", what = whose.equals("logs") ? "oak_log" : "cobblestone";
+            BlockState wall = (whose.equals("logs") ? Blocks.OAK_LOG : Blocks.COBBLESTONE).defaultBlockState(); String why = whose.equals("logs") ? "no tree's, so maybe somebody's (`theirs` takes it all the same)" : "part of a building that isn't yours", what = whose.equals("logs") ? "oak_log" : "cobblestone";
             java.util.function.BiConsumer<BlockPos, BlockPos> raise = (a, b) -> { w[0] = a; w[1] = b; WalkStages.fill(level, a, b, wall); }, box = (a, b) -> {
                 if (whose.equals("a village's")) pieces.add(new com.claudemod.director.Structures.Piece("guild_hall", net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(a, b)));
                 if (!whose.equals("a mod's")) return;

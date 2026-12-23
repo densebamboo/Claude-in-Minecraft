@@ -93,10 +93,13 @@ public final class Mind {
             Mind m = of(c); String who = from.getGameProfile().getName();
             m.heard.add(new Line(who, words, c.tickCount)); if (m.heard.size() > 200) m.heard.remove(0);
             com.claudemod.entity.life.Perception.glance(c); String at = Tools.gaze(c, from); // (he turns to whoever speaks)
-            m.turn(from.getUUID(), null); m.person = true; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + " says" + (directed ? " to you" : "") + ": \"" + esc(words) + "\"", true);
+            m.turn(from.getUUID(), null); m.person = true; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + " says" + (directed ? " to you" : "") + ": \"" + esc(words) + "\"", wakes(from));
             String no = m.talk().gone(); if (no != null) from.sendSystemMessage(Component.literal(g(c) + " can't think or answer " + no + ".").withStyle(net.minecraft.ChatFormatting.GRAY));
         }
     }
+    /** That player is one he wakes for and has as company (the setting mindWakes). */
+    private static boolean wakes(ServerPlayer p) { String who = Config.MIND_WAKES.get(); return who.isBlank() || java.util.Arrays.stream(who.split(",")).anyMatch(n -> n.trim().equalsIgnoreCase(p.getGameProfile().getName())); }
+    static String nobody() { return Config.MIND_WAKES.get().isBlank() ? "Nobody else is on" : "Nobody who can wake you is on"; }
     /** A line the game put in his chat or over his hotbar, word for word: read with the next thing sent, never a reason to ask him. Not his own, and not one that is still coming (a bar's changing numbers are the same line). */
     public void game(String text, boolean bar) {
         String s = text.replace('\n', ' ').trim(); if (s.startsWith("<" + g.getGameProfile().getName() + ">")) return;
@@ -409,8 +412,8 @@ public final class Mind {
         if (in == 0 && inSaid != 0) { inSaid = 0; if (hands == null) event("[body] Your body no longer holds you in your cover. " + Tools.you(g), true); }
         if (hurtAt == t) stir();
         if (t % 20 != 5) return;
-        if (Config.MIND_ALONE.get() || g.getServer().getPlayerList().getPlayers().stream().anyMatch(p -> !(p instanceof ClaudeEntity))) aloneAt = -1;
-        else if (aloneAt < 0) { aloneAt = t; event("[session] Nobody else is on now. In " + ALONE / 1200 + " minutes you rest till someone is back: you can't think or act then, and your body stays where it is.", true); }
+        if (Config.MIND_ALONE.get() || g.getServer().getPlayerList().getPlayers().stream().anyMatch(p -> !(p instanceof ClaudeEntity) && wakes(p))) aloneAt = -1;
+        else if (aloneAt < 0) { aloneAt = t; event("[session] " + nobody() + " now. In " + ALONE / 1200 + " minutes you rest till someone is back: you can't think or act then, and your body stays where it is.", true); }
         boolean full = g.getInventory().getFreeSlot() < 0; if (g.getInventory().items.stream().filter(net.minecraft.world.item.ItemStack::isEmpty).count() > 2) fullSaid = null; // (once a job, unless he made real room since)
         if (full && !packFull && hands != null && hands.job != fullSaid) { fullSaid = hands.job; event("[body] Your pack is full" + slots(g) + ".", true); } packFull = full;
         if (follow == null) lostFor = 0; else { ServerPlayer p = g.getServer().getPlayerList().getPlayer(follow);

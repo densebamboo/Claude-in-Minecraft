@@ -53,6 +53,7 @@ final class MindStages {
                 case 2986 -> st2986(stage, t, c, h, level, mock);
                 case 2987 -> st2987(stage, t, c, h, level, mock);
                 case 2971 -> st2971(stage, t, c, h, level, mock);
+                case 3177 -> st3177(stage, t, c, h, level, mock);
                 case 2970 -> st2970(stage, t, c, h, level, mock);
                 case 2972 -> st2972(stage, t, c, h, level, mock);
                 case 2973 -> st2973(stage, t, c, h, level, mock);
@@ -985,6 +986,19 @@ final class MindStages {
         ClaudeBodyTest.check(api.heard.size() == mark + 1, "someone's back and he isn't asked: " + api.all()); rules();
         done(stage, t, c, level, o, "the other head took over and gave him back mid-walk; quiet with no money and with nobody on, and himself again after"); return true;
     }
+    /** Stage 3177 (user 12-23, for the main server): two are on. With nobody named both wake him; with one named the other's words wait for the next thing he hears, and once only the other is on he has nobody. */
+    private static boolean st3177(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 55650, c, h, level, mock); var wakes = com.claudemod.Config.MIND_WAKES;
+        if (t[0] == 20) { lead(said -> ""); wakes.set(""); guest = RequestScene.named(h, "guest"); guest.teleportTo(level, o.getX() + 3.5, o.getY(), o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] == 60) { mark = api.heard.size(); ChatListener.respond(guest, "one is here", false); }
+        if (t[0] == 100) { ClaudeBodyTest.check(api.heard.size() == mark + 1 && api.all().contains("one is here"), "nobody named, and the guest didn't wake him: " + api.all()); wakes.set("someone, " + mock[0].getGameProfile().getName().toUpperCase(java.util.Locale.ROOT)); mark = api.heard.size(); ChatListener.respond(guest, "two is here", false); }
+        if (t[0] == 140) { ClaudeBodyTest.check(api.heard.size() == mark, "the guest woke him: " + api.all()); ChatListener.respond(mock[0], "three is here", false); }
+        if (t[0] == 180) { ClaudeBodyTest.check(api.heard.size() == mark + 1 && api.heard.get(mark).contains("two is here") && api.heard.get(mark).contains("three is here"), "his own person spoke: " + api.all()); mark = api.heard.size(); System.setProperty("claude.playAlone", "true"); AloneStages.listed(level, mock[0], false); }
+        if (t[0] == 220) { ClaudeBodyTest.check(api.heard.size() == mark + 1 && api.heard.get(mark).contains("Nobody who can wake you is on now"), "only the guest is left: " + api.all()); AloneStages.listed(level, mock[0], true); wakes.set(""); System.clearProperty("claude.playAlone"); RequestScene.gone(guest); }
+        if (t[0] < 240) return true;
+        done(stage, t, c, level, o, "the one named wakes him, the other's words ride along, and alone with the other he has nobody"); return true;
+    }
+    private static ServerPlayer guest;
     private static net.minecraft.world.entity.Mob[] n6Mobs; private static float n6Low; private static double n6Far; private static boolean n6Cover, n6In; private static int n6Ins, n6Out, n6Rel, n6Turn;
     /**
      * Stage 2945 (rr-audit 00:38:48-00:41 12-22, N6): his mind's `go` over open ground by day, no armor, three zombies and two archers near the start. Live the run

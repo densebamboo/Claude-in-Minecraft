@@ -82,5 +82,9 @@ public class Config {
             .comment("With head = mind and nobody else on: true, he plays on by himself; false, he has five minutes to get safe and then rests till someone is back.")
             .define("mindAlone", false);
 
+    public static final ModConfigSpec.ConfigValue<String> MIND_WAKES = BUILDER
+            .comment("With head = mind: whose words wake him, names with a comma between them; he reads the others' with the next thing he hears. Only they count as company for mindAlone. Empty: everyone.")
+            .define("mindWakes", "");
+
     static final ModConfigSpec SPEC = BUILDER.build();
 }

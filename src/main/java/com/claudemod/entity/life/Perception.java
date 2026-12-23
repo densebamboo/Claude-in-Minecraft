@@ -294,6 +294,8 @@ public final class Perception {
         Contact s = m.seen.get(id), h = m.heard.get(id), t = m.felt.get(id);
         return s != null && now - s.tick <= SEEN_MEMORY || h != null && now - h.tick <= HEARD_MEMORY || t != null && now - t.tick <= FELT_MEMORY;
     }
+    /** It came from his own hands (what a block he broke let fall): as good as seen, though he turns away the same tick. */
+    public static void shown(ClaudeEntity g, Entity e) { mind(g).seen.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), g.tickCount, How.SEEN, null)); }
     /** Where he last had it in his eyes, within the minute he keeps it; null: never, or longer ago. */
     public static Vec3 lastSeen(ClaudeEntity g, Entity e) { Contact s = mind(g).seen.get(e.getUUID()); return s != null && g.tickCount - s.tick <= 1200 ? s.at : null; }
     /** In his view this moment (or a tick or two ago): for aiming, chasing, judging exactly where it is. */

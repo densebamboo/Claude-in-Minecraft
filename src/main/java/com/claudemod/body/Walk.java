@@ -96,7 +96,7 @@ public final class Walk implements Move {
         if (w.unseen() && on.size() == 1 && since < 0) Body.of(g).seen.add(w.end.cell().asLong()); // (he stands right by it)
         if (since >= 0) { List<Way.Step> p = new ArrayList<>(path.subList(i, since)); p.addAll(on); on = p; }
         com.claudemod.ClaudeMod.LOGGER.info("[Claude body] way {}: {} steps, {} {} ({} s in all), at {}; {}", since < 0 ? "from here" : "on from " + Job.xyz(on.get(0).cell()), on.size(), w.unseen() ? "to where he can't see yet," : "there,", Job.xyz(w.end.cell()), Math.round(all / 20), g.position(), w.cost());
-        path = on; i = 0; last = !w.unseen(); bestStep = -1; bestAt = g.tickCount;
+        bestStep -= i; if (since < 0) { bestStep = -1; bestAt = g.tickCount; } path = on; i = 0; last = !w.unseen(); // (going on, he's no nearer than he was)
         if (told == 0) told = all; else if (all > 2 * told + 200) { told = all; Body.tell(g, "The way to " + Job.xyz(goal) + " is longer than it looked: about " + Math.round(all / 20) + " s from here, by " + Job.xyz(path.get(path.size() - 1).cell()) + ". You go on.", true); }
         if (path.size() < 2 && !last) path = null;
         return null;
@@ -228,7 +228,7 @@ public final class Walk implements Move {
     /** At a sprint-swim, his eyes just over the top where there's air; out of it with a jump against the bank. */
     private void swim(ClaudeEntity g, Keys k) {
         Along at = along(g.position()); Way.Step a = step(at.step), b = step(at.step + 1); boolean out = b.c.kind != Way.Kind.SWIM;
-        Vec3 to = out ? b.at() : spot(at.on + 2), d = to.subtract(g.position()); k.walk = d.horizontalDistance() < 0.1 ? Vec3.ZERO : new Vec3(d.x, 0, d.z);
+        Vec3 to = out ? b.at() : spot(at.on + 2), d = to.subtract(g.position()); k.walk = d.horizontalDistance() < 0.1 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); if (stuck(g, at, 40)) { held(g, a, b); return; }
         if (out) { k.jump = b.c.floor > g.getY() - 0.1; k.sprint = true; if (k.walk != Vec3.ZERO) k.look = g.getEyePosition().add(k.walk.normalize().scale(4)); return; }
         BlockPos in = g.blockPosition(); boolean air = g.level().getBlockState(b.cell().above()).isAir() && b.c.floor >= in.getY();
         double dy = b.c.floor + (air ? 0.65 : 0.4) - g.getY() - 3.2 * g.getDeltaMovement().y; // (0.75 of his rise or fall is left each tick: that's how far it still takes him)
@@ -236,7 +236,6 @@ public final class Walk implements Move {
             k.sprint = true; k.look = g.getEyePosition().add(k.walk.normalize().scale(3).add(0, Math.max(-3, Math.min(3, dy * 4)), 0)); k.jump = dy > 0.1; k.sneak = k.walk == Vec3.ZERO && dy < -0.1; if (k.jump && k.walk == Vec3.ZERO) k.walk = Vec3.directionFromRotation(0, g.getYRot()); // (no swim without W: the jump key alone is half as fast, and nothing against bubbles that pull down)
         } else if (g.level().getFluidState(in.below()).is(net.minecraft.tags.FluidTags.WATER) || !air) { k.sneak = true; k.sprint = true; } // (his eyes under, and the sprint is a swim)
         else k.jump = dy > 0;
-        if (stuck(g, at, 40)) held(g, a, b);
     }
 
     // ------------------------------------------------------------------ doors

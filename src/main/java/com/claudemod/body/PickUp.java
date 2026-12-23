@@ -27,9 +27,9 @@ final class PickUp implements Move {
     @Override public String now() { return "picking up " + (now == null ? what.isEmpty() ? "what lies there" : what : say(now)); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (g.tickCount % 5 == 0 || had < 0) look(g); if (had < 0) had = has(g);
-        if (has(g) - had >= count) return End.done("");
         if (now != null && !now.isAlive()) { want.remove(now); now = null; }
+        if (g.tickCount % 5 == 0 || now == null) look(g); if (had < 0) had = has(g);
+        if (has(g) - had >= count) return End.done("");
         if (now == null) { want.removeIf(i -> !i.isAlive()); now = want.stream().min(Comparator.comparingDouble(g::distanceToSqr)).orElse(null); walk = null; by = 0; }
         if (now == null) return left.isEmpty() ? End.done("") : End.cant("left lying: " + String.join("; ", left));
         String who = theirs ? null : Owners.whose(g, now); if (who != null) return leave(who + "'s");

@@ -53,7 +53,7 @@ final class Dig implements Move {
         return tool(g, s, with) < 0 ? "there's no " + with + " on you" : null;
     }
     private String dropped(ClaudeEntity g) {
-        List<String> l = g.level().getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(0.5), i -> i.getAge() < 3).stream().map(i -> i.getItem().getCount() + " " + Job.id(i.getItem().getItem())).toList();
+        List<String> l = g.level().getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(0.5), i -> i.getAge() < 3).stream().peek(i -> com.claudemod.entity.life.Perception.shown(g, i)).map(i -> i.getItem().getCount() + " " + Job.id(i.getItem().getItem())).toList();
         return !l.isEmpty() ? "; there lies " + String.join(", ", l) : was.requiresCorrectToolForDrops() && !g.getMainHandItem().isCorrectToolForDrops(was) ? "; it gave nothing, that takes another tool than " + (g.getMainHandItem().isEmpty() ? "a bare hand" : "your " + Job.id(g.getMainHandItem().getItem())) : "";
     }
 

@@ -58,8 +58,8 @@ final class Way {
     }
     /** What his hands may do on the way, and with how many blocks. lost: ticks this walk has taken so far without getting him nearer. */
     record Hands(boolean foot, boolean theirs, int blocks, double lost) { }
-    /** How much rock he sees between him and it, up or down: it's under ground he sees, or he's under a roof himself. */
-    private int deep;
+    /** The rock he sees between him and it, up or down, in ticks to dig: it's under ground he sees, or he's under a roof himself. */
+    private double deep;
     private Hands hands = new Hands(true, false, 0, 0); private double stone; private Predicate<Vec3> ok;
 
     private final ClaudeEntity g; private final ServerLevel l; private final Body body; private final BlockPos goal, me; private final double within, safe; private final LongSet bad; private final List<Vec3> eyes = new ArrayList<>();
@@ -78,8 +78,10 @@ final class Way {
         this.g = g; l = g.serverLevel(); body = Body.of(g); this.goal = goal; this.within = within; this.bad = bad; me = g.blockPosition(); safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE);
         Vec3 eye = g.getEyePosition(); eyes.add(eye); for (int k = 0; k < 4; k++) { Vec3 e = eye.add(k == 0 ? 0.79 : k == 1 ? -0.79 : 0, -0.35, k == 2 ? 0.79 : k == 3 ? -0.79 : 0); if (Perception.clear(l, eye, e) && !l.getBlockState(BlockPos.containing(e)).canOcclude()) eyes.add(e); } // (leaning over an edge, sneaking)
         Step s = new Step(from.x, from.y, from.z, from.c.dug || from.c.set ? from.c : cell(from.x, from.y, from.z)); s.put = from.put; if (s.c.kind == Kind.UNSEEN || s.c.kind == Kind.SHUT) { s.c.kind = Kind.STAND; s.c.floor = from.c.floor; }
-        if (!hands.foot && cell(goal.getX(), goal.getY(), goal.getZ()).kind == Kind.UNSEEN) { boolean down = goal.getY() <= me.getY(); BlockPos p = down ? goal : me.above(); int y = p.getY(); Kind o;
-            do o = cell(p.getX(), ++y, p.getZ()).kind; while (y < l.getMaxBuildHeight() && (down ? o == Kind.UNSEEN : o != Kind.UNSEEN && o != Kind.SHUT)); if (o == Kind.SHUT) deep = down ? y - goal.getY() : goal.getY() - y; }
+        if (!hands.foot && cell(goal.getX(), goal.getY(), goal.getZ()).kind == Kind.UNSEEN) {
+            int top = goal.getY(); Kind o; do o = cell(goal.getX(), ++top, goal.getZ()).kind; while (top < l.getMaxBuildHeight() && o == Kind.UNSEEN); if (o == Kind.SHUT) deep = (top - goal.getY()) * (3 * stone + RUN);
+            else { top = me.getY() + 1; do o = cell(me.getX(), ++top, me.getZ()).kind; while (top < goal.getY() && o != Kind.UNSEEN && o != Kind.SHUT); if (o == Kind.SHUT) deep = Math.max(0, goal.getY() - top) * (stone + 10); }
+        }
         first = s.cell(); if (from.from == null) moving = g.getDeltaMovement(); s.air = g.getAirSupply(); s.left = left(s.x, s.y, s.z, null); near = s; steps.put(BlockPos.asLong(s.x, s.y, s.z), s); open.add(s);
     }
 
@@ -128,12 +130,13 @@ final class Way {
     }
     static String name(BlockState s) { return s.getBlock().getName().getString().toLowerCase(java.util.Locale.ROOT); }
 
-    /** No less than this many ticks from there. Where he can't see (`c`), what a way there is likely to cost: rock when he has dug up to it; in the open a run and a ladder or a fall,
-     *  but four times in five rock again for what he sees lies between (`deep`), and what he has lost looking already: so he never looks for a way round longer than the way through would have taken. */
+    /** How many ticks from there, as far as he can tell: a run and a climb or a fall, and the rock he has seen lies between (`deep`), dug the straightest way. A little less than that rock, by a fifth or five seconds of it:
+     *  that much he looks about for a better way than digging from where he stands, and no more. Where he can't see (`c`): all rock when he has dug up to it; in the open also what he has lost looking already. */
     private double left(int x, int y, int z, Cell c) {
-        double a = Math.abs(goal.getX() - x), b = Math.abs(goal.getZ() - z), up = goal.getY() - y, d = (Math.max(a, b) + 0.4142 * Math.min(a, b)) * RUN, high = Math.abs(up), rock = up > 0 ? stone + 10 : 3 * stone + RUN;
-        if (c != null && c.dug) { double both = Math.min(a + b, high); return Math.max(0, both * (3 * stone + RUN) + (a + b - both) * (2 * stone + RUN) + (high - both) * rock - within * (2 * stone + RUN)); }
-        double way = Math.max(0, Math.max(d, high * (up <= 0 ? 1 : c == null ? RUN : 8.5)) - within * RUN); return c == null ? way : way + 0.8 * Math.min(deep, high + Math.max(a, b)) * rock + hands.lost;
+        double a = Math.abs(goal.getX() - x), b = Math.abs(goal.getZ() - z), up = goal.getY() - y, high = Math.abs(up), slant = Math.min(a + b, high);
+        double dug = Math.max(0, slant * (3 * stone + RUN) + (a + b - slant) * (2 * stone + RUN) + (high - slant) * (up > 0 ? stone + 10 : 3 * stone + RUN) - within * (2 * stone + RUN)); if (c != null && c.dug) return dug;
+        double way = Math.max(0, Math.max((Math.max(a, b) + 0.4142 * Math.min(a, b)) * RUN, high * (up <= 0 ? 1 : c == null ? RUN : 8.5)) - within * RUN), rock = Math.max(0, Math.min(dug - way, deep));
+        return way + rock - Math.min(0.2 * rock, 100) + (c == null ? 0 : hands.lost);
     }
 
     // ------------------------------------------------------------------ from one cell to the next
@@ -225,8 +228,8 @@ final class Way {
         double pace = c.wet ? 2.5 * RUN : RUN; if (cell(x, y + 1, z).kind == Kind.UNSEEN) add(s, x, y + 1, z, cell(x, y + 1, z), 1); // (is there room over it? he goes there and looks)
         if (swims || climbs) {
             Cell u = cell(x, y + 1, z), d = cell(x, y - 1, z);
-            if (u.kind == Kind.SWIM || u.kind == Kind.CLIMB) add(s, x, y + 1, z, u, u.kind == Kind.SWIM ? RUN : 8.5); // (0.2 up a tick on a ladder, less the fall: 0.1176)
-            if (d.kind == Kind.SWIM || d.kind == Kind.CLIMB || climbs && d.kind == Kind.STAND) add(s, x, y - 1, z, d, d.kind == Kind.SWIM ? RUN : 6.7);
+            int pull = pull(x, y, z); if (u.kind == Kind.SWIM || u.kind == Kind.CLIMB) add(s, x, y + 1, z, u, u.kind == Kind.SWIM ? pull < 0 ? 12 : RUN : 8.5); // (0.2 up a tick on a ladder, less the fall: 0.1176)
+            if (pull <= 0 && (d.kind == Kind.SWIM || d.kind == Kind.CLIMB || climbs && d.kind == Kind.STAND)) add(s, x, y - 1, z, d, d.kind == Kind.SWIM ? RUN : 6.7);
         }
         for (int i = 0; i < 8; i++) {
             int dx = DX[i], dz = DZ[i], tx = x + dx, tz = z + dz; boolean diagonal = i > 3; double len = diagonal ? 1.4142 : 1;
@@ -248,6 +251,8 @@ final class Way {
             }
         }
     }
+    /** Which way bubbles take him there: 1 up (over soul sand, too fast to swim down against), -1 down (over magma), 0 none. */
+    private int pull(int x, int y, int z) { BlockState s = l.getBlockState(q.set(x, y, z)); return !s.is(Blocks.BUBBLE_COLUMN) ? 0 : s.getValue(BlockStateProperties.DRAG) ? -1 : 1; }
     /** Off an edge, down to what's under it: water at any depth, ground no deeper than does him no harm. */
     private void down(Step s, int x, int z, double h, double ticks) {
         boolean by = Math.abs(x - me.getX()) <= 1 && Math.abs(z - me.getZ()) <= 1;

@@ -70,9 +70,11 @@ public final class Window {
         StringBuilder b = new StringBuilder("OPEN: "); if (c.screen != null) { List<Client.Spot> spots = new ArrayList<>(); List<String> words = c.draw(spots); b.append(words.isEmpty() ? "a screen with nothing written on it (what's only drawn there can't be shown to you)" : String.join(" | ", words).replace(Client.DARK, "?"));
             Set<String> can = new LinkedHashSet<>(), grey = new LinkedHashSet<>(), box = new LinkedHashSet<>(); for (Client.Spot s : spots) (s.box() ? box : s.grey() ? grey : can).add(row(s, spots) + (s.box() ? ": \"" + (s.it().has.get("value") instanceof String v ? v : "") + "\"" : ""));
             if (!can.isEmpty()) b.append(". TO PRESS: ").append(String.join(" | ", can)); if (c.clicks()) b.append(". What's written there can be pressed too"); if (!grey.isEmpty()) b.append(". Greyed out: ").append(String.join(" | ", grey)); if (!box.isEmpty()) b.append(". TO TYPE IN: ").append(String.join(" | ", box)); }
-        else b.append(c.title == null || c.title.getString().isBlank() ? kind(m) : c.title.getString());
+        else b.append(name(c, m));
+        if (c.over()) return b.append(". That lies over another window that's open too, ").append(name(c, m)).append(": what's in that one can't be seen or used from here, and closing closes both").toString();
         if (m != null) b.append(slots(g, m)).append(more(g, m)); if (m != null && !m.getCarried().isEmpty()) b.append(". On your cursor: ").append(Stacks.say(m.getCarried())); return b.append(". You have ").append(g.experienceLevel).append(" level(s)").toString();
     }
+    private static String name(Client c, AbstractContainerMenu m) { return c.title == null || c.title.getString().isBlank() ? kind(m) : c.title.getString(); }
     /** He has that block's window open. */
     public static boolean at(ClaudeEntity g, net.minecraft.core.BlockPos p) { Client c = Client.of(g); return g.containerMenu != g.inventoryMenu && c.boxed == g.containerMenu && p.equals(c.box); }
     /** It's closed: what he has seen lying in that block goes into his book, any mod's. What only lay there while it was open he has back by now. */

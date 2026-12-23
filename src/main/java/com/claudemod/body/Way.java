@@ -222,12 +222,12 @@ final class Way {
     /** His hands could make him room to stand there. */
     private boolean could(int x, int y, int z) { return !hands.foot && price(x, y, z) + price(x, y + 1, z) < 1e6 && (hands.blocks > 0 || floor(x, y, z) != 0); }
 
-    /** Through blocks one up, level or one down; over a gap on a block of his; straight up on one. (Straight down only onto what he sees: else he falls into he doesn't know what.) */
+    /** Through blocks one up, level or one down; over a gap on a block of his (not from one lower than a whole one: leaning out he stands in that block's room himself); straight up on one. (Straight down only onto what he sees: else he falls into he doesn't know what.) */
     private void work(Step s) {
         int x = s.x, y = feet(s), z = s.z; if (hands.foot || s.c.kind != Kind.STAND || s.c.wet) return; boolean has = s.put < hands.blocks && s.c.floor - y < 0.01;
         for (int i = 0; i < 4; i++) for (int up = -1; up <= 1; up++) {
             int tx = x + DX[i], tz = z + DZ[i], ty = y + up; double dig = price(tx, ty, tz) + price(tx, ty + 1, tz) + (up > 0 ? price(x, y + 2, z) : up < 0 ? price(tx, y + 1, tz) : 0); if (dig > 1e6 || cell(tx, ty, tz).kind == Kind.UNSEEN) continue;
-            double under = floor(tx, ty, tz); boolean set = up == 0 && has && under == 0 && l.getBlockState(q.set(tx, ty - 1, tz)).canBeReplaced() && l.getFluidState(q.set(tx, ty, tz)).isEmpty();
+            double under = floor(tx, ty, tz); boolean set = up == 0 && has && s.c.floor == y && under == 0 && l.getBlockState(q.set(tx, ty - 1, tz)).canBeReplaced() && l.getFluidState(q.set(tx, ty, tz)).isEmpty();
             if (set || dig > 0 && under != 0) add(s, tx, ty, tz, made(ty, under, dig > 0, set), dig + (set ? 7 + NEAT : up > 0 ? RUN + 3 : RUN));
         }
         double over = price(x, y + 2, z), below = price(x, y - 1, z), deep = floor(x, y - 1, z); if (has && over < 1e6 && l.getBlockState(q.set(x, y, z)).canBeReplaced()) add(s, x, y + 1, z, made(y + 1, 0, over > 0, true), over + 9 + NEAT);

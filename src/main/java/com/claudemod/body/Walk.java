@@ -201,7 +201,7 @@ public final class Walk implements Move {
         if (h != null) Place.set(g, k, h, slot, r -> { if (r > 0) { set.add(p); soughtAt = -100; } else out(a, b); });
         if (!up && !g.onGround()) return false; // (his feet stay with the leap: with W held toward that block nothing braked him, and he shot past the corner where his bridge began)
         if (up) { k.walk = d.horizontalDistance() < 0.05 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); k.sneak |= g.onGround() && d.horizontalDistance() > 0.2; k.jump = d.horizontalDistance() < 0.2 && g.getDeltaMovement().horizontalDistance() < 0.1; }
-        else { k.walk = new Vec3(d.x, 0, d.z); k.sprint = Keys.canSprint(g); Ghost z = new Ghost(g); z.tick(k.walk.normalize(), false, k.sprint && h == null); if (h == null && !z.ground) k.sneak = true; } // (over the edge next tick, and no block there yet: held on it)
+        else { k.walk = new Vec3(d.x, 0, d.z); k.sprint = Keys.canSprint(g); Ghost z = new Ghost(g); for (int n = 0; n < 2; n++) z.tick(k.walk.normalize(), false, k.sprint && h == null); if (h == null && !z.ground) k.sneak = true; } // (over the edge next tick, and no block there yet: held on it. Two ticks on paper: the one that takes him over it still finds ground)
         if (stuck(g, along(g.position()), 40)) held(g, a, b); return true;
     }
     private void out(Way.Step a, Way.Step b) { bad.add(Way.key(a, b)); path = null; next = null; }

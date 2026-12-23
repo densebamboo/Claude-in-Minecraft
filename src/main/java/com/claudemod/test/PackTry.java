@@ -67,7 +67,7 @@ final class PackTry {
         3113, """
             /give @s othermod:charm
             key nonsense => no mod here has a key called that.*othermod
-            key othermod belt => Belt.*Worn at the waist
+            key othermod belt => Belt.*Worn at the waist.*Empty slots: 0 \\(A charm goes here\\)
             ran open_belt
             put charm in 0 => put 1 charm in slot 0
             look => SLOTS: 0: 1 othermod:charm
@@ -79,6 +79,16 @@ final class PackTry {
             /item replace entity @s weapon.mainhand with othermod:almanac
             use with othermod:almanac => Almanac.*Full moon tonight
             press close => No window is open
+            /item replace entity @s weapon.mainhand with othermod:pager
+            wait 12
+            key othermod pager => not sent: othermod:deal.*Errands of the day.*Fetch two lanterns.*TO PRESS: (Ring back \\| Tick it off|Tick it off \\| Ring back)
+            press Ring back => pressed "Ring back"
+            ran ring 2
+            press Tick it off => pressed "Tick it off"
+            ran done 1
+            press close => No window is open
+            key othermod panorama => can't be shown to you.*too big for this card
+            key othermod mark => nothing came of it that can be shown to you
             /clear @s
             /item replace entity @s hotbar.0 with bread 5
             /item replace entity @s weapon.offhand with othermod:till

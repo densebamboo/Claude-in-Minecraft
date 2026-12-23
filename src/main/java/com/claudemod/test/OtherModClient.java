@@ -19,7 +19,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 final class OtherModClient {
     private OtherModClient() {}
-    static final KeyMapping MARK = new KeyMapping("key.othermod.mark", 77, "othermod"), CHEAT = new KeyMapping("key.othermod.cheat", 78, "othermod"), BELT = new KeyMapping("key.othermod.belt", 66, "othermod");
+    static final KeyMapping MARK = new KeyMapping("key.othermod.mark", 77, "othermod"), CHEAT = new KeyMapping("key.othermod.cheat", 78, "othermod"), BELT = new KeyMapping("key.othermod.belt", 66, "othermod"), PAGER = new KeyMapping("key.othermod.pager", 80, "othermod"), PANORAMA = new KeyMapping("key.othermod.panorama", 79, "othermod");
 
     static final class VaultScreen extends AbstractContainerScreen<OtherMod.VaultMenu> {
         java.util.List<ItemStack> list = java.util.List.of(); VaultScreen(OtherMod.VaultMenu m, Inventory inv, Component title) { super(m, inv, title); }
@@ -43,7 +43,9 @@ final class OtherModClient {
     static void screens(Screens to) { to.add(OtherModSends.BELT_MENU, BeltScreen::new); }
     static final class BeltScreen extends AbstractContainerScreen<OtherModSends.BeltMenu> {
         BeltScreen(OtherModSends.BeltMenu m, Inventory inv, Component title) { super(m, inv, title); }
-        @Override protected void renderBg(GuiGraphics g, float part, int x, int y) { g.drawString(font, "Worn at the waist", 8, 60, -1); }
+        @Override protected void renderBg(GuiGraphics g, float part, int x, int y) { g.drawString(font, "Worn " + OtherModSends.Worn.getPlace(), 8, 60, -1); }
+        @Override public void render(GuiGraphics g, int x, int y, float part) { super.render(g, x, y, part); renderTooltip(g, x, y); }
+        @Override protected void renderTooltip(GuiGraphics g, int x, int y) { if (hoveredSlot != null && !hoveredSlot.hasItem() && hoveredSlot.container != minecraft.player.getInventory()) g.renderTooltip(font, net.minecraft.client.gui.components.ComponentRenderUtils.wrapComponents(Component.literal("A charm goes here"), 120, font), x, y); super.renderTooltip(g, x, y); }
     }
     static final class SatchelScreen extends AbstractContainerScreen<OtherModSends.SatchelMenu> {
         SatchelScreen(OtherModSends.SatchelMenu m, Inventory inv, Component title) { super(m, inv, title); }
@@ -55,6 +57,48 @@ final class OtherModClient {
     static void almanac() { if (pages != null) Minecraft.getInstance().setScreen(new Almanac()); }
     static final class Almanac extends Screen { Almanac() { super(Component.literal("Almanac")); }
         @Override public void render(GuiGraphics g, int x, int y, float part) { super.render(g, x, y, part); g.drawString(font, pages.get(0), 10, 10, -1); } }
+    /** A pager: what's on it came by a message, its key is told by its number, how it's laid out is in a file of the mod's, and what its buttons are is said only while the mouse is on one. */
+    private static String errand; private static net.minecraft.server.packs.resources.ResourceManager files; static void errand(OtherModSends.Errand m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) { errand = m.line(); }
+    /** Only a player's own card can say. */
+    private static boolean card() { if (com.mojang.blaze3d.systems.RenderSystem.maxSupportedTextureSize() < 1024) throw new IllegalStateException("the picture is too big for this card"); return true; }
+    static void files(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) {
+        int sizes = 0;
+        while (card() && sizes < 3)
+            sizes++;
+        e.enqueueWork(() -> files = Minecraft.getInstance().getResourceManager());
+    }
+    static void raw(InputEvent.Key e) {
+        var mc = Minecraft.getInstance(); if (mc.player == null || e.getAction() != 1 || mc.screen != null) return;
+        if (e.getKey() == PAGER.getKey().getValue() && errand != null && mc.player.getMainHandItem().getItem() == OtherModSends.PAGER.get()) mc.setScreen(new Pager(Layout.of("screens/pager.json")));
+        if (e.getKey() == PANORAMA.getKey().getValue()) mc.setScreen(new Panorama());
+    }
+    static void mouse(InputEvent.MouseButton.Pre e) { var mc = Minecraft.getInstance(); if (e.getButton() == PAGER.getKey().getValue() && mc.screen instanceof Pager) mc.setScreen(null); }
+    static final class Layout {
+        static final com.google.gson.Gson GSON = new com.google.gson.GsonBuilder().registerTypeHierarchyAdapter(Component.class, new Component.SerializerAdapter(net.minecraft.core.HolderLookup.Provider.create(java.util.stream.Stream.of()))).registerTypeAdapter(Picture.class, (com.google.gson.JsonDeserializer<Picture>) (j, t, c) -> new Picture(j.getAsString())).create();
+        private final java.util.Map<String, Line> text = new java.util.HashMap<>(); private Picture back; private Line none;
+        static Layout of(String path) { try (var in = files.openAsReader(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("othermod", path))) { var all = GSON.fromJson(in, com.google.gson.JsonObject.class); return GSON.fromJson(all, Layout.class); } catch (java.io.IOException e) { throw new RuntimeException("no layout " + path, e); } }
+    }
+    static final class Line { private Component text = Component.empty(); private int left, top; }
+    static final class Picture { final String file; Picture(String file) { this.file = file; } void draw(GuiGraphics g) { g.blit(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("othermod", file), 0, 0, 0, 0, 176, 166); } }
+    static final class Pager extends Screen {
+        private final Layout how; private Bell bell; Pager(Layout how) { super(Component.empty()); this.how = how; }
+        @Override protected void init() { int fits = 0;
+            fits = card() ? 2 : 1;
+            PacketDistributor.sendToServer(new OtherModSends.Deal("fits", fits));
+            bell = addRenderableWidget(new Bell(leftPos(100), 20)); addRenderableWidget(net.minecraft.client.gui.components.Button.builder(Component.empty(), b -> PacketDistributor.sendToServer(new OtherModSends.Deal("done", 1))).bounds(leftPos(60), 20, 16, 16).tooltip(net.minecraft.client.gui.components.Tooltip.create(Component.literal("Tick it off"))).build()); }
+        private int leftPos(int x) { return (width - 176) / 2 + x; }
+        @Override public void render(GuiGraphics g, int x, int y, float part) { how.back.draw(g);
+            if (card()) g.fill(0, 0, 9, 9, -1);
+            super.render(g, x, y, part); for (Line l : how.text.values()) g.drawString(font, l.text, l.left, l.top, -1); g.drawString(font, errand, 10, 60, -1); if (bell.under(x, y)) g.renderComponentTooltip(font, java.util.List.of(bell.says()), x, y); }
+    }
+    static final class Bell extends net.minecraft.client.gui.components.AbstractWidget {
+        Bell(int x, int y) { super(x, y, 16, 16, Component.empty()); } Component says() { return Component.literal("Ring back"); } boolean under(double x, double y) { return x >= getX() && x < getX() + width && y >= getY() && y < getY() + height; }
+        @Override public void onClick(double x, double y) { PacketDistributor.sendToServer(new OtherModSends.Deal("ring", 2)); }
+        @Override protected void renderWidget(GuiGraphics g, int x, int y, float part) { g.fill(getX(), getY(), getX() + width, getY() + height, -1); } @Override protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput out) {}
+    }
+    /** All picture, and one that wants to know his graphics card. */
+    static final class Panorama extends Screen { Panorama() { super(Component.empty()); card(); }
+        @Override public void render(GuiGraphics g, int x, int y, float part) { g.blit(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("othermod", "panorama.png"), 0, 0, 0, 0, 176, 166); } }
     /** Its own screen where the game's stood: a list the wheel turns, and a click on a slot that's a sale. */
     static void till(OtherModSends.Till m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
         var mc = Minecraft.getInstance(); if (mc.player.containerMenu.containerId == m.window() && mc.player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu c && mc.screen instanceof AbstractContainerScreen<?> s && s.getMenu() == c) mc.setScreen(new TillScreen(c, mc.player.getInventory(), s.getTitle(), m.coins()));

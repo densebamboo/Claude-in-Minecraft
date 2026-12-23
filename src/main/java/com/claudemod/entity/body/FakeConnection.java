@@ -24,6 +24,7 @@ public final class FakeConnection extends Connection {
             Field channel = Connection.class.getDeclaredField("channel");
             channel.setAccessible(true);
             channel.set(this, new EmbeddedChannel());
+            net.neoforged.neoforge.network.registration.NetworkRegistry.configureMockConnection(this); // (it knows every mod's messages, as a player's does: many mods ask first and send nothing to one that doesn't)
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("Claude: couldn't set up his fake connection", e);
         }

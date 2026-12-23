@@ -111,14 +111,19 @@ public final class OtherModSends {
     static final java.util.function.Supplier<net.minecraft.world.inventory.MenuType<SatchelMenu>> SATCHEL_MENU = OtherMod.MENUS.register("satchel", () -> new net.minecraft.world.inventory.MenuType<>(SatchelMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
     static final class SatchelMenu extends BeltMenu { SatchelMenu(int id, net.minecraft.world.entity.player.Inventory inv) { super(SATCHEL_MENU.get(), id, inv); } }
     /** Three things to hold: the satchel; a till, whose server opens the game's own chest and then says what's to stand in its place; an almanac, which only a player's own game opens. */
-    static final class Held extends Item { final int kind; Held(Properties p, int kind) { super(p); this.kind = kind; }
+    static class Held extends Item { final int kind; Held(Properties p, int kind) { super(p); this.kind = kind; }
         @Override public InteractionResultHolder<ItemStack> use(Level level, Player p, InteractionHand hand) {
             if (kind == 2 && level.isClientSide) OtherModClient.almanac();
             if (kind == 1 && p instanceof ServerPlayer sp) p.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> new SatchelMenu(id, inv), Component.literal("Satchel")));
             if (kind == 0 && p instanceof ServerPlayer sp) { var box = new net.minecraft.world.SimpleContainer(27); box.setItem(0, new ItemStack(net.minecraft.world.item.Items.EMERALD)); sp.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> net.minecraft.world.inventory.ChestMenu.threeRows(id, inv, box), Component.literal("Till"))); PacketDistributor.sendToPlayer(sp, new Till(sp.containerMenu.containerId, 40)); }
             return InteractionResultHolder.sidedSuccess(p.getItemInHand(hand), level.isClientSide); } }
-    static final DeferredItem<Held> TILL = OtherMod.ITEMS.registerItem("till", p -> new Held(p, 0)), SATCHEL = OtherMod.ITEMS.registerItem("satchel", p -> new Held(p, 1)), ALMANAC = OtherMod.ITEMS.registerItem("almanac", p -> new Held(p, 2));
+    static final DeferredItem<Held> TILL = OtherMod.ITEMS.registerItem("till", p -> new Held(p, 0)), SATCHEL = OtherMod.ITEMS.registerItem("satchel", p -> new Held(p, 1)), ALMANAC = OtherMod.ITEMS.registerItem("almanac", p -> new Held(p, 2)), PAGER = OtherMod.ITEMS.registerItem("pager", p -> new Held(p, 3) {
+        /** Sent only to who has said, as a player's game does when it joins, that it knows this message. */
+        @Override public void inventoryTick(ItemStack st, Level level, net.minecraft.world.entity.Entity e, int slot, boolean held) { if (e instanceof net.minecraft.server.level.ServerPlayer p && p.tickCount % 5 == 0 && p.connection.hasChannel(Errand.TYPE)) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(p, new Errand("Fetch two lanterns")); } });
+    record Errand(String line) implements CustomPacketPayload { static final Type<Errand> TYPE = OtherModSends.type("errand"); static final StreamCodec<RegistryFriendlyByteBuf, Errand> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Errand::line, Errand::new); @Override public Type<Errand> type() { return TYPE; } }
     record Till(int window, int coins) implements CustomPacketPayload { static final Type<Till> TYPE = OtherModSends.type("till"); static final StreamCodec<RegistryFriendlyByteBuf, Till> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Till::window, ByteBufCodecs.VAR_INT, Till::coins, Till::new); @Override public Type<Till> type() { return TYPE; } }
+    /** Its file has no answer: that only comes in as the class is loaded (WornMixin), as some mods' own libraries do it. */
+    public static final class Worn { public static String getPlace() { throw new IllegalStateException("not put in yet"); } }
     record Deal(String what, int which) implements CustomPacketPayload { static final Type<Deal> TYPE = OtherModSends.type("deal"); static final StreamCodec<RegistryFriendlyByteBuf, Deal> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Deal::what, ByteBufCodecs.VAR_INT, Deal::which, Deal::new);
         static void handle(Deal m, IPayloadContext ctx) { RAN.add(m.what + " " + m.which); } @Override public Type<Deal> type() { return TYPE; } }
     record OpenBelt(ItemStack carried) implements CustomPacketPayload {
@@ -204,7 +209,7 @@ public final class OtherModSends {
 
     static void register(PayloadRegistrar r) {
         r.playToServer(Turn.TYPE, Turn.CODEC, Turn::handle); r.playToServer(SetDial.TYPE, SetDial.CODEC, SetDial::handle); r.playToServer(Tune.TYPE, Tune.CODEC, Tune::handle); r.playToServer(Mark.TYPE, Mark.CODEC, Mark::handle); r.playToServer(OpenBelt.TYPE, OpenBelt.CODEC, OpenBelt::handle); r.playToServer(Drive.TYPE, Drive.CODEC, Drive::handle);
-        r.playToServer(Sign.TYPE, Sign.CODEC, Sign::handle); r.playToServer(Carry.TYPE, Carry.CODEC, Carry::handle); r.playToServer(Write.TYPE, Write.CODEC, Write::handle); r.playToServer(Deal.TYPE, Deal.CODEC, Deal::handle); r.playToClient(Till.TYPE, Till.CODEC, (m, ctx) -> {});
+        r.playToServer(Sign.TYPE, Sign.CODEC, Sign::handle); r.playToServer(Carry.TYPE, Carry.CODEC, Carry::handle); r.playToServer(Write.TYPE, Write.CODEC, Write::handle); r.playToServer(Deal.TYPE, Deal.CODEC, Deal::handle); r.playToClient(Errand.TYPE, Errand.CODEC, (m, ctx) -> {}); r.playToClient(Till.TYPE, Till.CODEC, (m, ctx) -> {});
         r.playToServer(SetRule.TYPE, SetRule.CODEC, SetRule::handle); r.playToServer(SetSpeed.TYPE, SetSpeed.CODEC, SetSpeed::handle); r.playToServer(Grant.TYPE, Grant.CODEC, Grant::handle); r.playToServer(Jump.TYPE, Jump.CODEC, Jump::handle);
         r.playToClient(Stations.TYPE, Stations.CODEC, (m, ctx) -> {}); r.playToClient(OpenDesk.TYPE, OpenDesk.CODEC, (m, ctx) -> {}); r.playToClient(OpenLedger.TYPE, OpenLedger.CODEC, (m, ctx) -> {});
         r.playToClient(SignedUp.TYPE, SignedUp.CODEC, (m, ctx) -> {}); r.playToClient(Sealed.TYPE, Sealed.CODEC, (m, ctx) -> {}); r.playToClient(Hum.TYPE, Hum.CODEC, (m, ctx) -> {});

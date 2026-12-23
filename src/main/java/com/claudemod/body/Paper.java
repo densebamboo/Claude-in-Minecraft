@@ -41,9 +41,11 @@ final class Paper {
     static final class Fn { final String itf, sam; final Type as; final Handle body; final Object[] held; Object proxy; Fn(String itf, String sam, Type as, Handle body, Object[] held) { this.itf = itf; this.sam = sam; this.as = as; this.body = body; this.held = held; } }
     /** A number nobody here knows. As a condition it counts as 0; sums with it stay unknown. */
     record Unknown(char kind) { static final Unknown I = new Unknown('I'), J = new Unknown('J'), F = new Unknown('F'), D = new Unknown('D'); static Unknown of(char k) { return k == 'J' ? J : k == 'F' ? F : k == 'D' ? D : I; } }
-    static final class Thrown extends RuntimeException { final Object what; Thrown(Object what) { super(String.valueOf(what), what instanceof Throwable t ? t : null, false, false); this.what = what; } }
+    static final class Thrown extends Stop { final Object what; Thrown(Object what) { super(String.valueOf(what), what instanceof Throwable t ? t : null); this.what = what; } }
+    /** in: the methods it stopped in, from the inside out. */
+    static class Stop extends RuntimeException { final List<String> in = new ArrayList<>(); Stop(String s, Throwable t) { super(s, t, false, false); } }
     /** Its time is up. */
-    static final class Enough extends RuntimeException { final List<String> in = new ArrayList<>(); Enough() { super("too much to run", null, false, false); } }
+    static final class Enough extends Stop { Enough() { super("too much to run", null); } }
     private record Fresh(String cls, Object[] id) {} // (made by NEW, its constructor still to come)
     record M(ClassNode in, MethodNode m) { boolean is(int flag) { return (m.access & flag) != 0; } }
 
@@ -51,7 +53,7 @@ final class Paper {
     interface World {
         /** A mod's class file; null for the game's, the loader's, or none there. */
         byte[] bytes(String cls);
-        /** Another mod's client class: not run, its things only remember. */
+        /** Another mod's client class that can't be run here: its things only remember. */
         boolean strange(String cls);
         /** A call on what only a player's game has. on null: a static one. */
         Object client(Thing on, String owner, String name, String desc, Object[] a);
@@ -84,10 +86,10 @@ final class Paper {
     /** What he set on things of the server's: never written there, and it counts only where the server has nothing itself. */ private final Map<Object, Map<String, Object>> beside = new com.google.common.collect.MapMaker().weakKeys().makeMap(); private final Set<String> asOne = new HashSet<>();
     private long left, until; private int deep; private String dark = ""; /** What it had to decide on without knowing it. */ final Set<String> guessed = new java.util.LinkedHashSet<>(); private final Set<String> heavy = new HashSet<>();
     Paper(World w) { this.w = w; }
-    /** It's a mod's start-up that runs: its objects are made here and not for real, and a line that trips is one line less. */ boolean starting; /** What that made, by its class. */ final Map<String, Thing> born = new HashMap<>();
+    /** It's a mod's start-up that runs: its objects are made here and not for real. */ boolean starting; /** 1: a line that trips is one line less, not the end; 2: and it's only drawn, so nothing gets its name by it. 0 for whatever a hand of his sets off: that runs as it's written or not at all. */ int ease; /** A line was left out since it was last given time: what comes after may stand on nothing. */ boolean gaps; /** What that made, by its class. */ final Map<String, Thing> born = new HashMap<>();
 
     /** From here on it may run that long, on the server's own thread. */
-    void budget(int ms) { guessed.clear(); left = 20_000_000; until = System.nanoTime() + ms * 1_000_000L; deep = 0; }
+    void budget(int ms) { gaps = false; guessed.clear(); left = 20_000_000; until = System.nanoTime() + ms * 1_000_000L; deep = 0; }
 
     // ------------------------------------------------------------------ classes
 
@@ -116,7 +118,7 @@ final class Paper {
         real.put(cls, Optional.ofNullable(c)); return c;
     }
     private static Class<?> prim(Type t) { return switch (t.getSort()) { case Type.INT -> int.class; case Type.BOOLEAN -> boolean.class; case Type.LONG -> long.class; case Type.FLOAT -> float.class; case Type.DOUBLE -> double.class; case Type.BYTE -> byte.class; case Type.CHAR -> char.class; case Type.SHORT -> short.class; default -> void.class; }; }
-    /** Its class and those it extends, as far as they can be read; the last is the game's, or another mod's client class. */
+    /** Its class and those it extends, as far as they can be read; the last is the game's, or one that can't be run here. */
     List<String> line(String cls) { List<String> out = new ArrayList<>(); for (String n = cls; n != null; ) { out.add(n); ClassNode c = node(n); n = c == null ? null : c.superName; } return out; }
     private boolean runs(String cls) { return node(cls) != null && !w.strange(cls); }
     /** The method that runs for a call on that class; null when it isn't in code that's run here. */
@@ -141,9 +143,11 @@ final class Paper {
         M m = owner.startsWith("[") || on.getClass().isArray() ? null : find(up ? owner : Type.getInternalName(on.getClass()), name, desc);
         return m != null && !m.is(Opcodes.ACC_NATIVE) ? shared(m, on, owner, name, desc, a) : real(on, owner, name, desc, a);
     }
-    /** Code the server has too. It's run on paper, as his client's; a mere question that takes too long that way (one asked of every item there is) is asked for real. */
+    private static boolean mixed(Class<?> k) { try { return java.util.Arrays.stream(k.getDeclaredMethods()).anyMatch(m -> m.isAnnotationPresent(org.spongepowered.asm.mixin.transformer.meta.MixinMerged.class)); } catch (RuntimeException | Error e) { if (e instanceof VirtualMachineError v) throw v; return false; /* (names something no server has) */ } }
+    private final Map<Class<?>, Boolean> mixed = new HashMap<>();
+    /** Code the server has too. It's run on paper, as his client's; a mere question that takes too long that way (one asked of every item there is), or one of a class that was changed as it was loaded (by a mixin: its file isn't what runs), is asked for real. */
     private Object shared(M m, Object on, String owner, String name, String desc, Object[] a) {
-        if (desc.endsWith(")V") || on instanceof Thing || real(owner) == null || !w.asks(name)) return run(m, on, a); String key = owner + "." + name + desc; if (heavy.contains(key)) return real(on, owner, name, desc, a);
+        if (desc.endsWith(")V") || on instanceof Thing || real(owner) == null || !w.asks(name)) return run(m, on, a); String key = owner + "." + name + desc; if (heavy.contains(key) || mixed.computeIfAbsent(real(m.in.name), Paper::mixed)) return real(on, owner, name, desc, a);
         long had = left, some = Math.min(had, 60_000); int was = deep; left = some; try { Object r = run(m, on, a); left += had - some; return r; } catch (Enough e) { deep = was; if (some == had || System.nanoTime() > until) throw e; left = had - some; heavy.add(key); com.claudemod.ClaudeMod.LOGGER.info("[Claude client] {}.{} is long: asked of the server's own code (Paper.shared)", owner, name); return real(on, owner, name, desc, a); }
     }
     /** A mod's peephole into another class (mixin's Accessor and Invoker): the field or the method it stands for. */
@@ -241,7 +245,7 @@ final class Paper {
     private String declares(String cls, String name) {
         Deque<String> todo = new ArrayDeque<>(List.of(cls)); while (!todo.isEmpty()) { String n = todo.poll(); ClassNode c = node(n); if (c == null) continue; for (FieldNode f : c.fields) if (f.name.equals(name)) return n; if (c.superName != null) todo.add(c.superName); todo.addAll(c.interfaces); } return null;
     }
-    private Object getStatic(String owner, String name, String desc) {
+    Object getStatic(String owner, String name, String desc) {
         String in = declares(owner, name); Type t = Type.getType(desc);
         if (in == null) { if (only(owner)) return w.field(null, owner, name, desc); }
         else { String key = in + "." + name; if (statics.containsKey(key)) return statics.get(key); if (w.strange(in)) return w.field(null, in, name, desc); if (paperStatics(in)) { begin(in); return statics.containsKey(key) ? statics.get(key) : zero(t); } }
@@ -255,7 +259,7 @@ final class Paper {
     private boolean sided(String in, String name) {
         String key = in + "." + name; if (!asOne.add(key)) return false; ClassNode c = node(in); Set<String> ask = new HashSet<>(); for (MethodNode m : c.methods) for (AbstractInsnNode x : m.instructions) if (side(x)) ask.add(m.name + m.desc);
         for (MethodNode m : c.methods) for (AbstractInsnNode x : m.instructions) { if (x.getOpcode() != Opcodes.PUTSTATIC || !((FieldInsnNode) x).name.equals(name)) continue; AbstractInsnNode q = x; int back = 0;
-            while (q != null && back++ < 60 && !side(q) && !(q instanceof InvokeDynamicInsnNode d && java.util.Arrays.stream(d.bsmArgs).anyMatch(o -> o instanceof Handle h && h.getOwner().equals(in) && ask.contains(h.getName() + h.getDesc())))) q = q.getPrevious(); if (back > 60) continue;
+            while (q != null && back++ < 60 && !(q != x && q instanceof FieldInsnNode o && q.getOpcode() == Opcodes.PUTSTATIC && !o.name.equals(name)) && !side(q) && !(q instanceof InvokeDynamicInsnNode d && java.util.Arrays.stream(d.bsmArgs).anyMatch(o -> o instanceof Handle h && h.getOwner().equals(in) && ask.contains(h.getName() + h.getDesc())))) q = q.getPrevious(); if (back > 60 || q != null && q.getOpcode() == Opcodes.PUTSTATIC) continue; // (another's statement lies between: that question was about the other)
             while (q != null && !(q instanceof LineNumberNode)) q = q.getPrevious(); if (q == null) continue; Type[] t = Type.getArgumentTypes(m.desc); Object[] a = new Object[t.length]; for (int i = 0; i < a.length; i++) a[i] = w.none(t[i]); Thing self = new Thing(in); self.blank = true; int was = deep;
             try { go(new M(c, m), self, a, m.instructions.indexOf(q), name, Integer.MAX_VALUE); } catch (Thrown e) { deep = was; } if (statics.get(key) == null) { statics.remove(key); continue; } com.claudemod.ClaudeMod.LOGGER.info("[Claude client] {} picked as a player's game picks it: {} (Paper.sided)", key, statics.get(key) instanceof Thing v ? v.cls : statics.get(key).getClass().getSimpleName()); return true; }
         return false;
@@ -278,7 +282,7 @@ final class Paper {
     }
     private void putField(Object on, String name, Object v) {
         if (on == null) throw new Thrown(new NullPointerException(name));
-        if (on instanceof Thing x) { x.has.put(name, v); if (v instanceof Thing k && k.name.isEmpty()) k.name = name; return; }
+        if (on instanceof Thing x) { x.has.put(name, v); if (v instanceof Thing k && k.name.isEmpty() && ease < 2) k.name = name; return; }
         if (!w.his(on)) { if (w.beside(on)) beside.computeIfAbsent(on, k -> new HashMap<>()).put(name, v); return; } Field f = field(on.getClass(), name); if (f == null) return; Object g = given(v, f.getType()); if (g == NO) return;
         try { f.set(on, g); } catch (IllegalAccessException e) { /* (a record's, set already) */ }
     }
@@ -288,14 +292,14 @@ final class Paper {
 
     // ------------------------------------------------------------------ the instructions
 
-    private static int num(Object o) { return o instanceof Unknown ? 0 : ((Number) whole(o)).intValue(); }
+    private static int num(Object o) { return o == null || o instanceof Unknown ? 0 : ((Number) whole(o)).intValue(); }
     private static boolean wide(Object o) { return o instanceof Long || o instanceof Double || o instanceof Unknown u && (u.kind == 'J' || u.kind == 'D'); }
 
     private static final java.util.regex.Pattern PAINT = java.util.regex.Pattern.compile("\\((?!.*GuiGraphics).*Lcom/mojang/blaze3d/vertex/(BufferBuilder|VertexConsumer|Tesselator);.*\\)V");
     Object run(M of, Object self, Object[] a) {
         if (++deep > 150) { deep = 0; throw new Enough(); }
         if (PAINT.matcher(of.m.desc).matches()) { deep--; return null; } // (it only paints: nothing to read there)
-        try { return go(of, self, a, 0, null, Integer.MAX_VALUE); } catch (Enough e) { if (e.in.size() < 5) e.in.add(of.in.name.substring(of.in.name.lastIndexOf('/') + 1) + "." + of.m.name); throw e; } finally { deep--; }
+        try { return go(of, self, a, 0, null, Integer.MAX_VALUE); } catch (Stop e) { if (e.in.size() < 5) e.in.add(of.in.name.substring(of.in.name.lastIndexOf('/') + 1) + "." + of.m.name); throw e; } finally { deep--; }
     }
     /** till: over as soon as that static is set; stop: or there. */
     private Object go(M of, Object self, Object[] a, int start, String till, int stop) {
@@ -332,11 +336,13 @@ final class Paper {
         } catch (Thrown | ClassCastException | ArithmeticException | IndexOutOfBoundsException | NegativeArraySizeException | ArrayStoreException e) {
             Object what = e instanceof Thrown t ? t.what : e; TryCatchBlockNode to = null; int from = pc - 1;
             for (TryCatchBlockNode b : m.tryCatchBlocks) if (from >= code.indexOf(b.start) && from < code.indexOf(b.end) && (b.type == null || (what instanceof Thing t ? line(t.cls).contains(b.type) || b.type.endsWith("/Throwable") || b.type.endsWith("/Exception") : real(b.type) != null && real(b.type).isInstance(what)))) { to = b; break; }
-            if (to == null && starting) { int on = pc; while (on < code.size() && !(code.get(on) instanceof LineNumberNode)) on++; if (on < Math.min(code.size(), stop) && left > 0) { left -= 5000; s.n = 0; pc = on; continue; } }
+            if (to == null && ease > 0 && left > 0) { int on = pc, no = 0; for (; on < code.size() && !(code.get(on) instanceof LineNumberNode); on++) if (code.get(on) instanceof JumpInsnNode j && j.getOpcode() != Opcodes.GOTO && begins(j.label)) no = Math.max(no, code.indexOf(j.label)); // (a question that trips is a no: past what hangs on it, and out of its loop)
+                on = Math.max(on, no); if (on < Math.min(code.size(), stop)) { gaps = true; if (guessed.size() < 12) guessed.add(what + " in " + of.in.name.substring(of.in.name.lastIndexOf('/') + 1) + "." + m.name); left -= 5000; s.n = 0; pc = on; continue; } }
             if (to == null) throw e instanceof Thrown ? e : new Thrown(e); s.n = 0; s.push(what); pc = code.indexOf(to.handler);
         }
     }
 
+    private static boolean begins(LabelNode l) { AbstractInsnNode n = l; while (n != null && n.getOpcode() < 0 && !(n instanceof LineNumberNode)) n = n.getNext(); return n instanceof LineNumberNode; }
     private static final class Stack { Object[] v; int n; Object last; Stack(int size) { v = new Object[size]; }
         void push(Object o) { v[n++] = o; } Object pop() { return last = v[--n]; } Object top() { return v[n - 1]; }
         Object[] pop(int k) { Object[] out = new Object[k]; for (int i = k - 1; i >= 0; i--) out[i] = pop(); return out; }
@@ -389,7 +395,7 @@ final class Paper {
         if (k != null && !k.isInstance(o)) throw new Thrown(new ClassCastException(o.getClass().getName() + " is no " + t)); return o;
     }
     boolean is(Object o, String t) {
-        if (o == null) return false; if (o instanceof Fn f) return f.itf.equals(t);
+        if (o == null || t.equals("net/minecraft/server/level/ServerPlayer") || t.equals("net/minecraft/server/level/ServerLevel")) return false; if (o instanceof Fn f) return f.itf.equals(t); // (to a player's own game he and the world are neither)
         if (o instanceof Thing x) { if (x.blank || t.equals("java/lang/Object")) return x.cls.equals(t); Deque<String> todo = new ArrayDeque<>(line(x.cls)); Set<String> been = new HashSet<>(); while (!todo.isEmpty()) { String n = todo.poll(); if (n.equals(t) || gameClient(n) && gameClient(t) && w.client(null, n, "instanceof", t, new Object[0]) == Boolean.TRUE) return true; if (been.add(n) && node(n) != null) todo.addAll(node(n).interfaces); } return false; }
         Class<?> k = real(t); return k != null ? k.isInstance(o) : gameClient(t) && w.client(null, t, "instanceof", Type.getInternalName(o.getClass()), new Object[] {o}) == Boolean.TRUE;
     }

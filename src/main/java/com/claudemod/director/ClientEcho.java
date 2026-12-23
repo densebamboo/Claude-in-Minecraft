@@ -571,8 +571,6 @@ public final class ClientEcho {
             catch (No e) { if (why == null) why = e.getMessage(); } catch (ReflectiveOperationException | RuntimeException e) { if (why == null) why = "it wouldn't take those values: " + (e.getCause() == null ? e : e.getCause()); } }
         if (payload == null) return refuse(msg, why);
         try { payload = wire(msg.reg(), payload, (ServerLevel) g.level()); } catch (RuntimeException | LinkageError e) { return refuse(msg, "it can't be written down as a client sends it: " + e); }
-        var conn = g.connection.getConnection();
-        if (net.neoforged.neoforge.network.registration.ChannelAttributes.getPayloadSetup(conn) == null) NetworkRegistry.configureMockConnection(conn); // (his client's channels: every mod's, as a client with those mods has)
         String sent = msg.id() + " (" + String.join(", ", f.said) + ")"; lastSent = sent + (menu == null ? " with " + msg.told().about().stream().map(near.kinds::get).filter(java.util.Objects::nonNull).findFirst().orElse("no window open") : " for the " + Hands.menuName(menu) + " window"); // (what the log line says, for a stage to read)
         ClaudeMod.LOGGER.info("[Claude hands] his client sends {} (ClientEcho.send)", lastSent);
         ServerLevel level = (ServerLevel) g.level(); List<String> before = slots(g, menu); var state = f.at == null ? null : level.getBlockState(f.at); var data = data(level, f.at); ItemStack hand = g.getMainHandItem().copy(); String heardBefore = bar(g);

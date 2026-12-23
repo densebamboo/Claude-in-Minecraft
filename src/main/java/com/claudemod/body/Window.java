@@ -54,7 +54,7 @@ public final class Window {
         }
         private End over(ClaudeEntity g, Client c, String how) {
             g.containerMenu.broadcastChanges(); List<String> all = new ArrayList<>(); String pack = Stacks.since(had, g); if (!pack.isEmpty()) all.add("your pack: " + pack); if (g.experienceLevel != levels) all.add("levels " + levels + " -> " + g.experienceLevel);
-            for (String s : new LinkedHashSet<>(c.told)) all.add("it says: " + s); for (String s : new LinkedHashSet<>(c.sent)) if (s.startsWith("not sent") || s.startsWith("the mod's own")) all.add(s); String up = see(g);
+            for (String s : new LinkedHashSet<>(c.told)) all.add("it says: " + s); for (String s : new LinkedHashSet<>(c.sent)) if (s.startsWith("not sent") || s.startsWith("the mod's own")) all.add(s); String up = see(g); if (now.startsWith("the key ") && up.isEmpty() && all.isEmpty() && c.sent.isEmpty()) all.add("nothing came of it that can be shown to you");
             String out = did + how + (all.isEmpty() ? "" : " (" + String.join("; ", all) + ")") + ". " + (up.isEmpty() ? "No window is open" : up); ClaudeMod.LOGGER.info("[Claude window] {}: {} (Window.over)", now, out); return End.done(out);
         }
     }
@@ -64,7 +64,7 @@ public final class Window {
     /** What's up, as a player reads it; "" when nothing is. After Client.sync. */
     static String see(ClaudeEntity g) {
         Client c = Client.of(g); AbstractContainerMenu m = g.containerMenu == g.inventoryMenu ? null : g.containerMenu; if (m == null && c.screen == null) return "";
-        StringBuilder b = new StringBuilder("OPEN: "); if (c.screen != null) { List<Client.Spot> spots = new ArrayList<>(); List<String> words = c.draw(spots); b.append(words.isEmpty() ? "a screen with nothing written on it" : String.join(" | ", words).replace(Client.DARK, "?"));
+        StringBuilder b = new StringBuilder("OPEN: "); if (c.screen != null) { List<Client.Spot> spots = new ArrayList<>(); List<String> words = c.draw(spots); b.append(words.isEmpty() ? "a screen with nothing written on it (what's only drawn there can't be shown to you)" : String.join(" | ", words).replace(Client.DARK, "?"));
             Set<String> can = new LinkedHashSet<>(), grey = new LinkedHashSet<>(), box = new LinkedHashSet<>(); for (Client.Spot s : spots) (s.box() ? box : s.grey() ? grey : can).add(row(s, spots) + (s.box() ? ": \"" + (s.it().has.get("value") instanceof String v ? v : "") + "\"" : ""));
             if (!can.isEmpty()) b.append(". TO PRESS: ").append(String.join(" | ", can)); if (c.clicks()) b.append(". What's written there can be pressed too"); if (!grey.isEmpty()) b.append(". Greyed out: ").append(String.join(" | ", grey)); if (!box.isEmpty()) b.append(". TO TYPE IN: ").append(String.join(" | ", box)); }
         else b.append(c.title == null || c.title.getString().isBlank() ? kind(m) : c.title.getString());
@@ -78,9 +78,9 @@ public final class Window {
     private static String row(Client.Spot s, List<Client.Spot> all) { long n = all.stream().filter(x -> x.says().equals(s.says()) && x.box() == s.box()).count(); return n > 4 && !s.box() ? name(s, all).replaceAll("#\\d+$", "#1-#" + n) : name(s, all); }
 
     private static String slots(ClaudeEntity g, AbstractContainerMenu m) {
-        List<String> full = new ArrayList<>(), free = new ArrayList<>(); int a = -1, z = -1;
-        for (int i = 0; i < m.slots.size(); i++) { Slot s = m.getSlot(i); if (s.container == g.getInventory()) { if (a < 0) a = i; z = i; } else if (s.hasItem()) full.add(i + ": " + Stacks.say(s.getItem()) + (s.mayPickup(g) ? "" : " (can't be taken)")); else free.add("" + i); }
-        String kinds = kinds(g, m); return (full.isEmpty() ? "" : ". SLOTS: " + String.join(" | ", full)) + (free.isEmpty() ? "" : ". Empty slots: " + runs(free)) + (kinds.isEmpty() ? "" : ". By the window's own code they are: " + kinds) + (a < 0 ? "" : ". Your pack is " + a + "-" + z);
+        List<String> full = new ArrayList<>(); Map<String, List<String>> free = new java.util.LinkedHashMap<>(); Map<Class<?>, Integer> mute = new java.util.HashMap<>(); int a = -1, z = -1;
+        for (int i = 0; i < m.slots.size(); i++) { Slot s = m.getSlot(i); if (s.container == g.getInventory()) { if (a < 0) a = i; z = i; } else if (s.hasItem()) full.add(i + ": " + Stacks.say(s.getItem()) + (s.mayPickup(g) ? "" : " (can't be taken)")); else { String tip = mute.getOrDefault(s.getClass(), 0) > 2 ? "" : Client.of(g).tip(s).replace(Client.DARK, "?"); mute.merge(s.getClass(), tip.isEmpty() ? 1 : -9, Integer::sum); free.computeIfAbsent(tip, k -> new ArrayList<>()).add("" + i); } } // (a kind of slot that says nothing three times has nothing to say)
+        String kinds = kinds(g, m); return (full.isEmpty() ? "" : ". SLOTS: " + String.join(" | ", full)) + (free.isEmpty() ? "" : ". Empty slots: " + String.join(", ", free.entrySet().stream().map(e -> runs(e.getValue()) + (e.getKey().isEmpty() ? "" : " (" + e.getKey() + ")")).toList())) + (kinds.isEmpty() ? "" : ". By the window's own code they are: " + kinds) + (a < 0 ? "" : ". Your pack is " + a + "-" + z);
     }
     private static String runs(List<String> n) { List<String> out = new ArrayList<>(); for (int i = 0; i < n.size(); ) { int j = i; while (j + 1 < n.size() && Integer.parseInt(n.get(j + 1)) == Integer.parseInt(n.get(j)) + 1) j++; out.add(i == j ? n.get(i) : n.get(i) + "-" + n.get(j)); i = j + 1; } return String.join(", ", out); }
     /** What each slot is for, where its class says it: a fuel, an output; "" when they're all one kind. */
@@ -137,7 +137,7 @@ public final class Window {
     public static Move key(String what) {
         return new Step("the key " + what, 1, c -> { if (!c.keys()) return null; String w = flat(what); List<String> is = c.keys.keySet().stream().filter(k -> flat(k).equals(w) || flat(label(k)).equals(w)).toList(); if (is.isEmpty() && !w.isEmpty()) is = c.keys.keySet().stream().filter(k -> flat(label(k)).contains(w)).toList();
             if (is.size() != 1) return End.cant((is.isEmpty() ? w.isEmpty() ? "" : "no mod here has a key called that. " : "more than one is called that. ") + "The mods' keys: " + String.join(" | ", (is.isEmpty() ? c.keys.keySet() : is).stream().map(k -> label(k) + " (" + c.keys.get(k).getModInfos().get(0).getDisplayName() + ")").toList()));
-            String id = is.get(0); Mods.Code code = Mods.of(c.keys.get(id)); if (code == null) return null; if (code.keys().isEmpty()) return End.cant("I found nothing in that mod that listens for " + label(id)); return c.key(code, id) ? End.done("pressed " + label(id)) : End.cant("nothing in that mod takes " + label(id) + " as things are"); });
+            String id = is.get(0); Mods.Code code = Mods.of(c.keys.get(id)); if (code == null) return null; if (code.keys().isEmpty()) return End.cant("I found nothing in that mod that listens for " + label(id)); return c.key(code, id) ? End.done("pressed " + label(id)) : End.cant("nothing in that mod takes " + label(id) + " as things are, as far as can be told here"); });
     }
     private static String label(String key) { return Component.translatable(key).getString(); }
 

@@ -39,6 +39,7 @@ final class Mods {
     /** What one mod file's client code takes, each a method {class, name, descriptor}: hears: the server's messages, by their class; opens: those of them that put a screen up; windows: where it says which screen draws which window; keys: what listens for one; starts: what a player's game runs of it at the start and a server doesn't: {class} alone: a class both start with; shows: a right-click's own code that puts a screen up without the server; draws: a window's class to the screens made from one. */
     record Code(IModFile file, Map<String, List<String[]>> hears, Set<String> opens, List<String[]> windows, List<String[]> keys, List<String[]> starts, List<String[]> shows, Map<String, List<String>> draws) {}
 
+    /** What lies in the mods' files for a player's game to read: how a screen is laid out, a book's pages. */ static volatile net.minecraft.server.packs.resources.ResourceManager assets;
     private static volatile Map<String, IModFile> home; private static Map<String, List<String>> kids; private static volatile Map<IModFile, List<String>> binders;
     private static final Map<IModFile, Code> read = new ConcurrentHashMap<>(); private static final Set<Object> asked = ConcurrentHashMap.newKeySet();
     private static final ExecutorService READER = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "claude-mods-reader"); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); return t; });
@@ -62,6 +63,9 @@ final class Mods {
         Code c = read.get(f); if (c != null) return c;
         later(f, () -> { Code r = NONE; try { r = read(f); } finally { read.put(f, r); } }); return null;
     }
+    /** It changes the game's own widgets, and what it builds on is what it made of them. */
+    static boolean rewrites(IModFile f) { return f != null && rewrites.computeIfAbsent(f, k -> k.getScanResult().getAnnotations().stream().anyMatch(a -> a.annotationType().getClassName().equals("org.spongepowered.asm.mixin.Mixin") && String.valueOf(a.annotationData().get("value")).contains("net/minecraft/client/gui/components/AbstractWidget;") && bytes(a.clazz().getInternalName()) instanceof byte[] b && (new ClassReader(b).getAccess() & Opcodes.ACC_INTERFACE) == 0)); }
+    private static final Map<IModFile, Boolean> rewrites = new ConcurrentHashMap<>();
     private static final Code NONE = new Code(null, Map.of(), Set.of(), List.of(), List.of(), List.of(), List.of(), Map.of());
     /** The mod files with keys of their own, each with the classes that name one. null: still being read. */
     static Map<IModFile, List<String>> binders() {
@@ -74,6 +78,7 @@ final class Mods {
         if (home != null) return; Map<String, IModFile> in = new HashMap<>(); kids = new HashMap<>();
         for (var f : ModList.get().getModFiles()) for (var c : f.getFile().getScanResult().getClasses()) { String n = c.clazz().getInternalName(); if (game(n) || in.putIfAbsent(n, f.getFile()) != null) continue;
             if (c.parent() != null) kids.computeIfAbsent(c.parent().getInternalName(), k -> new ArrayList<>()).add(n); for (var i : c.interfaces()) kids.computeIfAbsent(i.getInternalName(), k -> new ArrayList<>()).add(n); }
+        assets = new net.minecraft.server.packs.resources.MultiPackResourceManager(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, ModList.get().getModFiles().stream().map(f -> net.neoforged.neoforge.resource.ResourcePackLoader.createPackForMod(f).openPrimary(new net.minecraft.server.packs.PackLocationInfo(f.getFile().getFileName(), net.minecraft.network.chat.Component.empty(), net.minecraft.server.packs.repository.PackSource.DEFAULT, java.util.Optional.empty()))).toList());
         home = in;
     }
     private static Set<String> under(String cls) { Set<String> out = new HashSet<>(); Deque<String> grow = new ArrayDeque<>(List.of(cls)); while (!grow.isEmpty()) for (String k : kids.getOrDefault(grow.poll(), List.of())) if (out.add(k)) grow.add(k); return out; }
@@ -101,23 +106,24 @@ final class Mods {
         Map<String, List<String[]>> hears = new HashMap<>(); Set<String> opens = new HashSet<>();
         for (String p : msgs) { if (file(p) != f) continue; List<Meth> c = new ArrayList<>(takes.getOrDefault(p, List.of())); Set<String> had = new HashSet<>(); for (String n = p; n != null; n = sup.get(n)) for (Meth m : all.values()) if (m.in.equals(n) && !m.stat && !m.other() && !m.name.startsWith("lambda$") && had.add(m.name + m.desc)) c.add(m);
             List<Meth> roots = c.stream().filter(m -> callers.getOrDefault(m.key(), Set.of()).stream().noneMatch(k -> k != m && c.contains(k))).toList(); if (roots.isEmpty()) continue;
-            hears.put(p, roots.stream().map(Meth::by).toList()); if (roots.stream().anyMatch(m -> reaches(m, all, "net/minecraft/client/Minecraft.setScreen("))) opens.add(p); }
+            hears.put(p, roots.stream().map(Meth::by).toList()); if (roots.stream().anyMatch(m -> reaches(m, all, OPENS))) opens.add(p); }
         Set<Meth> windows = new LinkedHashSet<>(), keys = new LinkedHashSet<>();
         for (Meth m : all.values()) {
             if (m.window[0]) { windows.add(m); windows.add(top(m, callers)); } // (it hands on what makes a screen of a window, his pack and a title)
             if (m.calls.stream().anyMatch(c -> c.contains(".register") && c.contains("Lnet/minecraft/world/inventory/MenuType;") && !c.contains("(Lnet/minecraft/world/inventory/MenuType;)"))) windows.add(top(m, callers)); // (named by the call, whoever's it is: the loader's event, the game's own list, a library's)
-            if (m.takes("net/neoforged/neoforge/client/event/") && !m.takes("net/neoforged/neoforge/client/event/Register") && (reaches(m, all, ".consumeClick()Z") || reaches(m, all, "net/minecraft/client/KeyMapping.isDown()Z") || reaches(m, all, ".isActiveAndMatches(") || reaches(m, all, "net/minecraft/client/KeyMapping.matches("))) keys.add(m); }
-        Set<Meth> late = new LinkedHashSet<>(); for (Meth m : all.values()) if (m.calls.stream().anyMatch(c -> c.endsWith(".consumeClick()Z") || c.startsWith("net/minecraft/client/KeyMapping.isDown(") || c.startsWith("net/minecraft/client/KeyMapping.matches(") || c.contains(".isActiveAndMatches("))) { Set<Meth> been = new HashSet<>(); Meth k = m; while (k != null && been.add(k) && !handed.contains(k.key())) { Meth up = callers.getOrDefault(k.key(), Set.of()).stream().filter(x -> !been.contains(x)).findFirst().orElse(null); if (up == null) break; k = up; } if (!keys.contains(k) && !k.name.endsWith("init>")) late.add(k); } keys.addAll(late); // (told of it by a library's event, or by a change to the game's own code)
-        List<String[]> shows = all.values().stream().filter(m -> !m.bare && CLICKED.matcher(m.desc).matches() && reaches(m, all, "net/minecraft/client/Minecraft.setScreen(")).map(Meth::by).toList();
+            if (m.takes("net/neoforged/neoforge/client/event/") && !m.takes("net/neoforged/neoforge/client/event/Register") && (reaches(m, all, KEYED) || (m.takes("net/neoforged/neoforge/client/event/InputEvent$Key") || m.takes("net/neoforged/neoforge/client/event/ScreenEvent$Key")) && reaches(m, all, c -> c.startsWith("net/minecraft/client/KeyMapping.getKey(")))) keys.add(m); } // (some compare the key's number themselves)
+        Set<Meth> late = new LinkedHashSet<>(); for (Meth m : all.values()) if (m.calls.stream().anyMatch(KEYED)) { Set<Meth> been = new HashSet<>(); Meth k = m; while (k != null && been.add(k) && !handed.contains(k.key())) { Meth up = callers.getOrDefault(k.key(), Set.of()).stream().filter(x -> !been.contains(x)).findFirst().orElse(null); if (up == null) break; k = up; } if (!keys.contains(k) && !k.name.endsWith("init>")) late.add(k); } keys.addAll(late); // (told of it by a library's event, or by a change to the game's own code)
+        List<String[]> shows = all.values().stream().filter(m -> !m.bare && CLICKED.matcher(m.desc).matches() && reaches(m, all, OPENS)).map(Meth::by).toList();
         Map<String, List<String>> draws = new HashMap<>(); for (Meth m : all.values()) if (m.name.equals("<init>") && m.desc.endsWith(";Lnet/minecraft/world/entity/player/Inventory;Lnet/minecraft/network/chat/Component;)V") && Type.getArgumentTypes(m.desc).length == 3) draws.computeIfAbsent(Type.getArgumentTypes(m.desc)[0].getInternalName(), k -> new ArrayList<>()).add(m.in);
         List<String[]> starts = new ArrayList<>(); for (var a : f.getScanResult().getAnnotations()) if (a.annotationType().getInternalName().equals("net/neoforged/fml/common/Mod") && a.targetType() == java.lang.annotation.ElementType.TYPE) { String c = a.clazz().getInternalName(), on = String.valueOf(a.annotationData().get("dist")); if (on.contains("CLIENT") && !on.contains("SERVER")) all.values().stream().filter(m -> m.in.equals(c) && m.name.equals("<init>")).map(Meth::by).forEach(starts::add); else if (!on.contains("SERVER") || on.contains("CLIENT")) starts.add(new String[] {c}); }
         for (Meth m : all.values()) if (m.takes(SETUP) && !m.bare && callers.getOrDefault(m.key(), Set.of()).stream().noneMatch(k -> k != m && k.takes(SETUP))) starts.add(m.by());
         return new Code(f, hears, opens, windows.stream().map(Meth::by).toList(), keys.stream().map(Meth::by).toList(), starts, shows, draws);
     }
     private static final java.util.regex.Pattern CLICKED = java.util.regex.Pattern.compile(".*\\)Lnet/minecraft/world/(InteractionResult|InteractionResultHolder|ItemInteractionResult);");
+    private static final java.util.function.Predicate<String> OPENS = c -> c.contains("net/minecraft/client/Minecraft.setScreen("), KEYED = c -> c.endsWith(".consumeClick()Z") || c.contains(".isActiveAndMatches(") || c.startsWith("net/minecraft/client/KeyMapping.isDown(") || c.startsWith("net/minecraft/client/KeyMapping.matches(");
     private static final String SETUP = "net/neoforged/fml/event/lifecycle/FMLClientSetupEvent";
     private static Meth top(Meth m, Map<String, Set<Meth>> callers) { Set<Meth> been = new HashSet<>(); while (been.add(m)) { Meth at = m; Meth up = callers.getOrDefault(m.key(), Set.of()).stream().filter(k -> !been.contains(k) && !k.name.equals("<init>") && !k.name.equals("<clinit>")).findFirst().orElse(null); if (up == null || at.takes("net/neoforged/neoforge/client/event/Register")) return at; m = up; } return m; }
-    private static boolean reaches(Meth m, Map<String, Meth> all, String what) {
-        Set<Meth> been = new HashSet<>(List.of(m)); List<Meth> now = List.of(m); for (int deep = 0; deep < 8 && !now.isEmpty(); deep++) { List<Meth> next = new ArrayList<>(); for (Meth k : now) for (String c : k.calls) { if (c.contains(what)) return true; Meth to = all.get(c); if (to != null && been.add(to)) next.add(to); } now = next; } return false;
+    private static boolean reaches(Meth m, Map<String, Meth> all, java.util.function.Predicate<String> what) {
+        Set<Meth> been = new HashSet<>(List.of(m)); List<Meth> now = List.of(m); for (int deep = 0; deep < 8 && !now.isEmpty(); deep++) { List<Meth> next = new ArrayList<>(); for (Meth k : now) for (String c : k.calls) { if (what.test(c)) return true; Meth to = all.get(c); if (to != null && been.add(to)) next.add(to); } now = next; } return false;
     }
 }

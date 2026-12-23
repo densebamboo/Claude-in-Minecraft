@@ -69,7 +69,7 @@ final class Dig implements Move {
             if (walk == null) walk = new Walk(() -> at, 6, v -> { Vec3 eye = eye(g, v); return !floats(g, v) && (sight(g, eye, at) != null || through(g, eye, at, theirs) != null || !foot && bares(g, v)); }, foot, theirs).known(foot);
             End e = walk.tick(g, k); return e == null || e.ok() ? null : e;
         }
-        if (walk != null || stand == null) { stand = walk == null ? null : walk.end(); if (stand == null || stand.distanceTo(g.position()) > 1.2) stand = g.position().add(g.getDeltaMovement().scale(4)); } // (or where he comes to rest)
+        if (walk != null || stand == null) { stand = walk == null ? null : walk.end(); if (stand == null || stand.distanceTo(g.position()) > 1.2) stand = g.position().add(g.getDeltaMovement().scale(4)); if (g.isInWater()) { Vec3 down = net.minecraft.world.entity.Entity.collideBoundingBox(g, new Vec3(0, -0.5, 0), g.getBoundingBox().move(stand.subtract(g.position())), g.level(), List.of()); if (down.y > -0.5) stand = stand.add(0, down.y - 0.1, 0); } } // (or where he comes to rest; in water right down on the ground under it, and a little into it: he brakes a tenth before it, bobbed there and dug at a fifth of the pace)
         walk = null; hold(g, k, h, tool(g, s, with), r -> how = r); if (g.isInWater() && stand.distanceTo(g.position()) < 1.5) Walk.hold(g, k, stand);
         return null;
     }

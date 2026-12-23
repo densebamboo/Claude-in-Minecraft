@@ -31,7 +31,7 @@ public final class Fight implements Move {
         });
 
     private final ClaudeEntity p; private final Predicate<LivingEntity> who; private final String what; private final int count; private final Boolean bow;
-    private LivingEntity foe; private Vec3 seen; private int killed, from = -1, gone, waited, apart, idle; private double nearest = 99, was; private float health, lost; private boolean shoots; private Walk walk; private BlockPos goal; private double within;
+    LivingEntity foe; private Vec3 seen; private int killed, from = -1, gone, waited, apart, idle; private double nearest = 99, was; private float health, lost; private boolean shoots; private Walk walk; private BlockPos goal; private double within;
 
     /** @param bow true: from afar only; false: by hand only; null: by hand, and with the bow at what his hand can't get to */
     public Fight(ClaudeEntity p, String what, Predicate<LivingEntity> who, int count, Boolean bow) { this.p = p; this.what = what; this.who = who; this.count = count; this.bow = bow; }
@@ -43,7 +43,7 @@ public final class Fight implements Move {
         if (foe != null && !foe.isAlive()) { if (foe.isDeadOrDying()) killed++; foe = null; if (killed >= count) return End.done("killed " + tally()); }
         if (foe == null) { var all = Perception.known(p, LivingEntity.class, m -> !(m instanceof Player || m instanceof OwnableEntity o && o.getOwnerUUID() != null) && who.test(m)); foe = all.stream().filter(p::hasLineOfSight).findFirst().orElse(killed > 0 || all.isEmpty() ? null : all.getFirst()); // (none in sight: the nearest he knows of, he goes and looks)
             if (foe == null) return killed > 0 ? End.done("killed " + tally() + "; no other " + what + " in sight") : End.cant("you neither see nor hear a " + what); nearest = was = 99; apart = waited = 0; shoots = Boolean.TRUE.equals(bow); seen = Perception.believedAt(p, foe); }
-        boolean sees = foe.level() == p.level() && p.hasLineOfSight(foe) && Perception.aware(p, foe); Vec3 now = sees ? foe.position() : Perception.believedAt(p, foe); if (now != null) { if (now.distanceTo(seen) > 1) gone = 0; seen = now; } // (or where he hears it)
+        boolean sees = foe.level() == p.level() && r.sees(foe) && Perception.aware(p, foe); Vec3 now = sees ? foe.position() : Perception.believedAt(p, foe); if (now != null) { if (now.distanceTo(seen) > 1) gone = 0; seen = now; } // (or where he hears it)
         if (!sees) return search(k); gone = 0; k.foe = foe;
         double off = p.getEyePosition().distanceTo(Keys.near(p, foe)); idle = shoots || off < nearest - 0.5 || Keys.reaches(p, foe) ? 0 : idle + 1; if (idle > 0 && idle % 20 == 0) Body.why(p, noBlow(), "no blow at the {} at {} from {}, {} off (Fight.tick)", name(), foe.position(), p.position(), off); if (off < nearest - 0.5) { nearest = off; apart = 0; } else if (off > reach()) apart++; else apart = 0;
         boolean hand = foe.getY() - p.getEyeY() - 1.25 < reach() - 0.1; if (shoots && bow == null && hand && off <= reach() + 0.5) shoots = false; // (it has come to his sword; 1.25: a jump)
@@ -113,7 +113,7 @@ public final class Fight implements Move {
         k.walk = best;
     }
     /** With a bow it does nothing by hand: right up to it, a blow with every charge and no wait for a falling one, or its next arrow is there before it's dead. */
-    private boolean archer() { return foe instanceof Mob m && m.getMainHandItem().getItem() instanceof net.minecraft.world.item.ProjectileWeaponItem; }
+    private boolean archer() { return foe instanceof Mob m && Reflex.bow(m); }
     /** The one he fights and whoever else is after him, near enough to matter. */
     private java.util.List<Mob> after() { return Perception.known(p, Mob.class, p.getBoundingBox().inflate(10), m -> m.isAlive() && (m == foe || m.getTarget() == p)); }
     /** How many blocks a blow or a shot of that one throws him from there before he's over a drop; 99: not in six. (1.2 is the least: blocked, and steering against it.) */

@@ -132,7 +132,9 @@ public final class Reflex {
         if (flees) { if (p.tickCount - hidAt > 600) hides = p.tickCount; hidAt = p.tickCount; if (his != null && Body.of(p).asked > hides) { bold = his; flees = false; } } // (he was told of it, and orders that all the same: it goes on under fire)
         tight &= dies || flees; boolean hid = (dies || flees) && safe(p.position(), after(), 20, tight); if (!hid) held = 0;
         beset = duel == null && close != null && close.isWithinMeleeAttackRange(p) ? beset + 1 : 0; boolean leaves = walks && !digs && beset < 20, off = (dies || flees) && !hid && p.tickCount >= shut; // (a way of his goes on, past them too, as long as it does get him off)
-        if ((dies || flees) && archer != null && !shield() && p.tickCount < shut && p.hasLineOfSight(archer) && shuts(k, archer)) { duel = null; note(archer, k); return; } // (no way out of its sight: a block between them, and what's behind it goes on)
+        boolean rim = archer != null && !shield() && !(his != null && his.stays()) && !(his instanceof Fight) && p.onGround() && (lean > 0 || !walks && (digs || clicks || k.walk.horizontalDistanceSqr() < 1e-6) && p.hasLineOfSight(archer) && Fight.over(p, p.position(), archer) <= 2); if (!rim) lean = 0; // (he stands where a hit of its throws him over a drop: death 55, the second arrow, eight down from his own pillar)
+        if (((dies || flees) && p.tickCount < shut || rim) && archer != null && !shield() && p.hasLineOfSight(archer) && shuts(k, archer) || rim && leans(k, archer)) { if (rim) does = "a hit of its would throw you down from there: you set a block between it and you"; duel = null; note(archer, k); return; } // (no way out of its sight: a block between them, and what's behind it goes on)
+        if (rim && Place.slot(p, Walk::builds) < 0) { does = "a hit of its would throw you down from there, and you have no block to set between you"; note(archer, k); does = null; }
         if (duel != null) idle = Keys.reaches(p, rival) ? 0 : idle + 1;
         if (duel != null && (!rival.isAlive() || stays || his instanceof Fight || leaves && his != job /* (sent off in the middle of it) */ || rival.distanceTo(p) > 6 && (shield() || !shoots(rival)) || idle > 60 && !shoots(rival))) { duel = null; if (idle > 60) tired = p.tickCount + 100; }
         if (duel == null && hitBack && !off && !stays && !(his instanceof Fight) && !clicks && !bites) { Mob one = close != null && !leaves ? close : fire && !flees ? archer : null; if (one != null && (p.tickCount >= tired || on == one)) { rival = one; job = his; idle = 0; duel = new Fight(p, "one", m -> m == rival, 1, null); } }
@@ -417,6 +419,13 @@ public final class Reflex {
         if (seen) return false; go(k, null); k.walk = Vec3.ZERO; k.jump = false; does = "you wait behind your block till it's out"; return true;
     }
 
+    /** No spot he can click for that block: out over the edge to that side, crouched, till he sees the face it goes on; that one set, back off it, and the next goes on top. False: no block on him, or it's no use. */
+    private boolean leans(Keys k, Mob m) {
+        if (Place.slot(p, Walk::builds) < 0 || lean > 40) return false; if (lean++ == 0) stood = p.blockPosition();
+        Vec3 to = m.position().subtract(Vec3.atBottomCenterOf(stood)).multiply(1, 0, 1), back = Vec3.atBottomCenterOf(stood).subtract(p.position()).multiply(1, 0, 1); boolean set = solid(stood.relative(Direction.getNearest(to.x, 0, to.z)).below()); if (set && back.length() < 0.1) { lean = 0; return false; }
+        go(k, null); k.walk = (set ? back : to).normalize(); k.sprint = k.jump = false; k.sneak = true; return true;
+    }
+    private int lean; private BlockPos stood;
     /** Two or more at him: out between them at a run, the one of sixteen ways on which they're at him for the fewest ticks and he ends up furthest from them, each of them coming at him meanwhile. False: no crowd, or no way that gets him on and out of their reach (in a nook the furthest from them was its corner, and he pressed into that; death 31), or they'd only get at him by it. */
     private boolean breaks(Keys k) {
         var crowd = onHim(4); if (crowd.size() < 2 || p.isInWater()) return false;

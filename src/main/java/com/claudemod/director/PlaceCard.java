@@ -263,12 +263,14 @@ public final class PlaceCard {
     }
     /** How much a kind of block seen n times says: a wall of one is one choice, not fifty. */
     private static double weight(int n) { return Math.min(2, Math.log(1 + n) / 2); }
+    /** One thing that wide is as many houses side by side as fit in it: nobody's one house is 118 across (a stronghold, seen from inside, was one house and no name, stage 3363). */
+    public static int houses(int wide) { return 1 + wide / 48; }
     /** How many separate builds those blocks make: more than 3 of open ground between two is two of them; a path joins nothing. */
     private static int builds(ServerLevel level, Set<BlockPos> at) {
         Set<Long> left = new java.util.HashSet<>(); for (BlockPos q : at) if (!level.getBlockState(q).is(Blocks.DIRT_PATH)) left.add(net.minecraft.world.level.ChunkPos.asLong(q.getX(), q.getZ())); int n = 0;
-        while (!left.isEmpty()) { var next = new java.util.ArrayDeque<Long>(); long a = left.iterator().next(); left.remove(a); next.add(a); int big = 0;
-            while (!next.isEmpty()) { long c = next.poll(); big++; int x = net.minecraft.world.level.ChunkPos.getX(c), z = net.minecraft.world.level.ChunkPos.getZ(c); for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) { long q = net.minecraft.world.level.ChunkPos.asLong(x + dx, z + dz); if (left.remove(q)) next.add(q); } }
-            if (big >= 4) n++; } // (a lone torch or post is no build)
+        while (!left.isEmpty()) { var next = new java.util.ArrayDeque<Long>(); long a = left.iterator().next(); left.remove(a); next.add(a); int big = 0, x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z0 = x0, z1 = x1;
+            while (!next.isEmpty()) { long c = next.poll(); big++; int x = net.minecraft.world.level.ChunkPos.getX(c), z = net.minecraft.world.level.ChunkPos.getZ(c); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) { long q = net.minecraft.world.level.ChunkPos.asLong(x + dx, z + dz); if (left.remove(q)) next.add(q); } }
+            if (big >= 4) n += houses(Math.max(x1 - x0, z1 - z0)); } // (a lone torch or post is no build)
         return n;
     }
     /** What the built things he has seen within 48 look most like, and how sure that makes him: his own and other players' blocks left out, a look all round first. */

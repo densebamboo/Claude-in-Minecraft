@@ -133,7 +133,7 @@ public final class Question {
     }
     /** ... with the death itself: what he had on him, or that nothing is left of it. "": nothing fell. */
     static String lost(ClaudeEntity g) {
-        var l = DeathLog.of(g); var d = l.isEmpty() ? null : l.get(l.size() - 1); if (d == null || d.told >= 0 || Math.abs(g.level().getGameTime() - d.time) > 20 * 120) return "";
+        var l = DeathLog.of(g); var d = l.isEmpty() ? null : l.get(l.size() - 1); if (d == null || d.told >= 0 || d.what.isEmpty() || Math.abs(g.level().getGameTime() - d.time) > 20 * 120) return "";
         return " " + (d.pending() ? pile(g, d) : "What you had on you: " + Job.words(d.status) + ".");
     }
     /** What came up on a job that he should know, once a job. It goes on. */

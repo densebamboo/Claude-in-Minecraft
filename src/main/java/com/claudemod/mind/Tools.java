@@ -519,6 +519,7 @@ public final class Tools {
     }
     /** How long till it's light, for one shut in for the night. */
     static String dawn(ClaudeEntity g) { long t = g.level().getDayTime() % 24000; return g.level().dimensionType().hasFixedTime() || t < 12542 || t > 23460 ? "" : "; it's light in " + (23460 - t) / 20 + " s"; }
+    public static boolean dark(ClaudeEntity g, BlockPos p) { return g.level().dimensionType().ambientLight() == 0 && com.claudemod.entity.life.FarSight.there(g.level(), p, p) && g.level().getMaxLocalRawBrightness(p) == 0; }
     /** What he carries, each kind once; a used tool with the wear its bar shows. */
     private static List<String> pack(ClaudeEntity g) {
         List<String> out = new ArrayList<>(); Map<net.minecraft.world.item.Item, Integer> has = new LinkedHashMap<>(); for (ItemStack s : g.getInventory().items) if (!s.isEmpty()) has.merge(s.getItem(), s.getCount(), Integer::sum);
@@ -539,7 +540,7 @@ public final class Tools {
         String in = com.claudemod.entity.life.FarSight.in(g, g.blockPosition()); return "You're at " + Job.xyz(g.blockPosition()) + " in the " + g.level().dimension().location().getPath() + ", " + com.claudemod.director.PlaceCard.biomeAt((ServerLevel) g.level(), g.blockPosition()) + (in.isEmpty() ? "" : ", in what looks like " + in) + ", health " + (int) Math.ceil(g.getHealth()) + ", food " + g.getFoodData().getFoodLevel() + (g.isSleeping() ? ", asleep in bed" : "") + (g.level().dimensionType().hasFixedTime() ? "" : t < 12542 ? ", daytime" : ", night" + dawn(g)) + (Hands.windowOpen(g) ? ", a window open" : "") + "." + com.claudemod.body.Body.feels(g) + screen(g)
                 + (g.getInventory().armor.stream().allMatch(ItemStack::isEmpty) ? " No armor on." : "") + (g.getInventory().contains(s -> s.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SHIELD_BLOCK)) ? "" : " No shield.") + arm(g) + eat(g) + (worn(g).isEmpty() ? "" : " Worn and in your other hand: " + String.join(", ", worn(g)) + ".") + " In hand: " + (g.getMainHandItem().isEmpty() ? "nothing" : Knowledge.id(g.getMainHandItem().getItem())) + "."
                 + g.getActiveEffects().stream().map(e -> " On you: " + e.getEffect().value().getDisplayName().getString() + (e.getAmplifier() > 0 ? " " + (e.getAmplifier() + 1) : "") + (e.isInfiniteDuration() ? "." : ", " + e.getDuration() / 20 + " s.")).collect(java.util.stream.Collectors.joining())
-                + (g.level().dimensionType().ambientLight() == 0 && g.level().getMaxLocalRawBrightness(BlockPos.containing(g.getEyePosition())) == 0 ? " It's pitch dark here." : "") + (com.claudemod.body.Fight.drops(g).isEmpty() ? "" : " A drop right beside you: " + com.claudemod.body.Fight.drops(g) + ".") + (after(g).isEmpty() ? "" : " Near you:" + after(g).substring(5) + ".");
+                + (dark(g, BlockPos.containing(g.getEyePosition())) ? " It's pitch dark here." : "") + (com.claudemod.body.Fight.drops(g).isEmpty() ? "" : " A drop right beside you: " + com.claudemod.body.Fight.drops(g) + ".") + (after(g).isEmpty() ? "" : " Near you:" + after(g).substring(5) + ".");
     }
     /** Nothing on him hits like even a wooden sword, and what he has makes one or doesn't. */
     private static String arm(ClaudeEntity g) {

@@ -127,7 +127,7 @@ public final class Reflex {
     public void tick(Keys k) {
         bolts = keeps = false; acts(k); if (!bolts) floor(k); if (!keeps) run = null; else lost();
         if (k.hit != null && !p.onGround() && p.isSprinting() && lands(k.walk, false, k.sprint, 1) && !lands(k.walk, false, false, 0.6)) k.hit = null; // (a blow at a sprint takes four tenths of his pace, Player.attack: in the middle of a leap he fell short by it)
-        if (p.tickCount % 5 == 0 && !(Body.of(p).move instanceof Fight)) warns();
+        if (p.tickCount % 5 == 0 && !(Body.of(p).move instanceof Fight)) { warns(); crowd(); }
         if (p.isInWater() && (p.isUnderWater() || !p.onGround()) && k.walk.lengthSqr() < 1e-6 && !k.jump && !k.sneak && k.work == null && !Window.up(p)) { k.jump = true; because("you tread water, your head over it"); } // (nothing to do, or he's still finding the way: his head stays over the water)
     }
     /** What his order has lost to that: ticks without a turn, and where he was at the first of them. He hears it after 8 s, and each time it has doubled (death 28, the dragon run of 12-23: 95 s and 110 blocks away from the hole he was digging, and no word of it; stage 3120). */
@@ -237,13 +237,21 @@ public final class Reflex {
     /** Whom it's after: him, or the one he's with. */
     private String whom(Mob m) { return m.getTarget() == null || m.getTarget() == p ? "you" : m.getTarget().getName().getString(); }
     private void note(Mob who, Keys k) {
-        if (p.tickCount - last > QUIET) told.clear(); last = p.tickCount; boolean first = told.isEmpty();
+        boolean first = quiet();
         if ((who == null || who != k.foe) && told.add((who == null ? "" : who.getType() + whom(who)) + does)) Body.tell(p, (who == null ? coming == null ? "Your body acts by itself" : "A shot is coming at you" : "A " + who.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + ", " + Math.round(who.distanceTo(p)) + " off at " + Fight.at(who.position()) + ", is on " + whom(who)) + ": " + does + ". " + Math.round(p.getHealth()) + " of " + Math.round(p.getMaxHealth()) + " health" + (who == null ? "" : takes(who)) + "." + (blocks && !p.getOffhandItem().canPerformAction(ItemAbilities.SHIELD_BLOCK) && find(s -> s.canPerformAction(ItemAbilities.SHIELD_BLOCK)) >= 0 ? " Your shield is in your pack, not in your left hand." : ""), first);
     }
     /** One he sees coming at him, there within five seconds, or with its bow on him: a fact for his mind while there's time left, once for each (on him at three blocks was the first he heard of it). */
     private void warns() {
         Mob m = Perception.known(p, Mob.class, p.getBoundingBox().inflate(24), x -> x.isAlive() && x.getTarget() != null && (x.getTarget() == p || x.getTarget() == p.owner())).stream().filter(x -> !warned.contains(x.getUUID()) && x.distanceTo(x.getTarget()) > 5 && p.hasLineOfSight(x) && there(x) <= 5).min(java.util.Comparator.comparingDouble(this::there)).orElse(null); if (m == null) return; if (warned.size() > 200) warned.clear(); warned.add(m.getUUID());
-        if (p.tickCount - last > QUIET) told.clear(); last = p.tickCount; boolean first = told.isEmpty(), bow = shoots(m); told.add("comes"); Body.tell(p, "A " + m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + ", " + Math.round(m.distanceTo(p)) + " off at " + Fight.at(m.position()) + ", " + (bow ? "has " + whom(m) + " in its sight, and it shoots" : "is coming at " + whom(m) + ": there in about " + Math.max(1, Math.round(there(m))) + " s") + "." + (m.getTarget() != p ? "" : " " + Math.round(p.getHealth()) + " of " + Math.round(p.getMaxHealth()) + " health" + takes(m) + "."), first);
+        boolean first = quiet(), bow = shoots(m); told.add("comes"); Body.tell(p, "A " + m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + ", " + Math.round(m.distanceTo(p)) + " off at " + Fight.at(m.position()) + ", " + (bow ? "has " + whom(m) + " in its sight, and it shoots" : "is coming at " + whom(m) + ": there in about " + Math.max(1, Math.round(there(m))) + " s") + "." + (m.getTarget() != p ? "" : " " + Math.round(p.getHealth()) + " of " + Math.round(p.getMaxHealth()) + " health" + takes(m) + "."), first);
+    }
+    /** Nothing was on him till now: what he hears first wakes him. */
+    private boolean quiet() { if (p.tickCount - last > QUIET) { told.clear(); many = 1; } last = p.tickCount; return told.isEmpty(); }
+    private int many = 1;
+    /** Several on him at once: that wakes him, and again when they're twice as many. (Death 69: eight lines about creepers and skeletons rode along while he sat in `wait`.) */
+    private void crowd() {
+        var on = onHim(24); if (on.size() < 2) return; quiet(); if (on.size() < 2 * many) return; many = on.size(); told.add("many"); on.sort(java.util.Comparator.comparingDouble(p::distanceToSqr));
+        Body.tell(p, many + " on you at once: " + on.stream().limit(6).map(m -> "a " + m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " " + Math.round(m.distanceTo(p)) + " off").collect(java.util.stream.Collectors.joining(", ")) + (many > 6 ? " ..." : "") + ". " + Math.round(p.getHealth()) + " of " + Math.round(p.getMaxHealth()) + " health, one hit of each takes " + Math.round(on.stream().filter(m -> !(m instanceof Creeper)).mapToDouble(this::hurts).sum()) + ".", true);
     }
     private final java.util.Set<UUID> warned = new java.util.HashSet<>();
     /** In how many seconds it's at the one it's after, by its steady pace; 99: it isn't on its way there. */

@@ -58,6 +58,8 @@ public final class Body {
         Ghost z = new Ghost(g); for (int n = 0; n < 20 && (z.v.horizontalDistance() > 1e-3 || !z.ground); n++) z.tick(null, false, false); return z.at.y < g.getY() - 1.01;
     }
 
+    /** He set that block only to get somewhere, and it stands. */
+    public static boolean sets(ClaudeEntity g, BlockPos p) { return on() && of(g).set.containsKey(p); }
     /** A look of his named that block: he has seen it. */
     public static void saw(ClaudeEntity g, BlockPos p) { if (on()) of(g).seen.add(p.asLong()); }
 

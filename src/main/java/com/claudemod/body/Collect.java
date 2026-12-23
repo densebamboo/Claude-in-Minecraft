@@ -165,6 +165,6 @@ final class Collect implements Move {
     /** Why that block had better stay, or null. */
     static String stands(ClaudeEntity g, Way w, BlockPos p, boolean theirs) {
         ServerLevel l = g.serverLevel(); for (Direction d : Direction.values()) { BlockPos q = p.relative(d); if (l.getFluidState(q).is(FluidTags.LAVA) && w.seen(q.getX(), q.getY(), q.getZ())) return "there's lava against it"; }
-        String who = theirs ? null : Owners.whose(g, p); return who == null ? null : who + "'s";
+        return theirs ? null : Owners.stays(g, p);
     }
 }

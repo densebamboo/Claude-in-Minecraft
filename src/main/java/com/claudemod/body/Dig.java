@@ -65,14 +65,14 @@ final class Dig implements Move {
     private String no(ClaudeEntity g, BlockState s) {
         if (s.getShape(g.level(), at).isEmpty()) return "there's nothing to break at " + Job.xyz(at) + ": " + Way.name(s);
         if (s.getDestroySpeed(g.level(), at) < 0) return "nothing breaks the " + Way.name(s) + " at " + Job.xyz(at);
-        String who = theirs ? null : Owners.whose(g, at); if (who != null) return "the " + Way.name(s) + " at " + Job.xyz(at) + " is " + who + "'s and stands as it was";
+        String stays = theirs ? null : Owners.stays(g, at); if (stays != null) return "the " + Way.name(s) + " at " + Job.xyz(at) + " is " + stays + " and stands as it was";
         return tool(g, s, with) < 0 ? "there's no " + with + " on you" : null;
     }
     /** Only leaves, grass or snow between him and it, as thin as his hand goes through: the first of them, to go before it. */
     static BlockHitResult through(ClaudeEntity g, Vec3 eye, BlockPos at, boolean theirs) {
         Vec3 to = Vec3.atCenterOf(at); if (eye.distanceTo(to) > g.blockInteractionRange()) return null; BlockHitResult[] first = {null};
         return BlockGetter.traverseBlocks(eye, to, g.level(), (l, p) -> { BlockState s = l.getBlockState(p); BlockHitResult h = s.getShape(l, p, CollisionContext.of(g)).clip(eye, to, p.immutable()); if (h == null) return null; if (first[0] == null) first[0] = h;
-            return p.equals(at) ? Optional.of(first[0]) : (s.is(BlockTags.LEAVES) || s.canBeReplaced()) && (theirs || Owners.whose(g, p) == null) ? null : Optional.<BlockHitResult>empty(); }, l -> Optional.<BlockHitResult>empty()).orElse(null);
+            return p.equals(at) ? Optional.of(first[0]) : (s.is(BlockTags.LEAVES) || s.canBeReplaced()) && (theirs || Owners.stays(g, p.immutable()) == null) ? null : Optional.<BlockHitResult>empty(); }, l -> Optional.<BlockHitResult>empty()).orElse(null);
     }
     private String dropped(ClaudeEntity g) {
         List<String> l = drops(g, at).stream().map(i -> i.getItem().getCount() + " " + Job.id(i.getItem().getItem())).toList();

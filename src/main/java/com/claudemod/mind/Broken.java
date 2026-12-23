@@ -3,15 +3,12 @@ package com.claudemod.mind;
 import com.claudemod.ClaudeMod;
 import com.claudemod.director.ClaudeLife;
 import com.claudemod.director.Knowledge;
-import com.claudemod.director.PlaceCard;
-import com.claudemod.director.Primitives;
 import com.claudemod.director.Structures;
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Owners;
 import com.claudemod.entity.life.Perception;
-import com.claudemod.entity.life.BaseChoice;
 import com.claudemod.entity.life.Task;
 import com.claudemod.entity.life.TempLedger;
-import com.claudemod.entity.nav.ActionPath;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -73,9 +70,7 @@ public final class Broken {
         BlockPos p = at.pos(); var st = j == null ? null : j.step;
         if (st != null && (st.skill().equals("dig_at") && (st.target() + " ").startsWith(Job.xyz(p) + " ") || st.skill().equals("collect") && s.getBlock().asItem() == ClaudeLife.collectItem(st.target()))) return null;
         String who = Tools.whose(g, p); if (who != null) return who;
-        if (level.dimension() == Level.NETHER || level.dimension() == Level.END || s.is(net.minecraft.tags.BlockTags.CROPS)) return null;
-        if (BaseChoice.mine(g, p) || Primitives.ownBuild(g, p) != null || g.jobs.stream().anyMatch(x -> x.world.containsKey(at) && x.world.get(at).canBeReplaced())) return null; // (the last: he put it there himself)
-        return ActionPath.structureDigOk(level, p) || ActionPath.structureBlock(level, p) || (ActionPath.madeBlock(s) || !PlaceCard.wild(s) && !s.getCollisionShape(level, p).isEmpty()) && Structures.piecesNear(level, p, 0).stream().anyMatch(x -> x.box().isInside(p) && Structures.key(x.id()) == null) ? "" : null; // (any mod's building: a piece the game generated there, and a block that is neither ground nor growth by the game's own tags)
+        return Owners.built(g, level, p, s) ? "" : null;
     }
     /** What his bucket is aimed at, and the cell before it: a pour or a scoop raises no event. */
     public static Map<BlockPos, BlockState> aim(ClaudeEntity g) {

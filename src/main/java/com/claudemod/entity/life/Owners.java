@@ -165,6 +165,21 @@ public final class Owners {
         var o = BaseChoice.book(g).get(p); if (o != null && o.dim().equals(BaseChoice.dim(level))) return new Who(o.id(), o.name());
         return ActionPath.madeBlock(s) ? home(g, level, p) : null;
     }
+    /** Why that block had better stay, in words, or null: a person's, part of a building, or a log no tree grew. The one question before the new body breaks anything; `theirs` in his call goes past it. */
+    public static String stays(ClaudeEntity g, BlockPos p) {
+        String who = whose(g, p); if (who != null) return who + "'s"; ServerLevel l = (ServerLevel) g.level(); BlockState s = l.getBlockState(p);
+        if (built(g, l, p, s)) return "part of a building that isn't yours";
+        return s.is(BlockTags.LOGS_THAT_BURN) /* (a huge fungus has no leaves) */ && !ActionPath.naturalTree(l, p) && !his(g, l, p) ? "no tree's, so maybe somebody's" : null;
+    }
+    /** Part of a building nobody is on record for. The Nether's and the End's own structures are nobody's; so is a mineshaft (Structures knows it, and doesn't count it as kept). */
+    public static boolean built(ClaudeEntity g, ServerLevel level, BlockPos p, BlockState s) {
+        if (level.dimension() == Level.NETHER || level.dimension() == Level.END || s.is(BlockTags.CROPS)) return false;
+        return (ActionPath.structureDigOk(level, p) || ActionPath.structureBlock(level, p) || (ActionPath.madeBlock(s) || !com.claudemod.director.PlaceCard.wild(s) && !s.getCollisionShape(level, p).isEmpty()) && Structures.piecesNear(level, p, 0).stream().anyMatch(x -> x.box().isInside(p) && Structures.key(x.id()) == null)) && !his(g, level, p); // (any mod's building: a piece the game generated there, and a block that is neither ground nor growth by the game's own tags)
+    }
+    /** He put it there himself. */
+    private static boolean his(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        return BaseChoice.mine(g, p) || com.claudemod.director.Primitives.ownBuild(g, p) != null || com.claudemod.body.Body.sets(g, p) || com.claudemod.mind.Job.sets(g, GlobalPos.of(level.dimension(), p));
+    }
     /** A made block by a bed, chest or station somebody set up, none of a generated building's: their house, though nobody recorded them building it. */
     private static Who home(ClaudeEntity g, ServerLevel level, BlockPos p) {
         int r = (int) Weights.w("base.by_bed_blocks", 8);

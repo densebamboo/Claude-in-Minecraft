@@ -32,6 +32,7 @@ final class BodyJobStages {
         if (stage == 3173) return mines(l, c, level, o);
         if (stage == 3174) return hands(l, c, level, o);
         if (stage == 3175) return designs(l, c, level, o);
+        if (stage == 3176) return kept(l, c, level, o, () -> tree.accept(TreeFeatures.OAK, 2));
         l.add(new WalkStages.Leg("three logs", o.offset(-3, 0, 0), p, WalkStages.run(8) + 3 * 16 + 40, null, () -> { kit.run(); tree.accept(TreeFeatures.OAK, 2); }, collect("#logs", 3), () -> pack.countItem(Items.OAK_LOG) == 3));
         for (var k : Map.of("a whole oak", TreeFeatures.OAK, "a whole birch", TreeFeatures.BIRCH, "a whole spruce", TreeFeatures.SPRUCE, "a big oak", TreeFeatures.FANCY_OAK).entrySet())
             l.add(new WalkStages.Leg(k.getKey(), o.offset(-3, 0, 0), p, 1200, "that's all the #logs you've seen", () -> { kit.run(); tree.accept(k.getValue(), 2); }, collect("#logs", 64), () -> stand.applyAsInt(log) == 0 && pack.items.stream().filter(i -> i.is(ItemTags.LOGS)).mapToInt(ItemStack::getCount).sum() == n[0]));
@@ -113,6 +114,21 @@ final class BodyJobStages {
         return l;
     }
     private static String tunnel(String way, String more) { return MindStages.call("a1", "tunnel", "\"way\":\"" + way + "\"," + more); }
+    /** Nobody is on record for them: a log wall from before his time, a building the game set there. They stand after each of his jobs, and he hears why; the oak beside them is chopped to the last log. */
+    private static List<WalkStages.Leg> kept(List<WalkStages.Leg> l, ClaudeEntity c, ServerLevel level, BlockPos o, Runnable oak) {
+        BlockPos p = o.offset(5, 0, 0), in = p.offset(0, 0, 9); var pack = c.getInventory(); var pieces = com.claudemod.director.Structures.testPieces(); BlockState log = Blocks.OAK_LOG.defaultBlockState(), cobble = Blocks.COBBLESTONE.defaultBlockState(); int[] n = {0};
+        Runnable gone = () -> pieces.removeIf(q -> q.id().equals("guild_hall")), kit = () -> { gone.run(); for (var i : List.of(Items.IRON_AXE, Items.IRON_PICKAXE)) pack.add(new ItemStack(i)); pack.add(new ItemStack(Items.DIRT, 16)); };
+        java.util.function.BiConsumer<BlockPos, BlockPos> piece = (a, b) -> pieces.add(new com.claudemod.director.Structures.Piece("guild_hall", new net.minecraft.world.level.levelgen.structure.BoundingBox(a.getX(), a.getY(), a.getZ(), b.getX(), b.getY(), b.getZ())));
+        java.util.function.ToIntFunction<BlockState> stand = s -> (int) BlockPos.betweenClosedStream(o.offset(-20, -2, -20), o.offset(28, 20, 20)).filter(q -> level.getBlockState(q).is(s.getBlock())).count(); java.util.function.ToIntFunction<String> says = s -> c.jobs.peekLast().result.contains(s) ? 1 : 0;
+        Runnable houses = () -> { kit.run(); piece.accept(in.offset(-1, 0, -1), in.offset(1, 2, 1)); WalkStages.fill(level, in, in.above(), log); WalkStages.fill(level, o.offset(-5, 0, 5), o.offset(-5, 2, 8), log); oak.run(); };
+        l.add(new WalkStages.Leg("two houses and an oak", o, p, 500, "part of a building that isn't yours", houses, collect("oak_log", 40), () -> { gone.run(); return stand.applyAsInt(log) == 14 && says.applyAsInt("no tree's") == 1 && pack.countItem(Items.OAK_LOG) > 3; }));
+        l.add(new WalkStages.Leg("two houses and an oak, ordered", o, p, 700, "that's all the oak_log you've seen", houses, MindStages.call("a1", "collect", "\"what\":\"oak_log\",\"count\":40,\"theirs\":true"), () -> { gone.run(); return stand.applyAsInt(log) == 0 && says.applyAsInt("broke through a building that isn't yours: ") == 1; }));
+        for (BlockState wall : List.of(log, cobble)) l.add(new WalkStages.Leg(wall == log ? "round a log wall" : "round a village wall", o, o.offset(12, 0, 0), 240, null, () -> { kit.run(); if (wall == cobble) piece.accept(p.offset(0, 0, -12), p.offset(0, 2, 12)); WalkStages.fill(level, p.offset(0, 0, -12), p.offset(0, 2, 12), wall); n[0] = stand.applyAsInt(wall); }, null, () -> { gone.run(); return stand.applyAsInt(wall) == n[0] && c.blockPosition().closerThan(o.offset(12, 0, 0), 1.5); }));
+        l.add(new WalkStages.Leg("into a closed log box", o, p.offset(2, 1, 0), 200, "no tree's", () -> { kit.run(); WalkStages.fill(level, p.offset(0, 0, -2), p.offset(4, 4, 2), log); WalkStages.fill(level, p.offset(2, 1, 0), p.offset(2, 2, 0), Blocks.AIR.defaultBlockState()); n[0] = stand.applyAsInt(log); }, null, () -> stand.applyAsInt(log) == n[0]));
+        l.add(new WalkStages.Leg("one log of a wall", o, p, 60, "is no tree's, so maybe somebody's and stands as it was", () -> { kit.run(); WalkStages.fill(level, p.offset(0, 0, -1), p.offset(0, 2, 1), log); }, MindStages.call("a1", "dig", "\"at\":\"" + MindStages.xyz(p) + "\""), () -> stand.applyAsInt(log) == 9));
+        l.add(new WalkStages.Leg("a tunnel to a log wall", o, p, 900, "no tree's", () -> { kit.run(); WalkStages.fill(level, p.offset(0, -4, -6), p.offset(16, 9, 8), Blocks.STONE.defaultBlockState()); WalkStages.fill(level, p.offset(6, -3, -5), p.offset(6, 8, 7), log); n[0] = stand.applyAsInt(log); }, tunnel("east", "\"length\":12,\"from\":\"" + MindStages.xyz(p) + "\""), () -> stand.applyAsInt(log) == n[0]));
+        return l;
+    }
     /** Designs built, every cell of them asked of the world afterwards, and nothing of his left standing round them. */
     private static List<WalkStages.Leg> designs(List<WalkStages.Leg> l, ClaudeEntity c, ServerLevel level, BlockPos o) {
         BlockPos p = o.offset(4, 0, -2); var pack = c.getInventory(); Predicate<BlockState> none = s -> !s.is(Blocks.GRASS_BLOCK) && !s.isAir();

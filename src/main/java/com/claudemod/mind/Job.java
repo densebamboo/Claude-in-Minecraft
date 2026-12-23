@@ -182,8 +182,10 @@ public final class Job {
     /** Cut off, or what was asked isn't so; where that can't be told, parts that failed and nothing in his pack to show for it (one walk short of a job that went well is no trouble). */
     public boolean trouble() { return !cut.isEmpty() || end != null && !end.ok() || Boolean.FALSE.equals(so) || so == null && !missed.isEmpty() && result.endsWith(SAME); }
 
+    /** A job of his put the block there, where nothing stood. */
+    public static boolean sets(ClaudeEntity g, net.minecraft.core.GlobalPos at) { return g.jobs.stream().anyMatch(x -> x.world.containsKey(at) && x.world.get(at).canBeReplaced()); }
     private String tell(ClaudeEntity g) {
-        if (end != null) return (end.ok() ? "done after " : "not done, after ") + secs(ended - began) + (end.says().isEmpty() ? "." : ": " + end.says() + ".") + (kills.isEmpty() ? "" : " Killed: " + String.join(", ", kills.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).toList()) + ".") + (pack(g).equals(pack) ? "" : " " + gained(g));
+        if (end != null) return (end.ok() ? "done after " : "not done, after ") + secs(ended - began) + (end.says().isEmpty() ? "." : ": " + end.says() + ".") + Broken.of(g, broke, false) + (kills.isEmpty() ? "" : " Killed: " + String.join(", ", kills.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).toList()) + ".") + (pack(g).equals(pack) ? "" : " " + gained(g));
         StringBuilder b = new StringBuilder(cut.isEmpty() ? "over after " : "stopped before its end, after ").append(secs(ended - began)).append(cut.isEmpty() ? "." : ": " + cut + (cut.endsWith(".") ? "" : ".")).append(Broken.of(g, broke, false));
         if (ask != null) { var a = ask.look(g, this); so = a.so(); String own = said.isEmpty() ? "" : said.get(said.size() - 1); boolean no = so == null && own.startsWith("failed"), other = Boolean.FALSE.equals(so) && own.startsWith("done"); if (no) so = false; // (a step that says it failed is word enough)
             if (other) { so = null; if (a.how() != null) b.append(" What shows: ").append(a.how()).append("."); } // (done another way by its own word: his full bucket when a bucket was asked for. Both are told, his mind judges)

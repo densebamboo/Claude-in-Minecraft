@@ -112,7 +112,7 @@ final class Tunnel implements Move {
         if (walk(g)) return true;
         // all the ore he sees from here and can reach
         for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(eye).offset(-5, -5, -5), BlockPos.containing(eye).offset(5, 5, 5))) {
-            BlockState s = l.getBlockState(p); if (!s.is(Tags.Blocks.ORES) || left.containsKey(p) || path.contains(p) || ahead(p) || Dig.sight(g, eye, p) == null || !Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null))) || !theirs && Owners.whose(g, p) != null) continue;
+            BlockState s = l.getBlockState(p); if (!s.is(Tags.Blocks.ORES) || left.containsKey(p) || path.contains(p) || ahead(p) || Dig.sight(g, eye, p) == null || !Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null))) || !theirs && Owners.stays(g, p.immutable()) != null) continue;
             at = p.immutable(); now = new Dig(at, null, theirs); return true;
         }
         var lies = Perception.known(g, ItemEntity.class, g.getBoundingBox().inflate(6), i -> !had.contains(i) && (holes.contains(i.blockPosition()) || path.contains(i.blockPosition()) && cells(feet).noneMatch(i.blockPosition()::equals)));

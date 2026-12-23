@@ -10,12 +10,18 @@ import com.claudemod.mind.Mind;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.TrapDoorBlock;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.phys.Vec3;
 
 /** Stages 2036 on: where his eyes are, and what of what's round him his mind is told. A scripted head stands in for the model (MindStages). */
@@ -24,7 +30,7 @@ final class EyesStages {
     private static final List<String> bad = new ArrayList<>();
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        try { return switch (stage[0]) { case 2037 -> st2037(stage, t, c, h, level, mock); case 2038 -> st2038(stage, t, c, h, level, mock); case 2040 -> st2040(stage, t, c, h, level, mock); default -> st2036(stage, t, c, h, level, mock); }; }
+        try { return switch (stage[0]) { case 2034 -> st2034(stage, t, c, h, level, mock); case 2037 -> st2037(stage, t, c, h, level, mock); case 2038 -> st2038(stage, t, c, h, level, mock); case 2040 -> st2040(stage, t, c, h, level, mock); default -> st2036(stage, t, c, h, level, mock); }; }
         catch (AssertionError e) { Mind.testHead = null; c.mind = null; throw e; }
     }
     private static String xyz(BlockPos p) { return p.getX() + " " + p.getY() + " " + p.getZ(); }
@@ -102,4 +108,48 @@ final class EyesStages {
         ClaudeBodyTest.check(bad.isEmpty(), String.join(" | ", bad)); MindStages.done(stage, t, c, level, o, "nothing he saw or heard goes with him through a portal or a death"); return true;
     }
     private static void nothing(ClaudeEntity c, String when) { String s = Perception.describe(c); if (s.contains("pig") || s.contains("you heard lava")) bad.add(when + " he's told: " + s.replace('\n', ';')); }
+
+    /**
+     * Stage 2034: three sights a player hasn't got. He saw through a closed door, a rabbit 75 off that the game no longer draws, and a zombie 40 off in a pitch-dark tunnel as well as by day.
+     * And what has to stay: glass, bars, ice, an open door; the same rabbit nearer; whatever stands in light, or shines by itself.
+     */
+    private static boolean st2034(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 57750, c, h, level, mock), a = o.offset(-35, 0, 0), dark = a.offset(0, 0, 20), lit = a.offset(0, 0, 30);
+        if (t[0] == 10) {
+            bad.clear(); waited = 0; level.setDayTime(6000);
+            for (BlockPos n : List.of(dark, lit)) { Course.fill(level, n.offset(-2, -1, -2), n.offset(46, 3, 2), Blocks.STONE); Course.fill(level, n.offset(-1, 0, -1), n.offset(45, 2, 1), Blocks.AIR); }
+            level.setBlock(lit.offset(41, 1, 0), Blocks.GLOWSTONE.defaultBlockState(), 3);
+        }
+        if (t[0] < 40) return true;
+        if (t[0] == 40) { // (the ticks run faster than chunks, creatures and light come in)
+            boolean in = level.getBrightness(LightLayer.SKY, dark.offset(40, 1, 0)) == 0 && level.getBrightness(LightLayer.SKY, lit.offset(40, 1, 0)) == 0 && level.getBrightness(LightLayer.BLOCK, lit.offset(40, 1, 0)) >= 12;
+            for (int x = 0; x <= 80; x += 8) for (int z = 0; z <= 30; z += 10) in &= level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(a.offset(x, 0, z)));
+            if (!in) { ClaudeBodyTest.check(++waited < 600, "setup: chunks or light never settled"); java.util.concurrent.locks.LockSupport.parkNanos(10_000_000); t[0]--; return true; }
+        }
+        if (t[0] == 40) {
+            var door = Blocks.OAK_DOOR.defaultBlockState().setValue(DoorBlock.FACING, Direction.EAST); BlockPos hole = a.offset(3, 0, 0); Course.fill(level, a.offset(3, 0, -2), a.offset(3, 3, 2), Blocks.STONE);
+            for (var k : List.of(door, Blocks.SPRUCE_TRAPDOOR.defaultBlockState().setValue(TrapDoorBlock.FACING, Direction.EAST).setValue(TrapDoorBlock.OPEN, true), Blocks.SHULKER_BOX.defaultBlockState(), Blocks.CAULDRON.defaultBlockState(), door.setValue(DoorBlock.OPEN, true), Blocks.GLASS.defaultBlockState(), Blocks.IRON_BARS.defaultBlockState(), Blocks.ICE.defaultBlockState(), Blocks.LADDER.defaultBlockState(), Blocks.OAK_LEAVES.defaultBlockState())) {
+                boolean open = k.is(Blocks.OAK_DOOR) ? k.getValue(DoorBlock.OPEN) : k.is(Blocks.GLASS) || k.is(Blocks.IRON_BARS) || k.is(Blocks.ICE) || k.is(Blocks.LADDER) || k.is(Blocks.OAK_LEAVES);
+                level.setBlock(hole, k, 2 | 16); level.setBlock(hole.above(), k.hasProperty(DoorBlock.HALF) ? k.setValue(DoorBlock.HALF, DoubleBlockHalf.UPPER) : k, 2 | 16);
+                see(c, level, a, EntityType.ZOMBIE, 6, open, "behind " + k);
+                if (k.is(Blocks.OAK_DOOR)) { level.setBlock(hole.offset(1, 1, 0), Blocks.CHEST.defaultBlockState(), 2 | 16); if (Perception.seesBlock(c, level, hole.offset(1, 1, 0)) != open) bad.add("a chest right behind " + k + (open ? ": not seen" : ": seen")); level.setBlock(hole.offset(1, 1, 0), Blocks.AIR.defaultBlockState(), 2 | 16); }
+            }
+            Course.fill(level, a.offset(3, 0, -2), a.offset(3, 3, 2), Blocks.AIR);
+            see(c, level, a, EntityType.RABBIT, 60, true, "by day"); see(c, level, a, EntityType.RABBIT, 75, false, "by day"); see(c, level, a, EntityType.ZOMBIE, 75, true, "by day");
+            see(c, level, a, EntityType.ITEM, 35, true, "by day"); see(c, level, a, EntityType.ITEM, 45, false, "by day");
+            see(c, level, dark, EntityType.ZOMBIE, 12, true, "in the dark"); see(c, level, dark, EntityType.ZOMBIE, 40, false, "in the dark"); see(c, level, dark, EntityType.BLAZE, 40, true, "in the dark"); see(c, level, lit, EntityType.ZOMBIE, 40, true, "by a lamp, he in the dark");
+            level.setDayTime(18000);
+        }
+        if (t[0] < 45) return true;
+        see(c, level, a, EntityType.ZOMBIE, 40, true, "on a clear night"); see(c, level, a, EntityType.ZOMBIE, 75, false, "on a clear night");
+        level.setDayTime(6000); for (BlockPos n : List.of(dark, lit)) Course.fill(level, n.offset(-2, -1, -2), n.offset(46, 3, 2), Blocks.AIR);
+        ClaudeBodyTest.check(bad.isEmpty(), String.join(" | ", bad)); MindStages.done(stage, t, c, level, o, "doors hide, small ones end where the game stops drawing them, the dark hides what's far; glass, light and what shines as before"); return true;
+    }
+    private static int waited;
+    /** One of a kind so far before him, level with him, and he looks that way: does he see it? */
+    private static void see(ClaudeEntity c, ServerLevel level, BlockPos from, EntityType<?> kind, int far, boolean should, String how) {
+        c.teleportTo(level, from.getX() + 0.5, from.getY(), from.getZ() + 0.5, -90f, 0f); c.setYHeadRot(-90f); var e = kind.create(level); if (e instanceof net.minecraft.world.entity.item.ItemEntity i) i.setItem(new ItemStack(Items.DIAMOND)); e.setNoGravity(true); if (e instanceof net.minecraft.world.entity.Mob m) m.setNoAi(true);
+        e.moveTo(from.getX() + 0.5 + far, from.getY(), from.getZ() + 0.5, 90f, 0f); ClaudeBodyTest.check(level.addFreshEntity(e) && level.getEntity(e.getId()) == e, "setup: no " + kind + " " + far + " off"); Perception.lookNow(c); boolean did = Perception.seesNow(c, e); e.discard();
+        if (did != should) bad.add(EntityType.getKey(kind).getPath() + " " + far + " off " + how + (did ? ": seen" : ": not seen"));
+    }
 }

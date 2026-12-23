@@ -17,13 +17,23 @@ import net.minecraft.core.Holder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.block.HalfTransparentBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+import net.neoforged.neoforge.common.Tags;
 
 /**
  * What he knows of the things around him, the way a player does (the user, 2026-10-29: "the senses of the player"): what he SEES,
@@ -124,7 +134,7 @@ public final class Perception {
         Vec3 r = f.cross(new Vec3(0, 1, 0)); r = r.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : r.normalize(); Vec3 u = r.cross(f).normalize();
         for (net.minecraft.world.entity.player.Player pl : level.players()) if (pl != g && tagSeen(level, pl, eye, f, r, u)) m.tagged.put(pl.getUUID(), new Contact(pl.getUUID(), pl.getType(), pl.position(), now, How.SEEN, "nametag"));
         for (Entity e : level.getEntities(g, g.getBoundingBox().inflate(128), e -> e.isAlive() && !(e instanceof ExperienceOrb))) {
-            if (sees(level, e, eye, f, r, u)) { m.seen.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), now, How.SEEN, null)); if (e instanceof net.minecraft.world.entity.npc.Villager) FarSight.villager(g, level, e.position()); }
+            if (sees(g, level, e, eye, f, r, u)) { m.seen.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), now, How.SEEN, null)); if (e instanceof net.minecraft.world.entity.npc.Villager) FarSight.villager(g, level, e.position()); }
             else if (e.distanceTo(g) <= TOUCH) m.felt.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), now, How.FELT, null));
         }
         for (UUID id : new ArrayList<>(m.heard.keySet())) checkSpot(level, m, id, eye, f, r, u, now);
@@ -143,16 +153,28 @@ public final class Perception {
     public static double quietS(ClaudeEntity g, Entity e) { Mind m = mind(g); int last = Integer.MIN_VALUE; for (Contact c : new Contact[] {m.seen.get(e.getUUID()), m.heard.get(e.getUUID()), m.felt.get(e.getUUID())}) if (c != null) last = Math.max(last, c.tick); return last == Integer.MIN_VALUE ? Double.POSITIVE_INFINITY : (g.tickCount - last) / 20.0; }
     /** How long a silent one still counts as about to him: three of its own sound gaps. */
     public static double keptS(net.minecraft.world.entity.Mob m) { return Math.max(HEARD_MEMORY, m.getAmbientSoundInterval() * 3) / 20.0; }
-    /** In his view right now: in the screen's frustum, within its type's range, nothing opaque between (any of its eye, middle, feet). */
-    static boolean sees(ServerLevel level, Entity e, Vec3 eye, Vec3 f, Vec3 r, Vec3 u) {
+    /** In his view right now: in the screen's frustum, within its type's range, no farther than the game draws one its size, less far in the dark, nothing opaque between (any of its eye, middle, feet). */
+    static boolean sees(ClaudeEntity g, ServerLevel level, Entity e, Vec3 eye, Vec3 f, Vec3 r, Vec3 u) {
         if (e.isInvisible() || e.isSpectator()) return false; // (a spectator is invisible to a survival player)
         double range = Math.min(RENDER, Math.max(4, e.getType().clientTrackingRange()) * 16);
         if (e.getBoundingBox().getCenter().distanceTo(eye) > range) return false;
+        // shortcut: in the dark as far as it's drawn, times how bright the screen shows it (a zombie in pitch dark 17 blocks, on a clear night 53, by day 128): reckoned, not measured on a player; take it up when he misses what a player beside him sees
+        double lit = e.isOnFire() || e.getLightLevelDependentMagicValue() >= 1 || g.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION) ? 1 : light(level, BlockPos.containing(e.getEyePosition()));
+        if (!e.shouldRenderAtSqrDistance(e.distanceToSqr(eye) * Mth.square(Entity.getViewScale() / DRAWN / lit))) return false;
         for (Vec3 p : new Vec3[] {e.getEyePosition(), e.getBoundingBox().getCenter(), e.position().add(0, 0.1, 0)}) {
             if (inView(eye, f, r, u, p) && clear(level, eye, p)) return true;
         }
         return false;
     }
+    /** The game's view scale at 20 chunks and "Entity Distance" 100 %, what a player has who touched nothing (LevelRenderer sets it for the one at the screen, and a server has none). */
+    private static final double DRAWN = 2.5;
+    /** How bright the screen shows that spot, 0 to 1, at the standard "Brightness": the sums of LightTexture, which only a client has, in grey. */
+    static double light(ServerLevel l, BlockPos p) {
+        double sun = 1 - 0.8 * l.getSkyDarken() / 11, x = 1.5 * glow(l, LightLayer.BLOCK, p) + glow(l, LightLayer.SKY, p) * (sun * 0.95 + 0.05) * (sun * 0.65 + 0.35);
+        x = l.dimensionType().effectsLocation().equals(BuiltinDimensionTypes.END_EFFECTS) ? Math.min(1, x) * 0.75 + 0.25 : Math.min(1, x * 0.96 + 0.03); // (the End is lit all over)
+        x = (x + 1 - Math.pow(1 - x, 4)) / 2; return x * 0.96 + 0.03;
+    }
+    private static double glow(ServerLevel l, LightLayer of, BlockPos p) { double f = l.getBrightness(of, p) / 15.0; return Mth.lerp(l.dimensionType().ambientLight(), f / (4 - 3 * f), 1); }
     public static final double NAMETAG = 64; // vanilla's label distance for players
     /** Their nametag in his view: within 64, in the frustum; a standing player's label through blocks (see-through), a sneaking one's only in the open; none for an invisible one. A spectator's counts (the user's ruling). */
     static boolean tagSeen(ServerLevel level, net.minecraft.world.entity.player.Player p, Vec3 eye, Vec3 f, Vec3 r, Vec3 u) {
@@ -173,20 +195,26 @@ public final class Perception {
         Vec3 v = p.subtract(eye); double z = v.dot(f);
         return z > 0.05 && Math.abs(v.dot(r) / z) <= TAN_H && Math.abs(v.dot(u) / z) <= TAN_V;
     }
-    /** Nothing opaque on the line (glass, fences, water: see-through; two layers of leaves seen through, the third stops it, as FarSight.cast; lava: not). */
+    /** Nothing opaque on the line (stops(); two layers of leaves seen through, the third stops it, as FarSight.cast; lava: not). */
     public static boolean clear(ServerLevel level, Vec3 from, Vec3 to) {
         if (from.distanceToSqr(to) > 512.0 * 512.0) return false; // (past any view distance: no sight, and no ray stepping across the world)
         BlockPos fromCell = BlockPos.containing(from), toCell = BlockPos.containing(to); int[] leaves = {0};
         Boolean ok = BlockGetter.traverseBlocks(from, to, level, (lv, pos) -> {
             if (pos.equals(fromCell) || pos.equals(toCell)) return null;
             if (!level.hasChunkAt(pos)) return Boolean.FALSE; // land not loaded: no sight into it, as for a player, and no chunk loaded to look (Loops 11-08: a sight line to the mock millions off loaded every chunk on the way, the test server hung)
-            var s = lv.getBlockState(pos);
+            var s = lv.getBlockState(pos); if (s.isAir()) return null;
             if (lv.getFluidState(pos).is(FluidTags.LAVA)) return Boolean.FALSE;
             if (s.is(net.minecraft.tags.BlockTags.LEAVES) && ++leaves[0] >= 3) return Boolean.FALSE; // (a forest is a wall)
-            if (!s.canOcclude()) return null;
-            return s.getShape(lv, pos).clip(from, to, pos) != null ? Boolean.FALSE : null;
+            return stops(s, lv, pos).clip(from, to, pos) != null ? Boolean.FALSE : null;
         }, lv -> Boolean.TRUE);
         return ok == null || ok;
+    }
+    /**
+     * What of a block a look stops at. One the game takes for solid: its shape. The others: what its own camera stops at, so a door, a shulker box, a bed; nothing of glass, bars and whatever he walks through.
+     * And see-through besides: ice and the like, what's climbed (a ladder's rungs), leaves (clear() counts them).
+     */
+    static VoxelShape stops(BlockState s, BlockGetter l, BlockPos p) {
+        return s.canOcclude() ? s.getShape(l, p) : s.getBlock() instanceof HalfTransparentBlock || s.is(BlockTags.CLIMBABLE) || s.is(BlockTags.LEAVES) || s.is(Tags.Blocks.GLASS_BLOCKS) ? Shapes.empty() : s.getVisualShape(l, p, CollisionContext.empty());
     }
     /** A block in his view now (in the frustum, out to 20 chunks, its centre or an open face with nothing opaque before it). */
     public static boolean seesBlock(ClaudeEntity g, ServerLevel level, BlockPos b) {
@@ -196,7 +224,7 @@ public final class Perception {
         if (!inView(eye, f, r, u, c)) return false;
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
             BlockPos n = b.relative(d); if (level.getBlockState(n).canOcclude()) continue; // (a covered face)
-            Vec3 face = c.add(d.getStepX() * 0.51, d.getStepY() * 0.51, d.getStepZ() * 0.51);
+            Vec3 face = c.add(d.getStepX() * 0.49, d.getStepY() * 0.49, d.getStepZ() * 0.49);
             if (clear(level, eye, face)) return true;
         }
         return false;

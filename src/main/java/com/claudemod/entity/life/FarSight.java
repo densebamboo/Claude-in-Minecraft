@@ -113,9 +113,9 @@ public final class FarSight {
             if (s.getFluidState().is(FluidTags.LAVA)) return new Ray(new BlockPos(x, y, z), s, t, LAVA);
             if (s.getBlock() instanceof LiquidBlock) continue; // (water: see-through)
             boolean mark = isSign(s);
-            if (!mark && !s.canOcclude()) { if (s.is(BlockTags.LEAVES) && ++leaves >= 3) return new Ray(new BlockPos(x, y, z), s, t, HIT); continue; } // (glass, fences, grass: seen past)
+            if (!mark && s.is(BlockTags.LEAVES)) { if (++leaves >= 3) return new Ray(new BlockPos(x, y, z), s, t, HIT); continue; }
             BlockPos p = new BlockPos(x, y, z);
-            VoxelShape sh = s.getShape(level, p);
+            VoxelShape sh = mark ? s.getShape(level, p) : Perception.stops(s, level, p);
             if (sh.isEmpty()) continue;
             if (sh != Shapes.block() && sh.clip(from, end, p) == null) continue; // (a part block the ray goes by)
             return new Ray(p, s, t, HIT);

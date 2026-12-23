@@ -98,7 +98,7 @@ public final class OwnEvents {
                 lb.append(d.getName()).append(' ').append(q.toShortString()).append(fq.isSource() ? " source" : " flow " + fq.getAmount() + (fq.getValue(net.minecraft.world.level.material.FlowingFluid.FALLING) ? " falling" : "")).append(", known ").append(Perception.knowsLavaBody(g, lsl, q)).append("; "); }
             if (lb.length() > 0) ClaudeMod.LOGGER.info("[Claude dig] broke {} at {} with lava on its faces: {}he's at {}, task {} (OwnEvents.onBreak)", id, e.getPos().toShortString(), lb, g.blockPosition().toShortString(), g.currentTask); }
         LessonWords.broke(g, e.getState(), e.getPos()); // (their lesson's count: dug by him)
-        ChestLedger.forget(g, e.getPos(), "broken by him"); // (else he'd hear that it's gone)
+        ChestLedger.forget(g, e.getPos(), "broken by him"); if (g.mind != null) { g.mind.set(e.getPos(), null); if (e.getState().getBlock() instanceof net.minecraft.world.level.block.BedBlock) g.mind.set(e.getPos().relative(net.minecraft.world.level.block.BedBlock.getConnectedDirection(e.getState())), null); } // (else he'd hear that it's gone)
     }
 
     /** What he picked up; a drop he'd left, picked back up, closes that LEFT. */
@@ -135,6 +135,7 @@ public final class OwnEvents {
     public static void onPlace(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent e) {
         if (!(e.getEntity() instanceof ClaudeEntity g)) return;
         var s = e.getPlacedBlock();
+        if (g.mind != null && com.claudemod.director.Hands.usable((net.minecraft.server.level.ServerLevel) g.level(), e.getPos(), s) > 0) g.mind.set(e.getPos(), s.getBlock());
         if (s.hasBlockEntity() || s.is(net.minecraft.world.level.block.Blocks.CRAFTING_TABLE)) note(g, Kind.PLACED, BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath(), 1, e.getPos(), "", null);
     }
 

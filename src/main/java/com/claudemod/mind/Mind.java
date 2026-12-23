@@ -64,7 +64,7 @@ public final class Mind {
     private final List<Line> heard = new ArrayList<>();                      // what people really said
     private final Map<String, Integer> warned = new HashMap<>(), told = new LinkedHashMap<>(); // (told: the game's lines, when each last came)
     private int aloneAt = -1;                                                // when the last other player left (-1: somebody is on)
-    private final Map<BlockPos, String> cooking = new LinkedHashMap<>();
+    private final Map<net.minecraft.core.GlobalPos, String> cooking = new LinkedHashMap<>();
     // the watch on the job in hand
     private Job watched; private int lastGain, nextSay, got; private final Set<Long> ground = new HashSet<>(); private final Map<Item, Integer> most = new HashMap<>(); private float foe; private net.minecraft.world.phys.Vec3 setOut;
     // the body, for its events
@@ -151,7 +151,7 @@ public final class Mind {
     public boolean warned(String key) { Integer t = warned.put(key, g.tickCount); return t != null && g.tickCount - t < 2400; }
     /** His furnace is loaded and cooking: no job for a pair of hands. True: a `smelt` leaves it, he hears when it's done. Any other job stands by: it wants what's cooking (its next step does, or he asked to have it on him), and nobody else comes back for it. */
     public static boolean leaves(ClaudeEntity g, BlockPos at, AbstractFurnaceBlockEntity f) {
-        if (!on(g)) return false; Mind m = of(g); Job j = Job.on(g); boolean first = m.cooking.putIfAbsent(at.immutable(), Tools.stack(f.getItem(0))) == null;
+        if (!on(g)) return false; Mind m = of(g); Job j = Job.on(g); boolean first = m.cooking.putIfAbsent(m.here(at), Tools.stack(f.getItem(0))) == null;
         if (!g.skillQueue.isEmpty() || j != null && !j.what.startsWith("skill smelt ")) { if (j != m.standing) { m.standing = j; m.stands = 0; }
             if (++m.stands == 200) m.event("[body] You stand by the furnace at " + Job.xyz(at) + " for this job: " + Clocks.furnace(f, (ServerLevel) g.level()) + ". `stop` leaves it cooking, and you'd hear when it's done.", true);
             return false; }
@@ -160,9 +160,15 @@ public final class Mind {
     }
     private Job standing; private int stands;
     /** He left it cooking: that take did what it was for, and is no try that failed (Watchdog.achieved, stage 3034). */
-    public static boolean leftCooking(ClaudeEntity g, BlockPos at) { return on(g) && of(g).cooking.containsKey(at); }
+    public static boolean leftCooking(ClaudeEntity g, BlockPos at) { return on(g) && of(g).cooking.containsKey(of(g).here(at)); }
     /** He took out what was done himself: no news. */
-    public static void took(ClaudeEntity g, BlockPos at, AbstractFurnaceBlockEntity f) { if (on(g) && f.getItem(0).isEmpty()) of(g).cooking.remove(at); }
+    public static void took(ClaudeEntity g, BlockPos at, AbstractFurnaceBlockEntity f) { if (on(g) && f.getItem(0).isEmpty()) of(g).cooking.remove(of(g).here(at)); }
+    /** He closed a furnace, any mod's (Window.shut): with a fire and something still in it, he hears when it's done. */
+    public static void left(ClaudeEntity g, BlockPos at) { if (!on(g) || !(g.level().getBlockEntity(at) instanceof AbstractFurnaceBlockEntity f)) return; Mind m = of(g); if (f.getItem(0).isEmpty() || f.getItem(1).isEmpty() && !lit(g.level().getBlockState(at))) m.cooking.remove(m.here(at)); else m.cooking.put(m.here(at), Tools.stack(f.getItem(0))); }
+    private static boolean lit(net.minecraft.world.level.block.state.BlockState s) { return s.getOptionalValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT).orElse(false); }
+    private net.minecraft.core.GlobalPos here(BlockPos at) { return net.minecraft.core.GlobalPos.of(g.level().dimension(), at.immutable()); }
+    /** The furnaces he left cooking in this world. */
+    public List<BlockPos> cooking() { return cooking.keySet().stream().filter(p -> p.dimension() == g.level().dimension()).map(net.minecraft.core.GlobalPos::pos).toList(); }
 
     // ------------------------------------------------------------------ each tick
 
@@ -228,7 +234,7 @@ public final class Mind {
     void stir() { if (resting()) aloneAt = g.tickCount - ALONE + 20 * 60; }
 
     /** Where he last saw each kind of block, by world. */
-    final Map<Object, Map<net.minecraft.world.level.block.Block, BlockPos>> kinds = new java.util.HashMap<>(); private BlockPos eyed, stood; private Tools.Eyes eyes;
+    final Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, Map<net.minecraft.world.level.block.Block, BlockPos>> kinds = new java.util.HashMap<>(); private BlockPos eyed, stood; private Tools.Eyes eyes;
     /** What his eyes pass while his hands are on something: a kind that's new to them he hears of once, with his next news. */
     private void eyes() {
         var level = (net.minecraft.server.level.ServerLevel) g.level(); if (eyes != null && eyes.level != level) eyes = null;
@@ -237,6 +243,7 @@ public final class Mind {
         if (!eyes.on(g, 1_000_000)) return;
         boolean first = eyed == null; eyed = eyes.from; var here = kinds.computeIfAbsent(level.dimension(), k -> new java.util.HashMap<>()); List<String> fresh = new ArrayList<>();
         boolean[] wakes = {false}; eyes.found.forEach((k, q) -> { if (here.put(k, q) == null && !lookout.wants(k)) { fresh.add(com.claudemod.director.Knowledge.id(k) + " at " + Job.xyz(q)); wakes[0] |= nobodys(k); } }); eyes = null;
+        var l = (net.minecraft.server.level.ServerLevel) g.level(); here.entrySet().removeIf(e -> e.getKey().defaultBlockState().is(net.minecraft.tags.BlockTags.BEDS) && l.isLoaded(e.getValue()) && !l.getBlockState(e.getValue()).is(net.minecraft.tags.BlockTags.BEDS) && com.claudemod.entity.life.Perception.seesBlock(g, l, e.getValue())); // (a bed he sees is gone is no place to sleep)
         if (!first && !fresh.isEmpty()) event("[body] New to your eyes: " + String.join(", ", fresh) + ".", wakes[0]); // (sat down in a place he knows, all of it would be)
     }
     /** No player put it there (a spawner, a vault): worth a word at once. */
@@ -247,11 +254,30 @@ public final class Mind {
     /** What he said he's watching for: told as it comes into his sight, and it wakes him. */
     final com.claudemod.director.Lookout lookout = new com.claudemod.director.Lookout();
     private void watch() { String s = g.tickCount % 20 == 15 ? lookout.tick(g) : null; if (s != null) event("[world] In sight now, what you're watching for: " + s + ".", true); }
-    /** What has a name and he has made out, by world, the last he saw of each. */
-    record Place(String what, BlockPos at) {}
-    final Map<Object, List<Place>> places = new java.util.HashMap<>();
+    /** What has a name to him, by world: a structure he made out (the last he saw of it), and a block to use he set down himself (his). */
+    record Place(String what, BlockPos at, boolean his) {}
+    private final Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, List<Place>> places = new java.util.HashMap<>();
+    List<Place> places() { return places.computeIfAbsent(g.level().dimension(), w -> new ArrayList<>()); }
     /** That stands there. True: new to him (more than 128 from the last of its kind is another one). */
-    public boolean place(String what, BlockPos at) { var l = places.computeIfAbsent(g.level().dimension(), w -> new ArrayList<>()); boolean known = l.removeIf(p -> p.what.equals(what) && p.at.closerThan(at, 128)); l.add(new Place(what, at.immutable())); return !known; }
+    public boolean place(String what, BlockPos at) { boolean known = places().removeIf(p -> !p.his && p.what.equals(what) && p.at.closerThan(at, 128)); places().add(new Place(what, at.immutable(), false)); return !known; }
+    /** He set that down there; null: he took it away. */
+    public void set(BlockPos at, net.minecraft.world.level.block.Block b) { places().removeIf(p -> p.his && p.at.equals(at)); if (b != null) places().add(new Place(com.claudemod.director.Knowledge.id(b), at.immutable(), true)); else cooking.remove(here(at)); }
+    /** What he set down there; null: nothing. And all of those spots. */
+    public String his(BlockPos at) { return places().stream().filter(p -> p.his && p.at.equals(at)).map(Place::what).findFirst().orElse(null); }
+    public List<BlockPos> his() { return places().stream().filter(Place::his).map(Place::at).toList(); }
+    /** What of the land stays with him over a restart: the last spot of each kind of block he saw, the places, what he left cooking. */
+    public net.minecraft.nbt.CompoundTag keep() {
+        var t = new net.minecraft.nbt.CompoundTag(); var fire = new net.minecraft.nbt.CompoundTag(); cooking.forEach((p, s) -> { var in = fire.getCompound(p.dimension().location().toString()); in.putString(p.pos().asLong() + "", s); fire.put(p.dimension().location().toString(), in); });
+        kinds.forEach((w, m) -> { var saw = new net.minecraft.nbt.CompoundTag(); m.forEach((b, p) -> saw.putLong(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b).toString(), p.asLong())); var c = t.getCompound(w.location().toString()); c.put("saw", saw); t.put(w.location().toString(), c); });
+        places.forEach((w, l) -> { var all = new net.minecraft.nbt.ListTag(); for (Place p : l) { var o = new net.minecraft.nbt.CompoundTag(); o.putString("what", p.what); o.putLong("at", p.at.asLong()); o.putBoolean("his", p.his); all.add(o); } var c = t.getCompound(w.location().toString()); c.put("places", all); t.put(w.location().toString(), c); });
+        t.put("cooking", fire); return t;
+    }
+    public void back(net.minecraft.nbt.CompoundTag t) {
+        for (String k : t.getAllKeys()) { var c = t.getCompound(k); if (k.equals("cooking")) { for (String w : c.getAllKeys()) for (String p : c.getCompound(w).getAllKeys()) cooking.put(net.minecraft.core.GlobalPos.of(world(w), BlockPos.of(Long.parseLong(p))), c.getCompound(w).getString(p)); continue; }
+            var saw = c.getCompound("saw"); var m = kinds.computeIfAbsent(world(k), w -> new java.util.HashMap<>()); for (String b : saw.getAllKeys()) net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.parse(b)).ifPresent(x -> m.put(x, BlockPos.of(saw.getLong(b)))); // (a mod that's gone took its blocks along)
+            for (var x : c.getList("places", 10)) { var o = (net.minecraft.nbt.CompoundTag) x; places.computeIfAbsent(world(k), w -> new ArrayList<>()).add(new Place(o.getString("what"), BlockPos.of(o.getLong("at")), o.getBoolean("his"))); } }
+    }
+    private static net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> world(String id) { return net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(id)); }
     private final Map<Object, BlockPos> ears = new java.util.HashMap<>();
     /** A sound that says what's there out of his sight: a block's own voice (not one any block of its stuff makes), a creature this land doesn't bring forth. Told once round a spot, with the kinds of structure that have it; what nobody crafts, and a creature like that, wakes him. */
     public void heard(net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> sound, net.minecraft.world.entity.Entity by, net.minecraft.world.phys.Vec3 est) {
@@ -452,11 +478,12 @@ public final class Mind {
             if (dayTime >= 0) { if (dayTime < 10742 && d >= 10742 && d < 12542) event("[world] The sun is going down: dark in " + (12542 - d) / 20 + " s. " + Question.arms(g) + Question.night(g), true);
                 if (dayTime > 12542 && d < 12000) event("[world] It's morning." + Tools.company(g), true); }
             dayTime = d; }
-        for (var it = cooking.entrySet().iterator(); it.hasNext(); ) { var e = it.next(); if (!level.isLoaded(e.getKey())) continue;
-            if (!(level.getBlockEntity(e.getKey()) instanceof AbstractFurnaceBlockEntity f)) { it.remove(); continue; }
-            if (g.currentTask instanceof Task.FurnaceTake ft && ft.pos().equals(e.getKey())) continue; // (he stands at it and takes it out)
-            boolean lit = level.getBlockState(e.getKey()).getValue(net.minecraft.world.level.block.AbstractFurnaceBlock.LIT);
-            if (f.getItem(0).isEmpty() || !lit && f.getItem(1).isEmpty()) { it.remove(); event("[world] The furnace at " + Job.xyz(e.getKey()) + " is done with your " + e.getValue() + ": " + (f.getItem(2).isEmpty() ? "nothing in it" : Tools.stack(f.getItem(2)) + " in it") + (f.getItem(0).isEmpty() ? "." : ", and it's out of fuel with " + Tools.stack(f.getItem(0)) + " still raw."), true); } }
+        for (var it = cooking.entrySet().iterator(); it.hasNext(); ) { var e = it.next(); BlockPos at = e.getKey().pos(); if (e.getKey().dimension() != level.dimension() || !level.isLoaded(at)) continue;
+            if (!(level.getBlockEntity(at) instanceof AbstractFurnaceBlockEntity f)) { it.remove(); continue; }
+            if (g.currentTask instanceof Task.FurnaceTake ft && ft.pos().equals(at) || com.claudemod.body.Window.at(g, at)) continue; // (he stands at it and takes it out)
+            boolean lit = lit(level.getBlockState(at));
+            if (f.getItem(0).isEmpty() || !lit && f.getItem(1).isEmpty()) { it.remove(); if (com.claudemod.body.Body.on()) { Map<Item, Integer> has = new LinkedHashMap<>(); for (int i = 0; i < 3; i++) if (!f.getItem(i).isEmpty()) has.merge(f.getItem(i).getItem(), f.getItem(i).getCount(), Integer::sum); com.claudemod.entity.life.ChestLedger.saw(g, level, at, has); } // (his book says what he's told)
+                event("[world] The furnace at " + Job.xyz(at) + " is done with " + e.getValue() + ": " + (f.getItem(2).isEmpty() ? "nothing in it" : Tools.stack(f.getItem(2)) + " in it") + (f.getItem(0).isEmpty() ? "." : ", and it's out of fuel with " + Tools.stack(f.getItem(0)) + " still raw."), true); } }
         if (aloneAt >= 0 || hands != null || !line.isEmpty() || talk.busy() || g.isSleeping() || g.holdingCover() && g.reflexCover() == 0 && (!ClaudeLife.dayHere(g.level()) || !Tools.after(g).isEmpty()) || follow != null && lostFor < 10) { freeSince = -1; return; } // (in his own cover the night and what's about are why he sits there; by day with nothing about, a minute of it is told as anywhere: nothing else would wake him, stage 2017)
         if (freeSince < 0) freeSince = t; else if (!freeSaid && t - freeSince > 1200) { freeSaid = true; event("[body] Your hands have been free for a minute. " + Tools.you(g), true); }
     }

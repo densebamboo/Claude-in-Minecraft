@@ -499,7 +499,9 @@ public final class Tools {
     /** What of his own stands where, and the beds he knows of. */
     static List<String> places(ClaudeEntity g, ServerLevel level) {
         List<String> out = new ArrayList<>(); if (g.house != null) out.add("your house at " + spot(g, g.house.outside())); if (g.farm != null) out.add("your farm at " + spot(g, g.farm.outside())); if (g.nook != null) out.add("your chests at " + spot(g, g.nook.mouth())); if (g.blueprint != null && !g.blueprint.isEmpty()) out.add("your mine at " + spot(g, g.blueprint.outside()));
-        for (BlockPos q : ClaudeLife.knownBeds(g, level)) if (out.size() < 10) out.add("a bed at " + spot(g, q) + (whose(g, q) == null ? "" : " (" + whose(g, q) + "'s)")); return out;
+        List<BlockPos> told = new ArrayList<>(); if (g.mind != null) { g.mind.places().stream().sorted(Comparator.comparingDouble((Mind.Place p) -> p.at().distSqr(g.blockPosition()))).limit(10).forEach(p -> { told.add(p.at()); out.add((p.his() ? "your " + p.what() : p.what() + " (by its looks)") + " at " + spot(g, p.at())); });
+            g.mind.kinds.getOrDefault(level.dimension(), Map.of()).forEach((b, q) -> { if (b.defaultBlockState().is(net.minecraft.tags.BlockTags.BEDS) && told.stream().noneMatch(x -> x.closerThan(q, 2))) { told.add(q); out.add("a bed at " + spot(g, q) + (whose(g, q) == null ? "" : " (" + whose(g, q) + "'s)")); } }); }
+        for (BlockPos q : ClaudeLife.knownBeds(g, level)) if (out.size() < 16 && told.stream().noneMatch(x -> x.closerThan(q, 2))) out.add("a bed at " + spot(g, q) + (whose(g, q) == null ? "" : " (" + whose(g, q) + "'s)")); return out;
     }
     /** What lies in the blocks he has opened, as he last saw it. */
     static String boxes(ClaudeEntity g) { String s = com.claudemod.entity.life.ChestLedger.describe(g, (ServerLevel) g.level(), 6); return s.isEmpty() ? "" : " Lying in what you've opened: " + s + "."; }

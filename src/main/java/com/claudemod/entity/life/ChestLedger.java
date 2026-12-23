@@ -214,7 +214,7 @@ public final class ChestLedger {
             it.remove();
         }
         Map<BlockPos, Entry> b = book(g); BlockPos me = g.blockPosition(); String d = dim(level);
-        Set<BlockPos> cand = new HashSet<>();
+        Set<BlockPos> cand = new HashSet<>(); if (on && g.mind != null) cand.addAll(g.mind.his());
         for (var e : b.entrySet()) if (e.getValue().dim().equals(d) && (on || e.getKey().distSqr(me) <= 24 * 24)) cand.add(e.getKey());
         for (var e : furnaceBook(g).entrySet()) if (e.getValue().dim().equals(d) && e.getKey().distSqr(me) <= 24 * 24) cand.add(e.getKey()); // (a furnace on his book: gone from its spot is seen like a chest's)
         for (BlockPos p : g.myStations) if (p.distSqr(me) <= 24 * 24 && !elsewhere(g, p, d)) cand.add(p);
@@ -222,12 +222,12 @@ public final class ChestLedger {
         Set<BlockPos> open = openNow.computeIfAbsent(g.getUUID(), k -> new HashSet<>());
         for (BlockPos p : cand) {
             if (!level.isLoaded(p)) continue;
-            boolean chest = on ? level.getBlockEntity(p) != null : level.getBlockEntity(p) instanceof Container c0 && !(c0 instanceof AbstractFurnaceBlockEntity);
-            boolean known = b.containsKey(p) || furnaceBook(g).containsKey(p);
+            String own = on && g.mind != null ? g.mind.his(p) : null; boolean chest = own != null ? com.claudemod.director.Knowledge.id(level.getBlockState(p).getBlock()).equals(own) : on ? level.getBlockEntity(p) != null : level.getBlockEntity(p) instanceof Container c0 && !(c0 instanceof AbstractFurnaceBlockEntity);
+            boolean known = own != null || b.containsKey(p) || furnaceBook(g).containsKey(p);
             if (!chest && level.getBlockEntity(p) instanceof AbstractFurnaceBlockEntity && g.myStations.contains(p)) { furnaceSaw(g, level, p); continue; } // a furnace of his: what's done in it, on his furnace book
             if (!chest && !known) continue; // a table of his
             if (!Perception.seesBlock(g, level, p)) continue; // out of sight: as he last saw it
-            if (!chest) { Entry was = b.get(p); forget(g, p, "is gone (he sees the spot)"); if (on && was != null) com.claudemod.mind.Mind.of(g).event("[world] What you'd opened at " + com.claudemod.mind.Job.xyz(p) + ", " + (int) Math.sqrt(p.distSqr(me)) + " off, isn't there any more. In it when you last looked: " + names(was.items(), 99) + ".", true); Entry fe = furnaceBook(g).remove(p); if (fe != null) ClaudeMod.LOGGER.info("[Claude ledger] his furnace at {} is gone (he sees the spot): {} off his furnace book", p.toShortString(), names(fe.items(), 99)); open.remove(p); continue; } // (live 12:36 11-08: 5 cooked salmon read off a furnace gone from its spot, a 194-block trip each time, round in circles at it)
+            if (!chest) { Entry was = b.get(p); forget(g, p, "is gone (he sees the spot)"); if (own != null) g.mind.set(p, null); if (on && (own != null || was != null)) com.claudemod.mind.Mind.of(g).event("[world] " + (own != null ? "Your " + own : "What you'd opened") + " at " + com.claudemod.mind.Job.xyz(p) + ", " + (int) Math.sqrt(p.distSqr(me)) + " off, isn't there any more." + (was == null ? "" : " In it when you last looked: " + names(was.items(), 99) + "."), true); Entry fe = furnaceBook(g).remove(p); if (fe != null) ClaudeMod.LOGGER.info("[Claude ledger] his furnace at {} is gone (he sees the spot): {} off his furnace book", p.toShortString(), names(fe.items(), 99)); open.remove(p); continue; } // (live 12:36 11-08: 5 cooked salmon read off a furnace gone from its spot, a 194-block trip each time, round in circles at it)
             if (on) continue; // (what's in it he knows from his own window)
             boolean openHere = level.getBlockEntity(p) instanceof ChestBlockEntity && ChestBlockEntity.getOpenCount(level, p) > 0 && Vec3.atCenterOf(p).distanceTo(g.getEyePosition()) <= 8;
             if (openHere) { look(g, level, p); open.add(p.immutable()); }

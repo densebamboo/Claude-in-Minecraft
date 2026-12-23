@@ -188,7 +188,7 @@ public final class Clocks {
                 .append(p.ticking() ? ", despawn in " + fmt(p.left()) : ", frozen while unloaded with " + fmt(p.left()) + " left")
                 .append(" (dropped items last 5 min, aging only while their chunk is loaded); a sprint there ~").append((int) Math.ceil(eta(g.blockPosition(), p.at()))).append("s").append(leftWhy(g, level, p.at())).append(".\n");
         int n = 0;
-        for (BlockPos f : g.myStations) {
+        for (BlockPos f : mind && com.claudemod.body.Body.on() ? com.claudemod.mind.Mind.of(g).cooking() : g.myStations) {
             if (n >= 4 || !level.isLoaded(f) || !(level.getBlockEntity(f) instanceof AbstractFurnaceBlockEntity fb)) continue;
             String one = furnace(fb, level); if (one == null) continue;
             n++; sb.append("  your ").append(BuiltInRegistries.BLOCK.getKey(level.getBlockState(f).getBlock()).getPath()).append(" at ").append(f.toShortString()).append(": ").append(one).append(".\n");

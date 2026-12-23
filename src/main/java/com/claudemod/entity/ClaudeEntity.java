@@ -911,6 +911,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (mine != null && mine.contains("seenOre")) for (long l0 : mine.getLongArray("seenOre")) ClaudeLife.seenOre(this).add(BlockPos.of(l0));
         if (mine != null && mine.contains("caveMap")) part("caveMap", () -> com.claudemod.entity.life.CaveMap.load(this, mine.getCompound("caveMap")));
         if (mine != null && mine.contains("signs")) part("signs", () -> com.claudemod.entity.life.Perception.loadSigns(this, mine.getCompound("signs")));
+        if (mine != null && mine.contains("places") && com.claudemod.mind.Mind.on(this)) part("places", () -> com.claudemod.mind.Mind.of(this).back(mine.getCompound("places")));
         if (mine != null && mine.contains("sightings")) part("sightings", () -> com.claudemod.entity.life.Perception.loadSightings(this, mine.getList("sightings", 10)));
         if (mine != null && mine.contains("lava")) part("lava", () -> ClaudeLife.loadLavaMemory(this, mine.getLongArray("lava")));
         if (mine != null && mine.contains("lavaN")) part("lavaN", () -> ClaudeLife.loadLavaSizes(this, mine.getLongArray("lavaN")));
@@ -1021,6 +1022,7 @@ public class ClaudeEntity extends ServerPlayer {
         mine.put("eyeHunt", com.claudemod.entity.life.EyeHunt.save(this)); // his eye throws, the estimate and the Nether leg to it, kept across a relaunch (stage 1885)
         mine.put("caveMap", com.claudemod.entity.life.CaveMap.save(this)); // the caves he has seen and walked, kept across a relaunch
         mine.putLongArray("seenOre", ClaudeLife.seenOre(this).stream().mapToLong(BlockPos::asLong).toArray()); // ore he saw (and maybe sealed behind a patch), kept across a relaunch
+        if (mind != null) mine.put("places", mind.keep()); // what he saw where, set down where and left cooking
         mine.put("sightings", com.claudemod.entity.life.Perception.saveSightings(this)); // the villages, fortresses and temples he saw, kept across a relaunch (live 12-04: a village two minutes behind him forgotten)
         mine.put("signs", com.claudemod.entity.life.Perception.saveSigns(this)); // the hazards he saw (spawners, the deep dark...), kept across a relaunch
         mine.putLongArray("deaths", ClaudeLife.deathSpotsFor(this)); // where he's died: the den rules need it across a relaunch

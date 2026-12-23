@@ -459,7 +459,7 @@ public final class Perception {
         var rnd = g.getRandom(); BlockPos c = BlockPos.containing(g.getEyePosition()); BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
         for (int i = 0; i < 667; i++) {
             q.set(c.getX() + rnd.nextInt(16) - rnd.nextInt(16), c.getY() + rnd.nextInt(16) - rnd.nextInt(16), c.getZ() + rnd.nextInt(16) - rnd.nextInt(16));
-            if (!level.isLoaded(q) || !level.getFluidState(q).is(FluidTags.LAVA)) continue;
+            if (!FarSight.there(level, q, q) || !level.getFluidState(q).is(FluidTags.LAVA)) continue;
             BlockPos up = q.above(); var us = level.getBlockState(up); if (!us.isAir() || us.isSolidRender(level, up)) continue;
             int roll = rnd.nextInt(100); String id = roll < 20 ? "block.lava.pop" : roll < 30 ? "block.lava.ambient" : null; if (id == null) continue;
             Vec3 at = Vec3.atCenterOf(q); double d = g.getEyePosition().distanceTo(at); if (d > 16) continue;

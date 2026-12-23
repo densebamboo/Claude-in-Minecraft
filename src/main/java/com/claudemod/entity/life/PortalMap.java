@@ -132,7 +132,7 @@ public final class PortalMap {
         for (Perception.Sighting s : Perception.landmarks(g)) // far sight: what he saw by line of sight
             if (s.id().equals("nether_portal") || s.id().equals("ruined_portal") || s.id().equals("obsidian")) { // (a frame seen first files as "obsidian")
                 BlockPos c = s.nearestCell(g.getEyePosition()), at = c;
-                if (net.minecraft.world.level.ChunkPos.rangeClosed(new net.minecraft.world.level.ChunkPos(c.offset(-6, 0, -6)), new net.minecraft.world.level.ChunkPos(c.offset(6, 0, 6))).anyMatch(q -> !FarSight.there(level, q.x, q.z))) continue; // (seen from afar, and the land there is gone by now: reading it, the server built it anew and stood still for 11.4 s, main 12-23, 13:20:55; next time, when it's there)
+                if (!there(level, c, 6)) continue; // (seen from afar, and the land there is gone by now: reading it, the server built it anew and stood still for 11.4 s, main 12-23, 13:20:55; next time, when it's there)
                 for (BlockPos q : BlockPos.betweenClosed(c.offset(-3, -3, -3), c.offset(3, 3, 3))) if (level.getBlockState(q).is(Blocks.NETHER_PORTAL)) { at = lowest(level, q); break; }
                 if (find(g, dim(level), at) != null) { note(g, dim(level), at, "unknown", null); continue; } // (the state only when new: refresh owns it after)
                 String st0 = stateAt(level, at); if (!"lit".equals(st0) && !"unlit".equals(st0) && !s.id().equals("ruined_portal")) continue; // obsidian that isn't a frame (lava met water): not a portal
@@ -145,7 +145,7 @@ public final class PortalMap {
     static void refresh(ClaudeEntity g, ServerLevel level) {
         String d = dim(level); Vec3 eye = g.getEyePosition();
         for (Portal p : net(g).portals) {
-            if (!p.dim.equals(d) || p.at.distSqr(g.blockPosition()) > 48 * 48 || !level.isLoaded(p.at)) continue;
+            if (!p.dim.equals(d) || p.at.distSqr(g.blockPosition()) > 48 * 48 || !there(level, p.at, 3)) continue;
             if (!Perception.clear(level, eye, Vec3.atCenterOf(p.at)) && !Perception.clear(level, eye, Vec3.atCenterOf(p.at.above()))) continue; // (no seeing through walls)
             String now = stateAt(level, p.at);
             if (!now.equals(p.state)) { ClaudeMod.LOGGER.info("[Claude portal] #{} at {} seen {} now (was {}) (PortalMap.refresh)", p.id, p.where(), now, p.state); p.state = now; }
@@ -153,6 +153,7 @@ public final class PortalMap {
         }
     }
 
+    static boolean there(ServerLevel level, BlockPos c, int r) { return FarSight.there(level, c.offset(-r, 0, -r), c.offset(r, 0, r)); }
     /** lit: portal blocks there; unlit: no fire but 8+ obsidian round it (a ghast put it out); broken: some frame left; gone: none. */
     public static String stateAt(ServerLevel level, BlockPos at) {
         int obs = 0;
@@ -208,7 +209,7 @@ public final class PortalMap {
     /** Called where ClaudeEntity.tick sees the dimension change: both sides noted and linked (learned by walking through). */
     public static void arrived(ClaudeEntity g) {
         Net n = net(g); Level lv = g.level();
-        if (!(lv instanceof ServerLevel level) || !lv.getBlockState(g.blockPosition()).is(Blocks.NETHER_PORTAL)) { ClaudeMod.LOGGER.info("[Claude portal] changed world to {} not standing in a portal: nothing linked (PortalMap.arrived)", dim(lv)); return; }
+        if (!(lv instanceof ServerLevel level) || !there(level, g.blockPosition(), 0) || !lv.getBlockState(g.blockPosition()).is(Blocks.NETHER_PORTAL)) { ClaudeMod.LOGGER.info("[Claude portal] changed world to {} not standing in a portal: nothing linked (PortalMap.arrived)", dim(lv)); return; }
         Portal to = note(g, dim(lv), lowest(level, g.blockPosition()), "unknown", "lit");
         n.lastArrival = to.id; if (OW.equals(to.dim)) com.claudemod.director.BaseYard.cameOut(g, level, to); // (his base portal from this one's frame, priced on his way in)
         if (n.lastIn != null && n.lastInDim != null && !n.lastInDim.equals(to.dim)) {
@@ -515,7 +516,7 @@ public final class PortalMap {
         if (OW.equals(dim(level)) && "lit".equals(p.state)) com.claudemod.mind.Question.nether(g, level);
         if (!named && "lit".equals(p.state) && p.at.distSqr(g.blockPosition()) <= 24 * 24) return null; // (the nearest lit one in reach: enter_portal's own walk-in)
         if (!named && OW.equals(dim(level)) && "lit".equals(p.state)) { String bf = com.claudemod.director.BaseYard.portalFirst(g, level, p, new Skills.Step(st.skill(), target, st.count(), st.where())); if (bf != null) return bf; } // (a far one: one at his base first when it pays over every trip to this one, priced; Day to Day 12-16, World 21's #7 down its cave)
-        if (level.isLoaded(p.at) && p.at.distSqr(g.blockPosition()) <= 16 * 16) { String now = stateAt(level, p.at); if (!now.equals(p.state)) { ClaudeMod.LOGGER.info("[Claude portal] #{} is {} now (was {}) (PortalMap.enterStep)", p.id, now, p.state); p.state = now; } }
+        if (p.at.distSqr(g.blockPosition()) <= 16 * 16 && there(level, p.at, 3)) { String now = stateAt(level, p.at); if (!now.equals(p.state)) { ClaudeMod.LOGGER.info("[Claude portal] #{} is {} now (was {}) (PortalMap.enterStep)", p.id, now, p.state); p.state = now; } }
         if ("gone".equals(p.state) || "broken".equals(p.state)) return "failed: my portal #" + p.id + " at " + p.where() + " is " + p.state + " (frame " + ("gone".equals(p.state) ? "gone" : "partly broken") + "): it needs rebuilding (build_portal there) before it goes anywhere";
         double d = Math.sqrt(p.at.distSqr(g.blockPosition()));
         if (d > 3.5) {

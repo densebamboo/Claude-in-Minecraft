@@ -72,6 +72,12 @@ public final class FarSight {
 
     /** That land is there now. `isLoaded` says yes to land still on its way in too, and the server waits for that: 3.3 s in one tick (12-23, stage 3128). */
     public static boolean there(ServerLevel level, int cx, int cz) { return level.getChunkSource().getChunkNow(cx, cz) != null; }
+    /** All the land from there to there is. To ask before any read of a block that isn't right where he stands: Level.isLoaded says yes as soon as it's ordered, and the server waits all the same (Guard.waits). */
+    public static boolean there(net.minecraft.world.level.Level level, BlockPos a, BlockPos b) {
+        if (!(level instanceof ServerLevel s)) return true;
+        for (int x = Math.min(a.getX(), b.getX()) >> 4; x <= Math.max(a.getX(), b.getX()) >> 4; x++) for (int z = Math.min(a.getZ(), b.getZ()) >> 4; z <= Math.max(a.getZ(), b.getZ()) >> 4; z++) if (!there(s, x, z)) return false;
+        return true;
+    }
 
     // ---- the ray ----
     public static final int HIT = 0, OPEN = 1, UNLOADED = 2, LAVA = 3;

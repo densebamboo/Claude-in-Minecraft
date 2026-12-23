@@ -134,6 +134,7 @@ public final class Atlas {
     /** Open air on the line from his eyes to that spot (a wall or the rock between: not seen). */
     static boolean inView(ClaudeEntity g, ServerLevel l, BlockPos p) {
         var eye = g.getEyePosition(); var to = net.minecraft.world.phys.Vec3.atCenterOf(p.above());
+        if (!FarSight.there(l, g.blockPosition(), p)) return false;
         var hit = l.clip(new net.minecraft.world.level.ClipContext(eye, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g));
         return hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS || hit.getLocation().distanceTo(to) < 6;
     }

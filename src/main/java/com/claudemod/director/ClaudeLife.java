@@ -328,8 +328,8 @@ public final class ClaudeLife {
         if (g.tickCount % 100 == 45) sleepIfNight(g, ((ServerLevel) g.level()));
         if (g.tickCount % 20 == 11) sleepWithThem(g, (ServerLevel) g.level());
         if (g.tickCount % 100 == 47 && !onTheirOrder && g.level().dimension() == net.minecraft.world.level.Level.OVERWORLD) { // his own bed in reach and not his respawn point: he uses it, like a player clicking his base bed ("Respawn point set", day or night); after two deaths he came back at world spawn with his nook bed never set
-            boolean spawnAtOwn = false; BlockPos rsp = g.getRespawnPosition(); if (rsp != null && g.level().isLoaded(rsp) && g.level().getBlockState(rsp).is(BlockTags.BEDS)) for (BlockPos b0 : g.myStations) if (b0.distSqr(rsp) <= 2) { spawnAtOwn = true; break; } // (his spawn is at one bed of his already: another one isn't clicked; the old lava-side bed and the nook bed took turns, a walk of 18 each time, 14:16)
-            if (!spawnAtOwn) for (BlockPos b : g.myStations) { if (!g.level().isLoaded(b) || !g.level().getBlockState(b).is(BlockTags.BEDS) || b.distSqr(g.blockPosition()) > 4 * 4) continue;
+            boolean spawnAtOwn = false; BlockPos rsp = g.getRespawnPosition(); if (rsp != null && com.claudemod.entity.life.FarSight.there(g.level(), rsp, rsp) && g.level().getBlockState(rsp).is(BlockTags.BEDS)) for (BlockPos b0 : g.myStations) if (b0.distSqr(rsp) <= 2) { spawnAtOwn = true; break; } // (his spawn is at one bed of his already: another one isn't clicked; the old lava-side bed and the nook bed took turns, a walk of 18 each time, 14:16)
+            if (!spawnAtOwn) for (BlockPos b : g.myStations) { if (b.distSqr(g.blockPosition()) > 4 * 4 || !com.claudemod.entity.life.FarSight.there(g.level(), b, b) || !g.level().getBlockState(b).is(BlockTags.BEDS)) continue;
                 final BlockPos hd = bedHeadOf(((ServerLevel) g.level()), b);
                 if (hd != null && !(g.getRespawnPosition() != null && g.getRespawnPosition().distSqr(hd) <= 2) && (com.claudemod.director.ClaudeLife.dayHere(g.level()) || sleepNotNow(g) != null) && !(g.currentTask instanceof Task.UseDoor) && g.tasks.stream().noneMatch(t0 -> t0 instanceof Task.UseDoor u && (u.pos().equals(hd) || u.pos().equals(b)))) { // by day: the click (the game sets the spawn); at night the sleep sets it
                     g.tasks.addFirst(new Task.UseDoor(hd, true)); ClaudeMod.LOGGER.info("[Claude life] his bed at {} isn't his spawn point: clicking it", hd.toShortString()); }
@@ -11835,7 +11835,7 @@ public final class ClaudeLife {
             double dd = dx * dx + dz * dz;
             if (dd > range * range || dd < 8 * 8) continue;
             int x = from.getX() + dx, z = from.getZ() + dz;
-            if (!level.hasChunkAt(new BlockPos(x, from.getY(), z))) continue;
+            if (!com.claudemod.entity.life.FarSight.there(level, x >> 4, z >> 4)) continue;
             int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING, x, z) - 1;
             BlockState s = level.getBlockState(new BlockPos(x, top, z));
             if (!s.is(BlockTags.LEAVES) && !s.is(BlockTags.LOGS)) continue;
@@ -11981,7 +11981,7 @@ public final class ClaudeLife {
         java.util.List<Object[]> leads = new ArrayList<>(); // {where, said, loot target, worth s, look s}
         java.util.Collection<BlockPos> theirs = com.claudemod.entity.life.Owners.placed(level);
         for (int cx = (me.getX() >> 4) - 2; cx <= (me.getX() >> 4) + 2; cx++) for (int cz = (me.getZ() >> 4) - 2; cz <= (me.getZ() >> 4) + 2; cz++) { // 1. a chest in his sight
-            if (!level.hasChunk(cx, cz)) continue;
+            if (!com.claudemod.entity.life.FarSight.there(level, cx, cz)) continue;
             for (var be : level.getChunk(cx, cz).getBlockEntities().values()) {
                 if (!(be instanceof net.minecraft.world.level.block.entity.ChestBlockEntity || be instanceof net.minecraft.world.level.block.entity.BarrelBlockEntity)) continue;
                 BlockPos p = be.getBlockPos(); if (p.distSqr(me) > 24 * 24 || lootedChests().contains(p) || g.myStations.contains(p) || g.storageChests.contains(p) || theirs.contains(p)) continue;
@@ -18091,7 +18091,7 @@ public final class ClaudeLife {
             ServerPlayer owner = g.getTarget() instanceof ServerPlayer sp ? sp : null;
             int n = 0;
             for (BlockPos q : BlockPos.betweenClosed(g.blockPosition().offset(-24, -6, -24), g.blockPosition().offset(24, 8, 24))) {
-                if (!level.getBlockState(q).is(Blocks.HAY_BLOCK)) continue;
+                if (!com.claudemod.entity.life.FarSight.there(level, q, q) || !level.getBlockState(q).is(Blocks.HAY_BLOCK)) continue;
                 if (owner != null && (com.claudemod.entity.life.Owners.at(level, q) != null || protectedByThem(g, owner, q))) continue; // their hay is theirs
                 if (canSee(g, level, q) && ++n >= 8) break;
             }

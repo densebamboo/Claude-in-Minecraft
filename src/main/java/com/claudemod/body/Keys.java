@@ -100,7 +100,7 @@ public final class Keys {
     static float charge(ServerPlayer p) { float c = p.getAttackStrengthScale(0.5f); return c > 0.999f ? 1 : c; }
     /** In reach of a click, nothing solid between: the client's own rule. */
     public static boolean reaches(ServerPlayer p, Entity e) { Vec3 at = near(p, e); double r = p.entityInteractionRange(); return p.getEyePosition().distanceToSqr(at) <= r * r && open(p, p.getEyePosition(), at); }
-    static boolean open(Entity p, Vec3 from, Vec3 to) { return p.level().clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS; }
+    static boolean open(Entity p, Vec3 from, Vec3 to) { return com.claudemod.entity.life.FarSight.there(p.level(), net.minecraft.core.BlockPos.containing(from), net.minecraft.core.BlockPos.containing(to)) && p.level().clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS; }
 
     /** Whom a hit on that one would sweep that he isn't fighting (a person, a pet, a villager, a calm enderman); null: nobody. The game's own conditions for a sweep (Player.attack). */
     static LivingEntity sweeps(ServerPlayer p, Entity target) {

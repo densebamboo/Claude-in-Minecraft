@@ -252,7 +252,7 @@ public final class Highway {
             if (b != null) { s.plan = b; s.dest = dest.immutable(); s.stairs = new int[] {b.stairLeg, b.stairFrom, stepsOf(b)}; ClaudeMod.LOGGER.info("[Claude highway] resuming the branch off his highway at {}: {} (Highway.makePlan)", s.from.toShortString(), b); return null; }
         }
         var going = s.from == null && s.portalId >= 0 && s.dest != null && Math.abs(s.dest.getX() - dest.getX()) + Math.abs(s.dest.getZ() - dest.getZ()) <= 2 ? PortalMap.byId(g, s.portalId) : null; // (by x z: its height may be put right at the deck)
-        if (going != null && level.isLoaded(going.at)) going.state = PortalMap.stateAt(level, going.at);
+        if (going != null && PortalMap.there(level, going.at, 3)) going.state = PortalMap.stateAt(level, going.at);
         if (going != null && "lit".equals(going.state) && BridgeBlueprint.facingAxis(level, going.at) != null) { // the highway underway goes on from its own portal, not chosen again each call (live 15:05: re-chosen from #3 at row 104 to #4, a frame no longer there)
             var b = BridgeBlueprint.plan(level, going.at, BridgeBlueprint.facingAxis(level, going.at), dest, JobSpec.get(g, "highway.width", (int) Math.max(1, w("highway.first_width", 2))), false, s.stairs);
             if (b != null) { s.plan = b; s.dest = dest.immutable(); s.stairs = new int[] {b.stairLeg, b.stairFrom, stepsOf(b)}; ClaudeMod.LOGGER.info("[Claude highway] resuming from portal #{}: {} (Highway.makePlan)", going.id, b); return null; }
@@ -262,7 +262,7 @@ public final class Highway {
         for (var p : PortalMap.net(g).portals) {
             if (!PortalMap.NETHER.equals(p.dim)) continue;
             String n = "#" + p.id; byName.put(n, p);
-            if (level.isLoaded(p.at) && p.at.distSqr(g.blockPosition()) <= 16 * 16) { String now = PortalMap.stateAt(level, p.at); if (!now.equals(p.state)) { ClaudeMod.LOGGER.info("[Claude portal] #{} is {} now (was {}) (Highway.makePlan)", p.id, now, p.state); p.state = now; } } // (the one he's by, as it is: a record 300 min old said unlit with him stood in it lit, D2D live 13:53; stage 909)
+            if (p.at.distSqr(g.blockPosition()) <= 16 * 16 && PortalMap.there(level, p.at, 3)) { String now = PortalMap.stateAt(level, p.at); if (!now.equals(p.state)) { ClaudeMod.LOGGER.info("[Claude portal] #{} is {} now (was {}) (Highway.makePlan)", p.id, now, p.state); p.state = now; } } // (the one he's by, as it is: a record 300 min old said unlit with him stood in it lit, D2D live 13:53; stage 909)
             if (Math.abs(dest.getX() - p.at.getX()) + Math.abs(dest.getZ() - p.at.getZ()) <= 2) { opts.add(Decide.Option.out(n, "it is where this highway goes: nothing to lay from it to itself")); continue; } // (a highway TO a portal: that portal priced as its start, 0 rows and the cheapest, then "straight off the side of portal #2"; request bench 9)
             if (!"lit".equals(p.state)) { opts.add(Decide.Option.out(n, p.state + ("unlit".equals(p.state) ? ": the plan reads its face off the lit portal, relight it first" : ""))); continue; } // shortcut: an unlit frame is out (live 15:05 picked #4 "to relight", its frame gone); price a relight step once enter/light runs before the plan
             double relight = 0;

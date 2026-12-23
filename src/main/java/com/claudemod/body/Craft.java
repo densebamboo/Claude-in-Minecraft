@@ -46,7 +46,7 @@ final class Craft implements Move {
     private final Station station = new Station(); private End how;
     private End craft(ClaudeEntity g, Keys k) {
         if (plan == null) { Object p = plan(g); if (p instanceof String no) return End.cant(no); had = Stacks.on(g).getOrDefault(what, 0); }
-        if (at >= plan.size()) { if (opened) Client.of(g).close(); int made = Stacks.on(g).getOrDefault(what, 0) - had; String out = "made " + made + " " + Stacks.id(what) + (plan.size() > 1 ? ", by way of " + plan.stream().limit(plan.size() - 1).map(x -> x.times * x.per + " " + Stacks.id(x.makes)).collect(Collectors.joining(", then ")) : ""); ClaudeMod.LOGGER.info("[Claude craft] {} (Craft.tick)", out); return End.done(out); }
+        if (at >= plan.size()) { if (opened) Client.of(g).close(); int made = Stacks.on(g).getOrDefault(what, 0) - had; String out = "made " + made + " " + Stacks.id(what) + (plan.size() > 1 ? ", by way of " + plan.stream().limit(plan.size() - 1).map(x -> x.times * x.per + " " + Stacks.id(x.makes)).collect(Collectors.joining(", then ")) : ""); String on = made > 0 ? com.claudemod.entity.life.OwnEvents.wear(g, new ItemStack(what)) : null; if (on != null) out += ", and it's " + on; ClaudeMod.LOGGER.info("[Claude craft] {} (Craft.tick)", out); return End.done(out); }
         Go go = plan.get(at); AbstractContainerMenu m = g.containerMenu;
         if (go.wide == 0) { if (sub == null) { if (m != g.inventoryMenu) Client.of(g).close(); sub = new Smelt(Stacks.id(go.cells[0]), go.times, fuel); } End e = sub.tick(g, k); if (e == null) return null; sub = null; at++; return e.ok() ? null : End.cant("the " + Stacks.id(go.makes) + " for it: " + e.says()); }
         int[] grid = grid(m, go);

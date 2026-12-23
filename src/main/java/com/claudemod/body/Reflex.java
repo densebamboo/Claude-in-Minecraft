@@ -64,6 +64,11 @@ public final class Reflex {
     /** What one hit of its costs him, through what he wears. */
     double hurts(Mob m) { double d = shoots(m) ? 5 : m.getAttribute(Attributes.ATTACK_DAMAGE) == null ? 0 : m.getAttributeValue(Attributes.ATTACK_DAMAGE); return net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, (float) d, p.damageSources().mobAttack(m), p.getArmorValue(), (float) p.getAttributeValue(Attributes.ARMOR_TOUGHNESS)); }
 
+    /** How many arrows of its reach him within that many ticks: the one it draws now, else one 60 after its last (on hard 40), else as soon as it can, and one more each round (RangedBowAttackGoal). What's in the air already lands whatever he does. */
+    int arrows(Mob m, double ticks) {
+        int each = p.level().getDifficulty() == net.minecraft.world.Difficulty.HARD ? 40 : 60, n = m.isUsingItem() || m instanceof Blaze ? next(m) : Math.max(20 + (int) (m.distanceTo(p) / 1.6), fired.getOrDefault(m.getUUID(), -999) + each - p.tickCount); return ticks < n ? 0 : 1 + (int) ((ticks - n) / each);
+    }
+
     /** The next hit that can be seen coming: in how many ticks, from where (a shield has to face that), by whom, and the shot if it's in the air already. */
     record Blow(int in, Vec3 from, Mob by, Projectile shot) {}
 

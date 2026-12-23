@@ -42,7 +42,7 @@ final class Shut implements Move {
         String cost = "about " + Math.round(takes / 20) + " s here: " + why, eyes = bows.stream().map(m -> m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " " + Math.round(m.distanceTo(g)) + " off").collect(Collectors.joining(", "));
         if (ran < 300 && (!bows.isEmpty() || off != null && hides || near != null && (in == null || (fresh || off != null) && near.distanceTo(g) < need))) {
             if (!bows.isEmpty() && !told) { told = true; Body.tell(g, "Shutting yourself in takes " + cost + ". You'd be shot dead before that (" + eyes + "), so you get out of their sight first.", true); }
-            if (off == null || !bows.isEmpty() && !hides) { hides = !bows.isEmpty(); boolean close = tight; List<Mob> shoot = hides ? all.stream().filter(r::shoots).toList() : List.of(); double clear = Math.max(8, need + 1); off = new Walk(first::blockPosition, (hides ? 24 : clear) + 5, v -> on.stream().allMatch(m -> !m.isAlive() || v.distanceTo(m.position()) > clear) && r.safe(v, shoot, 24, true) && (close || shoot.stream().allMatch(m -> v.distanceTo(m.position()) > 13)), true, false); off.full = hides ? all : on; }
+            if (off == null || !bows.isEmpty() && !hides) { hides = !bows.isEmpty(); com.claudemod.ClaudeMod.LOGGER.info("[Claude body] shut in, first away from here: {} ({}), {} health, {} of {} ticks left (Shut.tick)", hides ? eyes : near == null ? "none" : near.getType().toShortString() + " " + Math.round(near.distanceTo(g)), bows.stream().map(m -> r.arrows(m, takes - (g.tickCount - since)) + " x " + r.hurts(m)).collect(Collectors.joining(", ")), g.getHealth(), Math.round(takes - (g.tickCount - since)), Math.round(takes)); boolean close = tight; List<Mob> shoot = hides ? all.stream().filter(r::shoots).toList() : List.of(); double clear = Math.max(8, need + 1); off = new Walk(first::blockPosition, (hides ? 24 : clear) + 5, v -> on.stream().allMatch(m -> !m.isAlive() || v.distanceTo(m.position()) > clear) && r.safe(v, shoot, 24, true) && (close || shoot.stream().allMatch(m -> v.distanceTo(m.position()) > 13)), true, false); off.full = hides ? all : on; }
             in = null; return away(g, k); }
         if (fresh && in != null && bows.isEmpty()) slow(g); off = null; if (!bows.isEmpty() && takes > 60 /* (closed within one round of theirs: nothing else is quicker, then) */) return End.cant("you're not shut in: it takes " + cost + ". You'd be shot dead before that (" + eyes + "), and you found no way out of their sight");
         if (in == null) return End.cant("you're not shut in: " + (no != null ? no : "it takes more blocks than you have, and there's nothing to dig into here"));
@@ -69,10 +69,10 @@ final class Shut implements Move {
         End e = shore.tick(g, k); if (e != null) shore = null; return null;
     }
     private End away(ClaudeEntity g, Keys k) { ran++; since = g.tickCount; End e = off.tick(g, k); if (e != null || ran >= 300) { off = null; if (e == null || !e.ok()) { if (tight || !hides) ran = 300; tight = true; } } return null; } // (13: they come 2.7 a second, also while he runs there, and give up when they haven't seen him for 3, or beyond 16. tight: with no such cover, one they soon come round)
-    /** Those that see him and shoot, if they'd have him dead in that many ticks: one arrow of each in 3 s. (Three skeletons, stone by hand, 24 s in their sight: death 52, 12-23.) */
+    /** Those that see him and shoot, if they'd have him dead in that many ticks. Closed in 30: nobody, no cover is nearer. (Three skeletons, stone by hand, 24 s in their sight: death 52, 12-23. One, 83 ticks, reckoned at an average of 1.4 arrows, and two landed: death 55.) */
     private static List<Mob> bows(ClaudeEntity g, double left) {
-        Reflex r = Body.of(g).reflex; List<Mob> l = r.shield() ? List.of() : r.onHim(24).stream().filter(m -> r.shoots(m) && m.hasLineOfSight(g)).toList();
-        return l.stream().mapToDouble(r::hurts).sum() * left / 60 < g.getHealth() + g.getAbsorptionAmount() ? List.of() : l;
+        Reflex r = Body.of(g).reflex; List<Mob> l = left <= 30 || r.shield() ? List.of() : r.onHim(24).stream().filter(m -> r.shoots(m) && m.hasLineOfSight(g)).toList();
+        return l.stream().mapToDouble(m -> r.hurts(m) * r.arrows(m, left)).sum() < g.getHealth() + g.getAbsorptionAmount() ? List.of() : l;
     }
 
     /** Where his feet are to be: here, or up to three down. By the ticks it takes, of those he has the blocks for; null: none. */

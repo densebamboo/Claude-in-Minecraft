@@ -60,7 +60,7 @@ public final class Walk implements Move {
     /** For work beside him: only over what he has seen. (On foot, with no spot to do it from, he ran round all he hadn't seen yet for one: 53 s for a coal.) */
     private boolean known; Walk known(boolean only) { known = only; return this; }
 
-    @Override public String now() { return "walking to " + Job.xyz(goal == null ? to.get() : goal) + (path == null ? ", finding the way" : ""); }
+    @Override public String now() { return "walking to " + Job.xyz(goal == null ? to.get() : goal) + (path == null ? ", finding the way" : "") + (by.isEmpty() ? "" : " (" + by.substring(2) + ")"); }
     @Override public End soon(ClaudeEntity g) { return path == null || !last ? null : End.done("you'll be at " + Job.xyz(path.get(path.size() - 1).cell())); }
     /** At the pace he has had: a way is reckoned at a sprint, and over open ground he jumps along, a fifth quicker. */
     @Override public double left(ClaudeEntity g) { if (path == null || !last) return -1; double n = Way.time(g, path, i); return n * Math.max(0.8, Math.min(1, (g.tickCount - began) / Math.max(1, told - n))); }
@@ -91,6 +91,8 @@ public final class Walk implements Move {
         if (!foot || from.getY() - g.getBlockY() < 2) return ""; Way back = way(g, Way.here(g), from, 1, null, Double.POSITIVE_INFINITY, 0); // shortcut: a tick's look, no word of it when that's too short
         return back.run(15_000_000) && (back.end == null || back.unseen()) ? "you're " + (from.getY() - g.getBlockY()) + " lower than where you set out, and over what you've seen there's no way back up on foot" : "";
     }
+    /** Where the way he has ends; null: he has none. */
+    Vec3 end() { return path == null ? null : path.get(path.size() - 1).at(); }
     private boolean gasp; private BlockPos from; private double near; private int nearAt;
 
     // ------------------------------------------------------------------ the way
@@ -207,9 +209,9 @@ public final class Walk implements Move {
 
     private void walk(ClaudeEntity g, Keys k) {
         Along at = along(g.position()); Way.Step a = step(at.step), b = step(at.step + 1);
-        if (g.onGround()) fell = false; else if (!fell && g.getY() < at.low - 0.7) { fell = true; Body.why(g, "you come down off your way to " + Job.xyz(goal), "off his way at {} going {}, step {} of {}: {} (Walk.walk)", g.position(), g.getDeltaMovement(), at.step, stop, path.stream().skip(at.step).limit(5).map(s -> Job.xyz(s.cell()) + " " + s.c.kind + (s.c.dug ? " dug" : "") + (s.c.set ? " set" : "")).toList()); }
+        if (g.onGround()) fell = false; else if (!fell && g.getY() < at.low - 0.7) { fell = true; if (g.hurtTime == 0) bad.add(Way.key(a, b)); /* (nobody knocked him off it: it doesn't hold him) */ Body.why(g, "you come down off your way to " + Job.xyz(goal), "off his way at {} going {}, step {} of {}: {} (Walk.walk)", g.position(), g.getDeltaMovement(), at.step, stop, path.stream().skip(at.step).limit(5).map(s -> Job.xyz(s.cell()) + " " + s.c.kind + (s.c.dug ? " dug" : "") + (s.c.set ? " set" : "")).toList()); }
         low = a.c.low || b.c.low; k.sneak = low; if (work(g, k, at.step)) return;
-        if (g.onClimbable() && a.x == b.x && a.z == b.z || g.onClimbable() && b.c.floor > g.getY() + 0.1) { climb(g, k, a, b); return; }
+        if (g.onClimbable() && a.x == b.x && a.z == b.z || g.onClimbable() && (b.c.floor > g.getY() + 0.1 || b.c.kind == Way.Kind.CLIMB)) { climb(g, k, a, b); return; }
         if (back != null) { // (first the run-up)
             Vec3 d = back.subtract(g.position()); bestAt = g.tickCount; if (d.horizontalDistance() < 0.3 || !g.onGround()) back = null; else { k.walk = new Vec3(d.x, 0, d.z); return; }
         }
@@ -301,19 +303,20 @@ public final class Walk implements Move {
     private boolean named; private Vec3 back; private final LongOpenHashSet ran = new LongOpenHashSet();
 
     private boolean stuck(ClaudeEntity g, Along at, int ticks) {
-        if (at.step > bestStep || at.on > best + 0.3 || Body.of(g).reflex.holds() || g.isUsingItem()) { bestStep = at.step; best = at.on; bestAt = g.tickCount; }
+        double on = at.on - at.off; /* (coming up to where it begins counts too: against a current he does 0.02 a tick, and gave up half a block before it) */ if (at.step > bestStep || on > best + 0.3 || Body.of(g).reflex.holds() || g.isUsingItem()) { bestStep = at.step; best = on; bestAt = g.tickCount; }
         return g.tickCount - bestAt > ticks;
     }
     /** A second on the ground and no nearer: something the way didn't count on. That step is out for this walk. */
     private void held(ClaudeEntity g, Way.Step a, Way.Step b) {
-        Entity by = null; this.by = ""; for (Entity e : g.level().getEntities(g, g.getBoundingBox().inflate(0.6), Entity::isPushable)) by = e;
-        Body.why(g, (by == null ? "something" : "a " + by.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT)) + " holds you up on your way to " + Job.xyz(goal) + ", and you look for another", "held at {} on the way from {} to {}{} (Walk.held)", g.position(), Job.xyz(a.cell()), Job.xyz(b.cell()), by == null ? "" : " by a " + by.getType().getDescription().getString());
-        if (by != null) { String who = by.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT); this.by = ". A " + who + " stood in the way at " + Job.xyz(b.cell()); if (!named) inWay(g, by, b.cell(), "in your way, and you look for one past it"); }
+        Entity by = null; String what = "something"; this.by = ""; for (Entity e : g.level().getEntities(g, g.getBoundingBox().inflate(0.6), Entity::isPushable)) by = e;
+        if (by != null) { String who = by.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT); what = "a " + who; this.by = ". A " + who + " stood in the way at " + Job.xyz(b.cell()); if (!named) inWay(g, by, b.cell(), "in your way, and you look for one past it"); }
+        else for (var v : g.level().getBlockCollisions(g, g.getBoundingBox().move(b.at().subtract(g.position()).normalize().scale(0.1)).deflate(0.01))) { BlockPos p = BlockPos.containing(v.bounds().getCenter()); what = "the " + Way.name(g.level().getBlockState(p)) + " at " + Job.xyz(p); this.by = ". T" + what.substring(1) + " stopped you on the way to " + Job.xyz(b.cell()); }
+        Body.why(g, what + " holds you up on your way to " + Job.xyz(goal) + ", and you look for another", "held at {} on the way from {} to {}{} (Walk.held)", g.position(), Job.xyz(a.cell()), Job.xyz(b.cell()), this.by);
         out(a, b); bestAt = g.tickCount;
     }
 
     private void climb(ClaudeEntity g, Keys k, Way.Step a, Way.Step b) {
-        boolean side = a.x != b.x || a.z != b.z, up = b.c.floor > (side ? g.getY() : a.c.floor); k.jump = up;
+        boolean side = a.x != b.x || a.z != b.z, up = b.c.floor + (side && b.c.kind == Way.Kind.CLIMB ? 0.5 : 0) /* (across in the middle of it: he sinks as he goes, and under its end there's nothing) */ > (side ? g.getY() : a.c.floor); k.jump = up;
         Vec3 to = side ? b.at() : a.at(), d = to.subtract(g.position()); if (side ? !up || g.getY() > b.c.floor - 0.3 : d.horizontalDistance() > 0.15) k.walk = new Vec3(d.x, 0, d.z);
     }
 
@@ -322,13 +325,13 @@ public final class Walk implements Move {
     /** At a sprint-swim, his eyes just over the top where there's air; out of it with a jump against the bank. */
     private void swim(ClaudeEntity g, Keys k) {
         Along at = along(g.position()); Way.Step a = step(at.step), b = step(at.step + 1); boolean out = b.c.kind != Way.Kind.SWIM;
-        Vec3 to = out ? b.at() : spot(at.on + 2), d = to.subtract(g.position()); k.walk = d.horizontalDistance() < 0.1 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); boolean digs = !a.c.wet && stop == at.step + 1; if ((a.c.wet || digs) && work(g, k, at.step)) return; if (stuck(g, at, 40)) { held(g, a, b); return; }
+        Vec3 to = out && !b.c.wet ? b.at() : spot(at.on + 2) /* (never to the middle of a wet cell and no further: there he let go, and the current held him in front of it) */, d = to.subtract(g.position()); k.walk = d.horizontalDistance() < 0.1 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); boolean digs = !a.c.wet && stop == at.step + 1; if ((a.c.wet || digs) && work(g, k, at.step)) return; if (stuck(g, at, 40)) { held(g, a, b); return; }
         if (digs && k.work != null) { d = a.at().subtract(g.position()); k.walk = d.horizontalDistance() < 0.2 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); k.jump = d.y + 0.5 > 0; return; } // (he floats where he is till it's out of his way)
         if (out) { k.jump = b.c.floor > g.getY() - 0.1; k.sprint = true; if (k.walk != Vec3.ZERO) k.look = g.getEyePosition().add(k.walk.normalize().scale(4)); return; }
         BlockPos in = g.blockPosition(); boolean air = k.top = g.level().getBlockState(b.cell().above()).isAir() && b.c.floor >= in.getY();
         double dy = (k.walk == Vec3.ZERO ? Math.min(b.c.floor, to.y) : b.c.floor) /* (straight down: on past the next step, or he hangs over it) */ + (air ? 0.65 : 0.2 /* (he's 0.6 high lying flat: the middle of a gap one block high. At 0.4 its top edge held him, for two minutes under an iceberg) */) - g.getY() - 3.2 * g.getDeltaMovement().y; // (0.75 of his rise or fall is left each tick: that's how far it still takes him)
         if (g.isSwimming() || g.isUnderWater()) { dive(g, k, dy);
-        } else if (g.level().getFluidState(in.below()).is(net.minecraft.tags.FluidTags.WATER) && Keys.canSprint(g) || !air) { k.sneak = true; k.sprint = true; } // (his eyes under, and the sprint is a swim)
+        } else if (g.level().getFluidState(in.below()).is(net.minecraft.tags.FluidTags.WATER) && Keys.canSprint(g) && g.level().noCollision(g, g.getBoundingBox().inflate(0.09, 0, 0.09).move(0, -0.5, 0)) /* (off the rim with all of him first: crouched he makes a third of the way, and the current had him back on it) */ || !air) { k.sneak = true; k.sprint = true; } // (his eyes under, and the sprint is a swim)
         else k.jump = dy > 0;
     }
 

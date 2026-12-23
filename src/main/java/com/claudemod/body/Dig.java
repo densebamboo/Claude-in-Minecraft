@@ -68,10 +68,13 @@ final class Dig implements Move {
             if (walk == null) walk = new Walk(() -> at, 6, v -> { Vec3 eye = v.add(0, g.getEyeHeight(), 0); return !floats(g, v) && (sight(g, eye, at) != null || through(g, eye, at, theirs) != null || !foot && bares(g, v)); }, foot, theirs).known(foot);
             End e = walk.tick(g, k); return e == null || e.ok() ? null : e;
         }
-        walk = null; hold(g, k, h, tool(g, s, with), r -> how = r); return null;
+        if (walk != null) stand = walk.end(); walk = null; hold(g, k, h, tool(g, s, with), r -> how = r);
+        if (stand != null && g.isInWater()) { Vec3 d = stand.subtract(g.position()); if (d.length() < 1.5) { if (d.horizontalDistance() > 0.1) k.walk = d.multiply(1, 0, 1); k.jump = d.y > 0.05; } } // (against the current, and up where he swam: it took him out of sight of it again and again)
+        return null;
     }
+    private Vec3 stand;
     /** Under water with nothing to stand on, where it takes 25 times as long: he's out of air before it breaks. (Stone 8 deep: he hung at the end of his reach, came up for air and began again, 28 s for the one.) */
-    private boolean floats(ClaudeEntity g, Vec3 v) { BlockPos p = BlockPos.containing(v.x, v.y + 0.1, v.z); return was != null && g.level().getFluidState(p).is(FluidTags.WATER) && g.level().getFluidState(p.above()).is(FluidTags.WATER) && g.level().getBlockState(p.below()).getCollisionShape(g.level(), p.below()).isEmpty()
+    private boolean floats(ClaudeEntity g, Vec3 v) { BlockPos p = BlockPos.containing(v.x, v.y + 0.62 /* (his eyes a block over that: at the surface his feet bob into the cell below, and two minutes long he saw no furnace right in front of him) */, v.z); return was != null && g.level().getFluidState(p).is(FluidTags.WATER) && g.level().getFluidState(p.above()).is(FluidTags.WATER) && g.level().getBlockState(p.below()).getCollisionShape(g.level(), p.below()).isEmpty()
         && ticks(g, was, was.getDestroySpeed(g.level(), at), g.getInventory().getItem(Math.max(0, tool(g, was, with)))) * 5 / g.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED) > 200; }
     /** Right by it, in rock he digs out to stand there: then he sees it. */
     private boolean bares(ClaudeEntity g, Vec3 v) { BlockPos p = BlockPos.containing(v.x, v.y + 0.5, v.z); return at.distSqr(p) <= 1 && (g.level().getBlockState(p).isCollisionShapeFullBlock(g.level(), p) || g.level().getBlockState(p.above()).isCollisionShapeFullBlock(g.level(), p.above())); }
@@ -134,15 +137,17 @@ final class Dig implements Move {
 
     /** The left button on a block as the game's client counts it (MultiPlayerGameMode.continueDestroyBlock): a tick to begin, its ticks to break, five more before the next. One that breaks at a touch has no wait. */
     static final class Button {
-        private BlockPos at; private ItemStack with; private float done; private int wait; private boolean held;
+        private BlockPos at; private ItemStack with; private float done; private int wait, since; private boolean held;
 
         /** A tick of it: 1 broken, -1 the game doesn't give it up, 0 still at it. */
         int hold(ClaudeEntity g, BlockHitResult h) {
             ServerLevel l = g.serverLevel(); BlockPos p = h.getBlockPos(); BlockState s = l.getBlockState(p); float step = s.getDestroyProgress(g, l, p); held = true; g.swing(InteractionHand.MAIN_HAND);
             if (wait > 0 && step < 1) return 0;
-            if (!p.equals(at) || with != g.getMainHandItem()) { off(g); at = p; with = g.getMainHandItem(); done = 0; g.gameMode.handleBlockBreakAction(p, Action.START_DESTROY_BLOCK, h.getDirection(), l.getMaxBuildHeight(), 0); if (l.getBlockState(p) == s) return 0; at = null; return 1; }
-            if ((done += step) < 1) return 0;
-            g.gameMode.handleBlockBreakAction(p, Action.STOP_DESTROY_BLOCK, h.getDirection(), l.getMaxBuildHeight(), 0); at = null; wait = 6; return l.getBlockState(p) == s ? -1 : 1;
+            if (!p.equals(at) || with != g.getMainHandItem()) { off(g); at = p; with = g.getMainHandItem(); done = 0; since = g.tickCount; g.gameMode.handleBlockBreakAction(p, Action.START_DESTROY_BLOCK, h.getDirection(), l.getMaxBuildHeight(), 0); if (l.getBlockState(p) == s) return 0; at = null; return 1; }
+            float was = done; if ((done += step) < 1) return 0;
+            if (was < 1) g.gameMode.handleBlockBreakAction(p, Action.STOP_DESTROY_BLOCK, h.getDirection(), l.getMaxBuildHeight(), 0); boolean there = l.getBlockState(p) == s;
+            if (there && step * (g.tickCount - since - 2) < 1) return 0; // (the game counts it all at the pace of now, off the ground a fifth, and breaks it by itself once that's enough: ServerPlayerGameMode.tick)
+            at = null; wait = 6; return there ? -1 : 1;
         }
         /** Each tick, after his keys. */
         void tick(ClaudeEntity g) { if (!held) off(g); held = false; if (wait > 0) wait--; }

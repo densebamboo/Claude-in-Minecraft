@@ -45,6 +45,28 @@ final class OtherModClient {
         BeltScreen(OtherModSends.BeltMenu m, Inventory inv, Component title) { super(m, inv, title); }
         @Override protected void renderBg(GuiGraphics g, float part, int x, int y) { g.drawString(font, "Worn at the waist", 8, 60, -1); }
     }
+    static final class SatchelScreen extends AbstractContainerScreen<OtherModSends.SatchelMenu> {
+        SatchelScreen(OtherModSends.SatchelMenu m, Inventory inv, Component title) { super(m, inv, title); }
+        @Override protected void renderBg(GuiGraphics g, float part, int x, int y) { g.drawString(font, "Two straps", 8, 60, -1); }
+    }
+    /** What only the start of a player's game makes. */
+    private static java.util.List<String> pages;
+    static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) { if (Minecraft.getInstance().screen == null) pages = java.util.List.of("Full moon tonight"); }
+    static void almanac() { if (pages != null) Minecraft.getInstance().setScreen(new Almanac()); }
+    static final class Almanac extends Screen { Almanac() { super(Component.literal("Almanac")); }
+        @Override public void render(GuiGraphics g, int x, int y, float part) { super.render(g, x, y, part); g.drawString(font, pages.get(0), 10, 10, -1); } }
+    /** Its own screen where the game's stood: a list the wheel turns, and a click on a slot that's a sale. */
+    static void till(OtherModSends.Till m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
+        var mc = Minecraft.getInstance(); if (mc.player.containerMenu.containerId == m.window() && mc.player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu c && mc.screen instanceof AbstractContainerScreen<?> s && s.getMenu() == c) mc.setScreen(new TillScreen(c, mc.player.getInventory(), s.getTitle(), m.coins()));
+    }
+    static final class TillScreen extends AbstractContainerScreen<net.minecraft.world.inventory.ChestMenu> { final int coins; int top;
+        TillScreen(net.minecraft.world.inventory.ChestMenu m, Inventory inv, Component title, int coins) { super(m, inv, title); this.coins = coins; }
+        @Override protected void renderBg(GuiGraphics g, float part, int x, int y) { g.drawString(font, "You have " + coins + " coins", 8, 4, -1); for (int i = 0; i < 3; i++) g.drawString(font, "ware " + (top + i) + ": " + (top + i) * 7 + " coins", leftPos + 10, topPos + 22 + i * 20, -1); }
+        private boolean over(double x, double y) { return isHovering(8, 20, 90, 60, x, y); }
+        @Override public boolean mouseClicked(double x, double y, int button) { if (!over(x, y)) return super.mouseClicked(x, y, button); PacketDistributor.sendToServer(new OtherModSends.Deal("buy", top + (int) (y - topPos - 20) / 20)); return true; }
+        @Override public boolean mouseScrolled(double x, double y, double dx, double dy) { if (!over(x, y)) return super.mouseScrolled(x, y, dx, dy); top = net.minecraft.util.Mth.clamp(top - (int) dy, 0, 9); return true; }
+        @Override protected void slotClicked(net.minecraft.world.inventory.Slot slot, int id, int button, net.minecraft.world.inventory.ClickType how) { if (slot != null && slot.container != menu.getContainer()) { if (slot.hasItem()) PacketDistributor.sendToServer(new OtherModSends.Deal("sell", slot.getItem().getCount())); } else super.slotClicked(slot, id, button, how); }
+    }
     static void tick() {
         var mc = Minecraft.getInstance(); if (mc.player != null && mc.player.getVehicle() instanceof OtherModSends.Craft c && mc.player.tickCount % 5 == 0) PacketDistributor.sendToServer(new OtherModSends.Drive(c.getId(), (byte) (mc.options.keyUp.isDown() ? 1 : mc.options.keyDown.isDown() ? 2 : 0)));
     }

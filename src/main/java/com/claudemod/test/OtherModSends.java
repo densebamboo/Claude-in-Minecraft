@@ -98,14 +98,29 @@ public final class OtherModSends {
     static final class Sender { final Half of; Sender(Half of) { this.of = of; } void send(ItemStack held) { of.open(held); } }
     static Half half = half(); private static Half half() { return new Half(); }
     static { if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) half = new OtherModClient.PlayerHalf(); else half = new Half(); }
-    static final class BeltMenu extends net.minecraft.world.inventory.AbstractContainerMenu {
-        BeltMenu(int id, net.minecraft.world.entity.player.Inventory inv) { super(BELT_MENU.get(), id);
+    static class BeltMenu extends net.minecraft.world.inventory.AbstractContainerMenu {
+        BeltMenu(int id, net.minecraft.world.entity.player.Inventory inv) { this(BELT_MENU.get(), id, inv); }
+        BeltMenu(net.minecraft.world.inventory.MenuType<?> type, int id, net.minecraft.world.entity.player.Inventory inv) { super(type, id);
             addSlot(new net.minecraft.world.inventory.Slot(BELTS.computeIfAbsent(inv.player.getUUID(), k -> new net.minecraft.world.SimpleContainer(1)), 0, 20, 20) { @Override public boolean mayPlace(ItemStack s) { return s.is(CHARM.get()); } });
             for (int r = 0; r < 3; r++) for (int c = 0; c < 9; c++) addSlot(new net.minecraft.world.inventory.Slot(inv, 9 + r * 9 + c, 8 + c * 18, 84 + r * 18));
             for (int c = 0; c < 9; c++) addSlot(new net.minecraft.world.inventory.Slot(inv, c, 8 + c * 18, 142)); }
         @Override public ItemStack quickMoveStack(Player p, int i) { return ItemStack.EMPTY; }
         @Override public boolean stillValid(Player p) { return true; }
     }
+    /** A window no list of screens names: which one draws it is only told by what that screen is made of. */
+    static final java.util.function.Supplier<net.minecraft.world.inventory.MenuType<SatchelMenu>> SATCHEL_MENU = OtherMod.MENUS.register("satchel", () -> new net.minecraft.world.inventory.MenuType<>(SatchelMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
+    static final class SatchelMenu extends BeltMenu { SatchelMenu(int id, net.minecraft.world.entity.player.Inventory inv) { super(SATCHEL_MENU.get(), id, inv); } }
+    /** Three things to hold: the satchel; a till, whose server opens the game's own chest and then says what's to stand in its place; an almanac, which only a player's own game opens. */
+    static final class Held extends Item { final int kind; Held(Properties p, int kind) { super(p); this.kind = kind; }
+        @Override public InteractionResultHolder<ItemStack> use(Level level, Player p, InteractionHand hand) {
+            if (kind == 2 && level.isClientSide) OtherModClient.almanac();
+            if (kind == 1 && p instanceof ServerPlayer sp) p.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> new SatchelMenu(id, inv), Component.literal("Satchel")));
+            if (kind == 0 && p instanceof ServerPlayer sp) { var box = new net.minecraft.world.SimpleContainer(27); box.setItem(0, new ItemStack(net.minecraft.world.item.Items.EMERALD)); sp.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> net.minecraft.world.inventory.ChestMenu.threeRows(id, inv, box), Component.literal("Till"))); PacketDistributor.sendToPlayer(sp, new Till(sp.containerMenu.containerId, 40)); }
+            return InteractionResultHolder.sidedSuccess(p.getItemInHand(hand), level.isClientSide); } }
+    static final DeferredItem<Held> TILL = OtherMod.ITEMS.registerItem("till", p -> new Held(p, 0)), SATCHEL = OtherMod.ITEMS.registerItem("satchel", p -> new Held(p, 1)), ALMANAC = OtherMod.ITEMS.registerItem("almanac", p -> new Held(p, 2));
+    record Till(int window, int coins) implements CustomPacketPayload { static final Type<Till> TYPE = OtherModSends.type("till"); static final StreamCodec<RegistryFriendlyByteBuf, Till> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Till::window, ByteBufCodecs.VAR_INT, Till::coins, Till::new); @Override public Type<Till> type() { return TYPE; } }
+    record Deal(String what, int which) implements CustomPacketPayload { static final Type<Deal> TYPE = OtherModSends.type("deal"); static final StreamCodec<RegistryFriendlyByteBuf, Deal> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Deal::what, ByteBufCodecs.VAR_INT, Deal::which, Deal::new);
+        static void handle(Deal m, IPayloadContext ctx) { RAN.add(m.what + " " + m.which); } @Override public Type<Deal> type() { return TYPE; } }
     record OpenBelt(ItemStack carried) implements CustomPacketPayload {
         static final Type<OpenBelt> TYPE = OtherModSends.type("open_belt"); static final StreamCodec<RegistryFriendlyByteBuf, OpenBelt> CODEC = StreamCodec.composite(ItemStack.OPTIONAL_STREAM_CODEC, OpenBelt::carried, OpenBelt::new);
         static void handle(OpenBelt m, IPayloadContext ctx) { RAN.add("open_belt"); Player p = ctx.player(); ItemStack had = p.isCreative() ? m.carried : p.containerMenu.getCarried(); p.containerMenu.setCarried(ItemStack.EMPTY); p.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> new BeltMenu(id, inv), Component.literal("Belt"))); if (!had.isEmpty()) p.containerMenu.setCarried(had); }
@@ -188,7 +203,7 @@ public final class OtherModSends {
 
     static void register(PayloadRegistrar r) {
         r.playToServer(Turn.TYPE, Turn.CODEC, Turn::handle); r.playToServer(SetDial.TYPE, SetDial.CODEC, SetDial::handle); r.playToServer(Tune.TYPE, Tune.CODEC, Tune::handle); r.playToServer(Mark.TYPE, Mark.CODEC, Mark::handle); r.playToServer(OpenBelt.TYPE, OpenBelt.CODEC, OpenBelt::handle); r.playToServer(Drive.TYPE, Drive.CODEC, Drive::handle);
-        r.playToServer(Sign.TYPE, Sign.CODEC, Sign::handle); r.playToServer(Carry.TYPE, Carry.CODEC, Carry::handle); r.playToServer(Write.TYPE, Write.CODEC, Write::handle);
+        r.playToServer(Sign.TYPE, Sign.CODEC, Sign::handle); r.playToServer(Carry.TYPE, Carry.CODEC, Carry::handle); r.playToServer(Write.TYPE, Write.CODEC, Write::handle); r.playToServer(Deal.TYPE, Deal.CODEC, Deal::handle); r.playToClient(Till.TYPE, Till.CODEC, (m, ctx) -> {});
         r.playToServer(SetRule.TYPE, SetRule.CODEC, SetRule::handle); r.playToServer(SetSpeed.TYPE, SetSpeed.CODEC, SetSpeed::handle); r.playToServer(Grant.TYPE, Grant.CODEC, Grant::handle); r.playToServer(Jump.TYPE, Jump.CODEC, Jump::handle);
         r.playToClient(Stations.TYPE, Stations.CODEC, (m, ctx) -> {}); r.playToClient(OpenDesk.TYPE, OpenDesk.CODEC, (m, ctx) -> {}); r.playToClient(OpenLedger.TYPE, OpenLedger.CODEC, (m, ctx) -> {});
         r.playToClient(SignedUp.TYPE, SignedUp.CODEC, (m, ctx) -> {}); r.playToClient(Sealed.TYPE, Sealed.CODEC, (m, ctx) -> {}); r.playToClient(Hum.TYPE, Hum.CODEC, (m, ctx) -> {});

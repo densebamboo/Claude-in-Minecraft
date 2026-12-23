@@ -252,9 +252,11 @@ public final class ClientEcho {
         home = in;
     }
     private static byte[] bytes(String cls) {
-        var f = home.get(cls); if (f == null && !ClientCode.game(cls)) return null;
-        try { var p = f == null ? null : f.findResource(cls + ".class"); if (p != null && java.nio.file.Files.exists(p)) return java.nio.file.Files.readAllBytes(p);
-            try (var in = ClaudeMod.class.getClassLoader().getResourceAsStream(cls + ".class")) { return in == null ? null : in.readAllBytes(); } } catch (java.io.IOException e) { return null; } // (a file that won't read: nothing known of that class, and what rests on it is refused as unread)
+        if (cls.indexOf(':') >= 0) return null; var f = home.get(cls); String file = cls + ".class"; ClassLoader mods = ClaudeMod.class.getClassLoader();
+        try { var p = f == null ? null : f.findResource(file); if (p != null && java.nio.file.Files.exists(p)) return java.nio.file.Files.readAllBytes(p);
+            try (var in = mods.getResourceAsStream(file)) { if (in != null) return in.readAllBytes(); }
+            if (f != null || ClientCode.game(cls)) return null; try (var in = Class.forName(cls.replace('/', '.'), false, mods).getResourceAsStream("/" + file)) { return in == null ? null : in.readAllBytes(); } // (a plain library a mod brought along)
+        } catch (java.io.IOException | ClassNotFoundException | LinkageError | RuntimeException e) { return null; } // (a file that won't read: nothing known of that class, and what rests on it is refused as unread)
     }
 
     private static void read(String mod, List<Message> out) throws ReflectiveOperationException {
@@ -324,9 +326,14 @@ public final class ClientEcho {
         return false;
     }
 
+    private static final Object NONE = new Object(); /** What came in a library's envelope, by its class: what its server does with it; NONE: still being read, "": nothing found. */ private static final Map<String, Object> letters = new java.util.concurrent.ConcurrentHashMap<>();
     /** For the new body, whose client made that message by the mod's own code and conditions: why it isn't sent all the same (an operator's, or it can't be told); "" when it may be, null while it's still being read. asked: the server put up the screen it comes from. */
-    public static String barred(ResourceLocation id, boolean asked) {
+    public static String barred(CustomPacketPayload p, boolean asked) { ResourceLocation id = p.type().id();
         List<Message> all = messages(id.getNamespace()); if (all == null) return null; ClientCode.Told t = all.stream().filter(m -> m.id().equals(id)).map(Message::told).findFirst().orElse(null);
+        if ((t == null || !t.handled()) && p.getClass().isRecord()) for (RecordComponent r : p.getClass().getRecordComponents()) try { // (a library's envelope: what's in it is the message)
+            r.getAccessor().setAccessible(true); Object in = r.getAccessor().invoke(p); String n = in == null ? "" : in.getClass().getName().replace('.', '/'); if (!(in instanceof Record) || ClientCode.game(n)) continue; if (letters.get(n) instanceof ClientCode.Told l) { t = l; break; }
+            if (letters.putIfAbsent(n, NONE) == null) READER.execute(() -> { try { index(); var f = home.get(n); Set<String> own = new HashSet<>(); home.forEach((k, v) -> { if (v == f) own.add(k); }); var l = ClientCode.read(own, ClientEcho::bytes, k -> kids.getOrDefault(k, List.of()), List.of(n)).get(n); letters.put(n, l == null ? "" : l); } catch (RuntimeException | LinkageError e) { letters.put(n, ""); ClaudeMod.LOGGER.info("[Claude hands] {} couldn't be read: {} (ClientEcho.barred)", n, e.toString()); } });
+            if (letters.get(n) == NONE) return null; } catch (ReflectiveOperationException | RuntimeException e) { /* (one that can't be opened: refused below) */ }
         if (t == null || !t.handled()) return "I can't find what its server does with it, so I can't tell that it's a player's to send";
         if (!t.operator().isEmpty()) return "its server does it only for an operator (" + t.operator() + ")"; if (!t.sets().isEmpty()) return "it runs a command or changes a setting of the server's (" + t.sets() + ")";
         if (!t.moves().isEmpty()) return "its server puts somebody somewhere else by it (" + t.moves() + ")"; if (!t.lost().isEmpty()) return "I can't read all of what its server does with it (" + t.lost() + ")";

@@ -73,6 +73,27 @@ final class PackTry {
             look => SLOTS: 0: 1 othermod:charm
             take charm => \\+1 othermod:charm
             press close => No window is open
+            /item replace entity @s weapon.mainhand with othermod:satchel
+            use with othermod:satchel => Two straps.*Empty slots: 0
+            press close => No window is open
+            /item replace entity @s weapon.mainhand with othermod:almanac
+            use with othermod:almanac => Almanac.*Full moon tonight
+            press close => No window is open
+            /clear @s
+            /item replace entity @s hotbar.0 with bread 5
+            /item replace entity @s weapon.offhand with othermod:till
+            /item replace entity @s hotbar.1 with othermod:till
+            use with othermod:till => You have 40 coins.*ware 2: 14 coins
+            press ware 1 => clicked on
+            ran buy 1
+            press scroll down => ware 3: 21 coins
+            press ware 3 => clicked on
+            ran buy 3
+            press slot 54 => clicked on slot 54
+            ran sell 5
+            press slot 0 => On your cursor: 1 emerald
+            press slot 1 => 1: 1 emerald
+            press close => No window is open
             key othermod cheat => Cheats
             type rsgj => not sent.*set_rule.*not sent.*set_speed.*not sent.*grant.*not sent.*jump
             ran

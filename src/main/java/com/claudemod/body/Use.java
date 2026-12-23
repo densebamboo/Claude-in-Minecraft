@@ -68,9 +68,9 @@ final class Use implements Move {
     /** One right-click as the game's client makes it: a hand after the other, the thing aimed at first, then what's in the hand. */
     private boolean click(ClaudeEntity g, HitResult hit) {
         for (InteractionHand hand : InteractionHand.values()) {
-            if (who != null) { Vec3 spot = Keys.aim(g, who).subtract(who.position()); InteractionResult r = who.interactAt(g, spot, hand); if (!r.consumesAction()) r = g.interactOn(who, hand); if (r.consumesAction()) { if (r.shouldSwing()) g.swing(hand); return true; } }
-            else if (hit instanceof BlockHitResult b) { InteractionResult r = g.gameMode.useItemOn(g, g.level(), g.getItemInHand(hand), hand, b); if (r.consumesAction()) { if (r.shouldSwing()) g.swing(hand); return true; } if (r == InteractionResult.FAIL) return false; }
-            if (!g.getItemInHand(hand).isEmpty()) { InteractionResult r = g.gameMode.useItem(g, g.level(), g.getItemInHand(hand), hand); if (r.consumesAction()) { if (r.shouldSwing()) g.swing(hand); return true; } } }
+            Client c = Client.of(g); ItemStack held = g.getItemInHand(hand); if (who != null) { c.used(who, hand, held); Vec3 spot = Keys.aim(g, who).subtract(who.position()); InteractionResult r = who.interactAt(g, spot, hand); if (!r.consumesAction()) r = g.interactOn(who, hand); if (r.consumesAction()) { if (r.shouldSwing()) g.swing(hand); return true; } }
+            else if (hit instanceof BlockHitResult b) { BlockState on = g.level().getBlockState(b.getBlockPos()); if (!crouch || held.isEmpty()) c.used(on.getBlock(), on, b.getBlockPos(), b, hand, held); c.used(held.getItem(), new net.minecraft.world.item.context.UseOnContext(g, hand, b), held); InteractionResult r = g.gameMode.useItemOn(g, g.level(), g.getItemInHand(hand), hand, b); if (r.consumesAction()) { if (r.shouldSwing()) g.swing(hand); return true; } if (r == InteractionResult.FAIL) return false; }
+            if (!g.getItemInHand(hand).isEmpty()) { c.used(held.getItem(), hand, held); InteractionResult r = g.gameMode.useItem(g, g.level(), g.getItemInHand(hand), hand); if (r.consumesAction()) { if (r.shouldSwing()) g.swing(hand); return true; } } }
         return false;
     }
 

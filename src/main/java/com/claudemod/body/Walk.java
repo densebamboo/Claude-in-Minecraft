@@ -128,7 +128,7 @@ public final class Walk implements Move {
     private boolean rejoin(ClaudeEntity g) {
         int n = Math.max(i, Math.min(stop - 1, i + 3)); Way w = way(g, Way.here(g), path.get(n).cell(), 0.5, null, 0, 0); if (!w.run(5_000_000) || w.end == null || w.unseen()) return false;
         List<Way.Step> p = w.steps(); if (next != null && since > n) since += p.size() - 1 - n; else next = null;
-        p.addAll(path.subList(n + 1, path.size())); path = p; i = 0; came = null; bestStep = -1; bestAt = g.tickCount; undone(); com.claudemod.ClaudeMod.LOGGER.info("[Claude body] off his way at {}, back onto it at {} (Walk.rejoin)", g.position(), Job.xyz(w.end.cell())); return true;
+        p.addAll(path.subList(n + 1, path.size())); path = p; i = 0; came = null; bestStep = -1; bestAt = g.tickCount; undone(); Body.why(g, "something moves you off your way to " + Job.xyz(goal), "off his way at {}, back onto it at {} (Walk.rejoin)", g.position(), Job.xyz(w.end.cell())); return true;
     }
     /** The step he came by to the one he's on. */
     private Way.Step came;
@@ -198,7 +198,7 @@ public final class Walk implements Move {
 
     private void walk(ClaudeEntity g, Keys k) {
         Along at = along(g.position()); Way.Step a = step(at.step), b = step(at.step + 1);
-        if (g.onGround()) fell = false; else if (!fell && g.getY() < at.low - 0.7) { fell = true; com.claudemod.ClaudeMod.LOGGER.info("[Claude body] off his way at {} going {}, step {} of {}: {} (Walk.walk)", g.position(), g.getDeltaMovement(), at.step, stop, path.stream().skip(at.step).limit(5).map(s -> Job.xyz(s.cell()) + " " + s.c.kind + (s.c.dug ? " dug" : "") + (s.c.set ? " set" : "")).toList()); }
+        if (g.onGround()) fell = false; else if (!fell && g.getY() < at.low - 0.7) { fell = true; Body.why(g, "you come down off your way to " + Job.xyz(goal), "off his way at {} going {}, step {} of {}: {} (Walk.walk)", g.position(), g.getDeltaMovement(), at.step, stop, path.stream().skip(at.step).limit(5).map(s -> Job.xyz(s.cell()) + " " + s.c.kind + (s.c.dug ? " dug" : "") + (s.c.set ? " set" : "")).toList()); }
         low = a.c.low || b.c.low; k.sneak = low; if (work(g, k, at.step)) return;
         if (g.onClimbable() && a.x == b.x && a.z == b.z || g.onClimbable() && b.c.floor > g.getY() + 0.1) { climb(g, k, a, b); return; }
         if (back != null) { // (first the run-up)
@@ -213,7 +213,7 @@ public final class Walk implements Move {
         }
         if (most < at.on + 0.5) for (double ahead : new double[] {SLOW, BRAKE}) for (int how = g.onGround() ? NEVER : EDGE; how <= EDGE; how++) { if (how == NOW && (low || k.work != null)) continue; double s = attempt(g, ahead, how, false); if (s > most + 0.1) { most = s; dir = way; jump = press; fast = false; } }
         if (most < -1e6) { // nothing he can press takes him on from here
-            com.claudemod.ClaudeMod.LOGGER.info("[Claude body] no key takes him on at {} from {} to {} (Walk.walk)", g.position(), Job.xyz(a.cell()), Job.xyz(b.cell()));
+            Body.why(g, "no step or jump of yours takes you on from there towards " + Job.xyz(goal), "no key takes him on at {} from {} to {} (Walk.walk)", g.position(), Job.xyz(a.cell()), Job.xyz(b.cell()));
             if (!g.onGround()) { Vec3 to = onto(b, g.position(), g.getDeltaMovement(), false); k.walk = new Vec3(to.x, 0, to.z); return; } // (falling: as near to it as he can still steer)
             k.sneak = true; if (runUp(g, a, b)) return;
             if (g.getDeltaMovement().horizontalDistance() < 0.03 && ++lost > 3) { lost = 0; bad.add(Way.key(a, b)); if (a != b) for (int n = at.step + 1; n < path.size() && n < at.step + 3; n++) bad.add(Way.key(a, step(n))); path = null; next = null; }
@@ -298,7 +298,7 @@ public final class Walk implements Move {
     /** A second on the ground and no nearer: something the way didn't count on. That step is out for this walk. */
     private void held(ClaudeEntity g, Way.Step a, Way.Step b) {
         Entity by = null; this.by = ""; for (Entity e : g.level().getEntities(g, g.getBoundingBox().inflate(0.6), Entity::isPushable)) by = e;
-        com.claudemod.ClaudeMod.LOGGER.info("[Claude body] held at {} on the way from {} to {}{} (Walk.held)", g.position(), Job.xyz(a.cell()), Job.xyz(b.cell()), by == null ? "" : " by a " + by.getType().getDescription().getString());
+        Body.why(g, (by == null ? "something" : "a " + by.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT)) + " holds you up on your way to " + Job.xyz(goal) + ", and you look for another", "held at {} on the way from {} to {}{} (Walk.held)", g.position(), Job.xyz(a.cell()), Job.xyz(b.cell()), by == null ? "" : " by a " + by.getType().getDescription().getString());
         if (by != null) { String who = by.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT); this.by = ". A " + who + " stood in the way at " + Job.xyz(b.cell()); if (!named) inWay(g, by, b.cell(), "in your way, and you look for one past it"); }
         out(a, b); bestAt = g.tickCount;
     }

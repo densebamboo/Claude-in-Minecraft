@@ -99,7 +99,7 @@ final class Collect implements Move {
     static double ticks(ClaudeEntity g, BlockPos p) { BlockState s = g.level().getBlockState(p); return Dig.ticks(g, s, s.getDestroySpeed(g.level(), p), g.getInventory().getItem(Dig.tool(g, s, null))); }
     /** That's over: what came out, or why it stays. */
     private void over(ClaudeEntity g, End e) {
-        if (!e.ok()) ClaudeMod.LOGGER.info("[Claude body] collect {}: {} at {} not done: {} (Collect.over)", what, now.getClass().getSimpleName(), Job.xyz(now instanceof PickUp ? thing.blockPosition() : at), e.says());
+        if (!e.ok()) Body.why(g, now instanceof PickUp ? e.says() : Job.xyz(at) + ": " + e.says(), "collect {}: {} at {} not done: {} (Collect.over)", what, now.getClass().getSimpleName(), Job.xyz(now instanceof PickUp ? thing.blockPosition() : at), e.says());
         if (now instanceof PickUp) { if (!e.ok()) lost.put(thing, e.says()); return; }
         if (!e.ok()) { left.put(at, e.says()); return; }
         if (now instanceof Walk) return;

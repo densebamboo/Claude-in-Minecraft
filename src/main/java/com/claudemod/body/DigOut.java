@@ -29,7 +29,7 @@ final class DigOut implements Move {
     @Override public End tick(ClaudeEntity g, Keys k) {
         while (true) { // (the next one begins in the tick the last one ended)
             if (now != null && g.tickCount % 5 == 0 && Dig.sight(g, g.getEyePosition(), at) == null) { BlockPos p = next(g); if (p != null && !p.equals(at) && Dig.sight(g, g.getEyePosition(), p) != null) { at = p; now = new Dig(at, with, theirs, foot).careful(); } } // (gravel that came down in front of the next one)
-            if (now != null) { End e = now.tick(g, k); if (e == null) return null; if (e.ok()) dug = foot = true; else if (!g.level().getBlockState(at).isAir()) left.put(at, e.says()); now = null; }
+            if (now != null) { End e = now.tick(g, k); if (e == null) return null; if (e.ok()) dug = foot = true; else if (!g.level().getBlockState(at).isAir()) { left.put(at, e.says()); Body.why(g, Job.xyz(at) + ": " + e.says(), "digging out {} to {}: {} not done: {} (DigOut.tick)", Job.xyz(a), Job.xyz(b), Job.xyz(at), e.says()); } now = null; }
             if (!g.level().getEntitiesOfClass(FallingBlockEntity.class, AABB.encapsulatingFullBlocks(a, b)).isEmpty()) return null; // (gravel on its way down into it)
             at = next(g); if (at != null) { now = new Dig(at, with, theirs, foot).careful(); continue; }
             if (dug && !left.isEmpty()) { dug = false; left.clear(); continue; } // (what's gone since may have been in the way)

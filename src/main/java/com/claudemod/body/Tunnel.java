@@ -76,7 +76,7 @@ final class Tunnel implements Move {
         else if (now instanceof Place) { if (!e.ok()) left.put(at, e.says()); else if (g.level().getBlockState(at).is(Blocks.WALL_TORCH)) lit++; else closed++; }
         else if (now instanceof Dig) { if (e.ok()) holes.add(at); else left.put(at, e.says()); }
         else if (!e.ok()) stops = End.cant("row " + rows.size() + " at " + Job.xyz(last()) + ": " + e.says());
-        if (!e.ok()) ClaudeMod.LOGGER.info("[Claude body] tunnel row {}: {} not done: {} (Tunnel.over)", rows.size(), now.now(), e.says());
+        if (!e.ok()) Body.why(g, e.says(), "tunnel row {}: {} not done: {} (Tunnel.over)", rows.size(), now.now(), e.says());
     }
     private String says(ClaudeEntity g) {
         var open = left.entrySet().stream().filter(e -> !solid(g, e.getKey())).toList();

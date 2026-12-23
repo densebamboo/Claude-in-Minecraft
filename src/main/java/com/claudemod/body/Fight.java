@@ -31,7 +31,7 @@ public final class Fight implements Move {
         });
 
     private final ClaudeEntity p; private final Predicate<LivingEntity> who; private final String what; private final int count; private final Boolean bow;
-    private LivingEntity foe; private Vec3 seen; private int killed, from = -1, gone, waited, apart; private double nearest = 99, was; private float health, lost; private boolean shoots; private Walk walk; private BlockPos goal; private double within;
+    private LivingEntity foe; private Vec3 seen; private int killed, from = -1, gone, waited, apart, idle; private double nearest = 99, was; private float health, lost; private boolean shoots; private Walk walk; private BlockPos goal; private double within;
 
     /** @param bow true: from afar only; false: by hand only; null: by hand, and with the bow at what his hand can't get to */
     public Fight(ClaudeEntity p, String what, Predicate<LivingEntity> who, int count, Boolean bow) { this.p = p; this.what = what; this.who = who; this.count = count; this.bow = bow; }
@@ -45,7 +45,7 @@ public final class Fight implements Move {
             if (foe == null) return killed > 0 ? End.done("killed " + tally() + "; no other " + what + " in sight") : End.cant("you neither see nor hear a " + what); nearest = was = 99; apart = waited = 0; shoots = Boolean.TRUE.equals(bow); seen = Perception.believedAt(p, foe); }
         boolean sees = foe.level() == p.level() && p.hasLineOfSight(foe) && Perception.aware(p, foe); Vec3 now = sees ? foe.position() : Perception.believedAt(p, foe); if (now != null) { if (now.distanceTo(seen) > 1) gone = 0; seen = now; } // (or where he hears it)
         if (!sees) return search(k); gone = 0; k.foe = foe;
-        double off = p.getEyePosition().distanceTo(Keys.near(p, foe)); if (off < nearest - 0.5) { nearest = off; apart = 0; } else if (off > reach()) apart++; else apart = 0;
+        double off = p.getEyePosition().distanceTo(Keys.near(p, foe)); idle = shoots || off < nearest - 0.5 || Keys.reaches(p, foe) ? 0 : idle + 1; if (idle > 0 && idle % 20 == 0) Body.why(p, noBlow(), "no blow at the {} at {} from {}, {} off (Fight.tick)", name(), foe.position(), p.position(), off); if (off < nearest - 0.5) { nearest = off; apart = 0; } else if (off > reach()) apart++; else apart = 0;
         boolean hand = foe.getY() - p.getEyeY() - 1.25 < reach() - 0.1; if (shoots && bow == null && hand && off <= reach() + 0.5) shoots = false; // (it has come to his sword; 1.25: a jump)
         if (shoots) return shoot(k);
         k.slot = Reflex.weapon(p, foe); double up = 1.62 + 1.25 + reach() - 0.3; int wait = 400; // (what a jump and his arm get to from the ground; a phantom comes down every 5 to 15 s)
@@ -89,6 +89,12 @@ public final class Fight implements Move {
     private End cant(End no) {
         if (bow == null && bowSlot() >= 0 && arrows()) { shoots = true; apart = 0; return null; } BlockPos b = foe.blockPosition(); int high = 0; while (!foe.isInWater() && high < 32 && p.level().getBlockState(b.below(high + 1)).getCollisionShape(p.level(), b.below(high + 1)).isEmpty()) high++;
         return End.cant("the " + name() + " is at " + at(foe.position()) + ", " + (high > 0 ? high + " over the ground there, " : "") + String.format("%.0f", foe.distanceTo(p)) + " from you, and doesn't come nearer" + (no == null || no.ok() ? "" : "; on the way: " + no.says()) + "; " + (bow != null ? "by hand only, as you said" : bowSlot() < 0 ? "you have no bow" : "you have no arrows") + (killed > 0 ? "; killed " + tally() : ""));
+    }
+
+    /** Why his hand doesn't get to it: what's a step nearer to it. */
+    private String noBlow() {
+        Vec3 way = foe.position().subtract(p.position()).multiply(1, 0, 1), step = p.position().add(way.normalize()); long up = Math.round(foe.getY() - p.getY());
+        return "you don't get a blow at the " + name() + ", " + Math.round(foe.distanceTo(p)) + " off" + (up == 0 ? "" : " and " + Math.abs(up) + (up > 0 ? " over you" : " under you")) + ": " + (!p.isInWater() && !floor(p, step) ? "a step nearer there's nothing to stand on, or it burns" : foe instanceof Mob m && !p.isInWater() && over(p, step, m) <= 2 ? "a step nearer, and a blow of its throws you down" : "it keeps out of your reach");
     }
 
     // ---- his feet ----

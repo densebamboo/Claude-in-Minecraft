@@ -442,6 +442,7 @@ public final class Mind {
      * his pack than this job ever had, a part of it done that wasn't done before, or the one he fights losing health. Digging the same block again,
      * picking up what he just threw and walking up and down the same shaft are none of these.
      */
+    private int changed;
     private void headway() {
         Job j = hands.job; int t = g.tickCount;
         if (j != watched) { watched = j; ground.clear(); most.clear(); setOut = g.position(); foe = Float.MAX_VALUE; got = 0; lastGain = t; nextSay = 600; }
@@ -451,11 +452,14 @@ public final class Mind {
         for (var e : Job.pack(g).entrySet()) if (e.getValue() > most.getOrDefault(e.getKey(), 0)) { gain |= t > j.began + 10; most.put(e.getKey(), e.getValue()); }
         if (g.currentTask instanceof Task.Attack a && ((ServerLevel) g.level()).getEntity(a.target()) instanceof net.minecraft.world.entity.LivingEntity e && e.getHealth() < foe) { foe = e.getHealth(); gain = true; }
         if (com.claudemod.body.Body.on()) { int now = com.claudemod.body.Body.of(g).got(); gain |= now > got; got = Math.max(got, now); }
-        gain |= g.currentTask instanceof Task.Pocket && g.getLastHurtMobTimestamp() > lastGain; // (the time alone: the game forgets the mob itself once it's dead, and the hit that killed was the one that didn't count, stage 3036; each hit from his pocket by a spawner: one after another in, a blaze dead, and he heard twice that nothing was gained; stage 3042)
+        gain |= (com.claudemod.body.Body.on() || g.currentTask instanceof Task.Pocket) && g.getLastHurtMobTimestamp() > lastGain; // (the time alone: the game forgets the mob itself once it's dead, and the hit that killed was the one that didn't count, stage 3036; each hit from his pocket by a spawner: one after another in, a blaze dead, and he heard twice that nothing was gained; stage 3042)
         if (gain || g.currentTask instanceof Task.FurnaceTake || g.isSleeping() || g.holdingCover() && g.getHealth() <= 8 && dry() == null) { lastGain = t; nextSay = 600; j.lines.clear(); }
-        String twice = j.twice(), why = twice != null ? twice : t - lastGain >= nextSay ? "no new ground and nothing gained for " + (t - lastGain) / 20 + " s" : j.price > 0 && !j.lateSaid && t - j.began > 40 * j.price + 300 ? "it has run " + (t - j.began) / 20 + " s, and looked like " + Math.max(1, (int) j.price) + " s when it began" : null;
+        if (com.claudemod.body.Body.on() && (gain || j.world.size() != changed)) { changed = j.world.size(); com.claudemod.body.Body.of(g).gets(); } // (a block gone or set: that reason is done with, if no headway yet)
+        // (what his body knows he hears after 5 s and not 30, once: 80 times in 59 s it had no sight of one ore, bobbing in the water, and he heard "nothing gained", the dragon run of 12-23, 11:52:59)
+        String twice = j.twice(); boolean told = t - lastGain >= nextSay; String body = twice != null || !com.claudemod.body.Body.on() || t - lastGain < 100 ? "" : com.claudemod.body.Body.of(g).why(!told);
+        String why = twice != null ? twice : told ? "no new ground and nothing gained for " + (t - lastGain) / 20 + " s" + (body.isEmpty() ? "" : ": " + body) : !body.isEmpty() ? body : j.price > 0 && !j.lateSaid && t - j.began > 40 * j.price + 300 ? "it has run " + (t - j.began) / 20 + " s, and looked like " + Math.max(1, (int) j.price) + " s when it began" : null;
         if (why == null) return;
-        if (twice == null) { if (t - lastGain >= nextSay) nextSay *= 2; else j.lateSaid = true; }
+        if (twice == null) { if (told) { nextSay *= 2; if (!body.isEmpty()) com.claudemod.body.Body.of(g).why(true); } else if (body.isEmpty()) j.lateSaid = true; }
         event("[body] Job " + j.id + " (" + j.what + ") isn't getting on: " + why + ". Right now: " + (com.claudemod.body.Body.on() ? com.claudemod.body.Body.of(g).now() : g.currentTask == null && g.tasks.peek() != null ? "about to begin " + Job.say(g, g.tasks.peek()) : Job.say(g, g.currentTask)) + "." + j.sofar() + " It goes on unless you stop it. " + Tools.you(g), true);
     }
 

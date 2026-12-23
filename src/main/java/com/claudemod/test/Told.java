@@ -2,10 +2,12 @@ package com.claudemod.test;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.regex.Pattern;
 
@@ -23,13 +25,14 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.bus.api.EventPriority;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.level.BlockEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
  * What a job of his new body changed (blocks by his hand, his pack, his health) held against the words his mind got of it: in every scene of the new body, at the shared end (ClaudeBodyTest.pass).
  * Most scenes hand him a move with no job round it; in play there is one, so here he gets one too, and hears what he'd hear there. What changed comes from the game's own events, not from what the body
- * says of itself. One line a scene, "[Claude told]"; -Dclaude.told=red: what he wasn't told of is red. shortcut: a bucket's water and lava raise no such event, they aren't in it; Broken.poured has them if it's needed.
+ * says of itself. And whether his body knows why, when he gets nowhere (still). One line a scene, "[Claude told]"; -Dclaude.told=red: what he wasn't told of is red. shortcut: a bucket's water and lava raise no such event, they aren't in it; Broken.poured has them if it's needed.
  */
 final class Told {
     private Told() {}
@@ -41,8 +44,9 @@ final class Told {
     static void on(ClaudeEntity c) {
         out.clear(); jobs = 0; job = null; if (g == c) return; boolean first = g == null; g = c; if (!first) return;
         NeoForge.EVENT_BUS.addListener((ServerTickEvent.Pre e) -> tick());
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (BlockEvent.BreakEvent e) -> { if (e.getPlayer() == g) cells.add(new Cell(e.getPos().immutable(), e.getState(), Job.on(g))); });
-        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (BlockEvent.EntityPlaceEvent e) -> { if (e.getEntity() == g) cells.add(new Cell(e.getPos().immutable(), e.getBlockSnapshot().getState(), Job.on(g))); });
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (BlockEvent.BreakEvent e) -> { if (e.getPlayer() == g) got(e.getPos().immutable(), 0); if (e.getPlayer() == g) cells.add(new Cell(e.getPos().immutable(), e.getState(), Job.on(g))); });
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, (BlockEvent.EntityPlaceEvent e) -> { if (e.getEntity() == g) got(e.getPos().immutable(), 0); if (e.getEntity() == g) cells.add(new Cell(e.getPos().immutable(), e.getBlockSnapshot().getState(), Job.on(g))); });
+        NeoForge.EVENT_BUS.addListener((PlayerInteractEvent.LeftClickBlock e) -> { if (e.getEntity() == g && e.getAction() == PlayerInteractEvent.LeftClickBlock.Action.START) got("dig " + e.getPos(), (int) Math.min(9999, 1 / g.level().getBlockState(e.getPos()).getDestroyProgress(g, g.level(), e.getPos()))); }); // (begun on the first time: as long as it takes)
         var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false); // (every word to his mind is a line of the log: an answer, or an event)
         var app = new org.apache.logging.log4j.core.appender.AbstractAppender("told", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { String m = e.getMessage().getFormattedMessage(); if (m.startsWith("[Claude mind] ") && (m.contains("-> ") || m.startsWith("[Claude mind] event"))) synchronized (words) { words.append(m).append('\n'); } } };
         app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers();
@@ -50,10 +54,35 @@ final class Told {
     /** Between a scene's own tick and his body's: a move he has just got gets its job, one that's over is looked at. */
     private static void tick() {
         if (!Body.on()) { job = null; return; }
-        if (job != null) { low = Math.min(low, g.getHealth()); if (ours && job.end != null && job.ended < 0) close(); else if (job.ended >= 0) look(); }
+        if (job != null) { still(); low = Math.min(low, g.getHealth()); if (ours && job.end != null && job.ended < 0) close(); else if (job.ended >= 0) look(); }
         if (job != null) return;
         Job j = Job.on(g); Body b = Body.of(g); String now = b.now(); ours = j == null; if (ours && (now.isEmpty() || g.mind != null && !Body.test)) return;
-        job = ours ? Job.start(g, now, true) : j; health = low = g.getHealth(); cells.removeIf(x -> x.in != job); synchronized (words) { words.setLength(0); }
+        job = ours ? Job.start(g, now, true) : j; health = low = g.getHealth(); cells.removeIf(x -> x.in != job); synchronized (words) { words.setLength(0); } had.clear(); most.clear(); gotAt = g.tickCount; still = false;
+    }
+    private static final Set<Object> had = new HashSet<>(); private static final Map<Item, Integer> most = new HashMap<>(); private static int gotAt; private static boolean still;
+    /** He got somewhere, by the world alone: that ground or block for the first time in this job. */
+    private static void got(Object what, int ticks) { if (g != null && had.add(what)) gotAt = Math.max(gotAt, g.tickCount + ticks); }
+    /** Nowhere for more than 5 s, and his body has no reason for it (Body.why) that his mind could hear: 323 s of 31 minutes, the dragon run of 12-23. What his reflexes do with him he hears as it begins; a meal, a bow and a fire take their time. */
+    private static void still() {
+        Body b = Body.of(g); int t = g.tickCount; String now = b.now(); got(List.of(g.getBlockX() >> 2, g.getBlockY() >> 2, g.getBlockZ() >> 2), 0);
+        if (t % 10 == 0) Job.pack(g).forEach((i, n) -> { if (n > most.getOrDefault(i, 0)) { most.put(i, n); gotAt = Math.max(gotAt, t); } });
+        if (g.getLastHurtMobTimestamp() > gotAt || b.reflex.does != null || g.isUsingItem() || g.isSleeping() || now.isEmpty() || now.equals("a scene") || now.contains("smelting")) gotAt = Math.max(gotAt, t);
+        if (still || t - gotAt <= 110 || !b.why(false).isEmpty()) return;
+        still = true; out.add("why he gets nowhere: " + now.replaceAll("-?\\d+ -?\\d+ -?\\d+", "x y z")); ClaudeMod.LOGGER.info("[Claude told] nowhere for {} s and no reason: {}, at {}", (t - gotAt) / 20, now, g.position());
+    }
+
+    private static final String WHY = "isn't getting on: you don't get a blow at the zombie"; private static int times;
+    /** Stage 3132 (the dragon run of 12-23, 12:09:19: 62 s before two hoglins without a blow, and all he heard after 30 s was "nothing gained"): one hangs in the air over his reach. He hears why within 8 s, once, and the failed end names it. */
+    static boolean st3132(int[] stage, int[] t, ClaudeEntity c, net.minecraft.gametest.framework.GameTestHelper h, net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer[] mock) {
+        if (t[0] == 1) Body.test = true; BlockPos o = MindStages.scene(t, 54950, c, h, level, mock);
+        if (t[0] == 10) { var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); z.setNoAi(true); z.setNoGravity(true); z.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.LEATHER_HELMET)); z.setPersistenceRequired(); z.moveTo(o.getX() + 4.5, o.getY() + 6, o.getZ() + 0.5); level.addFreshEntity(z); MindStages.foes.add(z); com.claudemod.entity.life.Perception.noteSeenTest(c, z); }
+        if (t[0] == 20) { MindStages.lead(said -> { if (said.contains(WHY)) times++; return said.contains("get it") ? MindStages.call("a1", "fight", "\"who\":\"zombie\"") : said.contains(WHY) ? "{\"type\":\"text\",\"text\":\"I wait for it.\"}" : ""; }); times = 0; } // (left without an answer, the same message goes out again with the next one)
+        if (t[0] == 40) com.claudemod.llm.ChatListener.respond(mock[0], "get it", false);
+        if (t[0] < 41) return true; String all = MindStages.api.all(); boolean over = !c.jobs.isEmpty() && c.jobs.peekLast().ended >= 0;
+        ClaudeBodyTest.check(times > 0 || t[0] < 40 + 20 * 9 && !over, "he gets no blow at it, and nobody told him why: " + all); if (!over) { ClaudeBodyTest.check(t[0] < 40 + 20 * 40, "it never ended"); return true; }
+        String end = c.jobs.peekLast().result; Body.test = false; MindStages.rules(); MindStages.foes.forEach(net.minecraft.world.entity.Entity::discard); MindStages.foes.clear();
+        ClaudeBodyTest.check(times == 1, "told " + times + " times why: " + all); ClaudeBodyTest.check(end.contains("doesn't come nearer") && end.contains("Before that: you don't get a blow"), "the end: " + end);
+        MindStages.done(stage, t, c, level, o, "told why within 8 s, once, and in the end of it"); return true;
     }
     private static void close() { Job.close(g); synchronized (words) { words.append(job.result).append(' ').append(Tools.you(g)).append('\n'); } look(); } // (as Mind.end puts it)
 

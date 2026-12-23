@@ -64,7 +64,7 @@ final class Dig implements Move {
         BlockHitResult leaf = h != null || leaps ? null : through(g, g.getEyePosition(), at, theirs); if (h != null || leaf != null) { BlockPos p = (h != null ? h : leaf).getBlockPos(); var on = Harm.on(g, p); if (on != null) return End.cant(on.getName().getString() + " stands on the " + Way.name(g.level().getBlockState(p)) + " at " + Job.xyz(p)); }
         if (leaf != null) { walk = null; hold(g, k, leaf, tool(g, g.level().getBlockState(leaf.getBlockPos()), null), r -> how = Math.min(r, 0)); return null; }
         if (h == null) {
-            if (walk == null) com.claudemod.ClaudeMod.LOGGER.info("[Claude body] no sight of the {} at {} from {}: over to where there is (Dig.tick)", Way.name(s), Job.xyz(at), g.position());
+            if (walk == null) Body.why(g, (g.isInWater() && !g.onGround() ? "you're afloat, and from where the water holds you" : "from where you stand") + " there's no sight of the " + Way.name(s) + " at " + Job.xyz(at), "no sight of the {} at {} from {}: over to where there is (Dig.tick)", Way.name(s), Job.xyz(at), g.position());
             if (walk == null) walk = new Walk(() -> at, 6, v -> { Vec3 eye = v.add(0, g.getEyeHeight(), 0); return !floats(g, v) && (sight(g, eye, at) != null || through(g, eye, at, theirs) != null || !foot && bares(g, v)); }, foot, theirs).known(foot);
             End e = walk.tick(g, k); return e == null || e.ok() ? null : e;
         }

@@ -73,7 +73,7 @@ public final class Body {
         if (on != null && (feet || was != world || !reflex.fights())) { // (what waits gets no turn: a hoglin that fell past the spot ended a `place`)
             End e; if (was != null && was != world) e = End.cant("you're in the " + world.location().getPath() + " now, and that was for the " + was.location().getPath()); else try { e = on.tick(g, k); } catch (RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.error("[Claude body] {} broke (Body.tick)", on.now(), x); e = End.cant("something in your own body broke at it: " + x); k = new Keys(); }
             if (feet) { Keys all = k; k = new Keys(); k.walk = all.walk; k.sprint = all.sprint; k.look = all.look; if (jump != move) stood = g.position(); }
-            else if (e != null) { move = null; Job j = Job.on(g); if (j != null) j.end = e; }
+            else if (e != null) { move = null; Job j = Job.on(g); if (j != null) j.end = e.ok() ? e : because(e); }
         } else k.look = g.getLookControl().wanted(); // (whoever speaks to him, a sound: Mind.gaze, Perception)
         reflex.tick(k); if (stands && !reflex.holds()) jump = move; if (k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) k.sneak |= slides(); Window.keys(g, k); keys = k; k.press(g); left.tick(g);
     }
@@ -92,7 +92,7 @@ public final class Body {
     /** By itself (going along with someone): no new word of his. */
     public void take(Move m) { take(m, asked); }
     /** at: the tick he said so; it may have waited in line. */
-    public void take(Move m, int at) { move = m; asked = at; stood = g.position(); }
+    public void take(Move m, int at) { move = m; asked = at; stood = g.position(); whys.clear(); }
     int asked;
     /** Where he was when he was told, and what he had in his reach there: a fight may have taken him off before his hands got to it. */
     net.minecraft.world.phys.Vec3 stood;
@@ -111,6 +111,24 @@ public final class Body {
 
     /** A fact for his mind. wakes: he hears it now, else with the next thing. */
     public static void tell(ClaudeEntity g, String text, boolean wakes) { Mind.of(g).event("[body] " + text, wakes); }
+
+    /** What stands in his way, since he last got anywhere. The same reason with other numbers (the next block, the next step) is the same. */
+    private final Map<String, Why> whys = new java.util.LinkedHashMap<>();
+    private static final class Why { final int since; int last = -99, times; String text; boolean told; Why(int since) { this.since = since; } }
+    /** Something of his doesn't work: into the log each time, and kept. His mind hears it once it keeps coming back and he gets nowhere (Mind.headway), or with the end of a job that failed. text: in his own words, no step or line of sight in numbers. What works needs none. */
+    public static void why(ClaudeEntity g, String text, String log, Object... args) {
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude body] " + log, args); int t = g.tickCount;
+        Why w = of(g).whys.computeIfAbsent(bare(text), k -> new Why(t)); w.text = text; if (t - w.last >= 10) { w.times++; w.last = t; } // (one that's logged each tick is one time, not ten)
+    }
+    /** Why he gets nowhere: what has come up three times and more, the last not five seconds ago; "": nothing his body knows of. news: only what he hasn't heard, and now he has. */
+    public String why(boolean news) {
+        List<Why> l = whys.values().stream().filter(w -> w.times > 2 && g.tickCount - w.last <= 100 && !(news && w.told)).toList(); if (news) l.forEach(w -> w.told = true);
+        return l.stream().map(w -> w.text + ", " + w.times + " times in " + Math.max(1, (w.last - w.since) / 20) + " s").collect(java.util.stream.Collectors.joining("; "));
+    }
+    /** He got somewhere: what was in his way isn't any more. */
+    public void gets() { whys.clear(); }
+    private static String bare(String text) { return text.replaceAll("-?\\d+", ""); }
+    private End because(End e) { Why w = whys.values().stream().filter(x -> g.tickCount - x.last <= 100).max(java.util.Comparator.comparingInt(x -> x.last)).orElse(null); return w == null || bare(e.says()).contains(bare(w.text)) ? e : End.cant(e.says() + ". Before that: " + w.text); }
 
     public static void schemas(JsonArray to) { for (Act a : ACTS) to.add(a.schema()); }
     /** What a call of his makes: a Move or a String. */

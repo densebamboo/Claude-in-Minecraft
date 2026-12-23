@@ -91,7 +91,7 @@ public final class Reflex {
         Mob on = onHimInReach(); Blow blow = coming = blow(went.multiply(1, 0, 1));
         boolean roars = blow != null && blow.in <= 12 && roars(blow.by); if (roars || blow != null && blow.by instanceof Creeper && (!shield() || blow.by == k.foe && blow.in > WARM)) if (away(k, blow.by, 7)) { bolts = true; does = "you run from it, it's about to " + (roars ? "roar" : "go off"); note(blow.by, k); return; }
         boolean shot = blow != null && blow.in <= WARM + 1, digs = k.work != null && k.on != null && k.on.equals(piece), click = k.work != null && !digs; piece = k.on; Move his = Body.of(p).move; Mob archer = nearest(16, this::shoots);
-        Mob after = p.getHealth() < below ? nearest(20, m -> true) : null; boolean backs = after != null && away(k, after, 20); if (backs) does = "you back off from it, as you said for under " + Math.round(below) + " health"; // (a skeleton follows and shoots over 16 to 18: at 16 he stood at the end of its range and was shot on)
+        Mob after = p.getHealth() < below ? nearest(20, m -> true) : null; if (after == null && far == 20) { if (p.onGround() || p.isInWater()) run = null; else if (run != null) after = (Mob) from; } /* (it gave up while he's in a jump: he ends that, or he comes down on an edge and slides over) */ boolean backs = after != null && away(k, after, 20); if (backs) does = "you back off from it, as you said for under " + Math.round(below) + " health"; // (a skeleton follows and shoots over 16 to 18: at 16 he stood at the end of its range and was shot on)
         boolean fire = archer != null && !shield() && !(his instanceof Fight) && (digs || !(his instanceof Walk) && k.walk.lengthSqr() < 1e-6 && !k.jump && k.use == null) && p.hasLineOfSight(archer); // (he'd stand there and be shot at)
         if (duel != null && (!rival.isAlive() || p.getHealth() < below || shield() || his instanceof Fight)) duel = null;
         if (duel == null && fire && hitBack && p.getHealth() >= below && (p.tickCount >= tired || on == archer)) { rival = archer; duel = new Fight(p, "one", m -> m == rival, 1, null); }
@@ -165,9 +165,10 @@ public final class Reflex {
         boolean blaze = m instanceof Blaze; double arm = blaze ? 1.4 : 0.83; AABB b = m.getBoundingBox().inflate(arm, 0, arm), leap = foe != null ? b : b.inflate(0, 1.25, 0); Vec3 v = new Vec3(m.getX() - m.xo, m.onGround() ? 0 : m.getY() - m.yo, m.getZ() - m.zo); int t = 0; // (leap: it may jump up at him or drop down on him)
         Vec3 to = p.position().subtract(m.position()).multiply(1, 0, 1).normalize(), run = to.dot(v) > 0.02 || (foe == null || p.isBlocking()) && (!p.onGround() || b.inflate(0.75, 0, 0.75).intersects(p.getBoundingBox())) ? to.scale(Math.pow(m.getAttributeValue(Attributes.MOVEMENT_SPEED), 2) * 2.16) : v; // (a mob's steady pace is its speed squared times that: one that's coming, or a step away, may be about to run, and in the air he can't wait to see it; in a fight he picks how near he is himself, but a shield that's up stays up for it)
         if (blaze ? d >= 2 : !m.isWithinMeleeAttackRange(p)) { int sure = meets(b, v); if (sure <= WARM + 2) near.remove(id); t = Math.min(sure, meets(leap, run)); }
-        int since = p.tickCount - struck.getOrDefault(id, -999), each = m instanceof Slime ? 10 : m instanceof net.minecraft.world.entity.monster.EnderMan ? 5 : m instanceof net.minecraft.world.entity.monster.hoglin.HoglinBase ? m.isBaby() ? 15 : 40 : 20; // (a slime hurts by touch, as often as he can be hurt; an enderman's swing starts anew each time it's looked at)
+        if (m instanceof Slime) return t > WARM + 2 ? 99 : Math.max(t, p.spared()); // (by touch, each tick it's at him)
+        int since = p.tickCount - struck.getOrDefault(id, -999), each = m instanceof net.minecraft.world.entity.monster.EnderMan ? 5 : m instanceof net.minecraft.world.entity.monster.hoglin.HoglinBase ? m.isBaby() ? 15 : 40 : 20; // (an enderman's swing starts anew each time it's looked at)
         if (t > WARM + 2 || since < each || !m.onGround()) near.remove(id); if (t > WARM + 2) return 99; if (since < each) return Math.max(t, each - since);
-        return p.tickCount - near.computeIfAbsent(id, u -> p.tickCount) < Math.max(20, each) || m instanceof Slime ? t : 99; // (a swing each 20 ticks, a hoglin's each 40, the first the moment it's there; one that could for that long and didn't isn't about to, unless something throws it up at him, his own swing from a ledge too)
+        return p.tickCount - near.computeIfAbsent(id, u -> p.tickCount) < Math.max(20, each) ? t : 99; // (a swing each 20 ticks, a hoglin's each 40, the first the moment it's there; one that could for that long and didn't isn't about to, unless something throws it up at him, his own swing from a ledge too)
     }
     /** His hit throws it up by 1.25: from under him, where it can't reach him, to where it can. */
     private boolean under(Mob m) { double top = m.getBoundingBox().maxY; return top <= p.getY() && top + 1.25 > p.getY() + path[5].y; }
@@ -275,10 +276,20 @@ public final class Reflex {
     }
     /** The shortest way on foot that gets him that far from it (a direction chosen anew each tick had him dither before a hillside while the fuse burned). False: there is none, he's down a hole or it leads past what he's backing off from, and he has to stand (pressed to its wall, back off, he let a zombie beat him to death). */
     private boolean away(Keys k, Entity e, double r) {
-        if (p.tickCount < shut) return false; if (run == null || from != e || far != r) { from = e; far = r; run = new Walk(e::blockPosition, r + 5, v -> v.distanceTo(e.position()) > r, true, false); }
+        if (r > 7 && breaks(k)) { keeps = true; return true; } if (p.tickCount < shut) return false; if (run == null || from != e || far != r) { from = e; far = r; run = new Walk(e::blockPosition, r + 5, v -> v.distanceTo(e.position()) > r, true, false); }
         Keys to = new Keys(); End end = run.tick(p, to); if (end != null) run = null;
         if (end != null && !end.ok() || r > 7 && e.distanceTo(p) < 4 && to.walk.dot(e.position().subtract(p.position())) > 0) { shut = p.tickCount + 20; return false; } // (past a lit creeper is right: it stands still, and burns on whether he goes or not)
         keeps = true; go(k, null); k.walk = to.walk; k.jump = to.jump; k.sprint = to.sprint; k.sneak = to.sneak; k.look = to.look; k.work = to.work; k.on = to.on; return true;
+    }
+
+    /** Two or more at him: out between them at a run, the one of sixteen ways on which they're at him for the fewest ticks and he ends up furthest from them, each of them coming at him meanwhile. False: no crowd, or no ground to run on. */
+    private boolean breaks(Keys k) {
+        var crowd = p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(4), m -> m.isAlive() && m.getTarget() == p && Perception.aware(p, m)); if (crowd.size() < 2 || p.isInWater()) return false;
+        Vec3 best = null; double least = 1e9; for (int i = 0; i < 16; i++) { Vec3 way = Vec3.directionFromRotation(0, i * 22.5f); Ghost z = new Ghost(p); Vec3[] at = crowd.stream().map(Mob::position).toArray(Vec3[]::new); double cost = 0, near = 99; boolean floor = true;
+            for (int t = 1; t <= 16 && floor; t++) { z.tick(way, false, Keys.canSprint(p)); if (t % 4 == 0) floor = Fight.floor(p, z.at); near = 99;
+                for (int n = 0; n < at.length; n++) { Mob m = crowd.get(n); Vec3 to = z.at.subtract(at[n]).multiply(1, 0, 1); double d = to.length(); at[n] = at[n].add(to.normalize().scale(Math.min(d, Math.pow(m.getAttributeValue(Attributes.MOVEMENT_SPEED), 2) * 2.16))); near = Math.min(near, d); if (d < m.getBbWidth() / 2 + 1.13) cost++; } }
+            if (floor && cost - near * 2 < least) { least = cost - near * 2; best = way; } }
+        if (best == null) return false; go(k, null); run = null; k.walk = best; k.sprint = Keys.canSprint(p); k.jump = k.sneak = false; k.look = p.getEyePosition().add(best.scale(4)); return true;
     }
 
     // ---- his pack ----

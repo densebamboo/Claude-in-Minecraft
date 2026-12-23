@@ -578,6 +578,8 @@ public class ClaudeEntity extends ServerPlayer {
     /** The last hit's outcome as his hurt line gave it (tests). */
     public String hurtSaid = "";
 
+    /** For so many ticks yet nothing as weak as what hurt him last gets through; a blocked hit gives him no such pause. */
+    public int spared() { return lastHurt > 0 ? invulnerableTime - 10 : 0; }
     /** A push reaches a player's own game only along with a hit that got through: a blocked one leaves him where he is. */
     @Override public void knockback(double strength, double x, double z) { if (hurtMarked) super.knockback(strength, x, z); }
     @Override

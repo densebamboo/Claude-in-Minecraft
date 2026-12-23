@@ -68,7 +68,7 @@ public final class Structures {
         java.util.LinkedHashSet<Piece> out = new java.util.LinkedHashSet<>();
         for (Piece p : testPieces()) if (p.box().intersects(area)) out.add(p);
         for (int cx = (at.getX() - r) >> 4; cx <= (at.getX() + r) >> 4; cx++) for (int cz = (at.getZ() - r) >> 4; cz <= (at.getZ() + r) >> 4; cz++) {
-            if (!level.hasChunk(cx, cz)) continue;
+            if (!com.claudemod.entity.life.FarSight.there(level, cx, cz)) continue;
             for (Piece p : piecesIn(level, cx, cz)) if (p.box().intersects(area)) out.add(p);
         }
         return new ArrayList<>(out);

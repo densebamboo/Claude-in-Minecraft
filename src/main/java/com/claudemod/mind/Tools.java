@@ -247,7 +247,7 @@ public final class Tools {
         if (at == null) { Entity e = nearest(g, to); if (e != null) { at = e.blockPosition(); if (within < 0) within = 3; } }
         if (at == null && Knowledge.block(to) != null) { var b = Knowledge.block(to); var s = Hands.seen(g, level, x -> x.is(b), 1); var kin = s.isEmpty() ? Knowledge.kind(to) : null; if (kin != null) s = Hands.seen(g, level, kin, 1); if (!s.isEmpty()) at = s.get(0); }
         if (at == null) at = lastSaw(g, to);
-        if (at == null && (at = m.heart.where(g, to)) != null) { what = to + " (by heart, not seen yet)"; if (within < 0 && (!level.isLoaded(at) || level.getBlockState(at).getCollisionShape(level, at).isEmpty())) within = 2.5; }
+        if (at == null && (at = m.heart.where(g, to)) != null) { what = to + " (by heart, not seen yet)"; if (within < 0 && (!com.claudemod.entity.life.FarSight.there(level, at, at) || level.getBlockState(at).getCollisionShape(level, at).isEmpty())) within = 2.5; }
         if (at == null) return Aim.none("failed: you don't know of any " + to + " here: not in your sight, not a place of yours, nobody by that name. `look` around, or give x y z.");
         BlockState there = level.isLoaded(at) ? level.getBlockState(at) : null; boolean solid = there != null && !there.getCollisionShape(level, at).isEmpty();
         if (solid && there.getBlock() instanceof DoorBlock) { var f = there.getValue(DoorBlock.FACING); BlockPos a = at.relative(f), b = at.relative(f.getOpposite()); at = a.distSqr(g.blockPosition()) < b.distSqr(g.blockPosition()) ? a : b; what = "the door at " + to; solid = false; within = 0.8; } // (to a door: right before it, on his side)

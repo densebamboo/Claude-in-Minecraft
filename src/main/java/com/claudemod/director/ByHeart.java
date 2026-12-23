@@ -66,7 +66,7 @@ public final class ByHeart {
     /** seen: what he saw that isn't plain land. Every few seconds. */
     public void look(ClaudeEntity g, ServerLevel level, Collection<BlockPos> seen) {
         Map<Structures.Piece, List<BlockPos>> of = new HashMap<>(); List<Plan> news = new ArrayList<>();
-        for (BlockPos p : seen) if (level.isLoaded(p)) for (var s : Structures.piecesNear(level, p, 0)) if (s.of() != null) of.computeIfAbsent(s, k -> new ArrayList<>()).add(p);
+        for (BlockPos p : seen) if (FarSight.there(level, p, p)) for (var s : Structures.piecesNear(level, p, 0)) if (s.of() != null) of.computeIfAbsent(s, k -> new ArrayList<>()).add(p);
         of.forEach((s, ps) -> { if (ps.size() < 3) return; Plan x = plans.computeIfAbsent(s, k -> CompletableFuture.supplyAsync(() -> read(level, k), net.minecraft.Util.backgroundExecutor()).exceptionally(e -> { ClaudeMod.LOGGER.warn("[Claude by heart] the templates of {} can't be read (ByHeart.read)", k, e); return null; })).getNow(null);
             if (x == null || x.left != null) return; long n = ps.stream().filter(p -> x.box.isInside(p) && x.want[x.cell(p)] == level.getBlockState(p).getBlock()).count(); if (n < x.need) { if (n != x.told) ClaudeMod.LOGGER.info("[Claude by heart] {} at {}: not told yet, {} of the {} blocks he has seen there are its own, {} needed (ByHeart.look)", x.in, x.box, n, ps.size(), x.need); x.told = n; return; }
             x.left = new ArrayList<>(ChunkPos.rangeClosed(new ChunkPos(x.box.minX() >> 4, x.box.minZ() >> 4), new ChunkPos(x.box.maxX() >> 4, x.box.maxZ() >> 4)).toList());
@@ -85,7 +85,7 @@ public final class ByHeart {
     /** A chunk of it each tick: what stands there as the template has it is as good as seen. And who isn't where they belong, once he's there. */
     public void tick(ClaudeEntity g, ServerLevel level) {
         for (Plan x : known(g)) {
-            ChunkPos c = x.want == null ? null : x.left.stream().filter(q -> level.hasChunk(q.x, q.z)).findFirst().orElse(null);
+            ChunkPos c = x.want == null ? null : x.left.stream().filter(q -> FarSight.there(level, q.x, q.z)).findFirst().orElse(null);
             if (c != null) { long t = System.nanoTime(); int n = 0, off = 0; x.left.remove(c); var seen = Body.of(g).seen;
                 for (BlockPos p : BlockPos.betweenClosed(Math.max(x.box.minX(), c.getMinBlockX()), x.box.minY(), Math.max(x.box.minZ(), c.getMinBlockZ()), Math.min(x.box.maxX(), c.getMaxBlockX()), x.box.maxY(), Math.min(x.box.maxZ(), c.getMaxBlockZ()))) { Block w = x.want[x.cell(p)]; if (w == null) continue; if (level.getBlockState(p).is(w)) { seen.add(p); n++; } else off++; }
                 ClaudeMod.LOGGER.info("[Claude by heart] {}: chunk {}, {} cells as he knows them, {} not, {} ms (ByHeart.tick)", x.in, c, n, off, (System.nanoTime() - t) / 10_000 / 100.0); if (x.left.isEmpty()) x.want = null; return; }
@@ -103,7 +103,7 @@ public final class ByHeart {
     /** What goes by these words in the pieces he knows here, the best and nearest first; without what he has seen isn't there. */
     private List<Spot> spots(ClaudeEntity g, String words) {
         String w = plain(words); Map<Spot, Integer> how = new HashMap<>(); var seen = Body.of(g).seen;
-        for (Plan x : known(g)) for (Spot s : x.spots) { int k = Math.max(goes(s.what, w), s.who == null ? 0 : goes(Knowledge.id(s.who), w)); if (k > 0 && !x.gone.contains(s) && (s.of == null || !seen.has(s.at) || !g.level().isLoaded(s.at) || g.level().getBlockState(s.at).is(s.of))) how.put(s, k); }
+        for (Plan x : known(g)) for (Spot s : x.spots) { int k = Math.max(goes(s.what, w), s.who == null ? 0 : goes(Knowledge.id(s.who), w)); if (k > 0 && !x.gone.contains(s) && (s.of == null || !seen.has(s.at) || !FarSight.there(g.level(), s.at, s.at) || g.level().getBlockState(s.at).is(s.of))) how.put(s, k); }
         return how.keySet().stream().sorted(Comparator.comparingInt((Spot s) -> -how.get(s)).thenComparingDouble(s -> s.at.distSqr(g.blockPosition()))).toList();
     }
     /** Where that is, by heart; null: not known. */

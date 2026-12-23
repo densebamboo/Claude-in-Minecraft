@@ -221,7 +221,7 @@ public final class ChestLedger {
         for (BlockPos p : g.storageChests) if (p.distSqr(me) <= 24 * 24 && !elsewhere(g, p, d)) cand.add(p); /* (his spots carry no dimension: a chest of his on his books in another world isn't this spot's. Live 20:37:01 12-07: in the Nether 18 off the x/y/z of his overworld chest, "is gone (he sees the spot)", 5 blaze rods off his count; stage 1949) */
         Set<BlockPos> open = openNow.computeIfAbsent(g.getUUID(), k -> new HashSet<>());
         for (BlockPos p : cand) {
-            if (!level.isLoaded(p)) continue;
+            if (!FarSight.there(level, p, p)) continue;
             String own = on && g.mind != null ? g.mind.his(p) : null; boolean chest = own != null ? com.claudemod.director.Knowledge.id(level.getBlockState(p).getBlock()).equals(own) : on ? level.getBlockEntity(p) != null : level.getBlockEntity(p) instanceof Container c0 && !(c0 instanceof AbstractFurnaceBlockEntity);
             boolean known = own != null || b.containsKey(p) || furnaceBook(g).containsKey(p);
             if (!chest && level.getBlockEntity(p) instanceof AbstractFurnaceBlockEntity && g.myStations.contains(p)) { furnaceSaw(g, level, p); continue; } // a furnace of his: what's done in it, on his furnace book

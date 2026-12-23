@@ -245,7 +245,7 @@ public final class Mind {
         if (!eyes.on(g, 1_000_000)) return;
         boolean first = eyed == null; eyed = eyes.from; var here = kinds.computeIfAbsent(level.dimension(), k -> new java.util.HashMap<>()); List<String> fresh = new ArrayList<>();
         boolean[] wakes = {false}; eyes.found.forEach((k, q) -> { if (here.put(k, q) == null && !lookout.wants(k)) { fresh.add(com.claudemod.director.Knowledge.id(k) + " at " + Job.xyz(q)); wakes[0] |= nobodys(k); } }); eyes = null;
-        var l = (net.minecraft.server.level.ServerLevel) g.level(); here.entrySet().removeIf(e -> e.getKey().defaultBlockState().is(net.minecraft.tags.BlockTags.BEDS) && l.isLoaded(e.getValue()) && !l.getBlockState(e.getValue()).is(net.minecraft.tags.BlockTags.BEDS) && com.claudemod.entity.life.Perception.seesBlock(g, l, e.getValue())); // (a bed he sees is gone is no place to sleep)
+        var l = (net.minecraft.server.level.ServerLevel) g.level(); here.entrySet().removeIf(e -> e.getKey().defaultBlockState().is(net.minecraft.tags.BlockTags.BEDS) && com.claudemod.entity.life.FarSight.there(l, e.getValue(), e.getValue()) && !l.getBlockState(e.getValue()).is(net.minecraft.tags.BlockTags.BEDS) && com.claudemod.entity.life.Perception.seesBlock(g, l, e.getValue())); // (a bed he sees is gone is no place to sleep)
         if (!first && !fresh.isEmpty()) event("[body] New to your eyes: " + String.join(", ", fresh) + ".", wakes[0]); // (sat down in a place he knows, all of it would be)
     }
     /** No player put it there (a spawner, a vault): worth a word at once. */

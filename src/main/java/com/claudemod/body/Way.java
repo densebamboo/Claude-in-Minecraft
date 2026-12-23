@@ -56,7 +56,7 @@ final class Way {
         boolean same(Cell o) { return kind == o.kind && door == o.door && low == o.low && Math.abs(floor - o.floor) < 0.01; }
     }
     static final class Step {
-        final int x, y, z; final Cell c; Step from; double cost, left, air, /** On top of `left` where he hasn't seen: rock that may be there, and what he has lost looking. */ more; /** Blocks he has set to here: of those that stay anywhere, and of those that fall. */ int put, fell; boolean done;
+        final int x, y, z; final Cell c; Step from; double cost, /** Of `cost`, what is price and not time: whom it leads him near. */ risk, left, air, /** On top of `left` where he hasn't seen: rock that may be there, and what he has lost looking. */ more; /** Blocks he has set to here: of those that stay anywhere, and of those that fall. */ int put, fell; boolean done;
         Step(int x, int y, int z, Cell c) { this.x = x; this.y = y; this.z = z; this.c = c; }
         BlockPos cell() { return new BlockPos(x, y, z); }
         Vec3 at() { return new Vec3(x + 0.5, c.floor, z + 0.5); }
@@ -64,11 +64,15 @@ final class Way {
     }
     /** What his hands may do on the way, and with how many blocks; falls: how many more that are only good straight up. full: what he backs off from. lost: ticks this walk has taken so far without getting him nearer. */
     record Hands(boolean foot, boolean theirs, int blocks, int falls, double lost, List<Shy> full) { }
-    /** One he backs off from; off: no step nearer to it than that, unless it leads away. */
-    record Shy(AABB box, double off) { }
-    private static boolean nearer(Hands h, Step a, Step b) { for (Shy f : h.full) { double d = b.at().distanceTo(f.box.getCenter()); if (d < f.off && d < a.at().distanceTo(f.box.getCenter())) return true; } return false; }
+    /** One he keeps off from. price: in ticks, what it costs him to come as near as `off`, and out from there the less the farther (half at twice that). Without end (he backs off from it): no step nearer than `off`, unless it leads away. */
+    record Shy(AABB box, double off, double price) { }
+    /** What it costs him to go straight from a to b past them. shortcut: walls between don't count; that's a detour of a few blocks round one that couldn't get at him. */
+    private static double past(List<Shy> all, Vec3 a, Vec3 b) {
+        double sum = 0; for (Shy f : all) { Vec3 c = f.box.getCenter(), ab = b.subtract(a); double from = a.distanceTo(c), to = b.distanceTo(c); if (f.price == Double.POSITIVE_INFINITY) { if (to < f.off && to < from) return f.price; continue; }
+            to = a.add(ab.scale(Math.clamp(c.subtract(a).dot(ab) / Math.max(1e-6, ab.lengthSqr()), 0, 1))).distanceTo(c); sum += f.price * (f.off / Math.max(f.off, to) - f.off / Math.max(f.off, from)); } return sum;
+    }
     /** A step up where that one stands: on the level he pushes past a mob, here it holds him where he jumps. */
-    static boolean pressed(ClaudeEntity g, List<Shy> full, Step a, Step b) { if (full.isEmpty() || b.c.floor <= a.c.floor + 0.6) return false; var size = g.getDimensions(net.minecraft.world.entity.Pose.STANDING); AABB x = size.makeBoundingBox(a.at()), y = size.makeBoundingBox(b.at()); return full.stream().anyMatch(f -> x.intersects(f.box) || y.intersects(f.box)); }
+    static boolean pressed(ClaudeEntity g, List<Shy> full, Step a, Step b) { if (full.isEmpty() || b.c.floor <= a.c.floor + 0.6) return false; var size = g.getDimensions(net.minecraft.world.entity.Pose.STANDING); AABB x = size.makeBoundingBox(a.at()), y = size.makeBoundingBox(b.at()); return full.stream().anyMatch(f -> f.price == Double.POSITIVE_INFINITY && (x.intersects(f.box) || y.intersects(f.box))); }
     /** The ticks to dig one block wide through what he sees between him and it, down to it (it's under ground he sees) or up (he's under a roof himself). */
     private double rock; private boolean down;
     /** The goal itself: then only behind what he hasn't seen may be rock. */
@@ -166,11 +170,11 @@ final class Way {
     }
     /** The ticks it'll take him in all, as far as he can tell (NEAT is a price, not time). */
     double time() {
-        double t = end.cost + left(end.x, end.y, end.z, unseen() ? end.c : null, stone - NEAT);
+        double t = end.cost - end.risk + left(end.x, end.y, end.z, unseen() ? end.c : null, stone - NEAT);
         for (Step s = end; s.from != null; s = s.from) t -= neat(g, s); return t;
     }
     /** The same for the rest of a way, from that step on. */
-    static double time(ClaudeEntity g, List<Step> way, int i) { double t = 0; for (Step s : way.subList(i + 1, way.size())) if (s.from != null) t += s.cost - s.from.cost - neat(g, s); return t; }
+    static double time(ClaudeEntity g, List<Step> way, int i) { double t = 0; for (Step s : way.subList(i + 1, way.size())) if (s.from != null) t += s.cost - s.risk - s.from.cost + s.from.risk - neat(g, s); return t; }
     private static double neat(ClaudeEntity g, Step s) { return NEAT * ((s.c.set ? 1 : 0) + (!s.c.dug ? 0 : s.c.kind == Kind.UNSEEN ? 2 : inWay(g, s.from, s).size())); }
 
     // ------------------------------------------------------------------ from one cell to the next
@@ -221,8 +225,9 @@ final class Way {
         }
         double cost = from.cost + ticks * c.slow + (c.door ? 6 : 0); long k = BlockPos.asLong(x, y, z); Step s = steps.get(k); if (s != null && s.cost <= cost) return;
         double air = c.kind == Kind.SWIM && cell(x, y + 1, z).kind != Kind.AIR ? from.air - ticks : 300; if (air < 20 || c.kind == Kind.UNSEEN && from.air < 180 /* (there and back on one breath: Reflex turns him round then) */) { breath = true; return; }
-        s = new Step(x, y, z, c); s.from = from; boolean falls = c.set && x == from.x && z == from.z && from.fell < hands.falls; s.put = from.put + (c.set && !falls ? 1 : 0); s.fell = from.fell + (falls ? 1 : 0); if (!bad.isEmpty() && bad.contains(key(from, s)) || pressed(g, hands.full, from, s) || nearer(hands, from, s)) return;
-        s.cost = cost; s.air = air; s.left = left(x, y, z, null, stone); if (c.kind == Kind.UNSEEN) s.more = left(x, y, z, c, stone) - s.left + (c.dug ? 0 : hands.lost); steps.put(k, s); open.add(s);
+        s = new Step(x, y, z, c); s.from = from; boolean falls = c.set && x == from.x && z == from.z && from.fell < hands.falls; s.put = from.put + (c.set && !falls ? 1 : 0); s.fell = from.fell + (falls ? 1 : 0); if (!bad.isEmpty() && bad.contains(key(from, s)) || pressed(g, hands.full, from, s)) return;
+        double risk = past(hands.full, from.at(), s.at()); Step had = steps.get(k); if (risk == Double.POSITIVE_INFINITY || had != null && had.cost <= cost + risk) return;
+        s.risk = from.risk + risk; s.cost = cost + risk; s.air = air; s.left = left(x, y, z, null, stone); if (c.kind == Kind.UNSEEN) { double on = past(hands.full, s.at(), goal.getCenter()); s.more = left(x, y, z, c, stone) - s.left + (c.dug ? 0 : hands.lost) + (on < 1e9 ? on : 0); /* (round that corner stand two he has heard) */ } steps.put(k, s); open.add(s);
     }
 
     // ------------------------------------------------------------------ with his hands

@@ -92,7 +92,8 @@ public final class Walk implements Move {
         if (path != null) {
             Along at = along(g.position()); if ((i = at.step) > 0) came = path.get(i - 1); Vec3 left = path.get(path.size() - 1).at().subtract(g.position());
             if (stands && at.off > 1.3) { if (g.isInWater() || !rejoin(g)) { path = null; next = null; } } // (knocked off it. A swim drifts: from where it has taken him)
-            else if (stands && i >= path.size() - 2 && left.horizontalDistance() < 0.4 && Math.abs(left.y) < 0.6) { bestAt = g.tickCount; if (next == null) path = null; } // (at the end of it: on from here, or as soon as he's found the rest)
+            else if (stands && i >= path.size() - 2 && left.horizontalDistance() < 0.4 && Math.abs(left.y) < 0.6) { if (no != null) return End.cant(no); bestAt = g.tickCount; if (next == null) path = null; } // (at the end of it: on from here, or as soon as he's found the rest)
+            if (path != null && stands && g.tickCount % 4 == 0 && !kill(g).isEmpty()) { path = null; next = null; } // (he hadn't known of it, or it has come nearer)
             if (path != null && stands && g.tickCount % 4 == 0) for (int n = i + 1; n < path.size() && n <= stop && n < i + 7; n++) if (Way.pressed(g, shy(g), path.get(n - 1), path.get(n)) || Way.hollow(g, path.get(n - 1), path.get(n)) || (n < stop ? !path.get(n).c.door && !Way.now(g, path.get(n)).same(path.get(n).c) : !path.get(n).c.dug && !Way.inWay(g, path.get(n - 1), path.get(n)).isEmpty())) { path = null; next = null; break; } // (it isn't as it was. In a leap he steers by it all the same: without one he pressed nothing, and fell short)
         }
         if (path == null && !stands) return null;
@@ -116,7 +117,7 @@ public final class Walk implements Move {
         if (w.unseen() && on.size() == 1 && since < 0) Body.of(g).seen.add(w.end.cell()); // (he stands right by it)
         if (since >= 0) { List<Way.Step> p = new ArrayList<>(path.subList(i, since)); p.addAll(on); on = p; }
         com.claudemod.ClaudeMod.LOGGER.info("[Claude body] way {}: {} steps, {} {} ({} s in all), at {}; {}", since < 0 ? "from here" : "on from " + Job.xyz(on.get(0).cell()), on.size(), w.unseen() ? "to where he can't see yet," : "there,", Job.xyz(w.end.cell()), Math.round(all / 20), g.position(), w.cost());
-        bestStep -= i; if (since < 0) { bestStep = -1; bestAt = g.tickCount; } path = on; i = 0; last = !w.unseen(); // (going on, he's no nearer than he was)
+        bestStep -= i; if (since < 0) { bestStep = -1; bestAt = g.tickCount; } path = on; i = 0; last = !w.unseen(); /* (going on, he's no nearer than he was) */ stops(g);
         if (told == 0) told = all; else if (all > 2 * told + 200) { told = all; Body.tell(g, "The way to " + Job.xyz(goal) + " is longer than it looked: about " + Math.round(all / 20) + " s from here, by " + Job.xyz(path.get(path.size() - 1).cell()) + ". You go on.", true); }
         if (!over) { long n = path.stream().filter(s -> s.c.set && deadly(g, s.under().below())).count(); if (over = n > 2) { Mob foe = foe(g); Body.tell(g, "Your way to " + Job.xyz(goal) + " goes " + n + " blocks on a bridge of yours over what would kill you" + (foe == null ? "." : "; the nearest " + foe.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " you know of is " + Math.round(foe.distanceTo(g)) + " off."), true); } }
         if (path.size() < 2 && !last) path = null;
@@ -134,8 +135,18 @@ public final class Walk implements Move {
         double lost = known ? Double.POSITIVE_INFINITY : Math.max(0, g.tickCount - began - (far - Math.sqrt(goal.distSqr(g.blockPosition()))) * Way.RUN);
         next = way(g, s, goal, within, ok, lost, 0); if (n > 0) next.behind(path.get(n - 1)); else if (came != null) next.behind(came); since = n; soughtAt = g.tickCount;
     }
-    private Way way(ClaudeEntity g, Way.Step s, BlockPos to, double within, Predicate<Vec3> ok, double lost, int spare) { boolean foot = this.foot || kept > 1; Way.Step on = s.put + s.fell == 0 ? s : step(i); /* (what he has set by now has left his pack) */ return new Way(g, s, to, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : on.put + spare + count(g, Walk::builds), foot ? 0 : on.fell + count(g, Walk::falls), lost, shy(g))); }
-    private List<Way.Shy> shy(ClaudeEntity g) { return full.stream().filter(Entity::isAlive).map(m -> new Way.Shy(m.getBoundingBox(), past ? m instanceof net.minecraft.world.entity.monster.Creeper c && c.getSwellDir() <= 0 ? 3.5 : 0 /* (three blocks light it) */ : m.getBoundingBox().getCenter().distanceTo(g.position()) - 0.5)).toList(); }
+    private Way way(ClaudeEntity g, Way.Step s, BlockPos to, double within, Predicate<Vec3> ok, double lost, int spare) { boolean foot = this.foot || kept > 1; Way.Step on = s.put + s.fell == 0 ? s : step(i); /* (what he has set by now has left his pack) */ return new Way(g, s, to, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : on.put + spare + count(g, Walk::builds), foot ? 0 : on.fell + count(g, Walk::falls), lost, bold || !full.isEmpty() ? shy(g) : Body.of(g).reflex.shy())); }
+    /** He has said so himself (a fight): what a hit would cost doesn't count. */
+    boolean bold; private String no;
+    private List<Mob> kill(ClaudeEntity g) { return bold || !full.isEmpty() ? List.of() : Body.of(g).reflex.kill(path.subList(i, path.size()), last ? null : Vec3.atBottomCenterOf(goal)); }
+    /** The way leads by some that kill him with a hit each: only to where they can't see him, and he hears it at once. Told of it and ordered again, he goes. (Death 57: with 2.8 health his `go` ran him up to two wither skeletons he had heard.) */
+    private void stops(ClaudeEntity g) {
+        no = null; List<Mob> by = kill(g); if (by.isEmpty()) return; Reflex r = Body.of(g).reflex;
+        int n = i; while (n + 1 < path.size() && !r.hits(by, path.get(n + 1).at())) n++; while (n > i && r.seen(by, path.get(n).at())) n--; boolean hid = !r.seen(by, path.get(n).at()); path = new ArrayList<>(path.subList(0, n + 1)); last = true;
+        String who = "a " + by.get(0).getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " at " + Job.xyz(BlockPos.containing(r.at(by.get(0)))) + (by.size() > 1 ? " and " + (by.size() - 1) + " more" : ""), hits = "one hit of " + (by.size() > 1 ? "each" : "its") + " takes " + Math.round(by.stream().mapToDouble(r::hurts).sum()) + ", you have " + Math.round(r.has()); no = "it leads past " + who + ": " + hits;
+        if (r.news(by)) Body.tell(g, "Your way to " + Job.xyz(goal) + " leads past " + who + ": " + hits + ". You stop at " + Job.xyz(path.get(n).cell()) + (hid ? ", out of sight" : "") + "; ordered again, you go past.", true);
+    }
+    private List<Way.Shy> shy(ClaudeEntity g) { return full.stream().filter(Entity::isAlive).map(m -> new Way.Shy(m.getBoundingBox(), past ? m instanceof net.minecraft.world.entity.monster.Creeper c && c.getSwellDir() <= 0 ? 3.5 : 0 /* (three blocks light it) */ : m.getBoundingBox().getCenter().distanceTo(g.position()) - 0.5, Double.POSITIVE_INFINITY)).toList(); }
     /** What he's getting away from. */
     List<? extends Entity> full = List.of();
     /** There's no way but past it. */

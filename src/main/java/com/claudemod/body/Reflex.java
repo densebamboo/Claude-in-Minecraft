@@ -43,7 +43,10 @@ public final class Reflex {
         "{\"type\":\"object\",\"properties\":{\"hit_back\":{\"type\":\"boolean\",\"description\":\"fight off what's after you, or after the one you're with, once it's near: what you're doing waits till that's over, unless you're walking away from it. One that shoots at you while you stand and work, no shield up: go up to it\"},\"shield\":{\"type\":\"string\",\"enum\":[\"shots\",\"always\",\"off\"],\"description\":\"shots: up for what's about to land. always: up as long as something is on you within reach\"},\"eat\":{\"type\":\"boolean\",\"description\":\"eat when you're hungry and it's quiet\"},\"back_off_below\":{\"type\":\"number\",\"description\":\"under that much health (of 20) your feet take you away from what's after you; 0: never; as long as you've said nothing: when the next blows could kill you\"}}}",
         (m, in) -> says(m.g, in));
     private static String says(ClaudeEntity g, com.google.gson.JsonObject in) { Reflex r = Body.of(g).reflex; if (in.has("hit_back")) r.hitBack = in.get("hit_back").getAsBoolean(); if (in.has("eat")) r.eats = in.get("eat").getAsBoolean(); if (in.has("back_off_below")) r.below = in.get("back_off_below").getAsFloat(); if (in.has("shield")) { String s = in.get("shield").getAsString(); r.blocks = !s.equals("off"); r.guarded = s.equals("always"); }
-            return "You hit back: " + (r.hitBack ? "yes" : "no") + ". Shield: " + (r.guarded ? "always" : r.blocks ? "shots" : "off") + ". Eating by yourself: " + (r.eats ? "yes" : "no") + ". Backing off: " + (r.below > 0 ? "under " + Math.round(r.below) + " health" : r.below == 0 ? "never" : "when the next blows could kill you (you've said nothing on it)") + "."; }
+            return "You hit back: " + (r.hitBack ? "yes" : "no") + ". Shield: " + (r.guarded ? "always" : r.blocks ? "shots" : "off") + ". Eating by yourself: " + (r.eats ? "yes" : "no") + ". Backing off: " + (r.below > 0 ? "under " + Math.round(r.below) + " health" : r.below == 0 ? "never" : "when the next blows could kill you (you've said nothing on it)") + "." + r.foes().stream().max(java.util.Comparator.comparingDouble(r::hurts)).filter(m -> r.late(m)).map(m -> " You know of a " + m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + r.takes(m) + ".").orElse(""); }
+    /** He'd back off only when one hit more of its kills him. (Death 58: `back_off_below` 8 against a wither skeleton, nothing on.) */
+    private boolean late(Mob m) { return below > 0 && hurts(m) >= below; }
+    private String takes(Mob m) { return m instanceof Creeper ? "" : ", one hit of its takes " + Math.round(hurts(m)) + (late(m) ? ": backing off under " + Math.round(below) + " is too late for that" : ""); }
     /** His word as it's saved with him, in the tool's own terms: it holds over a death and a new start. */
     public static String word(ClaudeEntity g) { Reflex r = Body.of(g).reflex; return "{\"hit_back\":" + r.hitBack + ",\"eat\":" + r.eats + ",\"back_off_below\":" + r.below + ",\"shield\":\"" + (r.guarded ? "always" : r.blocks ? "shots" : "off") + "\"}"; }
     public static void word(ClaudeEntity g, String was) { says(g, com.google.gson.JsonParser.parseString(was).getAsJsonObject()); }
@@ -63,6 +66,27 @@ public final class Reflex {
 
     /** What one hit of its costs him, through what he wears. */
     double hurts(Mob m) { double d = shoots(m) ? 5 : m.getAttribute(Attributes.ATTACK_DAMAGE) == null ? 0 : m.getAttributeValue(Attributes.ATTACK_DAMAGE); return net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, (float) d, p.damageSources().mobAttack(m), p.getArmorValue(), (float) p.getAttributeValue(Attributes.ARMOR_TOUGHNESS)); }
+
+    /** Whom his way leads him near: hostiles he knows of, each by what a hit of its costs him: the ticks to heal it (80 a point: FoodData), by how much of his health that is. */
+    java.util.List<Way.Shy> shy() { return foes().stream().limit(8) /* shortcut: the nearest eight; at night on open ground he knows of thirty, and each step he looks at adds them up */.map(m -> { double d = hurts(m); return new Way.Shy(net.minecraft.world.phys.AABB.ofSize(at(m), 0, 0, 0), shoots(m) ? 16 : 2, 80 * d * d / has()); }).toList(); }
+    private java.util.List<Mob> foes() { return Perception.known(p, Mob.class, m -> m.getTarget() == p || com.claudemod.director.MobCard.threat(m, p)); }
+    float has() { return p.getHealth() + p.getAbsorptionAmount(); }
+    /** Those on that way, when a hit of each together kills him. on: where he goes on from the end of it, as far as he knows. Not one he was told of before he gave the order he's at. */
+    java.util.List<Mob> kill(java.util.List<Way.Step> way, Vec3 on) {
+        int asked = Body.of(p).asked; var by = foes().stream().filter(m -> !(deadly.containsKey(m) && asked > deadly.get(m) && asked - deadly.get(m) < 1200)).filter(m -> {
+            if (on != null) { Vec3 end = way.get(way.size() - 1).at(), go = on.subtract(end).normalize(); for (int n = 1; n <= Math.min(8, on.distanceTo(end)); n++) if (near(m, end.add(go.scale(n)))) return true; }
+            return way.stream().anyMatch(s -> hits(java.util.List.of(m), s.at())); }).toList();
+        return by.stream().mapToDouble(this::hurts).sum() >= has() ? by : java.util.List.of();
+    }
+    /** Nearer than he is now, and as near as it shoots, or as it comes up while he sees it, stops and turns. */
+    private boolean near(Mob m, Vec3 v) { return v.distanceTo(at(m)) < Math.min(at(m).distanceTo(p.position()), shoots(m) ? 16 : 2 + 30 * Math.pow(m.getAttributeValue(Attributes.MOVEMENT_SPEED), 2) * 2.16); }
+    boolean hits(java.util.List<Mob> by, Vec3 v) { return by.stream().anyMatch(m -> near(m, v) && seen(java.util.List.of(m), v)); }
+    boolean seen(java.util.List<Mob> by, Vec3 at) { return by.stream().anyMatch(m -> Keys.open(p, eye(m), at.add(0, 1.62, 0))); }
+    /** He's told of them now; false: he was already, of all of them. */
+    boolean news(java.util.List<Mob> by) { boolean is = by.stream().anyMatch(m -> !deadly.containsKey(m) || p.tickCount - deadly.get(m) > 1200); for (Mob m : by) if (is) deadly.put(m, p.tickCount); return is; }
+    private final Map<Mob, Integer> deadly = new java.util.WeakHashMap<>();
+    /** Where it stands, as far as he knows. */
+    Vec3 at(Mob m) { return eye(m).subtract(0, m.getEyeHeight(), 0); }
 
     /** How many arrows of its reach him within that many ticks: the one it draws now, else one 60 after its last (on hard 40), else as soon as it can, and one more each round (RangedBowAttackGoal). What's in the air already lands whatever he does. */
     int arrows(Mob m, double ticks) {
@@ -182,12 +206,12 @@ public final class Reflex {
     private boolean bare(Vec3 at) { return p.level().noCollision(p, p.getBoundingBox().move(at.subtract(p.position())).move(0, -0.1, 0)); }
     private void note(Mob who, Keys k) {
         if (p.tickCount - last > QUIET) told.clear(); last = p.tickCount; boolean first = told.isEmpty();
-        if ((who == null || who != k.foe) && told.add((who == null ? "" : who.getType()) + does)) Body.tell(p, (who == null ? coming == null ? "Your body acts by itself" : "A shot is coming at you" : "A " + who.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + ", " + Math.round(who.distanceTo(p)) + " off at " + Fight.at(who.position()) + ", is on you") + ": " + does + ". " + Math.round(p.getHealth()) + " of " + Math.round(p.getMaxHealth()) + " health." + (blocks && !p.getOffhandItem().canPerformAction(ItemAbilities.SHIELD_BLOCK) && find(s -> s.canPerformAction(ItemAbilities.SHIELD_BLOCK)) >= 0 ? " Your shield is in your pack, not in your left hand." : ""), first);
+        if ((who == null || who != k.foe) && told.add((who == null ? "" : who.getType()) + does)) Body.tell(p, (who == null ? coming == null ? "Your body acts by itself" : "A shot is coming at you" : "A " + who.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + ", " + Math.round(who.distanceTo(p)) + " off at " + Fight.at(who.position()) + ", is on you") + ": " + does + ". " + Math.round(p.getHealth()) + " of " + Math.round(p.getMaxHealth()) + " health" + (who == null ? "" : takes(who)) + "." + (blocks && !p.getOffhandItem().canPerformAction(ItemAbilities.SHIELD_BLOCK) && find(s -> s.canPerformAction(ItemAbilities.SHIELD_BLOCK)) >= 0 ? " Your shield is in your pack, not in your left hand." : ""), first);
     }
     /** One he sees coming at him, there within five seconds, or with its bow on him: a fact for his mind while there's time left, once for each (on him at three blocks was the first he heard of it). */
     private void warns() {
         Mob m = onHim(24).stream().filter(x -> !warned.contains(x.getUUID()) && x.distanceTo(p) > 5 && p.hasLineOfSight(x) && there(x) <= 5).min(java.util.Comparator.comparingDouble(this::there)).orElse(null); if (m == null) return; if (warned.size() > 200) warned.clear(); warned.add(m.getUUID());
-        if (p.tickCount - last > QUIET) told.clear(); last = p.tickCount; boolean first = told.isEmpty(), bow = shoots(m); told.add("comes"); Body.tell(p, "A " + m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + ", " + Math.round(m.distanceTo(p)) + " off at " + Fight.at(m.position()) + ", " + (bow ? "has you in its sight, and it shoots" : "is coming at you: there in about " + Math.max(1, Math.round(there(m))) + " s") + ". " + Math.round(p.getHealth()) + " of " + Math.round(p.getMaxHealth()) + " health.", first);
+        if (p.tickCount - last > QUIET) told.clear(); last = p.tickCount; boolean first = told.isEmpty(), bow = shoots(m); told.add("comes"); Body.tell(p, "A " + m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + ", " + Math.round(m.distanceTo(p)) + " off at " + Fight.at(m.position()) + ", " + (bow ? "has you in its sight, and it shoots" : "is coming at you: there in about " + Math.max(1, Math.round(there(m))) + " s") + ". " + Math.round(p.getHealth()) + " of " + Math.round(p.getMaxHealth()) + " health" + takes(m) + ".", first);
     }
     private final java.util.Set<UUID> warned = new java.util.HashSet<>();
     /** In how many seconds it's at him, by its steady pace; 99: it isn't on its way to him. */
@@ -416,7 +440,9 @@ public final class Reflex {
     /** Whom he backs off from: all that are after him, or only those that shoot, when it's only their shots he can't stand up to. */
     private java.util.List<Mob> after() { var all = onHim(24); if (!dies) all.removeIf(m -> !shoots(m)); return all; }
     /** Standing there none of them gets at him: that far off, or it can't see him there (out of sight for 3 s the game's mobs give up), and one that has to come up to him would take those 3 s. */
-    boolean safe(Vec3 v, java.util.List<? extends Entity> all, double clear, boolean tight) { return all.stream().allMatch(e -> { double d = v.distanceTo(e.position()); return !e.isAlive() || d > clear || e instanceof Mob m && (d > 8 || tight && shoots(m)) && !Keys.open(p, eyes.computeIfAbsent(m, x -> { Vec3 at = p.hasLineOfSight(m) ? null : Perception.believedAt(p, m); return (at == null ? m.position() : at).add(0, m.getEyeHeight(), 0); }), v.add(0, 1.62, 0)); }); }
+    boolean safe(Vec3 v, java.util.List<? extends Entity> all, double clear, boolean tight) { return all.stream().allMatch(e -> { double d = v.distanceTo(e.position()); return !e.isAlive() || d > clear || e instanceof Mob m && (d > 8 || tight && shoots(m)) && !Keys.open(p, eye(m), v.add(0, 1.62, 0)); }); }
+    /** Its eyes, where he sees it or last had it. */
+    Vec3 eye(Mob m) { return eyes.computeIfAbsent(m, x -> { Vec3 at = p.hasLineOfSight(m) ? null : Perception.believedAt(p, m); return (at == null ? m.position() : at).add(0, m.getEyeHeight(), 0); }); }
     private final Map<Mob, Vec3> eyes = new HashMap<>(); private boolean tight; // (tight: no better cover than one it soon comes round)
     /** One of them stands where he's going. (One more look for a way round it, then it's no way off.) */
     private boolean ahead(Keys to, double r) { return r > 7 && onHim(4).stream().anyMatch(m -> to.walk.dot(m.position().subtract(p.position())) > 0); }

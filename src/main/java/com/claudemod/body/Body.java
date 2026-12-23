@@ -89,7 +89,8 @@ public final class Body {
     /** A look of his named that block: he has seen it. */
     public static void saw(ClaudeEntity g, BlockPos p) { if (on()) of(g).seen.add(p); }
 
-    public void take(Move m) { take(m, g.tickCount); }
+    /** By itself (going along with someone): no new word of his. */
+    public void take(Move m) { take(m, asked); }
     /** at: the tick he said so; it may have waited in line. */
     public void take(Move m, int at) { move = m; asked = at; stood = g.position(); }
     int asked;

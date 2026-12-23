@@ -80,7 +80,7 @@ public final class Fight implements Move {
         return End.cant("the " + name() + " is out of sight, last seen at " + at(seen) + (no.ok() ? "" : "; on the way: " + no.says()) + (killed > 0 ? "; killed " + tally() : ""));
     }
     /** On foot to the ground there, the core's walk; it follows as the mob moves. Null: on his way. */
-    private End toward(Vec3 to, double near, Keys k) { goal = BlockPos.containing(to); if (walk == null || within != near) { within = near; walk = new Walk(() -> goal, near); } End e = walk.tick(p, k); if (e != null) walk = null; return e; }
+    private End toward(Vec3 to, double near, Keys k) { goal = BlockPos.containing(to); if (walk == null || within != near) { within = near; walk = new Walk(() -> goal, near); walk.bold = true; } End e = walk.tick(p, k); if (e != null) walk = null; return e; }
     private double reach() { return p.entityInteractionRange(); }
     private String name() { return foe.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT); }
     private String tally() { return killed + " " + what + " in " + (p.tickCount - from) / 20 + " s, " + Math.round(lost) + " health lost"; }

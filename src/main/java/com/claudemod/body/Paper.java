@@ -256,7 +256,7 @@ final class Paper {
     // ------------------------------------------------------------------ fields
 
     /** Its own statics are his client's: run once, here. The server's are read as they stand, and never written. */
-    @SuppressWarnings("removal") private boolean paperStatics(String cls) { return own.computeIfAbsent(cls, x -> { Class<?> k = real(cls); if (k != null && k.isEnum()) try { Class.forName(k.getName(), true, loader); return false; } catch (ClassNotFoundException | LinkageError e) { /* (it needs what no server has) */ } return k == null || UNSAFE.shouldBeInitialized(k); }); }
+    private boolean paperStatics(String cls) { return own.computeIfAbsent(cls, x -> { Class<?> k = real(cls); if (k != null && k.isEnum()) try { Class.forName(k.getName(), true, loader); return false; } catch (ClassNotFoundException | LinkageError e) { /* (it needs what no server has) */ } return k == null || idle(k); }); }
     void begin(String cls) {
         if (begun.contains(cls) || !runs(cls) || !paperStatics(cls)) return; begun.add(cls); ClassNode c = node(cls); if (c.superName != null) begin(c.superName);
         for (FieldNode f : c.fields) if ((f.access & Opcodes.ACC_STATIC) != 0 && f.value != null) statics.put(cls + "." + f.name, f.value);
@@ -308,7 +308,13 @@ final class Paper {
     }
     private static Field field(Class<?> k, String name) { for (Class<?> c = k; c != null; c = c.getSuperclass()) try { Field f = c.getDeclaredField(name); f.setAccessible(true); return f; } catch (NoSuchFieldException e) { for (Class<?> i : c.getInterfaces()) try { return i.getField(name); } catch (NoSuchFieldException | LinkageError x) { /* (on) */ } } catch (RuntimeException | Error e) { if (e instanceof VirtualMachineError v) throw v; /* (one that names what no server has) */ } return null; }
     private static Object zero(Type t) { return switch (t.getSort()) { case Type.LONG -> 0L; case Type.FLOAT -> 0f; case Type.DOUBLE -> 0d; case Type.ARRAY, Type.OBJECT, Type.METHOD, Type.VOID -> null; default -> 0; }; }
-    @SuppressWarnings("removal") private static final sun.misc.Unsafe UNSAFE; static { try { var f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); f.setAccessible(true); UNSAFE = (sun.misc.Unsafe) f.get(null); } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); } }
+    /** The JVM's own word on whether a class has run its static code yet. sun.misc.Unsafe lost it with Java 22 (rr-audit's server runs on 25: 357 keys, messages and starts of mods stopped short there in an hour, and none here on 21), so it's asked for where it still is. */
+    @SuppressWarnings("removal") private static final java.lang.invoke.MethodHandle IDLE; static { java.lang.invoke.MethodHandle h = null; try {
+        var f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); f.setAccessible(true); var u = (sun.misc.Unsafe) f.get(null); var l = java.lang.invoke.MethodHandles.Lookup.class.getDeclaredField("IMPL_LOOKUP"); var all = (java.lang.invoke.MethodHandles.Lookup) u.getObject(u.staticFieldBase(l), u.staticFieldOffset(l));
+        Class<?> in = Class.forName("jdk.internal.misc.Unsafe"); h = all.findVirtual(in, "shouldBeInitialized", java.lang.invoke.MethodType.methodType(boolean.class, Class.class)).bindTo(all.findStatic(in, "getUnsafe", java.lang.invoke.MethodType.methodType(in)).invoke());
+    } catch (Throwable e) { com.claudemod.ClaudeMod.LOGGER.error("[Claude client] this Java doesn't tell which classes have run: every mod's own statics are paper (Paper.IDLE)", e); } IDLE = h; }
+    /** It hasn't run; not known: taken as that, so nothing of the running server is touched. */
+    private static boolean idle(Class<?> k) { try { return IDLE == null || (boolean) IDLE.invokeExact(k); } catch (Throwable e) { throw new IllegalStateException(e); } }
 
     // ------------------------------------------------------------------ the instructions
 

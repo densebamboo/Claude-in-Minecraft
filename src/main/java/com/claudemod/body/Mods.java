@@ -54,7 +54,7 @@ public final class Mods {
     static List<String> services(String itf) { return named.computeIfAbsent(itf, k -> { List<String> out = new ArrayList<>(); for (var f : ModList.get().getModFiles()) try { var p = f.getFile().findResource("META-INF/services/" + k.replace('/', '.')); if (p != null && Files.exists(p)) for (String l : Files.readAllLines(p)) { String c = l.replaceAll("#.*", "").strip().replace('.', '/'); if (!c.isEmpty()) out.add(c); } } catch (IOException e) { /* (not to be read: none) */ } return out; }); }
     private static final Map<String, List<String>> named = new HashMap<>();
     /** The mods' files, read from now on out of the game's way: his first window, key or icon needs them, and shouldn't have to wait. */
-    static void ready() { if (home == null) later("the mods' files", () -> { }); }
+    static void ready() { if (home == null) binders(); }
     private static void later(Object what, Runnable r) { if (asked.add(what)) READER.execute(() -> { long from = System.nanoTime(); try { index(); r.run(); } catch (RuntimeException | LinkageError e) { ClaudeMod.LOGGER.warn("[Claude client] {} couldn't be read (Mods.later)", what, e); } ClaudeMod.LOGGER.info("[Claude client] {} read in {} ms (Mods.later)", what, (System.nanoTime() - from) / 1_000_000); }); }
 
     /** The code of the mod file that class is in. null: still being read, ask again. */

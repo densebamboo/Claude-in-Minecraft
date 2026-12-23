@@ -194,17 +194,6 @@ public final class Window {
     private static int held(ClaudeEntity g) { int n = 0; for (int v : Stacks.on(g).values()) n += v; return n; }
 
     /** Out of his pack into it: a slot or a row of them (shared out), or where the window sends it; count 0: all he has. */
-    /** Out of a chest, a furnace, whatever has a window, in one go: there on foot, open, take, shut. */
-    static final class From implements Move {
-        private final net.minecraft.core.BlockPos at; private final String what; private final int count; private Move now; private boolean open;
-        From(net.minecraft.core.BlockPos at, String what, int count) { this.at = at; this.what = what; this.count = count; }
-        @Override public String now() { return "taking " + what + " out of what's at " + com.claudemod.mind.Job.xyz(at) + (open || now == null ? "" : ", " + now.now()); }
-        @Override public End tick(ClaudeEntity g, Keys k) {
-            if (now == null) now = new Use(at, null, null, false, 1, 0); End e = now.tick(g, k); if (e == null) return null; now = null; boolean cut = Client.of(g).shut;
-            if (!open) { if (up(g)) { open = true; now = take(what, count); return null; } return cut ? null : e.ok() ? End.cant("no window opened there: " + e.says()) : e; }
-            open = false; if (!e.ok() && cut) return null; /* (his hands were needed elsewhere, and it was shut: once more) */ Client.of(g).close(); return new End(e.ok(), e.says().replaceFirst("OPEN: ", "You shut it again: "));
-        }
-    }
     public static Move put(String item, String to, int count) {
         return new Step("putting " + item + " in", 1, c -> { var g = (ClaudeEntity) c.p; AbstractContainerMenu m = g.containerMenu; if (m == g.inventoryMenu) return End.cant("no window with slots is open"); int n = count == 0 ? count(g, item) : count; if (count(g, item) == 0) return End.cant("there's no " + item + " in your pack"); int[] r = to == null || to.isBlank() ? null : range(to); if (r != null && r[1] >= m.slots.size()) return End.cant("no slot " + to + ": it has 0-" + (m.slots.size() - 1));
             List<String> in = new ArrayList<>(), no = new ArrayList<>(); int had = count(g, item);

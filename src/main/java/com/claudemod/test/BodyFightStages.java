@@ -40,9 +40,9 @@ final class BodyFightStages {
         boolean ok = over && !dead && !broke && lost <= COST[at(s)] && (end == null || end.ok()) && person.getHealth() >= personWas; if (person.getHealth() < personWas) how += "; the person beside him hurt"; ClaudeMod.LOGGER.info("[Claude body] RESULT {} {} {}: {}", s, ok ? "OK" : "RED", NAME[at(s)], how);
         if (!Boolean.getBoolean("claude.collect")) check(ok, NAME[at(s)] + ": " + how); MindStages.done(stage, t, c, level, o, how); return true;
     }
-    private static int at(int s) { return s < 3190 ? s - 3150 : s - 3170; } // (3150-3169, 3190-3202)
-    private static final String[] NAME = {"a zombie, bare", "three zombies, bare", "a skeleton 14 off, shield", "a creeper, no shield", "a blaze, shield", "a spider, bare", "a skeleton up on a pillar, bow", "a zombie beside a person", "a walk between two bows", "his hands' work with a zombie on him", "out of lava", "up for air", "a fall of 20 with a bucket", "a creeper lit beside him, no shield", "hungry with bread on him", "a ghast's shot sent back", "an enderman, shield", "a hoglin, shield", "three zombies and a skeleton, shield", "a baby zombie", "a wither skeleton", "a pillager", "a vindicator", "a witch", "a drowned with a trident", "a piglin brute", "a big slime", "a ravager", "a phantom", "an evoker", "a breeze", "three blazes", "a ghast, bow", "backing off under the health he said", "beside a fire", "a fight his mind calls", "his way home, a piglin on his heels", "a creeper, his shield off as he said", "a click with a zombie on him", "a creeper, shield"};
-    private static final double[] LIMIT = {7, 20, 14, 10, 25, 10, 20, 10, 11, 25, 3, 9, 5, 10, 6, 8, 25, 20, 30, 10, 12, 15, 12, 15, 15, 20, 30, 40, 45, 20, 30, 30, 25, 12, 3, 10, 12, 10, 1, 5}, COST = {0, 3, 4, 0, 8, 4, 8, 3, 4, 4, 18, 2, 0, 2, 0, 0, 10, 8, 8, 3, 4, 4, 5, 10, 6, 8, 6, 12, 6, 12, 8, 12, 4, 3, 1, 0, 8, 2, 4, 0};
+    private static int at(int s) { return s < 3190 ? s - 3150 : s < 3230 ? s - 3170 : s - 3190; } // (3150-3169, 3190-3209, 3230-3239)
+    private static final String[] NAME = {"a zombie, bare", "three zombies, bare", "a skeleton 14 off, shield", "a creeper, no shield", "a blaze, shield", "a spider, bare", "a skeleton up on a pillar, bow", "a zombie beside a person", "a walk between two bows", "his hands' work with a zombie on him", "out of lava", "up for air", "a fall of 20 with a bucket", "a creeper lit beside him, no shield", "hungry with bread on him", "a ghast's shot sent back", "an enderman, shield", "a hoglin, shield", "three zombies and a skeleton, shield", "a baby zombie", "a wither skeleton", "a pillager", "a vindicator", "a witch", "a drowned with a trident", "a piglin brute", "a big slime", "a ravager", "a phantom", "an evoker", "a breeze", "three blazes", "a ghast, bow", "backing off under the health he said", "beside a fire", "a fight his mind calls", "his way home, a piglin on his heels", "a creeper, his shield off as he said", "a click with a zombie on him", "a creeper, shield", "on magma, standing", "over magma and off its far edge", "a mod's hot floor", "up a flooded shaft off its magma, his `go`", "a `go` over a field of magma", "a kill with no job on", "a creeper lit beside him, on magma"};
+    private static final double[] LIMIT = {7, 20, 14, 10, 25, 10, 20, 10, 11, 25, 3, 9, 5, 10, 6, 8, 25, 20, 30, 10, 12, 15, 12, 15, 15, 20, 30, 40, 45, 20, 30, 30, 25, 12, 3, 10, 12, 10, 1, 5, 9, 8, 9, 40, 14, 10, 10}, COST = {0, 3, 4, 0, 8, 4, 8, 3, 4, 4, 18, 2, 0, 2, 0, 0, 10, 8, 8, 3, 4, 4, 5, 10, 6, 8, 6, 12, 6, 12, 8, 12, 4, 3, 1, 0, 8, 2, 4, 0, 0, 1, 1, 0, 0, 2, 5};
 
     private static void foe(ServerLevel level, ClaudeEntity c, Mob m, double x, double y, double z) { m.moveTo(x, y, z, -90, 0); m.setPersistenceRequired(); level.addFreshEntity(m); m.setTarget(c); MindStages.foes.add(m); com.claudemod.entity.life.Perception.noteSeenTest(c, m); }
     private static void give(ClaudeEntity c, Item... all) { for (Item i : all) c.getInventory().add(new ItemStack(i, i == Items.ARROW || i == Items.BREAD ? 16 : 1)); }
@@ -59,7 +59,7 @@ final class BodyFightStages {
     private static final BlockPos.MutableBlockPos WALL = new BlockPos.MutableBlockPos();
 
     private static void setup(int s, ClaudeEntity c, BlockPos o, ServerLevel level) {
-        double x = o.getX() + 0.5, y = o.getY(), z = o.getZ() + 0.5; c.moveTo(x, y, z, -90, 0); c.setDeltaMovement(Vec3.ZERO); if (s != 3160 && s != 3161 && s != 3162 && s != 3164) give(c, Items.IRON_SWORD); if (java.util.Set.of(3152, 3154, 3158, 3166, 3167, 3168).contains(s) || s >= 3169) c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
+        double x = o.getX() + 0.5, y = o.getY(), z = o.getZ() + 0.5; c.moveTo(x, y, z, -90, 0); c.setDeltaMovement(Vec3.ZERO); if (s != 3160 && s != 3161 && s != 3162 && s != 3164) give(c, Items.IRON_SWORD); if (java.util.Set.of(3152, 3154, 3158, 3166, 3167, 3168).contains(s) || s >= 3169 && s != 3236) c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(Items.SHIELD));
         switch (s) {
             case 3150 -> { foe(level, c, helmed(EntityType.ZOMBIE.create(level)), x + 8, y, z); fights(c, "zombie", EntityType.ZOMBIE, 1, null); }
             case 3151 -> { for (int k = 0; k < 3; k++) foe(level, c, helmed(EntityType.ZOMBIE.create(level)), x + 7 * Math.cos(k * 2.1), y, z + 7 * Math.sin(k * 2.1)); fights(c, "zombie", EntityType.ZOMBIE, 3, null); }
@@ -74,7 +74,7 @@ final class BodyFightStages {
             case 3160 -> { for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, -3, -2), o.offset(2, -1, 2))) level.setBlock(q, (Math.abs(q.getX() - o.getX()) == 2 || Math.abs(q.getZ() - o.getZ()) == 2 || q.getY() < o.getY() - 1 ? Blocks.STONE : Blocks.LAVA).defaultBlockState(), 2); c.moveTo(x, y - 1, z, 0, 0); drive(c, k -> {}); }
             case 3161 -> { for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, -3), o.offset(3, 9, 3))) level.setBlock(q, (Math.abs(q.getX() - o.getX()) == 3 || Math.abs(q.getZ() - o.getZ()) == 3 ? Blocks.GLASS : Blocks.WATER).defaultBlockState(), 2); level.setBlock(o.offset(0, 6, 0), Blocks.STONE.defaultBlockState(), 2); for (BlockPos q : BlockPos.betweenClosed(o.offset(1, 0, -2), o.offset(2, 3, 1))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2); level.setBlock(o.offset(2, 1, 1), Blocks.OAK_SIGN.defaultBlockState(), 2); /* (air nearer than the top, round a corner: he has never seen it) */ c.setAirSupply(120); drive(c, k -> k.sneak = true); }
             case 3162 -> { give(c, Items.WATER_BUCKET); c.moveTo(x, y + 20, z, 0, 0); drive(c, k -> {}); }
-            case 3163 -> { var m = EntityType.CREEPER.create(level); foe(level, c, m, x + 2, y, z); drive(c, k -> {}); }
+            case 3163, 3236 -> { if (s == 3236) floor(level, o.below(), Blocks.MAGMA_BLOCK, -6, 0); var m = EntityType.CREEPER.create(level); foe(level, c, m, x + 2, y, z); drive(c, k -> {}); }
             case 3207 -> { var m = EntityType.CREEPER.create(level); foe(level, c, m, x + 2, y, z); ask(c, "stance", "\"shield\":\"off\",\"hit_back\":false"); drive(c, k -> {}); }
             case 3208 -> { foe(level, c, helmed(EntityType.ZOMBIE.create(level)), x + 2, y, z); drive(c, k -> k.work = () -> clicked = true); }
             case 3164 -> { give(c, Items.GOLDEN_APPLE, Items.BREAD); c.getFoodData().setFoodLevel(10); drive(c, k -> {}); }
@@ -100,16 +100,23 @@ final class BodyFightStages {
             case 3204 -> { level.setBlock(o.offset(1, -1, 0), Blocks.NETHERRACK.defaultBlockState(), 2); level.setBlock(o.offset(1, 0, 0), Blocks.FIRE.defaultBlockState(), 2); c.moveTo(x + 0.3, y, z, 0, 0); drive(c, k -> {}); }
             case 3205 -> { foe(level, c, helmed(EntityType.ZOMBIE.create(level)), x + 8, y, z); ask(c, "fight", "\"who\":\"zombies\",\"count\":1"); }
             case 3206 -> { var m = EntityType.PIGLIN.create(level); m.setImmuneToZombification(true); m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_SWORD)); foe(level, c, m, x + 10, y, z + 3); m.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.ANGRY_AT, c.getUUID()); m.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.ATTACK_TARGET, c); ask(c, "go", "\"to\":\"" + MindStages.xyz(o.offset(38, 0, 0)) + "\""); }
+            case 3230 -> { floor(level, o.below(), Blocks.MAGMA_BLOCK, -2, 2); drive(c, k -> {}); }
+            case 3231 -> { floor(level, o, Blocks.MAGMA_BLOCK, 0, 7); c.moveTo(x, y + 1, z, -90, 0); drive(c, k -> { k.walk = new Vec3(1, 0, 0); k.sprint = true; }); }
+            case 3232 -> { floor(level, o.below(), Blocks.MUD_BRICKS, 0, 7); drive(c, k -> { k.walk = new Vec3(1, 0, 0); k.sprint = true; }); }
+            case 3234 -> { for (BlockPos q : BlockPos.betweenClosed(o.offset(3, -1, -30), o.offset(12, -1, 30))) level.setBlock(q, Blocks.MAGMA_BLOCK.defaultBlockState(), 2); ask(c, "go", "\"to\":\"" + MindStages.xyz(o.offset(16, 0, 0)) + "\""); }
+            case 3233 -> { for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, -3), o.offset(5, 12, 3))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2); level.setBlock(o, Blocks.MAGMA_BLOCK.defaultBlockState(), 2); for (int k = 1; k <= 12; k++) level.setBlock(o.above(k), Blocks.BUBBLE_COLUMN.defaultBlockState(), 2); c.moveTo(x, y + 1, z, -90, 0); ask(c, "go", "\"to\":\"" + MindStages.xyz(o.offset(4, 13, 0)) + "\""); }
+            case 3235 -> { Mob m = helmed(EntityType.ZOMBIE.create(level)); m.setHealth(1); foe(level, c, m, x + 3, y, z); drive(c, k -> {}); }
             default -> check(false, "no scene " + s);
         }
     }
+    private static void floor(ServerLevel level, BlockPos o, Block b, int from, int to) { for (BlockPos q : BlockPos.betweenClosed(o.offset(from, 0, -1), o.offset(to, 0, 1))) level.setBlock(q, b.defaultBlockState(), 2); }
     /** One call of his mind's, by the way every call goes. */
     private static void ask(ClaudeEntity c, String tool, String in) { boolean[] sent = {false}; MindStages.lead(said -> { if (sent[0] || !said.contains("says")) return ""; sent[0] = true; return MindStages.call("a1", tool, in); }); com.claudemod.llm.ChatListener.respond(person, "now", false); }
 
     /** True: the scene is over. */
     private static boolean each(int s, int n, ClaudeEntity c, BlockPos o, ServerLevel level) {
         switch (s) {
-            case 3153, 3163, 3209: if (!broke) for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -1, -8), o.offset(12, -1, 8))) if (level.getBlockState(q).isAir()) broke = s != 3163; Mob m = (Mob) MindStages.foes.get(0); return s != 3163 ? end != null : !m.isAlive() && n > 10;
+            case 3153, 3163, 3209, 3236: if (!broke) for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, -1, -8), o.offset(12, -1, 8))) if (level.getBlockState(q).isAir()) broke = s != 3163 && s != 3236; Mob m = (Mob) MindStages.foes.get(0); return s != 3163 && s != 3236 ? end != null : !m.isAlive() && n > 10;
             case 3156: if (n == 100) person.teleportTo(level, o.getX() + 5.5, o.getY(), o.getZ() + 8.5, 180f, 0f); else if (n < 100) person.teleportTo(level, o.getX() + 5.5, o.getY() + 1.4, o.getZ() + 0.5, 180f, 0f); return end != null;
             case 3157: if (end == null && MindStages.foes.get(0).isAlive()) { Vec3 at = MindStages.foes.get(0).position(); person.teleportTo(level, at.x, at.y, at.z + 0.9, 180f, 0f); } return end != null;
             case 3158: return c.getX() >= o.getX() + 36;
@@ -123,7 +130,11 @@ final class BodyFightStages {
             case 3165: return !MindStages.foes.get(0).isAlive();
             case 3203: return MindStages.foes.get(0).distanceTo(c) > 15;
             case 3204: return n > 40 && !c.isOnFire() && Math.abs(c.getX() - o.getX() - 0.5) < 0.21;
-            case 3205, 3206: if (n > 20 && !c.jobs.isEmpty() && c.jobs.peekLast().ended >= 0) end = c.jobs.peekLast().result.startsWith("done") ? End.done(c.jobs.peekLast().result) : End.cant(c.jobs.peekLast().result); return end != null;
+            case 3230: return n >= 160;
+            case 3231: return c.getX() >= o.getX() + 10;
+            case 3232: if (c.onGround() && !c.isShiftKeyDown() && level.getBlockState(c.getOnPosLegacy()).is(Blocks.MUD_BRICKS)) c.hurt(level.damageSources().hotFloor(), 1); return c.getX() >= o.getX() + 9; // (as MagmaBlock.stepOn, on a block the game knows nothing about)
+            case 3235: if (!MindStages.foes.get(0).isAlive() && !clicked) { clicked = true; MindStages.lead(said -> { if (said.contains("You killed the zombie")) end = End.done("told"); return ""; }); com.claudemod.llm.ChatListener.respond(person, "now", false); } return end != null;
+            case 3205, 3206, 3233, 3234: if (n > 20 && !c.jobs.isEmpty() && c.jobs.peekLast().ended >= 0) end = c.jobs.peekLast().result.startsWith("done") ? End.done(c.jobs.peekLast().result) : End.cant(c.jobs.peekLast().result); return end != null;
             default: return end != null;
         }
     }

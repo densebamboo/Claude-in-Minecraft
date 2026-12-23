@@ -63,7 +63,7 @@ public final class Keys {
         boolean go = dir != Vec3.ZERO; int turn = go ? Math.round(Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(-dir.x, dir.z)) - yaw) / 45) : 0; // (eighths of a turn from the way he faces)
         float ahead = !go ? 0 : Math.signum(Math.round(Mth.cos(turn * Mth.PI / 4) * 10)), left = !go ? 0 : -Math.signum(Math.round(Mth.sin(turn * Mth.PI / 4) * 10)), pace = (using && !p.isPassenger() ? 0.2f : 1) * (sneak && !p.isSwimming() ? (float) p.getAttributeValue(Attributes.SNEAKING_SPEED) : 1);
         p.zza = ahead * pace; p.xxa = left * pace; p.setShiftKeyDown(sneak); p.setJumping(jump);
-        boolean run = sprint && ahead > 0 && canSprint(p) && (p.isSwimming() || !sneak && !(p.horizontalCollision && !p.minorHorizontalCollision) && !(p.isInWater() && !p.isUnderWater())); if (run != p.isSprinting()) p.setSprinting(run);
+        boolean run = sprint && ahead > 0 && canSprint(p) && (p.isSwimming() || p.isUnderWater() || !sneak && !(p.horizontalCollision && !p.minorHorizontalCollision) && !p.isInWater()); if (run != p.isSprinting()) p.setSprinting(run);
         if (sneak && p.isInWater()) p.setDeltaMovement(p.getDeltaMovement().add(0, -0.04, 0)); // (the client sinks him: LivingEntity.goDownInWater)
     }
     /** The sprint key would do something for him (LocalPlayer.canStartSprinting). */

@@ -37,7 +37,7 @@ public final class Job {
     /** What was asked, to be looked at when it ends (null: no call of his mind's), and whether it was so (null: can't be told). */ Asked.Check ask; private Boolean so;
 
     /** Whom he has killed in it, by any means (a pocket's window, a reflex, an arrow), and how many there were as the part in hand began. */ private final Map<String, Integer> kills = new LinkedHashMap<>(); private int killsHad;
-    public static void killed(ClaudeEntity g, net.minecraft.world.entity.LivingEntity m) { Job j = on(g); if (j != null) j.kills.merge(m.getType().getDescription().getString(), 1, Integer::sum); }
+    public static void killed(ClaudeEntity g, net.minecraft.world.entity.LivingEntity m) { Job j = on(g); if (j != null) j.kills.merge(m.getType().getDescription().getString(), 1, Integer::sum); else if (com.claudemod.body.Body.on()) com.claudemod.body.Body.tell(g, "You killed the " + m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " at " + xyz(m.blockPosition()) + ".", false); } // (no job's report to say it)
     private int felled() { return kills.values().stream().mapToInt(x -> x).sum(); }
 
     private static final String SAME = "Your pack is as it was.";

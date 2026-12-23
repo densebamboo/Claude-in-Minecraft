@@ -71,11 +71,13 @@ public final class Reflex {
 
     Reflex(ClaudeEntity p) { this.p = p; }
 
-    public void tick(Keys k) {
+    public void tick(Keys k) { bolts = false; acts(k); if (!bolts) floor(k); }
+    private boolean bolts; // (from a blast: a burn a step is the cheaper one)
+    private void acts(Keys k) {
         went = was == null || was.distanceToSqr(p.position()) > 4 ? Vec3.ZERO : p.position().subtract(was); was = p.position(); coming = null; does = null;
         String feet = out(k); if (feet == null) feet = fall(k); if (feet != null) { does = feet; note(null, k); if (++stuck % 100 == 0) Body.tell(p, "Still at it after " + stuck / 20 + " s: " + feet + ". You're at " + Fight.at(p.position()) + ", " + Math.round(p.getHealth()) + " health.", true); return; } stuck = 0; thrown(k);
         Mob on = onHimInReach(); Blow blow = coming = blow(went.multiply(1, 0, 1));
-        boolean roars = blow != null && blow.in <= 12 && roars(blow.by); if (roars || blow != null && blow.by instanceof Creeper && (!shield() || blow.by == k.foe && blow.in > WARM)) { away(k, blow.by); does = "you run from it, it's about to " + (roars ? "roar" : "go off"); note(blow.by, k); return; }
+        boolean roars = blow != null && blow.in <= 12 && roars(blow.by); if (roars || blow != null && blow.by instanceof Creeper && (!shield() || blow.by == k.foe && blow.in > WARM)) { bolts = true; away(k, blow.by); does = "you run from it, it's about to " + (roars ? "roar" : "go off"); note(blow.by, k); return; }
         Mob after = p.getHealth() < below ? nearest(16, m -> true) : null; if (after != null) { away(k, after); does = "you back off from it, as you said for under " + Math.round(below) + " health"; note(after, k); return; }
         Projectile back = sentBack(); boolean shot = blow != null && blow.in <= WARM + 1;
         if (back != null) { k.hit = back; k.look = sendTo(back); k.exact = true; k.use = null; k.work = null; does = "you hit its shot back"; note(back.getOwner() instanceof Mob m ? m : null, k); return; }
@@ -173,6 +175,17 @@ public final class Reflex {
     }
 
     // ---- his feet ----
+    /** Blocks he has been burnt by for stepping on them: true, crouching keeps it off; false, he was crouching. */
+    private final Map<net.minecraft.world.level.block.Block, Boolean> burnt = new HashMap<>(); private int hurtWas, onHot = -QUIET;
+    /** A floor that burns who steps on it lets one who crouches be: he crouches each tick that ends with him on one, whatever else he's at. Not the tick he leaves it: a jump costs nothing, a step off its edge one burn (crouching, he'd never get over that). */
+    private void floor(Keys k) {
+        var d = p.getLastDamageSource(); if (p.hurtTime > hurtWas && d != null && d.is(net.minecraft.tags.DamageTypeTags.BURN_FROM_STEPPING) && !d.is(net.minecraft.world.damagesource.DamageTypes.CAMPFIRE)) burnt.put(p.level().getBlockState(p.getOnPosLegacy()).getBlock(), !p.isShiftKeyDown()); hurtWas = p.hurtTime; // (the campfire's is for being in it)
+        if (p.isPassenger() || p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) || p.isInvulnerableTo(p.damageSources().hotFloor())) return;
+        Ghost z = new Ghost(p); z.tick(k.walk == null || k.walk.horizontalDistanceSqr() < 1e-6 ? null : k.walk.multiply(1, 0, 1).normalize(), k.jump, k.sprint && p.isSprinting()); if (!z.ground) return;
+        AABB b = p.getBoundingBox().move(z.at.subtract(p.position())); BlockPos on = p.level().findSupportingBlock(p, new AABB(b.minX, b.minY - 1e-6, b.minZ, b.maxX, b.minY, b.maxZ)).map(c -> c.atY(net.minecraft.util.Mth.floor(z.at.y - 0.2))).orElse(null); if (on == null) return; // (Entity.getOnPosLegacy)
+        var s = p.level().getBlockState(on); if (!burnt.getOrDefault(s.getBlock(), net.minecraft.world.level.pathfinder.WalkNodeEvaluator.isBurningBlock(s) && !s.is(net.minecraft.tags.BlockTags.CAMPFIRES))) return;
+        k.sneak = true; if (p.tickCount - onHot > QUIET) Body.tell(p, "You're on " + s.getBlock().getName().getString().toLowerCase(java.util.Locale.ROOT) + " at " + Fight.at(Vec3.atLowerCornerOf(on)) + ": it burns whoever steps on it, not whoever crouches. You crouch as long as you're on it.", false); onHot = p.tickCount;
+    }
     /** Which way something threw him, by a jolt his legs can't give (a sprint-jump: 0.33 in a tick); null: nothing did, or he's got his feet back. And his pace the tick before. */
     private Vec3 flung, pace = Vec3.ZERO;
     /** Thrown, and on paper he goes over an edge as he is: he steers against it, on foot and in the air. */

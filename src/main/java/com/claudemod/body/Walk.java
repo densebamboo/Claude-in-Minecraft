@@ -78,16 +78,16 @@ public final class Walk implements Move {
     private End plan(ClaudeEntity g, boolean stands) {
         if (path != null) {
             Along at = along(g.position()); i = at.step; Vec3 left = path.get(path.size() - 1).at().subtract(g.position());
-            if (stands && at.off > 1.3) { if (!rejoin(g)) { path = null; next = null; } } // (knocked off it)
+            if (stands && at.off > 1.3) { if (g.isInWater() || !rejoin(g)) { path = null; next = null; } } // (knocked off it. A swim drifts: from where it has taken him)
             else if (stands && i >= path.size() - 2 && left.horizontalDistance() < 0.4 && Math.abs(left.y) < 0.6) { bestAt = g.tickCount; if (next == null) path = null; } // (at the end of it: on from here, or as soon as he's found the rest)
-            if (path != null && stands && g.tickCount % 4 == 0) for (int n = i + 1; n < stop && n < i + 7; n++) if (!path.get(n).c.door && !Way.now(g, path.get(n)).same(path.get(n).c)) { path = null; next = null; break; } // (it isn't as it was. In a leap he steers by it all the same: without one he pressed nothing, and fell short)
+            if (path != null && stands && g.tickCount % 4 == 0) for (int n = i + 1; n < path.size() && n <= stop && n < i + 7; n++) if (n < stop ? !path.get(n).c.door && !Way.now(g, path.get(n)).same(path.get(n).c) : !path.get(n).c.dug && !Way.inWay(g, path.get(n - 1), path.get(n)).isEmpty()) { path = null; next = null; break; } // (it isn't as it was. In a leap he steers by it all the same: without one he pressed nothing, and fell short)
         }
         if (path == null && !stands) return null;
         if (next == null) {
             if (path == null) seek(g, Way.here(g), -1);
             else if (!last && g.tickCount - soughtAt >= (i + 8 >= path.size() - 1 ? 5 : 30)) seek(g, path.get(Math.min(path.size() - 1, i + 6)), Math.min(path.size() - 1, i + 6));
         }
-        if (next == null || !next.run(path == null || i + 8 >= path.size() - 1 ? 15_000_000 : 2_000_000)) return null;
+        if (next == null || !next.run(path == null || i + 8 >= path.size() - 1 ? 15_000_000 : 2_000_000) || !stands) return null; // (his keys in the air belong to the leap: new steps that led back turned him round over the gap, death 23)
         Way w = next; next = null;
         if (w.end == null) {
             if (since < 0) return End.cant("no way there " + (foot ? "on foot " : "") + "over what you've seen: " + w.none() + by + (hands().isEmpty() ? "" : ". And " + hands()));
@@ -107,7 +107,7 @@ public final class Walk implements Move {
     private boolean rejoin(ClaudeEntity g) {
         int n = Math.max(i, Math.min(stop - 1, i + 3)); Way w = way(g, Way.here(g), path.get(n).cell(), 0.5, null, 0); if (!w.run(5_000_000) || w.end == null || w.unseen()) return false;
         List<Way.Step> p = w.steps(); if (next != null && since > n) since += p.size() - 1 - n; else next = null;
-        p.addAll(path.subList(n + 1, path.size())); path = p; i = 0; bestStep = -1; bestAt = g.tickCount; undone(); return true;
+        p.addAll(path.subList(n + 1, path.size())); path = p; i = 0; bestStep = -1; bestAt = g.tickCount; undone(); com.claudemod.ClaudeMod.LOGGER.info("[Claude body] off his way at {}, back onto it at {} (Walk.rejoin)", g.position(), Job.xyz(w.end.cell())); return true;
     }
     private void seek(ClaudeEntity g, Way.Step s, int n) {
         double lost = Math.max(0, g.tickCount - began - (far - Math.sqrt(goal.distSqr(g.blockPosition()))) * Way.RUN);
@@ -185,8 +185,8 @@ public final class Walk implements Move {
     private boolean work(ClaudeEntity g, Keys k, int s) {
         if (stop >= path.size() || stop > s + 5) return false;
         Way.Step a = path.get(stop - 1), b = path.get(stop); List<BlockPos> solid = Way.inWay(g, a, b);
-        for (BlockPos p : solid) { BlockHitResult h = Dig.sight(g, g.getEyePosition(), p); if (h == null) continue; bestAt = g.tickCount;
-            Dig.hold(g, k, h, Dig.tool(g, g.level().getBlockState(p), null), r -> { if (r > 0) { dug++; soughtAt = -100; } else if (r < 0) out(a, b); }); return false; }
+        for (BlockPos p : solid) { BlockHitResult h = Dig.sight(g, g.getEyePosition(), p); if (h == null) h = Dig.through(g, g.getEyePosition(), p, theirs); if (h == null) continue; bestAt = g.tickCount;
+            Dig.hold(g, k, h, Dig.tool(g, g.level().getBlockState(h.getBlockPos()), null), r -> { if (r > 0) { dug++; soughtAt = -100; } else if (r < 0) out(a, b); }); return false; }
         if (!solid.isEmpty() || stop > s + 1 && (stop > s + 2 || a.x - step(s).x != b.x - a.x || a.z - step(s).z != b.z - a.z || a.y != step(s).y)) return false; // (straight on from here a bridge goes at a run)
         BlockPos p = b.under(); boolean up = a.x == b.x && a.z == b.z; var inv = g.getInventory(); // (of the kind he has most of)
         int slot = inv.items.stream().filter(Walk::builds).map(ItemStack::getItem).max(java.util.Comparator.comparingInt(inv::countItem)).map(x -> Place.slot(g, t -> t.is(x))).orElse(-1); if (slot < 0) { out(a, b); return true; }

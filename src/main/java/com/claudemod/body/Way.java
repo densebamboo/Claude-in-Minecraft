@@ -233,7 +233,7 @@ final class Way {
     }
     /** What still fills the room he needs to go from a to b, the top first: solid, and not a door. */
     static List<BlockPos> inWay(ClaudeEntity g, Step a, Step b) {
-        List<BlockPos> out = new ArrayList<>(); if (!b.c.dug) return out; Way w = new Way(g); boolean same = a.x == b.x && a.z == b.z;
+        List<BlockPos> out = new ArrayList<>(); if (!b.c.dug && !b.c.set) return out; Way w = new Way(g); boolean same = a.x == b.x && a.z == b.z;
         if (b.y > a.y) for (int y = b.y + 1; y > a.y + 1; y--) w.solid(out, a.x, y, a.z);
         if (!same) for (int y = Math.max(a.y, b.y) + 1; y >= b.y; y--) w.solid(out, b.x, y, b.z); else if (b.y < a.y) w.solid(out, b.x, b.y, b.z);
         return out;

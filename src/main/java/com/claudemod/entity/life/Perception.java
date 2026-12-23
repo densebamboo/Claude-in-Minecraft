@@ -21,9 +21,12 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ExperienceOrb;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.HalfTransparentBlock;
@@ -156,9 +159,13 @@ public final class Perception {
     public static double quietS(ClaudeEntity g, Entity e) { Mind m = mind(g); int last = Integer.MIN_VALUE; for (Contact c : new Contact[] {m.seen.get(e.getUUID()), m.heard.get(e.getUUID()), m.felt.get(e.getUUID())}) if (c != null) last = Math.max(last, c.tick); return last == Integer.MIN_VALUE ? Double.POSITIVE_INFINITY : (g.tickCount - last) / 20.0; }
     /** How long a silent one still counts as about to him: three of its own sound gaps. */
     public static double keptS(net.minecraft.world.entity.Mob m) { return Math.max(HEARD_MEMORY, m.getAmbientSoundInterval() * 3) / 20.0; }
+    /** Nothing of it is on the screen: a spectator, or an invisible one. Of that one the game still draws what it wears and holds, its fire and its glow, and near by its potion's swirls (main, 12-23 13:16: the user in full iron 4 blocks before him, and six times "nobody there"; stage 3374). */
+    static boolean undrawn(ClaudeEntity g, Entity e) {
+        return e.isSpectator() || e.isInvisibleTo(g) && !e.isOnFire() && !e.isCurrentlyGlowing() && !(e instanceof LivingEntity l && (java.util.Arrays.stream(EquipmentSlot.values()).anyMatch(l::hasItemInSlot) || l.distanceTo(g) < 32 && l.getActiveEffects().stream().anyMatch(MobEffectInstance::isVisible)));
+    }
     /** In his view right now: in the screen's frustum, within its type's range, no farther than the game draws one its size, less far in the dark, nothing opaque between (any of its eye, middle, feet). */
     static boolean sees(ClaudeEntity g, ServerLevel level, Entity e, Vec3 eye, Vec3 f, Vec3 r, Vec3 u) {
-        if (e.isInvisible() || e.isSpectator()) return false; // (a spectator is invisible to a survival player)
+        if (undrawn(g, e)) return false;
         double range = Math.min(RENDER, Math.max(4, e.getType().clientTrackingRange()) * 16);
         if (e.getBoundingBox().getCenter().distanceTo(eye) > range) return false;
         // shortcut: in the dark as far as it's drawn, times how bright the screen shows it (a zombie in pitch dark 17 blocks, on a clear night 53, by day 128): reckoned, not measured on a player; take it up when he misses what a player beside him sees

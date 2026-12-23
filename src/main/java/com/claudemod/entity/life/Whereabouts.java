@@ -161,7 +161,7 @@ public final class Whereabouts {
         Perception.glance(g);
         if (of(g, p) != s) return; // seen after all
         s.spent = true;
-        com.claudemod.ClaudeMod.LOGGER.info("[Claude whereabouts] (debug: they are really {} from him, removed={}, line of sight eye-to-eye clear={}, his yaw {})", String.format("%.2f", p.distanceTo(g)), p.isRemoved(), Perception.clear((net.minecraft.server.level.ServerLevel) g.level(), g.getEyePosition(), p.getEyePosition()), (int) g.getYRot()); // 03:36:40 "nobody there" with them 2 blocks off: no line said why
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude whereabouts] (debug: they are really {} from him, removed={}, line of sight eye-to-eye clear={}, invisible={} and nothing of them drawn={}, the light there {} of 1, his yaw {})", String.format("%.2f", p.distanceTo(g)), p.isRemoved(), Perception.clear((net.minecraft.server.level.ServerLevel) g.level(), g.getEyePosition(), p.getEyePosition()), p.isInvisible(), Perception.undrawn(g, p), String.format("%.2f", Perception.light((net.minecraft.server.level.ServerLevel) g.level(), BlockPos.containing(p.getEyePosition()))), (int) g.getYRot()); // 03:36:40 "nobody there" with them 2 blocks off: no line said why
         com.claudemod.ClaudeMod.LOGGER.info("[Claude whereabouts] at the spot he last {} them ({}, {} s ago): nobody there", s.how == How.SEEN ? "saw" : s.how == How.HEARD ? "heard" : "was told", BlockPos.containing(s.at).toShortString(), (now(g) - s.time) / 20);
     }
 

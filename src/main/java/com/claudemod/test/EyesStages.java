@@ -30,8 +30,19 @@ final class EyesStages {
     private static final List<String> bad = new ArrayList<>();
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        try { return switch (stage[0]) { case 2034 -> st2034(stage, t, c, h, level, mock); case 2037 -> st2037(stage, t, c, h, level, mock); case 2038 -> st2038(stage, t, c, h, level, mock); case 2040 -> st2040(stage, t, c, h, level, mock); default -> st2036(stage, t, c, h, level, mock); }; }
+        try { return switch (stage[0]) { case 2034 -> st2034(stage, t, c, h, level, mock); case 2037 -> st2037(stage, t, c, h, level, mock); case 2038 -> st2038(stage, t, c, h, level, mock); case 2040 -> st2040(stage, t, c, h, level, mock); case 3374 -> st3374(stage, t, c, h, level, mock); default -> st2036(stage, t, c, h, level, mock); }; }
         catch (AssertionError e) { Mind.testHead = null; c.mind = null; throw e; }
+    }
+    /** Stage 3374 (main, 12-23 13:16:01 to 13:18:45: invisible in full iron and with a sword, 4 to 6 blocks before him, "i can hear you but can't see you"; the user: "he should still be able to see my armor"): invisible in armor he sees them and hears what they are; with nothing on and no swirls he doesn't; with the potion's swirls he does. */
+    private static final boolean[] sawThem = new boolean[3]; private static String look;
+    private static boolean st3374(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 61100, c, h, level, mock); ServerPlayer p = mock[0]; if (t[0] < 20) return true; int k = (t[0] - 20) / 60, at = (t[0] - 20) % 60;
+        if (t[0] == 20) MindStages.lead(said -> said.contains("see me") ? call("a1", "look", "\"at\":\"" + p.getGameProfile().getName() + "\"") : "");
+        if (k < 3 && at == 0) { p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, k == 0 ? new ItemStack(Items.IRON_CHESTPLATE) : ItemStack.EMPTY); p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, k == 0 ? new ItemStack(Items.DIAMOND_SWORD) : ItemStack.EMPTY); p.removeAllEffects(); p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.INVISIBILITY, 1200, 0, false, k == 2)); p.setInvisible(true); p.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 4.5, 180f, 0f); Perception.forget(c, p); if (k == 0) ChatListener.respond(p, "can you see me", false); }
+        if (k == 0 && at == 58 && !MindStages.api.all().contains("{a1}")) { t[0]--; java.util.concurrent.locks.LockSupport.parkNanos(10_000_000); } // (the armor stays on till he has looked: the ticks here run faster than his answer comes)
+        if (k < 3) { c.getLookControl().setLookAt(p.getEyePosition()); if (at == 59) sawThem[k] = com.claudemod.entity.life.Whereabouts.seesNow(c, p); return true; }
+        p.removeAllEffects(); p.setInvisible(false); look = MindStages.api.all().replaceFirst("(?s).*\\{a1\\}", ""); String how = "in armor " + sawThem[0] + ", bare " + sawThem[1] + ", bare with swirls " + sawThem[2] + "; his look: " + look;
+        ClaudeBodyTest.check(sawThem[0] && !sawThem[1] && sawThem[2] && look.contains("Wearing: iron_chestplate") && look.contains("They're invisible"), "an invisible one 4 blocks before him: " + how); MindStages.done(stage, t, c, level, o, how); return true;
     }
     private static String xyz(BlockPos p) { return p.getX() + " " + p.getY() + " " + p.getZ(); }
     /** How far off his line of view a spot is, in degrees. */

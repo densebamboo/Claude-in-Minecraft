@@ -6,6 +6,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -22,6 +23,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -29,6 +31,7 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -192,8 +195,6 @@ public final class FarSight {
         if (bl == Blocks.IRON_BARS) return weak(nice, false, "stronghold");
         return NONE;
     }
-    /** How much a block says "that kind of structure", by a player's signs: 3 no doubt, 1 a sign, 0.3 one that only goes with it, 0 nothing. */
-    public static double signOf(Block b, String key) { Sign s = base(b.defaultBlockState()); if (s == NONE) return 0; return key.equals(s.id()) ? s.sure() ? 3 : 1 : List.of(s.extend()).contains(key) ? 0.3 : 0; }
     /** The sign at that cell, with what the place says (stone bricks deep down: a stronghold; bone blocks: the Nether's fossils or the Overworld's). */
     static Sign sign(ServerLevel level, BlockPos p, BlockState st) {
         Sign s = base(st); if (s == NONE) return null;
@@ -360,14 +361,14 @@ public final class FarSight {
 
     // ---- the scans ----
     /** His last look: when, how many rays, what the rays met (for "what do you see"), its cost. */
-    static final class View { final int[] scans = new int[4]; int tick = -100000, rays; long lastNs, maxNs, denseNs; String facing = "", summary = "nothing yet"; double reach; int unloaded; double unloadedAt; Map<Block, Integer>[] land, fresh; double[] to, till; Vec3 from; final List<Vec3> ways = new ArrayList<>(); final List<Double> far = new ArrayList<>(); }
+    static final class View { List<Named> named = List.of(); final int[] scans = new int[4]; int tick = -100000, rays; long lastNs, maxNs, denseNs; String facing = "", summary = "nothing yet"; double reach; int unloaded; double unloadedAt; Map<Block, Integer>[] land, fresh; double[] to, till; Vec3 from; final List<Vec3> ways = new ArrayList<>(); final List<Double> far = new ArrayList<>(); }
     private static Map<UUID, View> views;
     /** One block he has seen standing that isn't plain land, and when. off: how far from its own cell it's drawn (a ship; null: it's where it is), go: how it moved, blocks a second (null: not known yet). */
     record Stood(BlockPos at, Block of, long when, Vec3 off, Vec3 go) { boolean aboard(Vec3 cell) { return off != null && Vec3.atCenterOf(at).subtract(off).closerThan(cell, 128); } /* (one ship: its blocks lie by each other, wherever it's drawn) */ }
     private static final Map<String, Map<Long, Stood>> stood = new HashMap<>(); // per bot and world: the latest of it in each cube, the cubes bigger further off (4, 8, 16), what he saw longest ago gone first
     private static Map<Long, Stood> stood(ClaudeEntity g) { return stood.computeIfAbsent(g.getUUID() + "|" + g.level().dimension().location(), k -> new java.util.LinkedHashMap<>(64, 0.75f, true) { @Override protected boolean removeEldestEntry(Map.Entry<Long, Stood> e) { return size() > 2048; } }); }
     private static void stands(ClaudeEntity g, BlockPos p, BlockState s) {
-        if (PlaceCard.wild(s)) return; double d = p.distSqr(g.blockPosition()); int k = d < 64 * 64 ? 2 : d < 128 * 128 ? 3 : 4;
+        if (PlaceCard.land((ServerLevel) g.level(), p, s)) return; double d = p.distSqr(g.blockPosition()); int k = d < 64 * 64 ? 2 : d < 128 * 128 ? 3 : 4;
         stood(g).put(BlockPos.asLong(p.getX() >> k << k, p.getY() >> k << k, p.getZ() >> k << k), new Stood(p.immutable(), s.getBlock(), g.level().getGameTime(), null, null));
     }
     /**
@@ -393,20 +394,44 @@ public final class FarSight {
         BlockHitResult h = level.clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g)); if (h.getType() == net.minecraft.world.phys.HitResult.Type.MISS) return null;
         Vec3 off = Vec3.atCenterOf(h.getBlockPos()).subtract(from); double along = off.dot(d); return along > -2 && along < far + 2 && off.subtract(d.scale(along)).lengthSqr() < 4 ? null : h;
     }
-    /** What he has seen further off that isn't plain land, in lumps: which way, how far, how big, of what. By tags and by what the biomes grow, whatever mod it's from, and no name to it: what it is he works out himself. "": nothing. */
-    public static String standing(ClaudeEntity g, ServerLevel level) {
-        long t0 = System.nanoTime(), now = level.getGameTime(); Vec3 eye = g.getEyePosition(); BlockPos me = g.blockPosition(); stood(g).values().removeIf(s -> s.off == null && there(level, s.at.getX() >> 4, s.at.getZ() >> 4) && !level.getBlockState(s.at).is(s.of) && Perception.clear(level, eye, Vec3.atCenterOf(s.at))); List<Stood> left = new ArrayList<>(stood(g).values()); /* (without what he can see is gone) */ int n = left.size(); double reach = reach(level); left.removeIf(s -> !s.at.closerThan(me, reach) || s.off == null && PlaceCard.grows(level, level.getBiome(s.at), s.of));
-        record Lump(List<Stood> of, int wide, int high, double off, BlockPos near) {} List<Lump> lumps = new ArrayList<>();
+    /** One thing standing there, as much of it as he has seen: how big, how far, the nearest of it. */
+    private record Lump(List<Stood> of, net.minecraft.world.level.levelgen.structure.BoundingBox box, double off, BlockPos near) { int wide() { return Math.max(box.getXSpan(), box.getZSpan()); } }
+    /** All he has seen that isn't plain land, in lumps, what fills most of his view first. By tags and by what the biomes grow, whatever mod it's from. */
+    private static List<Lump> lumps(ClaudeEntity g, ServerLevel level) {
+        Vec3 eye = g.getEyePosition(); BlockPos me = g.blockPosition(); stood(g).values().removeIf(s -> s.off == null && there(level, s.at.getX() >> 4, s.at.getZ() >> 4) && !level.getBlockState(s.at).is(s.of) && Perception.clear(level, eye, Vec3.atCenterOf(s.at))); List<Stood> left = new ArrayList<>(stood(g).values()); /* (without what he can see is gone) */ double reach = reach(level); left.removeIf(s -> !s.at.closerThan(me, reach));
+        List<Lump> lumps = new ArrayList<>();
         while (!left.isEmpty()) {
             List<Stood> of = new ArrayList<>(List.of(left.remove(left.size() - 1)));
             for (int i = 0; i < of.size(); i++) { Stood o = of.get(i); BlockPos p = o.at; double gap = Math.max(8, Math.sqrt(p.distSqr(me)) / 6); left.removeIf(s -> (o.off != null ? s.aboard(Vec3.atCenterOf(p).subtract(o.off)) : s.off == null && Math.abs(s.at.getX() - p.getX()) <= gap && Math.abs(s.at.getY() - p.getY()) <= gap && Math.abs(s.at.getZ() - p.getZ()) <= gap) && of.add(s)); } // (a sixth of the way: about how far apart his rays are out there)
             var box = net.minecraft.world.level.levelgen.structure.BoundingBox.encapsulatingPositions(of.stream().map(Stood::at).toList()).orElseThrow(); BlockPos near = of.stream().map(Stood::at).min(java.util.Comparator.comparingDouble(p -> p.distToCenterSqr(eye))).orElseThrow();
-            if (of.stream().anyMatch(s -> s.off != null || !s.at.closerThan(me, 16))) lumps.add(new Lump(of, Math.max(box.getXSpan(), box.getZSpan()), box.getYSpan(), Math.max(1, Math.sqrt(near.distToCenterSqr(eye))), near)); // (all of it close by: the near things are told one by one)
+            lumps.add(new Lump(of, box, Math.max(1, Math.sqrt(near.distToCenterSqr(eye))), near));
         }
-        lumps.sort(java.util.Comparator.comparingDouble(l -> -(4.0 + Math.max(l.wide, l.high)) / l.off)); List<Lump> big = new ArrayList<>(lumps.subList(0, Math.min(8, lumps.size()))); big.sort(java.util.Comparator.comparingDouble(Lump::off)); // (what fills most of his view)
+        lumps.sort(java.util.Comparator.comparingDouble(l -> -(4.0 + Math.max(l.wide(), l.box.getYSpan())) / l.off)); return lumps;
+    }
+    /** What he has seen stand there and can put a name to, each few seconds, by the game's own data on structures: lumps within 24 of each other are one place (a village's houses), what players and he himself set down left out, the creatures he knows of there counted in. One he didn't know of he hears of at once. */
+    static void names(ClaudeEntity g, ServerLevel level) {
+        long t0 = System.nanoTime(); Set<BlockPos> his = new java.util.HashSet<>(com.claudemod.context.PlayerProfile.placedBy(g)); List<Named> all = new ArrayList<>(); List<Lump> left = lumps(g, level); int n = left.size(); left.removeIf(l -> l.of.get(0).off != null); // (a ship is no structure of the land)
+        for (int i = 0; i < 12 && !left.isEmpty(); i++) {
+            List<Lump> site = new ArrayList<>(List.of(left.remove(0))); for (int j = 0; j < site.size(); j++) { var by = site.get(j).box.inflatedBy(24); left.removeIf(l -> l.box.intersects(by) && site.add(l)); }
+            Map<Block, Integer> seen = new HashMap<>(); for (Lump l : site) for (Stood s : l.of) if (!his.contains(s.at) && Owners.at(level, s.at) == null) seen.merge(s.of, 1, Integer::sum);
+            var box = net.minecraft.world.level.levelgen.structure.BoundingBox.encapsulatingBoxes(site.stream().map(Lump::box).toList()).orElseThrow(); BlockPos near = site.stream().min(java.util.Comparator.comparingDouble(Lump::off)).orElseThrow().near;
+            Set<String> alive = new java.util.TreeSet<>(); for (var m : Perception.known(g, net.minecraft.world.entity.Mob.class, AABB.of(box).inflate(8), Entity::isAlive)) alive.add(com.claudemod.director.Knowledge.id(m.getType()));
+            for (Named o : view(g).named) if (o.dim == level.dimension() && o.box.intersects(box)) alive.addAll(o.alive); /* (seen there once, that counts as its blocks do: on top of an outpost, its pillagers out of sight, he no longer knew it for one, stage 3363) */ Named here = new Named(level.dimension(), box, Set.copyOf(alive), ""); all.add(here);
+            var k = PlaceCard.look(level, seen, (int) site.stream().filter(l -> l.of.stream().map(s -> net.minecraft.world.level.ChunkPos.asLong(s.at.getX(), s.at.getZ())).distinct().count() >= 4).count(), alive, near); if (k == null || k.sure().equals("a guess")) continue; all.set(all.size() - 1, new Named(here.dim, box, here.alive, k.name() + ", " + k.sure()));
+            if (g.mind != null && g.mind.place(k.kind(), near)) g.mind.event("[world] What you've seen " + where(g, near) + " looks like " + k.name() + ", " + k.sure() + ", " + k.by() + ". The nearest of it is at " + com.claudemod.mind.Job.xyz(near) + ".", true);
+        }
+        view(g).named = all; long ns = System.nanoTime() - t0; if (ns > BUDGET_NS) ClaudeMod.LOGGER.info("[Claude sense] names for what stands there: {} lumps in {} ms (FarSight.names)", n, ns / 1_000_000);
+    }
+    private record Named(net.minecraft.resources.ResourceKey<Level> dim, net.minecraft.world.level.levelgen.structure.BoundingBox box, Set<String> alive, String what) {}
+    /** The place that spot is in, if he has made one out, and how sure he is; "": none. */
+    public static String in(ClaudeEntity g, BlockPos at) { for (Named n : view(g).named) if (!n.what.isEmpty() && n.dim == g.level().dimension() && n.box.inflatedBy(2).isInside(at)) return n.what; return ""; }
+    /** What he has seen further off that isn't plain land: which way, how far, how big, of what, and what it looks like. "": nothing. */
+    public static String standing(ClaudeEntity g, ServerLevel level) {
+        long t0 = System.nanoTime(), now = level.getGameTime(); BlockPos me = g.blockPosition(); int n = stood(g).size();
+        List<Lump> lumps = lumps(g, level); lumps.removeIf(l -> l.of.stream().allMatch(s -> s.off == null && s.at.closerThan(me, 16))); /* (all of it close by: the near things are told one by one) */ List<Lump> big = new ArrayList<>(lumps.subList(0, Math.min(8, lumps.size()))); big.sort(java.util.Comparator.comparingDouble(Lump::off));
         List<String> out = new ArrayList<>(); for (Lump l : big) {
-            Map<Block, Integer> of = new HashMap<>(); l.of.forEach(s -> of.merge(s.of, base(s.of.defaultBlockState()).strong ? 1000 : 1, Integer::sum)); Stood last = l.of.stream().max(java.util.Comparator.comparingLong(Stood::when)).orElseThrow(); long ago = (now - last.when) / 20; boolean ship = last.off != null; Vec3 go = last.go; // (a bell says more than forty planks)
-            out.add(where(g, l.near) + ": " + String.join(", ", of.entrySet().stream().sorted(Map.Entry.<Block, Integer>comparingByValue().reversed()).limit(5).map(e -> com.claudemod.director.Knowledge.id(e.getKey())).toList()) + (l.of.size() == 1 ? ", one block of it seen" : ", " + l.wide + " across and " + l.high + " high") + ", the nearest at " + l.near.getX() + " " + l.near.getY() + " " + l.near.getZ() + (!ship ? "" : ", no part of the land, so it can move" + (go == null ? "" : go.length() < 0.5 ? ", still now" : ", going " + (go.horizontalDistance() < Math.abs(go.y) / 2 ? go.y > 0 ? "up" : "down" : words(go)) + " at about " + Math.max(1, Math.round(go.length())) + " blocks a second")) + (ago < (ship ? 10 : 60) ? "" : ", last seen " + (ago < 60 ? ago + " s" : ago / 60 + " min") + " ago"));
+            Map<Block, Integer> of = new HashMap<>(); l.of.forEach(s -> of.merge(s.of, base(s.of.defaultBlockState()).strong ? 1000 : 1, Integer::sum)); Stood last = l.of.stream().max(java.util.Comparator.comparingLong(Stood::when)).orElseThrow(); long ago = (now - last.when) / 20; boolean ship = last.off != null; Vec3 go = last.go; String in = ship ? "" : in(g, l.near); // (a bell says more than forty planks)
+            out.add(where(g, l.near) + ": " + String.join(", ", of.entrySet().stream().sorted(Map.Entry.<Block, Integer>comparingByValue().reversed()).limit(5).map(e -> com.claudemod.director.Knowledge.id(e.getKey())).toList()) + (l.of.size() == 1 ? ", one block of it seen" : ", " + l.wide() + " across and " + l.box.getYSpan() + " high") + (in.isEmpty() ? "" : ", by its looks " + in) + ", the nearest at " + l.near.getX() + " " + l.near.getY() + " " + l.near.getZ() + (!ship ? "" : ", no part of the land, so it can move" + (go == null ? "" : go.length() < 0.5 ? ", still now" : ", going " + (go.horizontalDistance() < Math.abs(go.y) / 2 ? go.y > 0 ? "up" : "down" : words(go)) + " at about " + Math.max(1, Math.round(go.length())) + " blocks a second")) + (ago < (ship ? 10 : 60) ? "" : ", last seen " + (ago < 60 ? ago + " s" : ago / 60 + " min") + " ago"));
         }
         if (lumps.size() > big.size()) out.add("and " + (lumps.size() - big.size()) + " more, smaller to the eye");
         long ns = System.nanoTime() - t0; if (ns > BUDGET_NS) ClaudeMod.LOGGER.info("[Claude sense] what stands further off: {} blocks into {} lumps in {} ms (FarSight.standing)", n, lumps.size(), ns / 1_000_000); return String.join("; ", out);
@@ -496,7 +521,7 @@ public final class FarSight {
             String what = ry.end() == HIT ? BuiltInRegistries.BLOCK.getKey(ry.state().getBlock()).getPath().replace('_', ' ') : ry.end() == LAVA ? "lava" : ry.end() == UNLOADED ? "unloaded" : "open";
             tally.merge(what, 1, Integer::sum);
             if (ry.end() == UNLOADED) { unloaded++; unloadedAt = Math.min(unloadedAt, ry.dist()); }
-            if (ry.end() == HIT && ry.dist() > 32 && PlaceCard.wild(ry.state())) { int k = Math.floorMod(Math.round(Math.toDegrees(Math.atan2(-d.x, d.z)) / 45.0), 8); if (v.fresh[k] == null) v.fresh[k] = new HashMap<>(); v.fresh[k].merge(level.getFluidState(ry.cell().above()).is(FluidTags.WATER) ? Blocks.WATER : ry.state().getBlock(), 1, Integer::sum); v.till[k] = Math.max(v.till[k], ry.dist()); } // (his eyes go through water: its bed is the sea)
+            if (ry.end() == HIT && ry.dist() > 32 && PlaceCard.land(level, ry.cell(), ry.state())) { int k = Math.floorMod(Math.round(Math.toDegrees(Math.atan2(-d.x, d.z)) / 45.0), 8); if (v.fresh[k] == null) v.fresh[k] = new HashMap<>(); v.fresh[k].merge(level.getFluidState(ry.cell().above()).is(FluidTags.WATER) ? Blocks.WATER : ry.state().getBlock(), 1, Integer::sum); v.till[k] = Math.max(v.till[k], ry.dist()); } // (his eyes go through water: its bed is the sea)
             if (ry.end() == HIT && g.mind != null) g.mind.glimpsed(ry.state(), ry.cell());
             if (ry.end() == HIT && !isSign(ry.state())) stands(g, ry.cell(), ry.state());
             if (ry.end() == HIT && isSign(ry.state())) {

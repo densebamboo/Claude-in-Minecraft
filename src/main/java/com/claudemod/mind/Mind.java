@@ -232,19 +232,36 @@ public final class Mind {
     /** What his eyes pass while his hands are on something: a kind that's new to them he hears of once, with his next news. */
     private void eyes() {
         var level = (net.minecraft.server.level.ServerLevel) g.level(); if (eyes != null && eyes.level != level) eyes = null;
-        if (g.tickCount % 60 == 30 && !far.isEmpty()) { if (eyed != null && g.tickCount > 300) event("[body] New to your eyes: " + String.join(", ", far.entrySet().stream().map(e -> com.claudemod.director.Knowledge.id(e.getKey()) + " at " + Job.xyz(e.getValue()) + " (" + (int) Math.sqrt(e.getValue().distSqr(g.blockPosition())) + " off)").toList()) + ".", false); far.clear(); } // (his first looks round a place aren't news: all of it would be)
+        if (g.tickCount % 60 == 30 && !far.isEmpty()) { if (eyed != null && g.tickCount > 300) event("[body] New to your eyes: " + String.join(", ", far.entrySet().stream().map(e -> com.claudemod.director.Knowledge.id(e.getKey()) + " at " + Job.xyz(e.getValue()) + " (" + (int) Math.sqrt(e.getValue().distSqr(g.blockPosition())) + " off)").toList()) + ".", far.keySet().stream().anyMatch(this::nobodys)); far.clear(); } // (his first looks round a place aren't news: all of it would be)
         if (eyes == null) { if (g.tickCount % 40 != 23) return; BlockPos me = g.blockPosition(); boolean still = me.equals(stood) && !me.equals(eyed); stood = me; if (!still && eyed != null && eyed.closerThan(me, 4)) return; /* (once more where he stops: a look begun two steps short of a doorway saw its wall, and in the doorway he never looked; stage 2962) */ eyes = new Tools.Eyes(level, g.blockPosition()); }
         if (!eyes.on(g, 1_000_000)) return;
         boolean first = eyed == null; eyed = eyes.from; var here = kinds.computeIfAbsent(level.dimension(), k -> new java.util.HashMap<>()); List<String> fresh = new ArrayList<>();
-        eyes.found.forEach((k, q) -> { if (here.put(k, q) == null && !lookout.wants(k)) fresh.add(com.claudemod.director.Knowledge.id(k) + " at " + Job.xyz(q)); }); eyes = null;
-        if (!first && !fresh.isEmpty()) event("[body] New to your eyes: " + String.join(", ", fresh) + ".", false); // (sat down in a place he knows, all of it would be)
+        boolean[] wakes = {false}; eyes.found.forEach((k, q) -> { if (here.put(k, q) == null && !lookout.wants(k)) { fresh.add(com.claudemod.director.Knowledge.id(k) + " at " + Job.xyz(q)); wakes[0] |= nobodys(k); } }); eyes = null;
+        if (!first && !fresh.isEmpty()) event("[body] New to your eyes: " + String.join(", ", fresh) + ".", wakes[0]); // (sat down in a place he knows, all of it would be)
     }
+    /** No player put it there (a spawner, a vault): worth a word at once. */
+    private boolean nobodys(net.minecraft.world.level.block.Block b) { return com.claudemod.director.Knowledge.nobodys((net.minecraft.server.level.ServerLevel) g.level(), b); }
     /** A block his far sight met: one he watches for he hears of at once, a kind new to him with his next news. */
     public void glimpsed(net.minecraft.world.level.block.state.BlockState s, BlockPos q) { lookout.glimpsed(s, q); if (kinds.computeIfAbsent(g.level().dimension(), w -> new java.util.HashMap<>()).putIfAbsent(s.getBlock(), q) == null && !lookout.wants(s.getBlock())) far.put(s.getBlock(), q); }
     private final Map<net.minecraft.world.level.block.Block, BlockPos> far = new LinkedHashMap<>();
     /** What he said he's watching for: told as it comes into his sight, and it wakes him. */
     final com.claudemod.director.Lookout lookout = new com.claudemod.director.Lookout();
     private void watch() { String s = g.tickCount % 20 == 15 ? lookout.tick(g) : null; if (s != null) event("[world] In sight now, what you're watching for: " + s + ".", true); }
+    /** What has a name and he has made out, by world, the last he saw of each. */
+    record Place(String what, BlockPos at) {}
+    final Map<Object, List<Place>> places = new java.util.HashMap<>();
+    /** That stands there. True: new to him (more than 128 from the last of its kind is another one). */
+    public boolean place(String what, BlockPos at) { var l = places.computeIfAbsent(g.level().dimension(), w -> new ArrayList<>()); boolean known = l.removeIf(p -> p.what.equals(what) && p.at.closerThan(at, 128)); l.add(new Place(what, at.immutable())); return !known; }
+    private final Map<Object, BlockPos> ears = new java.util.HashMap<>();
+    /** A sound that says what's there out of his sight: a block's own voice (not one any block of its stuff makes), a creature this land doesn't bring forth. Told once round a spot, with the kinds of structure that have it; what nobody crafts, and a creature like that, wakes him. */
+    public void heard(net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> sound, net.minecraft.world.entity.Entity by, net.minecraft.world.phys.Vec3 est) {
+        var level = (net.minecraft.server.level.ServerLevel) g.level(); BlockPos at = BlockPos.containing(est); String[] id = sound.unwrapKey().map(k -> k.location().getPath()).orElse("").split("\\."); net.minecraft.world.level.block.Block b = null;
+        if (by == null) { b = id.length < 3 || !id[0].equals("block") ? null : net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(sound.unwrapKey().orElseThrow().location().withPath(id[1])).orElse(null); if (b == null || b.defaultBlockState().getCollisionShape(level, at).isEmpty()) return; /* (water, lava, fire, a berry bush: the land's own noise) */ var s = b.defaultBlockState().getSoundType(); var one = sound.value(); if (one == s.getBreakSound() || one == s.getStepSound() || one == s.getPlaceSound() || one == s.getHitSound() || one == s.getFallSound()) return; }
+        else if (!(by instanceof net.minecraft.world.entity.Mob)) return;
+        Object what = by == null ? b : by.getType(); BlockPos was = ears.get(what); ears.put(what, at); if (was != null && was.closerThan(at, 96)) return; BlockPos eye = kinds.getOrDefault(level.dimension(), Map.of()).get(b); if (eye != null && eye.closerThan(at, 32)) return;
+        String of = com.claudemod.director.PlaceCard.of(level, b, by == null ? null : by.getType(), at); if (by != null && of.isEmpty()) return;
+        event("[world] By ear, out of your sight: " + (by == null ? com.claudemod.director.Knowledge.id(b) : com.claudemod.director.Knowledge.id(by.getType())) + ", about " + Math.round(est.distanceTo(g.position())) + " " + com.claudemod.entity.life.Perception.compassOf(est.subtract(g.position())) + (of.isEmpty() ? "" : by == null ? "; found in: " + of : "; this land brings none forth, they live in: " + of) + ".", by != null || !com.claudemod.director.Knowledge.crafted(level, b) && (!of.isEmpty() || !com.claudemod.director.PlaceCard.grows(level, level.getBiome(at), b)));
+    }
     /** He has seen that block there and was told. */
     public void saw(net.minecraft.world.level.block.Block k, BlockPos q) { kinds.computeIfAbsent(g.level().dimension(), w -> new java.util.HashMap<>()).put(k, q); shown.add(q.asLong()); com.claudemod.body.Body.saw(g, q); }
     /** For the stages. */

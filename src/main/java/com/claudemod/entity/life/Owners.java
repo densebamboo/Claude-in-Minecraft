@@ -191,7 +191,7 @@ public final class Owners {
     /** Part of a building nobody is on record for. The Nether's and the End's own structures are nobody's; so is a mineshaft (Structures knows it, and doesn't count it as kept). */
     public static boolean built(ClaudeEntity g, ServerLevel level, BlockPos p, BlockState s) {
         if (level.dimension() == Level.NETHER || level.dimension() == Level.END || s.is(BlockTags.CROPS) || s.is(BlockTags.LOGS) && ActionPath.naturalTree(level, p)) return false;
-        return (ActionPath.structureDigOk(level, p) || ActionPath.structureBlock(level, p) || (ActionPath.madeBlock(s) || !com.claudemod.director.PlaceCard.wild(s) && !s.getCollisionShape(level, p).isEmpty()) && (ledger(level).down.stream().anyMatch(x -> x.isInside(p)) || Structures.piecesNear(level, p, 0).stream().anyMatch(x -> x.box().isInside(p) && Structures.key(x.id()) == null))) && !his(g, level, p); // (any mod's building: a piece the game generated there, and a block that is neither ground nor growth by the game's own tags)
+        return (ActionPath.structureDigOk(level, p) || ActionPath.structureBlock(level, p) || (ActionPath.madeBlock(s) || !com.claudemod.director.PlaceCard.land(level, p, s) && !s.getCollisionShape(level, p).isEmpty()) && (ledger(level).down.stream().anyMatch(x -> x.isInside(p)) || Structures.piecesNear(level, p, 0).stream().anyMatch(x -> x.box().isInside(p) && Structures.key(x.id()) == null))) && !his(g, level, p); // (any mod's building: a piece the game generated there, and a block that is neither ground nor growth by the game's own tags)
     }
     /** He put it there himself. */
     private static boolean his(ClaudeEntity g, ServerLevel level, BlockPos p) {

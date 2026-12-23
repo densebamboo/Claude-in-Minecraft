@@ -109,7 +109,7 @@ public final class Perception {
         if (now % 20 == 12) scanStructures(g, level); // (the structures he can see, each second)
         if (now % FarSight.SCAN_EVERY == 23) FarSight.scan(g, level, false); // (far off, every 3 s: his rays out to 320, the Nether's fog at 96)
         else if (now % 15 == 8 && com.claudemod.body.Body.on()) FarSight.scan(g, level, false, Math.floorMod(now - 23, FarSight.SCAN_EVERY) / 15); // (and between them right, behind and left of him: an arena 45 off behind him he never knew of, stage 3124)
-        if (com.claudemod.body.Body.on()) FarSight.ships(g, level);
+        if (com.claudemod.body.Body.on()) { FarSight.ships(g, level); if (now % 100 == 61) FarSight.names(g, level); }
         if (now % 20 == 7) scanSigns(g, level); // (the hazard blocks he can see, each second)
         if (now % 20 == 17) earLava(g, level); // (the lava he can hear, each second: the client's own sampling)
         if (now % 4 != 0) return;
@@ -293,6 +293,7 @@ public final class Perception {
             heardSign(g, lv, est, d, src0, id); // (a sculk sensor's clicks, a spawner's mobs: a hazard known by ear)
             boolean hostile = com.claudemod.director.MobCard.threat(src0, g); // (zombified piglins, endermen, a mod's that starts nothing, a piglin with gold on him: no threat till after someone)
             boolean seenNow = src0 != null && m.seen.containsKey(src0.getUUID()) && now - m.seen.get(src0.getUUID()).tick <= 8;
+            if (!seenNow && g.mind != null && com.claudemod.body.Body.on()) g.mind.heard(sound, src0, est);
             if (src0 != null && seenNow) m.lookedFor.remove(src0.getUUID()); // (seen: the next time it's out of sight is news again)
             double[] lf = src0 == null ? null : m.lookedFor.get(src0.getUUID());
             if (hostile && !seenNow && d <= 24 && lf != null && est.distanceTo(new Vec3(lf[0], lf[1], lf[2])) <= 4 && d > lf[3] - 3) { if (now % 200 < 2) com.claudemod.ClaudeMod.LOGGER.info("[Claude sense] heard the {} again {} blocks off, where he looked for it already (not closer): not turning (Perception.heard)", src0.getType().getDescription().getString(), (int) d); continue; } // a groan through rock he's placed: no new look

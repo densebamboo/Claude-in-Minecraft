@@ -11,7 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 final class Until implements Move {
     static final String SAYS = "\"until\":{\"type\":\"string\",\"description\":\"a block, or #a tag for any of a kind: stop when one comes in sight that you hadn't seen before (diamond_ore, #logs, lava)\"}";
 
-    private final Move move; private final Predicate<BlockState> is; private final LongOpenHashSet had = new LongOpenHashSet(); private boolean began; private BlockPos found;
+    private final Move move; private final Predicate<BlockState> is; private final LongOpenHashSet had = new LongOpenHashSet(); private Collect.Look look; private boolean began; private BlockPos found;
     Until(Move move, Predicate<BlockState> is) { this.move = move; this.is = is; }
 
     @Override public String now() { return move.now(); }
@@ -19,8 +19,8 @@ final class Until implements Move {
     @Override public End soon(ClaudeEntity g) { return move.soon(g); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (!began) { began = true; Collect.nearest(g, is, p -> { had.add(p.asLong()); return false; }); }
-        else if (found == null && g.tickCount % 5 == 0) found = Collect.nearest(g, is, p -> !had.contains(p.asLong()));
+        if (!began) { if (look == null) look = new Collect.Look(is, p -> { had.add(p.asLong()); return false; }); if (!look.run(g, 10_000_000)) return null; began = true; look = null; } // (first all he sees from here)
+        if (look == null) look = new Collect.Look(is, p -> !had.contains(p.asLong())); if (found == null && look.run(g, 2_000_000)) { found = look.best; look = null; }
         if (found != null && (g.onGround() || g.isInWater() || g.onClimbable())) return End.done(Way.name(g.level().getBlockState(found)) + " at " + Job.xyz(found) + " is in sight, so you stopped " + move.now());
         return move.tick(g, k);
     }

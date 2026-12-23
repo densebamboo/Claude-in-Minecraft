@@ -32,7 +32,7 @@ final class WalkStages {
     private WalkStages() {}
     /** most: ticks it may take. cant: he's to say it can't be done, naming that. */
     record Leg(String name, BlockPos start, BlockPos to, int most, String cant, Runnable set, String calls, java.util.function.BooleanSupplier did) { }
-    private static List<Leg> legs; private static List<String> table; private static int at, t0, began, bad; private static BlockPos o; private static long nextTick; private static int heard, ended, still, worst, idle; private static net.minecraft.world.phys.Vec3 stood = net.minecraft.world.phys.Vec3.ZERO; private static boolean swapped;
+    private static List<Leg> legs; private static List<String> table; private static int at, t0, began, bad; private static BlockPos o; private static long nextTick, lastTick, lag; private static int heard, ended, still, worst, idle; private static net.minecraft.world.phys.Vec3 stood = net.minecraft.world.phys.Vec3.ZERO; private static boolean swapped;
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { Body.test = true; at = bad = 0; t0 = 1; table = new ArrayList<>(); o = new BlockPos(66000, 160, 66000 + 100 * (stage[0] - 3210)); legs = legs(stage[0], c, level).stream().filter(l -> l.name.contains(System.getProperty("claude.leg", ""))).toList(); }
@@ -49,7 +49,9 @@ final class WalkStages {
             boolean[] sent = {false}; heard = -1; MindStages.lead(said -> { if (heard < 0 && said.contains("Shield: always")) heard = c.tickCount; if (sent[0] && said.contains("says")) return leg.name.startsWith("his stance") ? MindStages.call("a2", "stance", "\"shield\":\"always\"") : MindStages.call("a2", "stop", ""); if (sent[0] || !said.contains("says")) return ""; sent[0] = true; return leg.calls != null ? leg.calls : MindStages.call("a1", "go", "\"to\":\"" + MindStages.xyz(leg.to) + "\"" + (leg.cant == null ? "" : ",\"within\":0.5,\"on_foot\":true")); });
         }
         BlockPos s = leg.start; if (in < 30) { c.teleportTo(land, s.getX() + 0.5, s.getY(), s.getZ() + 0.5, -90f, 0f); c.setDeltaMovement(0, 0, 0); c.setHealth(20); c.setAirSupply(300); mock[0].teleportTo(level, s.getX() - 1.5, s.getY(), s.getZ() + 0.5, -90f, 0f); Whereabouts.toldQuiet(c, mock[0], mock[0].position()); return true; }
+        if (in == 30 && t[0] < 3000 && leg.name.startsWith("collect") && net.minecraft.world.level.ChunkPos.rangeClosed(c.chunkPosition(), 8).anyMatch(q -> land.getChunkSource().getChunkNow(q.x, q.z) == null)) { t0++; try { Thread.sleep(20); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } return true; } // (the land has to be there first)
         long now = System.nanoTime(); if (in == 30 || now - nextTick > 2_000_000_000L) nextTick = now; nextTick += 50_000_000L; // (his searches take real milliseconds)
+        if (in == 30) lag = 0; else if (ended < 0) lag = Math.max(lag, now - lastTick); lastTick = now;
         try { while (System.nanoTime() < nextTick) Thread.sleep(1); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
         if (in == 30) { boolean by = leg.name.endsWith("to a person"); if (by) MindStages.mortal(mock[0], c); mock[0].teleportTo(level, (by ? leg.to : o).getX() + 0.5, o.getY() + (by ? 0 : 60), o.getZ() + 0.5, 0f, 0f); if (by) mock[0].setOnGround(true); ChatListener.respond(mock[0], "now", false); return true; }
         if (in == 31 && leg.name.startsWith("deep under a hill")) { for (BlockPos p : BlockPos.betweenClosed(o.offset(-30, 59, -30), o.offset(30, 90, 30))) Body.of(c).seen.add(p.asLong()); Body.of(c).seen.add(o.offset(24, 20, 18).asLong()); } // (he knows the hill, and a bit of the rock over the spot, from a cave)
@@ -116,6 +118,7 @@ final class WalkStages {
         } else if (stage == 3215) { // a hundred and fifty over natural land in the Nether (the dragon run, 17:00:53: 33 s without a step)
             ServerLevel nl = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
             for (int n = 0; n < 2; n++) { BlockPos s = floor(nl, 9000 + 900 * n, 12000), to = floor(nl, 9150 + 900 * n, 12000);
+                if (n == 0) for (String what : new String[] {"netherrack", "ancient_debris"}) l.add(new Leg("collect " + what + ", land to the horizon, no pickaxe", s, s, 400, what.equals("netherrack") ? "it gives nothing" : "you haven't seen any", () -> { }, MindStages.call("a1", "collect", "\"what\":\"" + what + "\",\"count\":12"), () -> { ClaudeMod.LOGGER.info("[walk] the longest tick {} ms", lag / 1000000); return lag < 250_000_000; })); // (the dragon run, 01:27: four ticks of 6 to 9 s)
                 l.add(new Leg("natural land " + (n + 1), s, to, 1220, "you stopped it", () -> { for (var i : List.of(new ItemStack(Items.STONE_SWORD), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.COBBLESTONE, 64), new ItemStack(Items.IRON_PICKAXE))) c.getInventory().add(i); }, MindStages.call("a1", "go", "\"to\":\"" + MindStages.xyz(to) + "\",\"within\":4"), () -> worst < 20));
             }
         } else if (stage == 3213) { // his hands

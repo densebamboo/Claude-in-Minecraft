@@ -7,6 +7,8 @@ import com.claudemod.entity.life.Perception;
 import com.claudemod.mind.Job;
 import com.claudemod.mind.Tools;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -22,6 +24,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.BitStorage;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -29,6 +32,8 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.chunk.Palette;
+import net.minecraft.world.level.chunk.PalettedContainer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -38,10 +43,10 @@ final class Collect implements Move {
         "{\"type\":\"object\",\"properties\":{\"what\":{\"type\":\"string\",\"description\":\"the block, or #a tag for any of a kind: iron_ore, #logs, wheat[age=7]\"},\"count\":{\"type\":\"integer\",\"description\":\"how many more of what comes out of them\"},\"item\":{\"type\":\"string\",\"description\":\"fetch and count only this one of the things they give: flint, wheat_seeds\"}," + Body.THEIRS + "},\"required\":[\"what\",\"count\"]}",
         (m, in) -> {
             String what = Tools.str(in, "what"); Collect c; try { c = new Collect(what, kind(what), in.get("count").getAsInt(), Tools.str(in, "item"), Body.theirs(in)); } catch (CommandSyntaxException e) { return "failed: " + e.getMessage(); }
-            return c.near(m.g) != null || c.under != null || !c.left.isEmpty() ? c : "failed: you haven't seen any " + what + ".";
+            return c;
         });
 
-    private final String what, item; private final Predicate<BlockState> is; private final int count; private int began; private final boolean theirs;
+    private final String what, item; private final Predicate<BlockState> is; private final int count; private int began; private final boolean theirs; private Look look, poor;
     private Map<Item, Integer> had; private final Set<Item> gives = new HashSet<>();
     /** What he's at: a dig of `at`, a step off `under`, the one he stands on, or fetching `thing`. */
     private Move now; private BlockPos at, under; private ItemEntity thing; private boolean dug, told;
@@ -78,11 +83,17 @@ final class Collect implements Move {
             if (now instanceof PickUp && thing.distanceTo(g) > 48) now = null;
             if (now != null) { End e = now.tick(g, k); if (e == null) return null; over(g, e); now = null; continue; }
             lie.addAll(Perception.known(g, ItemEntity.class, g.getBoundingBox().inflate(48), i -> counts(i.getItem().getItem()))); lie.forEach(i -> { if (i.distanceTo(g) > 48) lost.putIfAbsent(i, i.getItem().getCount() + " " + Job.id(i.getItem().getItem()) + " fell out of your sight"); }); lie.removeIf(i -> !i.isAlive() || lost.containsKey(i));
-            boolean enough = got + lie.stream().mapToInt(i -> i.getItem().getCount()).sum() >= count; BlockPos p = near(g); thing = lie.stream().min(Comparator.comparingDouble(g::distanceToSqr)).orElse(null);
-            if (thing != null && (p == null || (enough || Dig.sight(g, g.getEyePosition(), p) == null) && thing.distanceTo(g) * Way.RUN <= Math.sqrt(p.distToCenterSqr(g.position())) * Way.RUN + ticks(g, p))) { now = new PickUp(thing, theirs, false); continue; } // (all in his reach first; then whichever is sooner his, what lies there or the next)
-            if (p != null) { if (full(g)) return End.cant("your pack is full, with " + got + " of the " + count); at = p; now = new Dig(p, null, theirs); continue; }
-            if (under != null) { BlockPos u = at = under; now = new Walk(() -> u, 3, v -> !on(v, u), false, theirs); continue; }
+            if (poor == null) {
+                boolean enough = got + lie.stream().mapToInt(i -> i.getItem().getCount()).sum() >= count; if (look == null) look = near(g, false); if (!look.run(g, 10_000_000)) return null; BlockPos p = look.best;
+                ClaudeMod.LOGGER.info("[Claude body] collect {}: next {} (Collect.tick)", what, p == null ? "none" : Job.xyz(p)); look = null; thing = lie.stream().min(Comparator.comparingDouble(g::distanceToSqr)).orElse(null);
+                if (thing != null && (p == null || (enough || Dig.sight(g, g.getEyePosition(), p) == null) && thing.distanceTo(g) * Way.RUN <= Math.sqrt(p.distToCenterSqr(g.position())) * Way.RUN + ticks(g, p))) { now = new PickUp(thing, theirs, false); continue; } // (all in his reach first; then whichever is sooner his, what lies there or the next)
+                if (p != null) { if (full(g)) return End.cant("your pack is full, with " + got + " of the " + count); at = p; now = new Dig(p, null, theirs); continue; }
+                if (under != null) { BlockPos u = at = under; now = new Walk(() -> u, 3, v -> !on(v, u), false, theirs); continue; }
+                poor = near(g, true);
+            }
+            if (!poor.run(g, 10_000_000)) return null; poor = null;
             if (dug && !left.isEmpty()) { dug = false; left.clear(); continue; } // (what's gone since may have been in the way)
+            if (at == null && left.isEmpty() && lost.isEmpty()) return End.cant("you haven't seen any " + what);
             return End.cant(got + " of " + count + ", and that's all the " + what + " you've seen" + stays(g, left, is) + (lost.isEmpty() ? "" : ". And " + String.join("; ", lost.values())));
         }
     }
@@ -105,35 +116,52 @@ final class Collect implements Move {
 
     // ------------------------------------------------------------------ which one next
 
-    private record Part(LevelChunkSection cells, BlockPos at, double off) { }
-    /** The nearest he has seen and may break, or null; the one he stands on is kept for last (`under`), and what has to stay goes to `left`. */
-    private BlockPos near(ClaudeEntity g) {
-        Way w = new Way(g); under = null;
-        BlockPos best = nearest(g, is, p -> { if (left.containsKey(p)) return false; String no = no(g, w, p); if (no != null) { left.put(p, no); return false; } if (on(g.position(), p)) { under = p; return false; } return true; });
-        ClaudeMod.LOGGER.info("[Claude body] collect {}: next {} (Collect.near)", what, best == null ? "none" : Job.xyz(best)); return best;
+    /** For the nearest he has seen and may break: the one he stands on is kept for last (`under`), and what has to stay goes to `left`. bare: for the nearest his tools get nothing from. (He asked each of 755,570 stones he saw, without a pickaxe.) */
+    private Look near(ClaudeEntity g, boolean bare) {
+        Way w = new Way(g); if (!bare) under = null;
+        return new Look(s -> is.test(s) && Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null))) != bare, p -> {
+            if (left.containsKey(p)) return false; String no = bare ? "with what's on you it gives nothing" : stands(g, w, p, theirs); if (no != null) { left.put(p, no); return bare; } if (on(g.position(), p)) { under = p; return false; } return true; });
     }
-    /** The nearest of a kind he has seen, of those that are `ok`; null: none. */
-    static BlockPos nearest(ClaudeEntity g, Predicate<BlockState> is, Predicate<BlockPos> ok) {
-        long t = System.nanoTime(); ServerLevel l = g.serverLevel(); Way w = new Way(g); Vec3 eye = g.getEyePosition(); ChunkPos me = new ChunkPos(g.blockPosition()); BlockPos best = null; double most = Double.MAX_VALUE; int looked = 0;
-        for (int r = 0; r <= Perception.RENDER / 16 && Math.max(0, r - 1) * 16 < Math.sqrt(most); r++) { // (chunks round him, ring by ring, the parts of a ring by distance; only those with one in them are gone through)
-            List<Part> parts = new ArrayList<>(); int ring = r;
-            ChunkPos.rangeClosed(me, r).filter(q -> q.getChessboardDistance(me) == ring).forEach(q -> { LevelChunk c = l.getChunkSource().getChunkNow(q.x, q.z); if (c == null) return;
-                for (int n = 0; n < c.getSectionsCount(); n++) { LevelChunkSection s = c.getSection(n); if (s.hasOnlyAir() || !s.maybeHas(is)) continue; BlockPos o = q.getBlockAt(0, c.getSectionYFromSectionIndex(n) << 4, 0); parts.add(new Part(s, o, new AABB(Vec3.atLowerCornerOf(o), Vec3.atLowerCornerOf(o.offset(16, 16, 16))).distanceToSqr(eye))); } });
-            parts.sort(Comparator.comparingDouble(Part::off));
-            for (Part s : parts) { if (s.off > most) break;
-                for (int n = 0; n < 4096; n++) { BlockState b = s.cells.getBlockState(n & 15, n >> 8, n >> 4 & 15); if (!is.test(b)) continue;
-                    BlockPos p = s.at.offset(n & 15, n >> 8, n >> 4 & 15); double off = p.distToCenterSqr(eye); if (off >= most || !open(l, p)) continue;
-                    looked++; if (w.seen(p.getX(), p.getY(), p.getZ()) && ok.test(p)) { best = p; most = off; } }
+    private record Part(LevelChunkSection cells, BlockPos at, double off) { }
+    /** The look for the nearest of a kind he has seen, of those that are `ok`: `best`, null for none, once `run` says it's over. Ring by ring of chunks out from him, over as many ticks as it takes.
+     *  (All of it in one tick, every fifth tick of a tunnel: 300 to 9,000 ms each, 413 s of a run the whole game stood.) */
+    static final class Look {
+        BlockPos best; private final Predicate<BlockState> is; private final Predicate<BlockPos> ok; private double most = Double.MAX_VALUE; private List<Part> parts = List.of(); private int r, n, looked; private long took;
+        Look(Predicate<BlockState> is, Predicate<BlockPos> ok) { this.is = is; this.ok = ok; }
+        boolean run(ClaudeEntity g, long ns) {
+            long t = System.nanoTime(); ServerLevel l = g.serverLevel(); Way w = new Way(g); Vec3 eye = g.getEyePosition(); boolean over = false;
+            while (!over && System.nanoTime() - t < ns) {
+                if (n < parts.size() && parts.get(n).off <= most) part(l, w, eye, parts.get(n++));
+                else if (!(over = r > Perception.RENDER / 16 || Math.max(0, r - 1) * 16 >= Math.sqrt(most))) { parts = ring(l, eye, new ChunkPos(g.blockPosition()), r++); n = 0; }
             }
+            took += System.nanoTime() - t; if (over && took > 50_000_000) ClaudeMod.LOGGER.info("[Claude body] the nearest of a kind he has seen: {}, {} looked at, {} ms (Collect.Look)", best == null ? "none" : Job.xyz(best), looked, took / 1000000); return over;
         }
-        long ms = (System.nanoTime() - t) / 1000000; if (ms > 5) ClaudeMod.LOGGER.info("[Claude body] the nearest of a kind he has seen: {}, {} looked at, {} ms (Collect.nearest)", best == null ? "none" : Job.xyz(best), looked, ms); return best;
+        /** The parts of the chunks in that ring round him that have one in them, the nearest first. */
+        private List<Part> ring(ServerLevel l, Vec3 eye, ChunkPos me, int r) {
+            List<Part> parts = new ArrayList<>();
+            ChunkPos.rangeClosed(me, r).filter(q -> q.getChessboardDistance(me) == r).forEach(q -> { LevelChunk c = l.getChunkSource().getChunkNow(q.x, q.z); if (c == null) return;
+                for (int n = 0; n < c.getSectionsCount(); n++) { LevelChunkSection s = c.getSection(n); if (s.hasOnlyAir() || !s.maybeHas(is)) continue; BlockPos o = q.getBlockAt(0, c.getSectionYFromSectionIndex(n) << 4, 0); parts.add(new Part(s, o, new AABB(Vec3.atLowerCornerOf(o), Vec3.atLowerCornerOf(o.offset(16, 16, 16))).distanceToSqr(eye))); } });
+            parts.sort(Comparator.comparingDouble(Part::off)); return parts;
+        }
+        private void part(ServerLevel l, Way w, Vec3 eye, Part s) {
+            for (int n : cells(s.cells, is)) { BlockPos p = s.at.offset(n & 15, n >> 8, n >> 4 & 15); double off = p.distToCenterSqr(eye); if (off >= most || !open(l, p, eye)) continue;
+                looked++; if (w.seen(p.getX(), p.getY(), p.getZ()) && ok.test(p)) { best = p; most = off; } }
+        }
+    }
+    private static final Field STATES; private static final Method STORAGE, PALETTE;
+    static { try { STATES = PalettedContainer.class.getDeclaredField("data"); STATES.setAccessible(true); STORAGE = STATES.getType().getDeclaredMethod("storage"); PALETTE = STATES.getType().getDeclaredMethod("palette"); STORAGE.setAccessible(true); PALETTE.setAccessible(true); } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); } }
+    /** Which cells of that part are of the kind, y, z and x in four bits each. (Each kind of block in it asked once, not each cell: asked by cell, 4,096 a part and 4,000 parts to where he sees no further, that was most of it.) */
+    @SuppressWarnings("unchecked") private static int[] cells(LevelChunkSection s, Predicate<BlockState> is) {
+        try {
+            Object data = STATES.get(s.getStates()); BitStorage in = (BitStorage) STORAGE.invoke(data); Palette<BlockState> of = (Palette<BlockState>) PALETTE.invoke(data);
+            int[] at = new int[4096], out = new int[4096]; byte[] said = new byte[1 << in.getBits()]; int many = 0; in.unpack(at);
+            for (int n = 0; n < 4096; n++) { int k = at[n]; if (said[k] == 0) said[k] = (byte) (is.test(of.valueFor(k)) ? 1 : 2); if (said[k] == 1) out[many++] = n; }
+            return java.util.Arrays.copyOf(out, many);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }
     static boolean on(Vec3 feet, BlockPos p) { return BlockPos.containing(feet.x, feet.y - 0.1, feet.z).equals(p); }
-    /** Not walled in on every side: there's a face of it to see. */
-    private static boolean open(ServerLevel l, BlockPos p) { for (Direction d : Direction.values()) if (!l.getBlockState(p.relative(d)).canOcclude()) return true; return false; }
-    private String no(ClaudeEntity g, Way w, BlockPos p) {
-        BlockState s = g.level().getBlockState(p); String no = stands(g, w, p, theirs); return no != null ? no : Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null))) ? null : "with what's on you it gives nothing";
-    }
+    /** Not walled in on every side he looks at it from (or could, leaning out). */
+    private static boolean open(ServerLevel l, BlockPos p, Vec3 eye) { for (Direction d : Direction.values()) if ((eye.x - p.getX() - 0.5) * d.getStepX() + (eye.y - p.getY() - 0.5) * d.getStepY() + (eye.z - p.getZ() - 0.5) * d.getStepZ() > -0.3 && !l.getBlockState(p.relative(d)).canOcclude()) return true; return false; }
     /** Why that block had better stay, or null. */
     static String stands(ClaudeEntity g, Way w, BlockPos p, boolean theirs) {
         ServerLevel l = g.serverLevel(); for (Direction d : Direction.values()) { BlockPos q = p.relative(d); if (l.getFluidState(q).is(FluidTags.LAVA) && w.seen(q.getX(), q.getY(), q.getZ())) return "there's lava against it"; }

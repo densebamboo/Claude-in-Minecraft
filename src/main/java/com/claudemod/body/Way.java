@@ -59,13 +59,13 @@ final class Way {
         Vec3 at() { return new Vec3(x + 0.5, c.floor, z + 0.5); }
         BlockPos under() { return new BlockPos(x, y - 1, z); }
     }
-    /** What his hands may do on the way, and with how many blocks. lost: ticks this walk has taken so far without getting him nearer. */
-    record Hands(boolean foot, boolean theirs, int blocks, double lost) { }
+    /** What his hands may do on the way, and with how many blocks. full: what he backs off from fills that much, no way through it. lost: ticks this walk has taken so far without getting him nearer. */
+    record Hands(boolean foot, boolean theirs, int blocks, double lost, AABB full) { }
     /** How many blocks of rock he sees between him and it, down to it (it's under ground he sees) or up (he's under a roof himself). */
     private int rock; private boolean down;
     /** The goal itself: then only what he hasn't seen may be rock. */
     private boolean seen;
-    private Hands hands = new Hands(true, false, 0, 0); private double stone; private Predicate<Vec3> ok;
+    private Hands hands = new Hands(true, false, 0, 0, null); private double stone; private Predicate<Vec3> ok;
 
     private final ClaudeEntity g; private final ServerLevel l; private final Body body; private final BlockPos goal, me; private final double within, safe; private final LongSet bad; private final List<Vec3> eyes = new ArrayList<>();
     private final Long2ObjectOpenHashMap<Cell> cells = new Long2ObjectOpenHashMap<>(); private final Long2ObjectOpenHashMap<Step> steps = new Long2ObjectOpenHashMap<>();
@@ -164,7 +164,7 @@ final class Way {
     private static final int[] DX = {1, -1, 0, 0, 1, 1, -1, -1}, DZ = {0, 0, 1, -1, 1, -1, 1, -1};
 
     /** Seen from the goal: nothing leads to it, whatever else he'd go and look at. Then only how near he gets on foot is left to find. */
-    private boolean sealed() { if (sealed == null) { sealed = shut(); if (sealed) hands = new Hands(true, hands.theirs, 0, 0); } return sealed; }
+    private boolean sealed() { if (sealed == null) { sealed = shut(); if (sealed) hands = new Hands(true, hands.theirs, 0, 0, hands.full); } return sealed; }
     private Boolean sealed;
     private boolean shut() {
         int r = (int) within; if (ok == null && r > 4) return false; LongOpenHashSet in = new LongOpenHashSet(); ArrayDeque<BlockPos> todo = new ArrayDeque<>();
@@ -335,6 +335,7 @@ final class Way {
         BlockState head = l.getBlockState(q.set(x, y + 1, z)); boolean deep = head.getFluidState().is(FluidTags.WATER);
         if (water && (!floor || deep)) { c.kind = Kind.SWIM; return c; }
         for (int k = 1; y + k < c.floor + 1.8; k++) { BlockState b = l.getBlockState(q.set(x, y + k, z)); if (k == 1 && harms(b) || y + k + shape(b, q).low < c.floor + 1.8) return shut(c, b); }
+        if (hands.full != null && g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(x + 0.5, c.floor, z + 0.5).intersects(hands.full)) return shut(c, null);
         c.kind = s.is(BlockTags.CLIMBABLE) ? Kind.CLIMB : floor ? Kind.STAND : Kind.AIR; c.wet = water;
         if (floor) { float f = u.getBlock().getSpeedFactor(); c.slow = u.is(Blocks.MAGMA_BLOCK) ? 4 : f < 1 ? 1 / f : 1; }
         if (s.is(Blocks.COBWEB)) c.slow = 10; else if (s.is(Blocks.SWEET_BERRY_BUSH)) c.slow = 4;

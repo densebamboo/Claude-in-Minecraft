@@ -81,7 +81,7 @@ public final class Walk implements Move {
             Along at = along(g.position()); i = at.step; Vec3 left = path.get(path.size() - 1).at().subtract(g.position());
             if (stands && at.off > 1.3) { if (g.isInWater() || !rejoin(g)) { path = null; next = null; } } // (knocked off it. A swim drifts: from where it has taken him)
             else if (stands && i >= path.size() - 2 && left.horizontalDistance() < 0.4 && Math.abs(left.y) < 0.6) { bestAt = g.tickCount; if (next == null) path = null; } // (at the end of it: on from here, or as soon as he's found the rest)
-            if (path != null && stands && g.tickCount % 4 == 0) for (int n = i + 1; n < path.size() && n <= stop && n < i + 7; n++) if (n < stop ? !path.get(n).c.door && !Way.now(g, path.get(n)).same(path.get(n).c) : !path.get(n).c.dug && !Way.inWay(g, path.get(n - 1), path.get(n)).isEmpty()) { path = null; next = null; break; } // (it isn't as it was. In a leap he steers by it all the same: without one he pressed nothing, and fell short)
+            if (path != null && stands && g.tickCount % 4 == 0) for (int n = i + 1; n < path.size() && n <= stop && n < i + 7; n++) if (full != null && g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(path.get(n).at()).intersects(full.getBoundingBox()) || (n < stop ? !path.get(n).c.door && !Way.now(g, path.get(n)).same(path.get(n).c) : !path.get(n).c.dug && !Way.inWay(g, path.get(n - 1), path.get(n)).isEmpty())) { path = null; next = null; break; } // (it isn't as it was. In a leap he steers by it all the same: without one he pressed nothing, and fell short)
         }
         if (path == null && !stands) return null;
         if (next == null) {
@@ -114,9 +114,11 @@ public final class Walk implements Move {
         double lost = Math.max(0, g.tickCount - began - (far - Math.sqrt(goal.distSqr(g.blockPosition()))) * Way.RUN);
         next = way(g, s, goal, within, ok, lost); since = n; soughtAt = g.tickCount;
     }
-    private Way way(ClaudeEntity g, Way.Step s, BlockPos to, double within, Predicate<Vec3> ok, double lost) { return new Way(g, s, to, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : g.getInventory().items.stream().filter(Walk::builds).mapToInt(ItemStack::getCount).sum(), lost)); }
+    private Way way(ClaudeEntity g, Way.Step s, BlockPos to, double within, Predicate<Vec3> ok, double lost) { return new Way(g, s, to, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : g.getInventory().items.stream().filter(Walk::builds).mapToInt(ItemStack::getCount).sum(), lost, full == null ? null : full.getBoundingBox())); }
+    /** What he's getting away from: no way leads through it. */
+    Entity full;
     /** A whole block, plain and staying where it's put: what a bridge or a tower is made of. */
-    private static boolean builds(ItemStack t) { return t.getItem() instanceof BlockItem b && !(b.getBlock() instanceof FallingBlock) && !b.getBlock().defaultBlockState().hasBlockEntity() && Block.isShapeFullBlock(b.getBlock().defaultBlockState().getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)); }
+    static boolean builds(ItemStack t) { return t.getItem() instanceof BlockItem b && !(b.getBlock() instanceof FallingBlock) && !b.getBlock().defaultBlockState().hasBlockEntity() && Block.isShapeFullBlock(b.getBlock().defaultBlockState().getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)); }
 
     /** How far along the way a spot is: the step it's past, blocks on from step i, blocks off the way, and how low the way is there. */
     private record Along(int step, double on, double off, double low) { }

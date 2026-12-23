@@ -98,7 +98,7 @@ public final class Reflex {
     private void acts(Keys k) {
         went = was == null || was.distanceToSqr(p.position()) > 4 ? Vec3.ZERO : p.position().subtract(was); was = p.position(); coming = null; does = null;
         String feet = out(k); if (feet == null) feet = fall(k); if (feet != null) { does = feet; if (!up) note(null, k); /* (a breath is no news) */ if (++stuck % 100 == 0) Body.tell(p, "Still at it after " + stuck / 20 + " s: " + feet + ". You're at " + Fight.at(p.position()) + ", " + Math.round(p.getHealth()) + " health.", true); return; } stuck = 0;
-        Move his = Body.of(p).move; boolean walks = his instanceof Walk; dies = p.getHealth() < low() && (below >= 0 || !walks); Mob on = onHimInReach(), archer = nearest(flees ? 20 : 16, this::shoots), close = hitBack && !p.isPassenger() ? nearest(4.5, m -> !(m instanceof Creeper) && !(walks && shoots(m)) /* (he runs past a bow) */ && m.getAttribute(Attributes.ATTACK_DAMAGE) != null && p.hasLineOfSight(m) && (Keys.reaches(p, m) || Math.abs(m.getY() - p.getY()) < 1.5)) : null;
+        Move his = Body.of(p).move; boolean walks = his instanceof Walk; dies = p.getHealth() < low() && (below >= 0 || !walks); Mob on = onHimInReach(), archer = nearest(flees ? 20 : 16, this::shoots), close = hitBack && !p.isPassenger() ? nearest(4.5, m -> (!(m instanceof Creeper) || p.tickCount < shut) && !(walks && shoots(m)) /* (he runs past a bow) */ && m.getAttribute(Attributes.ATTACK_DAMAGE) != null && p.hasLineOfSight(m) && (Keys.reaches(p, m) || Math.abs(m.getY() - p.getY()) < 1.5)) : null;
         boolean digs = k.work != null && k.on != null && k.on.equals(piece), clicks = k.work != null && !digs, bites = p.isUsingItem() && p.getUseItem().getFoodProperties(p) != null && p.getUseItemRemainingTicks() < 10; piece = k.on;
         boolean fire = archer != null && !shield() && (digs || !walks && k.walk.lengthSqr() < 1e-6 && !k.jump && k.use == null) && p.hasLineOfSight(archer); // (he'd stand there and be shot at)
         flees = archer != null && !shield() && his == null && (flees || p.tickCount < tired || archer.distanceTo(p) / 5.6 + onHim(16).stream().mapToDouble(m -> m.getMaxHealth() / dps(p, p.getInventory().getItem(weapon(p, m)), m)).sum() > 6); // (it shoots every 3 s: twice, and it's cheaper out of its range)
@@ -110,7 +110,7 @@ public final class Reflex {
         if (thrown(k)) { does = "you steer for the ground, or you'd go over the edge"; return; }
         foe = k.foe; Ghost z = new Ghost(p); Vec3 way = k.walk.horizontalDistanceSqr() < 1e-6 ? null : k.walk.multiply(1, 0, 1).normalize(); for (int t = 1; t < path.length; t++) { z.tick(way, k.jump && t == 1, k.sprint); path[t] = z.at.subtract(p.position()); }
         Blow blow = coming = blow(went.multiply(1, 0, 1));
-        boolean roars = blow != null && blow.in <= 12 && roars(blow.by); if (roars || blow != null && blow.by instanceof Creeper && (!shield() || blow.by == k.foe && blow.in > WARM)) if (away(k, blow.by, 7)) { bolts = true; does = "you run from it, it's about to " + (roars ? "roar" : "go off"); note(blow.by, k); return; }
+        boolean roars = blow != null && blow.in <= 12 && roars(blow.by); if (roars || blow != null && blow.by instanceof Creeper && (!shield() || blow.by == k.foe && blow.in > WARM)) if (!roars && p.tickCount < shut && shuts(k, blow.by)) { note(blow.by, k); return; } else if (away(k, blow.by, 7)) { bolts = true; does = "you run from it, it's about to " + (roars ? "roar" : "go off"); note(blow.by, k); return; }
         boolean shot = blow != null && blow.in <= WARM + 1, click = clicks && !fights;
         Mob after = dies || flees ? nearest(20, m -> true) : null; if (after == null && far == 20) { if (p.onGround() || p.isInWater()) run = null; else if (run != null) after = (Mob) from; } /* (it gave up while he's in a jump: he ends that, or he comes down on an edge and slides over) */ boolean backs = after != null && away(k, after, 20); if (backs) does = !dies ? "you get out of its range: it shoots, you have no shield up, and it would take you long to kill" : below >= 0 ? "you back off from it, as you said for under " + Math.round(below) + " health" : "you back off from it, or its next blows could kill you"; // (a skeleton follows and shoots over 16 to 18: at 16 he stood at the end of its range and was shot on)
         boolean stands = p.tickCount < shut; Projectile back = sentBack();
@@ -294,10 +294,18 @@ public final class Reflex {
     }
     /** The shortest way on foot that gets him that far from it (a direction chosen anew each tick had him dither before a hillside while the fuse burned). False: there is none, he's down a hole or it leads past what he's backing off from, and he has to stand (pressed to its wall, back off, he let a zombie beat him to death). */
     private boolean away(Keys k, Entity e, double r) {
-        if (r > 7 && breaks(k)) { keeps = true; return true; } if (p.tickCount < shut) return false; if (run == null || from != e || far != r) { from = e; far = r; run = new Walk(e::blockPosition, r + 5, v -> v.distanceTo(e.position()) > r, true, false); }
+        if (r > 7 && breaks(k)) { keeps = true; return true; } if (p.tickCount < shut) return false; if (run == null || from != e || far != r) { from = e; far = r; run = new Walk(e::blockPosition, r + 5, v -> v.distanceTo(e.position()) > r, true, false); run.full = e; }
         Keys to = new Keys(); End end = run.tick(p, to); if (end != null) run = null;
         if (end != null && !end.ok() || r > 7 && e.distanceTo(p) < 4 && to.walk.dot(e.position().subtract(p.position())) > 0) { shut = p.tickCount + 20; return false; } // (past a lit creeper is right: it stands still, and burns on whether he goes or not)
         keeps = true; go(k, null); k.walk = to.walk; k.jump = to.jump; k.sprint = to.sprint; k.sneak = to.sneak; k.look = to.look; k.work = to.work; k.on = to.on; return true;
+    }
+
+    /** No way off from one that's lit: a block of his into the line between them. It goes out when it can't see him, and what lies behind a block isn't hurt. False: no block on him, or no spot for one. */
+    private boolean shuts(Keys k, Mob m) {
+        int slot = Place.slot(p, Walk::builds); boolean seen = false; for (Vec3 to : new Vec3[] {m.position().add(0, 0.1, 0), m.getEyePosition()}) for (double y : new double[] {p.getEyeHeight(), 0.9, 0.1}) {
+            Object at = net.minecraft.world.level.BlockGetter.traverseBlocks(p.position().add(0, y, 0), to, p, (g, q) -> { BlockPos c = q.immutable(); return solid(c) ? "" : slot < 0 || Place.in(p, c) != null ? null : Place.click(p, p.getEyePosition(), c, p.getInventory().getItem(slot), s -> true); }, g -> true);
+            if (at instanceof net.minecraft.world.phys.BlockHitResult h) { go(k, null); k.walk = Vec3.ZERO; k.jump = false; Place.set(p, k, h, slot, n -> { }); does = "there's no way off from it: you set a block between it and you"; return true; } seen |= at != ""; }
+        if (seen) return false; go(k, null); k.walk = Vec3.ZERO; k.jump = false; does = "you wait behind your block till it's out"; return true;
     }
 
     /** Two or more at him: out between them at a run, the one of sixteen ways on which they're at him for the fewest ticks and he ends up furthest from them, each of them coming at him meanwhile. False: no crowd, or no ground to run on. */

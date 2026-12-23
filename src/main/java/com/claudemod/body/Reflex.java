@@ -57,9 +57,12 @@ public final class Reflex {
     boolean hitBack = true, eats = true, blocks = true, guarded; float below = -1;
     /** Under that much health he backs off: what he said, or without a word of his all that can land on him in one round: a bow's twice (one more while he leaves), with his shield up all but the hardest. Once off, one blow more, or he'd turn round at the first heart. */
     float low() {
-        if (below >= 0) return below; double all = 0, most = 0; for (Mob m : onHim(dies ? 20 : 16)) { double d = shoots(m) ? 5 : m.getAttribute(Attributes.ATTACK_DAMAGE) == null ? 0 : m.getAttributeValue(Attributes.ATTACK_DAMAGE); d = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, (float) d, p.damageSources().mobAttack(m), p.getArmorValue(), (float) p.getAttributeValue(Attributes.ARMOR_TOUGHNESS)); if (shoots(m) && !shield()) d *= 2; most = Math.max(most, d); if (m.distanceTo(p) < 4 || shoots(m)) all += d; }
+        if (below >= 0) return below; double all = 0, most = 0; for (Mob m : onHim(dies ? 20 : 16)) { double d = hurts(m); if (shoots(m) && !shield()) d *= 2; most = Math.max(most, d); if (m.distanceTo(p) < 4 || shoots(m)) all += d; }
         return (float) Math.min(p.getMaxHealth(), Math.max(most, shield() ? all - most : all) + (dies ? most : 0));
     }
+
+    /** What one hit of its costs him, through what he wears. */
+    double hurts(Mob m) { double d = shoots(m) ? 5 : m.getAttribute(Attributes.ATTACK_DAMAGE) == null ? 0 : m.getAttributeValue(Attributes.ATTACK_DAMAGE); return net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, (float) d, p.damageSources().mobAttack(m), p.getArmorValue(), (float) p.getAttributeValue(Attributes.ARMOR_TOUGHNESS)); }
 
     /** The next hit that can be seen coming: in how many ticks, from where (a shield has to face that), by whom, and the shot if it's in the air already. */
     record Blow(int in, Vec3 from, Mob by, Projectile shot) {}
@@ -189,7 +192,7 @@ public final class Reflex {
 
     // ---- what's about to land ----
     /** A shield in his left hand, ready to go up, and he hasn't said not to. */
-    private boolean shield() { ItemStack s = p.getOffhandItem(); return blocks && s.canPerformAction(ItemAbilities.SHIELD_BLOCK) && !p.getCooldowns().isOnCooldown(s.getItem()); }
+    boolean shield() { ItemStack s = p.getOffhandItem(); return blocks && s.canPerformAction(ItemAbilities.SHIELD_BLOCK) && !p.getCooldowns().isOnCooldown(s.getItem()); }
     private void guard(Keys k, Vec3 from) {
         k.use = InteractionHand.OFF_HAND; k.hit = null; k.work = null; k.look = from; k.exact = false; int w = weapon(p, null); if (w < 9) k.slot = w; // (a block or a meal in his right hand would be used first)
     }
@@ -379,7 +382,7 @@ public final class Reflex {
     /** Whom he backs off from: all that are after him, or only those that shoot, when it's only their shots he can't stand up to. */
     private java.util.List<Mob> after() { var all = onHim(24); if (!dies) all.removeIf(m -> !shoots(m)); return all; }
     /** Standing there none of them gets at him: that far off, or it can't see him there (out of sight for 3 s the game's mobs give up), and one that has to come up to him would take those 3 s. */
-    private boolean safe(Vec3 v, java.util.List<? extends Entity> all, double clear, boolean tight) { return all.stream().allMatch(e -> { double d = v.distanceTo(e.position()); return !e.isAlive() || d > clear || e instanceof Mob m && (d > 8 || tight && shoots(m)) && !Keys.open(p, eyes.computeIfAbsent(m, x -> { Vec3 at = p.hasLineOfSight(m) ? null : Perception.believedAt(p, m); return (at == null ? m.position() : at).add(0, m.getEyeHeight(), 0); }), v.add(0, 1.62, 0)); }); }
+    boolean safe(Vec3 v, java.util.List<? extends Entity> all, double clear, boolean tight) { return all.stream().allMatch(e -> { double d = v.distanceTo(e.position()); return !e.isAlive() || d > clear || e instanceof Mob m && (d > 8 || tight && shoots(m)) && !Keys.open(p, eyes.computeIfAbsent(m, x -> { Vec3 at = p.hasLineOfSight(m) ? null : Perception.believedAt(p, m); return (at == null ? m.position() : at).add(0, m.getEyeHeight(), 0); }), v.add(0, 1.62, 0)); }); }
     private final Map<Mob, Vec3> eyes = new HashMap<>(); private boolean tight; // (tight: no better cover than one it soon comes round)
     /** One of them stands where he's going. (One more look for a way round it, then it's no way off.) */
     private boolean ahead(Keys to, double r) { return r > 7 && onHim(4).stream().anyMatch(m -> to.walk.dot(m.position().subtract(p.position())) > 0); }

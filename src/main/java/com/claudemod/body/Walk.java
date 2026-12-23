@@ -58,11 +58,7 @@ public final class Walk implements Move {
     @Override public End tick(ClaudeEntity g, Keys k) {
         BlockPos was = goal; goal = to.get(); me = g; double d = Math.sqrt(goal.distSqr(g.blockPosition())); if (was == null || was.distSqr(goal) > 2) { last = false; began = g.tickCount; far = d; } // (they've moved on)
         boolean stands = g.onGround() || g.isInWater() || g.onClimbable();
-        if (stands && d <= within && (ok == null || ok.test(g.position()))) {
-            Ghost z = new Ghost(g); for (int n = 0; n < 8 && z.v.horizontalDistance() > 0.01; n++) z.tick(null, false, false);
-            if (z.at.y > g.getY() - 1 || g.isInWater() || g.getDeltaMovement().horizontalDistance() < 0.01) return End.done(hands());
-            k.sneak = true; return null; // (he'd slide over the edge)
-        }
+        if (stands && d <= within && (ok == null || ok.test(g.position()))) return End.done(hands());
         undone(); End e = plan(g, stands); if (e != null) return e;
         if (path == null) return null;
         undone(); if (g.isInWater()) swim(g, k); else walk(g, k);
@@ -125,10 +121,14 @@ public final class Walk implements Move {
     private Vec3 spot(double on) {
         for (int n = i; n + 1 < stop; n++) {
             Vec3 a = path.get(n).at(), b = path.get(n + 1).at(); double len = Math.hypot(b.x - a.x, b.z - a.z); if (len < 1e-6) len = Math.abs(b.y - a.y);
-            if (on <= len) return a.lerp(b, len < 1e-6 ? 1 : on / len); on -= len;
+            if (on <= len || deep(path.get(n), path.get(n + 1))) return a.lerp(b, len < 1e-6 ? 1 : Math.min(1, on / len)); on -= len; // (no further than where a deep drop lands him)
         }
         return path.get(stop - 1).at();
     }
+    /** A drop that's only good into water: he has to come down right on it. */
+    private boolean deep(Way.Step a, Way.Step b) { return a.c.floor - b.c.floor > me.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); }
+    /** To the middle of it, less what he still glides at that speed (0.91 of it is left each tick in the air, 0.55 on the ground). */
+    private static Vec3 onto(Way.Step b, Vec3 at, Vec3 v, boolean ground) { return b.at().subtract(at).subtract(v.scale(ground ? 1.2 : 10)); }
     private Way.Step step(int n) { return path.get(Math.min(n, path.size() - 1)); }
 
     // ------------------------------------------------------------------ on foot
@@ -154,11 +154,12 @@ public final class Walk implements Move {
         if (most < at.on + 0.5) for (double ahead : new double[] {0.6, BRAKE}) for (int how = g.onGround() ? NEVER : EDGE; how <= EDGE; how++) { if (how == NOW && k.work != null) continue; double s = attempt(g, ahead, how, false); if (s > most + 0.1) { most = s; dir = way; jump = press; fast = false; } }
         if (most < -1e6) { // nothing he can press takes him on from here
             com.claudemod.ClaudeMod.LOGGER.info("[Claude body] no key takes him on at {} from {} to {} (Walk.walk)", g.position(), Job.xyz(a.cell()), Job.xyz(b.cell()));
-            k.sneak = true; if (g.onGround() && runUp(g, a, b)) return;
-            if (g.onGround() && g.getDeltaMovement().horizontalDistance() < 0.03 && ++lost > 3) { lost = 0; bad.add(Way.key(a, b)); if (a != b) for (int n = at.step + 1; n < path.size() && n < at.step + 3; n++) bad.add(Way.key(a, step(n))); path = null; next = null; }
+            if (!g.onGround()) { Vec3 to = onto(b, g.position(), g.getDeltaMovement(), false); k.walk = new Vec3(to.x, 0, to.z); return; } // (falling: as near to it as he can still steer)
+            k.sneak = true; if (runUp(g, a, b)) return;
+            if (g.getDeltaMovement().horizontalDistance() < 0.03 && ++lost > 3) { lost = 0; bad.add(Way.key(a, b)); if (a != b) for (int n = at.step + 1; n < path.size() && n < at.step + 3; n++) bad.add(Way.key(a, step(n))); path = null; next = null; }
             return;
         }
-        lost = 0; k.walk = dir == null ? Vec3.ZERO : dir; k.jump = jump; k.sprint = fast;
+        lost = 0; k.walk = dir == null ? Vec3.ZERO : dir; k.coast = dir == null; k.jump = jump; k.sprint = fast;
     }
 
     /** The first step his hands aren't done with: that far his feet may go. */
@@ -183,15 +184,16 @@ public final class Walk implements Move {
 
     /** Those keys on paper till he stands again: how far along that gets him, a tick lost counted as the blocks it's worth. No good at all: off the way and down, into lava or a fire's corner, or a fall that hurts. */
     private double attempt(ClaudeEntity g, double ahead, int how, boolean sprint) {
-        Ghost z = new Ghost(g); double safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); int n = 0; Along a = along(z.at);
-        for (; n < 40; n++) {
-            Vec3 to = ahead == BRAKE && z.v.horizontalDistance() > 0.03 ? z.v.scale(-1) : spot(a.on + ahead).subtract(z.at); Vec3 dir = to.horizontalDistanceSqr() < 0.0025 ? null : new Vec3(to.x, 0, to.z).normalize();
+        Ghost z = new Ghost(g); double safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); int n = 0, down = 0; Along a = along(z.at);
+        for (; n < 40 || !z.ground && !z.water && !z.climbs && n < 120; n++) { // (a fall to its end)
+            Way.Step on = step(a.step), then = step(a.step + 1); Vec3 to = ahead == BRAKE && z.v.horizontalDistance() > 0.03 ? z.v.scale(-1) : deep(on, then) ? onto(then, z.at, z.v, z.ground) : spot(a.on + ahead).subtract(z.at); Vec3 dir = to.horizontalDistanceSqr() < 0.0025 ? null : new Vec3(to.x, 0, to.z).normalize();
+            if (!z.ground && deep(on, then)) down++; // (the fall itself is no time lost: he wants down)
             boolean jump = z.ground && (how == NOW && n == 0 || how != NEVER && must(z, a, dir, sprint)); if (n == 0) { way = dir; press = jump; }
             z.tick(dir, jump, sprint); a = along(z.at);
             if (z.at.y < a.low - 0.7 && !z.water || z.landed > safe && !z.water || Reflex.burns(g.level(), g.getBoundingBox().move(z.at.subtract(g.position()))) && !Reflex.burns(g.level(), g.getBoundingBox())) return -1e9;
             if (n >= 17 && (z.ground || z.water || z.climbs && z.v.horizontalDistance() < 0.05)) break;
         }
-        return a.on - 0.28 * (n - 17) - 4 * Math.max(0, a.off - 0.5);
+        return a.on - 0.28 * Math.max(0, n - down - 17) - 4 * Math.max(0, a.off - 0.5);
     }
     /** A tick later and he's off the edge he has to leap from, or against what he has to jump up. */
     private boolean must(Ghost z, Along a, Vec3 dir, boolean sprint) {

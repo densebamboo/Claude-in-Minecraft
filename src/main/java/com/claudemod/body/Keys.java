@@ -28,6 +28,8 @@ public final class Keys {
     /** His eyes have to be on it exactly (a hit, a shot): his way gives, up to 22.5 degrees. Else his eyes do. */
     public boolean exact;
     public boolean jump, sprint, sneak;
+    /** No key to walk with, and on purpose: his way needs the slide. */
+    boolean coast;
     /** The left button on that one. */
     public Entity hit;
     /** The one his move is fighting: when to hit that one is the move's, no reflex hits it before. */

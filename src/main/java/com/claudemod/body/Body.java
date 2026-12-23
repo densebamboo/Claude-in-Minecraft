@@ -38,17 +38,27 @@ public final class Body {
 
     /** Each tick, after his mind and his senses. */
     public void tick() {
-        if (world != g.level().dimension()) { world = g.level().dimension(); seen.clear(); }
-        Keys k = new Keys();
-        if (move != null) {
-            End e; try { e = move.tick(g, k); } catch (RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.error("[Claude body] {} broke (Body.tick)", move.now(), x); e = End.cant("something in your own body broke at it: " + x); k = new Keys(); }
-            if (e != null) { move = null; Job j = Job.on(g); if (j != null) j.end = e; }
+        Keys k = new Keys(); var was = world; world = g.level().dimension(); if (was != world) { seen.clear(); jump = null; }
+        if (g.onGround() || g.isInWater() || g.onClimbable()) jump = null;
+        Move on = jump != null ? jump : move;
+        if (on != null) {
+            End e; if (was != null && was != world) e = End.cant("you're in the " + world.location().getPath() + " now, and that was for the " + was.location().getPath()); else try { e = on.tick(g, k); } catch (RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.error("[Claude body] {} broke (Body.tick)", on.now(), x); e = End.cant("something in your own body broke at it: " + x); k = new Keys(); }
+            if (on == jump) { Keys feet = new Keys(); feet.walk = k.walk; feet.sprint = k.sprint; feet.look = k.look; k = feet; }
+            else if (e != null) { move = null; Job j = Job.on(g); if (j != null) j.end = e; }
         } else k.look = g.getLookControl().wanted(); // (whoever speaks to him, a sound: Mind.gaze, Perception)
-        reflex.tick(k); Window.keys(g, k); keys = k; k.press(g); left.tick(g);
+        reflex.tick(k); if (k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) k.sneak |= slides(); Window.keys(g, k); keys = k; k.press(g); left.tick(g);
+    }
+
+    /** With no key held he'd slide over an edge, more than a block down (done, stopped, or his way not found yet). */
+    private boolean slides() {
+        if (!g.onGround()) return false;
+        Ghost z = new Ghost(g); for (int n = 0; n < 20 && (z.v.horizontalDistance() > 1e-3 || !z.ground); n++) z.tick(null, false, false); return z.at.y < g.getY() - 1.01;
     }
 
     public void take(Move m) { move = m; }
-    public void stop() { move = null; }
+    /** Stopped in the air he comes down where he was going to: what he does next waits for that. */
+    private Move jump;
+    public void stop() { if (move != null) jump = move; move = null; }
     public boolean free() { return move == null; }
     /** What he's at, "" when his hands are free. */
     public String now() { return move == null ? "" : move.now(); }

@@ -37,10 +37,12 @@ public final class Fight implements Move {
     /** @param bow true: from afar only; false: by hand only; null: by hand, and with the bow at what his hand can't get to */
     public Fight(ClaudeEntity p, String what, Predicate<LivingEntity> who, int count, Boolean bow) { this.p = p; this.what = what; this.who = who; this.count = count; this.bow = bow; }
 
+    /** Ordered at a health he'd back off at: the later word counts, and the more exact one. */
+    boolean dares;
     @Override public String now() { return "fighting " + (foe == null ? what : "the " + name() + " " + Math.round(foe.distanceTo(p)) + " off") + (killed > 0 ? ", killed " + tally() : ""); }
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (from < 0) { from = p.tickCount; health = p.getHealth(); } lost += Math.max(0, health - p.getHealth()); health = p.getHealth();
-        Reflex r = Body.of(p).reflex; if (Body.of(p).move == this && health < r.low()) return End.cant("your health is " + Math.round(health) + ", " + (r.below >= 0 ? "under the " + Math.round(r.below) + " you said to back off at" : "the next blows could kill you") + (killed > 0 ? "; killed " + tally() : ""));
+        if (from < 0) { from = p.tickCount; health = p.getHealth(); dares = health < Body.of(p).reflex.low(); } lost += Math.max(0, health - p.getHealth()); health = p.getHealth();
+        Reflex r = Body.of(p).reflex; if (Body.of(p).move == this && !dares && health < r.low()) return End.cant("your health is " + Math.round(health) + ", " + (r.below >= 0 ? "under the " + Math.round(r.below) + " you said to back off at" : "the next blows could kill you") + (killed > 0 ? "; killed " + tally() : ""));
         if (foe != null && !foe.isAlive()) { if (foe.isDeadOrDying()) killed++; foe = null; if (killed >= count) return End.done("killed " + tally()); }
         if (foe == null) { foe = p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(48), m -> m != p && !(m instanceof Player || m instanceof OwnableEntity o && o.getOwnerUUID() != null) && m.isAlive() && who.test(m) && Perception.aware(p, m) && p.hasLineOfSight(m)).stream().min(Comparator.comparingDouble(m -> m.distanceToSqr(p))).orElse(null);
             if (foe == null) return killed > 0 ? End.done("killed " + tally() + "; no other " + what + " in sight") : End.cant("no " + what + " in sight"); nearest = was = 99; apart = waited = 0; shoots = Boolean.TRUE.equals(bow); seen = foe.position(); }
@@ -66,7 +68,7 @@ public final class Fight implements Move {
         if (reaches && charge >= 1 && (!rising || foe instanceof Mob m && m.isWithinMeleeAttackRange(p))) k.hit = foe; // (no waiting for a critical one where it can hit him)
         waited = charge >= 1 && !reaches ? waited + 1 : 0;
         feet(k, left);
-        if (p.onGround() && !p.isInWater() && left <= 6 && (off - 6 * closing <= reach() - 0.1 || p.getEyePosition().add(0, 1.2, 0).distanceTo(Keys.near(p, foe)) <= reach() - 0.1) && p.level().noCollision(p, p.getBoundingBox().move(0, 1.1, 0)) && !(foe instanceof Creeper c && c.getSwellDir() > 0) && !(foe instanceof EnderMan) && Body.of(p).reflex.lands(k.walk, true, false) && after().stream().allMatch(m -> over(p.position(), m) > 2)) { k.jump = true; k.hit = null; } // (in a jump his eyes are level with an enderman's, and it's gone; else up now, charged and falling when it's there: half as much again)
+        if (p.onGround() && !p.isInWater() && left <= 6 && (off - 6 * closing <= reach() - 0.1 || p.getEyePosition().add(0, 1.2, 0).distanceTo(Keys.near(p, foe)) <= reach() - 0.1) && p.level().noCollision(p, p.getBoundingBox().move(0, 1.1, 0)) && !(foe instanceof Creeper c && c.getSwellDir() > 0) && !(foe instanceof EnderMan) && !(reaches && foe.getY() > p.getY() + 1) && Body.of(p).reflex.lands(k.walk, true, false) && after().stream().allMatch(m -> over(p.position(), m) > 2)) { k.jump = true; k.hit = null; } // (in a jump his eyes are level with an enderman's, and it's gone, and to one that stands higher he only comes nearer; else up now, charged and falling when it's there: half as much again)
         k.sprint = off > reach() + 0.8; // (up to it at a run; let go of before the hit, or it isn't a critical one)
         return null;
     }

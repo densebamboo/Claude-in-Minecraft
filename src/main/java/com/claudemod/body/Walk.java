@@ -120,6 +120,7 @@ public final class Walk implements Move {
         bestStep -= i; if (since < 0) { bestStep = -1; bestAt = g.tickCount; } path = on; i = 0; last = !w.unseen(); /* (going on, he's no nearer than he was) */ stops(g);
         if (told == 0) told = all; else if (all > 2 * told + 200) { told = all; Body.tell(g, "The way to " + Job.xyz(goal) + " is longer than it looked: about " + Math.round(all / 20) + " s from here, by " + Job.xyz(path.get(path.size() - 1).cell()) + ". You go on.", true); }
         if (!over) { long n = path.stream().filter(s -> s.c.set && deadly(g, s.under().below())).count(); if (over = n > 2) { Mob foe = foe(g); Body.tell(g, "Your way to " + Job.xyz(goal) + " goes " + n + " blocks on a bridge of yours over what would kill you" + (foe == null ? "." : "; the nearest " + foe.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " you know of is " + Math.round(foe.distanceTo(g)) + " off."), true); } }
+        if (!spent && !foot) { Way.Step a = path.get(0), z = path.get(path.size() - 1); int n = z.put + z.fell - a.put - a.fell, has = count(g, Walk::whole); if (n > 0) n += (int) path.stream().filter(s -> s.c.set && deadly(g, s.under().below())).count(); /* (the row beside: aside) */ if (spent = n > 0 && n >= has) Body.tell(g, "Your way to " + Job.xyz(goal) + " takes your last " + has + " blocks to set. You go on.", true); } // (the last 18 went on a bridge, and not a word)
         if (path.size() < 2 && !last) path = null;
         return null;
     }
@@ -250,7 +251,7 @@ public final class Walk implements Move {
         BlockHitResult h = Place.click(g, g.getEyePosition(), q, g.getInventory().getItem(slot), x -> true); if (h == null) return false;
         beside.add(q.asLong()); Place.set(g, k, h, slot, r -> { if (r > 0) Body.of(g).set.put(q, g.level().getBlockState(q).getBlock()); }); return true;
     }
-    private final LongOpenHashSet beside = new LongOpenHashSet(); private boolean over;
+    private final LongOpenHashSet beside = new LongOpenHashSet(); private boolean over, spent;
     private static Mob foe(ClaudeEntity g) { return Perception.known(g, Mob.class, m -> m instanceof Enemy).stream().findFirst().orElse(null); }
     /** Down from there it's lava, or too deep for his health, or nothing at all, for all he has seen. */
     private static boolean deadly(ClaudeEntity g, BlockPos p) {

@@ -94,6 +94,8 @@ public final class Keys {
         Vec3 at = near(p, e), eye = p.getEyePosition(); if (!(e instanceof net.minecraft.world.entity.monster.EnderMan)) return at;
         double r = p.entityInteractionRange() - 0.05, flat = at.subtract(eye).horizontalDistance(); return new Vec3(at.x, flat >= r ? e.getY() : Mth.clamp(eye.y - Math.sqrt(r * r - flat * flat), e.getY(), at.y), at.z);
     }
+    /** How far what's in his hand is charged. (A sword's 12.5 ticks come out as 0.99999994 on the twelfth: each blow waited a tick for nothing.) */
+    static float charge(ServerPlayer p) { float c = p.getAttackStrengthScale(0.5f); return c > 0.999f ? 1 : c; }
     /** In reach of a click, nothing solid between: the client's own rule. */
     public static boolean reaches(ServerPlayer p, Entity e) { Vec3 at = near(p, e); double r = p.entityInteractionRange(); return p.getEyePosition().distanceToSqr(at) <= r * r && open(p, p.getEyePosition(), at); }
     static boolean open(Entity p, Vec3 from, Vec3 to) { return p.level().clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS; }

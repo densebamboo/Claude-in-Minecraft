@@ -53,19 +53,19 @@ public final class Fight implements Move {
         if (foe.isInWater() && p.isInWater() && !p.onGround()) { // (swimming: at it, up and down too)
             End no = toward(foe.position(), 4, k); if (no != null && !no.ok() || apart > wait) return cant(no);
             if (no != null) { k.walk = foe.position().subtract(p.position()).multiply(1, 0, 1); k.look = foe.getBoundingBox().getCenter(); k.sprint = true; k.sneak = !p.isSwimming() && foe.getY() < p.getY(); }
-            if (Keys.reaches(p, foe)) { k.look = Keys.aim(p, foe); k.exact = true; if (p.getAttackStrengthScale(0.5f) >= 1) k.hit = foe; } return null;
+            if (Keys.reaches(p, foe)) { k.look = Keys.aim(p, foe); k.exact = true; if (Keys.charge(p) >= 1) k.hit = foe; } return null;
         }
         if (off > 6 || !hand || waited > 10 && off > reach()) { // (or half a second and his feet found no way in: fire, a fence)
             Vec3 to = under(foe.position(), up); if (to == null) { feet(k, 0); k.look = foe.getEyePosition(); return apart > wait ? cant(null) : null; } // (up in the air, over his hand's reach from the ground there)
             End no = toward(to, 2.5, k); if (no != null) { k.look = foe.getEyePosition(); if (no.ok()) feet(k, 0); } return no != null && !no.ok() || apart > wait ? cant(no) : null;
         }
         walk = null; if (apart > wait) return cant(null);
-        k.look = Keys.aim(p, foe); k.exact = true; double closing = Math.max(0, Math.min(0.5, was - off)); was = off; float charge = p.getAttackStrengthScale(0.5f); double delay = p.getCurrentItemAttackStrengthDelay(); int left = (int) Math.ceil((1 - charge) * delay);
+        k.look = Keys.aim(p, foe); k.exact = true; double closing = Math.max(0, Math.min(0.5, was - off)); was = off; float charge = Keys.charge(p); double delay = p.getCurrentItemAttackStrengthDelay(); int left = (int) Math.ceil((1 - charge) * delay);
         boolean reaches = Keys.reaches(p, foe), falling = !p.onGround() && p.getDeltaMovement().y < 0 && p.fallDistance > 0, rising = !p.onGround() && !falling && !p.isInWater() && !p.onClimbable();
         if (reaches && charge >= 1 && (!rising || foe instanceof Mob m && m.isWithinMeleeAttackRange(p))) k.hit = foe; // (no waiting for a critical one where it can hit him)
         waited = charge >= 1 && !reaches ? waited + 1 : 0;
         feet(k, left);
-        if (!archer() && p.onGround() && !p.isInWater() && left <= 6 && (off - 6 * closing <= reach() - 0.1 || p.getEyePosition().add(0, 1.2, 0).distanceTo(Keys.near(p, foe)) <= reach() - 0.1) && p.level().noCollision(p, p.getBoundingBox().move(0, 1.1, 0)) && !(foe instanceof Creeper c && c.getSwellDir() > 0) && !(foe instanceof EnderMan) && !(reaches && foe.getY() > p.getY() + 1) && Body.of(p).reflex.lands(k.walk, true, false) && after().stream().allMatch(m -> over(p.position(), m) > 2)) { k.jump = true; k.hit = null; } // (in a jump his eyes are level with an enderman's, and it's gone, and to one that stands higher he only comes nearer; else up now, charged and falling when it's there: half as much again)
+        if (!archer() && p.onGround() && !p.isInWater() && left <= 6 && (off - 6 * closing <= reach() - 0.1 || p.getEyePosition().add(0, 1.2, 0).distanceTo(Keys.near(p, foe)) <= reach() - 0.1) && p.level().noCollision(p, p.getBoundingBox().move(0, 1.1, 0)) && !(foe instanceof Creeper c && c.getSwellDir() > 0) && !(foe instanceof EnderMan) && !(reaches && foe.getY() > p.getY() + 1) && Body.of(p).reflex.lands(k.walk, true, false) && after().stream().allMatch(m -> over(p, p.position(), m) > 2)) { k.jump = true; k.hit = null; } // (in a jump his eyes are level with an enderman's, and it's gone, and to one that stands higher he only comes nearer; else up now, charged and falling when it's there: half as much again)
         k.sprint = off > reach() + (archer() ? 0 : 0.8); // (up to it at a run; let go of before the hit, or it isn't a critical one)
         return null;
     }
@@ -99,7 +99,7 @@ public final class Fight implements Move {
         var all = after(); int[] due = all.stream().mapToInt(Body.of(p).reflex::next).toArray();
         for (int i = -1; i < 8; i++) {
             Vec3 dir = i < 0 ? Vec3.ZERO : face.yRot((float) (i * Math.PI / 4)); Ghost z = new Ghost(p); boolean hot = false; for (int n = 0; n < ahead; n++) { z.tick(i < 0 ? null : dir, false, false); hot |= Reflex.burns(p.level(), p.getBoundingBox().move(z.at.subtract(me))); } Vec3 to = z.at; double cost = i < 0 ? 0.05 : 0; if (hot || !floor(p, to)) { if (i >= 0) continue; cost = 20; }
-            for (Mob m : all) { int n = over(to, m); cost += n == 1 ? 12 : n < 99 ? 6.0 / n : 0; }
+            for (Mob m : all) { int n = over(p, to, m); cost += n == 1 ? 12 : n < 99 ? 6.0 / n : 0; }
             for (int n = 0; n < due.length; n++) { Mob m = all.get(n); Vec3 v = new Vec3(m.getX() - m.xo, 0, m.getZ() - m.zo); double d = m.position().add(v.scale(ahead)).subtract(to).horizontalDistance(), its = theirs(m); int next = due[n];
                 if (d < its + 0.2 && !(m == foe && archer())) cost += (its + 0.2 - d) * (next <= ahead + 3 || next == 99 && !(m instanceof Creeper) ? 8 : m instanceof Creeper ? 30 : 1) * Math.max(0, 1 - waited / 40.0); // (one whose reach is longer than his: he goes in when standing out here gets him nothing)
                 if (m == foe) cost += Math.abs(d - (archer() ? 1.2 : left <= ahead ? mine - 0.25 : mine + 0.35)); }
@@ -111,7 +111,7 @@ public final class Fight implements Move {
     /** The one he fights and whoever else is after him, near enough to matter. */
     private java.util.List<Mob> after() { return Perception.known(p, Mob.class, p.getBoundingBox().inflate(10), m -> m.isAlive() && (m == foe || m.getTarget() == p)); }
     /** How many blocks a blow or a shot of that one throws him from there before he's over a drop; 99: not in six. (1.2 is the least: blocked, and steering against it.) */
-    private int over(Vec3 from, Mob m) {
+    static int over(ClaudeEntity p, Vec3 from, Mob m) {
         if (m instanceof net.minecraft.world.entity.monster.Blaze b && Body.of(p).reflex.calm(b)) return 99; // (between its bursts he can step up to the edge)
         Vec3 away = from.subtract(m.position()).multiply(1, 0, 1).normalize(); int least = 99; for (int i = 0; i < (m instanceof net.minecraft.world.entity.monster.hoglin.HoglinBase ? 8 : 1); i++) for (int n : new int[] {1, 2, 4, 6}) { Vec3 there = from.add(away.yRot(i * (float) Math.PI / 4).scale(n)); if (!p.level().noCollision(p, p.getBoundingBox().move(there.subtract(p.position())))) break; if (!ground(p, there)) { least = Math.min(least, n); break; } } return least; // (a hoglin throws any way at all, through a shield too: throwTarget turns it by up to 10 radians)
     }

@@ -222,12 +222,16 @@ public final class Mind {
     /** What his eyes pass while his hands are on something: a kind that's new to them he hears of once, with his next news. */
     private void eyes() {
         var level = (net.minecraft.server.level.ServerLevel) g.level(); if (eyes != null && eyes.level != level) eyes = null;
+        if (g.tickCount % 60 == 30 && !far.isEmpty()) { if (eyed != null && g.tickCount > 300) event("[body] New to your eyes: " + String.join(", ", far.entrySet().stream().map(e -> com.claudemod.director.Knowledge.id(e.getKey()) + " at " + Job.xyz(e.getValue()) + " (" + (int) Math.sqrt(e.getValue().distSqr(g.blockPosition())) + " off)").toList()) + ".", false); far.clear(); } // (his first looks round a place aren't news: all of it would be)
         if (eyes == null) { if (g.tickCount % 40 != 23) return; BlockPos me = g.blockPosition(); boolean still = me.equals(stood) && !me.equals(eyed); stood = me; if (!still && eyed != null && eyed.closerThan(me, 4)) return; /* (once more where he stops: a look begun two steps short of a doorway saw its wall, and in the doorway he never looked; stage 2962) */ eyes = new Tools.Eyes(level, g.blockPosition()); }
         if (!eyes.on(g, 1_000_000)) return;
         boolean first = eyed == null; eyed = eyes.from; var here = kinds.computeIfAbsent(level.dimension(), k -> new java.util.HashMap<>()); List<String> fresh = new ArrayList<>();
         eyes.found.forEach((k, q) -> { if (here.put(k, q) == null && !lookout.wants(k)) fresh.add(com.claudemod.director.Knowledge.id(k) + " at " + Job.xyz(q)); }); eyes = null;
         if (!first && !fresh.isEmpty()) event("[body] New to your eyes: " + String.join(", ", fresh) + ".", false); // (sat down in a place he knows, all of it would be)
     }
+    /** A block his far sight met: one he watches for he hears of at once, a kind new to him with his next news. */
+    public void glimpsed(net.minecraft.world.level.block.state.BlockState s, BlockPos q) { lookout.glimpsed(s, q); if (kinds.computeIfAbsent(g.level().dimension(), w -> new java.util.HashMap<>()).putIfAbsent(s.getBlock(), q) == null && !lookout.wants(s.getBlock())) far.put(s.getBlock(), q); }
+    private final Map<net.minecraft.world.level.block.Block, BlockPos> far = new LinkedHashMap<>();
     /** What he said he's watching for: told as it comes into his sight, and it wakes him. */
     final com.claudemod.director.Lookout lookout = new com.claudemod.director.Lookout();
     private void watch() { String s = g.tickCount % 20 == 15 ? lookout.tick(g) : null; if (s != null) event("[world] In sight now, what you're watching for: " + s + ".", true); }

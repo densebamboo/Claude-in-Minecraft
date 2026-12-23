@@ -368,7 +368,7 @@ public final class FarSight {
     }
     /** What he has seen further off that isn't plain land, in lumps: which way, how far, how big, of what. By tags and by what the biomes grow, whatever mod it's from, and no name to it: what it is he works out himself. "": nothing. */
     public static String standing(ClaudeEntity g, ServerLevel level) {
-        long t0 = System.nanoTime(), now = level.getGameTime(); Vec3 eye = g.getEyePosition(); BlockPos me = g.blockPosition(); List<Stood> left = new ArrayList<>(stood(g).values()); int n = left.size(); double reach = reach(level); left.removeIf(s -> !s.at.closerThan(me, reach) || PlaceCard.grows(level, level.getBiome(s.at), s.of));
+        long t0 = System.nanoTime(), now = level.getGameTime(); Vec3 eye = g.getEyePosition(); BlockPos me = g.blockPosition(); stood(g).values().removeIf(s -> level.isLoaded(s.at) && !level.getBlockState(s.at).is(s.of) && Perception.clear(level, eye, Vec3.atCenterOf(s.at))); List<Stood> left = new ArrayList<>(stood(g).values()); /* (without what he can see is gone) */ int n = left.size(); double reach = reach(level); left.removeIf(s -> !s.at.closerThan(me, reach) || PlaceCard.grows(level, level.getBiome(s.at), s.of));
         record Lump(List<Stood> of, int wide, int high, double off, BlockPos near) {} List<Lump> lumps = new ArrayList<>();
         while (!left.isEmpty()) {
             List<Stood> of = new ArrayList<>(List.of(left.remove(left.size() - 1)));
@@ -390,7 +390,7 @@ public final class FarSight {
     static View view(ClaudeEntity g) { if (views == null) views = new HashMap<>(); return views.computeIfAbsent(g.getUUID(), k -> new View()); }
     public static long maxScanNs(ClaudeEntity g) { return view(g).maxNs; }
     public static int lastRays(ClaudeEntity g) { return view(g).rays; }
-    public static void reset(ClaudeEntity g) { UUID id = g.getUUID(); if (views != null) views.remove(id); if (passed != null) passed.remove(id); if (houseCells != null) houseCells.remove(id); if (made != null) made.remove(id); if (looks != null) looks.remove(id); if (asked != null) asked.remove(id); if (misses != null) misses.remove(id); }
+    public static void reset(ClaudeEntity g) { UUID id = g.getUUID(); stood.keySet().removeIf(k -> k.startsWith(id + "|")); if (views != null) views.remove(id); if (passed != null) passed.remove(id); if (houseCells != null) houseCells.remove(id); if (made != null) made.remove(id); if (looks != null) looks.remove(id); if (asked != null) asked.remove(id); if (misses != null) misses.remove(id); }
 
     static double halton(int i, int base) { double f = 1, r = 0; i += 1; while (i > 0) { f /= base; r += f * (i % base); i /= base; } return r; }
     static Vec3 dirOf(Vec3 f, Vec3 r, Vec3 u, double a, double b) { return f.scale(Math.cos(a)).add(r.scale(Math.sin(a))).scale(Math.cos(b)).add(u.scale(Math.sin(b))).normalize(); }
@@ -469,6 +469,7 @@ public final class FarSight {
             tally.merge(what, 1, Integer::sum);
             if (ry.end() == UNLOADED) { unloaded++; unloadedAt = Math.min(unloadedAt, ry.dist()); }
             if (ry.end() == HIT && ry.dist() > 32 && PlaceCard.wild(ry.state())) { int k = Math.floorMod(Math.round(Math.toDegrees(Math.atan2(-d.x, d.z)) / 45.0), 8); if (v.fresh[k] == null) v.fresh[k] = new HashMap<>(); v.fresh[k].merge(level.getFluidState(ry.cell().above()).is(FluidTags.WATER) ? Blocks.WATER : ry.state().getBlock(), 1, Integer::sum); v.till[k] = Math.max(v.till[k], ry.dist()); } // (his eyes go through water: its bed is the sea)
+            if (ry.end() == HIT && g.mind != null) g.mind.glimpsed(ry.state(), ry.cell());
             if (ry.end() == HIT && !isSign(ry.state())) stands(g, ry.cell(), ry.state());
             if (ry.end() == HIT && isSign(ry.state())) {
                 addSeen(g, level, ry.cell(), ry.state(), ry.dist(), dense ? "a careful look" : "far sight");

@@ -243,7 +243,7 @@ public final class Tools {
         }
         if (at == null) at = place(g, to.toLowerCase(Locale.ROOT));
         if (at == null) { Entity e = nearest(g, to); if (e != null) { at = e.blockPosition(); if (within < 0) within = 3; } }
-        if (at == null && Knowledge.block(to) != null) { var s = Hands.seen(g, level, Knowledge.block(to), 48, 1); if (!s.isEmpty()) at = s.get(0); }
+        if (at == null && Knowledge.block(to) != null) { var b = Knowledge.block(to); var s = Hands.seen(g, level, x -> x.is(b), 1); if (!s.isEmpty()) at = s.get(0); }
         if (at == null) at = lastSaw(g, to);
         if (at == null) return Aim.none("failed: you don't know of any " + to + " here: not in your sight, not a place of yours, nobody by that name. `look` around, or give x y z.");
         BlockState there = level.isLoaded(at) ? level.getBlockState(at) : null; boolean solid = there != null && !there.getCollisionShape(level, at).isEmpty();
@@ -265,7 +265,7 @@ public final class Tools {
     /** The nearest creature of that kind or name he sees or has heard. */
     private static Entity nearest(ClaudeEntity g, String who) {
         var type = Knowledge.entity(who.toLowerCase(Locale.ROOT).trim().replace(' ', '_'));
-        return Perception.known(g, LivingEntity.class, g.getBoundingBox().inflate(48), e -> e != g && e.isAlive() && (e.getType() == type || e.getName().getString().equalsIgnoreCase(who))).stream().min(Comparator.comparingDouble(g::distanceToSqr)).orElse(null);
+        return Perception.known(g, LivingEntity.class, e -> e.getType() == type || e.getName().getString().equalsIgnoreCase(who)).stream().findFirst().orElse(null);
     }
 
     private static String dig(Mind m, Mind.Call c) {
@@ -300,7 +300,7 @@ public final class Tools {
 
     private static String attack(Mind m, Mind.Call c) {
         ClaudeEntity g = m.g; String who = str(c.in, "target"); Entity e = nearest(g, who);
-        if (e == null) return "failed: you neither see nor hear any " + who + " within 48.";
+        if (e == null) return "failed: you neither see nor hear any " + who + ".";
         String why = mayNot(m, whose(g, e), c.in, e instanceof ServerPlayer ? "that body" : "that " + Knowledge.id(e.getType())); if (why != null) return "failed: " + why;
         begin(m, c, true, 0); c.job.ask = Asked.dead(e); Job.said(g, "after the " + Knowledge.id(e.getType()) + " " + (int) g.distanceTo(e) + " off at " + Job.xyz(e.blockPosition()));
         if (g.distanceTo(e) > 24) g.tasks.add(new Task.GoTo(e.blockPosition(), 8));
@@ -320,8 +320,8 @@ public final class Tools {
             return steps(m, c, true, new Step("gui", "take " + what.replace("slot ", ""), n > 0 ? n : 64));
         }
         var all = Knowledge.itemsNamed(what); if (!what.isEmpty() && all.isEmpty()) return "failed: no item called " + what + " in this game.";
-        List<ItemEntity> there = g.level().getEntitiesOfClass(ItemEntity.class, g.getBoundingBox().inflate(32), i -> i.isAlive() && (what.isEmpty() || all.contains(i.getItem().getItem())) && lies(g, i) != null);
-        there.sort(Comparator.comparingDouble(g::distanceToSqr)); if (there.isEmpty()) return "failed: you see no " + (what.isEmpty() ? "things" : names(all)) + " lying about."; if (all.size() > 1) { var it = there.get(0).getItem().getItem(); there.removeIf(i -> !i.getItem().is(it)); } // (one name, two mods' things: the nearest one's)
+        List<ItemEntity> there = Perception.known(g, ItemEntity.class, i -> (what.isEmpty() || all.contains(i.getItem().getItem())) && lies(g, i) != null);
+        if (there.isEmpty()) return "failed: you see no " + (what.isEmpty() ? "things" : names(all)) + " lying about."; if (all.size() > 1) { var it = there.get(0).getItem().getItem(); there.removeIf(i -> !i.getItem().is(it)); } // (one name, two mods' things: the nearest one's)
         List<ItemEntity> ok = new ArrayList<>(); String no = null; int got = 0;
         for (ItemEntity i : there) { if (n > 0 && got >= n || ok.size() >= 16) break; String why = mayNot(m, whose(g, i), c.in, "the " + stack(i.getItem()) + " at " + Job.xyz(lies(g, i))); if (why != null) { no = why; continue; } ok.add(i); got += i.getItem().getCount(); }
         if (ok.isEmpty()) return "failed: " + no;
@@ -394,13 +394,12 @@ public final class Tools {
         Perception.lookAll(g); StringBuilder b = new StringBuilder(you(g));
         for (ServerPlayer p : g.getServer().getPlayerList().getPlayers()) if (p != g) b.append("\n").append(p.getGameProfile().getName()).append(": ").append(where(g, p));
         b.append("\n").append(Perception.describe(g).trim().replaceAll("\\s*\\n?lava by ear: none[^\n]*", ""));
-        List<String> lying = new ArrayList<>(); for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, g.getBoundingBox().inflate(32), i -> i.isAlive() && lies(g, i) != null)) if (lying.size() < 8) { String o = whose(g, i); lying.add(stack(i.getItem()) + (seen(g, i) ? " at " : " last seen at ") + Job.xyz(lies(g, i)) + (o == null ? "" : " (" + o + "'s)")); }
+        List<String> lying = new ArrayList<>(); for (ItemEntity i : Perception.known(g, ItemEntity.class, i -> lies(g, i) != null)) if (lying.size() < 8) { String o = whose(g, i); lying.add(stack(i.getItem()) + (seen(g, i) ? " at " : " last seen at ") + Job.xyz(lies(g, i)) + (o == null ? "" : " (" + o + "'s)")); }
         if (!lying.isEmpty()) b.append("\nOn the ground: ").append(String.join(", ", lying));
         String use = Hands.inSight(g); use = use.substring(use.indexOf("): ") + 3); if (!use.startsWith("none")) b.append("\nThings to use in your sight: ").append(use);
         b.append("\nThe ground from where you stand: ").append(String.join("; ", java.util.Arrays.stream(WAYS).map(w -> w + ": " + lay(g, level, w)).toList())).append(".");
-        b.append("\nBlocks in your sight, the nearest of each kind: ").append(blocks(g, level)); List<BlockPos> doors = new ArrayList<>(); BlockPos me = g.blockPosition();
-        for (BlockPos q : BlockPos.betweenClosed(me.offset(-32, -8, -32), me.offset(32, 10, 32))) { if (!level.isLoaded(q)) continue; BlockState s = level.getBlockState(q); if (s.getBlock() instanceof DoorBlock && s.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER && ClaudeLife.canSee(g, level, q)) doors.add(q.immutable()); }
-        doors.sort(Comparator.comparingDouble(q -> q.distSqr(me))); doors.forEach(q -> shown(g, level, q)); if (!doors.isEmpty()) b.append("\nDoors you see: ").append(String.join("; ", doors.stream().limit(12).map(q -> doorway(g, level, q)).toList()));
+        b.append("\nBlocks in your sight, the nearest of each kind: ").append(blocks(g, level)); List<BlockPos> doors = Hands.seen(g, level, s -> s.getBlock() instanceof DoorBlock && s.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER, 24, 12); // (near ones: a search of all the land for a door each look costs half a tick, and far off the building itself is told)
+        doors.forEach(q -> shown(g, level, q)); if (!doors.isEmpty()) b.append("\nDoors you see: ").append(String.join("; ", doors.stream().map(q -> doorway(g, level, q)).toList()));
         String far = FarSight.standing(g, level), land = FarSight.land(g); if (!far.isEmpty()) b.append("\nStanding further off, not plain land, as much of each as you've seen: ").append(far).append("."); if (!land.isEmpty()) b.append("\nThe land further off: ").append(land).append(".");
         return b.append("\n").append(Clocks.describe(g, level).trim()).toString();
     }
@@ -469,9 +468,10 @@ public final class Tools {
 
     /** What they look at, as he can tell from their head: him, a creature or a block. Null: he can't see them, or it's the open air. */
     static String gaze(ClaudeEntity g, ServerPlayer p) {
-        if (!Whereabouts.seesNow(g, p)) return null; var bh = ClaudeLife.lookedAt(g, p);
-        var look = p.getViewVector(1f).scale(20); var hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(p, p.getEyePosition(), p.getEyePosition().add(look), p.getBoundingBox().expandTowards(look).inflate(1), e -> e != p && e.isPickable(), 400);
+        if (!Whereabouts.seesNow(g, p)) return null; var bh = ClaudeLife.lookedAt(g, p); var level = (ServerLevel) g.level(); var far = bh != null ? null : FarSight.cast(level, p.getEyePosition(), p.getViewVector(1f), FarSight.reach(level)); double end = far == null ? 20 : far.dist();
+        var look = p.getViewVector(1f).scale(end); var hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(p, p.getEyePosition(), p.getEyePosition().add(look), p.getBoundingBox().expandTowards(look).inflate(1), e -> e != p && e.isPickable() && (e.distanceTo(p) <= 20 || Perception.seesNow(g, e)), end * end);
         if (hit != null && hit.getType() != HitResult.Type.MISS && (bh == null || hit.getLocation().distanceToSqr(p.getEyePosition()) < bh.getLocation().distanceToSqr(p.getEyePosition()))) return hit.getEntity() == g ? "you" : "a " + Knowledge.id(hit.getEntity().getType()) + " at " + Job.xyz(hit.getEntity().blockPosition());
+        if (far != null && far.end() == FarSight.HIT) return FarSight.seeCell(g, level, far.cell()) == null ? "something " + Perception.compassOf(p.getViewVector(1f)) + " that you can't see from here" : "the " + Knowledge.id(far.state().getBlock()) + " at " + Job.xyz(far.cell()) + ", " + (int) far.dist() + " from them"; // (their look goes as far as anyone's; his own eyes say what's there)
         return bh == null ? null : "the " + Knowledge.id(g.level().getBlockState(bh.getBlockPos()).getBlock()) + " at " + Job.xyz(bh.getBlockPos());
     }
     /** Who else is on and where, as he knows it: said with the morning (N35, "morning, where u at" with them three blocks off; stage 2929). */

@@ -7,11 +7,11 @@ import com.claudemod.director.PlaceCard;
 import com.claudemod.director.Primitives;
 import com.claudemod.director.Structures;
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Perception;
 import com.claudemod.entity.life.BaseChoice;
 import com.claudemod.entity.life.Task;
 import com.claudemod.entity.life.TempLedger;
 import com.claudemod.entity.nav.ActionPath;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -141,7 +141,7 @@ public final class Broken {
         if (at.dimension() != g.level().dimension()) return "in the " + at.dimension().location().getPath();
         if (Job.on(g) != null && java.util.stream.Stream.concat(java.util.stream.Stream.ofNullable(g.currentTask), g.tasks.stream()).anyMatch(t -> t instanceof Task.Place p && p.pos().equals(at.pos()))) return "your hands still have it to do";
         int n = onHim(g, h); if (n > 0) return "you have " + n + " on you" + (h.why.isEmpty() ? "" : "; it didn't go in: " + h.why);
-        ItemEntity i = g.level().getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(at.pos()).inflate(16), x -> x.isAlive() && x.getItem().is(h.was.getBlock().asItem()) && Tools.lies(g, x) != null).stream().min(Comparator.comparingDouble(g::distanceToSqr)).orElse(null);
+        ItemEntity i = Perception.known(g, ItemEntity.class, x -> x.getItem().is(h.was.getBlock().asItem()) && Tools.lies(g, x) != null).stream().findFirst().orElse(null);
         return "none on you" + (i == null ? "" : ", one lies at " + Job.xyz(Tools.lies(g, i)) + (g.inventory.hasRoomFor(new ItemStack(i.getItem().getItem())) ? "" : ", and there's no room for it in your pack"));
     }
     private static String some(List<String> l, String sep) { return some(l, sep, 6); }

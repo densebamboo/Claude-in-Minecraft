@@ -134,7 +134,7 @@ public final class Perception {
         Vec3 eye = g.getEyePosition();
         Vec3 r = f.cross(new Vec3(0, 1, 0)); r = r.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : r.normalize(); Vec3 u = r.cross(f).normalize();
         for (net.minecraft.world.entity.player.Player pl : level.players()) if (pl != g && tagSeen(level, pl, eye, f, r, u)) m.tagged.put(pl.getUUID(), new Contact(pl.getUUID(), pl.getType(), pl.position(), now, How.SEEN, "nametag"));
-        for (Entity e : level.getEntities(g, g.getBoundingBox().inflate(128), e -> e.isAlive() && !(e instanceof ExperienceOrb))) {
+        for (Entity e : level.getEntities(g, g.getBoundingBox().inflate(RENDER), e -> e.isAlive() && !(e instanceof ExperienceOrb))) {
             if (sees(g, level, e, eye, f, r, u)) { m.seen.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), now, How.SEEN, null)); if (e instanceof net.minecraft.world.entity.npc.Villager) FarSight.villager(g, level, e.position()); }
             else if (e.distanceTo(g) <= TOUCH) m.felt.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), now, How.FELT, null));
         }
@@ -227,7 +227,7 @@ public final class Perception {
      * And see-through besides: ice and the like, what's climbed (a ladder's rungs), leaves (clear() counts them).
      */
     static VoxelShape stops(BlockState s, BlockGetter l, BlockPos p) {
-        return s.canOcclude() ? s.getShape(l, p) : s.getBlock() instanceof HalfTransparentBlock || s.is(BlockTags.CLIMBABLE) || s.is(BlockTags.LEAVES) || s.is(Tags.Blocks.GLASS_BLOCKS) ? Shapes.empty() : s.getVisualShape(l, p, CollisionContext.empty());
+        return s.canOcclude() ? s.getShape(l, p) : s.getBlock() instanceof HalfTransparentBlock || s.getRenderShape() == net.minecraft.world.level.block.RenderShape.INVISIBLE && !s.hasBlockEntity() /* (a barrier: nobody sees one) */ || s.is(BlockTags.CLIMBABLE) || s.is(BlockTags.LEAVES) || s.is(Tags.Blocks.GLASS_BLOCKS) ? Shapes.empty() : s.getVisualShape(l, p, CollisionContext.empty());
     }
     /** A block in his view now (in the frustum, out to 20 chunks, its centre or an open face with nothing opaque before it). */
     public static boolean seesBlock(ClaudeEntity g, ServerLevel level, BlockPos b) {
@@ -356,7 +356,7 @@ public final class Perception {
      * position after only hearing it knows a little more than the ear says; believedAt() is there for the rules that aim.
      */
     public static <T extends Entity> List<T> known(ClaudeEntity g, Class<T> cls, AABB box, Predicate<? super T> p) {
-        return g.level().getEntitiesOfClass(cls, box, e -> p.test(e) && (cls != net.minecraft.world.entity.monster.Monster.class || com.claudemod.director.MobCard.threat(e, g)) && /* ("monsters about?": one that starts nothing on him is none, whatever its class; stage 2885. Ask for Mob to find a calm one) */ aware(g, e) && !caveBelow(g, e, believedAt(g, e)));
+        return g.level().getEntitiesOfClass(cls, box, e -> p.test(e) && (cls != net.minecraft.world.entity.monster.Monster.class || com.claudemod.director.MobCard.threat(e, g)) && /* ("monsters about?": one that starts nothing on him is none, whatever its class; stage 2885. Ask for Mob to find a calm one) */ (aware(g, e) || e instanceof net.minecraft.world.entity.item.ItemEntity && lastSeen(g, e) != null) /* (a thing lying about stays where it lay: a minute) */ && !caveBelow(g, e, believedAt(g, e)));
     }
     /** By day, up top: a hostile he only hears, in the ground under him (deeper than his ear could be wrong by), has to find a cave's way up into the sun first: no threat out here till he sees it, as a player on the surface lets cave sounds be (live 09:10-09:55 11-29 World 17: the whole day in dirt covers for zombies and skeletons heard 5-13 down, none ever seen; stage 1817). */
     static boolean caveBelow(ClaudeEntity g, Entity e, Vec3 at) {
@@ -368,6 +368,8 @@ public final class Perception {
         return me.getY() >= lv.getHeight(hm, me.getX(), me.getZ()) - 4 && at.y < g.getY() - deep && at.y < lv.getHeight(hm, p.getX(), p.getZ()) - deep; // (he's up top, and it's in the rock under him)
     }
     public static <T extends Entity> List<T> known(ClaudeEntity g, Class<T> cls, AABB box) { return known(g, cls, box, e -> true); }
+    /** The same as far as his eyes and ears go, the nearest first: the one look for all his tools and his body, so none has a range of its own. */
+    public static <T extends Entity> List<T> known(ClaudeEntity g, Class<T> cls, Predicate<? super T> p) { List<T> l = known(g, cls, g.getBoundingBox().inflate(RENDER), e -> e != g && e.isAlive() && p.test(e)); l.sort(java.util.Comparator.comparingDouble(g::distanceToSqr)); return l; }
 
     /** For his planner: what he sees and hears, with a compass direction and distance, nearest first. */
     public static String describe(ClaudeEntity g) {

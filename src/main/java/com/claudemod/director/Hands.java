@@ -126,8 +126,10 @@ public final class Hands {
     static String asked(String t) { return t.replace(DONE, "").trim(); }
 
     /** That block where he sees it (or it's his own), nearest first. */
+    /** Those he sees, the nearest first, as far as his eyes go (none within 24: `far`): the one look for blocks, so no tool has a range of its own. */
+    public static List<BlockPos> seen(ClaudeEntity g, ServerLevel level, java.util.function.Predicate<BlockState> b, int max) { var l = seen(g, level, b, 24, max); return l.isEmpty() ? far(g, level, b, new int[1]) : l; }
     public static List<BlockPos> seen(ClaudeEntity g, ServerLevel level, Block b, int r, int max) { return seen(g, level, s -> s.is(b), r, max); }
-    static List<BlockPos> seen(ClaudeEntity g, ServerLevel level, java.util.function.Predicate<BlockState> b, int r, int max) {
+    public static List<BlockPos> seen(ClaudeEntity g, ServerLevel level, java.util.function.Predicate<BlockState> b, int r, int max) {
         BlockPos me = g.blockPosition(); List<BlockPos> out = new ArrayList<>();
         for (BlockPos q : BlockPos.betweenClosed(me.offset(-r, -8, -r), me.offset(r, 8, r)))
             if (level.isLoaded(q) && b.test(level.getBlockState(q)) && (ClaudeLife.canSee(g, level, q) || Perception.seesFluid(g, level, q) || Primitives.ownBuild(g, q) != null)) out.add(q.immutable()); // (water and lava stop no ray of canSee's: "no water in your sight" two blocks from the lake)
@@ -655,21 +657,21 @@ public final class Hands {
         return out.size() > 5 ? new ArrayList<>(out.subList(0, 5)) : out;
     }
 
-    /** find <thing>: where the block is in his sight, the mob he knows of, the item on him or lying about (within 24; none there: the block as far as he sees). */
+    /** find <thing>: where the block is in his sight, the mob he knows of, the item on him or lying about, as far as he sees. */
     public static String find(ClaudeEntity g, ServerPlayer player, Skills.Step st) {
         ServerLevel level = (ServerLevel) g.level(); List<String> w = words(target(st));
         if (w.isEmpty()) return refuse("find", "find", "find takes a block's, mob's or item's name");
         String name = w.get(0); var b = Knowledge.blocks(name); var et = Knowledge.entities(name); var it = Knowledge.items(name); // (a general word, "bed", "wool", is everything the game lists under it)
         if (b == null && et == null && it == null) return refuse("find", "find " + name, "nothing called that in this game" + Knowledge.like(name));
-        List<String> parts = new ArrayList<>(); int[] to = {b == null ? 24 : 0};
+        List<String> parts = new ArrayList<>(); int[] to = {0};
         for (int pass = 0; pass < 2 && parts.isEmpty(); pass++) { // (none he knows of: a look round, as a player turns his head, and then the answer; "find villager -> none in sight within 24" twice with it 4 blocks behind him, bench 15 by chat 03:25 12-12)
         if (pass == 1) { Perception.lookAll(g); ClaudeMod.LOGGER.info("[Claude hands] find {}: none he knows of as he stands, a look round first (Hands.find)", name); }
         if (b != null) { List<BlockPos> ps = seen(g, level, b.and(x -> !secondHalf(x)), 24, 5); if (ps.isEmpty()) ps = seen(g, level, b, 24, 5); if (ps.isEmpty() && pass == 1) ps = far(g, level, b, to); // (a bed or a door is one thing, by its first half; the other when only that shows)
             if (!ps.isEmpty()) { ps.forEach(q -> com.claudemod.body.Body.saw(g, q)); StringBuilder sb = new StringBuilder(); for (int i = 0; i < ps.size(); i++) sb.append(i > 0 && level.getBlockState(ps.get(i)).is(level.getBlockState(ps.get(i - 1)).getBlock()) ? ", " : (i > 0 ? "; " : "") + Knowledge.id(level.getBlockState(ps.get(i)).getBlock()) + " in sight at ").append(Primitives.xyz(ps.get(i))).append(" (").append((int) Math.sqrt(ps.get(i).distSqr(g.blockPosition()))).append(" off)").append(stateOf(level.getBlockState(ps.get(i)))); parts.add(sb + Shown.of(g, level, ps.get(0))); } } // (what the nearest one shows, as he looks for it)
-        if (et != null) { List<Entity> es = new ArrayList<>(Perception.known(g, Entity.class, g.getBoundingBox().inflate(32), e -> et.test(e.getType()) && e.isAlive() && e != g)); es.sort(Comparator.comparingDouble(g::distanceToSqr));
+        if (et != null) { List<Entity> es = Perception.known(g, Entity.class, e -> et.test(e.getType()));
             if (!es.isEmpty()) { StringBuilder sb = new StringBuilder(es.size() + " " + name + " about, at "); for (int i = 0; i < Math.min(5, es.size()); i++) sb.append(i > 0 ? ", " : "").append(Primitives.xyz(es.get(i).blockPosition())).append(" (").append(kind(es.get(i)).isEmpty() ? "" : kind(es.get(i)).trim() + ", ").append((int) g.distanceTo(es.get(i))).append(" off)"); parts.add(sb.toString()); } }
         if (it != null) { int on = g.inventory.count(it); if (on > 0) parts.add(on + " " + name + " on me");
-            List<net.minecraft.world.entity.item.ItemEntity> lying = Perception.known(g, net.minecraft.world.entity.item.ItemEntity.class, g.getBoundingBox().inflate(24), e -> it.test(e.getItem()));
+            List<net.minecraft.world.entity.item.ItemEntity> lying = Perception.known(g, net.minecraft.world.entity.item.ItemEntity.class, e -> it.test(e.getItem()));
             if (!lying.isEmpty()) parts.add(Knowledge.id(lying.get(0).getItem().getItem()) + " lying at " + Primitives.xyz(lying.get(0).blockPosition())); }
         }
         int cut = name.lastIndexOf('_'); var kin = parts.isEmpty() && b != null && cut > 0 ? Knowledge.blocks(name.substring(cut + 1)) : null; // (the general word its name ends in: another colour of bed is still a bed; rr-audit 18:19:45 12-21 "find white_bed: none in sight" by a magenta one; stage 2874)

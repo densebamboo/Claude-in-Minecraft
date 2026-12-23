@@ -1,6 +1,5 @@
 package com.claudemod.body;
 
-import java.util.Comparator;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -33,8 +32,8 @@ final class Hand {
     private static int num(JsonObject in, String k) { return in.has(k) ? Math.max(0, in.get(k).getAsInt()) : 0; }
     private static final Pattern XYZ = Pattern.compile("(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)");
     static BlockPos xyz(String s) { var x = XYZ.matcher(s); return x.matches() ? new BlockPos(Integer.parseInt(x.group(1)), Integer.parseInt(x.group(2)), Integer.parseInt(x.group(3))) : null; }
-    /** The nearest he sees that goes by that name: its own, or its kind's. */
+    /** The nearest he sees that goes by that name, its own or its kind's, as he turns his head for it. */
     static Entity near(ClaudeEntity g, String name) {
-        String w = name.replaceFirst("^\\w+:", "").replace('_', ' '); return g.level().getEntities(g, g.getBoundingBox().inflate(48), e -> e.isAlive() && !e.isSpectator() && (e.getName().getString().equalsIgnoreCase(w) || e.getType().getDescription().getString().equalsIgnoreCase(w) || net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath().replace('_', ' ').equalsIgnoreCase(w)) && g.hasLineOfSight(e)).stream().min(Comparator.comparingDouble(e -> e.distanceToSqr(g))).orElse(null);
+        String w = name.replaceFirst("^\\w+:", "").replace('_', ' '); com.claudemod.entity.life.Perception.lookAll(g); return com.claudemod.entity.life.Perception.known(g, Entity.class, e -> (e.getName().getString().equalsIgnoreCase(w) || e.getType().getDescription().getString().equalsIgnoreCase(w) || net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath().replace('_', ' ').equalsIgnoreCase(w)) && com.claudemod.entity.life.Perception.seesNow(g, e)).stream().findFirst().orElse(null);
     }
 }

@@ -26,7 +26,7 @@ public final class Body {
     static boolean theirs(JsonObject in) { return in.has("theirs") && in.get("theirs").getAsBoolean(); }
 
     private final ClaudeEntity g;
-    private Move move;
+    Move move;
     public final Reflex reflex;
     /** What was pressed last. */
     public Keys keys;

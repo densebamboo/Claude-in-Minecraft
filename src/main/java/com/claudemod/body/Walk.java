@@ -192,6 +192,7 @@ public final class Walk implements Move {
         int slot = inv.items.stream().filter(Walk::builds).map(ItemStack::getItem).max(java.util.Comparator.comparingInt(inv::countItem)).map(x -> Place.slot(g, t -> t.is(x))).orElse(-1); if (slot < 0) { out(a, b); return true; }
         BlockHitResult h = Place.in(g, p) != null ? null : Place.click(g, g.getEyePosition(), p, inv.getItem(slot), x -> true); Vec3 d = (up ? a : b).at().subtract(g.position());
         if (h != null) Place.set(g, k, h, slot, r -> { if (r > 0) { set.add(p); soughtAt = -100; } else out(a, b); });
+        if (!up && !g.onGround()) return false; // (his feet stay with the leap: with W held toward that block nothing braked him, and he shot past the corner where his bridge began)
         if (up) { k.walk = d.horizontalDistance() < 0.05 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); k.sneak |= g.onGround() && d.horizontalDistance() > 0.2; k.jump = d.horizontalDistance() < 0.2 && g.getDeltaMovement().horizontalDistance() < 0.1; }
         else { k.walk = new Vec3(d.x, 0, d.z); k.sprint = Keys.canSprint(g); Ghost z = new Ghost(g); z.tick(k.walk.normalize(), false, k.sprint && h == null); if (h == null && !z.ground) k.sneak = true; } // (over the edge next tick, and no block there yet: held on it)
         if (stuck(g, along(g.position()), 40)) held(g, a, b); return true;

@@ -110,8 +110,11 @@ public final class Reflex {
     private final java.util.List<Projectile> flying = new java.util.ArrayList<>();
     /** With a bow drawn on him, near enough that a step once the arrow's in the air comes late. */
     private final java.util.List<Mob> drawn = new java.util.ArrayList<>();
-    /** What his body does by itself this tick; null: nothing. */
+    /** What his body does by itself this tick, and why; null: nothing. Whoever takes a key says it here: that's all his mind gets to hear of it (Body.own). */
     public String does;
+    void because(String why) { if (does == null) does = why; else if (!does.contains(why)) does += "; " + why; }
+    /** He has been told that already, as it began; his shield up and a swing beside it are no news. */
+    boolean heard() { return does != null && told.stream().anyMatch(s -> s.contains(does.split(", your shield up|, a swing at")[0])); }
 
     Reflex(ClaudeEntity p) { this.p = p; }
 
@@ -119,7 +122,7 @@ public final class Reflex {
         bolts = keeps = false; acts(k); if (!bolts) floor(k); if (!keeps) run = null; else lost();
         if (k.hit != null && !p.onGround() && p.isSprinting() && lands(k.walk, false, k.sprint, 1) && !lands(k.walk, false, false, 0.6)) k.hit = null; // (a blow at a sprint takes four tenths of his pace, Player.attack: in the middle of a leap he fell short by it)
         if (p.tickCount % 5 == 0 && !(Body.of(p).move instanceof Fight)) warns();
-        if (p.isInWater() && (p.isUnderWater() || !p.onGround()) && k.walk.lengthSqr() < 1e-6 && !k.jump && !k.sneak && k.work == null && !Window.up(p)) k.jump = true; // (nothing to do, or he's still finding the way: his head stays over the water)
+        if (p.isInWater() && (p.isUnderWater() || !p.onGround()) && k.walk.lengthSqr() < 1e-6 && !k.jump && !k.sneak && k.work == null && !Window.up(p)) { k.jump = true; because("you tread water, your head over it"); } // (nothing to do, or he's still finding the way: his head stays over the water)
     }
     /** What his order has lost to that: ticks without a turn, and where he was at the first of them. He hears it after 8 s, and each time it has doubled (death 28, the dragon run of 12-23: 95 s and 110 blocks away from the hole he was digging, and no word of it; stage 3120). */
     private Move order; private int lost; private Vec3 left;
@@ -178,7 +181,7 @@ public final class Reflex {
         if (blow != null && !(flying.isEmpty() && drawn.isEmpty()) && (!shield() || p.getTicksUsingItem() + blow.in < 5 /* (up too late) */) && !stays) dodge(k, blow.in);
         if (backs && (!shot || !shield())) { if (hitBack && on != null && !(on instanceof Creeper) && k.work == null) { k.slot = weapon(p, on); if (Keys.charge(p) >= 1) { k.look = Keys.aim(p, on); k.exact = true; k.hit = on; } } note(dies ? after : archer != null ? archer : after, k); return; } // (a blow throws it back: that's getting off too) // (his shield is for what lands on his way too)
         if (on == null && !shot) {
-            if (stands && hitBack && after != null && k.slot < 0 && k.work == null && !p.isUsingItem()) k.slot = weapon(p, after); // (no way off: what he takes up has to charge, so it's in his hand before that one is in his reach)
+            if (stands && hitBack && after != null && k.slot < 0 && k.work == null && !p.isUsingItem()) { k.slot = weapon(p, after); because("one is on its way to you, so you hold what you hit with"); } // (no way off: what he takes up has to charge, so it's in his hand before that one is in his reach)
             if (hid || p.tickCount - last > QUIET) meal(k); return; }
         boolean waits = digs && k.work != null && on != null && hitBack && !stays; if (waits) k.work = null; // (a click takes a tick; a dig has to wait: each swing throws the block half dug away)
         if (hitBack && on instanceof Creeper && on != k.foe) { // (three blocks light it, and his sword reaches a little further: it comes to him, he doesn't walk into that)
@@ -322,7 +325,7 @@ public final class Reflex {
 
     // ---- his feet ----
     /** Blocks he has been burnt by for stepping on them: true, crouching keeps it off; false, he was crouching. */
-    private final Map<net.minecraft.world.level.block.Block, Boolean> burnt = new HashMap<>(); private int hurtWas, onHot = -QUIET;
+    private final Map<net.minecraft.world.level.block.Block, Boolean> burnt = new HashMap<>(); private int hurtWas;
     /** A floor that burns who steps on it lets one who crouches be: he crouches each tick that ends with him on one, whatever else he's at. Not the tick he leaves it: a jump costs nothing, a step off its edge one burn (crouching, he'd never get over that). */
     private void floor(Keys k) {
         var d = p.getLastDamageSource(); if (p.hurtTime > hurtWas && d != null && d.is(net.minecraft.tags.DamageTypeTags.BURN_FROM_STEPPING) && !d.is(net.minecraft.world.damagesource.DamageTypes.CAMPFIRE)) burnt.put(p.level().getBlockState(p.getOnPosLegacy()).getBlock(), !p.isShiftKeyDown()); hurtWas = p.hurtTime; // (the campfire's is for being in it)
@@ -330,7 +333,7 @@ public final class Reflex {
         Ghost z = new Ghost(p); z.tick(k.walk == null || k.walk.horizontalDistanceSqr() < 1e-6 ? null : k.walk.multiply(1, 0, 1).normalize(), k.jump, k.sprint && p.isSprinting()); if (!z.ground) return;
         AABB b = p.getBoundingBox().move(z.at.subtract(p.position())); BlockPos on = p.level().findSupportingBlock(p, new AABB(b.minX, b.minY - 1e-6, b.minZ, b.maxX, b.minY, b.maxZ)).map(c -> c.atY(net.minecraft.util.Mth.floor(z.at.y - 0.2))).orElse(null); if (on == null) return; // (Entity.getOnPosLegacy)
         var s = p.level().getBlockState(on); if (!burnt.getOrDefault(s.getBlock(), net.minecraft.world.level.pathfinder.WalkNodeEvaluator.isBurningBlock(s) && !s.is(net.minecraft.tags.BlockTags.CAMPFIRES))) return;
-        k.sneak = true; if (p.tickCount - onHot > QUIET) Body.tell(p, "You're on " + s.getBlock().getName().getString().toLowerCase(java.util.Locale.ROOT) + " at " + Fight.at(Vec3.atLowerCornerOf(on)) + ": it burns whoever steps on it, not whoever crouches. You crouch as long as you're on it.", false); onHot = p.tickCount;
+        k.sneak = true; because("you're on " + Way.name(s) + ", and it burns whoever steps on it, not whoever crouches");
     }
     /** Which way something threw him: a hit (behind a shield too), or a jolt his legs can't give (a sprint-jump: 0.33 in a tick); null: nothing did, or he's got his feet back. And his pace the tick before. */
     private Vec3 flung, pace = Vec3.ZERO; private int hurtBefore;
@@ -338,7 +341,7 @@ public final class Reflex {
     private boolean thrown(Keys k) {
         Vec3 v = p.getDeltaMovement().multiply(1, 0, 1); double jolt = p.isFallFlying() || p.isPassenger() ? 0 : v.distanceTo(pace); if (jolt > 0.35 && v.length() > 0.45 || jolt > 0.1 && p.hurtTime > hurtBefore) flung = v; else if (flung != null && (p.isInWater() || p.onGround() && v.length() < 0.1)) flung = null; pace = v; hurtBefore = p.hurtTime;
         if (flung == null && (p.onGround() || k.foe == null && (k.coast || k.walk.lengthSqr() > 1e-6)) || lands(k.walk, k.jump, k.sprint)) return false;
-        k.jump = false; if (p.onGround()) { k.sneak = true; return false; }
+        k.jump = false; if (p.onGround()) { k.sneak = true; because("you hold on to the edge, or you'd go over it"); return false; }
         Vec3 back = v.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : v.scale(-1).normalize(), to = back; for (int i = 0; i < 8; i++) { Vec3 d = back.yRot((i + 1) / 2 * (i % 2 == 0 ? 1 : -1) * (float) Math.PI / 4); if (lands(d, false, true)) { to = d; break; } }
         k.walk = to; k.sprint = true; k.sneak = false; k.use = null; if (!k.exact) k.look = null; return true;
     }
@@ -364,7 +367,7 @@ public final class Reflex {
         if (k.top && p.getAirSupply() > 60) up = false; // (he gets the rest of it on his way)
         if (!p.isUnderWater() || p.hasEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING)) { trail.clear(); trail.add(BlockPos.containing(p.getEyePosition())); said = Integer.MAX_VALUE;
             if (!up || p.getAirSupply() >= p.getMaxAirSupply() || p.onGround() && !p.isInWater()) { up = false; return null; }
-            k.jump = true; k.sneak = false; if (k.look != null && k.look.y < p.getEyeY()) k.look = null; return null; // (his way goes on, along the top, till his breath is full; a tick out of the water as he bobs isn't the end of it)
+            k.jump = true; k.sneak = false; if (k.look != null && k.look.y < p.getEyeY()) k.look = null; because("you stay at the top till your breath is full"); return null; // (his way goes on, along the top, till his breath is full; a tick out of the water as he bobs isn't the end of it)
         }
         BlockPos eye = BlockPos.containing(p.getEyePosition()); int been = trail.indexOf(eye); if (been >= 0) trail.subList(been + 1, trail.size()).clear(); else if (!trail.isEmpty()) trail.add(eye);
         if (p.tickCount % 5 == 0 || air == null) { // (straight up first: he sees that far through water, and nothing is surer; death 41: the nearest air was a cave under the lake's bed)
@@ -502,6 +505,6 @@ public final class Reflex {
         if (!eats || Window.up(p) || k.use != null || k.hit != null || k.exact || p.getFoodData().getFoodLevel() >= 20) return; int miss = 20 - p.getFoodData().getFoodLevel(), heal = p.getHealth() < p.getMaxHealth() && miss > 2 ? miss - 2 : 99, best = -1, fits = -1; // (from 18 on he heals: hurt, the smallest that gets him there, else the biggest that fits whole)
         for (int i = 0; i < 36; i++) { var s = p.getInventory().getItem(i); var f = s.getFoodProperties(p); if (f == null || !f.effects().isEmpty() || raw.computeIfAbsent(s.getItem(), this::cooks) != late) continue; int worth = f.nutrition() >= heal ? 99 - f.nutrition() : f.nutrition() <= miss ? f.nutrition() : -1; if (worth > fits) { best = i; fits = worth; } }
         if (best < 0 && !late && (miss >= 14 || heal < 99)) { meal(k, true); return; }
-        if (best < 0) return; k.slot = best; k.use = InteractionHand.MAIN_HAND; k.work = null; meal = k; fed = p.getFoodData().getFoodLevel();
+        if (best < 0) return; k.slot = best; k.use = InteractionHand.MAIN_HAND; k.work = null; meal = k; fed = p.getFoodData().getFoodLevel(); because("you're hungry and nothing is on you, so you eat"); told.add(does); // (what he ate he's told as it's down)
     }
 }

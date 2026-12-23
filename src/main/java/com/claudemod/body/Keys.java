@@ -50,6 +50,9 @@ public final class Keys {
     /** The click his next step stands on. Something else took it, or his hand is at something (a shield up, a meal): he crouches, or his feet go on over the edge (death 45). */
     Runnable floor;
 
+    /** What of it Body.own holds against what's pressed in the end. */
+    Keys copy() { Keys k = new Keys(); k.walk = walk; k.jump = jump; k.sneak = sneak; k.use = use; k.hit = hit; k.slot = slot; k.work = work; return k; }
+
     public void press(ServerPlayer p) {
         if (walk == null) walk = Vec3.ZERO;
         var inv = p.getInventory(); boolean swapped = slot >= 0 && slot != inv.selected, using = p.isUsingItem();
@@ -71,9 +74,11 @@ public final class Keys {
         feet(p, go ? walk : Vec3.ZERO, yaw, p.isUsingItem());
     }
 
+    /** Crouched with no key held: the game does that where there's no room to stand. */
+    static boolean low(ServerPlayer p) { return p.isCrouching() && !p.level().noCollision(p, p.getDimensions(Pose.STANDING).makeBoundingBox(p.position())); }
     private void feet(ServerPlayer p, Vec3 dir, float yaw, boolean using) {
         boolean go = dir != Vec3.ZERO; int turn = go ? Math.round(Mth.wrapDegrees(yaw(dir) - yaw) / 45) : 0; // (eighths of a turn from the way he faces)
-        float ahead = !go ? 0 : Math.signum(Math.round(Mth.cos(turn * Mth.PI / 4) * 10)), left = !go ? 0 : -Math.signum(Math.round(Mth.sin(turn * Mth.PI / 4) * 10)), pace = (using && !p.isPassenger() ? 0.2f : 1) * ((sneak || p.isCrouching() && !p.level().noCollision(p, p.getDimensions(Pose.STANDING).makeBoundingBox(p.position()))) && !p.isSwimming() ? (float) p.getAttributeValue(Attributes.SNEAKING_SPEED) : 1);
+        float ahead = !go ? 0 : Math.signum(Math.round(Mth.cos(turn * Mth.PI / 4) * 10)), left = !go ? 0 : -Math.signum(Math.round(Mth.sin(turn * Mth.PI / 4) * 10)), pace = (using && !p.isPassenger() ? 0.2f : 1) * ((sneak || low(p)) && !p.isSwimming() ? (float) p.getAttributeValue(Attributes.SNEAKING_SPEED) : 1);
         p.zza = ahead * pace; p.xxa = left * pace; p.setShiftKeyDown(sneak); p.setJumping(jump);
         boolean run = sprint && ahead > 0 && canSprint(p) && (p.isSwimming() || p.isUnderWater() || !sneak && !(p.horizontalCollision && !p.minorHorizontalCollision) && !p.isInWater()); if (run != p.isSprinting()) p.setSprinting(run);
         if (sneak && p.isInWater()) p.setDeltaMovement(p.getDeltaMovement().add(0, -0.04, 0)); // (the client sinks him: LivingEntity.goDownInWater)

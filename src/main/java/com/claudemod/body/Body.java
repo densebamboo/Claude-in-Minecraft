@@ -75,7 +75,39 @@ public final class Body {
             if (feet) { Keys all = k; k = new Keys(); k.walk = all.walk; k.sprint = all.sprint; k.look = all.look; if (jump != move) stood = g.position(); }
             else if (e != null) { move = null; Job j = Job.on(g); if (j != null) j.end = e.ok() ? e : because(e); }
         } else k.look = g.getLookControl().wanted(); // (whoever speaks to him, a sound: Mind.gaze, Perception)
-        reflex.tick(k); if (stands && !reflex.holds()) jump = move; if (k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) k.sneak |= slides(); Window.keys(g, k); keys = k; k.press(g); left.tick(g);
+        Keys his = k.copy(); boolean waits = on != null && !feet && was == world && reflex.fights();
+        reflex.tick(k); if (stands && !reflex.holds()) jump = move; if (k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast && !k.sneak && slides()) { k.sneak = true; reflex.because("standing, you'd slide over the edge there"); } Window.keys(g, k); keys = k; k.press(g); own(his, k, waits); left.tick(g);
+    }
+
+    /** What his body does that his order hasn't asked for, each kind for as long as it goes on. */
+    private final Map<String, Own> own = new java.util.TreeMap<>();
+    private static final class Own { int ticks, untold, last, whyAt = -99; String why; boolean said; }
+    /** What his order pressed against what was pressed in the end: the rest is his body's own doing, and he knows of it, whoever pressed it and whether or not that one says why (Reflex.does): a word after 2 s, and in his line about himself as long as it lasts (feels). (The user, 12-23, 13:12: he stood crouched for 20 s and said "standing tall".) */
+    private void own(Keys his, Keys k, boolean waits) {
+        boolean go = k.walk.horizontalDistanceSqr() > 1e-6, went = his.walk != null && his.walk.horizontalDistanceSqr() > 1e-6;
+        own(k.jump ? "you jump" : "you hold back a jump", k.jump != his.jump); own("what you were doing waits", waits);
+        own("you stand still", went && !go); own("you go another way", go && !waits && (!went || k.walk.multiply(1, 0, 1).normalize().dot(his.walk.multiply(1, 0, 1).normalize()) < 0.7));
+        own(k.use == null ? "you let go of what you used" : "you use " + Stacks.id(g.getItemInHand(k.use).getItem()), k.use != his.use); own(k.hit == null ? "you hold back a blow" : "you strike", k.hit != his.hit);
+        own("you have another thing in your hand", k.slot >= 0 && k.slot != his.slot); own("your hands leave off their work", his.work != null && k.work == null);
+        boolean low = Keys.low(g); if (low) reflex.because("there's no room to stand up here"); own("you're crouched", (low || k.sneak && k.floor == null) && !his.sneak);
+        own.entrySet().removeIf(e -> { Own o = e.getValue(); if (g.tickCount - o.last <= 5) return false; if (o.ticks >= 20) com.claudemod.ClaudeMod.LOGGER.info("[Claude body] by himself: {} {} ticks, {} of them untold (Body.own)", e.getKey(), o.ticks, o.untold); return true; });
+        var news = own.entrySet().stream().filter(e -> e.getValue().ticks > 40 && !e.getValue().said).toList(); if (news.isEmpty()) return; news.forEach(e -> e.getValue().said = true);
+        if (!reflex.heard()) tell(g, "Your body does this by itself, for 2 s now: " + own(news) + ".", false);
+    }
+    private void own(String what, boolean is) {
+        if (!is) return; Own o = own.computeIfAbsent(what, w -> new Own()); o.ticks++; o.last = g.tickCount; if (reflex.does != null) { o.why = reflex.does; o.whyAt = g.tickCount; }
+        if (g.tickCount - o.whyAt > 5 && ++o.untold == 21) com.claudemod.ClaudeMod.LOGGER.info("[Claude body] untold: {} for over a second, at {}{}, {} (Body.own)", what, g.position(), g.isInWater() ? " in the water" : g.onGround() ? "" : " in the air", move == null ? "with nothing to do" : now());
+    }
+    /** Those with one reason together, and it once. */
+    private static String own(java.util.List<Map.Entry<String, Own>> l) {
+        Map<String, String> by = new java.util.LinkedHashMap<>(); l.forEach(e -> by.merge(e.getValue().why == null ? "nothing in you says why" : e.getValue().why, e.getKey(), (a, b) -> a + " and " + b)); return by.entrySet().stream().map(e -> e.getValue() + ": " + e.getKey()).collect(java.util.stream.Collectors.joining("; "));
+    }
+    /** How he holds himself, on what, and what his body is doing on its own: what anyone feels of himself without a look. */
+    public static String feels(ClaudeEntity g) {
+        if (g.isSleeping()) return ""; BlockPos u = g.blockPosition(); int down = 0; while (u.getY() > g.level().getMinBuildHeight() && (g.level().getBlockState(u.below()).is(net.minecraft.tags.BlockTags.CLIMBABLE) || g.level().getBlockState(u.below()).getCollisionShape(g.level(), u.below()).isEmpty()) && g.level().getFluidState(u.below()).isEmpty()) { u = u.below(); down++; }
+        String s = g.isPassenger() ? "Riding a " + g.getVehicle().getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) : g.isVisuallySwimming() ? "Lying flat, swimming" : g.isInWater() && !g.onGround() ? "Afloat" : g.onClimbable() ? "Climbing, on " + Way.name(g.getInBlockState()) : !g.onGround() ? "In the air" : (g.isCrouching() ? "Crouched on " : "Standing on ") + Way.name(g.getBlockStateOn());
+        if (down > 3 && !g.onGround() && !g.isPassenger()) s += u.getY() <= g.level().getMinBuildHeight() ? ", nothing under you but the void" : ", " + down + " over " + Way.name(g.level().getBlockState(u.below()));
+        var now = on() ? of(g).own.entrySet().stream().filter(e -> e.getValue().ticks > 20).toList() : java.util.List.<Map.Entry<String, Own>>of(); return " " + s + "." + (now.isEmpty() ? "" : " By itself your body does this: " + own(now) + ".");
     }
 
     /** With no key held he'd slide over an edge, more than a block down (done, stopped, or his way not found yet). */

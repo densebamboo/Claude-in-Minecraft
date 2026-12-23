@@ -71,14 +71,20 @@ public final class Walk implements Move {
     @Override public End tick(ClaudeEntity g, Keys k) {
         Fall f = Body.of(g).fall; f.way = this; f.walked = g.tickCount; BlockPos was = goal; goal = to.get(); me = g; if (from == null) from = g.blockPosition(); double d = Math.sqrt(goal.distSqr(g.blockPosition())); if (was == null || was.distSqr(goal) > 2) { last = false; began = g.tickCount; far = near = d; nearAt = g.tickCount; } // (they've moved on)
         if (d < near - 1) { near = d; nearAt = g.tickCount; } else if (g.tickCount - nearAt >= 1200) { nearAt = g.tickCount; Body.tell(g, "A minute on the way to " + Job.xyz(goal) + ", and no nearer to it: you're " + Math.round(d) + " blocks off, " + Math.round(near) + " at best. You go on.", true); } // (death 38: four minutes about the surface, over his things in the cave, and not a word)
+        if (trod != null) went += Math.min(5, trod.distanceTo(g.position())); trod = g.position(); if (top == null || g.getBlockY() > top.getY()) top = g.blockPosition(); // (5: no step is, a pearl or a portal)
         boolean stands = g.onGround() || g.isInWater() || g.onClimbable();
-        if (stands && d <= within && (ok == null || ok.test(g.position()))) return End.done(below(g));
+        if (stands && d <= within && (ok == null || ok.test(g.position()))) return End.done(java.util.stream.Stream.of(led(g), below(g)).filter(x -> !x.isEmpty()).collect(java.util.stream.Collectors.joining("; ")));
         if (!named && within < 1 && d < 8) for (Mob m : g.level().getEntitiesOfClass(Mob.class, new AABB(goal), m -> m.isAlive() && m.isPushable() && Perception.aware(g, m))) { inWay(g, m, goal, "right where you want to stand"); break; }
         undone(); End e = plan(g, stands); if (e != null) return e;
         if (path == null) { k.gasp = gasp; return null; }
         undone(); if (g.isInWater()) swim(g, k); else walk(g, k);
         if (k.work == null) doors(g, k);
         return null;
+    }
+    private double went; private Vec3 trod; private BlockPos top;
+    /** A way that went far round, or up and over: he was there, so he knows where it led. (Main, 12-23: over the guild's roof, and he said "nope".) */
+    private String led(ClaudeEntity g) {
+        double line = Math.sqrt(from.distSqr(g.blockPosition())); int up = top.getY() - Math.max(from.getY(), g.getBlockY()); boolean over = up > 6; return !over && (went < 2 * line || went - line < 16) ? "" : "the way led " + (over ? "over " + Job.xyz(top) + ", " + up + " up and down again, " : "") + Math.round(went) + " blocks for " + Math.round(line);
     }
     /** On foot he can go down where he can't come up again: said when it's so. (He went down into the pit the one he's with was stuck in, and heard only "done".) */
     private String below(ClaudeEntity g) {

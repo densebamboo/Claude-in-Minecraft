@@ -1,6 +1,7 @@
 package com.claudemod.body;
 
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.FarSight;
 import com.claudemod.mind.Job;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -9,26 +10,31 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 
-/** The blocks he set only to get somewhere, taken back: from the top down and the far end first, so he never cuts off his own way. */
+/** The blocks he set only to get somewhere, taken back: from ground that's none of them, from the top down and the far end first, so he never cuts off his own way. */
 final class Tidy implements Move {
-    static final Act ACT = new Act("tidy", "Take back the blocks you set only to get somewhere, bridges and towers: from the top down, the end far from you first, so you stay on the side you're on.",
+    static final Act ACT = new Act("tidy", "Take back the blocks you set only to get somewhere, bridges and towers: from the top down, the end far from you first, so you stay on the side you're on; from a bridge you go to its nearest solid side first.",
         "{\"type\":\"object\",\"properties\":{\"within\":{\"type\":\"integer\",\"description\":\"blocks from you; left out: 32\"}}}",
         (m, in) -> { double r = in.has("within") ? in.get("within").getAsDouble() : 32; return new Tidy(p -> p.closerToCenterThan(m.g.position(), r)); });
 
-    private final Predicate<BlockPos> which; private List<BlockPos> todo; private Move now; private boolean stays; private int back; private final Map<BlockPos, String> left = new LinkedHashMap<>(); private final List<ItemEntity> fell = new ArrayList<>();
+    private final Predicate<BlockPos> which; private List<BlockPos> todo; private Move now, off; private boolean stays, sorted; private int back; private final Map<BlockPos, String> left = new LinkedHashMap<>(); private final List<ItemEntity> fell = new ArrayList<>();
     Tidy(Predicate<BlockPos> which) { this.which = which; }
 
     @Override public String now() { return "taking back what you set on your way" + (now == null ? "" : ", " + now.now()); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        var set = Body.of(g).set; var l = g.level();
+        var set = Body.of(g).set; var l = g.serverLevel();
         if (todo == null) {
-            set.entrySet().removeIf(e -> l.isLoaded(e.getKey()) && !l.getBlockState(e.getKey()).is(e.getValue()));
-            todo = new ArrayList<>(set.keySet().stream().filter(which).sorted(Comparator.<BlockPos>comparingInt(p -> -p.getY()).thenComparingDouble(p -> -p.distToCenterSqr(g.position()))).toList());
+            set.entrySet().removeIf(e -> FarSight.there(l, e.getKey().getX() >> 4, e.getKey().getZ() >> 4) && !l.getBlockState(e.getKey()).is(e.getValue()));
+            todo = new ArrayList<>(set.keySet().stream().filter(which).toList()); BlockPos at = g.blockPosition();
             if (todo.isEmpty()) return End.done("nothing you set on your way stands there");
+            if (todo.stream().anyMatch(p -> Collect.on(g.position(), p))) off = new Walk(() -> at, 64, v -> todo.stream().noneMatch(p -> Collect.on(v, p)), true, false).known(true); // (death 39: at the open end of his bridge he took it from the solid side to his own feet, 12 down)
         }
+        if (off != null) { if (off.tick(g, k) == null) return null; off = null; }
+        if (!sorted) { sorted = true; todo.sort(Comparator.<BlockPos>comparingInt(p -> -p.getY()).thenComparingDouble(p -> -p.distToCenterSqr(g.position()))); }
         while (true) { // (the next one begins in the tick the last one ended)
             if (now != null) {
                 End e = now.tick(g, k); if (e == null) return null;
@@ -36,12 +42,18 @@ final class Tidy implements Move {
                 now = null;
             }
             if (!todo.isEmpty()) { // (off it first, where there's a spot to do it from)
-                BlockPos at = todo.get(0); now = Collect.on(g.position(), at) && !stays ? new Walk(() -> at, 4, v -> !Collect.on(v, at) && Dig.sight(g, v.add(0, g.getEyeHeight(), 0), at) != null, true, false).known(true) : new Dig(at, null, false, true); continue;
+                BlockPos at = todo.get(0); if (stays && Collect.on(g.position(), at) && !shallow(g, at)) { stays = false; left.put(todo.remove(0), "you stand on it, with no way off and no ground close under it"); continue; }
+                now = Collect.on(g.position(), at) && !stays ? new Walk(() -> at, 4, v -> !Collect.on(v, at) && Dig.sight(g, v.add(0, g.getEyeHeight(), 0), at) != null, true, false).known(true) : new Dig(at, null, false, true); continue;
             }
             fell.removeIf(i -> !i.isAlive() || i.distanceTo(g) > 8); // (what fell into a gorge stays there)
             if (fell.stream().anyMatch(i -> !i.onGround() && !i.isInWater())) return null; // (still falling)
             if (!fell.isEmpty()) { now = new PickUp(fell.remove(0), false, true); continue; }
             String no = Collect.stays(g, left, s -> !s.isAir()); return no.isEmpty() ? End.done("you took back " + back) : End.cant("you took back " + back + no);
         }
+    }
+    /** Ground right under that block, or water: down with it he comes to no harm. (A tower: the next of its own.) */
+    private static boolean shallow(ClaudeEntity g, BlockPos at) {
+        for (int n = 1; n <= g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); n++) { var s = g.level().getBlockState(at.below(n)); if (!s.getFluidState().isEmpty()) return s.getFluidState().is(FluidTags.WATER); if (!s.getCollisionShape(g.level(), at.below(n)).isEmpty()) return true; }
+        return false;
     }
 }

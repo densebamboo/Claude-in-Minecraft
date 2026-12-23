@@ -233,7 +233,7 @@ public final class Walk implements Move {
         BlockPos in = g.blockPosition(); boolean air = g.level().getBlockState(b.cell().above()).isAir() && b.c.floor >= in.getY();
         double dy = b.c.floor + (air ? 0.65 : 0.4) - g.getY() - 3.2 * g.getDeltaMovement().y; // (0.75 of his rise or fall is left each tick: that's how far it still takes him)
         if (g.isSwimming() || g.isUnderWater()) { // he goes where he looks
-            k.sprint = true; k.look = g.getEyePosition().add(k.walk.normalize().scale(3).add(0, Math.max(-3, Math.min(3, dy * 4)), 0)); k.jump = dy > 0.1; k.sneak = k.walk == Vec3.ZERO && dy < -0.1;
+            k.sprint = true; k.look = g.getEyePosition().add(k.walk.normalize().scale(3).add(0, Math.max(-3, Math.min(3, dy * 4)), 0)); k.jump = dy > 0.1; k.sneak = k.walk == Vec3.ZERO && dy < -0.1; if (k.jump && k.walk == Vec3.ZERO) k.walk = Vec3.directionFromRotation(0, g.getYRot()); // (no swim without W: the jump key alone is half as fast, and nothing against bubbles that pull down)
         } else if (g.level().getFluidState(in.below()).is(net.minecraft.tags.FluidTags.WATER) || !air) { k.sneak = true; k.sprint = true; } // (his eyes under, and the sprint is a swim)
         else k.jump = dy > 0;
         if (stuck(g, at, 40)) held(g, a, b);

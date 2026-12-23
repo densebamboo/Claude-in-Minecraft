@@ -1,17 +1,19 @@
 package com.claudemod.body;
 
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Owners;
 import com.claudemod.mind.Job;
 import java.util.Comparator;
 import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** A table or a furnace for one job, when none is in his reach. Out of his pack: set down where he stands, and along again when the job is over, however it ended. None on him: the nearest he has seen, and he goes there. */
 final class Station {
-    private BlockPos at; private ItemStack it; private Place sets; private Tidy back; private boolean stands;
+    private BlockPos at; private ItemStack it; private Dig hole; private Place sets; private Tidy back; private boolean stands;
     boolean stands() { return stands; }
     /** On its way down: it may be in his sight already, a tick before his hands are done with it. */
     boolean sets() { return sets != null && !stands; }
@@ -34,18 +36,27 @@ final class Station {
     End down(ClaudeEntity g, Keys k, Predicate<BlockState> kind) {
         if (stands) return End.cant("; the one you set down at " + Job.xyz(at) + " is out of your reach");
         if (sets == null) {
-            int slot = Place.slot(g, s -> s.getItem() instanceof BlockItem b && kind.test(b.getBlock().defaultBlockState())); if (slot < 0 || way != null) return go(g, k, kind); it = g.getInventory().getItem(slot).copy(); BlockPos feet = g.blockPosition();
+            if (hole == null) { int slot = Place.slot(g, s -> s.getItem() instanceof BlockItem b && kind.test(b.getBlock().defaultBlockState())); if (slot < 0 || way != null) return go(g, k, kind); it = g.getInventory().getItem(slot).copy(); BlockPos feet = g.blockPosition();
             at = BlockPos.betweenClosedStream(feet.offset(-2, -1, -2), feet.offset(2, 1, 2)).filter(p -> g.level().getBlockState(p).canBeReplaced() && g.level().getFluidState(p).isEmpty() && Place.in(g, p) == null && Place.click(g, g.getEyePosition(), p, it, s -> true) != null).map(BlockPos::immutable).min(Comparator.comparingDouble(p -> p.distSqr(feet))).orElse(null);
-            if (at == null) return End.cant("; there's one on you, and no room for it round you"); sets = new Place(at, (BlockItem) it.getItem(), s -> true, Job.id(it.getItem()), true);
+            if (at == null) { at = wall(g); if (at == null) return End.cant("; there's one on you, and no room for it round you"); hole = new Dig(at, null, false, true); } }
+            if (hole != null) { End e = hole.tick(g, k); if (e == null) return null; if (!e.ok()) return End.cant("; there's one on you, and no room for it round you: " + e.says()); }
+            sets = new Place(at, (BlockItem) it.getItem(), s -> true, Job.id(it.getItem()), true);
         }
         End e = sets.tick(g, k); if (e == null) return null; if (!e.ok()) return End.cant("; the one on you won't go down: " + e.says());
         stands = true; Body.of(g).set.put(at, g.level().getBlockState(at).getBlock()); return e;
     }
+    /** A block of the wall round him that it can stand in, so he stays shut in: out of his reach none, none that's somebody's or that lets sand down, none he knows to be open behind. (Death 61, 12-23: he dug two of his own wall away for the room, and nine seconds later a zombie stood in it.) */
+    private static BlockPos wall(ClaudeEntity g) {
+        BlockPos feet = g.blockPosition(); return BlockPos.betweenClosedStream(feet.offset(-1, 0, -1), feet.offset(1, 1, 1)).map(BlockPos::immutable).filter(p -> { BlockState s = g.level().getBlockState(p); return s.isCollisionShapeFullBlock(g.level(), p) && s.getDestroySpeed(g.level(), p) >= 0 && !s.hasBlockEntity() && !(g.level().getBlockState(p.above()).getBlock() instanceof net.minecraft.world.level.block.Fallable) && Dig.sight(g, g.getEyePosition(), p) != null
+            && Direction.stream().filter(d -> Way.seen(g, p.relative(d)) && open(g, p.relative(d))).count() < 2 && Owners.stays(g, p) == null; }).min(Comparator.comparingDouble(p -> { BlockState s = g.level().getBlockState(p); return Dig.ticks(g, s, s.getDestroySpeed(g.level(), p), g.getInventory().getItem(Math.max(0, Dig.tool(g, s, null)))); })).orElse(null);
+    }
+    private static boolean open(ClaudeEntity g, BlockPos p) { return g.level().getBlockState(p).getCollisionShape(g.level(), p).isEmpty(); }
     /** The job is over: what he set down he takes along again, and what he did for it he says behind how it ended. */
     End back(ClaudeEntity g, Keys k, End how) {
         if (!stands) return there == 0 ? how : new End(how.ok(), how.says() + ". For that you went to the " + Job.id(g.level().getBlockState(far).getBlock().asItem()) + " at " + Job.xyz(far));
-        String says = how.says() + ". For that you set the " + Job.id(it.getItem()) + " on you down at " + Job.xyz(at); BlockState s = g.level().getBlockState(at);
+        String says = how.says() + ". For that you set the " + Job.id(it.getItem()) + " on you down at " + Job.xyz(at) + (hole == null ? "" : ", in the wall"); BlockState s = g.level().getBlockState(at);
         if (back == null && !Dig.gets(s, g.getInventory().getItem(Math.max(0, Dig.tool(g, s, null))))) { Body.of(g).set.remove(at); return new End(how.ok(), says + ", and there it stays: with nothing on you would it drop"); }
+        if (back == null && hole != null && Direction.stream().filter(d -> open(g, at.relative(d))).count() > 1) { Body.of(g).set.remove(at); return new End(how.ok(), says + ", and there it stays: it's open behind it, and it keeps you shut in"); }
         if (back == null) back = new Tidy(at::equals); End e = back.tick(g, k); return e == null ? null : new End(how.ok(), says + (e.ok() ? " and took it along again" : ", but " + e.says()));
     }
 }

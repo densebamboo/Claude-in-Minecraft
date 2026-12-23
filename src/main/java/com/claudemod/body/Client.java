@@ -65,17 +65,17 @@ final class Client implements Paper.World {
     /** Held or pressed while the code runs. */
     private boolean shift, took; private String key; private final Set<Thing> clicked = Collections.newSetFromMap(new IdentityHashMap<>());
     /** What the code did that reaches the server, in its order: done when it's through, as a message is. */
-    private final java.util.ArrayDeque<BooleanSupplier> out = new java.util.ArrayDeque<>(); private boolean byServer; final List<String> sent = new ArrayList<>(), told = new ArrayList<>();
+    private final java.util.ArrayDeque<BooleanSupplier> out = new java.util.ArrayDeque<>(); private boolean byServer; final List<String> sent = new ArrayList<>(), told = new ArrayList<>(); /** A key closed the last window he had open. */ boolean shut; static final String SHUT = "your body shut the window that was open: it needed your hands or feet";
     private final Map<Object, Object> copies = new IdentityHashMap<>(); private final Set<Object> his = Collections.newSetFromMap(new com.google.common.collect.MapMaker().weakKeys().makeMap()); private final Set<Object> lent = Collections.newSetFromMap(new com.google.common.collect.MapMaker().weakKeys().makeMap()); private final Map<Class<?>, Object> kept = new HashMap<>();
     final Map<MenuType<?>, Fn> windows = new HashMap<>(); private final Set<Object> asked = new HashSet<>(); private final Set<String> dull = new HashSet<>(); private List<Word> texts = new ArrayList<>(); private final java.util.ArrayDeque<int[]> frames = new java.util.ArrayDeque<>(); /** What the screen last drew itself, and where: a click goes there. */ List<Word> places = List.of();
 
     // ------------------------------------------------------------------ what the server sends him
 
     /** A mod's message that came: the newest of each kind, till a screen needs it. */
-    private static final class Heard { final CustomPacketPayload what; final AbstractContainerMenu in; boolean run; Heard(CustomPacketPayload what, AbstractContainerMenu in) { this.what = what; this.in = in; } }
-    private final Map<String, Heard> heard = new LinkedHashMap<>(); private boolean news; Component title;
+    private static final class Heard { final CustomPacketPayload what; final AbstractContainerMenu in; final int nth; boolean run; Heard(CustomPacketPayload what, AbstractContainerMenu in, int nth) { this.what = what; this.in = in; this.nth = nth; } }
+    private final Map<String, Heard> heard = new LinkedHashMap<>(); /** How many of them came. */ int came; Component title;
     static void heard(ServerPlayer p, CustomPacketPayload m) {
-        if (m instanceof net.neoforged.neoforge.network.payload.AdvancedOpenScreenPayload o) of(p).title = o.name(); String cls = Type.getInternalName(m.getClass()); if (Mods.game(cls)) return; Client c = of(p); c.heard.remove(cls); c.heard.put(cls, new Heard(m, p.containerMenu)); if (!Body.on()) return; var code = Mods.of(cls); c.news |= code == null || code.opens().contains(cls);
+        if (m instanceof net.neoforged.neoforge.network.payload.AdvancedOpenScreenPayload o) of(p).title = o.name(); String cls = Type.getInternalName(m.getClass()); if (Mods.game(cls)) return; Client c = of(p); c.heard.remove(cls); c.heard.put(cls, new Heard(m, p.containerMenu, ++c.came)); if (Body.on()) Mods.of(cls); // (its code is read from now on, not at his first click)
     }
     /** Runs what his client does with the messages that came since. false: a mod's code is still being read. */
     boolean listen() { return listen(null); }
@@ -85,10 +85,15 @@ final class Client implements Paper.World {
         for (var e : new ArrayList<>(heard.entrySet())) { Heard h = e.getValue(); if (h.run || not != null && h.in == not) continue; var code = Mods.of(e.getKey()); if (code == null) return false; h.run = true; CustomPacketPayload m = copy(h.what); at(e.getKey()); start(code);
             for (String[] by : code.hears().getOrDefault(e.getKey(), List.of())) { Paper.M f = paper.find(by[0], by[1], by[2]); if (f == null) continue; Object self = f.is(Opcodes.ACC_STATIC) ? null : by[0].equals(e.getKey()) ? m : self(by[0]);
                 hearing = true; String why = run(e.getKey() + " came", 1000, () -> paper.run(f, self, given(f.m().desc, m))); hearing = false; if (code.opens().contains(e.getKey())) cant(why); } if (code.opens().contains(e.getKey()) && screen == null) ClaudeMod.LOGGER.info("[Claude client] {} came, which can put a screen up: none came (window open: {}) (Client.listen)", e.getKey(), menu != null); if (System.nanoTime() - from > 25_000_000) return false; }
-        if (not == null) news = false; return true;
+        return true;
     }
-    /** Something came that may have put a screen up. */
-    boolean news() { return news; }
+    /** Nothing of a click can be before his eyes: no window, none of a mod's own code to run for it, and no message since that shows anything. The rest is run when a screen needs it. */
+    boolean still(int since) {
+        if (!out.isEmpty() || screen != null || menu != null || p.containerMenu != p.inventoryMenu) return false;
+        for (var e : heard.entrySet()) if (e.getValue().nth > since && !e.getValue().run) { var code = Mods.of(e.getKey()); if (code == null || code.opens().contains(e.getKey())) return false; } return true;
+    }
+    /** The game's own client writing him a line: in his chat, or over his hotbar. */
+    static boolean says(String owner, String name) { return owner.equals("net/minecraft/client/gui/components/ChatComponent") && name.equals("addMessage") || owner.equals("net/minecraft/client/gui/Gui") && name.equals("setOverlayMessage"); }
     /** The message as it left the wire: his own, not the server's object. */
     private CustomPacketPayload copy(CustomPacketPayload x) {
         CustomPacketPayload m = x;
@@ -114,10 +119,10 @@ final class Client implements Paper.World {
                 if (made != null) run("the window", () -> show((Thing) paper.make(made, paper.node(made).methods.stream().filter(m -> m.name.equals("<init>") && Type.getArgumentTypes(m.desc).length == 3 && m.desc.endsWith("Lnet/minecraft/network/chat/Component;)V")).findFirst().orElseThrow().desc, new Object[] {open, p.getInventory(), title == null ? Component.empty() : title}, new Thing(made)))); else if (how == null) ClaudeMod.LOGGER.info("[Claude client] nothing found that draws {}: only its slots are seen (Client.sync)", cls); else run("the window", () -> { if (paper.apply(how, new Object[] {open, p.getInventory(), title == null ? Component.empty() : title}, Type.getObjectType("java/lang/Object")) instanceof Thing s) show(s); }); } }
         return listen() && flush();
     }
-    /** A right-click on that, as his own game runs it beside the server: some screens only come from there. with: what's told of the click. */
+    /** A right-click on that, as his own game runs it beside the server: some screens only come from there. with: what's told of the click; an item's own code for a click on a block is another than for one in the air. */
     void used(Object on, Object... with) {
         String cls = Type.getInternalName(on.getClass()); if (Mods.game(cls)) return;
-        out.add(() -> { var code = Mods.of(cls); if (code == null) return false; for (String[] by : code.shows()) { at(cls); if (!paper.line(cls).contains(by[0]) || paper.find(cls, by[1], by[2]) instanceof Paper.M f && !f.in().name.equals(by[0])) continue; start(code); Paper.M f = paper.find(by[0], by[1], by[2]); Object[] a = given(by[2], null); Type[] t = Type.getArgumentTypes(by[2]);
+        out.add(() -> { var code = Mods.of(cls); if (code == null) return false; boolean onto = Arrays.stream(with).anyMatch(net.minecraft.world.item.context.UseOnContext.class::isInstance); for (String[] by : code.shows()) { at(cls); if (onto != by[2].contains("/UseOnContext;") || !paper.line(cls).contains(by[0]) || paper.find(cls, by[1], by[2]) instanceof Paper.M f && !f.in().name.equals(by[0])) continue; start(code); Paper.M f = paper.find(by[0], by[1], by[2]); Object[] a = given(by[2], null); Type[] t = Type.getArgumentTypes(by[2]);
                 for (int i = 0; i < t.length; i++) if (t[i].getSort() == Type.OBJECT && paper.real(t[i].getInternalName()) instanceof Class<?> k) for (Object o : with) if (k.isInstance(o)) a[i] = o; if (f != null) run("a right-click on " + cls, () -> paper.run(f, on, a)); } return true; });
     }
     static MenuType<?> type(AbstractContainerMenu m) { try { return m.getType(); } catch (UnsupportedOperationException e) { return null; } }
@@ -189,7 +194,7 @@ final class Client implements Paper.World {
     /** Typed into a box, all that stood there replaced. */
     void type(Spot s, String text) { Object max = s.it.has.get("maxLength"); String t = max instanceof Integer n && text.length() > n ? text.substring(0, n) : text; run("typing", () -> { s.it.has.put("value", t); if (s.it.has.get("responder") instanceof Fn f) paper.apply(f, new Object[] {t}, Type.VOID_TYPE); }); flush(); }
     /** Esc. */
-    void close() { if (screen != null) at(screen.cls); if (screen != null) run("closing", () -> virtual(screen, "onClose", "()V")); then(() -> { if (p.containerMenu != p.inventoryMenu) p.closeContainer(); }); flush(); screen = null; menu = null; copies.clear(); }
+    void close() { shut = false; if (screen != null) at(screen.cls); if (screen != null) run("closing", () -> virtual(screen, "onClose", "()V")); then(() -> { if (p.containerMenu != p.inventoryMenu) p.closeContainer(); }); flush(); screen = null; menu = null; copies.clear(); }
 
     /** The mods' keys by their id, as a player's list of controls has them. */
     final Map<String, net.neoforged.neoforgespi.locating.IModFile> keys = new java.util.TreeMap<>(); private final java.util.ArrayDeque<Map.Entry<net.neoforged.neoforgespi.locating.IModFile, List<String>>> unread = new java.util.ArrayDeque<>(); private boolean listed;
@@ -395,7 +400,7 @@ final class Client implements Paper.World {
     }
 
     @Override public Object client(Thing on, String owner, String name, String desc, Object[] a) {
-        if (name.equals("instanceof")) return kin(owner, desc, a.length == 0 ? null : a[0]); Type ret = Type.getReturnType(desc);
+        if (name.equals("instanceof")) return kin(owner, desc, a.length == 0 ? null : a[0]); Type ret = Type.getReturnType(desc); if (says(owner, name)) { if (a[0] instanceof Component c) told.add(c.getString()); return null; }
         if (on == null) return ofGame(owner, name, ret, a);
         if (on == mc) switch (name) {
             case "setScreen": show(a[0] instanceof Thing s ? s : null); return null; case "getInstance": return mc; case "getOverlay": return null; case "isSameThread", "isWindowActive": return 1; case "hasSingleplayerServer", "isLocalServer", "isSingleplayer", "isPaused", "isDemo": return 0; default: break; }

@@ -36,7 +36,7 @@ final class Mods {
     /** The game's, the loader's or a library's they ship: never a mod's. */
     static boolean game(String cls) { for (String g : GAME) if (cls.startsWith(g)) return true; return false; }
 
-    /** What one mod file's client code takes, each a method {class, name, descriptor}: hears: the server's messages, by their class; opens: those of them that put a screen up; windows: where it says which screen draws which window; keys: what listens for one; starts: what a player's game runs of it at the start and a server doesn't: {class} alone: a class both start with; shows: a right-click's own code that puts a screen up without the server; draws: a window's class to the screens made from one. */
+    /** What one mod file's client code takes, each a method {class, name, descriptor}: hears: the server's messages, by their class; opens: those of them that put something before his eyes, a screen or a line of text; windows: where it says which screen draws which window; keys: what listens for one; starts: what a player's game runs of it at the start and a server doesn't: {class} alone: a class both start with; shows: a right-click's own code that does that without the server; draws: a window's class to the screens made from one. */
     record Code(IModFile file, Map<String, List<String[]>> hears, Set<String> opens, List<String[]> windows, List<String[]> keys, List<String[]> starts, List<String[]> shows, Map<String, List<String>> draws) {}
 
     /** What lies in the mods' files for a player's game to read: how a screen is laid out, a book's pages. */ static volatile net.minecraft.server.packs.resources.ResourceManager assets;
@@ -57,7 +57,7 @@ final class Mods {
 
     /** The code of the mod file that class is in. null: still being read, ask again. */
     static Code of(String cls) {
-        if (home == null) { later("the mods' class names", () -> {}); return null; } IModFile f = file(cls); return f == null ? NONE : of(f);
+        if (home == null) { later(cls, () -> of(cls)); return null; } IModFile f = file(cls); return f == null ? NONE : of(f);
     }
     static Code of(IModFile f) {
         Code c = read.get(f); if (c != null) return c;
@@ -120,7 +120,7 @@ final class Mods {
         return new Code(f, hears, opens, windows.stream().map(Meth::by).toList(), keys.stream().map(Meth::by).toList(), starts, shows, draws);
     }
     private static final java.util.regex.Pattern CLICKED = java.util.regex.Pattern.compile(".*\\)Lnet/minecraft/world/(InteractionResult|InteractionResultHolder|ItemInteractionResult);");
-    private static final java.util.function.Predicate<String> OPENS = c -> c.contains("net/minecraft/client/Minecraft.setScreen("), KEYED = c -> c.endsWith(".consumeClick()Z") || c.contains(".isActiveAndMatches(") || c.startsWith("net/minecraft/client/KeyMapping.isDown(") || c.startsWith("net/minecraft/client/KeyMapping.matches(");
+    private static final java.util.function.Predicate<String> OPENS = c -> c.contains("net/minecraft/client/Minecraft.setScreen(") || c.contains(".displayClientMessage(Lnet/minecraft/network/chat/Component;Z)") || c.contains(".sendSystemMessage(Lnet/minecraft/network/chat/Component;)") || c.contains("/ChatComponent.addMessage(") || c.contains("/gui/Gui.setOverlayMessage("), KEYED = c -> c.endsWith(".consumeClick()Z") || c.contains(".isActiveAndMatches(") || c.startsWith("net/minecraft/client/KeyMapping.isDown(") || c.startsWith("net/minecraft/client/KeyMapping.matches(");
     private static final String SETUP = "net/neoforged/fml/event/lifecycle/FMLClientSetupEvent";
     private static Meth top(Meth m, Map<String, Set<Meth>> callers) { Set<Meth> been = new HashSet<>(); while (been.add(m)) { Meth at = m; Meth up = callers.getOrDefault(m.key(), Set.of()).stream().filter(k -> !been.contains(k) && !k.name.equals("<init>") && !k.name.equals("<clinit>")).findFirst().orElse(null); if (up == null || at.takes("net/neoforged/neoforge/client/event/Register")) return at; m = up; } return m; }
     private static boolean reaches(Meth m, Map<String, Meth> all, java.util.function.Predicate<String> what) {

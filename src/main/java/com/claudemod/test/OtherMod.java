@@ -23,6 +23,8 @@ public final class OtherMod {
     public static final DeferredBlock<Block> RUBY_ORE = BLOCKS.registerSimpleBlock("ruby_ore", BlockBehaviour.Properties.of().strength(3f, 3f).requiresCorrectToolForDrops());
     public static final DeferredItem<BlockItem> RUBY_ORE_ITEM = ITEMS.registerSimpleBlockItem("ruby_ore", RUBY_ORE);
     public static final DeferredItem<Item> RUBY = ITEMS.registerSimpleItem("ruby");
+    /** Called as one of the game's own things is, as many mods' chests are. */
+    public static final DeferredItem<Item> COMPOSTER = ITEMS.registerSimpleItem("composter");
     public static final DeferredItem<Item> RUBY_GEAR = ITEMS.registerSimpleItem("ruby_gear");
     // (stages 2062, 1749) a dust, a plate, a hammer that stays in the grid as a mod's tools do, a machine block and a recipe of the mod's own kind for it, with the text a mod ships (assets/othermod/lang)
     public static final DeferredItem<Item> RUBY_DUST = ITEMS.registerSimpleItem("ruby_dust");
@@ -35,6 +37,12 @@ public final class OtherMod {
         @Override public net.minecraft.world.InteractionResult useOn(net.minecraft.world.item.context.UseOnContext ctx) {
             if (!ctx.getLevel().isClientSide && ctx.getPlayer() != null) ctx.getPlayer().displayClientMessage(net.minecraft.network.chat.Component.literal("You haven't reached the age of cores yet"), true);
             return net.minecraft.world.InteractionResult.FAIL; } });
+    /** What it says it says in the player's own client only: over his hotbar, in his chat, and once more when the server's answer comes. What it does it does without asking which side it's on. */
+    public static final DeferredItem<Item> OMEN = ITEMS.register("omen", () -> new Item(new Item.Properties()) { private int asked;
+        @Override public net.minecraft.world.InteractionResultHolder<net.minecraft.world.item.ItemStack> use(net.minecraft.world.level.Level l, net.minecraft.world.entity.player.Player p, net.minecraft.world.InteractionHand h) {
+            asked++; if (l.isClientSide) { p.displayClientMessage(net.minecraft.network.chat.Component.literal("The omen is silent till dusk"), true); OtherModClient.omen(); } else net.neoforged.neoforge.network.PacketDistributor.sendToPlayer((net.minecraft.server.level.ServerPlayer) p, new OtherModSends.Omen("rain, " + asked));
+            var st = p.getItemInHand(h); st.shrink(1); p.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.FLINT)); p.addItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.CLAY_BALL)); p.giveExperienceLevels(1); p.getFoodData().eat(1, 0f); p.setHealth(p.getHealth() - 1); p.push(0, 0.1, 0); p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.LUCK, 200)); p.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.LUCK, 200, p.getEffect(net.minecraft.world.effect.MobEffects.LUCK).getDuration() < 200 ? 1 : 0)); p.getCooldowns().addCooldown(this, 1); l.setBlockAndUpdate(p.blockPosition().above(2), l.getBlockState(p.blockPosition().above(2)).isAir() ? net.minecraft.world.level.block.Blocks.GLASS.defaultBlockState() : net.minecraft.world.level.block.Blocks.AIR.defaultBlockState()); p.drop(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BRICK), false);
+            return net.minecraft.world.InteractionResultHolder.sidedSuccess(st, l.isClientSide); } });
     public static final DeferredItem<Item> RUBY_HAMMER = ITEMS.register("ruby_hammer", () -> new Item(new Item.Properties().stacksTo(1)) {
         @Override public boolean hasCraftingRemainingItem(net.minecraft.world.item.ItemStack s) { return true; }
         @Override public net.minecraft.world.item.ItemStack getCraftingRemainingItem(net.minecraft.world.item.ItemStack s) { return s.copy(); } });

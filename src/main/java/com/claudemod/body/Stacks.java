@@ -26,6 +26,8 @@ final class Stacks {
     private static String flat(String s) { return s.toLowerCase().replaceAll("[ _'-]+", ""); }
     /** Called that: its id, with or without its mod, or the name on it. */
     static boolean is(ItemStack s, String name) { if (s.isEmpty()) return false; ResourceLocation k = BuiltInRegistries.ITEM.getKey(s.getItem()); String n = flat(name); return n.equals(flat(k.toString())) || n.equals(flat(k.getPath())) || n.equals(flat(s.getHoverName().getString())); }
+    /** The things of that name. One whose name he's told is just that is meant, not another mod's that's called alike. */
+    static List<Item> called(String name) { List<Item> all = BuiltInRegistries.ITEM.stream().filter(i -> is(new ItemStack(i), name)).toList(), just = all.stream().filter(i -> flat(id(i)).equals(flat(name))).toList(); return just.isEmpty() ? all : just; }
     /** All he has on him, by item. */
     static Map<Item, Integer> on(Player p) { Map<Item, Integer> m = new LinkedHashMap<>(); for (int i = 0; i < p.getInventory().getContainerSize(); i++) { ItemStack s = p.getInventory().getItem(i); if (!s.isEmpty()) m.merge(s.getItem(), s.getCount(), Integer::sum); } return m; }
     /** What came and went since; "" for nothing. */

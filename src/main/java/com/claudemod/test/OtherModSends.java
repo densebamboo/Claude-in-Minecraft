@@ -184,6 +184,7 @@ public final class OtherModSends {
     /** What the clerk's mod sends besides: her answer to a signature, somebody else's seal on it whenever that comes, and a beat it sends every client all day. */
     record SignedUp(boolean signed) implements CustomPacketPayload { static final Type<SignedUp> TYPE = OtherModSends.type("signed_up"); static final StreamCodec<RegistryFriendlyByteBuf, SignedUp> CODEC = StreamCodec.composite(ByteBufCodecs.BOOL, SignedUp::signed, SignedUp::new); @Override public Type<SignedUp> type() { return TYPE; } }
     record Sealed(String by) implements CustomPacketPayload { static final Type<Sealed> TYPE = OtherModSends.type("sealed"); static final StreamCodec<RegistryFriendlyByteBuf, Sealed> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Sealed::by, Sealed::new); @Override public Type<Sealed> type() { return TYPE; } }
+    record Omen(String sign) implements CustomPacketPayload { static final Type<Omen> TYPE = OtherModSends.type("omen"); static final StreamCodec<RegistryFriendlyByteBuf, Omen> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Omen::sign, Omen::new); @Override public Type<Omen> type() { return TYPE; } }
     record Hum(int beat) implements CustomPacketPayload { static final Type<Hum> TYPE = OtherModSends.type("hum"); static final StreamCodec<RegistryFriendlyByteBuf, Hum> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Hum::beat, Hum::new); @Override public Type<Hum> type() { return TYPE; } }
     record Carry(int bagCount) implements CustomPacketPayload {
         static final Type<Carry> TYPE = OtherModSends.type("carry"); static final StreamCodec<RegistryFriendlyByteBuf, Carry> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Carry::bagCount, Carry::new);
@@ -217,7 +218,7 @@ public final class OtherModSends {
         r.playToServer(Sign.TYPE, Sign.CODEC, Sign::handle); r.playToServer(Carry.TYPE, Carry.CODEC, Carry::handle); r.playToServer(Write.TYPE, Write.CODEC, Write::handle); r.playToServer(Deal.TYPE, Deal.CODEC, Deal::handle); r.playToClient(Errand.TYPE, Errand.CODEC, (m, ctx) -> {}); r.playToClient(Till.TYPE, Till.CODEC, (m, ctx) -> {});
         r.playToServer(SetRule.TYPE, SetRule.CODEC, SetRule::handle); r.playToServer(SetSpeed.TYPE, SetSpeed.CODEC, SetSpeed::handle); r.playToServer(Grant.TYPE, Grant.CODEC, Grant::handle); r.playToServer(Jump.TYPE, Jump.CODEC, Jump::handle);
         r.playToClient(Stations.TYPE, Stations.CODEC, (m, ctx) -> {}); r.playToClient(OpenDesk.TYPE, OpenDesk.CODEC, (m, ctx) -> {}); r.playToClient(OpenLedger.TYPE, OpenLedger.CODEC, (m, ctx) -> {});
-        r.playToClient(SignedUp.TYPE, SignedUp.CODEC, (m, ctx) -> {}); r.playToClient(Sealed.TYPE, Sealed.CODEC, (m, ctx) -> {}); r.playToClient(Hum.TYPE, Hum.CODEC, (m, ctx) -> {});
+        r.playToClient(SignedUp.TYPE, SignedUp.CODEC, (m, ctx) -> {}); r.playToClient(Sealed.TYPE, Sealed.CODEC, (m, ctx) -> {}); r.playToClient(Hum.TYPE, Hum.CODEC, (m, ctx) -> {}); r.playToClient(Omen.TYPE, Omen.CODEC, (m, ctx) -> {});
     }
     /** Loads this class, so its things are named before the registries close (OtherMod.register). */
     static void things() {}

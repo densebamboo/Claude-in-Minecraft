@@ -1,0 +1,6 @@
+{
+  "neoforge:conditions": [{"type": "neoforge:item_exists", "item": "othermod:ruby"}],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [{"item": "othermod:ruby"}],
+  "result": {"id": "othermod:composter", "count": 1}
+}

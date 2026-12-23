@@ -224,12 +224,39 @@ final class PackTry {
             /give @s bread 3
             hungry 10
             cut use with bread x2 => -2 bread.*food 10 -> 20
+            /item replace entity @s weapon.offhand with shield => .
+            hungry 10
+            cut use with bread => -1 bread.*food 10 -> 15
             craft iron_pickaxe => no crafting table is in your reach
             /setblock ~-2 ~ ~ crafting_table
             craft iron_pickaxe => made 1 iron_pickaxe
             /give @s oak_log 8
             /give @s birch_log 3
             craft chest x3 => made 3 chest
+            /give @s oak_slab 7
+            craft composter => made 1 composter
+            /give @s othermod:ruby 1
+            craft othermod:composter => made 1 othermod:composter
+            /give @s othermod:omen 3
+            /give @s oak_planks 5
+            hungry 10
+            use with omen => (?=.*The omen is silent till dusk)(?=.*Three ravens, says the omen).*The omen answers: rain, 1;
+            /setblock ~ ~2 ~ air
+            hungry 10
+            /xp set @s 5 levels
+            use with omen => -1 othermod:omen, \\+1 flint, \\+1 clay_ball; food 10 -> 11; health 19.0 -> 18.0; levels 5 -> 6;.*answers: rain, 2;
+            /setblock ~ ~2 ~ air
+            use block ~-2 ~ ~ with omen => crafting_table.*OPEN: Crafting
+            use block ~-2 ~ ~ with omen => !it says
+            press close => No window is open
+            shut use block ~-2 ~ ~ => your body shut the window
+            press 1 => no window is open: your body shut
+            use block ~-2 ~ ~ => !your body
+            use block ~-2 ~ ~ => !your body
+            press close => .
+            press 1 => !your body
+            shut craft oak_boat => made 1 oak_boat
+            use block ~-1 ~-1 ~ with omen => The omen is silent till dusk
             /give @s coal 2
             craft torch x8 => made 8 torch
             craft iron_ingot => short of 1 iron_block, or 9 iron_nugget.*smelting
@@ -286,13 +313,13 @@ final class PackTry {
         if (s.startsWith("hungry ")) { c.getFoodData().setFoodLevel(Integer.parseInt(s.substring(7).strip())); return next(l, "so he is"); }
         if (s.startsWith("ran")) { String want = s.substring(3).strip(), all = String.join(", ", OtherModSends.RAN); boolean ok = want.isEmpty() ? all.isEmpty() : all.contains(want); if (!ok && since < 10) return true; OtherModSends.RAN.clear(); if (!ok) wrong.add("the mod's server got \"" + all + "\", not \"" + want + "\""); return next(new String[] {s}, all); }
         if (s.startsWith("saved ")) { var all = c.saveWithoutId(new net.minecraft.nbt.CompoundTag()); all.remove("Inventory"); all.remove("SelectedItem"); String t = all.toString(); int i = t.indexOf(s.substring(6).strip()); return next(l, i < 0 ? "no" : "yes: " + t.substring(Math.max(0, i - 160), Math.min(t.length(), i + 80))); }
-        cut = s.startsWith("cut "); if (cut) s = s.substring(4);
+        cut = s.startsWith("cut "); shut = s.startsWith("shut "); if (cut || shut) s = s.substring(s.indexOf(' ') + 1);
         End e; try { if (move == null) { move = move(c, s); if (move == null) return next(l, "no " + s.replaceFirst("use (crouched )?mob ", "") + " near"); ended = null; Body.of(c).take(heard(move)); } e = ended; } catch (RuntimeException | LinkageError x) { ClaudeMod.LOGGER.error("[Claude try] threw", x); e = End.cant("threw " + x); }
         if (e == null && (since < 20 * 60 || System.nanoTime() - began < 60_000_000_000L)) return true; move = null; Body.of(c).stop(); return next(l, e == null ? "not over after 60 s" : (e.ok() ? "" : "CAN'T: ") + e.says());
     }
-    private static End ended; /** Something quicker than his order takes his hands off it, twice: at the click, and halfway through. */ private static boolean cut;
+    private static End ended; /** Something quicker than his order takes his hands off it, twice: at the click, and halfway through; with a shield on him, by raising that. Or once, the tick a window is up. */ private static boolean cut, shut;
     private static Move heard(Move m) { return new Move() {
-        @Override public End tick(ClaudeEntity g, Keys k) { try { ended = m.tick(g, k); if (cut && (since < 6 || since > 20 && since < 26)) { k.use = null; k.work = null; } } catch (RuntimeException | LinkageError x) { ClaudeMod.LOGGER.error("[Claude try] threw", x); ended = End.cant("threw " + x); } return ended; }
+        @Override public End tick(ClaudeEntity g, Keys k) { try { ended = m.tick(g, k); boolean up = shut && g.containerMenu != g.inventoryMenu; if (up || cut && (since < 6 || since > 20 && since < 26)) { boolean shield = g.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD); k.use = shield ? net.minecraft.world.InteractionHand.OFF_HAND : null; k.work = null; if (shield) k.slot = (g.getInventory().selected + 1) % 9; shut &= !up; } } catch (RuntimeException | LinkageError x) { ClaudeMod.LOGGER.error("[Claude try] threw", x); ended = End.cant("threw " + x); } return ended; }
         @Override public String now() { return m.now(); } }; }
     private static boolean next(String[] l, String what) {
         ClaudeMod.LOGGER.info("[Claude try] {} => {}", l[0], what); boolean not = l.length > 1 && l[1].startsWith("!"), ok = l.length < 2 || java.util.regex.Pattern.compile(not ? l[1].substring(1) : l[1], java.util.regex.Pattern.DOTALL).matcher(what).find() != not; if (!ok) { ClaudeMod.LOGGER.warn("[Claude try] NOT AS WANTED: {}", l[1]); wrong.add("\"" + l[0] + "\" should say \"" + l[1] + "\", it says: " + what); }

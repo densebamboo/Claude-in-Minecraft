@@ -54,6 +54,8 @@ final class OtherModClient {
     /** What only the start of a player's game makes. */
     private static java.util.List<String> pages;
     static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) { if (Minecraft.getInstance().screen == null) pages = java.util.List.of("Full moon tonight"); }
+    static void omen() { Minecraft.getInstance().gui.getChat().addMessage(net.minecraft.network.chat.Component.literal("Three ravens, says the omen")); }
+    static void omen(OtherModSends.Omen m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) { Minecraft.getInstance().gui.setOverlayMessage(net.minecraft.network.chat.Component.literal("The omen answers: " + m.sign()), false); }
     static void almanac() { if (pages != null) Minecraft.getInstance().setScreen(new Almanac()); }
     static final class Almanac extends Screen { Almanac() { super(Component.literal("Almanac")); }
         @Override public void renderBackground(GuiGraphics g, int x, int y, float part) { super.renderBackground(g, x, y, part); g.drawString(font, pages.get(0), 10, 10, -1); } }

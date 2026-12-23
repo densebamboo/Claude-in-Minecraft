@@ -1,6 +1,7 @@
 #!/bin/bash
 # Scenes with his real mind (test/MindTrials.java, stage 2989, scenes 20 to 25: the play of 12-22): from the root of a worktree, tools/scenes.sh [scenes, as 20,23]; BODY=old tools/scenes.sh for the old body.
 # The game runs here, one lane; his mind sits on the server, as in play, by a tunnel on 127.0.0.1 there. One run at a time, 1 to 4 minutes a scene, plan usage. A new home for each scene: nothing learnt in one helps in the next.
+# 2601 to 2610 are ten rounds of scene 26 (26 to 28: the deaths of 12-23).
 # What he said and did, his own view of it last: build/scenes/<scene>.log.
 N=${1:-20,21,22,23,24,25}; [[ $N =~ ^[0-9]+(,[0-9]+)*$ ]] || { echo "scenes as 20,23"; exit 2; }
 P=24582 D=.claude-player/scenes OUT=build/scenes F=run/claude-mind-session.json

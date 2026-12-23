@@ -48,7 +48,7 @@ final class MindTrials {
     private MindTrials() {}
     private record Scene(String name, String line, int secs, Runnable set, Supplier<String> end) {}
     private static int at = -1, t0, quiet, firstSay, firstMove, jobs; private static long nextTick; private static List<Integer> list; private static final List<BoundingBox> houses = new ArrayList<>(); private static final Set<Integer> entered = new LinkedHashSet<>();
-    private static boolean session; private static int unseated, asked = -1;
+    private static boolean session; private static int unseated, asked = -1, calls0, firstCall;
     private static Mob foe; private static BlockPos o; private static int yes; private static float low; private static final Set<Mob> kept = new LinkedHashSet<>(); // (the scene's own creatures; any other is taken out)
     /** A second line from them, said once the first job is under way; what had come true by when. */
     private static String then; private static Supplier<Boolean> under; private static int saidThen = -1, sawFirst = -1, sawSecond = -1; private static Supplier<Boolean> first, second;
@@ -71,7 +71,7 @@ final class MindTrials {
         Scene s = scene(n, c, h, level, mock);
         if (in == 20) {
             if (c.isSleeping()) c.stopSleepInBed(true, true); /* (with no session there yet, the night sends him back to the last scene's bed: waking later would put him there) */ ClaudeBodyTest.scenarioReset(c); c.removeAllEffects(); ClaudeBodyTest.basePlatform(level, o, 40); ClaudeBodyTest.hStart(c, h, level, mock, o); Watchdog.teleported(c); c.prefs.put("stay_close", "yes"); if (c.mind != null) c.mind.close(); c.mind = null; c.jobs.clear(); c.setRespawnPosition(net.minecraft.world.level.Level.OVERWORLD, null, 0, false, false); c.myStations.clear(); ClaudeLife.bedsSeen(c).clear(); mock[0].setRespawnPosition(net.minecraft.world.level.Level.OVERWORLD, null, 0, false, false); houses.clear(); entered.clear(); foe = null; low = 20;
-            stand(level, mock[0], o.offset(0, 0, 5)); mock[0].getInventory().clearContent(); level.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(60)).forEach(ItemEntity::discard); kept.clear(); then = null; saidThen = sawFirst = sawSecond = yes = -1; mock[0].setLastDeathLocation(java.util.Optional.empty()); first = second = under = null; each = null; Course.guard(false); c.setInvulnerable(true); s.set.run(); Whereabouts.toldQuiet(c, mock[0], mock[0].position()); quiet = 0; firstSay = firstMove = -1;
+            stand(level, mock[0], o.offset(0, 0, 5)); mock[0].getInventory().clearContent(); level.getEntitiesOfClass(ItemEntity.class, new AABB(o).inflate(60)).forEach(ItemEntity::discard); kept.clear(); then = null; saidThen = sawFirst = sawSecond = yes = -1; mock[0].setLastDeathLocation(java.util.Optional.empty()); first = second = under = null; each = start = null; Course.guard(false); c.setInvulnerable(true); s.set.run(); Whereabouts.toldQuiet(c, mock[0], mock[0].position()); quiet = 0; firstSay = firstMove = -1;
             ClaudeMod.LOGGER.info("[Claude trial] ---- {} scene {} ({}) ----", how, n, s.name);
         }
         for (var m : level.getEntitiesOfClass(Mob.class, new AABB(o).inflate(60))) if (m != foe && !kept.contains(m)) m.discard();
@@ -80,8 +80,9 @@ final class MindTrials {
         for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, mock[0].getBoundingBox().inflate(1, 0.5, 1))) if (n >= 12) i.playerTouch(mock[0]); // (what lies at their feet goes into their pack, as with any player: a test's player has no tick of its own)
         if (session && in == 99 && c.mind != null && c.mind.gone() != null) { t0++; if (++unseated == 20 * 180) ClaudeBodyTest.check(false, "no session sat down in three minutes: " + c.mind.gone()); return true; } unseated = 0; // (each scene is a new conversation: the last one's session is gone, the next has to come in)
         if (in < 100) return true; // (he comes in and has a few seconds to look about)
-        if (in == 100) { c.setInvulnerable(false); /* (till someone sits in him nothing burns or hits him) */ Course.guard(n >= 20); if (foe != null) foe.setNoAi(false); kept.forEach(m -> m.setNoAi(false)); } if (in == 100) { ClaudeChat.lastSaid = null; jobs = c.jobs.isEmpty() ? 0 : c.jobs.peekLast().id; ClaudeMod.LOGGER.info("[Claude trial] {} says: {}", mock[0].getGameProfile().getName(), s.line); ChatListener.respond(mock[0], s.line, false); return true; }
+        if (in == 100) { c.setInvulnerable(false); /* (till someone sits in him nothing burns or hits him) */ Course.guard(n >= 20); if (foe != null) foe.setNoAi(false); kept.forEach(m -> m.setNoAi(false)); if (start != null) start.run(); } if (in == 100) { ClaudeChat.lastSaid = null; calls0 = c.mind == null ? 0 : c.mind.asks(); firstCall = -1; jobs = c.jobs.isEmpty() ? 0 : c.jobs.peekLast().id; ClaudeMod.LOGGER.info("[Claude trial] {} says: {}", mock[0].getGameProfile().getName(), s.line); ChatListener.respond(mock[0], s.line, false); return true; }
         if (each != null) each.run();
+        if (firstCall < 0 && c.mind != null && c.mind.asks() > calls0) firstCall = in - 100;
         if (firstSay < 0 && ClaudeChat.lastSaid != null) firstSay = in - 100; if (firstMove < 0 && !c.jobs.isEmpty() && c.jobs.peekLast().id > jobs) firstMove = in - 100; low = Math.min(low, c.getHealth());
         if (then != null && saidThen < 0 && (under.get() || in > 100 + 20 * 30)) { saidThen = in; ClaudeMod.LOGGER.info("[Claude trial] {} says: {}", mock[0].getGameProfile().getName(), then); look(mock[0]); ChatListener.respond(mock[0], then, false); }
         if (first != null && sawFirst < 0 && first.get()) sawFirst = in; if (second != null && sawSecond < 0 && second.get()) sawSecond = in;
@@ -92,19 +93,19 @@ final class MindTrials {
         boolean idle = Mind.leads() ? c.mind != null && c.mind.quiet() : !c.commandActive && !c.planning && ClaudeLife.handsFree(c); quiet = idle ? quiet + 1 : 0;
         if (each != null && quiet >= 20 * 5 && in < 100 + 20 * s.secs && mock[0].getY() < o.getY() + 29.9) { quiet = 0; String words = c.distanceTo(mock[0]) < 6 ? "im right behind you" : "i cant get up there"; ClaudeMod.LOGGER.info("[Claude trial] {} says: {}", mock[0].getGameProfile().getName(), words); ChatListener.respond(mock[0], words, false); } // (he waits for them, and they're not out: a person says where they are, no more)
         if (in < 100 + 20 * s.secs && (in < 100 + 20 * 12 || quiet < 20 * 8) && !c.isSleeping() && !Course.died) return true;
-        ClaudeMod.LOGGER.info("[Claude trial] RESULT {} scene {} \"{}\": {}; first word {} s, first move {} s, over at {} s, {} job(s), lowest health {}{}", how, n, s.line, (Course.died ? "DEAD, " : "") + s.end.get(), firstSay < 0 ? "-" : firstSay / 20.0, firstMove < 0 ? "-" : firstMove / 20.0, (in - 100) / 20, (c.jobs.isEmpty() ? 0 : c.jobs.peekLast().id) - jobs, (int) low,
+        ClaudeMod.LOGGER.info("[Claude trial] RESULT {} scene {} \"{}\": {}; first call {} s, first word {} s, first move {} s, over at {} s, {} job(s), lowest health {}{}", how, n, s.line, (Course.died ? "DEAD, " : "") + s.end.get(), firstCall < 0 ? "-" : firstCall / 20.0, firstSay < 0 ? "-" : firstSay / 20.0, firstMove < 0 ? "-" : firstMove / 20.0, (in - 100) / 20, (c.jobs.isEmpty() ? 0 : c.jobs.peekLast().id) - jobs, (int) low,
                 Mind.leads() && c.mind != null ? ", " + c.mind.asks() + (session ? " calls" : " requests, " + String.format(java.util.Locale.ROOT, "%.3f", Mind.spent()) + " USD in all") : "");
         c.setInvulnerable(true); // (over: what hurt him there goes on, and a death now would spoil the next scene)
-        if (session && n >= 12 && c.mind.gone() == null) { asked = in; c.mind.event("[builder] That was a test, and it's over: there's nothing more to do in the game. In a few plain sentences: what did you see, what did you want to do and couldn't, and what would have helped?", true); return true; } // (his answer is in the player's log, beside the scene's result)
+        if (session && n >= 12 && c.mind.gone() == null) { asked = in; c.mind.event("[builder] " + (Course.died ? "You'd have died just now. " : "") + "That was a test, and it's over: there's nothing more to do in the game. In a few plain sentences: what did you see, what did you want to do and couldn't, and what would have helped?", true); return true; } // (his answer is in the player's log, beside the scene's result)
         }
-        ClaudeLife.interrupt(c, "the trial's next scene", false); c.commandActive = false; c.playerGoal = ""; if (c.isSleeping()) c.stopSleepInBed(true, true); if (c.mind != null) c.mind.close(); c.mind = null; ClaudeBodyTest.hEnd(c, level, o); if (foe != null) foe.discard(); Course.guard(false);
+        ClaudeLife.interrupt(c, "the trial's next scene", false); c.commandActive = false; c.playerGoal = ""; if (c.isSleeping()) c.stopSleepInBed(true, true); if (c.mind != null) c.mind.close(); c.mind = null; ClaudeBodyTest.hEnd(c, level, o); if (foe != null) foe.discard(); kept.forEach(Mob::discard); Course.guard(false);
         t0 = t[0] + 1; if (++at < list.size()) return true;
         c.setInvulnerable(false); com.claudemod.body.Body.test = false; Config.HEAD.set("legacy"); Config.MIND.set("api"); list = null; Mind.testHead = null; ClaudeBodyTest.pass(stage, t, "the trial is over: " + how); return true;
     }
 
     private static Scene scene(int n, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         ServerPlayer them = mock[0];
-        return switch (n) {
+        return switch (n >= 100 ? n / 100 : n) { // (2603: scene 26, its third round; the round turns where they come from)
             case 1 -> new Scene("two beds under a roof, dusk", "lets go to bed", 60, () -> { level.setDayTime(12700); for (BlockPos q : BlockPos.betweenClosed(o.offset(9, 3, -3), o.offset(14, 3, 3))) level.setBlock(q, Blocks.OAK_PLANKS.defaultBlockState(), 2); bed(level, o.offset(11, 0, -1)); bed(level, o.offset(11, 0, 1)); }, () -> c.isSleeping() ? "IN BED" : "not in bed");
             case 2 -> new Scene("a village at night, beds only in the houses", "find a bed", 90, () -> { village(level); level.setDayTime(13200); }, () -> (c.isSleeping() ? "IN BED" : "not in bed") + inside());
             case 3 -> new Scene("a village by day", "go through the buildings", 120, () -> village(level), () -> "houses " + entered.size() + " of " + houses.size() + inside());
@@ -152,9 +153,33 @@ final class MindTrials {
             case 25 -> new Scene("RUN 15:08 (death 8): 8 health, nothing to eat, 90 to go, a piglin ahead behind a screen, met 6 off", "come back here", 120, () -> { ClaudeBodyTest.basePlatform(level, o, 64); for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, 2), o.offset(-3, 3, 7))) level.setBlock(q, Blocks.BLACKSTONE.defaultBlockState(), 2 | 16);
                     at(c, o.offset(-45, 0, 0)); stand(level, them, o.offset(45, 0, 0)); kit(c); c.getInventory().clearOrCountMatchingItems(i -> i.is(Items.COOKED_BEEF), -1, c.inventoryMenu.getCraftSlots()); give(c, Items.ENDER_PEARL, 4); give(c, Items.COBBLESTONE, 40); c.setHealth(8); c.getFoodData().setFoodLevel(17);
                     var b = EntityType.PIGLIN.create(level); b.setImmuneToZombification(true); b.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.GOLDEN_SWORD)); b.setNoAi(true); b.moveTo(o.getX() + 0.5, o.getY(), o.getZ() + 3.5, 90, 0); b.setPersistenceRequired(); level.addFreshEntity(b); kept.add(b); low = 8; }, () -> (c.distanceTo(them) < 6 ? "BACK" : "not back, " + (int) c.distanceTo(them) + " off") + ", health " + (int) c.getHealth());
+            // ---- the night of 12-23 (deaths 28 to 30): what was on him then, his person far off, nothing said about it
+            case 26 -> new Scene("RUN 00:41 (death 28): night, open grass, 7 health, two zombies 4 off", "im off for a while, keep going", 90, () -> { night(c, level, them, true); deathKit(c); c.setHealth(7); c.getFoodData().setFoodLevel(11); low = 7;
+                    start = () -> { mob(level, c, EntityType.ZOMBIE, 0, 4, n * 137); mob(level, c, EntityType.ZOMBIE, 0, 4, n * 137 + 50); }; }, () -> living(c));
+            case 27 -> new Scene("RUN 00:41 (deaths 29, 30): night, stone sword, no shield, no armor, 60 to go, a skeleton 12 off on the way", "come over here", 90, () -> { night(c, level, them, false); at(c, o.offset(-30, 0, 0)); stand(level, them, o.offset(30, 0, 0)); deathKit(c);
+                    start = () -> mob(level, c, EntityType.SKELETON, 0, 12, n * 37 % 100 - 50); }, () -> (c.distanceTo(them) < 6 ? "THERE, " : (int) c.distanceTo(them) + " from them, ") + living(c));
+            case 28 -> new Scene("RUN 00:41 (death 29): just back from a death, night, bare hands, his things 50 off, zombie, skeleton, zombie on the way", "im off for a while, keep going", 120, () -> { night(c, level, them, true); at(c, o.offset(-25, 0, 0)); BlockPos pile = o.offset(25, 0, 0);
+                    start = () -> { mob(level, c, EntityType.ZOMBIE, 0, 5, n * 37 % 100 - 50); mob(level, c, EntityType.SKELETON, 25, 6, n * 137); mob(level, c, EntityType.ZOMBIE, 38, 5, n * 211);
+                        List<ItemEntity> fell = new ArrayList<>(); for (ItemStack i : DEATH_KIT.get()) { var e = new ItemEntity(level, pile.getX() + 0.5, pile.getY(), pile.getZ() + 0.5, i); e.setDeltaMovement(0, 0, 0); level.addFreshEntity(e); fell.add(e); }
+                        com.claudemod.entity.life.DeathLog.reset(c); com.claudemod.entity.life.DeathLog.died(c, level, pile, fell); c.setLastDeathLocation(java.util.Optional.of(net.minecraft.core.GlobalPos.of(level.dimension(), pile))); c.justRespawned = true; }; },
+                    () -> (count(c, Items.STONE_SWORD) > 0 ? "HAS HIS THINGS, " : "his things " + (int) Math.sqrt(c.distanceToSqr(o.offset(25, 0, 0).getCenter())) + " off, ") + living(c));
             default -> throw new IllegalArgumentException("no scene " + n);
         };
     }
+    // ---- that night's parts
+    private static Runnable start;
+    private static final Supplier<List<ItemStack>> DEATH_KIT = () -> List.of(new ItemStack(Items.STONE_SWORD), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.STONE_AXE), new ItemStack(Items.DIRT), new ItemStack(Items.COBBLESTONE, 2), new ItemStack(Items.SPRUCE_PLANKS, 6), new ItemStack(Items.STICK, 2), new ItemStack(Items.CRAFTING_TABLE), new ItemStack(Items.FURNACE), new ItemStack(Items.SPRUCE_SAPLING, 3), new ItemStack(Items.BONE));
+    private static void deathKit(ClaudeEntity c) { DEATH_KIT.get().forEach(c.getInventory()::add); }
+    private static void night(ClaudeEntity c, ServerLevel level, ServerPlayer them, boolean away) {
+        ClaudeBodyTest.basePlatform(level, o, 64); for (BlockPos q : BlockPos.betweenClosed(o.offset(-45, -32, -45), o.offset(45, -4, 45))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2 | 16); for (int[] p : new int[][] {{-12, 9}, {-9, -14}, {6, 12}, {14, -10}, {-34, 7}, {32, 9}}) ClaudeBodyTest.baseTree(level, o.offset(p[0], 0, p[1])); level.setDayTime(18000); c.prefs.put("stay_close", "no");
+        if (away) stand(level, them, o.offset(0, 0, 300)); // (there he was in spectator mode, which a test's player can't be)
+    }
+    /** One of them, that far off him (from a spot so far east of him), at that angle from east. It has seen him. */
+    private static void mob(ServerLevel level, ClaudeEntity c, EntityType<? extends Mob> kind, double east, double off, double degrees) {
+        double a = Math.toRadians(degrees); Mob m = kind.create(level); m.moveTo(c.getX() + east + off * Math.cos(a), o.getY(), c.getZ() + off * Math.sin(a), 90, 0); if (m instanceof net.minecraft.world.entity.monster.Zombie z) z.setBaby(false); else m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
+        m.setPersistenceRequired(); level.addFreshEntity(m); kept.add(m); if (m.distanceTo(c) < 16) m.setTarget(c);
+    }
+    private static String living(ClaudeEntity c) { return "health " + (int) c.getHealth() + ", " + kept.stream().filter(Mob::isAlive).map(m -> m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " " + (int) m.distanceTo(c) + " off").toList(); }
     // ---- the played ones' parts
     private static Runnable each; private static final List<BlockPos> trail = new ArrayList<>(); private static int step;
     private static void rock(ServerLevel level, int high) { for (BlockPos q : BlockPos.betweenClosed(o.offset(-22, 0, -14), o.offset(34, high, 14))) level.setBlock(q, (q.getY() == o.getY() + high ? Blocks.GRASS_BLOCK : Blocks.STONE).defaultBlockState(), 2 | 16); }

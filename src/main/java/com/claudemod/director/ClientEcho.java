@@ -423,7 +423,7 @@ public final class ClientEcho {
         if (t == net.minecraft.world.phys.BlockHitResult.class) return "place [side]"; if (t == net.minecraft.world.phys.Vec3.class) return "spot on a block";
         if (t == UUID.class || t == com.mojang.authlib.GameProfile.class) return "who or which"; if (net.minecraft.world.entity.Entity.class.isAssignableFrom(t)) return "mob"; if (t == ResourceLocation.class) return "id";
         if (t == java.util.Optional.class) { String k = kind(part(gt)); return k.endsWith(NOT) ? k : k + " or none"; } if (list(t)) { String k = kind(part(gt)); return k.endsWith(NOT) ? k : "[" + k + " ...]"; }
-        if (t.isRecord() && !t.getName().startsWith("java.")) { List<String> in = new ArrayList<>(); for (RecordComponent rc : t.getRecordComponents()) { String k = rc.getType() == t ? NOT : kind(rc.getGenericType()); if (k.endsWith(NOT)) return t.getSimpleName() + NOT; in.add(rc.getName() + " " + k); } return String.join(" ", in); }
+        if (t.isRecord() && !t.getName().startsWith("java.")) try { List<String> in = new ArrayList<>(); for (RecordComponent rc : t.getRecordComponents()) { String k = rc.getType() == t ? NOT : kind(rc.getGenericType()); if (k.endsWith(NOT)) return t.getSimpleName() + NOT; in.add(rc.getName() + " " + k); } return String.join(" ", in); } catch (LinkageError | RuntimeException e) { return t.getSimpleName() + NOT; } // (one holding what no server has)
         return t.getSimpleName() + NOT;
     }
     /** The same, for a choice he reads. */

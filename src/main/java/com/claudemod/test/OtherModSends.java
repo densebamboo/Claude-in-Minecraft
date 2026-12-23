@@ -127,7 +127,8 @@ public final class OtherModSends {
     /** Things of the server's a client's code gets hold of: looked at, never changed. */
     public static class Tray { public final List<String> on; public Tray(List<String> on) { this.on = on; } public void put(String s) { on.add(s); } }
     public static final class Box { public final Tray in; public Box(Tray in) { this.in = in; } }
-    static final List<Tray> TRAYS = List.of(new Tray(RAN));
+    /** Made by the client, but it fetches the server's own by itself. */ public static final class Finder { public final Tray found = fetch(); private static Tray fetch() { return TRAYS.get(1); } }
+    static final List<Tray> TRAYS = List.of(new Tray(RAN), new Tray(RAN), new Tray(RAN));
     record Deal(String what, int which) implements CustomPacketPayload { static final Type<Deal> TYPE = OtherModSends.type("deal"); static final StreamCodec<RegistryFriendlyByteBuf, Deal> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Deal::what, ByteBufCodecs.VAR_INT, Deal::which, Deal::new);
         static void handle(Deal m, IPayloadContext ctx) { RAN.add(m.what + " " + m.which); } @Override public Type<Deal> type() { return TYPE; } }
     record OpenBelt(ItemStack carried) implements CustomPacketPayload {

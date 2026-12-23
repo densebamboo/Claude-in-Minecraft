@@ -198,7 +198,7 @@ final class Paper {
         Class<?> k = real(owner); if (on != null && (k == null || !k.isInstance(on))) k = on.getClass(); if (k == null) return w.none(ret); Class<?> of = k;
         Method m = methods.computeIfAbsent(k.getName() + "." + name + desc, x -> Optional.ofNullable(method(of, name, desc))).orElse(null); if (m == null) return w.none(ret);
         Object[] args = given(m.getParameterTypes(), a); if (args == null) return w.none(ret); if (!w.may(on, owner, name)) { on = w.apart(on); if (on == null) return w.none(ret); m = method(on.getClass(), name, desc); if (m == null) return w.none(ret); }
-        try { Object r = m.invoke(on, args); r = m.getReturnType().isPrimitive() ? whole(r) : w.seen(r); if (made && !(LIB.matcher(owner).matches() && r != null && !LIB.matcher(r.getClass().getName().replace('.', '/')).matches()) || name.startsWith("copy")) w.own(r); return r; }
+        try { Object r = m.invoke(on, args); r = m.getReturnType().isPrimitive() ? whole(r) : w.seen(r); if (made && !((LIB.matcher(owner).matches() || on instanceof Iterable<?> || on instanceof Map<?, ?>) && r != null && !LIB.matcher(r.getClass().getName().replace('.', '/')).matches()) || name.startsWith("copy")) w.own(r); return r; }
         catch (InvocationTargetException e) { if (e.getCause() instanceof Thrown || e.getCause() instanceof Enough) throw (RuntimeException) e.getCause(); throw new Thrown(e.getCause()); }
         catch (IllegalAccessException | IllegalArgumentException | LinkageError e) { return w.none(ret); }
     }
@@ -226,9 +226,18 @@ final class Paper {
     Object make(String cls, String desc, Object[] a, Thing t) {
         Class<?> k = t != null || starting && runs(cls) && (node(cls).access & Opcodes.ACC_RECORD) == 0 ? null : real(cls);
         if (k != null) try { for (Constructor<?> c : news.computeIfAbsent(k, Paper::news)) { if (!Type.getConstructorDescriptor(c).equals(desc)) continue; Object[] args = given(c.getParameterTypes(), a); if (args == null || !w.may(null, cls, "<init>")) break;
-                if (!(Modifier.isPublic(c.getModifiers()) && Modifier.isPublic(k.getModifiers()))) c.setAccessible(true); Object o = c.newInstance(args); w.own(o); return o; } }
+                if (!(Modifier.isPublic(c.getModifiers()) && Modifier.isPublic(k.getModifiers()))) c.setAccessible(true); Object o = c.newInstance(args); w.own(o); sift(o, () -> c.newInstance(args), args, 0); return o; } }
             catch (InvocationTargetException e) { if (!(e.getCause() instanceof LinkageError || String.valueOf(e.getCause().getMessage()).startsWith("Attempted to load class"))) throw new Thrown(e.getCause()); } catch (ReflectiveOperationException | LinkageError | RuntimeException e) { if (e instanceof Thrown || e instanceof Enough) throw (RuntimeException) e; } // (one that needs what no server has: made on paper)
         if (t == null) t = new Thing(cls); if (starting) born.put(cls, t); init(cls, desc, t, a); return t;
+    }
+    /** What the making of his new thing fetched and didn't make itself (one more, made alike, holds the very same) stays the server's. */
+    private void sift(Object o, java.util.concurrent.Callable<?> more, Object[] args, int deep) {
+        Object twin = null; for (Field f : holds.computeIfAbsent(o.getClass(), Paper::holds)) try { Object v = f.get(o); if (v == null || w.his(v) || java.util.stream.Stream.of(args).anyMatch(x -> x == v)) continue;
+            if (twin == null) twin = more.call(); Object t = f.get(twin); if (t == v) w.lent(v); else if (t != null && t.getClass() == v.getClass() && deep < 3) sift(v, () -> t, args, deep + 1); } catch (Exception | LinkageError e) { return; }
+    }
+    private final Map<Class<?>, List<Field>> holds = new HashMap<>();
+    private static List<Field> holds(Class<?> k) {
+        List<Field> all = new ArrayList<>(); for (; k != null && !LIB.matcher(k.getName().replace('.', '/')).matches(); k = k.getSuperclass()) try { for (Field f : k.getDeclaredFields()) if (!Modifier.isStatic(f.getModifiers()) && !f.getType().isPrimitive() && !f.getType().isEnum() && f.getType() != String.class) { f.setAccessible(true); all.add(f); } } catch (LinkageError | RuntimeException e) { break; } return all;
     }
     private void init(String owner, String desc, Object on, Object[] a) {
         if (on instanceof Thing t) t.built = true; M m = null; if (runs(owner)) for (MethodNode x : node(owner).methods) if (x.name.equals("<init>") && x.desc.equals(desc)) m = new M(node(owner), x);

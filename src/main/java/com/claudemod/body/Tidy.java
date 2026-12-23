@@ -43,7 +43,7 @@ final class Tidy implements Move {
             }
             if (!todo.isEmpty()) { // (off it first, where there's a spot to do it from)
                 BlockPos at = todo.get(0); if (stays && Collect.on(g.position(), at) && !shallow(g, at)) { stays = false; left.put(todo.remove(0), "you stand on it, with no way off and no ground close under it"); continue; }
-                now = Collect.on(g.position(), at) && !stays ? new Walk(() -> at, 4, v -> !Collect.on(v, at) && Dig.sight(g, v.add(0, g.getEyeHeight(), 0), at) != null, true, false).known(true) : new Dig(at, null, false, true); continue;
+                now = Collect.on(g.position(), at) && !stays ? Dig.aside(g, at) : new Dig(at, null, false, true); continue;
             }
             fell.removeIf(i -> !i.isAlive() || i.distanceTo(g) > 8); // (what fell into a gorge stays there)
             if (fell.stream().anyMatch(i -> !i.onGround() && !i.isInWater())) return null; // (still falling)

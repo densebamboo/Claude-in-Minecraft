@@ -30,16 +30,21 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 
 /** Breaking a block: from where his crosshair can be on it, by the game's own clock. */
 final class Dig implements Move {
-    static final Act ACT = new Act("dig", "Break a block, or with `to` all there is between two corners: a tunnel, a room, a pit. Your body goes to where it can reach it, and takes what's quickest on you and still gets the drop. What drops lies there: `pick_up` fetches it.",
+    static final Act ACT = new Act("dig", "Break a block, or with `to` all there is between two corners: a tunnel, a room, a pit. Your body goes to where it can reach it, and takes what's quickest on you and still gets the drop. What drops lies there: `pick_up` fetches it. The block under you goes from beside it as long as you haven't seen what's under that; where there's no beside, straight down, you fall into whatever is there: `tunnel` with `to_y` doesn't.",
         "{\"type\":\"object\",\"properties\":{\"at\":{\"type\":\"string\",\"description\":\"x y z\"},\"to\":{\"type\":\"string\",\"description\":\"x y z, the other corner\"},\"with\":{\"type\":\"string\",\"description\":\"break it with this and nothing else; \\\"\\\": your bare hand\"}," + Until.SAYS + "," + Body.THEIRS + "},\"required\":[\"at\"]}",
-        (m, in) -> { BlockPos p = Tools.xyz(Tools.str(in, "at")); if (p == null) return "failed: `at` is a spot, like 12 64 -30."; String with = in.has("with") ? Tools.str(in, "with") : null; if (!in.has("to")) return new Dig(p, with, Body.theirs(in));
+        (m, in) -> { BlockPos p = Tools.xyz(Tools.str(in, "at")); if (p == null) return "failed: `at` is a spot, like 12 64 -30."; String with = in.has("with") ? Tools.str(in, "with") : null; if (!in.has("to")) return new Dig(p, with, Body.theirs(in)).careful();
             BlockPos q = Tools.xyz(Tools.str(in, "to")); if (q == null) return "failed: `to` is a spot, like 12 64 -30."; long n = (Math.abs(p.getX() - q.getX()) + 1L) * (Math.abs(p.getY() - q.getY()) + 1) * (Math.abs(p.getZ() - q.getZ()) + 1);
             return n > DigOut.MOST ? "failed: that's " + n + " blocks; " + DigOut.MOST + " is the most at a time." : new DigOut(p, q, with, Body.theirs(in), false); });
 
-    private final BlockPos at; private final String with; private final boolean theirs, foot; private Walk walk; private BlockState was; private int how;
+    private final BlockPos at; private final String with; private final boolean theirs, foot; private boolean careful; private Walk walk, aside; private BlockState was; private int how;
     Dig(BlockPos at, String with, boolean theirs) { this(at, with, theirs, false); }
     /** foot: he gets to it with nothing else broken and nothing set down. */
     Dig(BlockPos at, String with, boolean theirs, boolean foot) { this.at = at; this.with = with; this.theirs = theirs; this.foot = foot; }
+
+    /** From beside it while he stands on it and hasn't seen what's under it; with no beside, all the same. */
+    Dig careful() { careful = true; return this; }
+    /** Off that block, to where he still has it in sight, breaking and setting nothing. */
+    static Walk aside(ClaudeEntity g, BlockPos at) { return new Walk(() -> at, 4, v -> !Collect.on(v, at) && sight(g, v.add(0, g.getEyeHeight(), 0), at) != null, true, false).known(true); }
 
     @Override public String now() { return walk != null ? walk.now() + " to dig" : "digging " + (was == null ? "" : Way.name(was) + " at ") + Job.xyz(at); }
     @Override public End soon(ClaudeEntity g) { return was == null ? null : End.done("the " + Way.name(was) + " at " + Job.xyz(at) + (gets(was, g.getInventory().getItem(Math.max(0, tool(g, was, with)))) ? "" : ", which gives nothing with what's on you")); }
@@ -52,6 +57,7 @@ final class Dig implements Move {
         boolean leaps = walk != null && !g.onGround() && !g.isInWater() && !g.onClimbable(); // (his way there comes first: in the jump to set a block under himself he saw the ore, dug at it, came down on no block and began again, 103 times)
         BlockHitResult h = leaps ? null : sight(g, g.getEyePosition(), at);
         if ((was == null || s.getBlock() != was.getBlock()) && (h != null || Way.seen(g, at))) { String no = no(g, s); if (no != null) return End.cant(no); was = s; }
+        if (careful && (aside != null || h != null && Collect.on(g.position(), at) && !Way.seen(g, at.below()))) { if (aside == null) aside = aside(g, at); if (aside.tick(g, k) == null) return null; careful = false; aside = null; return null; }
         BlockHitResult leaf = h != null || leaps ? null : through(g, g.getEyePosition(), at, theirs); if (h != null || leaf != null) { BlockPos p = (h != null ? h : leaf).getBlockPos(); var on = Harm.on(g, p); if (on != null) return End.cant(on.getName().getString() + " stands on the " + Way.name(g.level().getBlockState(p)) + " at " + Job.xyz(p)); }
         if (leaf != null) { walk = null; hold(g, k, leaf, tool(g, g.level().getBlockState(leaf.getBlockPos()), null), r -> how = Math.min(r, 0)); return null; }
         if (h == null) {

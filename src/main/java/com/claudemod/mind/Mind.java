@@ -111,7 +111,7 @@ public final class Mind {
     public static void given(ClaudeEntity g, String who, Item item, int n) { if (!on(g)) return; Mind m = of(g); m.given.computeIfAbsent(who, k -> new LinkedHashMap<>()).merge(item, n, Integer::sum); m.givenAt = g.tickCount; }
     private void given() {
         if (given.isEmpty() || g.tickCount - givenAt < 20) return;
-        given.forEach((who, what) -> event("[body] You picked up what " + who + " threw: " + String.join(", ", what.entrySet().stream().map(e -> e.getValue() + " " + com.claudemod.director.Knowledge.id(e.getKey())).toList()) + ". It's in your pack.", true)); given.clear();
+        given.forEach((who, what) -> event("[body] You picked up what " + who + " threw: " + String.join(", ", what.entrySet().stream().map(e -> e.getValue() + " " + com.claudemod.director.Knowledge.id(e.getKey())).toList()) + ". You have it on you.", true)); given.clear();
     }
     /** What takes more than one slot of his pack, the most first. */
     private static String slots(ClaudeEntity g) {

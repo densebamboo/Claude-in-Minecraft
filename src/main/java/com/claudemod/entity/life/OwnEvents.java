@@ -108,7 +108,7 @@ public final class OwnEvents {
         if (n <= 0) return;
         Watchdog.pickedUp(g, e.getItemEntity().getUUID(), orig);
         if (e.getItemEntity().getOwner() instanceof net.minecraft.server.level.ServerPlayer p && !(p instanceof ClaudeEntity)) { com.claudemod.director.Errand.handed(g, orig.getItem(), n); com.claudemod.mind.Mind.given(g, p.getGameProfile().getName(), orig.getItem(), n); } // (a player threw it: theirs, request bench 4/5 "toss me your sword" with it in his pack)
-        if (orig.getItem() instanceof net.minecraft.world.item.ArmorItem || orig.is(net.minecraft.world.item.Items.SHIELD)) com.claudemod.director.ClaudeLife.equipArmor(g); // on the moment he picks it up, not at the next 5 s round (the user 11-05: on a run back to his pile he's "suited with your pickups" before any fight)
+        if (com.claudemod.body.Body.on()) wear(g, orig); else if (orig.getItem() instanceof net.minecraft.world.item.ArmorItem || orig.is(net.minecraft.world.item.Items.SHIELD)) com.claudemod.director.ClaudeLife.equipArmor(g); // on the moment he picks it up, not at the next 5 s round (the user 11-05: on a run back to his pile he's "suited with your pickups" before any fight)
         String what = id(orig.getItem()); BlockPos at = e.getItemEntity().blockPosition(); DeathLog.tookOff(g, at, what, n); // (off a pile of his: its line says what he took)
         if (!com.claudemod.director.ClaudeLife.junkItem(orig) && !orig.is(net.minecraft.world.item.Items.COBBLESTONE) && !orig.is(net.minecraft.world.item.Items.COBBLED_DEEPSLATE)) ClaudeMod.LOGGER.info("[Claude pickup] got {} {} at {} (OwnEvents.onPickup)", n, what, at.toShortString()); // (a walk-over pickup logged nothing: the reviewer read a patch over a picked-up diamond as burying it, D2D review 69; junk and cobble unlogged, too many)
         int left = n;
@@ -120,6 +120,14 @@ public final class OwnEvents {
             ClaudeMod.LOGGER.info("[Claude memory] picked back up {} {} he'd left at {} ({}) (OwnEvents.onPickup)", k, name(what), xyz(l.at), l.count <= 0 ? "that one's done" : l.count + " still there");
         }
         if (notable(orig)) note(g, Kind.PICKED_UP, what, n, at, "", null);
+    }
+
+    /** Armor or a shield he picked up goes on where he has nothing, and he hears it; what he wears is his mind's to change (10:19 12-23, a spent golden chestplate for his iron one). Not one that never comes off again. */
+    private static void wear(ClaudeEntity g, ItemStack got) {
+        boolean shield = got.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SHIELD_BLOCK); if (!shield && !(got.getItem() instanceof net.minecraft.world.item.ArmorItem)) return;
+        var slot = shield ? net.minecraft.world.entity.EquipmentSlot.OFFHAND : g.getEquipmentSlotForItem(got); int i = g.getInventory().findSlotMatchingItem(got);
+        if (i < 0 || !g.getItemBySlot(slot).isEmpty() || com.claudemod.director.Errand.meantForThem(g, got.getItem()) || net.minecraft.world.item.enchantment.EnchantmentHelper.has(got, net.minecraft.world.item.enchantment.EnchantmentEffectComponents.PREVENT_ARMOR_CHANGE)) return;
+        g.setItemSlot(slot, g.getInventory().removeItemNoUpdate(i)); String what = com.claudemod.mind.Job.id(got.getItem()); com.claudemod.body.Body.tell(g, shield ? "The " + what + " you picked up is in your other hand: it was empty." : "You put on the " + what + " you picked up: you had nothing on there.", false);
     }
 
     /** A station or chest he put down. */

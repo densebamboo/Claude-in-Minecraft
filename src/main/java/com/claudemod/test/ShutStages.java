@@ -84,7 +84,7 @@ final class ShutStages {
             // (12-23 09:06, twice, 55 s and no word: he never had ground under him)
             new Scene("afloat in a shaft, a wooden pickaxe, a bow 12 below", 2, 6, "nowhere near to stand", () -> { WalkStages.fill(l, o.offset(-3, -17, -3), o.offset(3, 4, 3), Blocks.STONE.defaultBlockState()); WalkStages.fill(l, o.offset(0, -14, 0), o.offset(0, -2, 0), Blocks.WATER.defaultBlockState()); WalkStages.fill(l, o.offset(0, -1, 0), o.offset(0, 1, 0), Blocks.AIR.defaultBlockState()); has.accept(Items.WOODEN_PICKAXE, 1); c.teleportTo(l, o.getX() + 0.5, o.getY() - 2, o.getZ() + 0.5, 0, 0); mob(l, EntityType.SKELETON, o.offset(0, -14, 0)); }),
             new Scene("afloat in a pond, a shore 5 off", 8, 0, null, () -> { WalkStages.fill(l, o.offset(-5, -4, -5), o.offset(5, -1, 5), Blocks.WATER.defaultBlockState()); has.accept(Items.DIRT, 2); }),
-            new Scene("afloat, no shore", 2, 0, "nowhere near to stand", () -> { WalkStages.fill(l, o.offset(-20, -6, -20), o.offset(20, -1, 20), Blocks.WATER.defaultBlockState()); has.accept(Items.DIRT, 2); }),
+            new Scene("afloat, no shore", 5 /* (the search takes half a second by the clock, and here the ticks run faster than that) */, 0, "nowhere near to stand", () -> { WalkStages.fill(l, o.offset(-20, -6, -20), o.offset(20, -1, 20), Blocks.WATER.defaultBlockState()); has.accept(Items.DIRT, 2); }),
             new Scene("stone, a pickaxe, nothing else", 5, 0, null, () -> { ground(l, o, Blocks.STONE); has.accept(Items.STONE_PICKAXE, 1); }),
             new Scene("stone, bare hands", 2, 0, "it takes more blocks than you have", () -> ground(l, o, Blocks.STONE)),
             new Scene("sand, nothing else", 5, 0, "you're not shut in", () -> ground(l, o, Blocks.SAND)));

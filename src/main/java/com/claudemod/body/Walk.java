@@ -150,6 +150,8 @@ public final class Walk implements Move {
     private static final int NEVER = 0, NOW = 1, EDGE = 2; // (no jump; one now, and from then on where he has to; only where he has to)
     /** Instead of a spot ahead: against the way he's sliding. */
     private static final double BRAKE = 0;
+    /** At a walk, and off an edge right down onto the next step. (At a ledge a block wide, three down, every try flew on past it: he stood there a second and called it no way.) */
+    private static final double SLOW = 0.6;
     private boolean fell; private Vec3 way; private boolean press; // (what the last try pressed first)
     private Float held; // (the way he faces and has to, his eyes on a dig: his keys take him eight ways round it and no other)
 
@@ -168,7 +170,7 @@ public final class Walk implements Move {
             for (int how = g.onGround() ? NEVER : EDGE; how <= EDGE; how++) { if (how == NOW && k.work != null) continue; double s = attempt(g, ahead, how, runs); if (s > most + 0.1) { most = s; dir = way; jump = press; fast = runs; } }
             if (most > at.on + 4) break; // (as fast as he runs)
         }
-        if (most < at.on + 0.5) for (double ahead : new double[] {0.6, BRAKE}) for (int how = g.onGround() ? NEVER : EDGE; how <= EDGE; how++) { if (how == NOW && k.work != null) continue; double s = attempt(g, ahead, how, false); if (s > most + 0.1) { most = s; dir = way; jump = press; fast = false; } }
+        if (most < at.on + 0.5) for (double ahead : new double[] {SLOW, BRAKE}) for (int how = g.onGround() ? NEVER : EDGE; how <= EDGE; how++) { if (how == NOW && k.work != null) continue; double s = attempt(g, ahead, how, false); if (s > most + 0.1) { most = s; dir = way; jump = press; fast = false; } }
         if (most < -1e6) { // nothing he can press takes him on from here
             com.claudemod.ClaudeMod.LOGGER.info("[Claude body] no key takes him on at {} from {} to {} (Walk.walk)", g.position(), Job.xyz(a.cell()), Job.xyz(b.cell()));
             if (!g.onGround()) { Vec3 to = onto(b, g.position(), g.getDeltaMovement(), false); k.walk = new Vec3(to.x, 0, to.z); return; } // (falling: as near to it as he can still steer)
@@ -204,7 +206,7 @@ public final class Walk implements Move {
     private double attempt(ClaudeEntity g, double ahead, int how, boolean sprint) {
         Ghost z = new Ghost(g); double safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); int n = 0, down = 0; Along a = along(z.at);
         for (; n < 40 || !z.ground && !z.water && !z.climbs && n < 120; n++) { // (a fall to its end)
-            Way.Step on = step(a.step), then = step(a.step + 1); Vec3 to = ahead == BRAKE && z.v.horizontalDistance() > 0.03 ? z.v.scale(-1) : deep(on, then) ? onto(then, z.at, z.v, z.ground) : spot(a.on + ahead).subtract(z.at); Vec3 dir = to.horizontalDistanceSqr() < 0.0025 ? null : held != null ? Keys.eighth(to, held) : new Vec3(to.x, 0, to.z).normalize();
+            Way.Step on = step(a.step), then = step(a.step + 1); Vec3 to = ahead == BRAKE && z.v.horizontalDistance() > 0.03 ? z.v.scale(-1) : deep(on, then) || ahead == SLOW && !z.ground && then.c.floor < on.c.floor - 1 ? onto(then, z.at, z.v, z.ground) : spot(a.on + ahead).subtract(z.at); Vec3 dir = to.horizontalDistanceSqr() < 0.0025 ? null : held != null ? Keys.eighth(to, held) : new Vec3(to.x, 0, to.z).normalize();
             if (!z.ground && deep(on, then)) down++; // (the fall itself is no time lost: he wants down)
             boolean jump = z.ground && (how == NOW && n == 0 || how != NEVER && must(z, a, dir, sprint)); if (n == 0) { way = dir; press = jump; }
             z.tick(dir, jump, sprint); a = along(z.at);

@@ -31,7 +31,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.StairBlock;
 import net.minecraft.world.phys.AABB;
-import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
 
 /**
  * Stage 3130, never in the gate: the course against the clock, one launch, whichever body is on (BODY-REWRITE.md, "Proof"). -Dclaude.course=1,7 for some of its legs, -Dclaude.body=old for the old body.
@@ -53,7 +53,7 @@ final class Course {
 
     /** From now on he can't die, it's only written down. */
     static void guard(boolean now) {
-        if (!listening) { listening = true; net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((LivingDeathEvent e) -> { if (on && e.getEntity() instanceof ClaudeEntity x) { e.setCanceled(true); x.setHealth(20); died = true; } });
+        if (!listening) { listening = true; net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((LivingDamageEvent.Pre e) -> { if (on && e.getEntity() instanceof ClaudeEntity x && e.getNewDamage() >= x.getHealth()) { e.setNewDamage(0); x.setHealth(20); died = true; } }); /* (the blow, not the death: his own die() brings a new him whatever becomes of that event) */
             // (a player's client: a tick to begin a block, its ticks to break, five more before the next: MultiPlayerGameMode.continueDestroyBlock; one that breaks at a touch has no wait)
             net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) -> { if (!on || !(e.getPlayer() instanceof ClaudeEntity x)) return; float p = e.getState().getDestroyProgress(x, x.level(), e.getPos()); int now1 = x.getServer().getTickCount(); if (p < 1 && now1 - broke < Math.ceil(1 / p) + 6) tooFast++; broke = p < 1 ? now1 : now1 - 6; }); }
         on = now; died = false;

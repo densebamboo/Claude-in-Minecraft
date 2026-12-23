@@ -47,8 +47,6 @@ public final class Walk implements Move {
     /** Ticks the whole way looked like when he was last told. */
     private double told;
 
-    /** What his hands did on the way. */
-    private final List<BlockPos> set = new ArrayList<>(); private int dug;
     /** When it began, and how far off it was then. */
     private int began = -1; private double far; private String by = "";
 
@@ -67,7 +65,7 @@ public final class Walk implements Move {
     @Override public End tick(ClaudeEntity g, Keys k) {
         BlockPos was = goal; goal = to.get(); me = g; double d = Math.sqrt(goal.distSqr(g.blockPosition())); if (was == null || was.distSqr(goal) > 2) { last = false; began = g.tickCount; far = d; } // (they've moved on)
         boolean stands = g.onGround() || g.isInWater() || g.onClimbable();
-        if (stands && d <= within && (ok == null || ok.test(g.position()))) return End.done(hands());
+        if (stands && d <= within && (ok == null || ok.test(g.position()))) return End.done("");
         if (!named && within < 1 && d < 8) for (Mob m : g.level().getEntitiesOfClass(Mob.class, new AABB(goal), m -> m.isAlive() && m.isPushable() && Perception.aware(g, m))) { inWay(g, m, goal, "right where you want to stand"); break; }
         undone(); End e = plan(g, stands); if (e != null) return e;
         if (path == null) return null;
@@ -75,7 +73,6 @@ public final class Walk implements Move {
         if (k.work == null) doors(g, k);
         return null;
     }
-    private String hands() { return String.join(", ", java.util.stream.Stream.of(dug == 0 ? "" : "you broke " + dug + " block(s) on the way", set.isEmpty() ? "" : "you set " + set.size() + " down, from " + Job.xyz(set.get(0)) + " to " + Job.xyz(set.get(set.size() - 1))).filter(x -> !x.isEmpty()).toList()); }
 
     // ------------------------------------------------------------------ the way
 
@@ -97,7 +94,7 @@ public final class Walk implements Move {
             if (since < 0) {
                 Way more = foot || known ? null : way(g, Way.here(g), goal, within, ok, 0, 9999); String need = ""; int has = more == null ? 0 : count(g, Walk::builds), falls = more == null ? 0 : count(g, Walk::falls); // (would it do with blocks enough? shortcut: a tick's look, no word of it when that's too short)
                 if (more != null && more.run(15_000_000) && more.end != null) need = ". You'd need " + (more.unseen() ? "at least " : "") + (more.end.put + more.end.fell) + " blocks to set for it, there are " + (has + falls) + " on you" + (falls > 0 ? ", " + falls + " of a kind that falls: good straight up, not over a gap" : "");
-                return End.cant("no way there " + (foot ? "on foot " : "") + "over what you've seen: " + w.none() + need + by + (hands().isEmpty() ? "" : ". And " + hands()));
+                return End.cant("no way there " + (foot ? "on foot " : "") + "over what you've seen: " + w.none() + need + by);
             }
             last = true; path = new ArrayList<>(path.subList(0, Math.min(path.size(), Math.max(since, i + 1) + 1))); return null; // (the rest was no way: from the end of this one, or the step he's on, he looks once more)
         }
@@ -205,12 +202,12 @@ public final class Walk implements Move {
         if (stop >= path.size() || stop > s + 5) return false;
         Way.Step a = path.get(stop - 1), b = path.get(stop); List<BlockPos> solid = Way.inWay(g, a, b);
         for (BlockPos p : solid) { BlockHitResult h = Dig.sight(g, g.getEyePosition(), p); if (h == null) h = Dig.through(g, g.getEyePosition(), p, theirs); if (h == null) continue; bestAt = g.tickCount; if (Harm.on(g, h.getBlockPos()) != null) { out(a, b); return false; }
-            Dig.hold(g, k, h, Dig.tool(g, g.level().getBlockState(h.getBlockPos()), null), r -> { if (r > 0) { dug++; soughtAt = -100; } else if (r < 0) out(a, b); }); return false; }
+            Dig.hold(g, k, h, Dig.tool(g, g.level().getBlockState(h.getBlockPos()), null), r -> { if (r > 0) { soughtAt = -100; } else if (r < 0) out(a, b); }); return false; }
         if (!solid.isEmpty() || stop > s + 1 && (stop > s + 2 || a.x - step(s).x != b.x - a.x || a.z - step(s).z != b.z - a.z || a.y != step(s).y)) return false; // (straight on from here a bridge goes at a run)
         BlockPos p = b.under(); boolean up = a.x == b.x && a.z == b.z; var inv = g.getInventory(); // (what falls first, where it does; else of the kind he has most of)
         int slot = inv.items.stream().filter(t -> builds(t) || up && falls(t)).max(java.util.Comparator.comparing(Walk::falls).thenComparing(t -> inv.countItem(t.getItem()))).map(ItemStack::getItem).map(x -> Place.slot(g, t -> t.is(x))).orElse(-1); if (slot < 0) { out(a, b); return true; }
         BlockHitResult h = Place.in(g, p) != null ? null : Place.click(g, g.getEyePosition(), p, inv.getItem(slot), x -> true); Vec3 d = (up ? a : b).at().subtract(g.position());
-        if (h != null) Place.set(g, k, h, slot, r -> { if (r > 0) { set.add(p); Body.of(g).set.put(p, g.level().getBlockState(p).getBlock()); soughtAt = -100; } else out(a, b); });
+        if (h != null) Place.set(g, k, h, slot, r -> { if (r > 0) { Body.of(g).set.put(p, g.level().getBlockState(p).getBlock()); soughtAt = -100; } else out(a, b); });
         if (!up && !g.onGround()) return false; // (his feet stay with the leap: with W held toward that block nothing braked him, and he shot past the corner where his bridge began)
         if (up) Place.up(g, k, p);
         else { k.walk = new Vec3(d.x, 0, d.z); k.sprint = Keys.canSprint(g); Ghost z = new Ghost(g); for (int n = 0; n < 2; n++) z.tick(k.walk.normalize(), false, k.sprint && h == null); if (h == null && !z.ground) k.sneak = true; } // (over the edge next tick, and no block there yet: held on it. Two ticks on paper: the one that takes him over it still finds ground)

@@ -1,6 +1,7 @@
 package com.claudemod.mind;
 
 import com.claudemod.ClaudeMod;
+import com.claudemod.body.Body;
 import com.claudemod.director.ClaudeLife;
 import com.claudemod.director.Knowledge;
 import com.claudemod.director.Structures;
@@ -86,16 +87,19 @@ public final class Broken {
         j.world.forEach((at, was) -> { BlockState now = at.dimension() == level.dimension() && level.isLoaded(at.pos()) ? level.getBlockState(at.pos()) : null;
             if (now != null && now.is(was.getBlock()) && (!(now.getBlock() instanceof LiquidBlock) || now.getFluidState().isSource() == was.getFluidState().isSource())) return; // (a slab with water in it is still that slab)
             if (stands(was)) gone.merge(Knowledge.id(was.getBlock()), 1, Integer::sum);
-            if (now != null && stands(now) && !TempLedger.has(g, at.pos()) /* (left says those) */ && now.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF).orElse(null) != DoubleBlockHalf.UPPER && now.getOptionalValue(BlockStateProperties.BED_PART).orElse(null) != BedPart.HEAD) { /* (a door, a bed: one) */ String k = Knowledge.id(now.getBlock()); set.merge(k, 1, Integer::sum); first.putIfAbsent(k, at.pos()); } });
+            if (now != null && stands(now) && !passing(g, at.pos()) /* (left says those) */ && now.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF).orElse(null) != DoubleBlockHalf.UPPER && now.getOptionalValue(BlockStateProperties.BED_PART).orElse(null) != BedPart.HEAD) { /* (a door, a bed: one) */ String k = Knowledge.id(now.getBlock()); set.merge(k, 1, Integer::sum); first.putIfAbsent(k, at.pos()); } });
         return gone.isEmpty() && set.isEmpty() ? "" : " Changed by your hand: " + (gone.isEmpty() ? "" : some(gone.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).toList(), ", ") + " gone") + (gone.isEmpty() || set.isEmpty() ? "" : "; ")
                 + (set.isEmpty() ? "" : some(set.entrySet().stream().map(e -> e.getValue() + " " + e.getKey() + (e.getValue() > 1 ? " (the first at " : " (at ") + Job.xyz(first.get(e.getKey())) + ")").toList(), ", ") + " set") + ".";
     }
     /** What he put down only for now, in this job or before it, and still stands: the temporary blocks' own list (TempLedger) says which. 103 went down in an evening, and for 80 no line says they came back up (audit 12-22, 3). At a job's end what he hasn't heard of, in his look at himself all of it; taking it up is his to say. */
     static String left(ClaudeEntity g, boolean untold) {
-        if (!Mind.on(g)) return ""; Map<String, List<String>> by = new LinkedHashMap<>();
-        for (var e : TempLedger.left(g, (ServerLevel) g.level(), untold)) by.computeIfAbsent(e.item + switch (e.why) { case "cover" -> " of a cover"; case "pillar", "nerd-pole" -> " of a tower"; case "bridge" -> " of a bridge"; case "scaffold" -> " of a scaffold"; case "step" -> " as a step"; default -> ""; }, k -> new java.util.ArrayList<>()).add(Job.xyz(e.pos));
+        if (!Mind.on(g)) return ""; Map<String, List<String>> by = new LinkedHashMap<>(); Job j = untold ? Job.last(g) : null;
+        if (Body.on()) Body.of(g).set.forEach((p, b) -> { if (g.level().isLoaded(p) && g.level().getBlockState(p).is(b) && (j == null || j.world.containsKey(GlobalPos.of(g.level().dimension(), p)))) by.computeIfAbsent(Job.id(b.asItem()), k -> new java.util.ArrayList<>()).add(Job.xyz(p)); });
+        else for (var e : TempLedger.left(g, (ServerLevel) g.level(), untold)) by.computeIfAbsent(e.item + switch (e.why) { case "cover" -> " of a cover"; case "pillar", "nerd-pole" -> " of a tower"; case "bridge" -> " of a bridge"; case "scaffold" -> " of a scaffold"; case "step" -> " as a step"; default -> ""; }, k -> new java.util.ArrayList<>()).add(Job.xyz(e.pos));
         return by.isEmpty() ? "" : "Put down by you only for now and still standing: " + String.join("; ", by.entrySet().stream().map(e -> e.getValue().size() + " " + e.getKey() + " (" + some(e.getValue(), ", ", 12) + ")").toList()) + ".";
     }
+    /** Down only for now. His new body knows it as it sets one on its way (`tidy` takes those back); the old one's list goes by the shape: to it a wall he built is a scaffold. */
+    private static boolean passing(ClaudeEntity g, BlockPos p) { return Body.on() ? Body.of(g).set.containsKey(p) : TempLedger.has(g, p); }
     /** A block, or a source of water or lava; not grass, snow on the ground or what flows. */
     private static boolean stands(BlockState s) { return s.getBlock() instanceof LiquidBlock ? s.getFluidState().isSource() : !s.canBeReplaced(); }
     /** A part that was to put one back and didn't: no failed part of the job, an open hole. True: it was one. */
@@ -128,7 +132,7 @@ public final class Broken {
     private static void look(ClaudeEntity g) {
         ServerLevel level = (ServerLevel) g.level();
         g.holes.entrySet().removeIf(e -> { BlockPos p = e.getKey().pos(); if (e.getKey().dimension() != level.dimension() || !level.isLoaded(p)) return false; BlockState s = level.getBlockState(p);
-            return (s.is(e.getValue().was.getBlock()) || !s.canBeReplaced() && !TempLedger.has(g, p)) && ClaudeLife.canSee(g, level, p); });
+            return (s.is(e.getValue().was.getBlock()) || !s.canBeReplaced() && !passing(g, p)) && ClaudeLife.canSee(g, level, p); });
     }
     private static int onHim(ClaudeEntity g, Hole h) { return Job.pack(g).getOrDefault(h.was.getBlock().asItem(), 0); }
     /** What stands between it and being put back, as he knows it. */

@@ -34,7 +34,7 @@ public final class Body {
     /** The cells he has seen in this world: all a way of his is made of. shortcut: kept till he changes worlds or the game restarts, 16 bytes a cell; a store by chunk if a long run makes it big. */
     public final LongOpenHashSet seen = new LongOpenHashSet();
     /** What he set only to get somewhere, and what it was. shortcut: kept till he changes worlds or the game restarts, as `seen`. */
-    final java.util.Map<BlockPos, net.minecraft.world.level.block.Block> set = new java.util.LinkedHashMap<>();
+    public final java.util.Map<BlockPos, net.minecraft.world.level.block.Block> set = new java.util.LinkedHashMap<>();
     private net.minecraft.resources.ResourceKey<Level> world;
 
     private Body(ClaudeEntity g) { this.g = g; reflex = new Reflex(g); Mods.ready(); }

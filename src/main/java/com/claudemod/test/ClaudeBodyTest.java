@@ -11511,6 +11511,7 @@ public final class ClaudeBodyTest {
             case 2013, 2014, 2016, 2020, 2029, 2031, 2032, 2018, 2019, 2007, 2008, 2115, 2120, 2565, 2567, 2699, 2693, 2695, 2916, 2917, 2919, 2921, 2922, 2923, 2924, 2925, 2926, 2929, 2930, 2931, 2932, 2933, 2934, 2935, 2937, 2938, 2610, 2569, 3052, 3053, 3097, 3098: return JobStages.run(stage, t, c, h, level, mock); // (what his body tells his mind)
             case 2025, 2027, 2028: return ShutInStages.run(stage, t, c, h, level, mock); // (his mind at work from in his cover)
             case 2026, 3044, 3045: return WorkStages.run(stage, t, c, h, level, mock); // (his mine past what somebody built; his crafts)
+            case 3131: return Cross.run(stage, t, c, h, level, mock); // (two things at once: never in the gate either)
             case 3130: return Course.run(stage, t, c, h, level, mock); // (the course against the clock: never in the gate)
             case 3210, 3211, 3212, 3213, 3214, 3215, 3216: return WalkStages.run(stage, t, c, h, level, mock); // (the new body, com.claudemod.body)
             case 2036, 2037, 2038, 2040: return EyesStages.run(stage, t, c, h, level, mock); // (his eyes, and what he is told of what is round him)

@@ -59,6 +59,12 @@ final class Course {
         on = now; died = false;
     }
 
+    /** One tick at the game's real speed: the test server ticks as fast as it can, and his searches take real milliseconds. */
+    static void pace(boolean first) {
+        long now = System.nanoTime(); if (first || now - nextTick > 2_000_000_000L) nextTick = now; nextTick += 50_000_000L;
+        try { while (System.nanoTime() < nextTick) Thread.sleep(1); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+    }
+
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { Body.test = !"old".equals(System.getProperty("claude.body")); list = new ArrayList<>(); for (String s : System.getProperty("claude.course", "1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16").split(",")) list.add(Integer.parseInt(s.trim())); table = new ArrayList<>(); at = done = wrong = 0; sum = sumExact = sumOld = 0; t0 = 1; }
         int in = t[0] - t0, n = list.get(at);
@@ -71,8 +77,7 @@ final class Course {
             leg = leg(n, c, level); leg.set.run(); Watchdog.teleported(c); boolean[] sent = {false}; MindStages.lead(said -> { if (sent[0] || !said.contains("says")) return ""; sent[0] = true; return leg.calls; }); // (from here to the next leg: with nobody in his mind's place the old head began a kit of its own)
         }
         if (in < 30) { c.teleportTo(level, start.getX() + 0.5, start.getY(), start.getZ() + 0.5, -90f, 0f); c.setDeltaMovement(0, 0, 0); c.setHealth(20); mock[0].teleportTo(level, start.getX() - 1.5, start.getY(), start.getZ() + 0.5, -90f, 0f); Whereabouts.toldQuiet(c, mock[0], mock[0].position()); return true; }
-        long now = System.nanoTime(); if (in == 30 || now - nextTick > 2_000_000_000L) nextTick = now; nextTick += 50_000_000L; // (the test server ticks as fast as it can: his searches take real milliseconds)
-        try { while (System.nanoTime() < nextTick) Thread.sleep(1); } catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        pace(in == 30);
         if (in == 30) { way = new ArrayList<>(); tooFast = 0; broke = -1000; began = there = -1; lost = 0; health = 20; guard(true); foes.forEach(m -> m.setNoAi(false)); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 60, o.getZ() + 0.5, 0f, 0f); ChatListener.respond(mock[0], "now", false); return true; }
         if (began < 0 && !c.jobs.isEmpty()) began = in; // (the clock starts as the first call reaches his hands)
         BlockPos cell = c.blockPosition().subtract(o); if (way.isEmpty() || !way.get(way.size() - 1).equals(cell)) way.add(cell);
@@ -102,7 +107,7 @@ final class Course {
     /** What he was told of his jobs, without the numbers (seconds and what fell where differ from run to run). */
     private static String words(ClaudeEntity c) { StringBuilder b = new StringBuilder(); for (Job j : c.jobs) b.append(j.result.replaceAll("-?[0-9.]+", "#")).append(' '); return b.toString().trim(); }
     /** Does that say it wasn't done? */
-    private static boolean no(String r) {
+    static boolean no(String r) {
         var far = Pattern.compile("You're ([0-9.]+) blocks from it").matcher(r);
         return r.contains("failed") || r.contains("ot done") || r.contains("before its end") || r.contains("did not do") || far.find() && Double.parseDouble(far.group(1)) > 2.5;
     }
@@ -147,8 +152,8 @@ final class Course {
         }, b.toString(), () -> foes.stream().allMatch(m -> m.getHealth() <= 0));
     }
     private static void deck(ServerLevel level, int x0, int x1) { fill(level, o.offset(x0, 13, -3), o.offset(x1, 13, 3), Blocks.STONE); }
-    private static void fill(ServerLevel level, BlockPos a, BlockPos b, Block k) { for (BlockPos q : BlockPos.betweenClosed(a, b)) level.setBlock(q, k.defaultBlockState(), 2 | 16); }
-    private static void give(ClaudeEntity c, Item i, int n) { c.getInventory().add(new ItemStack(i, n)); }
+    static void fill(ServerLevel level, BlockPos a, BlockPos b, Block k) { for (BlockPos q : BlockPos.betweenClosed(a, b)) level.setBlock(q, k.defaultBlockState(), 2 | 16); }
+    static void give(ClaudeEntity c, Item i, int n) { c.getInventory().add(new ItemStack(i, n)); }
 
     // ---- the exact player, in ticks
     /** Straight on from standing: sprinting, or a sprint-jump again the tick he lands (LivingEntity.travel: 0.13 on the ground and 0.026 in the air times 0.98, kept 0.546 and 0.91 of it; a sprint-jump adds 0.2). */

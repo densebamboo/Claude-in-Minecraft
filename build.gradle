@@ -83,7 +83,7 @@ neoForge {
             systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
             jvmArguments.add "-Dclaude.endStage=" + System.getProperty('claude.endStage', '-1') // (-Dclaude.endStage=N: the run ends after stage N)
             jvmArguments.add "-Dclaude.startStage=" + System.getProperty('claude.startStage', '0') // (a quick re-run from one stage: -Dclaude.startStage=77 on the gradle line)
-            for (p in ['claude.mindTrial', 'claude.mindScenes', 'claude.course', 'claude.body']) if (System.getProperty(p)) jvmArguments.add "-D$p=" + System.getProperty(p) // (stage 2989: the real model, only when asked for)
+            for (p in ['claude.mindTrial', 'claude.mindScenes', 'claude.course', 'claude.cross', 'claude.body']) if (System.getProperty(p)) jvmArguments.add "-D$p=" + System.getProperty(p) // (stage 2989: the real model, only when asked for)
             if (System.getProperty('claude.gameDir')) gameDirectory = file(System.getProperty('claude.gameDir')) // (stage 2989 runs in the practice copy's folder: its own settings hold the key)
             jvmArguments.add "-Dclaude.batch2Tests=" + System.getProperty('claude.batch2Tests', 'false') // (the gated portal stages: -Dclaude.batch2Tests=true) // (a quick re-run from one stage: -Dclaude.startStage=77 on the gradle line)
         }

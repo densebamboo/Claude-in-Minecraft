@@ -118,7 +118,7 @@ final class MindStages {
         if (watched == null) net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingDamageEvent.Pre e) -> { if (e.getEntity() == watched && e.getSource().getEntity() instanceof ClaudeEntity) struck += e.getNewDamage(); });
         watched = p; struck = 0; p.setGameMode(net.minecraft.world.level.GameType.SURVIVAL); p.getAbilities().invulnerable = false; p.server.setPvpAllowed(true); p.invulnerableTime = 0; p.setHealth(20);
         try { var f = ServerPlayer.class.getDeclaredField("spawnInvulnerableTime"); f.setAccessible(true); f.setInt(p, 0); } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
-        p.hurt(p.damageSources().playerAttack(by), 1); ClaudeBodyTest.check(struck > 0, "setup: a hit of his on them does nothing"); struck = 0; p.setHealth(20); p.invulnerableTime = 0;
+        p.hurt(p.damageSources().playerAttack(by), 1); ClaudeBodyTest.check(struck > 0, "setup: a hit of his on them does nothing: health " + p.getHealth() + ", removed " + p.isRemoved() + ", between worlds " + p.isChangingDimension() + ", cooldown " + p.invulnerableTime + ", can be harmed " + p.canHarmPlayer(by) + ", untouchable " + p.isInvulnerable() + "/" + p.getAbilities().invulnerable + ", absorbs " + p.getAbsorptionAmount() + ", team " + p.getTeam()); struck = 0; p.setHealth(20); p.invulnerableTime = 0;
     }
     static BlockPos scene(int[] t, int z, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(53154, 160, z);

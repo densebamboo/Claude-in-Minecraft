@@ -15903,7 +15903,7 @@ public final class ClaudeLife {
      * batches of 8 (one coal each) spread over up to 4 furnaces, all loaded first, then collected.
      */
     /** What a raw food cooks into when that is food too (raw beef, cod, potato...); null for anything else (rotten flesh, kelp, ore). */
-    static Item cookedFood(ServerLevel level, Item raw) {
+    public static Item cookedFood(ServerLevel level, Item raw) {
         if (new ItemStack(raw).get(net.minecraft.core.component.DataComponents.FOOD) == null) return null;
         var r = level.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.SMELTING, new net.minecraft.world.item.crafting.SingleRecipeInput(new ItemStack(raw)), level);
         if (r.isEmpty()) return null; ItemStack out = r.get().value().getResultItem(level.registryAccess());

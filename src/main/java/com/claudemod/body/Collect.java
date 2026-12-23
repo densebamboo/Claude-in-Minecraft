@@ -142,8 +142,11 @@ final class Collect implements Move {
                 for (int n = 0; n < c.getSectionsCount(); n++) { LevelChunkSection s = c.getSection(n); if (s.hasOnlyAir() || !s.maybeHas(is)) continue; BlockPos o = q.getBlockAt(0, c.getSectionYFromSectionIndex(n) << 4, 0); parts.add(new Part(s, o, new AABB(Vec3.atLowerCornerOf(o), Vec3.atLowerCornerOf(o.offset(16, 16, 16))).distanceToSqr(eye))); } });
             parts.sort(Comparator.comparingDouble(Part::off)); return parts;
         }
+        /** How far that is for his feet, squared: what's higher or lower than his arms reach he has to climb or dig to, three blocks' time for each; and a block his eyes are under water for takes five times as long, some 16 blocks' time. (As the crow flies he went for a log 51 below him in the rock, the dragon run of 12-23, 05:54.)
+         *  shortcut: rock or air between counts the same, the way itself would know; when a wrong pick of that kind shows up. */
+        private static double off(ServerLevel l, BlockPos p, Vec3 eye) { double x = p.getX() + 0.5 - eye.x, y = Math.abs(p.getY() + 0.5 - eye.y), z = p.getZ() + 0.5 - eye.z; y += 2 * Math.max(0, y - 5); double d = Math.sqrt(x * x + y * y + z * z) + (l.getFluidState(p.above()).is(FluidTags.WATER) && l.getFluidState(p.above(2)).is(FluidTags.WATER) ? 16 : 0); return d * d; }
         private void part(ServerLevel l, Way w, Vec3 eye, Part s) {
-            for (int n : cells(s.cells, is)) { BlockPos p = s.at.offset(n & 15, n >> 8, n >> 4 & 15); double off = p.distToCenterSqr(eye); if (off >= most || !open(l, p, eye)) continue;
+            for (int n : cells(s.cells, is)) { BlockPos p = s.at.offset(n & 15, n >> 8, n >> 4 & 15); double off = off(l, p, eye); if (off >= most || !open(l, p, eye)) continue;
                 looked++; if (w.seen(p.getX(), p.getY(), p.getZ()) && ok.test(p)) { best = p; most = off; } }
         }
     }

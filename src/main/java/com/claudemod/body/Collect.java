@@ -80,9 +80,8 @@ final class Collect implements Move {
         if (had == null) { had = Stacks.on(g); began = g.tickCount; }
         while (true) { // (the next thing begins in the tick the last one ended)
             int got = got(g); if (got >= count) return End.done("");
-            if (now instanceof PickUp && thing.distanceTo(g) > 48) now = null;
             if (now != null) { End e = now.tick(g, k); if (e == null) return null; over(g, e); now = null; continue; }
-            lie.addAll(Perception.known(g, ItemEntity.class, g.getBoundingBox().inflate(48), i -> counts(i.getItem().getItem()))); lie.forEach(i -> { if (i.distanceTo(g) > 48) lost.putIfAbsent(i, i.getItem().getCount() + " " + Job.id(i.getItem().getItem()) + " fell out of your sight"); }); lie.removeIf(i -> !i.isAlive() || lost.containsKey(i));
+            lie.addAll(Perception.known(g, ItemEntity.class, i -> counts(i.getItem().getItem()))); lie.removeIf(i -> !i.isAlive() || lost.containsKey(i));
             if (poor == null) {
                 boolean enough = got + lie.stream().mapToInt(i -> i.getItem().getCount()).sum() >= count; if (look == null) look = near(g, false); if (!look.run(g, 10_000_000)) return null; BlockPos p = look.best;
                 ClaudeMod.LOGGER.info("[Claude body] collect {}: next {} (Collect.tick)", what, p == null ? "none" : Job.xyz(p)); look = null; thing = lie.stream().min(Comparator.comparingDouble(g::distanceToSqr)).orElse(null);

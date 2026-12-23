@@ -6,9 +6,12 @@ import com.claudemod.mind.Job;
 import com.claudemod.mind.Mind;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
-import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
 
 /** His body: one move at a time, by a player's keys. It does what it's told, exactly, and says what came of it. */
@@ -31,17 +34,22 @@ public final class Body {
     /** What was pressed last. */
     public Keys keys;
     final Dig.Button left = new Dig.Button();
-    /** The cells he has seen in this world: all a way of his is made of. shortcut: kept till he changes worlds or the game restarts, 16 bytes a cell; a store by chunk if a long run makes it big. */
-    public final LongOpenHashSet seen = new LongOpenHashSet();
-    /** What he set only to get somewhere, and what it was. shortcut: kept till he changes worlds or the game restarts, as `seen`. */
+    /** What he has seen, in the world he's in and in each. */
+    public Seen seen; private final Map<String, Seen> worlds = new HashMap<>();
+    /** What he set only to get somewhere, and what it was. shortcut: kept till he changes worlds, dies or the game restarts; `save` can take it along like `seen`. */
     public final java.util.Map<BlockPos, net.minecraft.world.level.block.Block> set = new java.util.LinkedHashMap<>();
-    private net.minecraft.resources.ResourceKey<Level> world;
+    private ResourceKey<Level> world;
 
-    private Body(ClaudeEntity g) { this.g = g; reflex = new Reflex(g); Mods.ready(); }
+    private Body(ClaudeEntity g) { this.g = g; reflex = new Reflex(g); in(g.level().dimension()); Mods.ready(); }
+    /** The same him, after a death or a restart. */
+    public Body(ClaudeEntity g, CompoundTag was) { this(g); CompoundTag s = was.getCompound("seen"); for (String w : s.getAllKeys()) worlds.put(w, new Seen(s.getCompound(w))); in(g.level().dimension()); }
+    /** What of him stays: all he has seen. (How he stands: Reflex.word.) */
+    public CompoundTag save() { CompoundTag out = new CompoundTag(), s = new CompoundTag(); worlds.forEach((w, c) -> s.put(w, c.save())); out.put("seen", s); return out; }
+    private void in(ResourceKey<Level> world) { seen = worlds.computeIfAbsent(world.location().toString(), w -> new Seen(new CompoundTag())); }
 
     /** Each tick, after his mind and his senses. */
     public void tick() {
-        Keys k = new Keys(); var was = world; world = g.level().dimension(); if (was != world) { seen.clear(); set.clear(); jump = null; }
+        Keys k = new Keys(); var was = world; world = g.level().dimension(); if (was != world) { in(world); set.clear(); jump = null; }
         boolean stands = g.onGround() || g.isInWater() || g.onClimbable(); if (stands) jump = null;
         Move on = jump != null ? jump : move; boolean feet = jump != null && (jump != move || reflex.fights());
         if (on != null && (feet || was != world || !reflex.fights())) { // (what waits gets no turn: a hoglin that fell past the spot ended a `place`)
@@ -61,7 +69,7 @@ public final class Body {
     /** He set that block only to get somewhere, and it stands. */
     public static boolean sets(ClaudeEntity g, BlockPos p) { return on() && of(g).set.containsKey(p); }
     /** A look of his named that block: he has seen it. */
-    public static void saw(ClaudeEntity g, BlockPos p) { if (on()) of(g).seen.add(p.asLong()); }
+    public static void saw(ClaudeEntity g, BlockPos p) { if (on()) of(g).seen.add(p); }
 
     public void take(Move m) { take(m, g.tickCount); }
     /** at: the tick he said so; it may have waited in line. */

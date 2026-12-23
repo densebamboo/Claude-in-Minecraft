@@ -44,7 +44,7 @@ final class PickUp implements Move {
         End e = walk.tick(g, k); if (e == null) return null; walk = null; return e.ok() ? null : leave(e.says());
     }
     private End leave(String why) { left.add(say(now) + ", " + why); no.add(now); want.remove(now); now = null; return null; }
-    private void look(ClaudeEntity g) { if (!one) for (ItemEntity i : Perception.known(g, ItemEntity.class, g.getBoundingBox().inflate(48), i -> (what.isEmpty() || Dig.named(i.getItem(), what)) && !no.contains(i))) want.add(i); }
+    private void look(ClaudeEntity g) { if (!one) for (ItemEntity i : Perception.known(g, ItemEntity.class, i -> (what.isEmpty() || Dig.named(i.getItem(), what)) && !no.contains(i))) want.add(i); }
     private int has(ClaudeEntity g) { int n = 0; for (int i = 0; i < g.getInventory().getContainerSize(); i++) { var t = g.getInventory().getItem(i); if (what.isEmpty() ? !t.isEmpty() : Dig.named(t, what)) n += t.getCount(); } return n; }
     private static String say(Entity e) { var t = ((ItemEntity) e).getItem(); return t.getCount() + " " + Job.id(t.getItem()) + " at " + Job.xyz(e.blockPosition()); }
 }

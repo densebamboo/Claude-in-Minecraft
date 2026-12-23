@@ -205,6 +205,7 @@ final class ChatStages {
      * Stage 2849 (found on the way to 2848): his respawn took the old body out as a log-off and put a blank one in by hand. A mod's record of him went with the "log-off", and so did his ender
      * chest and his bed. He dies and respawns: the other mod still has its record, the pearl in his ender chest is there, his bed is still his, and he's in the list and the world.
      */
+    private static String stance(ClaudeEntity g, String in) { return (String) com.claudemod.body.Body.make(com.claudemod.mind.Mind.of(g), "stance", com.google.gson.JsonParser.parseString(in).getAsJsonObject()); }
     @SuppressWarnings("unchecked")
     private static boolean st2849(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] < 24) clean(t, c, h, level);
@@ -212,17 +213,22 @@ final class ChatStages {
         try {
             if (t[0] == 10) { ClaudeBodyTest.vilStart(c, mock, h, level, 1, 0f); ClaudeBodyTest.vilBed(level, bed); }
             if (t[0] == 20) { c.setTarget(mock[0]); OtherMod.KILLS.put(c.getUUID(), 3); c.getEnderChestInventory().setItem(0, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.ENDER_PEARL, 5)); c.setRespawnPosition(level.dimension(), bed, 0f, true, false);
-                var dead = com.claudemod.entity.ClaudeSpawner.class.getDeclaredField("dead"); dead.setAccessible(true); dead.set(null, c); var at = com.claudemod.entity.ClaudeSpawner.class.getDeclaredField("respawnAt"); at.setAccessible(true); at.setInt(null, 0); }
+                var dead = com.claudemod.entity.ClaudeSpawner.class.getDeclaredField("dead"); dead.setAccessible(true); dead.set(null, c); var at = com.claudemod.entity.ClaudeSpawner.class.getDeclaredField("respawnAt"); at.setAccessible(true); at.setInt(null, 0);
+                MindStages.lead(said -> ""); com.claudemod.body.Body.of(c).seen.add(bed.below(60));
+                var saved = new net.minecraft.nbt.CompoundTag(); c.addAdditionalSaveData(saved); c.body = null; c.readAdditionalSaveData(saved); stance(c, "{\"hit_back\":false,\"back_off_below\":6}"); } // (a restart first, then the death)
             if (t[0] != 24) return true;
             ServerPlayer b = list.getPlayer(c.getUUID()); boolean in = b != null && b != c && b.serverLevel().getEntity(b.getUUID()) == b && list.getPlayers().stream().filter(p -> p.getUUID().equals(c.getUUID())).count() == 1;
             Integer kills = OtherMod.KILLS.get(c.getUUID()); int pearls = b == null ? -1 : b.getEnderChestInventory().getItem(0).getCount(); BlockPos his = b == null ? null : b.getRespawnPosition(); String at = b == null ? "nowhere" : b.blockPosition().toShortString();
             var players = net.minecraft.server.players.PlayerList.class.getDeclaredField("players"); players.setAccessible(true); var by = net.minecraft.server.players.PlayerList.class.getDeclaredField("playersByUUID"); by.setAccessible(true); // (the stages' own body back in his place)
             if (b != null && b != c) { b.serverLevel().removePlayerImmediately(b, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED); ((java.util.List<ServerPlayer>) players.get(list)).remove(b); ((java.util.List<ServerPlayer>) players.get(list)).add(c); ((java.util.Map<java.util.UUID, ServerPlayer>) by.get(list)).put(c.getUUID(), c); c.revive(); level.addNewPlayer(c); }
+            boolean knows = b != null && com.claudemod.body.Body.of(b instanceof ClaudeEntity x ? x : c).seen.has(bed.below(60)); String stands = b instanceof ClaudeEntity x ? stance(x, "{}") : ""; c.body = null; if (c.mind != null) c.mind.close(); c.mind = null; com.claudemod.mind.Mind.testHead = null;
             c.getEnderChestInventory().clearContent(); c.setRespawnPosition(level.dimension(), null, 0f, false, false); level.setBlock(bed, Blocks.AIR.defaultBlockState(), 18); level.setBlock(bed.south(), Blocks.AIR.defaultBlockState(), 18); end(c, h, level, mock);
             ClaudeBodyTest.check(in, "after his respawn he isn't in the list and the world once (at " + at + ")");
             ClaudeBodyTest.check(kills != null && kills == 3, "the other mod's record of him went with his death: " + kills);
             ClaudeBodyTest.check(pearls == 5, "5 pearls in his ender chest, " + pearls + " after his respawn");
             ClaudeBodyTest.check(bed.equals(his), "his bed at " + bed.toShortString() + " isn't his respawn point any more: " + his);
+            ClaudeBodyTest.check(knows, "what he had seen before he died is ground he doesn't know now");
+            ClaudeBodyTest.check(stands.startsWith("You hit back: no") && stands.contains("under 6 health"), "his stance went with his death: " + stands);
             ClaudeBodyTest.pass(stage, t, "respawned at " + at + ": the other mod's record, his ender chest and his bed kept"); return true;
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }

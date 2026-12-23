@@ -53,21 +53,21 @@ final class Way {
         boolean same(Cell o) { return kind == o.kind && door == o.door && Math.abs(floor - o.floor) < 0.01; }
     }
     static final class Step {
-        final int x, y, z; final Cell c; Step from; double cost, left, air, /** On top of `left` where he hasn't seen: rock that may be there, and what he has lost looking. */ more; int put; boolean done;
+        final int x, y, z; final Cell c; Step from; double cost, left, air, /** On top of `left` where he hasn't seen: rock that may be there, and what he has lost looking. */ more; /** Blocks he has set to here: of those that stay anywhere, and of those that fall. */ int put, fell; boolean done;
         Step(int x, int y, int z, Cell c) { this.x = x; this.y = y; this.z = z; this.c = c; }
         BlockPos cell() { return new BlockPos(x, y, z); }
         Vec3 at() { return new Vec3(x + 0.5, c.floor, z + 0.5); }
         BlockPos under() { return new BlockPos(x, y - 1, z); }
     }
-    /** What his hands may do on the way, and with how many blocks. full: what he backs off from stands there; off: no step nearer to it than that (unless it leads away). lost: ticks this walk has taken so far without getting him nearer. */
-    record Hands(boolean foot, boolean theirs, int blocks, double lost, AABB full, double off) { }
+    /** What his hands may do on the way, and with how many blocks; falls: how many more that are only good straight up. full: what he backs off from stands there; off: no step nearer to it than that (unless it leads away). lost: ticks this walk has taken so far without getting him nearer. */
+    record Hands(boolean foot, boolean theirs, int blocks, int falls, double lost, AABB full, double off) { }
     /** A step up where that one stands: on the level he pushes past a mob, here it holds him where he jumps. */
     static boolean pressed(ClaudeEntity g, AABB full, Step a, Step b) { var size = g.getDimensions(net.minecraft.world.entity.Pose.STANDING); return full != null && b.c.floor > a.c.floor + 0.6 && (size.makeBoundingBox(a.at()).intersects(full) || size.makeBoundingBox(b.at()).intersects(full)); }
     /** How many blocks of rock he sees between him and it, down to it (it's under ground he sees) or up (he's under a roof himself). */
     private int rock; private boolean down;
     /** The goal itself: then only what he hasn't seen may be rock. */
     private boolean seen;
-    private Hands hands = new Hands(true, false, 0, 0, null, 0); private double stone; private Predicate<Vec3> ok;
+    private Hands hands = new Hands(true, false, 0, 0, 0, null, 0); private double stone; private Predicate<Vec3> ok;
 
     private final ClaudeEntity g; private final ServerLevel l; private final Body body; private final BlockPos goal, me; private final double within, safe; private final LongSet bad; private final List<Vec3> eyes = new ArrayList<>();
     private final Long2ObjectOpenHashMap<Cell> cells = new Long2ObjectOpenHashMap<>(); private final Long2ObjectOpenHashMap<Step> steps = new Long2ObjectOpenHashMap<>();
@@ -86,7 +86,7 @@ final class Way {
         this.hands = hands; this.ok = ok; stone = Dig.ticks(g, Blocks.STONE.defaultBlockState(), 1.5f, g.getInventory().getItem(Dig.tool(g, Blocks.STONE.defaultBlockState(), null))) + NEAT;
         this.g = g; l = g.serverLevel(); body = Body.of(g); this.goal = goal; this.within = within; this.bad = bad; me = g.blockPosition(); safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE);
         Vec3 eye = g.getEyePosition(); eyes.add(eye); for (int k = 0; k < 4; k++) { Vec3 e = eye.add(k == 0 ? 0.79 : k == 1 ? -0.79 : 0, -0.35, k == 2 ? 0.79 : k == 3 ? -0.79 : 0); if (Perception.clear(l, eye, e) && !l.getBlockState(BlockPos.containing(e)).canOcclude()) eyes.add(e); } // (leaning over an edge, sneaking)
-        Step s = new Step(from.x, from.y, from.z, from.c.dug || from.c.set ? from.c : cell(from.x, from.y, from.z)); s.put = from.put; if (s.c.kind == Kind.UNSEEN || s.c.kind == Kind.SHUT) { s.c.kind = Kind.STAND; s.c.floor = from.c.floor; }
+        Step s = new Step(from.x, from.y, from.z, from.c.dug || from.c.set ? from.c : cell(from.x, from.y, from.z)); s.put = from.put; s.fell = from.fell; if (s.c.kind == Kind.UNSEEN || s.c.kind == Kind.SHUT) { s.c.kind = Kind.STAND; s.c.floor = from.c.floor; }
         Kind there = cell(goal.getX(), goal.getY(), goal.getZ()).kind; seen = there != Kind.UNSEEN;
         if (!hands.foot && (!seen || there == Kind.SHUT)) { // (up from it to the first he knows is open: all of that is rock when he has seen any of it)
             int top = goal.getY(), y = top; Kind o; do if ((o = cell(goal.getX(), ++y, goal.getZ()).kind) == Kind.SHUT) top = y; while (y < l.getMaxBuildHeight() && (o == Kind.UNSEEN || o == Kind.SHUT)); if (seen) top = y - 1; if (down = top > goal.getY()) rock = top - goal.getY();
@@ -166,7 +166,7 @@ final class Way {
     private static final int[] DX = {1, -1, 0, 0, 1, 1, -1, -1}, DZ = {0, 0, 1, -1, 1, -1, 1, -1};
 
     /** Seen from the goal: nothing leads to it, whatever else he'd go and look at. Then only how near he gets on foot is left to find. */
-    private boolean sealed() { if (sealed == null) { sealed = shut(); if (sealed) hands = new Hands(true, hands.theirs, 0, 0, hands.full, hands.off); } return sealed; }
+    private boolean sealed() { if (sealed == null) { sealed = shut(); if (sealed) hands = new Hands(true, hands.theirs, 0, 0, 0, hands.full, hands.off); } return sealed; }
     private Boolean sealed;
     private boolean shut() {
         int r = (int) within; if (ok == null && r > 4) return false; LongOpenHashSet in = new LongOpenHashSet(); ArrayDeque<BlockPos> todo = new ArrayDeque<>();
@@ -201,7 +201,7 @@ final class Way {
         if (c.kind == Kind.UNSEEN && from.c.dug) { if (x != from.x && z != from.z) return; c = new Cell(); c.kind = Kind.UNSEEN; c.dug = true; ticks = 2 * stone + RUN; } // (what he can't see past rock is rock, for all he knows)
         double cost = from.cost + ticks * c.slow + (c.door ? 6 : 0); long k = BlockPos.asLong(x, y, z); Step s = steps.get(k); if (s != null && s.cost <= cost) return;
         double air = c.kind == Kind.SWIM && cell(x, y + 1, z).kind != Kind.AIR ? from.air - ticks : 300; if (air < 20) return;
-        s = new Step(x, y, z, c); s.from = from; s.put = from.put + (c.set ? 1 : 0); if (!bad.isEmpty() && bad.contains(key(from, s)) || pressed(g, hands.full, from, s) || hands.off > 0 && s.at().distanceTo(hands.full.getCenter()) < Math.min(hands.off, from.at().distanceTo(hands.full.getCenter()))) return;
+        s = new Step(x, y, z, c); s.from = from; boolean falls = c.set && x == from.x && z == from.z && from.fell < hands.falls; s.put = from.put + (c.set && !falls ? 1 : 0); s.fell = from.fell + (falls ? 1 : 0); if (!bad.isEmpty() && bad.contains(key(from, s)) || pressed(g, hands.full, from, s) || hands.off > 0 && s.at().distanceTo(hands.full.getCenter()) < Math.min(hands.off, from.at().distanceTo(hands.full.getCenter()))) return;
         s.cost = cost; s.air = air; s.left = left(x, y, z, null, stone); if (c.kind == Kind.UNSEEN) s.more = left(x, y, z, c, stone) - s.left + (c.dug ? 0 : hands.lost); steps.put(k, s); open.add(s);
     }
 
@@ -220,19 +220,19 @@ final class Way {
     private double floor(int x, int y, int z) { if (cell(x, y - 1, z).kind == Kind.UNSEEN) return -1; BlockState s = l.getBlockState(q.set(x, y - 1, z)); double h = shape(s, q).high; return harms(s) || h > 1.01 || h < 0.4 ? 0 : h; }
     private static Cell made(int y, double floor, boolean dug, boolean set) { Cell c = new Cell(); c.kind = Kind.STAND; c.floor = floor > 0 ? y - 1 + floor : y; c.dug = dug; c.set = set; return c; }
     /** His hands could make him room to stand there. */
-    private boolean could(int x, int y, int z) { return !hands.foot && price(x, y, z) + price(x, y + 1, z) < 1e6 && (hands.blocks > 0 || floor(x, y, z) != 0); }
+    private boolean could(int x, int y, int z) { return !hands.foot && price(x, y, z) + price(x, y + 1, z) < 1e6 && (hands.blocks + hands.falls > 0 || floor(x, y, z) != 0); }
 
     /** Through blocks one up, level or one down; over a gap on a block of his (not from one lower than a whole one: leaning out he stands in that block's room himself); straight up on one. (Straight down only onto what he sees: else he falls into he doesn't know what.) */
     private void work(Step s) {
-        int x = s.x, y = feet(s), z = s.z; if (hands.foot || s.c.kind != Kind.STAND || s.c.wet) return; boolean has = s.put < hands.blocks && s.c.floor - y < 0.01;
-        for (int i = 0; i < 4; i++) for (int up = -1; up <= 1; up++) {
+        int x = s.x, y = feet(s), z = s.z; if (hands.foot || s.c.kind != Kind.STAND) return; boolean flat = s.c.floor - y < 0.01, has = s.put < hands.blocks && flat;
+        if (!s.c.wet) for (int i = 0; i < 4; i++) for (int up = -1; up <= 1; up++) {
             int tx = x + DX[i], tz = z + DZ[i], ty = y + up; double dig = price(tx, ty, tz) + price(tx, ty + 1, tz) + (up > 0 ? price(x, y + 2, z) : up < 0 ? price(tx, y + 1, tz) : 0); if (dig > 1e6 || cell(tx, ty, tz).kind == Kind.UNSEEN) continue;
             double under = floor(tx, ty, tz); boolean set = up == 0 && has && s.c.floor == y && under == 0 && l.getBlockState(q.set(tx, ty - 1, tz)).canBeReplaced() && l.getFluidState(q.set(tx, ty, tz)).isEmpty();
             if (set || dig > 0 && under != 0) add(s, tx, ty, tz, made(ty, under, dig > 0, set), dig + (set ? 7 + NEAT : up > 0 ? RUN + 3 : RUN));
         }
-        double over = price(x, y + 2, z), below = price(x, y - 1, z), deep = floor(x, y - 1, z); if (has && over < 1e6 && l.getBlockState(q.set(x, y, z)).canBeReplaced()) add(s, x, y + 1, z, made(y + 1, 0, over > 0, true), over + 9 + NEAT);
+        double over = price(x, y + 2, z), below = price(x, y - 1, z), deep = floor(x, y - 1, z); if ((has || flat && s.fell < hands.falls) && over < 1e6 && l.getBlockState(q.set(x, y, z)).canBeReplaced()) add(s, x, y + 1, z, made(y + 1, 0, over > 0, true), over + 9 + NEAT);
         // shortcut: not straight down through such a low block (it'd be the cell he's in already), but down beside it; worth a cell of its own if he ever has to in a shaft
-        if (y == s.y && below > 0 && below < 1e6 && deep > 0) add(s, x, y - 1, z, made(y - 1, deep, true, false), below + 5);
+        if (!s.c.wet && y == s.y && below > 0 && below < 1e6 && deep > 0) add(s, x, y - 1, z, made(y - 1, deep, true, false), below + 5);
     }
     /** The level his feet are at: on soul sand, mud, a path or a field, a little lower than a block, the one over it. (He had no hands on those: in a hollow of soul sand there was no way for him.) */
     private static int feet(Step s) { return s.c.floor > s.y + 0.6 ? s.y + 1 : s.y; }

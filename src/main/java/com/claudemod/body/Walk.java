@@ -20,7 +20,7 @@ import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.Fallable;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -94,7 +94,11 @@ public final class Walk implements Move {
         if (next == null || !next.run(path == null || i + 8 >= path.size() - 1 ? 15_000_000 : 2_000_000) || !stands) return null; // (his keys in the air belong to the leap: new steps that led back turned him round over the gap, death 23)
         Way w = next; next = null;
         if (w.end == null || known && w.unseen()) {
-            if (since < 0) return End.cant("no way there " + (foot ? "on foot " : "") + "over what you've seen: " + w.none() + by + (hands().isEmpty() ? "" : ". And " + hands()));
+            if (since < 0) {
+                Way more = foot || known ? null : way(g, Way.here(g), goal, within, ok, 0, 9999); String need = ""; int has = more == null ? 0 : count(g, Walk::builds), falls = more == null ? 0 : count(g, Walk::falls); // (would it do with blocks enough? shortcut: a tick's look, no word of it when that's too short)
+                if (more != null && more.run(15_000_000) && more.end != null) need = ". You'd need " + (more.unseen() ? "at least " : "") + (more.end.put + more.end.fell) + " blocks to set for it, there are " + (has + falls) + " on you" + (falls > 0 ? ", " + falls + " of a kind that falls: good straight up, not over a gap" : "");
+                return End.cant("no way there " + (foot ? "on foot " : "") + "over what you've seen: " + w.none() + need + by + (hands().isEmpty() ? "" : ". And " + hands()));
+            }
             last = true; path = new ArrayList<>(path.subList(0, Math.min(path.size(), Math.max(since, i + 1) + 1))); return null; // (the rest was no way: from the end of this one, or the step he's on, he looks once more)
         }
         if (since >= 0 && i > since) { if (stands) path = null; return stands ? plan(g, stands) : null; } // (he's past where it goes on from)
@@ -109,21 +113,25 @@ public final class Walk implements Move {
     }
     /** Back onto it a few steps on, and the rest of it stands. (He looked for the whole way anew after each blow: a zombie took him from 20 to 0 in 7.5 s, most of them standing.) */
     private boolean rejoin(ClaudeEntity g) {
-        int n = Math.max(i, Math.min(stop - 1, i + 3)); Way w = way(g, Way.here(g), path.get(n).cell(), 0.5, null, 0); if (!w.run(5_000_000) || w.end == null || w.unseen()) return false;
+        int n = Math.max(i, Math.min(stop - 1, i + 3)); Way w = way(g, Way.here(g), path.get(n).cell(), 0.5, null, 0, 0); if (!w.run(5_000_000) || w.end == null || w.unseen()) return false;
         List<Way.Step> p = w.steps(); if (next != null && since > n) since += p.size() - 1 - n; else next = null;
         p.addAll(path.subList(n + 1, path.size())); path = p; i = 0; bestStep = -1; bestAt = g.tickCount; undone(); com.claudemod.ClaudeMod.LOGGER.info("[Claude body] off his way at {}, back onto it at {} (Walk.rejoin)", g.position(), Job.xyz(w.end.cell())); return true;
     }
     private void seek(ClaudeEntity g, Way.Step s, int n) {
         double lost = known ? Double.POSITIVE_INFINITY : Math.max(0, g.tickCount - began - (far - Math.sqrt(goal.distSqr(g.blockPosition()))) * Way.RUN);
-        next = way(g, s, goal, within, ok, lost); since = n; soughtAt = g.tickCount;
+        next = way(g, s, goal, within, ok, lost, 0); since = n; soughtAt = g.tickCount;
     }
-    private Way way(ClaudeEntity g, Way.Step s, BlockPos to, double within, Predicate<Vec3> ok, double lost) { return new Way(g, s, to, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : g.getInventory().items.stream().filter(Walk::builds).mapToInt(ItemStack::getCount).sum(), lost, full == null ? null : full.getBoundingBox(), full == null || past ? 0 : full.getBoundingBox().getCenter().distanceTo(g.position()) - 0.5)); }
+    private Way way(ClaudeEntity g, Way.Step s, BlockPos to, double within, Predicate<Vec3> ok, double lost, int spare) { Way.Step on = s.put + s.fell == 0 ? s : step(i); /* (what he has set by now has left his pack) */ return new Way(g, s, to, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : on.put + spare + count(g, Walk::builds), foot ? 0 : on.fell + count(g, Walk::falls), lost, full == null ? null : full.getBoundingBox(), full == null || past ? 0 : full.getBoundingBox().getCenter().distanceTo(g.position()) - 0.5)); }
     /** What he's getting away from. */
     Entity full;
     /** There's no way but past it. */
     boolean past;
+    private static int count(ClaudeEntity g, Predicate<ItemStack> is) { return g.getInventory().items.stream().filter(is).mapToInt(ItemStack::getCount).sum(); }
     /** A whole block, plain and staying where it's put: what a bridge or a tower is made of. */
-    static boolean builds(ItemStack t) { return t.getItem() instanceof BlockItem b && !(b.getBlock() instanceof FallingBlock) && !b.getBlock().defaultBlockState().hasBlockEntity() && Block.isShapeFullBlock(b.getBlock().defaultBlockState().getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)); }
+    static boolean builds(ItemStack t) { return whole(t) && !falls(t); }
+    /** Gravel, sand: straight up it's as good. */
+    static boolean falls(ItemStack t) { return whole(t) && ((BlockItem) t.getItem()).getBlock() instanceof Fallable; }
+    private static boolean whole(ItemStack t) { return t.getItem() instanceof BlockItem b && !b.getBlock().defaultBlockState().hasBlockEntity() && Block.isShapeFullBlock(b.getBlock().defaultBlockState().getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)); }
 
     /** How far along the way a spot is: the step it's past, blocks on from step i, blocks off the way, and how low the way is there. */
     private record Along(int step, double on, double off, double low) { }
@@ -198,12 +206,12 @@ public final class Walk implements Move {
         for (BlockPos p : solid) { BlockHitResult h = Dig.sight(g, g.getEyePosition(), p); if (h == null) h = Dig.through(g, g.getEyePosition(), p, theirs); if (h == null) continue; bestAt = g.tickCount; if (Harm.on(g, h.getBlockPos()) != null) { out(a, b); return false; }
             Dig.hold(g, k, h, Dig.tool(g, g.level().getBlockState(h.getBlockPos()), null), r -> { if (r > 0) { dug++; soughtAt = -100; } else if (r < 0) out(a, b); }); return false; }
         if (!solid.isEmpty() || stop > s + 1 && (stop > s + 2 || a.x - step(s).x != b.x - a.x || a.z - step(s).z != b.z - a.z || a.y != step(s).y)) return false; // (straight on from here a bridge goes at a run)
-        BlockPos p = b.under(); boolean up = a.x == b.x && a.z == b.z; var inv = g.getInventory(); // (of the kind he has most of)
-        int slot = inv.items.stream().filter(Walk::builds).map(ItemStack::getItem).max(java.util.Comparator.comparingInt(inv::countItem)).map(x -> Place.slot(g, t -> t.is(x))).orElse(-1); if (slot < 0) { out(a, b); return true; }
+        BlockPos p = b.under(); boolean up = a.x == b.x && a.z == b.z; var inv = g.getInventory(); // (what falls first, where it does; else of the kind he has most of)
+        int slot = inv.items.stream().filter(t -> builds(t) || up && falls(t)).max(java.util.Comparator.comparing(Walk::falls).thenComparing(t -> inv.countItem(t.getItem()))).map(ItemStack::getItem).map(x -> Place.slot(g, t -> t.is(x))).orElse(-1); if (slot < 0) { out(a, b); return true; }
         BlockHitResult h = Place.in(g, p) != null ? null : Place.click(g, g.getEyePosition(), p, inv.getItem(slot), x -> true); Vec3 d = (up ? a : b).at().subtract(g.position());
         if (h != null) Place.set(g, k, h, slot, r -> { if (r > 0) { set.add(p); Body.of(g).set.put(p, g.level().getBlockState(p).getBlock()); soughtAt = -100; } else out(a, b); });
         if (!up && !g.onGround()) return false; // (his feet stay with the leap: with W held toward that block nothing braked him, and he shot past the corner where his bridge began)
-        if (up) { k.walk = d.horizontalDistance() < 0.05 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); k.sneak |= g.onGround() && d.horizontalDistance() > 0.2; k.jump = d.horizontalDistance() < 0.2 && g.getDeltaMovement().horizontalDistance() < 0.1; }
+        if (up) Place.up(g, k, p);
         else { k.walk = new Vec3(d.x, 0, d.z); k.sprint = Keys.canSprint(g); Ghost z = new Ghost(g); for (int n = 0; n < 2; n++) z.tick(k.walk.normalize(), false, k.sprint && h == null); if (h == null && !z.ground) k.sneak = true; } // (over the edge next tick, and no block there yet: held on it. Two ticks on paper: the one that takes him over it still finds ground)
         if (stuck(g, along(g.position()), 40)) held(g, a, b); return true;
     }
@@ -259,7 +267,7 @@ public final class Walk implements Move {
     /** At a sprint-swim, his eyes just over the top where there's air; out of it with a jump against the bank. */
     private void swim(ClaudeEntity g, Keys k) {
         Along at = along(g.position()); Way.Step a = step(at.step), b = step(at.step + 1); boolean out = b.c.kind != Way.Kind.SWIM;
-        Vec3 to = out ? b.at() : spot(at.on + 2), d = to.subtract(g.position()); k.walk = d.horizontalDistance() < 0.1 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); if (stuck(g, at, 40)) { held(g, a, b); return; }
+        Vec3 to = out ? b.at() : spot(at.on + 2), d = to.subtract(g.position()); k.walk = d.horizontalDistance() < 0.1 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); if (a.c.wet && work(g, k, at.step)) return; if (stuck(g, at, 40)) { held(g, a, b); return; }
         if (out) { k.jump = b.c.floor > g.getY() - 0.1; k.sprint = true; if (k.walk != Vec3.ZERO) k.look = g.getEyePosition().add(k.walk.normalize().scale(4)); return; }
         BlockPos in = g.blockPosition(); boolean air = k.top = g.level().getBlockState(b.cell().above()).isAir() && b.c.floor >= in.getY();
         double dy = (k.walk == Vec3.ZERO ? Math.min(b.c.floor, to.y) : b.c.floor) /* (straight down: on past the next step, or he hangs over it) */ + (air ? 0.65 : 0.4) - g.getY() - 3.2 * g.getDeltaMovement().y; // (0.75 of his rise or fall is left each tick: that's how far it still takes him)

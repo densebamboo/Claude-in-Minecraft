@@ -24,7 +24,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** Setting a block down: the click that makes it stand as he was told, from where his crosshair can be on what it's set against. */
 final class Place implements Move {
-    static final Act ACT = new Act("place", "Set a block from your pack down. Your body goes to where it can reach the spot.",
+    static final Act ACT = new Act("place", "Set a block from your pack down. Your body goes to where it can reach the spot. Into the cell you stand in: you jump and set it under you, if there's room over you.",
         "{\"type\":\"object\",\"properties\":{\"item\":{\"type\":\"string\",\"description\":\"the block; to have it stand a certain way, as in /setblock: oak_stairs[facing=east,half=top]\"},\"at\":{\"type\":\"string\",\"description\":\"x y z\"}},\"required\":[\"item\",\"at\"]}",
         (m, in) -> {
             BlockPos p = Tools.xyz(Tools.str(in, "at")); if (p == null) return "failed: `at` is a spot, like 12 64 -30.";
@@ -35,7 +35,7 @@ final class Place implements Move {
             catch (CommandSyntaxException e) { return "failed: " + e.getMessage(); }
         });
 
-    private final BlockPos at; private final BlockItem item; private final Predicate<BlockState> ok; private final String what; private final boolean foot; private Walk walk; private int how;
+    private final BlockPos at; private final BlockItem item; private final Predicate<BlockState> ok; private final String what; private final boolean foot; private Walk walk; private int how, jumps;
     Place(BlockPos at, BlockItem item, Predicate<BlockState> ok, String what) { this(at, item, ok, what, false); }
     /** ok: how it's to stand. foot: he gets to it with nothing broken and nothing else set down. */
     Place(BlockPos at, BlockItem item, Predicate<BlockState> ok, String what, boolean foot) { this.foot = foot; this.at = at; this.item = item; this.ok = ok; this.what = what; }
@@ -50,6 +50,7 @@ final class Place implements Move {
         ItemStack t = g.getInventory().getItem(slot); Entity by = in(g, at);
         BlockHitResult h = by == g ? null : click(g, g.getEyePosition(), at, t, ok);
         if (h != null) { walk = null; if (by != null && !by.isAlive()) return null; /* (what he just killed is in the way for a second more) */ if (by != null) return End.cant("the " + by.getName().getString() + " is standing in " + spot); set(g, k, h, slot, r -> how = r); return null; }
+        if (jumps < 40 && by == g && at.equals(g.blockPosition()) && s.canBeReplaced() && g.level().noCollision(g, g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(Vec3.atBottomCenterOf(at.above())))) { jumps++; walk = null; up(g, k, at); return null; } // (two seconds of it: on honey he doesn't get that high, and steps aside)
         if (Way.seen(g, at)) {
             if (!s.canBeReplaced() && Direction.stream().allMatch(f -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at).relative(f, 2), at, t, at, f, Vec3.atCenterOf(at).relative(f, 0.5)) == null)) return End.cant(Way.name(s) + " stands at " + spot + (s.is(item.getBlock()) && ok.test(s) ? " already" : ""));
             if (Direction.stream().allMatch(d -> g.level().getBlockState(at.relative(d)).getShape(g.level(), at.relative(d)).isEmpty())) return End.cant("there's nothing beside " + spot + " to set it against");
@@ -60,6 +61,8 @@ final class Place implements Move {
 
     // ------------------------------------------------------------------ for every move that sets blocks
 
+    /** Up off the middle of that cell: the block goes under him as his feet are past it. */
+    static void up(ClaudeEntity g, Keys k, BlockPos p) { Vec3 d = Vec3.atBottomCenterOf(p).subtract(g.position()); double off = d.horizontalDistance(); k.walk = off < 0.05 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); k.sneak |= g.onGround() && off > 0.2; k.jump = off < 0.2 && g.getDeltaMovement().horizontalDistance() < 0.1; }
     /** The first slot, his hand's before the others, that holds such a thing; -1: none. */
     static int slot(ClaudeEntity g, Predicate<ItemStack> is) { var inv = g.getInventory(); if (is.test(inv.getSelected())) return inv.selected; for (int i = 0; i < 36; i++) if (is.test(inv.getItem(i))) return i; return -1; }
     /** Who stands where that block would be; null: nobody. */

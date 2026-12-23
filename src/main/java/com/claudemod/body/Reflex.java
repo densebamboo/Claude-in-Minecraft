@@ -331,9 +331,10 @@ public final class Reflex {
     private boolean buried;
     /** Lava, fire, powder snow, a block he's in, no air: the way out, till he's out. Null: none of it. */
     private String out(Keys k) {
-        BlockPos at = p.blockPosition(); var in = p.level().getBlockState(at); boolean hot = p.isInLava() || burns(p.level(), p.getBoundingBox()), cold = p.isInPowderSnow, comes = !hot && comes(at);
+        BlockPos at = p.blockPosition(); bath = p.isInLava() || bath && !p.onGround() && !p.isInWater() && !p.onClimbable() && !p.isPassenger(); boolean hot = bath || burns(p.level(), p.getBoundingBox()), cold = p.isInPowderSnow, comes; BlockPos hole = hot ? null : comes(at.above()), next = k.walk == null || k.walk.horizontalDistanceSqr() < 1e-6 ? at : BlockPos.containing(p.position().add(k.walk.multiply(1, 0, 1).normalize())); if (solid(next)) next = next.above(); /* (up a step) */ if (hole == null && !hot) hole = comes(at); comes = hole != null; // (bath: till he stands. In the air over it, the edge 0.3 off, his job took the keys and turned him round, three times: death 54)
+        if (!hot && !comes && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) && comes(next) != null) { go(k, Vec3.atBottomCenterOf(at)); k.sprint = k.jump = false; return "you keep off till the lava there has stopped running"; } // (a cell back from it, and his job walked him right into it as it came)
         buried = p.isInWall() || buried && p.level().getBlockCollisions(p, p.getBoundingBox().deflate(0.01)).iterator().hasNext(); if (buried && !hot && !comes) return free(k, at); // (till no block is in him any more: his eyes bobbing in and out of it, this pulled him one way and his job the other, each tick; death 40)
-        if ((hot || comes) && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) || cold) { Vec3 to = way(at, 10, c -> !solid(c) && !solid(c.above()), c -> stands(c) && !comes(c)); if (hot && stands(at)) to = Vec3.atBottomCenterOf(at); if (to == null && !hot) return null; if (p.isInLava() && step(k, at, to == null ? null : end)) return "you set a block in the lava to climb out by"; go(k, to); if (comes) { k.sprint = false; return "you get out of the way of the lava"; } k.sprint = k.jump = p.isInLava() || cold; /* (beside a fire: a step, no leap) */ return hot ? "you get out of the " + (p.isInLava() ? "lava" : "fire") : "you get out of the powder snow"; }
+        if ((hot || comes) && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) || cold) { Vec3 to = way(at, 10, c -> !solid(c) && !solid(c.above()), c -> stands(c) && comes(c) == null); if (hot && stands(at)) to = Vec3.atBottomCenterOf(at); if (comes && stops(k, hole)) return "you close the hole that the lava comes through"; if (to == null && !hot) return null; if (p.isInLava() && step(k, at, to == null ? null : end)) return "you set a block in the lava to climb out by"; go(k, to); if (comes) { bolts = true; k.sprint = false; k.jump = to.y > p.getY() + p.maxUpStep(); return "you get out of the way of the lava"; } k.sprint = k.jump = bath || cold; /* (beside a fire: a step, no leap) */ return hot ? "you get out of the " + (bath ? "lava" : "fire") : "you get out of the powder snow"; }
         if (k.top && p.getAirSupply() > 60) up = false; // (he gets the rest of it on his way)
         if (!p.isUnderWater() || p.hasEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING)) {
             if (!up || p.getAirSupply() >= p.getMaxAirSupply() || p.onGround() && !p.isInWater()) { up = false; return null; }
@@ -345,6 +346,11 @@ public final class Reflex {
         }
         if (air == null || !up && p.getAirSupply() > airS * 8 + 30) return null; up = true; go(k, air); k.jump = air.y > p.getEyeY() - 0.3; k.sneak = !k.jump && !p.onGround() /* (or it keeps him from stepping off the rim of the hole he's to go down) */ && air.y < p.getEyeY() - 1; return "you swim for air, at " + Fight.at(Vec3.atLowerCornerOf(airAt)) + (airAt.getY() > eye.getY() ? ", " + (airAt.getY() - eye.getY()) + " up" : ""); // (a block in 8 ticks, as he swims with the jump key held)
     }
+    /** A block of his in there, where the lava has just come in beside him. False: none on him, or he can't click it. */
+    private boolean stops(Keys k, BlockPos hole) {
+        int slot = Place.slot(p, Walk::builds); var h = slot < 0 || Place.in(p, hole) != null ? null : Place.click(p, p.getEyePosition(), hole, p.getInventory().getItem(slot), s -> true); if (h == null) return false;
+        go(k, null); k.walk = Vec3.ZERO; k.jump = false; Place.set(p, k, h, slot, u -> { }); return true;
+    }
     /** In lava with its edge more than one over the surface: no swim lifts him that far, so a block of his goes in beside him where he gets up from it. False: he can swim out, no block, or no such spot here. */
     private boolean step(Keys k, BlockPos at, BlockPos dry) {
         BlockPos top = at; while (p.level().getFluidState(top.above()).is(FluidTags.LAVA)) top = top.above(); int slot = Place.slot(p, Walk::builds); if (slot < 0 || dry != null && dry.getY() <= top.getY() + 1) return false; boolean mine = false;
@@ -355,11 +361,11 @@ public final class Reflex {
     }
     /** Fire, a lit campfire or lava in there: his box has to touch it, not his middle, and as exactly as the game has it: half a centimetre in it burns him. */
     static boolean burns(net.minecraft.world.level.Level l, AABB b) { return l.getBlockStates(b.deflate(1e-5)).anyMatch(s -> s.is(net.minecraft.tags.BlockTags.FIRE) || net.minecraft.world.level.block.CampfireBlock.isLitCampfire(s) || s.getFluidState().is(FluidTags.LAVA)); }
-    /** Lava beside or over that cell, enough of it to go on, and still running: settled, it has no tick waiting. */
-    private boolean comes(BlockPos c) {
-        var l = p.serverLevel(); int less = l.dimensionType().ultraWarm() ? 1 : 2; for (Direction d : Direction.values()) { BlockPos n = c.relative(d); var f = l.getFluidState(n); if (d != Direction.DOWN && f.is(FluidTags.LAVA) && (d == Direction.UP || f.getAmount() > less) && l.getFluidTicks().hasScheduledTick(n, f.getType())) return true; } return false;
+    /** Where lava comes from into that cell: beside or over it, enough of it to go on, and still running (settled, it has no tick waiting). null: from nowhere. */
+    private BlockPos comes(BlockPos c) {
+        if (solid(c)) return null; var l = p.serverLevel(); int less = l.dimensionType().ultraWarm() ? 1 : 2; for (Direction d : Direction.values()) { BlockPos n = c.relative(d); var f = l.getFluidState(n); if (d != Direction.DOWN && f.is(FluidTags.LAVA) && (d == Direction.UP || f.getAmount() > less) && l.getFluidTicks().hasScheduledTick(n, f.getType())) return n; } return null;
     }
-    private boolean up; private Vec3 air; private int airS, steps; private BlockPos end, airAt;
+    private boolean up, bath; private Vec3 air; private int airS, steps; private BlockPos end, airAt;
     private void go(Keys k, Vec3 to) { k.work = k.floor = null; k.use = null; k.hit = null; k.look = null; k.sprint = true; k.sneak = false; if (to != null) k.walk = to.subtract(p.position()).multiply(1, 0, 1); }
     private boolean solid(BlockPos c) { return !p.level().getBlockState(c).getCollisionShape(p.level(), c).isEmpty(); }
     private boolean stands(BlockPos c) { var s = p.level().getBlockState(c); return !solid(c) && !solid(c.above()) && solid(c.below()) && p.level().getFluidState(c).isEmpty() && !s.is(net.minecraft.tags.BlockTags.FIRE) && !s.is(Blocks.POWDER_SNOW) && !p.level().getBlockState(c.below()).is(Blocks.MAGMA_BLOCK); }

@@ -11759,6 +11759,10 @@ public final class ClaudeBodyTest {
             case 3171, 3172, 3173, 3174, 3175, 3176, 3179, 3182, 3183, 3184: return WalkStages.run(stage, t, c, h, level, mock); // (the new body: collect; digging out a box, until; stairs and tunnels; his hands; a design built)
             case 3037: return PlaceStages.st3037(stage, t, c, h, level, mock);
             case 3363: return PlaceStages.st3363(stage, t, c, h, level, mock);
+            case 3371, 3372: return PlaceStages.st3371(stage, t, c, h, level, mock);
+            case 3373: return PlaceStages.st3373(stage, t, c, h, level, mock);
+            case 3376: return PlaceStages.st3376(stage, t, c, h, level, mock);
+            case 3377: return PlaceStages.st3377(stage, t, c, h, level, mock);
             case 3364: return PlaceStages.st3364(stage, t, c, h, level, mock);
             case 2887: case 2888: case 2936: return ShownStages.run(stage, t, c, h, level, mock);
             case 2863: case 2864: case 2865: case 2866: case 2867: return GuardStages.run(stage[0], stage, t, c, h, level, mock);

@@ -73,6 +73,8 @@ public final class Mind {
     /** An e-mail address, by its shape. Claude Code tells a session the one of the account it runs on: it goes in no chat, sign or log. */
     static final java.util.regex.Pattern ADDRESS = java.util.regex.Pattern.compile("[\\w.+-]+\\s?[@\uFF20]\\s?[\\w-]+(\\.\\w{2,})+");
 
+    /** The structures he knows by heart, once he has seen enough of them. */
+    public final com.claudemod.director.ByHeart heart = new com.claudemod.director.ByHeart();
     private Mind(ClaudeEntity g) { this.g = g; }
 
     /** The new head leads (the setting, with a key to ask with; or a stage's stand-in). */

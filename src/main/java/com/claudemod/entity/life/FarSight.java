@@ -417,12 +417,14 @@ public final class FarSight {
     /** What he has seen stand there and can put a name to, each few seconds, by the game's own data on structures: lumps within 24 of each other are one place (a village's houses), what players and he himself set down left out, the creatures he knows of there counted in. One he didn't know of he hears of at once. */
     static void names(ClaudeEntity g, ServerLevel level) {
         long t0 = System.nanoTime(); Set<BlockPos> his = new java.util.HashSet<>(com.claudemod.context.PlayerProfile.placedBy(g)); List<Named> all = new ArrayList<>(); List<Lump> left = lumps(g, level); int n = left.size(); left.removeIf(l -> l.of.get(0).off != null); // (a ship is no structure of the land)
+        if (g.mind != null) g.mind.heart.look(g, level, stood(g).values().stream().filter(s -> s.off == null).map(Stood::at).toList());
         for (int i = 0; i < 12 && !left.isEmpty(); i++) {
             List<Lump> site = new ArrayList<>(List.of(left.remove(0))); for (int j = 0; j < site.size(); j++) { var by = site.get(j).box.inflatedBy(24); left.removeIf(l -> l.box.intersects(by) && site.add(l)); }
             Map<Block, Integer> seen = new HashMap<>(); for (Lump l : site) for (Stood s : l.of) if (!his.contains(s.at) && Owners.at(level, s.at) == null) seen.merge(s.of, 1, Integer::sum);
             var box = net.minecraft.world.level.levelgen.structure.BoundingBox.encapsulatingBoxes(site.stream().map(Lump::box).toList()).orElseThrow(); BlockPos near = site.stream().min(java.util.Comparator.comparingDouble(Lump::off)).orElseThrow().near;
             Set<String> alive = new java.util.TreeSet<>(); for (var m : Perception.known(g, net.minecraft.world.entity.Mob.class, AABB.of(box).inflate(8), Entity::isAlive)) alive.add(com.claudemod.director.Knowledge.id(m.getType()));
             for (Named o : view(g).named) if (o.dim == level.dimension() && o.box.intersects(box)) alive.addAll(o.alive); /* (seen there once, that counts as its blocks do: on top of an outpost, its pillagers out of sight, he no longer knew it for one, stage 3363) */ Named here = new Named(level.dimension(), box, Set.copyOf(alive), "", ""); all.add(here); String was = view(g).named.stream().filter(o -> !o.kind.isEmpty() && o.dim == here.dim && o.box.intersects(box)).findFirst().map(Named::kind).orElse("");
+            String heart = g.mind == null ? "" : g.mind.heart.of(g, site.stream().flatMap(l -> l.of.stream()).map(Stood::at).toList()); if (!heart.isEmpty()) { all.set(all.size() - 1, new Named(here.dim, box, here.alive, heart + ", known by heart", "")); continue; }
             var k = PlaceCard.look(level, seen, site.stream().filter(l -> l.of.stream().map(s -> net.minecraft.world.level.ChunkPos.asLong(s.at.getX(), s.at.getZ())).distinct().count() >= 4).mapToInt(l -> PlaceCard.houses(l.wide())).sum(), alive, near, was); if (k == null || k.sure().equals("a guess")) continue; all.set(all.size() - 1, new Named(here.dim, box, here.alive, k.name() + ", " + k.sure(), k.kind()));
             if (g.mind != null && g.mind.place(k.kind(), near)) g.mind.event("[world] What you've seen " + where(g, near) + " looks like " + k.name() + ", " + k.sure() + ", " + k.by() + ". The nearest of it is at " + com.claudemod.mind.Job.xyz(near) + ".", true);
         }
@@ -600,7 +602,7 @@ public final class FarSight {
     static String vert(double dy) { return dy > 12 ? ", up high" : dy > 4 ? ", a bit up" : dy < -12 ? ", well below" : dy < -4 ? ", a bit below" : ""; }
     static String about(double d) { return d < 20 ? String.valueOf((int) Math.round(d)) : String.valueOf(Math.round(d / 5) * 5); }
     /** "nether brick about 70 blocks east, a bit up" from his eye. */
-    static String where(ClaudeEntity g, BlockPos cell) {
+    public static String where(ClaudeEntity g, BlockPos cell) {
         Vec3 eye = g.getEyePosition(), c = Vec3.atCenterOf(cell); Vec3 v = c.subtract(eye);
         return "about " + about(v.length()) + " blocks " + words(new Vec3(v.x, 0, v.z)) + vert(v.y);
     }

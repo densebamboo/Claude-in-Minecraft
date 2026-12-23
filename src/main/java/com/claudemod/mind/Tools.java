@@ -107,6 +107,7 @@ public final class Tools {
             - You act only through your tools. What people read is what you give to `say`: it shows in the game's chat. Anything else you write is a note to yourself that nobody sees.
             - Say things short, the way people type in game chat. Say where something is by what you both know; numbers only when nothing else will do. Never say you did, have or see something the game hasn't shown you.
             - You have one pair of hands. Every tool but look, know, say, stop, wait and stance needs them, and they run one after another in the order you call them. A call comes back when it's over, with what came of it. Several calls in one answer run in order, like a script. When one fails, whatever waits behind it falls away unbegun (a look, know or stance doesn't), and you hear both together.
+            - What the world itself put up, a village's house, a mod's castle, you know by heart once you've seen enough of it to tell it: its rooms and ways, what stands where, who belongs there. `know` with a name says where, and `go` takes it too. Only not what's in a chest, who's there now or what somebody changed.
             - Your body does what a call says, exactly, and tells you what came of it. It has reflexes (`stance` sets them) and no opinions: what to do, how and when is yours.
             - An answer of yours takes about two seconds, now and then five or more, and a mob hits about once a second: what your body is to do in a fight, it has to have heard before one (`stance`).
             - You don't like being squishy. A shield comes first (one iron and six planks, so the planks are kept for it): behind it arrows and blows do next to nothing. Then armor, any kind there is to be had: it matters more to you than the next tool or a long way off, and a piece of it goes on you as soon as you have it (`use` with it).
@@ -246,6 +247,7 @@ public final class Tools {
         if (at == null) { Entity e = nearest(g, to); if (e != null) { at = e.blockPosition(); if (within < 0) within = 3; } }
         if (at == null && Knowledge.block(to) != null) { var b = Knowledge.block(to); var s = Hands.seen(g, level, x -> x.is(b), 1); var kin = s.isEmpty() ? Knowledge.kind(to) : null; if (kin != null) s = Hands.seen(g, level, kin, 1); if (!s.isEmpty()) at = s.get(0); }
         if (at == null) at = lastSaw(g, to);
+        if (at == null && (at = m.heart.where(g, to)) != null) { what = to + " (by heart, not seen yet)"; if (within < 0 && (!level.isLoaded(at) || level.getBlockState(at).getCollisionShape(level, at).isEmpty())) within = 2.5; }
         if (at == null) return Aim.none("failed: you don't know of any " + to + " here: not in your sight, not a place of yours, nobody by that name. `look` around, or give x y z.");
         BlockState there = level.isLoaded(at) ? level.getBlockState(at) : null; boolean solid = there != null && !there.getCollisionShape(level, at).isEmpty();
         if (solid && there.getBlock() instanceof DoorBlock) { var f = there.getValue(DoorBlock.FACING); BlockPos a = at.relative(f), b = at.relative(f.getOpposite()); at = a.distSqr(g.blockPosition()) < b.distSqr(g.blockPosition()) ? a : b; what = "the door at " + to; solid = false; within = 0.8; } // (to a door: right before it, on his side)
@@ -366,7 +368,7 @@ public final class Tools {
         if (k.equals("mods")) return Knowledge.modsLine();
         if (SKILLS.containsKey(k)) { StringBuilder b = new StringBuilder(k + ": " + SKILLS.get(k) + "."); for (String l : Persona.LIFE_GUIDE.split("\n")) if (l.trim().matches("- " + k + "\\b.*")) b.append(" In full: ").append(l.trim().substring(2)); return b.toString(); }
         ServerPlayer p = person(g, about); if (p != null) return look(m, about);
-        return Hands.lookUp(g, new Step("look_up", about, 1));
+        return Hands.lookUp(g, new Step("look_up", about, 1)) + m.heart.say(g, about);
     }
 
     /** The look itself, and his head turned to it: to a person, that way, or where the thing it told of is (the first spot it names). With `watch`, he's told of the next one too, or no longer. */
@@ -388,7 +390,7 @@ public final class Tools {
         BlockPos q = xyz(at);
         if (q != null) { if (!level.isLoaded(q) || Primitives.knownHow(g, them(g), level, q) == null) return "You haven't seen " + Job.xyz(q) + ": something is in the way, or it's too far.";
             BlockState s = level.getBlockState(q); String owner = whose(g, q); return Job.xyz(q) + ": " + (s.isAir() ? "nothing, open air" : s.toString().replaceFirst("^Block\\{(.*?)}", "$1")) + (owner == null ? "" : ", " + owner + "'s") + "." + com.claudemod.director.Shown.of(g, level, q) + com.claudemod.director.ClientEcho.offer(g, q); }
-        String f = Hands.find(g, them(g), new Step("find", at, 1)); var none = Pattern.compile("none in sight( within \\d+)?").matcher(f); return none.find() ? "No " + at + " in your sight" + (none.group(1) == null ? "" : none.group(1) + " blocks, and you looked no farther") + ". There may be one behind a wall or round a corner." + Mind.lastSaw(g, at) : f;
+        String f = Hands.find(g, them(g), new Step("find", at, 1)); var none = Pattern.compile("none in sight( within \\d+)?").matcher(f); return none.find() ? "No " + at + " in your sight" + (none.group(1) == null ? "" : none.group(1) + " blocks, and you looked no farther") + ". There may be one behind a wall or round a corner." + Mind.lastSaw(g, at) + m.heart.say(g, at) : f;
     }
 
     private static String around(ClaudeEntity g, ServerLevel level) {

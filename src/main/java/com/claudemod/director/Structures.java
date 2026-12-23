@@ -40,7 +40,8 @@ public final class Structures {
     static String what(String id) { String k = key(id); return k == null ? "a generated structure (" + id.replace('_', ' ') + ")" : KNOWN.get(k).what(); }
 
     /** One piece of a generated structure: the structure's id (the registry path) and the piece's box. Server data: what is THERE, not what he knows ({@link Perception#sightings}). */
-    public record Piece(String id, BoundingBox box, String name) { public Piece(String id, BoundingBox box) { this(id, box, ""); } } // name: a jigsaw piece's template ("minecraft:bastion/treasure/..."), what a player tells its part by
+    public record Piece(String id, BoundingBox box, String name, StructurePiece of) { public Piece(String id, BoundingBox box) { this(id, box, "", null); }
+        @Override public boolean equals(Object o) { return o instanceof Piece p && p.id.equals(id) && p.box.equals(box) && p.name.equals(name); } @Override public int hashCode() { return java.util.Objects.hash(id, box, name); } } // (of: the game's own of it, another object each time its chunk is read) name: a jigsaw piece's template ("minecraft:bastion/treasure/..."), what a player tells its part by
     private static List<Piece> testPieces; // gametest: the box has no generated structures, so a stage lays its own pieces (static: fields added live start null)
     public static List<Piece> testPieces() { if (testPieces == null) testPieces = new ArrayList<>(); return testPieces; }
     private static Map<String, List<Piece>> chunkPieces; // per level and chunk, read once: the structure data never changes, and a start's chunk can be a disk load away
@@ -56,7 +57,7 @@ public final class Structures {
         for (StructureStart st : level.structureManager().startsForStructure(new ChunkPos(cx, cz), s -> true)) {
             var key = reg.getKey(st.getStructure());
             if (key == null) continue;
-            for (StructurePiece p : st.getPieces()) { BoundingBox b = p.getBoundingBox(); if (b.intersects(column)) out.add(new Piece(key.getPath(), new BoundingBox(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()), p instanceof net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece pe ? pe.getElement().toString() : "")); }
+            for (StructurePiece p : st.getPieces()) { BoundingBox b = p.getBoundingBox(); if (b.intersects(column)) out.add(new Piece(key.getPath(), new BoundingBox(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()), p instanceof net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece pe ? pe.getElement().toString() : "", p)); }
         }
         chunkPieces.put(k, out);
         return out;

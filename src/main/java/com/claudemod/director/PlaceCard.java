@@ -140,7 +140,7 @@ public final class PlaceCard {
         return p;
     }
     /** A creature, not a frame or an armor stand: only a mob has a range it follows in. */
-    @SuppressWarnings("unchecked") private static boolean moves(EntityType<?> t) { return net.minecraft.world.entity.ai.attributes.DefaultAttributes.hasSupplier(t) && net.minecraft.world.entity.ai.attributes.DefaultAttributes.getSupplier((EntityType<? extends net.minecraft.world.entity.LivingEntity>) t).hasAttribute(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE); }
+    @SuppressWarnings("unchecked") static boolean moves(EntityType<?> t) { return net.minecraft.world.entity.ai.attributes.DefaultAttributes.hasSupplier(t) && net.minecraft.world.entity.ai.attributes.DefaultAttributes.getSupplier((EntityType<? extends net.minecraft.world.entity.LivingEntity>) t).hasAttribute(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE); }
     private static String shortId(String m) { ResourceLocation rl = ResourceLocation.tryParse(m); return rl == null ? m : Knowledge.id(rl); }
     /** What a player walks into a building for, by what the block is: a bed, a place a villager works at, a thing that blows up. */
     private static String holds(BlockState bs) {
@@ -149,6 +149,10 @@ public final class PlaceCard {
         var poi = net.minecraft.world.entity.ai.village.poi.PoiTypes.forState(bs); if (poi.isPresent() && poi.get().is(net.minecraft.tags.PoiTypeTags.ACQUIRABLE_JOB_SITE)) return Knowledge.id(bs.getBlock());
         return null;
     }
+    /** What a player walks up to and uses: a box, a machine, a bed, a place to work at. Not what only hangs there. */
+    static boolean use(BlockState bs) { return holds(bs) != null || bs.is(BlockTags.ANVIL) || bs.is(net.neoforged.neoforge.common.Tags.Blocks.PLAYER_WORKSTATIONS_CRAFTING_TABLES) || bs.hasBlockEntity() && !bs.is(BlockTags.ALL_SIGNS) && !bs.is(BlockTags.BANNERS) && !(bs.getBlock() instanceof net.minecraft.world.level.block.AbstractSkullBlock); }
+    /** A list a template keeps to itself: its palettes, its creatures. */
+    @SuppressWarnings("unchecked") static <T> List<T> inside(net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate t, String name) { try { var f = net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.class.getDeclaredField(name); f.setAccessible(true); return (List<T>) f.get(t); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); } }
     /** Blocks the ground itself is made of, or that grow on it: no sign of anything built. By the game's own tags. */
     public static boolean wild(BlockState s) {
         return s.isAir() || s.getBlock() instanceof LiquidBlock || s.is(BlockTags.OVERWORLD_CARVER_REPLACEABLES) && !s.is(BlockTags.TERRACOTTA) || s.is(BlockTags.NETHER_CARVER_REPLACEABLES) || s.is(BlockTags.DIRT) || s.is(BlockTags.SAND) || s.is(BlockTags.LEAVES) || s.is(BlockTags.REPLACEABLE) || s.is(BlockTags.SAPLINGS)
@@ -280,10 +284,14 @@ public final class PlaceCard {
         FarSight.lookAllRound(g, level); Map<Block, Integer> seen = new HashMap<>(); Set<BlockPos> at = new java.util.HashSet<>();
         for (BlockPos q : FarSight.builtSeen(g, level, 48, s -> !wild(s))) if (!land(level, q, level.getBlockState(q)) && whose(g, level, q) == null) { seen.merge(level.getBlockState(q).getBlock(), 1, Integer::sum); at.add(q.immutable()); }
         Set<String> alive = new TreeSet<>(); for (var m : Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(48), m -> m.isAlive())) alive.add(Knowledge.id(m.getType()));
-        String line = biome + " " + match(level, all, seen, builds(level, at), alive, g.blockPosition(), FarSight.kind(g, g.blockPosition())).all(); ClaudeMod.LOGGER.info("[Claude hands] what is this place: {} (seen {}; {}) (PlaceCard.here)", line, names(seen, 12), alive); return line;
+        String heart = g.mind == null ? "" : g.mind.heart.of(g, at), line = biome + " " + (heart.isEmpty() ? match(level, all, seen, builds(level, at), alive, g.blockPosition(), FarSight.kind(g, g.blockPosition())).all() : "What stands here is " + heart + ", put up by the world itself, nobody's own build: you know it by heart."); ClaudeMod.LOGGER.info("[Claude hands] what is this place: {} (seen {}; {}) (PlaceCard.here)", line, names(seen, 12), alive); return line;
     }
     public static String biomeAt(ServerLevel level, BlockPos p) { return level.getBiome(p).unwrapKey().map(k -> Knowledge.id(k.location())).orElse("unknown"); }
     /** What a match came to: all of it in words; and with a kind it's likelier to be than somebody's own, that kind, its name, how sure that is and by what (else null). */
+    /** What that kind of structure is called to him: "village (village_plains)". */
+    static String called(Kind k) { return k.family().equals(k.id().getPath()) ? Knowledge.id(k.id()) : k.family() + " (" + Knowledge.id(k.id()) + ")"; }
+    /** The card of the structure of that path; null: none, or still being read. */
+    static Kind card(ServerLevel level, String path) { var all = kinds(level.getServer()).getNow(null); return all == null ? null : all.stream().filter(k -> k.id().getPath().equals(path)).findFirst().orElse(null); }
     public record Look(String all, String kind, String name, String sure, String by) {}
     private static final Map<Object, Look> looks = new LinkedHashMap<>(64, 0.75f, true) { @Override protected boolean removeEldestEntry(Map.Entry<Object, Look> e) { return size() > 64; } }; // (weighed again only once he has seen more of it)
     /** What these look like, so many builds standing together, with those creatures about, and he had made it out as that kind before (was; "": he hadn't); null: nothing to tell it by. */
@@ -318,7 +326,7 @@ public final class PlaceCard {
         String what = names(seen, 8); double p = l.isEmpty() ? 0 : l.get(0).getValue() / sum;
         if (p < 0.3 && house / sum > 0.75) return new Look("What's built here looks like somebody's own house or build: " + what + (!only.isEmpty() ? "" : ". Nothing in sight that only a structure has") + (p > 0.05 ? "; it could still be a " + Knowledge.id(top.get(l.get(0).getKey()).id()) : "") + ".", null, null, null, null);
         if (p < 0.3) return new Look("Something built here: " + what + ". What it is can't be told from what's in sight: " + (p > 0.05 ? "a " + Knowledge.id(top.get(l.get(0).getKey()).id()) + ", " : "") + "somebody's own build, or a kind the game's data says nothing of.", null, null, null, null);
-        Kind k = top.get(l.get(0).getKey()); String of = k.family().equals(k.id().getPath()) ? Knowledge.id(k.id()) : k.family() + " (" + Knowledge.id(k.id()) + ")"; List<String> by = seen.keySet().stream().filter(b -> k.looks().containsKey(b)).sorted(Comparator.comparingDouble(b -> -weight(seen.get(b)) * Math.log((k.looks().get(b) + EPS) / (bg.getOrDefault(b, 0.0) + EPS)))).limit(6).map(Knowledge::id).toList();
+        Kind k = top.get(l.get(0).getKey()); String of = called(k); List<String> by = seen.keySet().stream().filter(b -> k.looks().containsKey(b)).sorted(Comparator.comparingDouble(b -> -weight(seen.get(b)) * Math.log((k.looks().get(b) + EPS) / (bg.getOrDefault(b, 0.0) + EPS)))).limit(6).map(Knowledge::id).toList();
         double p2 = l.size() < 2 ? 0 : l.get(1).getValue() / sum; alive.retainAll(k.mobs()); Set<String> born = born(bio);
         boolean sure = only.stream().anyMatch(k.looks()::containsKey) || alive.stream().anyMatch(m -> !born.contains(m)); // (what a player can carry he can have put up: only what nobody sets down, or a creature this land doesn't bring forth by itself, makes it certain; a hut of nether brick in a crimson forest, stage 3037)
         String how = p >= 0.95 && sure ? "nearly certain" : p >= 0.75 ? "likely" : "a guess", why = "by its " + String.join(", ", by) + (alive.isEmpty() ? "" : " and the " + String.join(", ", alive) + " about") + (house / sum >= 0.1 || !sure ? "; or somebody's own build" : "") + (p2 >= 0.1 ? "; or " + Knowledge.id(top.get(l.get(1).getKey()).id()) : "");

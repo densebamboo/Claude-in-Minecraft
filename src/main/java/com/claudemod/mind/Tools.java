@@ -244,7 +244,7 @@ public final class Tools {
         }
         if (at == null) at = place(g, to.toLowerCase(Locale.ROOT));
         if (at == null) { Entity e = nearest(g, to); if (e != null) { at = e.blockPosition(); if (within < 0) within = 3; } }
-        if (at == null && Knowledge.block(to) != null) { var b = Knowledge.block(to); var s = Hands.seen(g, level, x -> x.is(b), 1); if (!s.isEmpty()) at = s.get(0); }
+        if (at == null && Knowledge.block(to) != null) { var b = Knowledge.block(to); var s = Hands.seen(g, level, x -> x.is(b), 1); var kin = s.isEmpty() ? Knowledge.kind(to) : null; if (kin != null) s = Hands.seen(g, level, kin, 1); if (!s.isEmpty()) at = s.get(0); }
         if (at == null) at = lastSaw(g, to);
         if (at == null) return Aim.none("failed: you don't know of any " + to + " here: not in your sight, not a place of yours, nobody by that name. `look` around, or give x y z.");
         BlockState there = level.isLoaded(at) ? level.getBlockState(at) : null; boolean solid = there != null && !there.getCollisionShape(level, at).isEmpty();

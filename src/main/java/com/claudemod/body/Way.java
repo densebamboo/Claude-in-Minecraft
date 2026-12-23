@@ -144,6 +144,7 @@ final class Way {
     List<Step> steps() { List<Step> out = new ArrayList<>(); for (Step s = unseen() ? end.from : end; s != null; s = s.from) out.add(s); Collections.reverse(out); return out; }
 
     /** What stands between him and it, when there's no way: as near as he'd get, and what's there. */
+    private boolean breath;
     String none() {
         int dx = Integer.signum(goal.getX() - near.x), dz = Integer.signum(goal.getZ() - near.z); String what = null;
         Cell c = cell(goal.getX(), goal.getY(), goal.getZ());
@@ -151,7 +152,7 @@ final class Way {
         else if (within < 1 && c.kind == Kind.AIR) what = "there's nothing to stand on at " + Job.xyz(goal);
         for (int[] d : new int[][] {{dx, 0}, {0, dz}, {dx, dz}}) for (int y = 0; y < 2 && what == null; y++) { Cell w = cell(near.x + d[0], near.y + y, near.z + d[1]); if (w.kind != Kind.SHUT || w.why == null) continue; BlockPos p = new BlockPos(near.x + d[0], near.y + y, near.z + d[1]); String stays = hands.theirs ? null : Owners.stays(g, p); what = name(w.why) + " is in the way at " + Job.xyz(p) + (stays == null ? "" : ", " + stays); }
         for (int[] d : new int[][] {{dx, 0}, {0, dz}}) if (what == null && (d[0] != 0 || d[1] != 0) && cell(near.x + d[0], near.y, near.z + d[1]).kind == Kind.AIR) what = "the ground ends there, toward " + (near.x + d[0]) + " " + near.y + " " + (near.z + d[1]);
-        return (what == null ? "it's cut off from there" : what) + ". The nearest you'd get is " + near.x + " " + near.y + " " + near.z + ", " + Math.round(Math.sqrt(goal.distToLowCornerSqr(near.x, near.y, near.z))) + " blocks from it";
+        return (what == null ? "it's cut off from there" : what) + ". The nearest you'd get is " + near.x + " " + near.y + " " + near.z + ", " + Math.round(Math.sqrt(goal.distToLowCornerSqr(near.x, near.y, near.z))) + " blocks from it" + (breath ? ". There's more under water, farther than one breath takes you there and back" : "");
     }
     static String name(BlockState s) { return s.getBlock().getName().getString().toLowerCase(java.util.Locale.ROOT); }
 
@@ -219,7 +220,7 @@ final class Way {
             if (hands.foot || x != from.x && z != from.z) return; c = new Cell(); c.kind = Kind.UNSEEN; c.dug = true; ticks = 2 * stone + RUN;
         }
         double cost = from.cost + ticks * c.slow + (c.door ? 6 : 0); long k = BlockPos.asLong(x, y, z); Step s = steps.get(k); if (s != null && s.cost <= cost) return;
-        double air = c.kind == Kind.SWIM && cell(x, y + 1, z).kind != Kind.AIR ? from.air - ticks : 300; if (air < 20) return;
+        double air = c.kind == Kind.SWIM && cell(x, y + 1, z).kind != Kind.AIR ? from.air - ticks : 300; if (air < 20 || c.kind == Kind.UNSEEN && from.air < 180 /* (there and back on one breath: Reflex turns him round then) */) { breath = true; return; }
         s = new Step(x, y, z, c); s.from = from; boolean falls = c.set && x == from.x && z == from.z && from.fell < hands.falls; s.put = from.put + (c.set && !falls ? 1 : 0); s.fell = from.fell + (falls ? 1 : 0); if (!bad.isEmpty() && bad.contains(key(from, s)) || pressed(g, hands.full, from, s) || nearer(hands, from, s)) return;
         s.cost = cost; s.air = air; s.left = left(x, y, z, null, stone); if (c.kind == Kind.UNSEEN) s.more = left(x, y, z, c, stone) - s.left + (c.dug ? 0 : hands.lost); steps.put(k, s); open.add(s);
     }
@@ -295,7 +296,7 @@ final class Way {
                 case UNSEEN -> add(s, tx, y, tz, t, pace * len);
                 case STAND, SWIM, CLIMB -> { double rise = t.floor - h; if (rise <= (c.low ? 0.01 : 0.6) || rise <= 1.25 && up1 && !t.low) add(s, tx, y, tz, t, (t.wet || t.kind == Kind.SWIM && !swims ? 2.5 : 1) * pace * len + (rise > 0.6 ? 3 : 0)); }
                 case AIR -> {
-                    if (!c.low) down(s, tx, tz, h, pace * len); // shortcut: crouched he holds on to an edge, so no way leads from under a low roof straight off one; worth it if such a place ever turns up
+                    if (!c.low) down(s, tx, tz, swims ? h + 1 : h /* (he floats at the top of it: 19.72, not 19, and half a heart was all he had) */, pace * len); // shortcut: crouched he holds on to an edge, so no way leads from under a low roof straight off one; worth it if such a place ever turns up
                     if (!diagonal && c.kind == Kind.STAND && !c.wet && up1) leap(s, dx, dz, h);
                 }
                 default -> { }

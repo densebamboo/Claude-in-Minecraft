@@ -72,7 +72,7 @@ public final class Walk implements Move {
         if (stands && d <= within && (ok == null || ok.test(g.position()))) return End.done(below(g));
         if (!named && within < 1 && d < 8) for (Mob m : g.level().getEntitiesOfClass(Mob.class, new AABB(goal), m -> m.isAlive() && m.isPushable() && Perception.aware(g, m))) { inWay(g, m, goal, "right where you want to stand"); break; }
         undone(); End e = plan(g, stands); if (e != null) return e;
-        if (path == null) return null;
+        if (path == null) { k.gasp = gasp; return null; }
         undone(); if (g.isInWater()) swim(g, k); else walk(g, k);
         if (k.work == null) doors(g, k);
         return null;
@@ -82,7 +82,7 @@ public final class Walk implements Move {
         if (!foot || from.getY() - g.getBlockY() < 2) return ""; Way back = way(g, Way.here(g), from, 1, null, Double.POSITIVE_INFINITY, 0); // shortcut: a tick's look, no word of it when that's too short
         return back.run(15_000_000) && (back.end == null || back.unseen()) ? "you're " + (from.getY() - g.getBlockY()) + " lower than where you set out, and over what you've seen there's no way back up on foot" : "";
     }
-    private BlockPos from; private double near; private int nearAt;
+    private boolean gasp; private BlockPos from; private double near; private int nearAt;
 
     // ------------------------------------------------------------------ the way
 
@@ -104,6 +104,7 @@ public final class Walk implements Move {
         Way w = next; next = null;
         if (w.end == null || known && w.unseen()) {
             if (since < 0) {
+                if (gasp = g.getAirSupply() < g.getMaxAirSupply() && Body.of(g).reflex.breathes()) return null; // (short of breath nothing is in his reach: he comes up first and looks again. "No way there", 47 under it with a pickaxe in his hand)
                 Way more = foot || known ? null : way(g, Way.here(g), goal, within, ok, 0, 9999); String need = ""; int has = more == null ? 0 : count(g, Walk::builds), falls = more == null ? 0 : count(g, Walk::falls); // (would it do with blocks enough? shortcut: a tick's look, no word of it when that's too short)
                 if (more != null && more.run(15_000_000) && more.end != null) need = ". You'd need " + (more.unseen() ? "at least " : "") + (more.end.put + more.end.fell) + " blocks to set for it, there are " + (has + falls) + " on you" + (falls > 0 ? ", " + falls + " of a kind that falls: good straight up, not over a gap" : "");
                 return End.cant("no way there " + (foot ? "on foot " : "") + "over what you've seen: " + w.none() + need + by);
@@ -305,10 +306,14 @@ public final class Walk implements Move {
         if (out) { k.jump = b.c.floor > g.getY() - 0.1; k.sprint = true; if (k.walk != Vec3.ZERO) k.look = g.getEyePosition().add(k.walk.normalize().scale(4)); return; }
         BlockPos in = g.blockPosition(); boolean air = k.top = g.level().getBlockState(b.cell().above()).isAir() && b.c.floor >= in.getY();
         double dy = (k.walk == Vec3.ZERO ? Math.min(b.c.floor, to.y) : b.c.floor) /* (straight down: on past the next step, or he hangs over it) */ + (air ? 0.65 : 0.2 /* (he's 0.6 high lying flat: the middle of a gap one block high. At 0.4 its top edge held him, for two minutes under an iceberg) */) - g.getY() - 3.2 * g.getDeltaMovement().y; // (0.75 of his rise or fall is left each tick: that's how far it still takes him)
-        if (g.isSwimming() || g.isUnderWater()) { // he goes where he looks
-            k.sprint = true; k.look = g.getEyePosition().add(k.walk.normalize().scale(3).add(0, Math.max(-3, Math.min(3, dy * 4)), 0)); k.jump = dy > 0.1; k.sneak = k.walk == Vec3.ZERO && dy < -0.1; if (k.jump && k.walk == Vec3.ZERO) k.walk = Vec3.directionFromRotation(0, g.getYRot()); // (no swim without W: the jump key alone is half as fast, and nothing against bubbles that pull down)
+        if (g.isSwimming() || g.isUnderWater()) { dive(g, k, dy);
         } else if (g.level().getFluidState(in.below()).is(net.minecraft.tags.FluidTags.WATER) && Keys.canSprint(g) || !air) { k.sneak = true; k.sprint = true; } // (his eyes under, and the sprint is a swim)
         else k.jump = dy > 0;
+    }
+
+    /** Under water he goes where he looks: that much higher or lower, and where he walks to. */
+    static void dive(ClaudeEntity g, Keys k, double dy) {
+        k.sprint = true; k.look = g.getEyePosition().add(k.walk.normalize().scale(3).add(0, Math.max(-3, Math.min(3, dy * 4)), 0)); k.jump = dy > 0.1; k.sneak = k.walk == Vec3.ZERO && dy < -0.1; if (k.jump && k.walk == Vec3.ZERO) k.walk = Vec3.directionFromRotation(0, g.getYRot()); // (no swim without W: the jump key alone is half as fast, and nothing against bubbles that pull down)
     }
 
     // ------------------------------------------------------------------ doors

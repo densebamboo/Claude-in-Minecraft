@@ -33,6 +33,8 @@ public final class Keys {
     boolean coast;
     /** His way is along the top of the water: he breathes on it. */
     boolean top;
+    /** There is no way on for what breath he has: up for more first. */
+    boolean gasp;
     /** The left button on that one. */
     public Entity hit;
     /** The one his move is fighting: when to hit that one is the move's, no reflex hits it before. */

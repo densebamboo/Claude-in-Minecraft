@@ -96,7 +96,7 @@ final class Way {
         Vec3 eye = g.getEyePosition(); eyes.add(eye); for (int k = 0; k < 4; k++) { Vec3 e = eye.add(k == 0 ? 0.79 : k == 1 ? -0.79 : 0, -0.35, k == 2 ? 0.79 : k == 3 ? -0.79 : 0); if (Perception.clear(l, eye, e) && !l.getBlockState(BlockPos.containing(e)).canOcclude()) eyes.add(e); } // (leaning over an edge, sneaking)
         Step s = new Step(from.x, from.y, from.z, from.c.dug || from.c.set ? from.c : cell(from.x, from.y, from.z)); s.put = from.put; s.fell = from.fell; if (s.c.kind == Kind.UNSEEN || s.c.kind == Kind.SHUT) { s.c.kind = Kind.STAND; s.c.floor = from.c.floor; }
         Kind there = cell(goal.getX(), goal.getY(), goal.getZ()).kind; seen = there != Kind.UNSEEN;
-        boolean cave = seen && there != Kind.SHUT; int y = goal.getY(), top = cave ? me.getY() : l.getMaxBuildHeight(), n = 0; double last = there == Kind.SHUT ? price(goal.getX(), y, goal.getZ()) : 0; Kind o;
+        boolean cave = seen && there != Kind.SHUT; int y = goal.getY(), top = cave ? me.getY() : l.getMaxBuildHeight(), n = 0; double last = there == Kind.SHUT ? Math.max(price(goal.getX(), y, goal.getZ()), price(goal.getX(), y + 1, goal.getZ())) /* (too low for him: it is what is over it) */ : 0; Kind o;
         if (cave) while (y < top && cell(goal.getX(), y + 1, goal.getZ()).open()) y++;
         if (cave || !hands.foot) while (++y < top && ((o = cell(goal.getX(), y, goal.getZ()).kind) == Kind.SHUT || o == Kind.UNSEEN && (!cave || last > 0))) { n++; if (o == Kind.SHUT) { rock += n * (last = price(goal.getX(), y, goal.getZ())); n = 0; } } // (up from it to the first he knows is open; what he hasn't seen in between is like what he sees over it)
         if (seen && n > 0) rock += n * last;

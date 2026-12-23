@@ -6,13 +6,19 @@ import com.claudemod.mind.Job;
 import com.claudemod.mind.Mind;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.Level;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 /** His body: one move at a time, by a player's keys. It does what it's told, exactly, and says what came of it. */
 public final class Body {
@@ -35,17 +41,29 @@ public final class Body {
     public Keys keys;
     final Dig.Button left = new Dig.Button();
     /** What he has seen, in the world he's in and in each. */
-    public Seen seen; private final Map<String, Seen> worlds = new HashMap<>();
+    public Seen seen; private final Map<String, Seen> worlds;
     /** What he set only to get somewhere, and what it was. shortcut: kept till he changes worlds, dies or the game restarts; `save` can take it along like `seen`. */
     public final java.util.Map<BlockPos, net.minecraft.world.level.block.Block> set = new java.util.LinkedHashMap<>();
     private ResourceKey<Level> world;
 
-    private Body(ClaudeEntity g) { this.g = g; reflex = new Reflex(g); in(g.level().dimension()); Mods.ready(); }
-    /** The same him, after a death or a restart. */
-    public Body(ClaudeEntity g, CompoundTag was) { this(g); CompoundTag s = was.getCompound("seen"); for (String w : s.getAllKeys()) worlds.put(w, new Seen(s.getCompound(w))); in(g.level().dimension()); }
-    /** What of him stays: all he has seen. (How he stands: Reflex.word.) */
-    public CompoundTag save() { CompoundTag out = new CompoundTag(), s = new CompoundTag(); worlds.forEach((w, c) -> s.put(w, c.save())); out.put("seen", s); return out; }
-    private void in(ResourceKey<Level> world) { seen = worlds.computeIfAbsent(world.location().toString(), w -> new Seen(new CompoundTag())); }
+    private Body(ClaudeEntity g) { this(g, new HashMap<>()); }
+    private Body(ClaudeEntity g, Map<String, Seen> worlds) { this.g = g; this.worlds = worlds; reflex = new Reflex(g); in(g.level().dimension()); Mods.ready(); }
+    /** The same him, after a death. */
+    public Body(ClaudeEntity g, Body was) { this(g, was.worlds); }
+    /** What of him stays over a restart: all he has seen, in a file beside the game's own of him. (Megabytes after a long run: packed and written off the server's thread. How he stands: Reflex.word.) */
+    public static void keep(PlayerEvent.SaveToFile e) {
+        if (!(e.getEntity() instanceof ClaudeEntity g) || g.body == null) return; long t = System.nanoTime(); var f = e.getPlayerFile("seen").toPath();
+        CompoundTag all = new CompoundTag(); int n = 0; for (var w : g.body.worlds.entrySet()) { long[] a = w.getValue().save(); all.putLongArray(w.getKey(), a); n += a.length / 65; }
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude body] what he has seen, kept: {} sections, {} KB, {} ms of the server's (Body.keep)", n, n / 2, (System.nanoTime() - t) / 100000 / 10.0);
+        kept = kept.thenRunAsync(() -> { try { var next = f.resolveSibling(f.getFileName() + "_new"); NbtIo.writeCompressed(all, next); Util.safeReplaceFile(f, next, f.resolveSibling(f.getFileName() + "_old")); } catch (IOException | RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude body] what he has seen couldn't be written: {} (Body.keep)", x.toString()); } }, Util.ioPool());
+    }
+    private static CompletableFuture<Void> kept = CompletableFuture.completedFuture(null); // (one after the other)
+    public static void back(PlayerEvent.LoadFromFile e) {
+        if (!(e.getEntity() instanceof ClaudeEntity g)) return; kept.join(); var f = e.getPlayerFile("seen"); if (!f.exists()) return;
+        try { CompoundTag all = NbtIo.readCompressed(f.toPath(), NbtAccounter.unlimitedHeap()); Map<String, Seen> worlds = new HashMap<>(); for (String w : all.getAllKeys()) worlds.put(w, new Seen(all.getLongArray(w))); g.body = new Body(g, worlds); }
+        catch (IOException | RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude body] what he has seen couldn't be read: {} (Body.back)", x.toString()); }
+    }
+    private void in(ResourceKey<Level> world) { seen = worlds.computeIfAbsent(world.location().toString(), w -> new Seen(new long[0])); }
 
     /** Each tick, after his mind and his senses. */
     public void tick() {

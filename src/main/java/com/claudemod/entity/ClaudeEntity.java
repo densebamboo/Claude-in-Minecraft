@@ -1025,13 +1025,10 @@ public class ClaudeEntity extends ServerPlayer {
     }
 
     /** After a respawn (a new player object): keep what he knew. */
-    // (what he has seen: a megabyte after a long run, so with the game's own save, not every 10 s with saveMine)
-    @Override public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag t) { super.addAdditionalSaveData(t); if (body != null) t.put("claude_body", body.save()); }
-    @Override public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag t) { super.readAdditionalSaveData(t); if (t.contains("claude_body")) body = new com.claudemod.body.Body(this, t.getCompound("claude_body")); }
     public void copyBrainFrom(ClaudeEntity old) {
         lessonOpen = old.lessonOpen; lessonLast = old.lessonLast; lessonPlaces = old.lessonPlaces; wornChoice = old.wornChoice; nookOld = old.nookOld; // (saved by saveMine, never carried over: a death mid-lesson or mid-nook-move wiped them, and the new body's save wrote the blanks)
         tickCount = old.tickCount; // (his clock goes on: the static stamps keyed by his UUID read a fresh 0 as "just now" for a whole life's length, planners and guards off)
-        prefs.clear(); prefs.putAll(old.prefs); mind = old.mind; if (old.body != null) { body = new com.claudemod.body.Body(this, old.body.save()); com.claudemod.body.Reflex.word(this, com.claudemod.body.Reflex.word(old)); } jobs.addAll(old.jobs); holes.putAll(old.holes);
+        prefs.clear(); prefs.putAll(old.prefs); mind = old.mind; if (old.body != null) { body = new com.claudemod.body.Body(this, old.body); com.claudemod.body.Reflex.word(this, com.claudemod.body.Reflex.word(old)); } jobs.addAll(old.jobs); holes.putAll(old.holes);
         playerGoal = old.playerGoal;
         ironSetMade = old.ironSetMade; // (never carried: the 18:27 11-15 death sent him back for a second iron set; stage 1759)
         ownerId = old.ownerId;

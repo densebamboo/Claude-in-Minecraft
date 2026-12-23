@@ -52,11 +52,13 @@ public final class Perception {
     /** One thing he knows of: what, where he believes it is, when, and how he knows. */
     public record Contact(UUID id, EntityType<?> type, Vec3 at, int tick, How how, String sound) {}
 
-    static final class Mind {
+    static final class Mind { // what he saw, heard and felt with this body in this world: gone with either (mind())
+        final int body; final net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> world; Mind(ClaudeEntity g) { body = g.getId(); world = g.level().dimension(); }
         final Map<UUID, Contact> seen = new HashMap<>(), heard = new HashMap<>(), felt = new HashMap<>();
         final Map<UUID, Contact> tagged = new HashMap<>(); // players whose nametag he saw (their spot only)
         int spinLeft, spinEnd = -100000; UUID askFor; // a full turn round in progress, when the last one ended, whom to ask after it
         final ArrayDeque<Contact> sounds = new ArrayDeque<>(); // the latest sounds, for his account of what's about
+        final ArrayDeque<HeardLava> lava = new ArrayDeque<>();
         Vec3 turnTo; int turnTick = -1000;
         final java.util.Map<java.util.UUID, double[]> lookedFor = new java.util.HashMap<>(); // per source he turned to and didn't see: x, y, z, distance then
         int turns; // (tests: how many times a sound turned him)
@@ -64,7 +66,7 @@ public final class Perception {
     }
     private static final Map<UUID, Mind> minds = new HashMap<>();
     private static final List<WeakReference<ClaudeEntity>> listeners = new ArrayList<>();
-    static Mind mind(ClaudeEntity g) { return minds.computeIfAbsent(g.getUUID(), k -> new Mind()); }
+    static Mind mind(ClaudeEntity g) { return minds.compute(g.getUUID(), (k, m) -> m != null && m.body == g.getId() && m.world == g.level().dimension() ? m : new Mind(g)); }
 
     // ---- sight ----
 
@@ -360,7 +362,7 @@ public final class Perception {
         return n[i] + (dy > 3 ? ", above" : dy < -3 ? ", below" : "");
     }
     /** A test's clean slate. */
-    public static void reset(ClaudeEntity g) { if (lavaEar != null) lavaEar.remove(g.getUUID()); minds.remove(g.getUUID()); fluids.remove(g.getUUID()); if (sighted != null) sighted.remove(g.getUUID()); if (signsSeen != null) signsSeen.keySet().removeIf(k -> k.startsWith(g.getUUID() + "|")); if (signsHeard != null) signsHeard.keySet().removeIf(k -> k.startsWith(g.getUUID() + "|")); if (spawnerEars != null) spawnerEars.remove(g.getUUID()); if (dripsSeen != null) dripsSeen.remove(g.getUUID()); FarSight.reset(g); }
+    public static void reset(ClaudeEntity g) { minds.remove(g.getUUID()); fluids.remove(g.getUUID()); if (sighted != null) sighted.remove(g.getUUID()); if (signsSeen != null) signsSeen.keySet().removeIf(k -> k.startsWith(g.getUUID() + "|")); if (signsHeard != null) signsHeard.keySet().removeIf(k -> k.startsWith(g.getUUID() + "|")); if (spawnerEars != null) spawnerEars.remove(g.getUUID()); if (dripsSeen != null) dripsSeen.remove(g.getUUID()); FarSight.reset(g); }
 
     // ---- the fluid he has seen: a player knows the lava and water he has looked at, never what's inside the rock ----
     static final class Fluids { final Map<BlockPos, Integer> lava = new HashMap<>(), water = new HashMap<>(); }
@@ -395,8 +397,7 @@ public final class Perception {
     // ---- lava by ear: vanilla plays lava's pop and rumble on the client only (LavaFluid.animateTick, lava with air over it, in the
     // ---- client's random-tick box round the camera), so the server never fires them: his ear samples the same way. A heard lava is a rough spot.
     public record HeardLava(Vec3 at, int tick, double dist, String sound) {}
-    private static Map<UUID, ArrayDeque<HeardLava>> lavaEar; // (static: fields added live start null)
-    public static ArrayDeque<HeardLava> lavaHeard(ClaudeEntity g) { if (lavaEar == null) lavaEar = new HashMap<>(); return lavaEar.computeIfAbsent(g.getUUID(), k -> new ArrayDeque<>()); }
+    public static ArrayDeque<HeardLava> lavaHeard(ClaudeEntity g) { return mind(g).lava; }
     /** Once a second: vanilla's client looks at 667 cells a tick round the camera (each axis nextInt(16) - nextInt(16)); lava with air over it pops 1 in 100, rumbles 1 in 200. A second's worth: the same cells, 20 times the odds. Range 16 (its volume is under 1). */
     static void earLava(ClaudeEntity g, ServerLevel level) {
         var rnd = g.getRandom(); BlockPos c = BlockPos.containing(g.getEyePosition()); BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();

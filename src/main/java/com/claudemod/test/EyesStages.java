@@ -3,6 +3,7 @@ package com.claudemod.test;
 import static com.claudemod.test.MindStages.call;
 
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Perception;
 import com.claudemod.llm.ChatListener;
 import com.claudemod.mind.Job;
 import com.claudemod.mind.Mind;
@@ -23,7 +24,7 @@ final class EyesStages {
     private static final List<String> bad = new ArrayList<>();
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        try { return switch (stage[0]) { case 2037 -> st2037(stage, t, c, h, level, mock); case 2038 -> st2038(stage, t, c, h, level, mock); default -> st2036(stage, t, c, h, level, mock); }; }
+        try { return switch (stage[0]) { case 2037 -> st2037(stage, t, c, h, level, mock); case 2038 -> st2038(stage, t, c, h, level, mock); case 2040 -> st2040(stage, t, c, h, level, mock); default -> st2036(stage, t, c, h, level, mock); }; }
         catch (AssertionError e) { Mind.testHead = null; c.mind = null; throw e; }
     }
     private static String xyz(BlockPos p) { return p.getX() + " " + p.getY() + " " + p.getZ(); }
@@ -81,4 +82,24 @@ final class EyesStages {
         MindStages.rules(); ClaudeBodyTest.check(bad.isEmpty(), String.join(" | ", bad));
         MindStages.done(stage, t, c, level, o, "told of the ore he watches for once it's in his sight, once, of a sheep too, and of no more when he'd ended it"); return true;
     }
+
+    /**
+     * Stage 2040 (the dragon run of 12-22): 18:15:28, 1 s after he died in the Nether, back at 384 67 -288 in the overworld: "you see: hoglin 518 south-west, below (last seen 1 s ago), piglin 522 ..."; 17:14:02, after a death
+     * in the same world: the mobs round the spot where he died, 108 to 128 off. What he saw and heard is gone with the world or the body he had then.
+     */
+    private static boolean st2040(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 57850, c, h, level, mock); var nether = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        if (t[0] == 10) { bad.clear(); var p = net.minecraft.world.entity.EntityType.PIG.create(level); p.setNoAi(true); p.setPersistenceRequired(); p.moveTo(o.getX() + 5.5, o.getY(), o.getZ() + 0.5, 0, 0); level.addFreshEntity(p); MindStages.foes.add(p); }
+        if (t[0] == 20 || t[0] == 40) {
+            level.playSound(null, o.offset(-4, 0, 0), net.minecraft.sounds.SoundEvents.LAVA_POP, net.minecraft.sounds.SoundSource.BLOCKS, 1, 1); Perception.lookAll(c); String s = Perception.describe(c);
+            ClaudeBodyTest.check(s.contains("pig") && s.contains("you heard lava"), "scene: he doesn't know of the pig and the lava beside him: " + s);
+        }
+        if (t[0] == 20) c.teleportTo(nether, o.getX() + 0.5, 160, o.getZ() + 0.5, -90, 0);
+        if (t[0] == 22) { ClaudeBodyTest.check(c.level() == nether, "scene: he isn't in the Nether"); nothing(c, "through a portal"); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90, 0); }
+        if (t[0] < 40) return true;
+        var next = new ClaudeEntity(level.getServer(), level, c.getGameProfile()); next.tickCount = c.tickCount; next.setPos(o.getX(), o.getY(), o.getZ() + 500); // (as ClaudeSpawner.join makes him after a death)
+        nothing(next, "after a death, 500 blocks away");
+        ClaudeBodyTest.check(bad.isEmpty(), String.join(" | ", bad)); MindStages.done(stage, t, c, level, o, "nothing he saw or heard goes with him through a portal or a death"); return true;
+    }
+    private static void nothing(ClaudeEntity c, String when) { String s = Perception.describe(c); if (s.contains("pig") || s.contains("you heard lava")) bad.add(when + " he's told: " + s.replace('\n', ';')); }
 }

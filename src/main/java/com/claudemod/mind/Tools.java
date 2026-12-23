@@ -526,7 +526,7 @@ public final class Tools {
     }
     static String stack(ItemStack s) { return s.getCount() + " " + Knowledge.id(s.getItem()); }
     /** Where he stands and how he is, in a line. */
-    static String you(ClaudeEntity g) {
+    public static String you(ClaudeEntity g) {
         long t = g.level().getDayTime() % 24000;
         return "You're at " + Job.xyz(g.blockPosition()) + " in the " + g.level().dimension().location().getPath() + ", health " + (int) Math.ceil(g.getHealth()) + ", food " + g.getFoodData().getFoodLevel() + (g.isSleeping() ? ", asleep in bed" : "") + (g.level().dimensionType().hasFixedTime() ? "" : t < 12542 ? ", daytime" : ", night") + (Hands.windowOpen(g) ? ", a window open" : "") + ".";
     }

@@ -49,6 +49,7 @@ public final class ClaudeBodyTest {
         ServerPlayer[] mock = {null};
         h.onEachTick(() -> {
             t[0]++;
+            if (t[0] == 1) Told.on(c);
             if (t[0] == 1) { for (var cc : h.getLevel().getEntitiesOfClass(ClaudeEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(BlockPos.ZERO)).inflate(64))) freshBody(cc, h); if (c.level() != h.getLevel() || c.distanceToSqr(h.absolutePos(BlockPos.ZERO).getCenter()) > 64 * 64) freshBody(c, h); } // each stage starts healthy (a stage after a fall began at 12 health and three husks finished him before he could dig in); a stage that wants him hurt sets it after this
             if (mock[0] != null && stage[0] < 200 && mock[0].level() == c.level()) com.claudemod.entity.life.Whereabouts.toldQuiet(c, mock[0], mock[0].position()); // (the old stages' mock: where it is, always told; 200 on, he knows it only as a player would)
             if (t[0] == 1) for (var m : h.getLevel().getEntitiesOfClass(net.minecraft.world.entity.monster.Monster.class, new net.minecraft.world.phys.AABB(h.absolutePos(BlockPos.ZERO)).inflate(64))) m.discard(); // each stage starts clear of the last one's mobs (a skytower reflex from stage 17's mobs carried into stage 18 and stalled its patch)
@@ -7939,6 +7940,7 @@ public final class ClaudeBodyTest {
     }
 
     static void pass(int[] stage, int[] t, String what) {
+        Told.end(stage[0]);
         ClaudeMod.LOGGER.info("[Claude test] PASS stage {}: {}", stage[0], what);
         com.claudemod.entity.life.Owners.resetForTest(net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer()); // (what this stage's players put down and said is not the next one's: 297's own pillar read as theirs, a block of 28x's there before)
         String list = System.getProperty("claude.stages"); // -Dclaude.stages=a,b,c (with startStage=a): those stages only, in that order, in one launch; the run ends after the last

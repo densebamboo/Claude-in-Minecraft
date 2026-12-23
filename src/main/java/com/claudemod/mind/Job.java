@@ -22,7 +22,7 @@ import net.minecraft.world.item.Item;
 public final class Job {
     public final int id, began; public final String what; public final boolean asked;
     public final List<String> said = new ArrayList<>();
-    final Map<Item, Integer> pack; private final Map<String, Integer> missed = new LinkedHashMap<>(), unsaid = new LinkedHashMap<>(), feats = new LinkedHashMap<>();
+    public final Map<Item, Integer> pack; private final Map<String, Integer> missed = new LinkedHashMap<>(), unsaid = new LinkedHashMap<>(), feats = new LinkedHashMap<>();
     private final Task before; /** The part in hand: what he had, where he stood and what stood there as it began; what his body says it did. */ private Map<Item, Integer> had; private BlockPos from; private net.minecraft.world.level.block.state.BlockState there; private String done;
     private boolean starting = true, keeps; private int parts;
     public String cut = ""; public int ended = -1; public String result = ""; /** How it ended by his new body's word (com.claudemod.body); null: he stopped it, or his old body had it. */ public com.claudemod.body.End end;

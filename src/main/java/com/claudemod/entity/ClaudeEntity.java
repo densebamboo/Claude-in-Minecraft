@@ -578,6 +578,8 @@ public class ClaudeEntity extends ServerPlayer {
     /** The last hit's outcome as his hurt line gave it (tests). */
     public String hurtSaid = "";
 
+    /** A push reaches a player's own game only along with a hit that got through: a blocked one leaves him where he is. */
+    @Override public void knockback(double strength, double x, double z) { if (hurtMarked) super.knockback(strength, x, z); }
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (!level().isClientSide && source.getEntity() != null) com.claudemod.entity.life.Perception.felt(this, source.getEntity()); // a hit: he knows what did it, and turns to it

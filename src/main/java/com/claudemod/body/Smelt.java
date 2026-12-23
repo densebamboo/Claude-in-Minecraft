@@ -23,13 +23,13 @@ import net.minecraft.world.level.block.state.BlockState;
 final class Smelt implements Move {
     private final String item, fuel; private int count, in, out, ready, dark; private BlockPos at; private RecipeType<? extends AbstractCookingRecipe> type; private RecipeHolder<? extends AbstractCookingRecipe> recipe; private ItemStack one; private Move sub; private boolean open;
     Smelt(String item, int count, String fuel) { this.item = item; this.count = count; this.fuel = fuel; }
-    @Override public String now() { return "smelting " + item + (count == 0 ? "" : ", " + got() + " of " + count + " done"); }
+    @Override public String now() { return "smelting " + item + (count == 0 ? "" : ", " + got() + " of " + count + " done") + station.now(); }
     @Override public int got() { return out + ready; }
     @Override public End soon(ClaudeEntity g) { return End.done(got() + " of " + count + " done, the rest is in the fire"); }
     @Override public double left(ClaudeEntity g) { return recipe == null || !(g.containerMenu instanceof AbstractFurnaceMenu m) || !m.isLit() ? -1 : (count - got() - m.getBurnProgress()) * recipe.value().getCookingTime(); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (how == null) { End e = smelt(g, k); if (e == null || !station.stands()) return e; Client.of(g).close(); how = e; } return station.back(g, k, how);
+        if (how == null) { End e = smelt(g, k); if (e == null) return null; if (station.stands()) Client.of(g).close(); how = e; } return station.back(g, k, how);
     }
     private final Station station = new Station(); private End how;
     private End smelt(ClaudeEntity g, Keys k) {

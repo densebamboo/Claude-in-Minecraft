@@ -38,10 +38,10 @@ final class Craft implements Move {
     /** One filling of the grid, done that many times: the thing in each cell (null: none), row by row, that wide; 0: no grid, its one thing goes through the furnace. */
     private record Go(Item makes, int per, int wide, Item[] cells, int times) { boolean big() { return wide > 2 || cells.length > wide * 2; } }
     Craft(String name, int count, String fuel) { this.name = name; this.count = Math.max(1, count); this.fuel = fuel == null ? "" : fuel; }
-    @Override public String now() { return "crafting " + count + " " + name + (sub instanceof Smelt ? ", " + sub.now() : ""); }
+    @Override public String now() { return "crafting " + count + " " + name + (sub instanceof Smelt ? ", " + sub.now() : station.now()); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (how == null) { End e = craft(g, k); if (e == null || !station.stands()) return e; Client.of(g).close(); how = e; } return station.back(g, k, how);
+        if (how == null) { End e = craft(g, k); if (e == null) return null; if (station.stands()) Client.of(g).close(); how = e; } return station.back(g, k, how);
     }
     private final Station station = new Station(); private End how;
     private End craft(ClaudeEntity g, Keys k) {

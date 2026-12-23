@@ -14,7 +14,7 @@ import net.minecraft.world.level.Level;
 /** His body: one move at a time, by a player's keys. It does what it's told, exactly, and says what came of it. */
 public final class Body {
     /** The tools of his hands, each from its own file. */
-    static final List<Act> ACTS = java.util.stream.Stream.concat(java.util.stream.Stream.of(Walk.GO, Dig.ACT, Tunnel.ACT, Place.ACT, PickUp.ACT, Collect.ACT, Pack.THROW, Pack.HOLD, Fight.FIGHT, Reflex.STANCE), Hand.ACTS.stream()).toList();
+    static final List<Act> ACTS = java.util.stream.Stream.concat(java.util.stream.Stream.of(Walk.GO, Dig.ACT, Tunnel.ACT, Tidy.ACT, Place.ACT, PickUp.ACT, Collect.ACT, Pack.THROW, Pack.HOLD, Fight.FIGHT, Reflex.STANCE), Hand.ACTS.stream()).toList();
 
     /** A stage's: this body, whatever the config says. */
     public static boolean test;
@@ -33,13 +33,15 @@ public final class Body {
     final Dig.Button left = new Dig.Button();
     /** The cells he has seen in this world: all a way of his is made of. shortcut: kept till he changes worlds or the game restarts, 16 bytes a cell; a store by chunk if a long run makes it big. */
     public final LongOpenHashSet seen = new LongOpenHashSet();
+    /** What he set only to get somewhere, and what it was. shortcut: kept till he changes worlds or the game restarts, as `seen`. */
+    final java.util.Map<BlockPos, net.minecraft.world.level.block.Block> set = new java.util.LinkedHashMap<>();
     private net.minecraft.resources.ResourceKey<Level> world;
 
     private Body(ClaudeEntity g) { this.g = g; reflex = new Reflex(g); Mods.ready(); }
 
     /** Each tick, after his mind and his senses. */
     public void tick() {
-        Keys k = new Keys(); var was = world; world = g.level().dimension(); if (was != world) { seen.clear(); jump = null; }
+        Keys k = new Keys(); var was = world; world = g.level().dimension(); if (was != world) { seen.clear(); set.clear(); jump = null; }
         boolean stands = g.onGround() || g.isInWater() || g.onClimbable(); if (stands) jump = null;
         Move on = jump != null ? jump : move; boolean feet = jump != null && (jump != move || reflex.fights());
         if (on != null && (feet || was != world || !reflex.fights())) { // (what waits gets no turn: a hoglin that fell past the spot ended a `place`)

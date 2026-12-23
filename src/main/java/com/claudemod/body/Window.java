@@ -48,16 +48,19 @@ public final class Window {
         @Override public String now() { return now; }
         @Override public End tick(ClaudeEntity g, Keys k) {
             Client c = Client.of(g); if (had == null) { had = Stacks.on(g); levels = g.experienceLevel; c.sent.clear(); c.told.clear(); } if (!c.sync()) return null;
-            if (wait < 0) { End e = does.apply(c); if (e == null) return null; if (!e.ok()) return done == 0 ? End.cant(e.says() + ". " + see(g)) : over(g, c, " " + done + " time(s), then: " + e.says()); did = e.says(); done++; times--; wait = 0; return null; }
+            if (wait < 0) { End e = does.apply(c); if (e == null) return null; if (!e.ok()) return done == 0 ? End.cant(e.says() + missed(c).stream().map(s -> "; " + s).collect(java.util.stream.Collectors.joining()) + ". " + see(g)) : over(g, c, " " + done + " time(s), then: " + e.says()); did = e.says(); done++; times--; wait = 0; return null; }
             if (++wait < (times > 0 ? 1 : 4)) return null; if (times > 0) { wait = -1; return null; } // (what the server answers comes in the next ticks)
             return over(g, c, done > 1 ? ", " + done + " times" : "");
         }
         private End over(ClaudeEntity g, Client c, String how) {
             g.containerMenu.broadcastChanges(); List<String> all = new ArrayList<>(); String pack = Stacks.since(had, g); if (!pack.isEmpty()) all.add("your pack: " + pack); if (g.experienceLevel != levels) all.add("levels " + levels + " -> " + g.experienceLevel);
-            for (String s : new LinkedHashSet<>(c.told)) all.add("it says: " + s); for (String s : new LinkedHashSet<>(c.sent)) if (s.startsWith("not sent") || s.startsWith("the mod's own")) all.add(s); String up = see(g); if (now.startsWith("the key ") && up.isEmpty() && all.isEmpty() && c.sent.isEmpty()) all.add("nothing came of it that can be shown to you");
+            for (String s : new LinkedHashSet<>(c.told)) all.add("it says: " + s); all.addAll(missed(c)); String up = see(g); if (now.startsWith("the key ") && up.isEmpty() && all.isEmpty() && c.sent.isEmpty()) all.add("nothing came of it that can be shown to you");
             String out = did + how + (all.isEmpty() ? "" : " (" + String.join("; ", all) + ")") + ". " + (up.isEmpty() ? "No window is open" : up); ClaudeMod.LOGGER.info("[Claude window] {}: {} (Window.over)", now, out); return End.done(out);
         }
     }
+
+    /** What a player would have got there and he didn't. */
+    static List<String> missed(Client c) { return c.sent.stream().distinct().filter(s -> s.startsWith("not sent") || s.startsWith("the mod's own")).toList(); }
 
     // ------------------------------------------------------------------ what stands in it
 

@@ -82,9 +82,9 @@ final class Client implements Paper.World {
     /** not: what came once that window was open waits till it is on his screen too. */
     private boolean listen(AbstractContainerMenu not) {
         long from = System.nanoTime(); // (half a tick of the server's at most: the rest comes with the next)
-        for (var e : new ArrayList<>(heard.entrySet())) { Heard h = e.getValue(); if (h.run || not != null && h.in == not) continue; var code = Mods.of(e.getKey()); if (code == null) return false; h.run = true; CustomPacketPayload m = copy(h.what); at(e.getKey()); start(code);
+        for (var e : new ArrayList<>(heard.entrySet())) { Heard h = e.getValue(); if (h.run || not != null && h.in == not) continue; if (System.nanoTime() - from > 25_000_000) return false; var code = Mods.of(e.getKey()); if (code == null) return false; h.run = true; CustomPacketPayload m = copy(h.what); at(e.getKey()); start(code);
             for (String[] by : code.hears().getOrDefault(e.getKey(), List.of())) { Paper.M f = paper.find(by[0], by[1], by[2]); if (f == null) continue; Object self = f.is(Opcodes.ACC_STATIC) ? null : by[0].equals(e.getKey()) ? m : self(by[0]);
-                hearing = true; String why = run(e.getKey() + " came", 1000, () -> paper.run(f, self, given(f.m().desc, m))); hearing = false; if (code.opens().contains(e.getKey())) cant(why); } if (code.opens().contains(e.getKey()) && screen == null) ClaudeMod.LOGGER.info("[Claude client] {} came, which can put a screen up: none came (window open: {}) (Client.listen)", e.getKey(), menu != null); if (System.nanoTime() - from > 25_000_000) return false; }
+                hearing = true; String why = run(e.getKey() + " came", 1000, () -> paper.run(f, self, given(f.m().desc, m))); hearing = false; if (code.opens().contains(e.getKey())) cant(why); } if (code.opens().contains(e.getKey()) && screen == null) ClaudeMod.LOGGER.info("[Claude client] {} came, which can put a screen up: none came (window open: {}) (Client.listen)", e.getKey(), menu != null); }
         return true;
     }
     /** Nothing of a click can be before his eyes: no window, none of a mod's own code to run for it, and no message since that shows anything. The rest is run when a screen needs it. */
@@ -108,8 +108,10 @@ final class Client implements Paper.World {
 
     // ------------------------------------------------------------------ the screen that's up
 
-    /** The window that's open and the screen the mod draws for it; or the screen a message put up; or none. false: still reading that mod's code. */
-    boolean sync() {
+    private int late;
+    /** The window that's open and the screen the mod draws for it; or the screen a message put up; or none. false: still reading that mod's code, for 30 s at most (4.4 is the longest it has taken). */
+    boolean sync() { if (!synced()) { if (++late < 600) return false; ClaudeMod.LOGGER.warn("[Claude client] not read after 30 s, he goes on without: window {}, waiting {} (Client.sync)", p.containerMenu.getClass().getName(), heard.entrySet().stream().filter(e -> !e.getValue().run).map(Map.Entry::getKey).toList()); sent.add("the mod's own code is still being read, so what it puts up there can't be shown to you yet"); } late = 0; return true; }
+    private boolean synced() {
         if (screen == null) byServer = false; copies.clear(); AbstractContainerMenu open = p.containerMenu == p.inventoryMenu ? null : p.containerMenu; if (!listen(open == menu ? null : open)) return false;
         if (open == null && menu != null) { if (screen != null && screen.has.get("menu") == menu) screen = null; menu = null; }
         if (open == null && screen != null && at != null && at.distSqr(p.blockPosition()) > 9) { at(screen.cls); run("walked off", () -> virtual(screen, "onClose", "()V")); screen = null; } // (no player walks with a screen up)

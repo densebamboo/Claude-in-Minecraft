@@ -71,7 +71,7 @@ public final class Mods {
     private static final Code NONE = new Code(null, Map.of(), Set.of(), List.of(), List.of(), List.of(), List.of(), Map.of());
     /** The mod files with keys of their own, each with the classes that name one. null: still being read. */
     static Map<IModFile, List<String>> binders() {
-        if (binders == null) later("which mods have keys", () -> { Map<IModFile, List<String>> out = new LinkedHashMap<>(); byte[] word = "net/minecraft/client/KeyMapping".getBytes(StandardCharsets.UTF_8); for (var e : home.entrySet()) if (!game(e.getKey())) { byte[] b = bytes(e.getKey()); if (b != null && holds(b, word)) out.computeIfAbsent(e.getValue(), k -> new ArrayList<>()).add(e.getKey()); } binders = out; });
+        if (binders == null) later("which mods have keys", () -> { Map<IModFile, List<String>> out = new LinkedHashMap<>(); try { byte[] word = "net/minecraft/client/KeyMapping".getBytes(StandardCharsets.UTF_8); for (var e : home.entrySet()) if (!game(e.getKey())) { byte[] b = bytes(e.getKey()); if (b != null && holds(b, word)) out.computeIfAbsent(e.getValue(), k -> new ArrayList<>()).add(e.getKey()); } } finally { binders = out; } });
         return binders;
     }
     private static boolean holds(byte[] in, byte[] word) { outer: for (int i = 0; i <= in.length - word.length; i++) { for (int j = 0; j < word.length; j++) if (in[i + j] != word[j]) continue outer; return true; } return false; }
@@ -92,9 +92,9 @@ public final class Mods {
         if (home != null) return; Map<String, IModFile> in = new HashMap<>(); kids = new HashMap<>();
         for (var f : ModList.get().getModFiles()) for (var c : f.getFile().getScanResult().getClasses()) { String n = c.clazz().getInternalName(); if (game(n) || in.putIfAbsent(n, f.getFile()) != null) continue;
             if (c.parent() != null) kids.computeIfAbsent(c.parent().getInternalName(), k -> new ArrayList<>()).add(n); for (var i : c.interfaces()) kids.computeIfAbsent(i.getInternalName(), k -> new ArrayList<>()).add(n); }
-        assets = new net.minecraft.server.packs.resources.MultiPackResourceManager(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, ModList.get().getModFiles().stream().map(f -> net.neoforged.neoforge.resource.ResourcePackLoader.createPackForMod(f).openPrimary(new net.minecraft.server.packs.PackLocationInfo(f.getFile().getFileName(), net.minecraft.network.chat.Component.empty(), net.minecraft.server.packs.repository.PackSource.DEFAULT, java.util.Optional.empty()))).toList());
+        try { assets = new net.minecraft.server.packs.resources.MultiPackResourceManager(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, ModList.get().getModFiles().stream().map(f -> net.neoforged.neoforge.resource.ResourcePackLoader.createPackForMod(f).openPrimary(new net.minecraft.server.packs.PackLocationInfo(f.getFile().getFileName(), net.minecraft.network.chat.Component.empty(), net.minecraft.server.packs.repository.PackSource.DEFAULT, java.util.Optional.empty()))).toList());
         Map<Integer, String> pics = new HashMap<>(); assets.listResourceStacks("font", k -> k.getPath().endsWith(".json")).forEach((k, l) -> l.forEach(r -> { try (var f = r.openAsReader()) { icons(net.minecraft.util.GsonHelper.parse(f), pics); } catch (IOException | RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude client] the font {} of {} couldn't be read (Mods.index)", k, r.sourcePackId(), e); } })); icons = pics;
-        home = in;
+        } finally { home = in; } // (one file that can't be listed costs him pictures, not every mod's windows)
     }
     private static Set<String> under(String cls) { Set<String> out = new HashSet<>(); Deque<String> grow = new ArrayDeque<>(List.of(cls)); while (!grow.isEmpty()) for (String k : kids.getOrDefault(grow.poll(), List.of())) if (out.add(k)) grow.add(k); return out; }
 

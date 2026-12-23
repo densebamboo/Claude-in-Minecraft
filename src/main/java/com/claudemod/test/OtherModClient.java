@@ -57,7 +57,7 @@ final class OtherModClient {
     static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) { if (Minecraft.getInstance().screen == null) pages = java.util.List.of("Full moon tonight"); }
     static void omen() { Minecraft.getInstance().gui.getChat().addMessage(net.minecraft.network.chat.Component.literal("Three ravens, says the omen")); }
     static void omen(OtherModSends.Omen m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) { Minecraft.getInstance().gui.setOverlayMessage(net.minecraft.network.chat.Component.literal("The omen answers: " + m.sign()), false); }
-    static void almanac() { if (pages != null) Minecraft.getInstance().setScreen(new Almanac()); }
+    static void almanac() { if (pages != null) Minecraft.getInstance().setScreen(Minecraft.getInstance().player.isShiftKeyDown() ? new Panorama() : new Almanac()); }
     static final class Almanac extends Screen { Almanac() { super(Component.literal("Almanac")); }
         @Override public void renderBackground(GuiGraphics g, int x, int y, float part) { super.renderBackground(g, x, y, part); g.drawString(font, pages.get(0), 10, 10, -1); } }
     /** A pager: what's on it came by a message, its key is told by its number, how it's laid out is in a file of the mod's, and what its buttons are is said only while the mouse is on one. */

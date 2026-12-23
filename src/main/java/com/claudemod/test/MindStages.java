@@ -55,6 +55,7 @@ final class MindStages {
                 case 2971 -> st2971(stage, t, c, h, level, mock);
                 case 3177 -> st3177(stage, t, c, h, level, mock);
                 case 3180 -> st3180(stage, t, c, h, level, mock);
+                case 3181 -> st3181(stage, t, c, h, level, mock);
                 case 2970 -> st2970(stage, t, c, h, level, mock);
                 case 2972 -> st2972(stage, t, c, h, level, mock);
                 case 2973 -> st2973(stage, t, c, h, level, mock);
@@ -1008,8 +1009,34 @@ final class MindStages {
         if (t[0] == 100) { ClaudeBodyTest.check(said.getAsInt() == 0, "told at 11 already: " + api.all()); c.getFoodData().setFoodLevel(10); }
         if (t[0] == 140) { ClaudeBodyTest.check(said.getAsInt() == 1 && api.all().contains("Your food is at 10 " + low), "at 10 with nothing to eat he heard: " + api.all()); mark = api.heard.size(); c.getFoodData().setFoodLevel(9); }
         if (t[0] == 180) ClaudeBodyTest.check(api.heard.size() == mark, "told again: " + api.all());
-        if (t[0] < 200) return true;
-        com.claudemod.body.Body.test = false; c.body = null; c.getFoodData().setFoodLevel(20); done(stage, t, c, level, o, "at 10 food with nothing to eat on him he hears it, once"); return true;
+        // (and what his body eats by itself, 12-23, 10:30:15: it rides along, and doesn't wake him)
+        if (t[0] == 200) { c.getFoodData().setFoodLevel(14); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 3)); }
+        if (t[0] == 280) { ClaudeBodyTest.check(c.getInventory().countItem(Items.COOKED_SALMON) == 2 && c.getFoodData().getFoodLevel() == 20, "setup: he hasn't eaten one, food " + c.getFoodData().getFoodLevel()); ClaudeBodyTest.check(api.heard.size() == mark, "woken for a meal: " + api.all()); ChatListener.respond(mock[0], "well?", false); }
+        if (t[0] == 320) ClaudeBodyTest.check(api.all().split("You ate a cooked_salmon: food 14 -> 20, 2 left", -1).length == 2, "of his meal he heard: " + api.all());
+        // (the last one does: death 57 of 12-23, his body ate the third of three at 10:33:04, he saw it for himself at 10:34:42, hurt and with no way to heal)
+        if (t[0] == 330) { mark = api.heard.size(); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COOKED_SALMON)); c.getInventory().add(new ItemStack(Items.ROTTEN_FLESH, 2)); c.getFoodData().setFoodLevel(14); }
+        if (t[0] == 410) ClaudeBodyTest.check(c.getInventory().countItem(Items.COOKED_SALMON) == 0 && api.heard.size() > mark && api.all().contains("You ate your last meal, a cooked_salmon: food 14 -> 20. Nothing to eat left on you but 2 rotten_flesh."), "of his last meal he heard, " + c.getInventory().countItem(Items.COOKED_SALMON) + " left: " + api.all());
+        if (t[0] < 420) return true;
+        com.claudemod.body.Body.test = false; c.body = null; c.getFoodData().setFoodLevel(20); done(stage, t, c, level, o, "at 10 food with nothing to eat on him he hears it, once; what his body ate, without waking for it; and the last meal, awake"); return true;
+    }
+    /** Stage 3181 (death 59, 12-23): the new body never read what became of a pile of his. He takes it all and hears that's all of it; another's time runs out while he stands by, and he hears it's gone; a third, emptied behind a wall: no word till he sees the spot. */
+    private static boolean st3181(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = scene(t, 55650, c, h, level, mock); java.util.function.BiFunction<BlockPos, ItemStack, net.minecraft.world.entity.item.ItemEntity> pile = (p, i) -> { var e = new net.minecraft.world.entity.item.ItemEntity(level, p.getX() + 0.5, p.getY(), p.getZ() + 0.5, i, 0, 0, 0); level.addFreshEntity(e); com.claudemod.entity.life.Perception.shown(c, e); com.claudemod.entity.life.DeathLog.died(c, level, p, List.of(e)); return e; };
+        if (t[0] == 10) { com.claudemod.body.Body.test = true; c.body = null; com.claudemod.entity.life.DeathLog.reset(c); }
+        if (t[0] == 20) { boolean[] sent = {false}; lead(said -> !sent[0] && said.contains("fetch it") && (sent[0] = true) ? call("a1", "pick_up", "") : ""); pile.apply(o.offset(6, 0, 0), new ItemStack(Items.BLAZE_ROD, 7)); }
+        if (t[0] == 140) ChatListener.respond(mock[0], "fetch it", false);
+        if (t[0] == 360) { ClaudeBodyTest.check(c.getInventory().countItem(Items.BLAZE_ROD) == 7, "setup: the rods aren't on him"); ChatListener.respond(mock[0], "well?", false); }
+        if (t[0] == 380) { ClaudeBodyTest.check(api.all().contains("Your things from where you died, at " + xyz(o.offset(6, 0, 0)) + " (blaze_rod 7): you took blaze_rod 7, that's all of them."), "of the pile he took he heard: " + api.all()); pile.apply(o.offset(-6, 0, 0), new ItemStack(Items.IRON_INGOT, 9)).lifespan = 60; com.claudemod.entity.life.DeathLog.of(c).get(1).loadedTicks = 5900; mark = api.heard.size(); }
+        if (t[0] == 600) { ClaudeBodyTest.check(api.heard.size() > mark && api.all().contains("Your things from where you died, at " + xyz(o.offset(-6, 0, 0)) + " (iron_ingot 9): they're gone, their time was up"), "of the pile whose time ran out he heard: " + api.all()); WalkStages.fill(level, o.offset(-8, 0, -6), o.offset(-4, 3, -2), Blocks.STONE.defaultBlockState()); level.setBlock(o.offset(-6, 0, -4), Blocks.AIR.defaultBlockState(), 3); pile.apply(o.offset(-6, 0, -4), new ItemStack(Items.GOLD_INGOT, 9)).discard(); mark = api.heard.size(); }
+        if (t[0] == 820) { ClaudeBodyTest.check(!api.all().contains("(gold_ingot 9)") && com.claudemod.entity.life.DeathLog.of(c).get(2).pending(), "of the pile behind a wall he heard: " + api.all()); WalkStages.fill(level, o.offset(-8, 0, -6), o.offset(-4, 3, -2), Blocks.AIR.defaultBlockState()); }
+        if (t[0] == 1000) ClaudeBodyTest.check(api.all().contains("Your things from where you died, at " + xyz(o.offset(-6, 0, -4)) + " (gold_ingot 9): they're gone, nothing of yours lies there any more."), "at the empty spot he heard: " + api.all());
+        // (what stood on his list from before: read off the file, which things were his forgotten, none of it there any more, a cobblestone somebody dropped beside it. And two piles 6 apart, he takes the one)
+        if (t[0] == 1010) { pile.apply(o.offset(-6, 0, 0), new ItemStack(Items.RAW_IRON, 19)).discard(); level.addFreshEntity(new net.minecraft.world.entity.item.ItemEntity(level, o.getX() - 4, o.getY(), o.getZ() + 0.5, new ItemStack(Items.COBBLESTONE), 0, 0, 0)); com.claudemod.entity.life.DeathLog.reloadForTest(c); com.claudemod.director.ClaudeLife.forgetOwnDropsForTest(); }
+        if (t[0] == 1130) { ClaudeBodyTest.check(api.all().contains("Your things from where you died, at " + xyz(o.offset(-6, 0, 0)) + " (raw_iron 19): they're gone, nothing of yours lies there any more."), "of what stood on his list from before he heard: " + api.all());
+            boolean[] sent = {false}; lead(said -> !sent[0] && said.contains("the rods") && (sent[0] = true) ? call("a9", "pick_up", "\"what\":\"blaze_rod\"") : ""); pile.apply(o.offset(2, 0, 6), new ItemStack(Items.BLAZE_ROD, 3)); pile.apply(o.offset(8, 0, 6), new ItemStack(Items.DIAMOND, 2)); com.claudemod.entity.life.DeathLog.reloadForTest(c); com.claudemod.director.ClaudeLife.forgetOwnDropsForTest(); ChatListener.respond(mock[0], "the rods", false); }
+        if (t[0] == 1330) { var l = com.claudemod.entity.life.DeathLog.of(c); ClaudeBodyTest.check(l.get(l.size() - 2).status.equals("collected") && l.get(l.size() - 1).pending() && l.get(l.size() - 1).took.isEmpty(), "two piles side by side, the rods taken: " + l.stream().map(d -> d.what + " " + d.status + " took " + d.took).toList()); }
+        if (t[0] < 1340) return true;
+        com.claudemod.body.Body.test = false; c.body = null; com.claudemod.entity.life.DeathLog.reset(c); done(stage, t, c, level, o, "his pile taken: that's all of it; its time up: gone; behind a wall: no word till he sees it; an entry from before comes off; of two side by side the one he took"); return true;
     }
     private static ServerPlayer guest;
     private static net.minecraft.world.entity.Mob[] n6Mobs; private static float n6Low; private static double n6Far; private static boolean n6Cover, n6In; private static int n6Ins, n6Out, n6Rel, n6Turn;

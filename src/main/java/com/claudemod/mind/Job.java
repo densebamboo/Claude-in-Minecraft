@@ -87,7 +87,7 @@ public final class Job {
     private static final Map<String, String> KINDS = Map.ofEntries(Map.entry("NO_PATH", "no way there: "), Map.entry("BLOCKED_BLOCK", "in the way: "), Map.entry("BLOCKED_MOB", "in the way: "), Map.entry("BLOCKED_FLUID", "in the way: "), Map.entry("UNBREAKABLE", "in the way, and nothing breaks it: "),
             Map.entry("OUT_OF_REACH", "out of your reach: "), Map.entry("NO_FACE", "nothing to set it against: "), Map.entry("NO_TOOL", "no tool on you for it: "), Map.entry("NO_BLOCKS", "no blocks on you for it: "), Map.entry("CONTAINER", "in the way, with things in it: "), Map.entry("GUARD", "you held back: "), Map.entry("BODY_REFUSED", "your body couldn't take the step: "), Map.entry("UNKNOWN", "no cause found: "));
     /** A reason as his body logs it, in the words he's told everything else in: "you" for "he", x y z as his tools take them, the log's own marks off (stage 2916). */
-    static String words(String why) {
+    public static String words(String why) {
         String w = why.replaceFirst("^NO_PATH (?=no way)", "").replaceFirst("no way with every planner \\((NO|MAY)_DIG, (\\d+) blocks on him\\)", "no way found there on foot, digging: $1, with $2 block(s) on you to put down").replace("digging: NO,", "not digging,").replace("digging: MAY,", "digging allowed,");
         w = java.util.regex.Pattern.compile("\\b([A-Z]+(?:_[A-Z]+)*)\\b ?").matcher(w).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(KINDS.getOrDefault(m.group(1), m.group())));
         w = w.replaceAll(" \\((?:do[A-Z]|WorkGoal|Consent|ClaudeLife|Owners|Watchdog)[^()]*\\)", "").replaceAll("(-?\\d+), (-?\\d+), (-?\\d+)", "$1 $2 $3").replaceAll("[: ]+$", "");

@@ -1014,15 +1014,17 @@ final class MindStages {
         if (t[0] < 590) return true;
         done(stage, t, c, level, o, "the one named wakes him, the other's words ride along, and alone with the other he has nobody; somebody lying down wakes him, and he sees them in it"); return true;
     }
-    /** Stage 3180 (death 48, 12-23): his food falls while he walks, with nothing to eat on him. He hears it at 10, once, before he can't sprint any more; not while he has something to eat. */
+    /** Stage 3180 (death 48, 12-23): his food falls while he walks, with nothing to eat on him. He hears it at 17, once, as he stops healing (33 of 53 deaths since 12-22 came under that), and at 10, once, before he can't sprint any more; not while he has something to eat. */
     private static boolean st3180(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        BlockPos o = scene(t, 55650, c, h, level, mock); String low = "of 20, and there's nothing to eat on you. At 6 you can't sprint any more."; java.util.function.IntSupplier said = () -> api.all().split(java.util.regex.Pattern.quote(low), -1).length - 1;
+        BlockPos o = scene(t, 55650, c, h, level, mock); String low = "of 20, and there's nothing to eat on you. "; java.util.function.Supplier<java.util.List<String>> said = () -> SessionStages.told(low);
         if (t[0] == 10) { com.claudemod.body.Body.test = true; c.body = null; }
         if (t[0] == 20) { lead(x -> ""); c.getInventory().add(new ItemStack(Items.BREAD)); c.getFoodData().setFoodLevel(10); }
-        if (t[0] == 60) { ClaudeBodyTest.check(said.getAsInt() == 0, "bread on him, and told of his food: " + api.all()); c.getInventory().clearContent(); c.getFoodData().setFoodLevel(11); }
-        if (t[0] == 100) { ClaudeBodyTest.check(said.getAsInt() == 0, "told at 11 already: " + api.all()); c.getFoodData().setFoodLevel(10); }
-        if (t[0] == 140) { ClaudeBodyTest.check(said.getAsInt() == 1 && api.all().contains("Your food is at 10 " + low), "at 10 with nothing to eat he heard: " + api.all()); mark = api.heard.size(); c.getFoodData().setFoodLevel(9); }
-        if (t[0] == 180) ClaudeBodyTest.check(api.heard.size() == mark, "told again: " + api.all());
+        if (t[0] == 50) { ClaudeBodyTest.check(said.get().isEmpty(), "bread on him, and told of his food: " + api.all()); c.getInventory().clearContent(); c.getFoodData().setFoodLevel(18); }
+        if (t[0] == 80) { ClaudeBodyTest.check(said.get().isEmpty(), "told at 18 already: " + api.all()); c.getFoodData().setFoodLevel(17); }
+        if (t[0] == 110) { ClaudeBodyTest.check(said.get().size() == 1 && said.get().get(0).contains("Your food is at 17 " + low + "Under 18 you don't heal."), "at 17 with nothing to eat he heard: " + api.all()); mark = api.heard.size(); c.getFoodData().setFoodLevel(11); }
+        if (t[0] == 140) { ClaudeBodyTest.check(api.heard.size() == mark, "told again at 11: " + api.all()); c.getFoodData().setFoodLevel(10); }
+        if (t[0] == 170) { ClaudeBodyTest.check(said.get().size() == 2 && said.get().get(1).contains("Your food is at 10 " + low + "At 6 you can't sprint any more."), "at 10 with nothing to eat he heard: " + api.all()); mark = api.heard.size(); c.getFoodData().setFoodLevel(9); }
+        if (t[0] == 198) ClaudeBodyTest.check(api.heard.size() == mark, "told again: " + api.all());
         // (and what his body eats by itself, 12-23, 10:30:15: it rides along, and doesn't wake him)
         if (t[0] == 200) { c.getFoodData().setFoodLevel(14); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 3)); }
         if (t[0] == 280) { ClaudeBodyTest.check(c.getInventory().countItem(Items.COOKED_SALMON) == 2 && c.getFoodData().getFoodLevel() == 20, "setup: he hasn't eaten one, food " + c.getFoodData().getFoodLevel()); ClaudeBodyTest.check(api.heard.size() == mark, "woken for a meal: " + api.all()); ChatListener.respond(mock[0], "well?", false); }

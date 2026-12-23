@@ -32,7 +32,7 @@ import net.minecraft.world.level.block.CraftingTableBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** A thing made in a crafting grid out of what's on him, and all that goes into it made first: any mod's, by the game's own recipes. What's missing it says, and gets nothing. */
-final class Craft implements Move {
+public final class Craft implements Move {
     private final String name, fuel; private final int count;
     private List<Go> plan; private Item what; private int at, had, wait; private Move sub; private boolean opened;
     /** One filling of the grid, done that many times: the thing in each cell (null: none), row by row, that wide; 0: no grid, its one thing goes through the furnace. */
@@ -94,17 +94,27 @@ final class Craft implements Move {
 
     /** Fills in the plan; or a String: why there's none. */
     private Object plan(ClaudeEntity g) {
-        var all = recipes(g, !fuel.isBlank()); Map<Item, Integer> stock = new LinkedHashMap<>(); for (ItemStack s : g.getInventory().items) if (!s.isEmpty() && plain(s)) stock.merge(s.getItem(), s.getCount(), Integer::sum);
+        var all = recipes(g, !fuel.isBlank()); Map<Item, Integer> stock = stock(g);
         List<Item> named = Stacks.called(name); if (named.isEmpty()) return "nothing in this game is called " + name; List<Item> can = named.stream().filter(all::containsKey).toList();
         if (can.isEmpty()) return Stacks.id(named.get(0)) + " isn't made in a crafting grid" + ways(g, named.get(0)); if (can.size() > 1) return "more than one is called " + name + ": " + can.stream().map(Stacks::id).collect(Collectors.joining(", "));
         what = can.get(0); burns = stock.keySet().stream().filter(i -> Stacks.is(new ItemStack(i), fuel)).findFirst().orElse(null); List<Go> steps = steps(all, stock); if (steps == null) { String lacks = "for " + count + " " + Stacks.id(what) + " you're short of " + short_.stream().sorted(Comparator.comparingInt(Craft::sum)).limit(3).map(l -> l.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).collect(Collectors.joining(" + "))).distinct().collect(Collectors.joining(", or ")) + ways(g, what);
             List<Go> heat = fuel.isBlank() ? steps(recipes(g, true), stock) : null; return lacks + (heat == null ? "" : ". With `fuel` named it can be done: " + heat.stream().filter(x -> x.wide == 0).map(x -> x.times + " " + Stacks.id(x.cells[0])).collect(Collectors.joining(", ")) + " would go through a furnace first"); }
         plan = steps; return null;
     }
+    /** The first of these he could make in a grid, table and all steps between, out of what's on him; null: none. */
+    public static Item could(ClaudeEntity g, List<Item> of) {
+        var all = recipes(g, false); var stock = stock(g); var reach = reach(all, stock);
+        return of.stream().filter(reach::contains).filter(i -> { Craft c = new Craft("", 1, null); c.what = i; return c.steps(all, stock) != null; }).findFirst().orElse(null);
+    }
+    private static Map<Item, Integer> stock(ClaudeEntity g) { Map<Item, Integer> stock = new LinkedHashMap<>(); for (ItemStack s : g.getInventory().items) if (!s.isEmpty() && plain(s)) stock.merge(s.getItem(), s.getCount(), Integer::sum); return stock; }
+    /** What can be made at all out of that, whatever the number. */
+    private static Set<Item> reach(Map<Item, List<R>> all, Map<Item, Integer> stock) {
+        Set<Item> reach = new HashSet<>(stock.keySet()); for (boolean more = true; more; ) { more = false; for (var e : all.entrySet()) if (!reach.contains(e.getKey()) && e.getValue().stream().anyMatch(r -> r.cells.stream().allMatch(c -> c == null || c.stream().anyMatch(reach::contains)))) more |= reach.add(e.getKey()); }
+        return reach;
+    }
     /** What makes it out of that; null: something's missing. */
     private List<Go> steps(Map<Item, List<R>> all, Map<Item, Integer> stock) {
-        Set<Item> reach = new HashSet<>(stock.keySet()); for (boolean more = true; more; ) { more = false; for (var e : all.entrySet()) if (!reach.contains(e.getKey()) && e.getValue().stream().anyMatch(r -> r.cells.stream().allMatch(c -> c == null || c.stream().anyMatch(reach::contains)))) more |= reach.add(e.getKey()); } // (what can be made at all out of what's on him)
-        left = 20_000; List<Go> steps = new ArrayList<>(); return make(all, reach, what, count, new LinkedHashMap<>(stock), new HashSet<>(), steps).isEmpty() ? steps : null;
+        Set<Item> reach = reach(all, stock); left = 20_000; List<Go> steps = new ArrayList<>(); return make(all, reach, what, count, new LinkedHashMap<>(stock), new HashSet<>(), steps).isEmpty() ? steps : null;
     }
     /** What he burns, of what's on him. */ private Item burns;
     private int left; /** What each of its own recipes lacks. */ private final List<Map<String, Integer>> short_ = new ArrayList<>();

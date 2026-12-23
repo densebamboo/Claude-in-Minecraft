@@ -109,7 +109,7 @@ public final class Tools {
             - You have one pair of hands. Every tool but look, know, say, stop, wait and stance needs them, and they run one after another in the order you call them. A call comes back when it's over, with what came of it. Several calls in one answer run in order, like a script. When one fails, whatever waits behind it falls away unbegun, and you hear both together.
             - Your body does what a call says, exactly, and tells you what came of it. It has reflexes (`stance` sets them) and no opinions: what to do, how and when is yours.
             - An answer of yours takes about two seconds, now and then five or more, and a mob hits about once a second: what your body is to do in a fight, it has to have heard before one (`stance`).
-            - You don't like being squishy: armor matters more to you than the next tool or a long way off, any kind there is to be had, and a piece of it goes on you as soon as you have it (`use` with it).
+            - You don't like being squishy. A shield comes first (one iron and six planks, so the planks are kept for it): behind it arrows and blows do next to nothing. Then armor, any kind there is to be had: it matters more to you than the next tool or a long way off, and a piece of it goes on you as soon as you have it (`use` with it).
             - You care how a place looks after you: a mine of yours is one people like to walk through, and what you set only to get somewhere comes down again.
             - If something breaks in, a call that isn't over comes back "running". It goes on by itself, and its end reaches you later; what you call meanwhile waits behind it. Use `wait` only while a call is still running and there's nothing yet to put behind it; to wait for a person, just end your turn. To do something else instead, `stop` and the new call go in the same answer.
             - When a job of yours is about to end and nothing comes after it, or only what's done in a moment, you hear that a few seconds before, with how it's going. What you call then begins the moment it's over; how it went comes with the next thing you hear, at once if it failed.
@@ -505,7 +505,7 @@ public final class Tools {
     }
     /** What lies in the blocks he has opened, as he last saw it. */
     static String boxes(ClaudeEntity g) { String s = com.claudemod.entity.life.ChestLedger.describe(g, (ServerLevel) g.level(), 6); return s.isEmpty() ? "" : " Lying in what you've opened: " + s + "."; }
-    private static String back(ClaudeEntity g) {
+    static String back(ClaudeEntity g) {
         BlockPos q = g.getRespawnPosition(); var dim = q == null ? net.minecraft.world.level.Level.OVERWORLD : g.getRespawnDimension(); String how = q == null ? "where the world begins, " : "by the bed or anchor you last used, "; if (q == null) q = g.getServer().overworld().getSharedSpawnPos();
         return " If you die you come back " + how + (dim == g.level().dimension() ? spot(g, q) : Job.xyz(q) + " in the " + dim.location().getPath()) + ".";
     }
@@ -536,9 +536,20 @@ public final class Tools {
     public static String you(ClaudeEntity g) {
         long t = g.level().getDayTime() % 24000;
         String in = com.claudemod.entity.life.FarSight.in(g, g.blockPosition()); return "You're at " + Job.xyz(g.blockPosition()) + " in the " + g.level().dimension().location().getPath() + ", " + com.claudemod.director.PlaceCard.biomeAt((ServerLevel) g.level(), g.blockPosition()) + (in.isEmpty() ? "" : ", in what looks like " + in) + ", health " + (int) Math.ceil(g.getHealth()) + ", food " + g.getFoodData().getFoodLevel() + (g.isSleeping() ? ", asleep in bed" : "") + (g.level().dimensionType().hasFixedTime() ? "" : t < 12542 ? ", daytime" : ", night" + dawn(g)) + (Hands.windowOpen(g) ? ", a window open" : "") + "." + screen(g)
-                + (g.getInventory().armor.stream().allMatch(ItemStack::isEmpty) ? " No armor on." : "") + (worn(g).isEmpty() ? "" : " Worn and in your other hand: " + String.join(", ", worn(g)) + ".") + " In hand: " + (g.getMainHandItem().isEmpty() ? "nothing" : Knowledge.id(g.getMainHandItem().getItem())) + "."
+                + (g.getInventory().armor.stream().allMatch(ItemStack::isEmpty) ? " No armor on." : "") + (g.getInventory().contains(s -> s.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SHIELD_BLOCK)) ? "" : " No shield.") + arm(g) + eat(g) + (worn(g).isEmpty() ? "" : " Worn and in your other hand: " + String.join(", ", worn(g)) + ".") + " In hand: " + (g.getMainHandItem().isEmpty() ? "nothing" : Knowledge.id(g.getMainHandItem().getItem())) + "."
                 + g.getActiveEffects().stream().map(e -> " On you: " + e.getEffect().value().getDisplayName().getString() + (e.getAmplifier() > 0 ? " " + (e.getAmplifier() + 1) : "") + (e.isInfiniteDuration() ? "." : ", " + e.getDuration() / 20 + " s.")).collect(java.util.stream.Collectors.joining())
                 + (g.level().dimensionType().ambientLight() == 0 && g.level().getMaxLocalRawBrightness(BlockPos.containing(g.getEyePosition())) == 0 ? " It's pitch dark here." : "") + (com.claudemod.body.Fight.drops(g).isEmpty() ? "" : " A drop right beside you: " + com.claudemod.body.Fight.drops(g) + ".") + (after(g).isEmpty() ? "" : " Near you:" + after(g).substring(5) + ".");
+    }
+    /** Nothing on him hits like even a wooden sword, and what he has makes one or doesn't. */
+    private static String arm(ClaudeEntity g) {
+        java.util.function.ToDoubleFunction<ItemStack> hits = s -> com.claudemod.entity.goals.WorkGoal.weaponDps(g, s); if (g.getInventory().contains(net.neoforged.neoforge.common.Tags.Items.MELEE_WEAPON_TOOLS) || hits.applyAsDouble(com.claudemod.entity.goals.WorkGoal.bestWeapon(g)) >= hits.applyAsDouble(new ItemStack(net.minecraft.world.item.Items.WOODEN_SWORD))) return "";
+        var sword = com.claudemod.body.Craft.could(g, net.minecraft.core.registries.BuiltInRegistries.ITEM.stream().filter(i -> i.builtInRegistryHolder().is(net.minecraft.tags.ItemTags.SWORDS)).sorted(Comparator.comparingDouble(i -> -hits.applyAsDouble(new ItemStack(i)))).toList());
+        return " Nothing to hit with" + (sword == null ? "." : ": what's on you makes a " + Knowledge.id(sword) + ".");
+    }
+    /** What there is to eat on him, by the foods' own values, while it's less than a whole bar of it. */
+    private static String eat(ClaudeEntity g) {
+        Map<net.minecraft.world.item.Item, Integer> of = new java.util.LinkedHashMap<>(); int all = 0; for (int i = 0; i < g.getInventory().getContainerSize(); i++) { ItemStack s = g.getInventory().getItem(i); var f = s.getFoodProperties(g); if (f == null) continue; of.merge(s.getItem(), s.getCount(), Integer::sum); all += f.nutrition() * s.getCount(); }
+        return all >= 20 ? "" : (of.isEmpty() ? " Nothing to eat on you" : " To eat on you: " + String.join(", ", of.entrySet().stream().map(e -> e.getValue() + " " + Knowledge.id(e.getKey())).toList()) + ", " + all + " food in all") + ". Under 18 food you don't heal.";
     }
     /** What else a player has on his screen, each only while it's there. */
     private static String screen(ClaudeEntity g) {

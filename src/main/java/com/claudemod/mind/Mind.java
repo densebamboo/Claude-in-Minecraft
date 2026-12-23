@@ -420,7 +420,13 @@ public final class Mind {
     private static boolean clear(ClaudeEntity g, BlockPos q) { return g.level().getBlockState(q).getCollisionShape(g.level(), q).isEmpty(); }
     /** Hurt, and he doesn't heal where he is: why. Null: he heals, or has nothing to heal. */
     public String dry() { int food = g.getFoodData().getFoodLevel(); return g.getHealth() >= g.getMaxHealth() || food >= 18 || ClaudeLife.foodToEat(g, true) != null ? null : "that takes 18 food, you're at " + food + " and have nothing to eat on you"; }
-    private boolean lowSaid; // (told once, till he has eaten or has something to eat)
+    private int foodSaid = 20; // (told once at 17 and once at 10, till he has eaten or has something to eat)
+    private boolean bareSaid;
+    /** Nothing of his is put away: he hears it once, till something is or he has died. "": it isn't so, or he knows. */
+    public String bare() {
+        boolean some = places.values().stream().flatMap(List::stream).anyMatch(p -> p.his && com.claudemod.entity.life.ChestLedger.entry(g, p.at) instanceof com.claudemod.entity.life.ChestLedger.Entry e && !e.items().isEmpty() && !(net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(p.what)) instanceof net.minecraft.world.level.block.AbstractFurnaceBlock)); // (what's cooking isn't put away)
+        if (some || g.level().getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY)) bareSaid = false; else if (!bareSaid) { bareSaid = true; return " Nothing of yours is put away: no box you set down has anything in it, so all you have is on you." + Tools.back(g); } return "";
+    }
     private boolean drySaid; private int dryAt; // (told once, till he can heal again, in his cover or out of it: the dragon run of 12-22, 06:21:25 to 06:23:44, 139 s at 2 health waiting for what never came; stage 3030)
     private int outAt = -9999;
     /** He said to come out: that stands a minute or till something hurts him (5 blocks on his body walled him in again for the same zombie; stage 3030). */
@@ -443,7 +449,7 @@ public final class Mind {
     }
     private void body(ServerPlayer them) {
         float now = g.getHealth(); int t = g.tickCount;
-        if (g.justRespawned) { g.justRespawned = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + " and came back. " + (com.claudemod.body.Body.on() ? com.claudemod.body.Body.of(g).fell() : "") + Tools.you(g) + Question.night(g) + Question.lost(g) + Tools.boxes(g), true);
+        if (g.justRespawned) { g.justRespawned = bareSaid = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + " and came back. " + (com.claudemod.body.Body.on() ? com.claudemod.body.Body.of(g).fell() : "") + Tools.you(g) + Question.night(g) + Question.lost(g) + Tools.boxes(g), true);
             world = g.level().dimension(); over("You died"); }
         if (world != g.level().dimension()) { boolean through = world != null; world = g.level().dimension(); if (through && com.claudemod.body.Body.on()) { event("[body] You've changed worlds. " + Tools.you(g) + Tools.has(g), true); over("You'd changed worlds"); } }
         if (hp >= 0 && now < hp - 0.01f) { if (hurtAt < 0) { hpFrom = hp; hurts.clear(); toldLoss = 0; } hurtAt = t; outAt = -9999; var src = g.getLastDamageSource();
@@ -459,8 +465,8 @@ public final class Mind {
         if (own != null && !ownSaid && t - ownFrom >= 100) { ownSaid = true; event("[body] A reflex has your body: it's fighting a " + own.getType().getDescription().getString().toLowerCase(Locale.ROOT) + " " + (int) own.distanceTo(g) + " off." + job + " " + Tools.you(g), true); }
         if (in != 0 && in != inSaid && now > 8 && g.holdingCover()) { inSaid = in; String about = Tools.after(g); event("[body] You're shut in" + (about.isEmpty() ? "" : " with" + about.substring(5)) + "." + job + " When to come out is your call: `stop` with only \"cover\". Else your body comes out by itself once nothing is after you and you've healed. " + Tools.you(g), true); }
         // (a player has that bar before him all the time; he heard of it only once he was hurt: 20 to 6 in 150 s of walking, the dragon run of 12-23, death 48)
-        int food = g.getFoodData().getFoodLevel(); if (food > 10 || ClaudeLife.foodToEat(g, true) != null) lowSaid = false;
-        else if (!lowSaid && food > 6 && com.claudemod.body.Body.on()) { lowSaid = true; event("[body] Your food is at " + food + " of 20, and there's nothing to eat on you. At 6 you can't sprint any more.", true); }
+        int food = g.getFoodData().getFoodLevel(), low = food > 10 ? 17 : 10; if (food > 17 || ClaudeLife.foodToEat(g, true) != null) foodSaid = 20; // (33 of 53 deaths of 12-22 and 12-23: too hungry to heal, and nothing to eat on him)
+        else if (low < foodSaid && food > 6 && com.claudemod.body.Body.on()) { foodSaid = low; event("[body] Your food is at " + food + " of 20, and there's nothing to eat on you. " + (food > 10 ? "Under 18 you don't heal." : "At 6 you can't sprint any more."), true); }
         String dry = dry(); boolean shut = g.holdingCover(); if (dry == null) { dryAt = t; drySaid = false; }
         else if (!drySaid && (shut || t - dryAt > 200)) { drySaid = true; String about = Tools.after(g); event("[body] " + (shut ? "You're shut in" + (about.isEmpty() ? "" : " with" + about.substring(5)) + ", and you don't heal in there: " : "You don't heal: ") + dry + "." + (g.getFoodData().getFoodLevel() > 6 ? "" : " Nor can you sprint: that takes more than 6.") + (!shut || gap(g).isEmpty() ? "" : " It's" + gap(g) + ".") + " " + Tools.you(g), true); }
         if (in == 0 && inSaid != 0) { inSaid = 0; if (hands == null) event("[body] Your body no longer holds you in your cover. " + Tools.you(g), true); }
@@ -468,6 +474,7 @@ public final class Mind {
         if (t % 20 != 5) return;
         if (Config.MIND_ALONE.get() || g.getServer().getPlayerList().getPlayers().stream().anyMatch(p -> !(p instanceof ClaudeEntity) && wakes(p))) aloneAt = -1;
         else if (aloneAt < 0) { aloneAt = t; event("[session] " + nobody() + " now. In " + ALONE / 1200 + " minutes you rest till someone is back: you can't think or act then, and your body stays where it is.", true); }
+        if (com.claudemod.body.Body.on() && g.getInventory().items.stream().filter(net.minecraft.world.item.ItemStack::isEmpty).count() <= 18 && bare() instanceof String all && !all.isEmpty()) event("[body] Your pack is half full." + all, false);
         boolean full = g.getInventory().getFreeSlot() < 0; if (g.getInventory().items.stream().filter(net.minecraft.world.item.ItemStack::isEmpty).count() > 2) fullSaid = null; // (once a job, unless he made real room since)
         if (full && !packFull && hands != null && hands.job != fullSaid) { fullSaid = hands.job; event("[body] Your pack is full" + slots(g) + ".", true); } packFull = full;
         if (follow == null) lostFor = 0; else { ServerPlayer p = g.getServer().getPlayerList().getPlayer(follow);

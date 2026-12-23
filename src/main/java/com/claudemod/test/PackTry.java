@@ -201,12 +201,13 @@ final class PackTry {
             take elytra => you wear no elytra
             /item replace entity @s armor.head with carved_pumpkin[enchantments={levels:{"minecraft:binding_curse":1}}]
             take carved_pumpkin => doesn't come off
-            /fill ~1 ~ ~-1 ~4 ~2 ~1 air
-            /setblock ~2 ~ ~ white_bed[part=foot,facing=east]
-            /setblock ~3 ~ ~ white_bed[part=head,facing=east]
+            /fill ~1 ~ ~-1 ~5 ~2 ~1 air
+            /fill ~4 ~-1 ~-1 ~6 ~-1 ~1 stone
+            /setblock ~4 ~ ~ white_bed[part=foot,facing=east]
+            /setblock ~5 ~ ~ white_bed[part=head,facing=east]
             /time set 14000
             wait 2
-            use block ~2 ~ ~ => you're in the bed
+            use block ~4 ~ ~ => you're in the bed
             look => No window is open""",
         // Out of what's on him, through the recipe tree: by hand, at a table, short of something, not made in a grid at all; and a furnace.
         3115, """
@@ -237,7 +238,7 @@ final class PackTry {
             /give @s cooked_salmon 2
             hungry 16
             use with cooked_salmon x2 => -1 cooked_salmon; food 16 -> 20.*1 of 2 clicks did nothing: you're not hungry
-            use with cooked_salmon => does nothing with a right-click on cooked_salmon.*not hungry
+            use with cooked_salmon => ^CAN'T: you're not hungry$
             /item replace entity @s weapon.offhand with shield => .
             craft iron_pickaxe => no crafting table is in your reach
             /setblock ~-2 ~ ~ crafting_table

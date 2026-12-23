@@ -55,7 +55,7 @@ final class Use implements Move {
     /** Where his eyes are for that click, when he stands there. */
     private Vec3 eye(ClaudeEntity g, Vec3 at) { return at.add(0, crouch ? g.getEyeHeight(net.minecraft.world.entity.Pose.CROUCHING) : g.getEyeHeight(), 0); }
     /** With his eyes there, he can click it. */
-    private boolean from(ClaudeEntity g, Vec3 eye) { if (block != null) return sight(g, eye, block) != null; Vec3 at = Keys.near(eye, who); return eye.distanceTo(at) <= g.entityInteractionRange() && Keys.open(g, eye, at); }
+    private boolean from(ClaudeEntity g, Vec3 eye) { if (block != null) { Vec3 d = eye.subtract(eye(g, Vec3.atBottomCenterOf(block))); return sight(g, eye, block) != null && (!g.level().getBlockState(block).isBed(g.level(), block, g) || Math.abs(d.x) <= 3 && Math.abs(d.y) <= 2 && Math.abs(d.z) <= 3); /* (a bed takes nobody from further off: ServerPlayer.bedInRange) */ } Vec3 at = Keys.near(eye, who); return eye.distanceTo(at) <= g.entityInteractionRange() && Keys.open(g, eye, at); }
 
     private int slot(ClaudeEntity g) {
         var inv = g.getInventory(); if (with.isEmpty()) { if (inv.getSelected().isEmpty()) return inv.selected; for (int i = 0; i < 36; i++) if (inv.items.get(i).isEmpty()) return i; return -1; }
@@ -97,9 +97,9 @@ final class Use implements Move {
         if (g.getFoodData().getFoodLevel() != food) all.add("food " + food + " -> " + g.getFoodData().getFoodLevel()); if (g.experienceLevel != levels) all.add("levels " + levels + " -> " + g.experienceLevel);
         g.getActiveEffects().forEach(e -> { if (!Integer.valueOf(e.getAmplifier()).equals(effects.get(e.getEffect()))) all.add("on you: " + e.getEffect().value().getDisplayName().getString() + " " + (e.getAmplifier() + 1) + " for " + e.getDuration() / 20 + " s"); });
         if (g.getVehicle() != rode) all.add(g.getVehicle() == null ? "you got off" : "you're in the " + g.getVehicle().getName().getString()); if (g.isSleeping() != slept) all.add(g.isSleeping() ? "you're in the bed" : "you're up"); for (String s : new LinkedHashSet<>(c.told)) all.add("it says: " + s); if (c.shut) all.add(Client.SHUT);
-        boolean none = hits == 0 && all.isEmpty(); var food = stack == null ? null : stack.getFoodProperties(g); String why = food != null && !g.canEat(food.canAlwaysEat()) ? ": you're not hungry" : "", hurt = Math.abs(g.getHealth() - health) > 0.01 ? String.format("health %.1f -> %.1f", health, g.getHealth()) : ""; // (a blow that fell meanwhile is no sign the click did anything)
-        if (!hurt.isEmpty()) all.add(hurt); if (hits > 0 && hits < done) all.add(done - hits + " of " + done + " clicks did nothing" + why);
+        boolean none = hits == 0 && all.isEmpty(); var food = stack == null ? null : stack.getFoodProperties(g); String why = food != null && !g.canEat(food.canAlwaysEat()) ? "you're not hungry" : "", hurt = Math.abs(g.getHealth() - health) > 0.01 ? String.format("health %.1f -> %.1f", health, g.getHealth()) : ""; // (a blow that fell meanwhile is no sign the click did anything)
+        if (!hurt.isEmpty()) all.add(hurt); if (hits > 0 && hits < done) all.add(done - hits + " of " + done + " clicks did nothing" + (why.isEmpty() ? "" : ": " + why));
         String up = Window.see(g), out = "right-clicked " + what + (done > 1 ? " " + done + " times" : "") + (all.isEmpty() ? "" : ": " + String.join("; ", all)) + (up.isEmpty() ? "" : ". " + up); ClaudeMod.LOGGER.info("[Claude use] {} (Use.over)", out);
-        return none && up.isEmpty() ? End.cant("the game does nothing with a right-click on " + what + " with " + (g.getMainHandItem().isEmpty() ? "an empty hand" : Stacks.id(g.getMainHandItem().getItem())) + (crouch ? ", crouched" : "") + why + (hurt.isEmpty() ? "" : "; " + hurt)) : End.done(out);
+        return none && up.isEmpty() ? End.cant((!why.isEmpty() && block == null && who == null ? why : "the game does nothing with a right-click on " + what + " with " + (g.getMainHandItem().isEmpty() ? "an empty hand" : Stacks.id(g.getMainHandItem().getItem())) + (crouch ? ", crouched" : "") + (why.isEmpty() ? "" : ": " + why)) + (hurt.isEmpty() ? "" : "; " + hurt)) : End.done(out);
     }
 }

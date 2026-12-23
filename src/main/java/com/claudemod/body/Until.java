@@ -1,0 +1,25 @@
+package com.claudemod.body;
+
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.mind.Job;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import java.util.function.Predicate;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** Another move, till a block of a kind comes in sight that he hadn't seen when it began. */
+final class Until implements Move {
+    static final String SAYS = "\"until\":{\"type\":\"string\",\"description\":\"a block, or #a tag for any of a kind: stop when one comes in sight that you hadn't seen before (diamond_ore, #logs, lava)\"}";
+
+    private final Move move; private final Predicate<BlockState> is; private final LongOpenHashSet had = new LongOpenHashSet(); private boolean began; private BlockPos found;
+    Until(Move move, Predicate<BlockState> is) { this.move = move; this.is = is; }
+
+    @Override public String now() { return move.now(); }
+
+    @Override public End tick(ClaudeEntity g, Keys k) {
+        if (!began) { began = true; Collect.nearest(g, is, p -> { had.add(p.asLong()); return false; }); }
+        else if (found == null && g.tickCount % 5 == 0) found = Collect.nearest(g, is, p -> !had.contains(p.asLong()));
+        if (found != null && (g.onGround() || g.isInWater() || g.onClimbable())) return End.done(Way.name(g.level().getBlockState(found)) + " at " + Job.xyz(found) + " is in sight, so you stopped " + move.now());
+        return move.tick(g, k);
+    }
+}

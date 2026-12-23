@@ -52,7 +52,7 @@ final class Collect implements Move {
     private Collect(String what, Predicate<BlockState> is, int count, String item, boolean theirs) { this.what = what; this.is = is; this.count = count; this.item = item; this.theirs = theirs; }
 
     /** As the game's own commands read it. */
-    private static Predicate<BlockState> kind(String what) throws CommandSyntaxException {
+    static Predicate<BlockState> kind(String what) throws CommandSyntaxException {
         return BlockStateParser.parseForTesting(BuiltInRegistries.BLOCK.asLookup(), what.toLowerCase(java.util.Locale.ROOT).replace(' ', '_'), false).map(
             b -> s -> s.is(b.blockState().getBlock()) && b.properties().entrySet().stream().allMatch(e -> s.getValue(e.getKey()).equals(e.getValue())),
             t -> s -> s.is(t.tag()) && t.vagueProperties().entrySet().stream().allMatch(e -> { var p = s.getBlock().getStateDefinition().getProperty(e.getKey()); return p != null && p.getValue(e.getValue()).filter(v -> v.equals(s.getValue(p))).isPresent(); }));
@@ -74,7 +74,7 @@ final class Collect implements Move {
             if (p != null) { if (full(g)) return End.cant("your pack is full, with " + got + " of the " + count); at = p; now = new Dig(p, null, theirs); continue; }
             if (under != null) { BlockPos u = at = under; now = new Walk(() -> u, 3, v -> !on(v, u), false, theirs); continue; }
             if (dug && !left.isEmpty()) { dug = false; left.clear(); continue; } // (what's gone since may have been in the way)
-            return End.cant(got + " of " + count + ", and that's all the " + what + " you've seen" + stays(g) + (lost.isEmpty() ? "" : ". And " + String.join("; ", lost.values())));
+            return End.cant(got + " of " + count + ", and that's all the " + what + " you've seen" + stays(g, left, is) + (lost.isEmpty() ? "" : ". And " + String.join("; ", lost.values())));
         }
     }
     private static double ticks(ClaudeEntity g, BlockPos p) { BlockState s = g.level().getBlockState(p); return Dig.ticks(g, s, s.getDestroySpeed(g.level(), p), g.getInventory().getItem(Dig.tool(g, s, null))); }
@@ -88,9 +88,10 @@ final class Collect implements Move {
         if (gives.isEmpty() && !told) { told = true; Body.tell(g, "The " + what + " at " + Job.xyz(at) + " gave nothing. You go on.", true); }
     }
     private boolean full(ClaudeEntity g) { var inv = g.getInventory(); return inv.getFreeSlot() < 0 && !gives.isEmpty() && gives.stream().filter(this::counts).noneMatch(i -> inv.getSlotWithRemainingSpace(new ItemStack(i)) >= 0); }
-    private String stays(ClaudeEntity g) {
+    /** What of that still stands, by the reason. */
+    static String stays(ClaudeEntity g, Map<BlockPos, String> left, Predicate<BlockState> is) {
         var why = left.entrySet().stream().filter(e -> is.test(g.level().getBlockState(e.getKey()))).collect(Collectors.groupingBy(Map.Entry::getValue, LinkedHashMap::new, Collectors.mapping(Map.Entry::getKey, Collectors.toList())));
-        return why.isEmpty() ? "" : ". Still standing: " + why.entrySet().stream().map(e -> (e.getValue().size() > 1 ? e.getValue().size() + ", the nearest" : "one") + " at " + Job.xyz(e.getValue().stream().min(Comparator.comparingDouble(p -> p.distToCenterSqr(g.position()))).orElseThrow()) + ": " + e.getKey()).collect(Collectors.joining("; "));
+        return why.isEmpty() ? "" : ". Still standing: " + why.entrySet().stream().limit(3).map(e -> (e.getValue().size() > 1 ? e.getValue().size() + ", the nearest" : "one") + " at " + Job.xyz(e.getValue().stream().min(Comparator.comparingDouble(p -> p.distToCenterSqr(g.position()))).orElseThrow()) + ": " + e.getKey()).collect(Collectors.joining("; ")) + (why.size() > 3 ? "; and " + why.values().stream().skip(3).mapToInt(List::size).sum() + " more" : "");
     }
 
     // ------------------------------------------------------------------ which one next
@@ -98,7 +99,13 @@ final class Collect implements Move {
     private record Part(LevelChunkSection cells, BlockPos at, double off) { }
     /** The nearest he has seen and may break, or null; the one he stands on is kept for last (`under`), and what has to stay goes to `left`. */
     private BlockPos near(ClaudeEntity g) {
-        long t = System.nanoTime(); ServerLevel l = g.serverLevel(); Way w = new Way(g); Vec3 eye = g.getEyePosition(); ChunkPos me = new ChunkPos(g.blockPosition()); BlockPos best = null; double most = Double.MAX_VALUE; under = null; int looked = 0;
+        Way w = new Way(g); under = null;
+        BlockPos best = nearest(g, is, p -> { if (left.containsKey(p)) return false; String no = no(g, w, p); if (no != null) { left.put(p, no); return false; } if (on(g.position(), p)) { under = p; return false; } return true; });
+        ClaudeMod.LOGGER.info("[Claude body] collect {}: next {} (Collect.near)", what, best == null ? "none" : Job.xyz(best)); return best;
+    }
+    /** The nearest of a kind he has seen, of those that are `ok`; null: none. */
+    static BlockPos nearest(ClaudeEntity g, Predicate<BlockState> is, Predicate<BlockPos> ok) {
+        long t = System.nanoTime(); ServerLevel l = g.serverLevel(); Way w = new Way(g); Vec3 eye = g.getEyePosition(); ChunkPos me = new ChunkPos(g.blockPosition()); BlockPos best = null; double most = Double.MAX_VALUE; int looked = 0;
         for (int r = 0; r <= Perception.RENDER / 16 && Math.max(0, r - 1) * 16 < Math.sqrt(most); r++) { // (chunks round him, ring by ring, the parts of a ring by distance; only those with one in them are gone through)
             List<Part> parts = new ArrayList<>(); int ring = r;
             ChunkPos.rangeClosed(me, r).filter(q -> q.getChessboardDistance(me) == ring).forEach(q -> { LevelChunk c = l.getChunkSource().getChunkNow(q.x, q.z); if (c == null) return;
@@ -106,19 +113,21 @@ final class Collect implements Move {
             parts.sort(Comparator.comparingDouble(Part::off));
             for (Part s : parts) { if (s.off > most) break;
                 for (int n = 0; n < 4096; n++) { BlockState b = s.cells.getBlockState(n & 15, n >> 8, n >> 4 & 15); if (!is.test(b)) continue;
-                    BlockPos p = s.at.offset(n & 15, n >> 8, n >> 4 & 15); double off = p.distToCenterSqr(eye); if (off >= most || left.containsKey(p) || !open(l, p)) continue;
-                    looked++; if (!w.seen(p.getX(), p.getY(), p.getZ())) continue; String no = no(g, l, w, p, b); if (no != null) { left.put(p, no); continue; }
-                    if (on(g.position(), p)) under = p; else { best = p; most = off; } }
+                    BlockPos p = s.at.offset(n & 15, n >> 8, n >> 4 & 15); double off = p.distToCenterSqr(eye); if (off >= most || !open(l, p)) continue;
+                    looked++; if (w.seen(p.getX(), p.getY(), p.getZ()) && ok.test(p)) { best = p; most = off; } }
             }
         }
-        ClaudeMod.LOGGER.info("[Claude body] collect {}: next {}, {} looked at, {} ms (Collect.near)", what, best == null ? "none" : Job.xyz(best), looked, (System.nanoTime() - t) / 1000000); return best;
+        long ms = (System.nanoTime() - t) / 1000000; if (ms > 5) ClaudeMod.LOGGER.info("[Claude body] the nearest of a kind he has seen: {}, {} looked at, {} ms (Collect.nearest)", best == null ? "none" : Job.xyz(best), looked, ms); return best;
     }
-    private static boolean on(Vec3 feet, BlockPos p) { return BlockPos.containing(feet.x, feet.y - 0.1, feet.z).equals(p); }
+    static boolean on(Vec3 feet, BlockPos p) { return BlockPos.containing(feet.x, feet.y - 0.1, feet.z).equals(p); }
     /** Not walled in on every side: there's a face of it to see. */
     private static boolean open(ServerLevel l, BlockPos p) { for (Direction d : Direction.values()) if (!l.getBlockState(p.relative(d)).canOcclude()) return true; return false; }
-    private String no(ClaudeEntity g, ServerLevel l, Way w, BlockPos p, BlockState s) {
-        for (Direction d : Direction.values()) { BlockPos q = p.relative(d); if (l.getFluidState(q).is(FluidTags.LAVA) && w.seen(q.getX(), q.getY(), q.getZ())) return "there's lava against it"; }
-        String who = theirs ? null : Owners.whose(g, p); if (who != null) return who + "'s";
-        return Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null))) ? null : "with what's on you it gives nothing";
+    private String no(ClaudeEntity g, Way w, BlockPos p) {
+        BlockState s = g.level().getBlockState(p); String no = stands(g, w, p, theirs); return no != null ? no : Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null))) ? null : "with what's on you it gives nothing";
+    }
+    /** Why that block had better stay, or null. */
+    static String stands(ClaudeEntity g, Way w, BlockPos p, boolean theirs) {
+        ServerLevel l = g.serverLevel(); for (Direction d : Direction.values()) { BlockPos q = p.relative(d); if (l.getFluidState(q).is(FluidTags.LAVA) && w.seen(q.getX(), q.getY(), q.getZ())) return "there's lava against it"; }
+        String who = theirs ? null : Owners.whose(g, p); return who == null ? null : who + "'s";
     }
 }

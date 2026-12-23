@@ -18,7 +18,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** The new body's jobs. Stage 3171: collect. */
+/** The new body's jobs. Stage 3171: collect; 3172: digging out a box, and until. */
 final class BodyJobStages {
     private BodyJobStages() {}
 
@@ -28,6 +28,8 @@ final class BodyJobStages {
         Runnable kit = () -> { for (var i : List.of(Items.IRON_AXE, Items.IRON_PICKAXE)) pack.add(new ItemStack(i)); pack.add(new ItemStack(Items.DIRT, 16)); };
         java.util.function.ToIntFunction<Predicate<BlockState>> stand = is -> (int) BlockPos.betweenClosedStream(o.offset(-14, -3, -14), o.offset(14, 20, 14)).filter(q -> is.test(level.getBlockState(q))).count(); Predicate<BlockState> log = s -> s.is(BlockTags.LOGS);
         java.util.function.BiConsumer<net.minecraft.resources.ResourceKey<net.minecraft.world.level.levelgen.feature.ConfiguredFeature<?, ?>>, Integer> tree = (k, seed) -> { level.setBlock(p.below(), Blocks.DIRT.defaultBlockState(), 3); ClaudeBodyTest.check(level.registryAccess().registryOrThrow(Registries.CONFIGURED_FEATURE).getOrThrow(k).place(level, level.getChunkSource().getGenerator(), RandomSource.create(seed), p), "no tree grew"); n[0] = stand.applyAsInt(log); com.claudemod.ClaudeMod.LOGGER.info("[walk] a tree of {} logs", n[0]); };
+        if (stage == 3172) return boxes(l, c, level, o);
+        if (stage == 3173) return mines(l, c, level, o);
         l.add(new WalkStages.Leg("three logs", o.offset(-3, 0, 0), p, WalkStages.run(8) + 3 * 16 + 40, null, () -> { kit.run(); tree.accept(TreeFeatures.OAK, 2); }, collect("#logs", 3), () -> pack.countItem(Items.OAK_LOG) == 3));
         for (var k : Map.of("a whole oak", TreeFeatures.OAK, "a whole birch", TreeFeatures.BIRCH, "a whole spruce", TreeFeatures.SPRUCE, "a big oak", TreeFeatures.FANCY_OAK).entrySet())
             l.add(new WalkStages.Leg(k.getKey(), o.offset(-3, 0, 0), p, 1200, "that's all the #logs you've seen", () -> { kit.run(); tree.accept(k.getValue(), 2); }, collect("#logs", 64), () -> stand.applyAsInt(log) == 0 && pack.items.stream().filter(i -> i.is(ItemTags.LOGS)).mapToInt(ItemStack::getCount).sum() == n[0]));
@@ -42,5 +44,53 @@ final class BodyJobStages {
         l.add(new WalkStages.Leg("ripe wheat, for the wheat", o, p, 160, null, () -> { for (int z = -2; z <= 2; z++) { level.setBlock(p.offset(0, -1, z), Blocks.FARMLAND.defaultBlockState(), 2); level.setBlock(p.offset(0, 0, z), ((CropBlock) Blocks.WHEAT).getStateForAge(z % 2 == 0 ? 7 : 3), 2); } }, MindStages.call("a1", "collect", "\"what\":\"wheat[age=7]\",\"count\":3,\"item\":\"wheat\""), () -> pack.countItem(Items.WHEAT) == 3 && stand.applyAsInt(s -> s.is(Blocks.WHEAT)) == 2));
         return l;
     }
+    private static List<WalkStages.Leg> boxes(List<WalkStages.Leg> l, ClaudeEntity c, ServerLevel level, BlockPos o) {
+        BlockState stone = Blocks.STONE.defaultBlockState(), air = Blocks.AIR.defaultBlockState(); BlockPos p = o.offset(5, 0, 0), top = o.offset(0, 16, 0); var pack = c.getInventory(); int[] n = {0};
+        java.util.function.IntSupplier rock = () -> (int) BlockPos.betweenClosedStream(o.offset(-8, 0, -8), o.offset(24, 20, 8)).filter(q -> level.getBlockState(q).is(Blocks.STONE)).count();
+        java.util.function.BiPredicate<BlockPos, BlockPos> out = (a, b) -> BlockPos.betweenClosedStream(a, b).allMatch(q -> level.getBlockState(q).isAir());
+        Runnable kit = () -> { pack.add(new ItemStack(Items.IRON_PICKAXE)); pack.add(new ItemStack(Items.DIRT, 16)); n[0] = rock.getAsInt(); }; Runnable hill = () -> WalkStages.fill(level, p.offset(0, 0, -5), p.offset(16, 6, 5), stone), high = () -> WalkStages.fill(level, o.offset(-6, 0, -6), o.offset(20, 15, 6), stone);
+        BlockPos a = p, b = p.offset(11, 1, 0);
+        l.add(new WalkStages.Leg("a tunnel", o, b, 24 * 14 + 80, null, () -> { hill.run(); kit.run(); }, box(a, b, ""), () -> out.test(a, b) && n[0] - rock.getAsInt() == 24));
+        l.add(new WalkStages.Leg("a tunnel till diamonds show", o, b, 16 * 14 + 80, null, () -> { hill.run(); level.setBlock(p.offset(6, 1, 1), Blocks.DIAMOND_ORE.defaultBlockState(), 3); level.setBlock(p.offset(3, 1, 3), Blocks.DIAMOND_ORE.defaultBlockState(), 3); kit.run(); }, box(a, b, ",\"until\":\"#diamond_ores\""), () -> c.jobs.peekLast().result.contains("at " + MindStages.xyz(p.offset(6, 1, 1)) + " is in sight") && level.getBlockState(p.offset(10, 1, 0)).is(Blocks.STONE)));
+        l.add(new WalkStages.Leg("a room", o, p, 100 * 14 + 200, null, () -> { hill.run(); kit.run(); }, box(p.offset(0, 0, -2), p.offset(4, 3, 2), ""), () -> out.test(p.offset(0, 0, -2), p.offset(4, 3, 2)) && n[0] - rock.getAsInt() == 100));
+        l.add(new WalkStages.Leg("a pit four deep", top, o, 36 * 14 + 100, null, () -> { high.run(); kit.run(); }, box(o.offset(-1, 12, -1), o.offset(1, 15, 1), ""), () -> out.test(o.offset(-1, 12, -1), o.offset(1, 15, 1)) && n[0] - rock.getAsInt() == 36));
+        l.add(new WalkStages.Leg("a tunnel under gravel", o, b, 24 * 14 + 9 * (12 + 10) + 100, null, () -> { hill.run(); WalkStages.fill(level, p.offset(4, 2, 0), p.offset(6, 4, 0), Blocks.GRAVEL.defaultBlockState()); kit.run(); }, box(a, b, ""), () -> out.test(a, b)));
+        l.add(new WalkStages.Leg("somebody's block in it", o, b, 500, "one at " + MindStages.xyz(p.offset(3, 1, 0)) + ": test-mock-player's", () -> { hill.run(); com.claudemod.entity.life.Owners.put(WalkStages.owner(level), level, p.offset(3, 1, 0)); kit.run(); }, box(a, b, ""), () -> { int in = (int) BlockPos.betweenClosedStream(a, b).filter(q -> level.getBlockState(q).isAir()).count(); com.claudemod.entity.life.Owners.resetForTest(level.getServer()); return in >= 9 && n[0] - rock.getAsInt() == in; })); // (what he sees under it goes too; nothing beside the tunnel does)
+        l.add(new WalkStages.Leg("lava beside the tunnel", o, b, 500, "", () -> { hill.run(); level.setBlock(p.offset(6, 0, 1), Blocks.LAVA.defaultBlockState(), 3); kit.run(); }, box(a, b, ""), () -> c.getHealth() >= 20));
+        l.add(new WalkStages.Leg("a walk till iron shows", o.offset(-6, 0, 0), o, 90, null, () -> { WalkStages.fill(level, o.offset(2, 0, 2), o.offset(2, 4, 8), stone); level.setBlock(o.offset(4, 1, 5), Blocks.IRON_ORE.defaultBlockState(), 3); kit.run(); }, MindStages.call("a1", "go", "\"to\":\"" + MindStages.xyz(o.offset(18, 0, 0)) + "\",\"until\":\"iron_ore\""), () -> c.jobs.peekLast().result.contains("iron ore at " + MindStages.xyz(o.offset(4, 1, 5)) + " is in sight") && c.getX() < o.getX() + 9));
+        return l;
+    }
+    /** Stairs and level tunnels, two wide to the east, and what they leave behind them. */
+    private static List<WalkStages.Leg> mines(List<WalkStages.Leg> l, ClaudeEntity c, ServerLevel level, BlockPos o) {
+        BlockState stone = Blocks.STONE.defaultBlockState(), air = Blocks.AIR.defaultBlockState(); BlockPos p = o.offset(5, 0, 0), top = o.offset(0, 16, 0); var pack = c.getInventory();
+        Runnable kit = () -> { pack.add(new ItemStack(Items.IRON_PICKAXE)); pack.add(new ItemStack(Items.COBBLESTONE, 32)); pack.add(new ItemStack(Items.TORCH, 16)); };
+        Runnable high = () -> { WalkStages.fill(level, o.offset(-6, 0, -6), o.offset(28, 15, 8), stone); kit.run(); }, hill = () -> { WalkStages.fill(level, p.offset(0, -4, -6), p.offset(22, 9, 8), stone); kit.run(); };
+        // from x a to x b: open that high and two wide on a floor, with walls and a roof, no step over one; torches on the right-hand wall only, no two closer than six rows, none further than that
+        java.util.function.ToIntFunction<int[]> flaws = r -> {
+            int bad = 0, was = c.getBlockY(), lit = r[1] + 1; // (back from where he stands)
+            for (int x = c.getBlockX() - o.getX(); x >= r[0]; x--) {
+                int y = was; for (int d : new int[] {0, 1, -1}) if (level.getBlockState(new BlockPos(o.getX() + x, was + d, o.getZ())).isAir() && !level.getBlockState(new BlockPos(o.getX() + x, was + d - 1, o.getZ())).isAir()) { y = was + d; break; }
+                was = y; if (x > r[1]) continue; List<String> no = new ArrayList<>();
+                for (int z = 0; z < 2; z++) { BlockPos f = new BlockPos(o.getX() + x, y, o.getZ() + z); if (!level.getBlockState(f.below()).isSolid()) no.add("no floor at " + z); if (!level.getBlockState(f.above(r[2])).isSolid()) no.add("no roof at " + z); for (int up = 0; up < r[2]; up++) { BlockState s = level.getBlockState(f.above(up)); if (s.is(Blocks.WALL_TORCH) && z == 1 && up == 1) { if (lit - x > 6 || lit - x < 6 && lit <= r[1]) no.add("a torch " + (lit - x) + " off the next"); lit = x; } else if (!s.isAir()) no.add(s.getBlock() + " at " + up + " " + z); } }
+                for (int up = 0; up < r[2]; up++) for (int z : new int[] {-1, 2}) { BlockState s = level.getBlockState(new BlockPos(o.getX() + x, y + up, o.getZ() + z)); if (!s.isSolid() || s.is(net.neoforged.neoforge.common.Tags.Blocks.ORES)) no.add(s.getBlock() + " in the wall at " + up + " " + z); }
+                if (!no.isEmpty()) { bad += no.size(); com.claudemod.ClaudeMod.LOGGER.info("[walk] flaws at x {} y {}: {}", x, y - o.getY(), no); }
+            }
+            if (lit - r[0] > 6) { bad++; com.claudemod.ClaudeMod.LOGGER.info("[walk] flaws: dark to x {}", lit); } return bad;
+        };
+        java.util.function.IntSupplier litter = () -> level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(40)).size();
+        l.add(new WalkStages.Leg("stairs twelve down", top, o.offset(13, 4, 0), 12 * 8 * 14 + 300, null, high, tunnel("east", "\"to_y\":" + (o.getY() + 4)), () -> flaws.applyAsInt(new int[] {6, 13, 4}) == 0 && litter.getAsInt() < 4));
+        l.add(new WalkStages.Leg("stairs four down and back up them on foot", top, top, 4 * 8 * 14 + 300, null, high, tunnel("east", "\"to_y\":" + (o.getY() + 11)) + "," + MindStages.call("a2", "go", "\"to\":\"" + MindStages.xyz(top) + "\",\"within\":1,\"on_foot\":true"), () -> c.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(top)) < 2));
+        l.add(new WalkStages.Leg("stairs over a cave", top, o.offset(22, 3, 0), 22 * 8 * 14 + 900, null, () -> { high.run(); WalkStages.fill(level, o.offset(9, 2, -3), o.offset(15, 10, 5), air); }, tunnel("east", "\"to_y\":" + (o.getY() + 3)), () -> flaws.applyAsInt(new int[] {6, c.blockPosition().getX() - o.getX(), 4}) == 0));
+        l.add(new WalkStages.Leg("stairs up and out", o, o.offset(17, 12, 0), 12 * 8 * 14 + 300, null, () -> { WalkStages.fill(level, o.offset(-6, 15, -6), o.offset(28, 15, 8), air); WalkStages.fill(level, p.offset(0, 0, -6), p.offset(20, 9, 8), stone); kit.run(); }, tunnel("east", "\"to_y\":" + (o.getY() + 10) + ",\"from\":\"" + MindStages.xyz(p) + "\""), () -> c.getY() == o.getY() + 10 && flaws.applyAsInt(new int[] {5, 10, 4}) == 0 && !c.jobs.peekLast().result.contains("closed")));
+        l.add(new WalkStages.Leg("stairs down, stopped, and on from there", top, o.offset(13, 4, 0), 12 * 8 * 14 + 400, null, high, tunnel("east", "\"to_y\":" + (o.getY() + 10)) + "," + MindStages.call("a2", "tunnel", "\"way\":\"east\",\"to_y\":" + (o.getY() + 4) + ",\"from\":\"" + MindStages.xyz(o.offset(7, 10, 0)) + "\""), () -> flaws.applyAsInt(new int[] {6, 13, 4}) == 0));
+        l.add(new WalkStages.Leg("a level tunnel past ore", o, p.offset(15, 0, 0), 16 * 6 * 14 + 700, null, () -> { hill.run(); for (int[] q : new int[][] {{3, 1, -1}, {3, 1, -2}, {3, 2, -2}, {7, 3, 0}, {7, 4, 0}, {10, -1, 1}, {12, 1, 0}}) level.setBlock(p.offset(q[0], q[1], q[2]), Blocks.COAL_ORE.defaultBlockState(), 3); }, tunnel("east", "\"length\":16,\"from\":\"" + MindStages.xyz(p) + "\""), () -> pack.countItem(Items.COAL) == 7 && flaws.applyAsInt(new int[] {5, 20, 3}) == 0 && litter.getAsInt() < 4));
+        l.add(new WalkStages.Leg("a diamond in the way, a stone pickaxe", o, p, 6 * 6 * 14 + 200, "diamond ore is in the way at " + MindStages.xyz(p.offset(4, 1, 1)), () -> { hill.run(); pack.setItem(0, new ItemStack(Items.STONE_PICKAXE)); level.setBlock(p.offset(4, 1, 1), Blocks.DIAMOND_ORE.defaultBlockState(), 3); }, tunnel("east", "\"length\":16,\"from\":\"" + MindStages.xyz(p) + "\""), () -> level.getBlockState(p.offset(4, 1, 1)).is(Blocks.DIAMOND_ORE)));
+        l.add(new WalkStages.Leg("a level tunnel through a cave", o, p.offset(15, 0, 0), 16 * 6 * 14 + 900, null, () -> { hill.run(); WalkStages.fill(level, p.offset(5, -3, -3), p.offset(9, 5, 4), air); }, tunnel("east", "\"length\":16,\"from\":\"" + MindStages.xyz(p) + "\""), () -> flaws.applyAsInt(new int[] {5, 20, 3}) == 0));
+        for (var k : Map.of("lava", Blocks.LAVA, "water", Blocks.WATER).entrySet())
+            l.add(new WalkStages.Leg("a level tunnel into " + k.getKey(), o, p.offset(15, 0, 0), 16 * 6 * 14 + 900, null, () -> { hill.run(); for (int[] q : new int[][] {{5, 1, 0}, {5, 1, -1}, {8, 0, 2}, {11, 3, 1}}) level.setBlock(p.offset(q[0], q[1], q[2]), k.getValue().defaultBlockState(), 3); }, tunnel("east", "\"length\":16,\"from\":\"" + MindStages.xyz(p) + "\""), () -> c.getHealth() >= 20 && flaws.applyAsInt(new int[] {5, 20, 3}) == 0));
+        return l;
+    }
+    private static String tunnel(String way, String more) { return MindStages.call("a1", "tunnel", "\"way\":\"" + way + "\"," + more); }
+    private static String box(BlockPos a, BlockPos b, String more) { return MindStages.call("a1", "dig", "\"at\":\"" + MindStages.xyz(a) + "\",\"to\":\"" + MindStages.xyz(b) + "\"" + more); }
     private static String collect(String what, int n) { return MindStages.call("a1", "collect", "\"what\":\"" + what + "\",\"count\":" + n); }
 }

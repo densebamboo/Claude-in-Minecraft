@@ -14,7 +14,7 @@ import net.minecraft.world.level.Level;
 /** His body: one move at a time, by a player's keys. It does what it's told, exactly, and says what came of it. */
 public final class Body {
     /** The tools of his hands, each from its own file. */
-    static final List<Act> ACTS = java.util.stream.Stream.concat(java.util.stream.Stream.of(Walk.GO, Dig.ACT, Place.ACT, PickUp.ACT, Collect.ACT, Pack.THROW, Pack.HOLD, Fight.FIGHT, Reflex.STANCE), Hand.ACTS.stream()).toList();
+    static final List<Act> ACTS = java.util.stream.Stream.concat(java.util.stream.Stream.of(Walk.GO, Dig.ACT, Tunnel.ACT, Place.ACT, PickUp.ACT, Collect.ACT, Pack.THROW, Pack.HOLD, Fight.FIGHT, Reflex.STANCE), Hand.ACTS.stream()).toList();
 
     /** A stage's: this body, whatever the config says. */
     public static boolean test;
@@ -74,7 +74,10 @@ public final class Body {
     public static void schemas(JsonArray to) { for (Act a : ACTS) to.add(a.schema()); }
     /** What a call of his makes: a Move or a String. */
     public static Object make(Mind m, String tool, JsonObject in) {
-        for (Act a : ACTS) if (a.name().equals(tool)) return a.make().of(m, in);
+        for (Act a : ACTS) if (a.name().equals(tool)) {
+            Object o = a.make().of(m, in); if (!in.has("until") || !(o instanceof Move v)) return o;
+            try { return new Until(v, Collect.kind(in.get("until").getAsString())); } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) { return "failed: " + e.getMessage(); }
+        }
         return "failed: there is no tool called " + tool + ".";
     }
 }

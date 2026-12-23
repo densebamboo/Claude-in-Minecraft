@@ -29,12 +29,16 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 
 /** Breaking a block: from where his crosshair can be on it, by the game's own clock. */
 final class Dig implements Move {
-    static final Act ACT = new Act("dig", "Break a block. Your body goes to where it can reach it, and takes what's quickest on you and still gets the drop. What drops lies there: `pick_up` fetches it.",
-        "{\"type\":\"object\",\"properties\":{\"at\":{\"type\":\"string\",\"description\":\"x y z\"},\"with\":{\"type\":\"string\",\"description\":\"break it with this and nothing else; \\\"\\\": your bare hand\"}," + Body.THEIRS + "},\"required\":[\"at\"]}",
-        (m, in) -> { BlockPos p = Tools.xyz(Tools.str(in, "at")); return p == null ? "failed: `at` is a spot, like 12 64 -30." : new Dig(p, in.has("with") ? Tools.str(in, "with") : null, Body.theirs(in)); });
+    static final Act ACT = new Act("dig", "Break a block, or with `to` all there is between two corners: a tunnel, a room, a pit. Your body goes to where it can reach it, and takes what's quickest on you and still gets the drop. What drops lies there: `pick_up` fetches it.",
+        "{\"type\":\"object\",\"properties\":{\"at\":{\"type\":\"string\",\"description\":\"x y z\"},\"to\":{\"type\":\"string\",\"description\":\"x y z, the other corner\"},\"with\":{\"type\":\"string\",\"description\":\"break it with this and nothing else; \\\"\\\": your bare hand\"}," + Until.SAYS + "," + Body.THEIRS + "},\"required\":[\"at\"]}",
+        (m, in) -> { BlockPos p = Tools.xyz(Tools.str(in, "at")); if (p == null) return "failed: `at` is a spot, like 12 64 -30."; String with = in.has("with") ? Tools.str(in, "with") : null; if (!in.has("to")) return new Dig(p, with, Body.theirs(in));
+            BlockPos q = Tools.xyz(Tools.str(in, "to")); if (q == null) return "failed: `to` is a spot, like 12 64 -30."; long n = (Math.abs(p.getX() - q.getX()) + 1L) * (Math.abs(p.getY() - q.getY()) + 1) * (Math.abs(p.getZ() - q.getZ()) + 1);
+            return n > DigOut.MOST ? "failed: that's " + n + " blocks; " + DigOut.MOST + " is the most at a time." : new DigOut(p, q, with, Body.theirs(in), false); });
 
-    private final BlockPos at; private final String with; private final boolean theirs; private Walk walk; private BlockState was; private int how;
-    Dig(BlockPos at, String with, boolean theirs) { this.at = at; this.with = with; this.theirs = theirs; }
+    private final BlockPos at; private final String with; private final boolean theirs, foot; private Walk walk; private BlockState was; private int how;
+    Dig(BlockPos at, String with, boolean theirs) { this(at, with, theirs, false); }
+    /** foot: he gets to it with nothing else broken and nothing set down. */
+    Dig(BlockPos at, String with, boolean theirs, boolean foot) { this.at = at; this.with = with; this.theirs = theirs; this.foot = foot; }
 
     @Override public String now() { return walk != null ? walk.now() + " to dig" : "digging " + (was == null ? "" : Way.name(was) + " at ") + Job.xyz(at); }
 
@@ -46,7 +50,8 @@ final class Dig implements Move {
         if ((was == null || s.getBlock() != was.getBlock()) && (h != null || Way.seen(g, at))) { String no = no(g, s); if (no != null) return End.cant(no); was = s; }
         BlockHitResult leaf = h != null ? null : through(g, g.getEyePosition()); if (leaf != null) { walk = null; hold(g, k, leaf, tool(g, g.level().getBlockState(leaf.getBlockPos()), null), r -> how = Math.min(r, 0)); return null; }
         if (h == null) {
-            if (walk == null) walk = new Walk(() -> at, 6, v -> { Vec3 eye = v.add(0, g.getEyeHeight(), 0); return sight(g, eye, at) != null || through(g, eye) != null || bares(g, v); }, false, theirs);
+            if (walk == null) com.claudemod.ClaudeMod.LOGGER.info("[Claude body] no sight of the {} at {} from {}: over to where there is (Dig.tick)", Way.name(s), Job.xyz(at), g.position());
+            if (walk == null) walk = new Walk(() -> at, 6, v -> { Vec3 eye = v.add(0, g.getEyeHeight(), 0); return sight(g, eye, at) != null || through(g, eye) != null || !foot && bares(g, v); }, foot, theirs);
             End e = walk.tick(g, k); return e == null || e.ok() ? null : e;
         }
         walk = null; hold(g, k, h, tool(g, s, with), r -> how = r); return null;

@@ -35,9 +35,10 @@ final class Place implements Move {
             catch (CommandSyntaxException e) { return "failed: " + e.getMessage(); }
         });
 
-    private final BlockPos at; private final BlockItem item; private final Predicate<BlockState> ok; private final String what; private Walk walk; private int how;
-    /** ok: how it's to stand. */
-    Place(BlockPos at, BlockItem item, Predicate<BlockState> ok, String what) { this.at = at; this.item = item; this.ok = ok; this.what = what; }
+    private final BlockPos at; private final BlockItem item; private final Predicate<BlockState> ok; private final String what; private final boolean foot; private Walk walk; private int how;
+    Place(BlockPos at, BlockItem item, Predicate<BlockState> ok, String what) { this(at, item, ok, what, false); }
+    /** ok: how it's to stand. foot: he gets to it with nothing broken and nothing else set down. */
+    Place(BlockPos at, BlockItem item, Predicate<BlockState> ok, String what, boolean foot) { this.foot = foot; this.at = at; this.item = item; this.ok = ok; this.what = what; }
 
     @Override public String now() { return walk != null ? walk.now() + " to set " + what + " down" : "setting " + what + " down at " + Job.xyz(at); }
 
@@ -53,7 +54,7 @@ final class Place implements Move {
             if (!s.canBeReplaced() && Direction.stream().allMatch(f -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at).relative(f, 2), at, t, at, f, Vec3.atCenterOf(at).relative(f, 0.5)) == null)) return End.cant(Way.name(s) + " stands at " + spot + (s.is(item.getBlock()) && ok.test(s) ? " already" : ""));
             if (Direction.stream().allMatch(d -> g.level().getBlockState(at.relative(d)).getShape(g.level(), at.relative(d)).isEmpty())) return End.cant("there's nothing beside " + spot + " to set it against");
         }
-        if (walk == null) walk = new Walk(() -> at, 6, v -> !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && click(g, v.add(0, g.getEyeHeight(), 0), at, t, ok) != null, false, false);
+        if (walk == null) walk = new Walk(() -> at, 6, v -> !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && click(g, v.add(0, g.getEyeHeight(), 0), at, t, ok) != null, foot, false);
         End e = walk.tick(g, k); return e == null || e.ok() ? null : End.cant("you find no spot round " + spot + " to stand on from where a click sets " + what + " down there");
     }
 

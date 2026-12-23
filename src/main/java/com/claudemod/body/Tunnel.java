@@ -1,0 +1,172 @@
+package com.claudemod.body;
+
+import com.claudemod.ClaudeMod;
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Owners;
+import com.claudemod.entity.life.Perception;
+import com.claudemod.mind.Job;
+import com.claudemod.mind.Tools;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
+import java.util.stream.Stream;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.level.block.WallTorchBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.Tags;
+
+/**
+ * Stairs or a level tunnel, a row at a time, and whole when he leaves it. The user's rules: "Follow the width of the path you started, if you're exposed wall it off, if the ceiling is missing build it, if the floor is missing
+ * build it. If you can't continue the staircase down build a straight tunnel until you can." "Mine all ore, patch all holes, mine all blocks, proceed." His torches hang even, on the right.
+ */
+final class Tunnel implements Move {
+    static final Act ACT = new Act("tunnel", "Dig stairs, or a level tunnel, and leave it whole: floor, walls and roof closed where a cave or water opens them, the ore that shows in them taken and its hole filled, a torch every six rows if you have any. Stairs go level over a cave till there's rock to go down in again.",
+        "{\"type\":\"object\",\"properties\":{\"way\":{\"type\":\"string\",\"enum\":[\"north\",\"east\",\"south\",\"west\"]},\"to_y\":{\"type\":\"integer\",\"description\":\"stairs, down or up, till your feet are at that height\"},\"length\":{\"type\":\"integer\",\"description\":\"a level tunnel that long\"},\"from\":{\"type\":\"string\",\"description\":\"x y z: where your feet go in the first row, the left one of its cells. A stopped one goes on from the row it names. Left out: right in front of you\"},\"width\":{\"type\":\"integer\",\"description\":\"left out: 2\"},\"height\":{\"type\":\"integer\",\"description\":\"left out: 4 for stairs, 3 level\"}," + Until.SAYS + "," + Body.THEIRS + "},\"required\":[\"way\"]}",
+        (m, in) -> {
+            Direction way = Direction.byName(Tools.str(in, "way")); if (way == null || way.getAxis().isVertical()) return "failed: `way` is north, east, south or west."; if (in.has("to_y") == in.has("length")) return "failed: give `to_y` for stairs, or `length` for a level tunnel.";
+            BlockPos from = in.has("from") ? Tools.xyz(Tools.str(in, "from")) : m.g.blockPosition().relative(way); if (from == null) return "failed: `from` is a spot, like 12 64 -30.";
+            if (!in.has("from") && in.has("to_y")) { int y = in.get("to_y").getAsInt() - from.getY(); if (y < 0 && !solid(m.g, from.below())) from = from.below(); else if (y > 0 && solid(m.g, from) && !solid(m.g, from.above())) from = from.above(); } // (stairs that are there already: down or up the first step)
+            return new Tunnel(from, way, in.has("to_y") ? in.get("to_y").getAsInt() : null, in.has("length") ? in.get("length").getAsInt() : 0, in.has("width") ? in.get("width").getAsInt() : 2, in.has("height") ? in.get("height").getAsInt() : in.has("to_y") ? 4 : 3, Body.theirs(in), in.has("from"));
+        });
+
+    private final Direction way; private final Integer toY; private final int length, width, height; private final boolean theirs;
+    /** His feet in each row, its left cell; the last is the one he's at. */
+    private final List<BlockPos> rows = new ArrayList<>(); private final Set<BlockPos> path = new HashSet<>();
+    /** What he's at, and the block it's about. */
+    private Move now; private BlockPos at; private ItemEntity thing; private int closed, lit, dark; private End stops;
+    /** The first row he makes whole: the one he was told, else the first with something to dig in it (up to there it's open ground, or a tunnel that's there). */
+    private int digs;
+    /** Where ore was that he took. */
+    private final Set<BlockPos> holes = new HashSet<>(); private final Map<BlockPos, String> left = new LinkedHashMap<>(); private final Set<ItemEntity> had = new HashSet<>();
+    private Tunnel(BlockPos from, Direction way, Integer toY, int length, int width, int height, boolean theirs, boolean told) { digs = told ? 0 : -1; this.way = way; this.toY = toY; this.length = length; this.width = Math.max(1, width); this.height = Math.max(2, height); this.theirs = theirs; row(from); }
+
+    @Override public String now() { return "digging " + (toY == null ? "a tunnel " : "stairs ") + way.getName() + ", row " + rows.size() + " at " + Job.xyz(last()) + (now == null ? "" : ", " + now.now()); }
+
+    @Override public End tick(ClaudeEntity g, Keys k) {
+        while (stops == null) { // (the next piece begins in the tick the last one ended)
+            if (now instanceof DigOut && runs(g)) continue; // (what a block he broke let in, before the next one)
+            if (now != null) { End e = now.tick(g, k); if (e == null) return null; over(g, e); now = null; continue; }
+            if (next(g)) { if (now == null) return null; continue; }
+            boolean there = toY == null ? rows.size() >= length : last().getY() == toY; if (there && !g.blockPosition().equals(last())) { BlockPos p = last(); now = new Walk(() -> p, 0); continue; }
+            if (there) stops = End.done(says(g)); else row(on(g));
+        }
+        return stops;
+    }
+    private void over(ClaudeEntity g, End e) {
+        if (now instanceof PickUp) had.add(thing);
+        else if (now instanceof Place) { if (!e.ok()) left.put(at, e.says()); else if (g.level().getBlockState(at).is(Blocks.WALL_TORCH)) lit++; else closed++; }
+        else if (now instanceof Dig) { if (e.ok()) holes.add(at); else left.put(at, e.says()); }
+        else if (!e.ok()) stops = End.cant("row " + rows.size() + " at " + Job.xyz(last()) + ": " + e.says());
+        if (!e.ok()) ClaudeMod.LOGGER.info("[Claude body] tunnel row {}: {} not done: {} (Tunnel.over)", rows.size(), now.now(), e.says());
+    }
+    private String says(ClaudeEntity g) {
+        var open = left.entrySet().stream().filter(e -> !solid(g, e.getKey())).toList();
+        return rows.size() + " rows; the last is at " + Job.xyz(last()) + (closed > 0 ? ". You closed it with " + closed + " blocks" : "") + (lit > 0 ? ". Torches: " + lit : "") + (open.isEmpty() ? "" : ". Still open: " + open.size() + ", like " + Job.xyz(open.get(0).getKey()) + ": " + open.get(0).getValue()) + (dark > 0 ? ". Dark: you have no torch" : "");
+    }
+
+    // ------------------------------------------------------------------ its rows
+
+    private BlockPos last() { return rows.get(rows.size() - 1); }
+    private Direction right() { return way.getClockWise(); }
+    private void row(BlockPos feet) { rows.add(feet.immutable()); cells(feet).forEach(p -> path.add(p.immutable())); }
+    private Stream<BlockPos> cells(BlockPos feet) { return BlockPos.betweenClosedStream(feet, feet.relative(right(), width - 1).above(height - 1)).map(BlockPos::immutable); }
+    /** Where the next row goes: a step on, up or down when it's stairs; level over a hole, but for one block deep that he sees the bottom of: that gets filled. */
+    private BlockPos on(ClaudeEntity g) {
+        BlockPos p = last().relative(way); if (toY == null || toY == p.getY()) return p; if (toY > p.getY()) return p.above();
+        for (int x = 0; x < width; x++) { BlockPos f = p.relative(right(), x).below(2); if (gone(g, f) && (!Way.seen(g, f.below()) || !solid(g, f.below()) || !g.level().getFluidState(f).isEmpty())) return p; }
+        return p.below();
+    }
+    private boolean gone(ClaudeEntity g, BlockPos p) { return Way.seen(g, p) && !solid(g, p); }
+    private static boolean solid(ClaudeEntity g, BlockPos p) { return !g.level().getBlockState(p).getCollisionShape(g.level(), p).isEmpty(); }
+
+    // ------------------------------------------------------------------ what this row lacks
+
+    /** What's to do in the row he's at and the two behind it, into `now`; false: nothing, on to the next. */
+    private boolean next(ClaudeEntity g) {
+        ServerLevel l = g.serverLevel(); BlockPos feet = last(); Vec3 eye = g.getEyePosition(); List<BlockPos> near = rows.subList(Math.max(0, rows.size() - 3), rows.size()), cells = near.stream().flatMap(this::cells).toList();
+        Comparator<BlockPos> nearest = Comparator.comparingDouble(p -> p.distToCenterSqr(eye));
+        if (runs(g)) return true;
+        for (BlockPos p : cells) { BlockState s = l.getBlockState(p); if (s.is(Tags.Blocks.ORES) && !Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null)))) { stops = End.cant("row " + rows.size() + " at " + Job.xyz(feet) + ": " + Way.name(s) + " is in the way at " + Job.xyz(p) + ", and nothing on you gets what it gives"); return true; } }
+        for (BlockPos r : near) if (cells(r).anyMatch(p -> solid(g, p))) { if (digs < 0) digs = rows.size() - 1; now = new DigOut(r, r.relative(right(), width - 1).above(height - 1), null, theirs, rows.size() > 1); return true; }
+        if (digs < 0) return walk(g); // (nothing dug yet: it's open ground he goes over)
+        for (int x = 0; x < width; x++) if (open(g, feet.relative(right(), x).below()) && fill(g, feet.relative(right(), x).below())) return true;
+        if (walk(g)) return true;
+        // all the ore he sees from here and can reach
+        for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(eye).offset(-5, -5, -5), BlockPos.containing(eye).offset(5, 5, 5))) {
+            BlockState s = l.getBlockState(p); if (!s.is(Tags.Blocks.ORES) || left.containsKey(p) || path.contains(p) || ahead(p) || Dig.sight(g, eye, p) == null || !Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null))) || !theirs && Owners.whose(g, p) != null) continue;
+            at = p.immutable(); now = new Dig(at, null, theirs); return true;
+        }
+        var lies = Perception.known(g, ItemEntity.class, g.getBoundingBox().inflate(6), i -> !had.contains(i) && (holes.contains(i.blockPosition()) || path.contains(i.blockPosition()) && cells(feet).noneMatch(i.blockPosition()::equals)));
+        if (!lies.isEmpty()) { thing = lies.stream().min(Comparator.comparingDouble(g::distanceToSqr)).get(); now = new PickUp(thing, theirs); return true; }
+        // the holes that left, the deepest first; then what's open in the shell
+        for (BlockPos p : holes.stream().sorted(nearest.reversed()).toList()) if (!solid(g, p) && fill(g, p)) return true;
+        for (BlockPos r : near) if (rows.indexOf(r) >= digs) for (BlockPos p : shell(r)) if (open(g, p) && fill(g, p)) return true;
+        for (BlockPos r : near) if (rows.indexOf(r) >= digs && torch(g, r)) return true;
+        return cells.stream().anyMatch(p -> !l.getFluidState(p).isEmpty() && l.getFluidTicks().hasScheduledTick(p, l.getFluidState(p).getType())); // (all closed, and it's still running off: he waits for that)
+    }
+    /** Lava and water: the cell it stands in is filled, in his way or beside it. */
+    private boolean runs(ClaudeEntity g) {
+        for (BlockPos r : rows.subList(Math.max(0, rows.size() - 3), rows.size())) for (BlockPos p : cells(r).toList()) {
+            if (g.level().getFluidState(p).isSource() && fill(g, p)) return true;
+            for (Direction d : Direction.values()) { BlockPos q = p.relative(d); var f = g.level().getFluidState(q); if (!path.contains(q) && (f.is(FluidTags.LAVA) || !f.isEmpty() && !solid(g, p)) && fill(g, q)) return true; }
+        }
+        return false;
+    }
+    private boolean walk(ClaudeEntity g) {
+        BlockPos f = last(); for (int x = 0; x < width; x++) if (g.blockPosition().equals(f.relative(right(), x))) return false;
+        BlockPos p = java.util.stream.IntStream.range(0, width).mapToObj(x -> f.relative(right(), x)).min(Comparator.comparingDouble(q -> q.distToCenterSqr(g.position()))).get(); now = new Walk(() -> p, 0, null, digs >= 0 && rows.size() > 1, theirs); return true;
+    }
+    /** In one of the next rows, if it goes on as it does: his pick gets there anyway. */
+    private boolean ahead(BlockPos p) {
+        int n = (p.getX() - last().getX()) * way.getStepX() + (p.getZ() - last().getZ()) * way.getStepZ(), side = (p.getX() - last().getX()) * right().getStepX() + (p.getZ() - last().getZ()) * right().getStepZ(), y = p.getY() - last().getY() - (toY == null ? 0 : n * Integer.signum(toY - last().getY()));
+        return n > 0 && side >= 0 && side < width && y >= 0 && y < height;
+    }
+    /** Floor, walls from below, roof. */
+    private List<BlockPos> shell(BlockPos feet) {
+        List<BlockPos> out = new ArrayList<>(); for (int x = 0; x < width; x++) out.add(feet.relative(right(), x).below());
+        for (int y = 0; y < height; y++) { out.add(feet.above(y).relative(right(), -1)); out.add(feet.above(y).relative(right(), width)); }
+        for (int x = 0; x < width; x++) out.add(feet.relative(right(), x).above(height)); return out;
+    }
+    /** A hole in it: he sees it's open, and there's no open sky over it (a floor is made there too). */
+    private boolean open(ClaudeEntity g, BlockPos p) {
+        return !path.contains(p) && !solid(g, p) && Way.seen(g, p) && (path.contains(p.above()) || p.getY() < g.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ()));
+    }
+    /** Rubble into that cell; false: nothing it would hold to, or it has been tried. */
+    private boolean fill(ClaudeEntity g, BlockPos p) {
+        if (left.containsKey(p) || !Way.seen(g, p) || Stream.of(Direction.values()).noneMatch(d -> solid(g, p.relative(d)))) return false;
+        var inv = g.getInventory(); var item = inv.items.stream().filter(Tunnel::rubble).map(ItemStack::getItem).max(Comparator.comparingInt(inv::countItem)).orElse(null);
+        if (item == null) { stops = End.cant("row " + rows.size() + ": there's no stone or dirt on you to close " + Job.xyz(p) + " with"); return true; }
+        ClaudeMod.LOGGER.info("[Claude body] tunnel row {} at {}: {} at {} gets {} (Tunnel.fill)", rows.size(), Job.xyz(last()), Way.name(g.level().getBlockState(p)), Job.xyz(p), Job.id(item));
+        at = p.immutable(); now = new Place(at, (BlockItem) item, s -> true, Job.id(item), !path.contains(at.above())); return true; // (a floor he sets from its edge, as a bridge)
+    }
+    private static boolean rubble(ItemStack t) {
+        if (!(t.getItem() instanceof BlockItem i) || i.getBlock() instanceof FallingBlock) return false; BlockState s = i.getBlock().defaultBlockState();
+        return s.is(Tags.Blocks.COBBLESTONES) || s.is(Tags.Blocks.STONES) || s.is(Tags.Blocks.NETHERRACKS) || s.is(Tags.Blocks.END_STONES) || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.BASE_STONE_NETHER) || s.is(BlockTags.DIRT);
+    }
+    /** On the right, one up, where none within five blocks shines on it: every sixth row, whoever hung the last. */
+    private boolean torch(ClaudeEntity g, BlockPos feet) {
+        BlockPos p = feet.relative(right(), width - 1).above(); if (left.containsKey(p) || !g.level().getBlockState(p).isAir() || !solid(g, p.relative(right())) || p.getY() >= g.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, p.getX(), p.getZ())) return false;
+        if (BlockPos.betweenClosedStream(p.offset(-5, -5, -5), p.offset(5, 5, 5)).anyMatch(q -> (g.level().getBlockState(q).is(Blocks.WALL_TORCH) || g.level().getBlockState(q).is(Blocks.TORCH)) && g.level().clip(new ClipContext(Vec3.atCenterOf(p), Vec3.atCenterOf(q), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, g)).getType() == HitResult.Type.MISS)) return false;
+        if (Place.slot(g, t -> t.is(Items.TORCH)) < 0) { if ((rows.size() - 1 - digs) % 6 == 0 && feet.equals(last())) dark++; return false; }
+        at = p; now = new Place(p, (BlockItem) Items.TORCH, s -> s.is(Blocks.WALL_TORCH) && s.getValue(WallTorchBlock.FACING) == right().getOpposite(), "torch", true); return true;
+    }
+}

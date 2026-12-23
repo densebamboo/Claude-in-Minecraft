@@ -533,10 +533,16 @@ public final class Tools {
     /** Where he stands and how he is, in a line. */
     public static String you(ClaudeEntity g) {
         long t = g.level().getDayTime() % 24000;
-        return "You're at " + Job.xyz(g.blockPosition()) + " in the " + g.level().dimension().location().getPath() + ", health " + (int) Math.ceil(g.getHealth()) + ", food " + g.getFoodData().getFoodLevel() + (g.isSleeping() ? ", asleep in bed" : "") + (g.level().dimensionType().hasFixedTime() ? "" : t < 12542 ? ", daytime" : ", night" + dawn(g)) + (Hands.windowOpen(g) ? ", a window open" : "") + "."
+        return "You're at " + Job.xyz(g.blockPosition()) + " in the " + g.level().dimension().location().getPath() + ", health " + (int) Math.ceil(g.getHealth()) + ", food " + g.getFoodData().getFoodLevel() + (g.isSleeping() ? ", asleep in bed" : "") + (g.level().dimensionType().hasFixedTime() ? "" : t < 12542 ? ", daytime" : ", night" + dawn(g)) + (Hands.windowOpen(g) ? ", a window open" : "") + "." + screen(g)
                 + (g.getInventory().armor.stream().allMatch(ItemStack::isEmpty) ? " No armor on." : "") + (worn(g).isEmpty() ? "" : " Worn and in your other hand: " + String.join(", ", worn(g)) + ".") + " In hand: " + (g.getMainHandItem().isEmpty() ? "nothing" : Knowledge.id(g.getMainHandItem().getItem())) + "."
-                + g.getActiveEffects().stream().map(e -> " On you: " + e.getEffect().value().getDisplayName().getString() + (e.isInfiniteDuration() ? "." : ", " + e.getDuration() / 20 + " s.")).collect(java.util.stream.Collectors.joining())
+                + g.getActiveEffects().stream().map(e -> " On you: " + e.getEffect().value().getDisplayName().getString() + (e.getAmplifier() > 0 ? " " + (e.getAmplifier() + 1) : "") + (e.isInfiniteDuration() ? "." : ", " + e.getDuration() / 20 + " s.")).collect(java.util.stream.Collectors.joining())
                 + (g.level().dimensionType().ambientLight() == 0 && g.level().getMaxLocalRawBrightness(BlockPos.containing(g.getEyePosition())) == 0 ? " It's pitch dark here." : "") + (com.claudemod.body.Fight.drops(g).isEmpty() ? "" : " A drop right beside you: " + com.claudemod.body.Fight.drops(g) + ".") + (after(g).isEmpty() ? "" : " Near you:" + after(g).substring(5) + ".");
+    }
+    /** What else a player has on his screen, each only while it's there. */
+    private static String screen(ClaudeEntity g) {
+        var in = g.getEyeInFluidType(); int air = g.getAirSupply(), all = g.getMaxAirSupply();
+        return (in.isAir() ? "" : " Your head is under " + in.getDescription().getString().toLowerCase(java.util.Locale.ROOT) + ".") + (air < all ? " Breath: " + Math.max(0, air) / 20 + " of " + all / 20 + " s left." : "") + (g.isOnFire() ? " You're on fire." : "") + (g.getTicksFrozen() > 0 ? " You're freezing" + (g.isFullyFrozen() ? ", and it hurts by now." : ".") : "")
+                + (g.getAbsorptionAmount() > 0 ? " " + (int) Math.ceil(g.getAbsorptionAmount()) + " more health in golden hearts." : "") + (g.getArmorValue() > 0 ? " Armor points: " + g.getArmorValue() + "." : "") + (g.experienceLevel > 0 ? " XP level " + g.experienceLevel + "." : "");
     }
     static String death(ClaudeEntity g) { var at = g.getLastDeathLocation().orElse(null); return at == null ? "" : " at " + Job.xyz(at.pos()) + " in the " + at.dimension().location().getPath(); }
     /** All he carries; what he wears and holds is in his line about himself. */

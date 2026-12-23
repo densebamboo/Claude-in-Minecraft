@@ -59,8 +59,10 @@ final class Way {
         Vec3 at() { return new Vec3(x + 0.5, c.floor, z + 0.5); }
         BlockPos under() { return new BlockPos(x, y - 1, z); }
     }
-    /** What his hands may do on the way, and with how many blocks. full: what he backs off from fills that much, no way through it. lost: ticks this walk has taken so far without getting him nearer. */
+    /** What his hands may do on the way, and with how many blocks. full: what he backs off from stands there. lost: ticks this walk has taken so far without getting him nearer. */
     record Hands(boolean foot, boolean theirs, int blocks, double lost, AABB full) { }
+    /** A step up where that one stands: on the level he pushes past a mob, here it holds him where he jumps. */
+    static boolean pressed(ClaudeEntity g, AABB full, Step a, Step b) { var size = g.getDimensions(net.minecraft.world.entity.Pose.STANDING); return full != null && b.c.floor > a.c.floor + 0.6 && (size.makeBoundingBox(a.at()).intersects(full) || size.makeBoundingBox(b.at()).intersects(full)); }
     /** How many blocks of rock he sees between him and it, down to it (it's under ground he sees) or up (he's under a roof himself). */
     private int rock; private boolean down;
     /** The goal itself: then only what he hasn't seen may be rock. */
@@ -199,7 +201,7 @@ final class Way {
         if (c.kind == Kind.UNSEEN && from.c.dug) { if (x != from.x && z != from.z) return; c = new Cell(); c.kind = Kind.UNSEEN; c.dug = true; ticks = 2 * stone + RUN; } // (what he can't see past rock is rock, for all he knows)
         double cost = from.cost + ticks * c.slow + (c.door ? 6 : 0); long k = BlockPos.asLong(x, y, z); Step s = steps.get(k); if (s != null && s.cost <= cost) return;
         double air = c.kind == Kind.SWIM && cell(x, y + 1, z).kind != Kind.AIR ? from.air - ticks : 300; if (air < 20) return;
-        s = new Step(x, y, z, c); s.from = from; s.put = from.put + (c.set ? 1 : 0); if (!bad.isEmpty() && bad.contains(key(from, s))) return;
+        s = new Step(x, y, z, c); s.from = from; s.put = from.put + (c.set ? 1 : 0); if (!bad.isEmpty() && bad.contains(key(from, s)) || pressed(g, hands.full, from, s)) return;
         s.cost = cost; s.air = air; s.left = left(x, y, z, null, stone); if (c.kind == Kind.UNSEEN) s.more = left(x, y, z, c, stone) - s.left + (c.dug ? 0 : hands.lost); steps.put(k, s); open.add(s);
     }
 
@@ -335,7 +337,6 @@ final class Way {
         BlockState head = l.getBlockState(q.set(x, y + 1, z)); boolean deep = head.getFluidState().is(FluidTags.WATER);
         if (water && (!floor || deep)) { c.kind = Kind.SWIM; return c; }
         for (int k = 1; y + k < c.floor + 1.8; k++) { BlockState b = l.getBlockState(q.set(x, y + k, z)); if (k == 1 && harms(b) || y + k + shape(b, q).low < c.floor + 1.8) return shut(c, b); }
-        if (hands.full != null && g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(x + 0.5, c.floor, z + 0.5).intersects(hands.full)) return shut(c, null);
         c.kind = s.is(BlockTags.CLIMBABLE) ? Kind.CLIMB : floor ? Kind.STAND : Kind.AIR; c.wet = water;
         if (floor) { float f = u.getBlock().getSpeedFactor(); c.slow = u.is(Blocks.MAGMA_BLOCK) ? 4 : f < 1 ? 1 / f : 1; }
         if (s.is(Blocks.COBWEB)) c.slow = 10; else if (s.is(Blocks.SWEET_BERRY_BUSH)) c.slow = 4;

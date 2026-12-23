@@ -177,7 +177,7 @@ public final class Owners {
     public static String stays(ClaudeEntity g, BlockPos p) {
         String who = whose(g, p); if (who != null) return who + "'s"; ServerLevel l = (ServerLevel) g.level(); BlockState s = l.getBlockState(p);
         if (built(g, l, p, s)) return "part of a building that isn't yours";
-        return s.is(BlockTags.LOGS_THAT_BURN) /* (a huge fungus has no leaves) */ && !grew(l, p) && !his(g, l, p) ? "no tree's, so maybe somebody's" : null;
+        return s.is(BlockTags.LOGS_THAT_BURN) /* (a huge fungus has no leaves) */ && !grew(l, p) && !his(g, l, p) ? "no tree's, so maybe somebody's (`theirs` takes it all the same)" : null;
     }
     /** Logs of trees somebody began to fell: the last of one has no leaves near it any more. */
     private static final Set<GlobalPos> FELLED = new HashSet<>(); // shortcut: not saved, after a restart such a last log is "no tree's"; save it with the ledger if a log ever shows one

@@ -31,7 +31,7 @@ public final class Body {
     public static Body of(ClaudeEntity g) { if (g.body == null) g.body = new Body(g); return g.body; }
 
     /** What is somebody's stands till a call of his names it: one word, the same for every tool that breaks or takes. */
-    static final String THEIRS = "\"theirs\":{\"type\":\"boolean\",\"description\":\"true: what is somebody's too. Left out, that stays and you hear whose it is\"}";
+    static final String THEIRS = "\"theirs\":{\"type\":\"boolean\",\"description\":\"true: also what is somebody's, a building's, or a log no tree grew. Left out, that stays and you hear why\"}";
     static boolean theirs(JsonObject in) { return in.has("theirs") && in.get("theirs").getAsBoolean(); }
 
     private final ClaudeEntity g;

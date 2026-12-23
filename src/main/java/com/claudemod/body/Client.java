@@ -66,7 +66,7 @@ final class Client implements Paper.World {
     private boolean shift, took; private String key; private final Set<Thing> clicked = Collections.newSetFromMap(new IdentityHashMap<>());
     /** What the code did that reaches the server, in its order: done when it's through, as a message is. */
     private final java.util.ArrayDeque<BooleanSupplier> out = new java.util.ArrayDeque<>(); private boolean byServer; final List<String> sent = new ArrayList<>(), told = new ArrayList<>();
-    private final Map<Object, Object> copies = new IdentityHashMap<>(); private final Set<Object> his = Collections.newSetFromMap(new com.google.common.collect.MapMaker().weakKeys().makeMap()); private final Map<Class<?>, Object> kept = new HashMap<>();
+    private final Map<Object, Object> copies = new IdentityHashMap<>(); private final Set<Object> his = Collections.newSetFromMap(new com.google.common.collect.MapMaker().weakKeys().makeMap()); private final Set<Object> lent = Collections.newSetFromMap(new com.google.common.collect.MapMaker().weakKeys().makeMap()); private final Map<Class<?>, Object> kept = new HashMap<>();
     final Map<MenuType<?>, Fn> windows = new HashMap<>(); private final Set<Object> asked = new HashSet<>(); private final Set<String> dull = new HashSet<>(); private List<Word> texts = new ArrayList<>(); private final java.util.ArrayDeque<int[]> frames = new java.util.ArrayDeque<>(); /** What the screen last drew itself, and where: a click goes there. */ List<Word> places = List.of();
 
     // ------------------------------------------------------------------ what the server sends him
@@ -261,7 +261,8 @@ final class Client implements Paper.World {
     void at(String cls) { home = Mods.file(cls); paper = papers.computeIfAbsent(home == null ? "" : home, k -> new Paper(this)); }
 
     @Override public boolean his(Object o) { return o instanceof Thing || his.contains(o); }
-    @Override public void own(Object o) { if (o == null || o instanceof Number || o instanceof String || o instanceof Boolean || o instanceof Level || o instanceof Player || o instanceof MinecraftServer || o instanceof Enum<?> || o instanceof Class<?> || o instanceof net.minecraft.world.level.ItemLike || o instanceof net.minecraft.core.Holder<?> || o instanceof net.minecraft.core.Registry<?> || o instanceof MenuType<?> || o instanceof net.minecraft.world.entity.EntityType<?> || o instanceof AbstractContainerMenu || o instanceof net.minecraft.world.Container && o == p.getInventory()) return; his.add(o); }
+    @Override public void lent(Object o) { if (!(o == null || o instanceof String || o instanceof Number || his(o))) lent.add(o); }
+    @Override public void own(Object o) { if (o == null || lent.contains(o) || o instanceof Number || o instanceof String || o instanceof Boolean || o instanceof Level || o instanceof Player || o instanceof MinecraftServer || o instanceof Enum<?> || o instanceof Class<?> || o instanceof net.minecraft.world.level.ItemLike || o instanceof net.minecraft.core.Holder<?> || o instanceof net.minecraft.core.Registry<?> || o instanceof MenuType<?> || o instanceof net.minecraft.world.entity.EntityType<?> || o instanceof AbstractContainerMenu || o instanceof net.minecraft.world.Container && o == p.getInventory()) return; his.add(o); }
     /** Of a mob, a block's insides or something he was sent he has a copy, holding what a player's client is told and no more. */
     @Override public Object seen(Object o) {
         if (o == null || o == p || o instanceof String || o instanceof Number || his.contains(o)) return o; Object own = apart.get(o); if (own != null && bare(o)) return own; Object k = kept.get(o.getClass()); if (k != null) return k;
@@ -413,8 +414,9 @@ final class Client implements Paper.World {
             case "isHovering": if (a.length == 6) { double x = num(a[4]) - left(on, "leftPos"), y = num(a[5]) - left(on, "topPos"); return x >= whole(a[0]) - 1 && x < whole(a[0]) + whole(a[2]) + 1 && y >= whole(a[1]) - 1 && y < whole(a[1]) + whole(a[3]) + 1 ? 1 : 0; } return 0;
             case "children": his.add(on.kids); return on.kids; case "getMenu": return on.has.get("menu"); case "getTitle": return on.has.get("title");
             case "setTooltipForNextRenderPass": if (words(a) instanceof String s) tips.add(s); return null; case "getSlotUnderMouse": return on.has.get("hoveredSlot");
-            case "render": if (on.has.get("menu") != null) { on.has.put("hoveredSlot", over); virtual(on, "renderBg", "(Lnet/minecraft/client/gui/GuiGraphics;FII)V", a[0], a[3], a[1], a[2]); virtual(on, "renderLabels", "(Lnet/minecraft/client/gui/GuiGraphics;II)V", a[0], a[1], a[2]); } return null;
-            case "onClose": if (on.has.get("menu") != null) { then(p::closeContainer); screen = null; } else show(null); return null; case "init", "added", "removed", "tick", "containerTick", "resize", "renderBg", "renderLabels", "renderBackground", "renderTooltip", "setInitialFocus", "setFocused": return none(ret); case "mouseClicked", "keyPressed", "charTyped", "mouseReleased", "mouseDragged", "mouseScrolled": return 0; default: break; }
+            case "render": on.has.put("hoveredSlot", over); virtual(on, "renderBackground", DRAW, a); if (on.has.get("menu") != null) virtual(on, "renderLabels", "(Lnet/minecraft/client/gui/GuiGraphics;II)V", a[0], a[1], a[2]); return null;
+            case "renderBackground": if (on.has.get("menu") != null) virtual(on, "renderBg", "(Lnet/minecraft/client/gui/GuiGraphics;FII)V", a[0], a[3], a[1], a[2]); return null;
+            case "onClose": if (on.has.get("menu") != null) { then(p::closeContainer); screen = null; } else show(null); return null; case "init", "added", "removed", "tick", "containerTick", "resize", "renderBg", "renderLabels", "renderTooltip", "setInitialFocus", "setFocused": return none(ret); case "mouseClicked", "keyPressed", "charTyped", "mouseReleased", "mouseDragged", "mouseScrolled": return 0; default: break; }
         return thing(on, name, ret, a);
     }
     private static double num(Object o) { return o instanceof Number n ? n.doubleValue() : 0; } private static int left(Thing t, String of) { return whole(t.has.get(of)); }

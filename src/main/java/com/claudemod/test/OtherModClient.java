@@ -43,7 +43,7 @@ final class OtherModClient {
     static void screens(Screens to) { to.add(OtherModSends.BELT_MENU, BeltScreen::new); }
     static final class BeltScreen extends AbstractContainerScreen<OtherModSends.BeltMenu> {
         BeltScreen(OtherModSends.BeltMenu m, Inventory inv, Component title) { super(m, inv, title); }
-        @Override protected void renderBg(GuiGraphics g, float part, int x, int y) { g.drawString(font, "Worn " + OtherModSends.Worn.getPlace(), 8, 60, -1); }
+        @Override protected void renderBg(GuiGraphics g, float part, int x, int y) { OtherModSends.Worn.getRan().add("his client, straight"); new java.util.ArrayList<>(OtherModSends.Worn.getTrays()).get(0).put("his client, by a list"); new OtherModSends.Box(OtherModSends.Worn.getTrays().get(0)).in.put("his client, by a box"); g.drawString(font, "Worn " + OtherModSends.Worn.getPlace(), 8, 60, -1); }
         @Override public void render(GuiGraphics g, int x, int y, float part) { super.render(g, x, y, part); renderTooltip(g, x, y); }
         @Override protected void renderTooltip(GuiGraphics g, int x, int y) { if (hoveredSlot != null && !hoveredSlot.hasItem() && hoveredSlot.container != minecraft.player.getInventory()) g.renderTooltip(font, net.minecraft.client.gui.components.ComponentRenderUtils.wrapComponents(Component.literal("A charm goes here"), 120, font), x, y); super.renderTooltip(g, x, y); }
     }
@@ -56,7 +56,7 @@ final class OtherModClient {
     static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) { if (Minecraft.getInstance().screen == null) pages = java.util.List.of("Full moon tonight"); }
     static void almanac() { if (pages != null) Minecraft.getInstance().setScreen(new Almanac()); }
     static final class Almanac extends Screen { Almanac() { super(Component.literal("Almanac")); }
-        @Override public void render(GuiGraphics g, int x, int y, float part) { super.render(g, x, y, part); g.drawString(font, pages.get(0), 10, 10, -1); } }
+        @Override public void renderBackground(GuiGraphics g, int x, int y, float part) { super.renderBackground(g, x, y, part); g.drawString(font, pages.get(0), 10, 10, -1); } }
     /** A pager: what's on it came by a message, its key is told by its number, how it's laid out is in a file of the mod's, and what its buttons are is said only while the mouse is on one. */
     private static String errand; private static net.minecraft.server.packs.resources.ResourceManager files; static void errand(OtherModSends.Errand m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) { errand = m.line(); }
     /** Only a player's own card can say. */

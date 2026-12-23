@@ -76,7 +76,7 @@ final class Paper {
         /** Instead of a real call; NO to make the call. */
         Object instead(Object on, String owner, String name, String desc, Object[] a);
         /** It's his client's own: made here, or his copy. */
-        boolean his(Object o); void own(Object o);
+        boolean his(Object o); void own(Object o); /** Put into something of his: what isn't his by then never will be. */ void lent(Object o);
     }
     static final Object NO = new Object();
 
@@ -145,10 +145,10 @@ final class Paper {
     }
     private static boolean mixed(Class<?> k) { try { return java.util.Arrays.stream(k.getDeclaredMethods()).anyMatch(m -> m.isAnnotationPresent(org.spongepowered.asm.mixin.transformer.meta.MixinMerged.class)); } catch (RuntimeException | Error e) { if (e instanceof VirtualMachineError v) throw v; return false; /* (names something no server has) */ } }
     private final Map<Class<?>, Boolean> mixed = new HashMap<>();
-    /** Code the server has too. It's run on paper, as his client's; a mere question that takes too long that way (one asked of every item there is), or one of a class that was changed as it was loaded (by a mixin: its file isn't what runs), is asked for real. */
+    /** Code the server has too. It's run on paper, as his client's; a mere question that takes too long that way (one asked of every item there is), or one of a class that was changed as it was loaded (by a mixin: its file isn't what runs), is asked for real, and what that gives is the server's own, not his to change. */
     private Object shared(M m, Object on, String owner, String name, String desc, Object[] a) {
-        if (desc.endsWith(")V") || on instanceof Thing || real(owner) == null || !w.asks(name)) return run(m, on, a); String key = owner + "." + name + desc; if (heavy.contains(key) || mixed.computeIfAbsent(real(m.in.name), Paper::mixed)) return real(on, owner, name, desc, a);
-        long had = left, some = Math.min(had, 60_000); int was = deep; left = some; try { Object r = run(m, on, a); left += had - some; return r; } catch (Enough e) { deep = was; if (some == had || System.nanoTime() > until) throw e; left = had - some; heavy.add(key); com.claudemod.ClaudeMod.LOGGER.info("[Claude client] {}.{} is long: asked of the server's own code (Paper.shared)", owner, name); return real(on, owner, name, desc, a); }
+        if (desc.endsWith(")V") || on instanceof Thing || real(owner) == null || !w.asks(name)) return run(m, on, a); String key = owner + "." + name + desc; if (heavy.contains(key) || mixed.computeIfAbsent(real(m.in.name), Paper::mixed)) return real(on, owner, name, desc, a, on != null && w.his(on));
+        long had = left, some = Math.min(had, 60_000); int was = deep; left = some; try { Object r = run(m, on, a); left += had - some; return r; } catch (Enough e) { deep = was; if (some == had || System.nanoTime() > until) throw e; left = had - some; heavy.add(key); com.claudemod.ClaudeMod.LOGGER.info("[Claude client] {}.{} is long: asked of the server's own code (Paper.shared)", owner, name); return real(on, owner, name, desc, a, on != null && w.his(on)); }
     }
     /** A mod's peephole into another class (mixin's Accessor and Invoker): the field or the method it stands for. */
     private Object peep(Thing on, String owner, String name, String desc, Object[] a) {
@@ -190,13 +190,15 @@ final class Paper {
     }
 
     /** A call into what the server has too. */
-    private Object real(Object on, String owner, String name, String desc, Object[] a) {
+    private Object real(Object on, String owner, String name, String desc, Object[] a) { return real(on, owner, name, desc, a, on == null || w.his(on)); }
+    /** Lists and the like: his own may well hold what's the server's. */ private static final java.util.regex.Pattern LIB = java.util.regex.Pattern.compile("(java|com/google/common|it/unimi)/.*");
+    private Object real(Object on, String owner, String name, String desc, Object[] a, boolean made) {
         Type ret = Type.getReturnType(desc); Object in = w.instead(on, owner, name, desc, a); if (in != NO) return in;
         if (on != null && on.getClass().isArray()) return name.equals("clone") ? copy(on) : w.none(ret);
         Class<?> k = real(owner); if (on != null && (k == null || !k.isInstance(on))) k = on.getClass(); if (k == null) return w.none(ret); Class<?> of = k;
         Method m = methods.computeIfAbsent(k.getName() + "." + name + desc, x -> Optional.ofNullable(method(of, name, desc))).orElse(null); if (m == null) return w.none(ret);
         Object[] args = given(m.getParameterTypes(), a); if (args == null) return w.none(ret); if (!w.may(on, owner, name)) { on = w.apart(on); if (on == null) return w.none(ret); m = method(on.getClass(), name, desc); if (m == null) return w.none(ret); }
-        try { Object r = m.invoke(on, args); r = m.getReturnType().isPrimitive() ? whole(r) : w.seen(r); if (on == null || w.his(on) || name.startsWith("copy")) w.own(r); return r; }
+        try { Object r = m.invoke(on, args); r = m.getReturnType().isPrimitive() ? whole(r) : w.seen(r); if (made && !(LIB.matcher(owner).matches() && r != null && !LIB.matcher(r.getClass().getName().replace('.', '/')).matches()) || name.startsWith("copy")) w.own(r); return r; }
         catch (InvocationTargetException e) { if (e.getCause() instanceof Thrown || e.getCause() instanceof Enough) throw (RuntimeException) e.getCause(); throw new Thrown(e.getCause()); }
         catch (IllegalAccessException | IllegalArgumentException | LinkageError e) { return w.none(ret); }
     }
@@ -211,7 +213,7 @@ final class Paper {
     }
     private Object[] given(Class<?>[] types, Object[] a) { Object[] out = new Object[a.length]; for (int i = 0; i < a.length; i++) if ((out[i] = given(a[i], types[i])) == NO) return null; return out; }
     /** A value of this code as real code takes it; NO when it can't. */
-    private Object given(Object v, Class<?> t) {
+    private Object given(Object v, Class<?> t) { w.lent(v);
         if (v == null) return t.isPrimitive() ? NO : null; if (v instanceof Unknown) return NO;
         if (t.isPrimitive()) { if (!(whole(v) instanceof Number n)) return NO; return t == boolean.class ? (Object) (n.intValue() != 0) : t == char.class ? (Object) (char) n.intValue() : t == byte.class ? (Object) n.byteValue() : t == short.class ? (Object) n.shortValue() : t == int.class ? (Object) n.intValue() : t == long.class ? (Object) n.longValue() : t == float.class ? (Object) n.floatValue() : (Object) n.doubleValue(); }
         if (v instanceof Fn f && t != Object.class) { Object p = proxy(f); return p != null && t.isInstance(p) ? p : NO; }

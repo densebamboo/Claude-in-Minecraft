@@ -73,6 +73,7 @@ final class PackTry {
             look => SLOTS: 0: 1 othermod:charm
             take charm => \\+1 othermod:charm
             press close => No window is open
+            ran
             /item replace entity @s weapon.mainhand with othermod:satchel
             use with othermod:satchel => Two straps.*Empty slots: 0
             press close => No window is open

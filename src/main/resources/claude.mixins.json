@@ -8,8 +8,8 @@
     "HisHurtMixin",
     "HisTickMixin",
     "MapSearchMixin",
-    "VehicleControlMixin",
-    "WornMixin"
+    "WornMixin",
+    "VehicleControlMixin"
   ],
   "client": [
     "ClaudeSkinMixin"

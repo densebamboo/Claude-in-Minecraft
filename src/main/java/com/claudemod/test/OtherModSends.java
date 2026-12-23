@@ -123,7 +123,11 @@ public final class OtherModSends {
     record Errand(String line) implements CustomPacketPayload { static final Type<Errand> TYPE = OtherModSends.type("errand"); static final StreamCodec<RegistryFriendlyByteBuf, Errand> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Errand::line, Errand::new); @Override public Type<Errand> type() { return TYPE; } }
     record Till(int window, int coins) implements CustomPacketPayload { static final Type<Till> TYPE = OtherModSends.type("till"); static final StreamCodec<RegistryFriendlyByteBuf, Till> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Till::window, ByteBufCodecs.VAR_INT, Till::coins, Till::new); @Override public Type<Till> type() { return TYPE; } }
     /** Its file has no answer: that only comes in as the class is loaded (WornMixin), as some mods' own libraries do it. */
-    public static final class Worn { public static String getPlace() { throw new IllegalStateException("not put in yet"); } }
+    public static final class Worn { public static String getPlace() { throw new IllegalStateException("not put in yet"); } static List<String> getRan() { return RAN; } static List<Tray> getTrays() { return TRAYS; } }
+    /** Things of the server's a client's code gets hold of: looked at, never changed. */
+    public static class Tray { public final List<String> on; public Tray(List<String> on) { this.on = on; } public void put(String s) { on.add(s); } }
+    public static final class Box { public final Tray in; public Box(Tray in) { this.in = in; } }
+    static final List<Tray> TRAYS = List.of(new Tray(RAN));
     record Deal(String what, int which) implements CustomPacketPayload { static final Type<Deal> TYPE = OtherModSends.type("deal"); static final StreamCodec<RegistryFriendlyByteBuf, Deal> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Deal::what, ByteBufCodecs.VAR_INT, Deal::which, Deal::new);
         static void handle(Deal m, IPayloadContext ctx) { RAN.add(m.what + " " + m.which); } @Override public Type<Deal> type() { return TYPE; } }
     record OpenBelt(ItemStack carried) implements CustomPacketPayload {

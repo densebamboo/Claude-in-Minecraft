@@ -32,7 +32,7 @@ public final class Body {
     public Keys keys;
     final Dig.Button left = new Dig.Button();
     /** The cells he has seen in this world: all a way of his is made of. shortcut: kept till he changes worlds or the game restarts, 16 bytes a cell; a store by chunk if a long run makes it big. */
-    final LongOpenHashSet seen = new LongOpenHashSet();
+    public final LongOpenHashSet seen = new LongOpenHashSet();
     private net.minecraft.resources.ResourceKey<Level> world;
 
     private Body(ClaudeEntity g) { this.g = g; reflex = new Reflex(g); }

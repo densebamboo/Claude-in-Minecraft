@@ -11512,7 +11512,7 @@ public final class ClaudeBodyTest {
             case 2025, 2027, 2028: return ShutInStages.run(stage, t, c, h, level, mock); // (his mind at work from in his cover)
             case 2026, 3044, 3045: return WorkStages.run(stage, t, c, h, level, mock); // (his mine past what somebody built; his crafts)
             case 3130: return Course.run(stage, t, c, h, level, mock); // (the course against the clock: never in the gate)
-            case 3210, 3211, 3212, 3213, 3214: return WalkStages.run(stage, t, c, h, level, mock); // (the new body, com.claudemod.body)
+            case 3210, 3211, 3212, 3213, 3214, 3215, 3216: return WalkStages.run(stage, t, c, h, level, mock); // (the new body, com.claudemod.body)
             case 2036, 2037, 2038, 2040: return EyesStages.run(stage, t, c, h, level, mock); // (his eyes, and what he is told of what is round him)
             case 2951, 2952, 2953, 2959, 2960, 2961, 2962, 2963, 2964, 2965, 2966, 2967, 2968, 2969, 3030, 3031, 3032, 3033, 3034, 3035, 3036, 2939, 2940, 2942, 2943, 2945, 2946, 2977, 2978, 2979, 2980, 2981, 2982, 2983, 2984, 2985, 2986, 2987, 2970, 2971, 2972, 2973, 2003, 2004, 2005, 2006, 2009, 2010, 2017: return MindStages.run(stage, t, c, h, level, mock); // (his one mind)
             case 2950, 2954, 2955, 2956, 2957, 2974, 2975, 2976: return BrainStages.run(stage, t, c, h, level, mock); // (the brain leads; its own class: this one's constant pool is full)

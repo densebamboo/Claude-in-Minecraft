@@ -46,11 +46,13 @@ final class Dig implements Move {
         if ((was == null || s.getBlock() != was.getBlock()) && (h != null || Way.seen(g, at))) { String no = no(g, s); if (no != null) return End.cant(no); was = s; }
         BlockHitResult leaf = h != null ? null : through(g, g.getEyePosition()); if (leaf != null) { walk = null; hold(g, k, leaf, tool(g, g.level().getBlockState(leaf.getBlockPos()), null), r -> how = Math.min(r, 0)); return null; }
         if (h == null) {
-            if (walk == null) walk = new Walk(() -> at, 6, v -> { Vec3 eye = v.add(0, g.getEyeHeight(), 0); return sight(g, eye, at) != null || through(g, eye) != null; }, false, theirs);
+            if (walk == null) walk = new Walk(() -> at, 6, v -> { Vec3 eye = v.add(0, g.getEyeHeight(), 0); return sight(g, eye, at) != null || through(g, eye) != null || bares(g, v); }, false, theirs);
             End e = walk.tick(g, k); return e == null || e.ok() ? null : e;
         }
         walk = null; hold(g, k, h, tool(g, s, with), r -> how = r); return null;
     }
+    /** Right by it, in rock he digs out to stand there: then he sees it. */
+    private boolean bares(ClaudeEntity g, Vec3 v) { BlockPos p = BlockPos.containing(v.x, v.y + 0.5, v.z); return at.distSqr(p) <= 1 && (g.level().getBlockState(p).isCollisionShapeFullBlock(g.level(), p) || g.level().getBlockState(p.above()).isCollisionShapeFullBlock(g.level(), p.above())); }
     private String no(ClaudeEntity g, BlockState s) {
         if (s.getShape(g.level(), at).isEmpty()) return "there's nothing to break at " + Job.xyz(at) + ": " + Way.name(s);
         if (s.getDestroySpeed(g.level(), at) < 0) return "nothing breaks the " + Way.name(s) + " at " + Job.xyz(at);

@@ -74,7 +74,7 @@ public final class Walk implements Move {
             Along at = along(g.position()); i = at.step; Vec3 left = path.get(path.size() - 1).at().subtract(g.position());
             if (stands && at.off > 1.3) { path = null; next = null; } // (knocked off it)
             else if (stands && i >= path.size() - 2 && left.horizontalDistance() < 0.4 && Math.abs(left.y) < 0.6) { ends = true; bestAt = g.tickCount; if (next == null) path = null; } // (at the end of it: on from here, or as soon as he's found the rest)
-            if (path != null && g.tickCount % 4 == 0) for (int n = i + 1; n < stop && n < i + 7; n++) if (!path.get(n).c.door && !Way.now(g, path.get(n)).same(path.get(n).c)) { path = null; next = null; break; } // (it isn't as it was)
+            if (path != null && stands && g.tickCount % 4 == 0) for (int n = i + 1; n < stop && n < i + 7; n++) if (!path.get(n).c.door && !Way.now(g, path.get(n)).same(path.get(n).c)) { path = null; next = null; break; } // (it isn't as it was. In a leap he steers by it all the same: without one he pressed nothing, and fell short)
         }
         if (path == null && !stands) return null;
         if (next == null) {
@@ -87,8 +87,8 @@ public final class Walk implements Move {
             if (since < 0) return End.cant("no way there " + (foot ? "on foot " : "") + "over what you've seen: " + w.none() + by + (hands().isEmpty() ? "" : ". And " + hands()));
             last = true; path = new ArrayList<>(path.subList(0, since + 1)); return null; // (the rest was no way: from the end of this one he looks once more)
         }
-        if (since >= 0 && i > since) { path = null; return plan(g, stands); } // (he's past where it goes on from)
-        List<Way.Step> on = w.steps(); double all = w.end.cost + w.end.left;
+        if (since >= 0 && i > since) { if (stands) path = null; return stands ? plan(g, stands) : null; } // (he's past where it goes on from)
+        List<Way.Step> on = w.steps(); double all = w.time();
         if (w.unseen() && on.size() == 1 && since < 0) Body.of(g).seen.add(w.end.cell().asLong()); // (he stands right by it)
         if (since >= 0) { List<Way.Step> p = new ArrayList<>(path.subList(i, since)); p.addAll(on); on = p; }
         com.claudemod.ClaudeMod.LOGGER.info("[Claude body] way {}: {} steps, {} {} ({} s in all), at {}; {}", since < 0 ? "from here" : "on from " + Job.xyz(on.get(0).cell()), on.size(), w.unseen() ? "to where he can't see yet," : "there,", Job.xyz(w.end.cell()), Math.round(all / 20), g.position(), w.cost());
@@ -136,11 +136,13 @@ public final class Walk implements Move {
     private static final int NEVER = 0, NOW = 1, EDGE = 2; // (no jump; one now, and from then on where he has to; only where he has to)
     /** Instead of a spot ahead: against the way he's sliding. */
     private static final double BRAKE = 0;
-    private Vec3 way; private boolean press; // (what the last try pressed first)
+    private boolean fell; private Vec3 way; private boolean press; // (what the last try pressed first)
     private Float held; // (the way he faces and has to, his eyes on a dig: his keys take him eight ways round it and no other)
 
     private void walk(ClaudeEntity g, Keys k) {
-        Along at = along(g.position()); Way.Step a = step(at.step), b = step(at.step + 1); if (work(g, k, at.step)) return;
+        Along at = along(g.position()); Way.Step a = step(at.step), b = step(at.step + 1);
+        if (g.onGround()) fell = false; else if (!fell && g.getY() < at.low - 0.7) { fell = true; com.claudemod.ClaudeMod.LOGGER.info("[Claude body] off his way at {} going {}, step {} of {}: {} (Walk.walk)", g.position(), g.getDeltaMovement(), at.step, stop, path.stream().skip(at.step).limit(5).map(s -> Job.xyz(s.cell()) + " " + s.c.kind + (s.c.dug ? " dug" : "") + (s.c.set ? " set" : "")).toList()); }
+        if (work(g, k, at.step)) return;
         if (g.onClimbable() && a.x == b.x && a.z == b.z || g.onClimbable() && b.c.floor > g.getY() + 0.1) { climb(g, k, a, b); return; }
         if (back != null) { // (first the run-up)
             Vec3 d = back.subtract(g.position()); bestAt = g.tickCount; if (d.horizontalDistance() < 0.3 || !g.onGround()) back = null; else { k.walk = new Vec3(d.x, 0, d.z); return; }

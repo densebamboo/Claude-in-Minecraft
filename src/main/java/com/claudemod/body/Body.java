@@ -77,6 +77,8 @@ public final class Body {
     /** What he's at, "" when his hands are free. */
     public String now() { return move == null ? "" : move.now(); }
     public int got() { return move == null ? 0 : move.got(); }
+    /** Where it takes him is what he called for: a walk, a tunnel. */
+    public boolean goes() { return move instanceof Walk || move instanceof Tunnel || move instanceof Until; }
     public double left() { return move == null ? -1 : move.left(g); }
     public End soon() { return move == null ? null : move.soon(g); }
 

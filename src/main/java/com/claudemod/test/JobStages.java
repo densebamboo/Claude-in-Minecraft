@@ -575,13 +575,13 @@ final class JobStages {
     }
 
     /** His things at p, filed as a death files them. */
-    private static java.util.List<ItemEntity> pile(ClaudeEntity c, ServerLevel level, BlockPos p, ItemStack... what) {
+    static java.util.List<ItemEntity> pile(ClaudeEntity c, ServerLevel level, BlockPos p, ItemStack... what) {
         com.claudemod.entity.life.DeathLog.reset(c); java.util.List<ItemEntity> fell = new java.util.ArrayList<>();
         for (ItemStack s : what) { ItemEntity i = new ItemEntity(level, p.getX() + 0.5, p.getY() + 0.2, p.getZ() + 0.5, s, 0, 0, 0); level.addFreshEntity(i); fell.add(i); }
         com.claudemod.entity.life.DeathLog.died(c, level, p, fell); return fell;
     }
     private static boolean lies(ServerLevel level, BlockPos p) { return !level.getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(4), ItemEntity::isAlive).isEmpty(); }
-    private static void unpile(ClaudeEntity c, ServerLevel level, BlockPos p) { level.getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(6)).forEach(ItemEntity::discard); com.claudemod.entity.life.DeathLog.reset(c); for (var s : net.minecraft.world.entity.EquipmentSlot.values()) if (s.isArmor()) c.setItemSlot(s, ItemStack.EMPTY); }
+    static void unpile(ClaudeEntity c, ServerLevel level, BlockPos p) { level.getEntitiesOfClass(ItemEntity.class, new AABB(p).inflate(6)).forEach(ItemEntity::discard); com.claudemod.entity.life.DeathLog.reset(c); for (var s : net.minecraft.world.entity.EquipmentSlot.values()) if (s.isArmor()) c.setItemSlot(s, ItemStack.EMPTY); }
 
     /** Stage 2013: on a dig he was sent on, his iron lies where he died, 18 off, its clock running. The dig is his to finish: his body takes it off him for nothing. He hears once what lies there, how long, the way, what's known there and what it costs to get again. He says nothing: his hands free, his body goes and gets it. */
     private static boolean st2013(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

@@ -66,7 +66,7 @@ public final class Mind {
     private int aloneAt = -1;                                                // when the last other player left (-1: somebody is on)
     private final Map<BlockPos, String> cooking = new LinkedHashMap<>();
     // the watch on the job in hand
-    private Job watched; private int lastGain, nextSay, got; private final Set<Long> ground = new HashSet<>(); private final Map<Item, Integer> most = new HashMap<>(); private float foe;
+    private Job watched; private int lastGain, nextSay, got; private final Set<Long> ground = new HashSet<>(); private final Map<Item, Integer> most = new HashMap<>(); private float foe; private net.minecraft.world.phys.Vec3 setOut;
     // the body, for its events
     private float hp = -1, hpFrom, toldLoss, toldHp; private int hurtAt = -1, freeSince = -1, lostFor, goneFor; private final Map<String, Float> hurts = new LinkedHashMap<>(); private Job fullSaid; private String going = ""; private long dayTime = -1; private boolean freeSaid, begun;
 
@@ -364,7 +364,7 @@ public final class Mind {
     private static boolean clear(ClaudeEntity g, BlockPos q) { return g.level().getBlockState(q).getCollisionShape(g.level(), q).isEmpty(); }
     /** Hurt, and he doesn't heal where he is: why. Null: he heals, or has nothing to heal. */
     private String dry() { int food = g.getFoodData().getFoodLevel(); return g.getHealth() >= g.getMaxHealth() || food >= 18 || ClaudeLife.foodToEat(g, true) != null ? null : "that takes 18 food, you're at " + food + " and have nothing to eat on you"; }
-    private boolean drySaid; private int inAt = -999; // (told once a cover, his own or his body's: the dragon run of 12-22, 06:21:25 to 06:23:44, 139 s at 2 health waiting for what never came; stage 3030)
+    private boolean drySaid; private int dryAt; // (told once, till he can heal again, in his cover or out of it: the dragon run of 12-22, 06:21:25 to 06:23:44, 139 s at 2 health waiting for what never came; stage 3030)
     private int outAt = -9999;
     /** He said to come out: that stands a minute or till something hurts him (5 blocks on his body walled him in again for the same zombie; stage 3030). */
     public static boolean saidOut(ClaudeEntity g) { return on(g) && g.mind != null && g.tickCount - g.mind.outAt < 20 * 60; }
@@ -386,7 +386,7 @@ public final class Mind {
     }
     private void body(ServerPlayer them) {
         float now = g.getHealth(); int t = g.tickCount;
-        if (g.justRespawned) { g.justRespawned = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + " and came back. " + Tools.you(g) + Question.lost(g), true);
+        if (g.justRespawned) { g.justRespawned = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + " and came back. " + Tools.you(g) + Question.night(g) + Question.lost(g), true);
             world = g.level().dimension(); over("You died"); }
         if (world != g.level().dimension()) { boolean through = world != null; world = g.level().dimension(); if (through && com.claudemod.body.Body.on()) { event("[body] You've changed worlds. " + Tools.you(g), true); over("You'd changed worlds"); } }
         if (hp >= 0 && now < hp - 0.01f) { if (hurtAt < 0) { hpFrom = hp; hurts.clear(); toldLoss = 0; } hurtAt = t; outAt = -9999; var src = g.getLastDamageSource();
@@ -401,8 +401,8 @@ public final class Mind {
         var own = g.work.ownFight(); if (own != null) { ownLast = t; if (ownFrom < 0) ownFrom = t; } else if (t - ownLast > 100) { ownFrom = -1; ownSaid = false; } // (fighting is a reflex as those two: his calls hung 127 s behind one, 20 -> 10 health, the dragon run of 12-22, 10:39:21; one that's over in a few seconds is no news; stage 3050)
         if (own != null && !ownSaid && t - ownFrom >= 100) { ownSaid = true; event("[body] A reflex has your body: it's fighting a " + own.getType().getDescription().getString().toLowerCase(Locale.ROOT) + " " + (int) own.distanceTo(g) + " off." + job + " " + Tools.you(g), true); }
         if (in != 0 && in != inSaid && now > 8 && g.holdingCover()) { inSaid = in; String about = Tools.after(g); event("[body] You're shut in" + (about.isEmpty() ? "" : " with" + about.substring(5)) + "." + job + " When to come out is your call: `stop` with only \"cover\". Else your body comes out by itself once nothing is after you and you've healed. " + Tools.you(g), true); }
-        if (g.holdingCover()) { inAt = t; String dry = drySaid ? null : dry(); if (dry != null) { drySaid = true; String about = Tools.after(g); event("[body] You're shut in" + (about.isEmpty() ? "" : " with" + about.substring(5)) + ", and you don't heal in there: " + dry + "." + (gap(g).isEmpty() ? "" : " It's" + gap(g) + ".") + " " + Tools.you(g), true); } }
-        else if (t - inAt > 200) drySaid = false;
+        String dry = dry(); boolean shut = g.holdingCover(); if (dry == null) { dryAt = t; drySaid = false; }
+        else if (!drySaid && (shut || t - dryAt > 200)) { drySaid = true; String about = Tools.after(g); event("[body] " + (shut ? "You're shut in" + (about.isEmpty() ? "" : " with" + about.substring(5)) + ", and you don't heal in there: " : "You don't heal: ") + dry + "." + (g.getFoodData().getFoodLevel() > 6 ? "" : " Nor can you sprint: that takes more than 6.") + (!shut || gap(g).isEmpty() ? "" : " It's" + gap(g) + ".") + " " + Tools.you(g), true); }
         if (in == 0 && inSaid != 0) { inSaid = 0; if (hands == null) event("[body] Your body no longer holds you in your cover. " + Tools.you(g), true); }
         if (hurtAt == t) stir();
         if (t % 20 != 5) return;
@@ -415,7 +415,7 @@ public final class Mind {
             else { going = p.getGameProfile().getName(); if (p.level() == g.level() && Whereabouts.current(g, p)) lostFor = 0; else if (++lostFor == 10) event("[body] You've lost sight of " + going + ", who you're going along with: " + Tools.where(g, p) + ". You stand where you are till you see them again or do something else.", true); } }
         ServerLevel level = (ServerLevel) g.level();
         if (!level.dimensionType().hasFixedTime()) { long d = level.getDayTime() % 24000;
-            if (dayTime >= 0) { if (dayTime < 10742 && d >= 10742 && d < 12542) event("[world] The sun is going down: dark in " + (12542 - d) / 20 + " s.", true);
+            if (dayTime >= 0) { if (dayTime < 10742 && d >= 10742 && d < 12542) event("[world] The sun is going down: dark in " + (12542 - d) / 20 + " s. " + Question.arms(g) + Question.night(g), true);
                 if (dayTime > 12542 && d < 12000) event("[world] It's morning." + Tools.company(g), true); }
             dayTime = d; }
         for (var it = cooking.entrySet().iterator(); it.hasNext(); ) { var e = it.next(); if (!level.isLoaded(e.getKey())) continue;
@@ -434,8 +434,9 @@ public final class Mind {
      */
     private void headway() {
         Job j = hands.job; int t = g.tickCount;
-        if (j != watched) { watched = j; ground.clear(); most.clear(); foe = Float.MAX_VALUE; got = 0; lastGain = t; nextSay = 600; }
+        if (j != watched) { watched = j; ground.clear(); most.clear(); setOut = g.position(); foe = Float.MAX_VALUE; got = 0; lastGain = t; nextSay = 600; }
         if (t % 10 != 0) return;
+        if (com.claudemod.body.Body.on() && !com.claudemod.body.Body.of(g).goes() && g.position().distanceTo(setOut) > 30 && j.asIs.add("led away")) event("[body] Job " + j.id + " (" + j.what + ") has led you " + (int) g.position().distanceTo(setOut) + " off from where it began, " + Job.xyz(BlockPos.containing(setOut)) + ". It goes on unless you stop it. " + Tools.you(g), true); // (after salmon for food, 50 off into a monument: death 36)
         boolean gain = ground.add(BlockPos.asLong(g.getBlockX() >> 2, g.getBlockY() >> 2, g.getBlockZ() >> 2)) | j.fresh();
         for (var e : Job.pack(g).entrySet()) if (e.getValue() > most.getOrDefault(e.getKey(), 0)) { gain |= t > j.began + 10; most.put(e.getKey(), e.getValue()); }
         if (g.currentTask instanceof Task.Attack a && ((ServerLevel) g.level()).getEntity(a.target()) instanceof net.minecraft.world.entity.LivingEntity e && e.getHealth() < foe) { foe = e.getHealth(); gain = true; }

@@ -812,7 +812,7 @@ final class MindStages {
      */
     private static boolean st3030(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = scene(t, 56950, c, h, level, mock), far = o.offset(-13, 0, 0);
-        if (t[0] == 10) { bad.clear(); at2 = -1; c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); }
+        if (t[0] == 10) { com.claudemod.entity.life.CombatLog.hitsForTest(c, "zombie|bare", 0, 0); com.claudemod.entity.life.CombatLog.paceForTest(c, Double.NaN); /* (no fights on record: by the one its folder has saved he fought or hid, 12-23) */ bad.clear(); at2 = -1; c.getInventory().add(new ItemStack(Items.WOODEN_SWORD)); c.getInventory().add(new ItemStack(Items.STONE_PICKAXE)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); }
         if (t[0] == 20) lead(said -> said.contains("over there") ? call("a1", "go", "\"to\":\"" + xyz(far) + "\"") : said.contains("get out of there") ? call("s1", "stop", "\"only\":\"cover\"") : "");
         if (t[0] == 25) { var z = net.minecraft.world.entity.EntityType.ZOMBIE.create(level); z.moveTo(o.getX() + 0.5, o.getY(), o.getZ() - 8.5, 0, 0); z.setNoAi(true); z.setPersistenceRequired(); level.addFreshEntity(z); foes.add(z); }
         if (t[0] > 25) { foes.forEach(z -> { z.setRemainingFireTicks(0); z.setHealth(z.getMaxHealth()); z.setTarget(c); }); com.claudemod.entity.life.Perception.glance(c); }

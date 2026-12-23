@@ -487,17 +487,22 @@ public final class Tools {
     }
 
     private static String me(Mind m, ServerLevel level) {
-        ClaudeEntity g = m.g; StringBuilder b = new StringBuilder(you(g)); List<String> pack = new ArrayList<>(), worn = new ArrayList<>(), places = new ArrayList<>();
+        ClaudeEntity g = m.g; StringBuilder b = new StringBuilder(you(g)); List<String> pack = new ArrayList<>(), worn = new ArrayList<>(), places = places(g, level);
         pack.addAll(pack(g)); worn.addAll(worn(g));
         b.append("\nOn you: ").append(pack.isEmpty() ? "nothing" : String.join(", ", pack)).append(". Empty slots: ").append(g.getInventory().items.stream().filter(ItemStack::isEmpty).count()).append(".\nWorn and in your other hand: ").append(worn.isEmpty() ? "nothing" : String.join(", ", worn)).append(".");
         for (var e : g.getActiveEffects()) b.append("\nOn you: ").append(e.getEffect().value().getDisplayName().getString()).append(", ").append(e.getDuration() / 20).append(" s.");
-        if (g.house != null) places.add("your house at " + Job.xyz(g.house.outside())); if (g.farm != null) places.add("your farm at " + Job.xyz(g.farm.outside())); if (g.nook != null) places.add("your chests at " + Job.xyz(g.nook.mouth())); if (g.blueprint != null && !g.blueprint.isEmpty()) places.add("your mine at " + Job.xyz(g.blueprint.outside()));
-        for (BlockPos q : ClaudeLife.knownBeds(g, level)) if (places.size() < 10) places.add("a bed you know of at " + Job.xyz(q) + (whose(g, q) == null ? "" : " (" + whose(g, q) + "'s)"));
         b.append("\nPlaces: ").append(places.isEmpty() ? "none of your own yet" : String.join("; ", places)).append(".");
         Job j = Job.on(g); b.append("\nYour hands: ").append(j == null ? "free" : "on job " + j.id + " (" + j.what + "), " + (g.tickCount - j.began) / 20 + " s so far").append(m.follow == null ? "" : "; going along with " + name(g, m.follow)).append(".").append(m.lookout.names().isEmpty() ? "" : " Watching for: " + m.lookout.names() + ".");
         if (!g.getMainHandItem().isEmpty()) b.append(com.claudemod.director.ClientEcho.offer(g, g.getMainHandItem().getItem()));
         b.append(Broken.open(g)); String left = Broken.left(g, false); if (!left.isEmpty()) b.append("\n").append(left); String win = Hands.describe(g); return win.isEmpty() ? b.toString() : b.append("\n").append(win).toString();
     }
+
+    /** What of his own stands where, and the beds he knows of. */
+    static List<String> places(ClaudeEntity g, ServerLevel level) {
+        List<String> out = new ArrayList<>(); if (g.house != null) out.add("your house at " + spot(g, g.house.outside())); if (g.farm != null) out.add("your farm at " + spot(g, g.farm.outside())); if (g.nook != null) out.add("your chests at " + spot(g, g.nook.mouth())); if (g.blueprint != null && !g.blueprint.isEmpty()) out.add("your mine at " + spot(g, g.blueprint.outside()));
+        for (BlockPos q : ClaudeLife.knownBeds(g, level)) if (out.size() < 10) out.add("a bed at " + spot(g, q) + (whose(g, q) == null ? "" : " (" + whose(g, q) + "'s)")); return out;
+    }
+    private static String spot(ClaudeEntity g, BlockPos q) { return Job.xyz(q) + ", " + (int) Math.sqrt(q.distToCenterSqr(g.position())) + " off"; }
 
     /** The nearest of what he knows to be after him. */
     static String after(ClaudeEntity g) {

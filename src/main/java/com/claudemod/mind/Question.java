@@ -113,13 +113,19 @@ public final class Question {
         double run = DeathLog.tripS(g, d.dim, d.at), there = TripPlan.leg(g, dim, g.blockPosition(), d.dim, d.at).s(); String sum = Job.words(DeathLog.lastTripSaid); d.toldThreat = d.threat;
         int left = d.toldRuns ? DeathLog.itemsOf(g, level, d).stream().mapToInt(Clocks::left).max().orElse(6000 - d.loadedTicks) : 6000 - d.loadedTicks;
         List<String> what = new ArrayList<>(List.of(d.what.split(", "))); what.sort(java.util.Comparator.comparingDouble(w -> -DeathLog.worthS(w)));
-        String lie = "Your things lie where you died, at " + Job.xyz(d.at) + (here ? "" : " in the " + d.dim) + ": " + Broken.some(what, ", ", 16) + ". " + (d.burnt.isEmpty() ? "" : "Burned there already: " + Broken.some(List.of(d.burnt.split(", ")), ", ", 16) + "; what lies near it may yet. ") + Math.max(0, left / 20) + " s left on them" + (d.toldRuns ? ", and running" : "; it runs only while somebody is near them") + "."; if (com.claudemod.body.Body.on()) return lie;
-        return lie + " The way: ~" + Math.round(there) + " s there; there and back "
-                + (run < 1e6 ? "~" + Math.round(run) + " s" : "more than you have") + " by your body's sums, the hits it expects counted in (" + sum + "); " + DeathLog.threatNote(g, d.dim, d.at) + ". " + arms(g) + " Getting it all again: ~" + Math.round(DeathLog.worthS(d.what)) + " s. Going back is your call, and one call: `skill` recover_drops, target " + Job.xyz(d.at) + (here ? "" : " " + d.dim) + "."
+        String lie = "Your things lie where you died, at " + Job.xyz(d.at) + (here ? "" : " in the " + d.dim) + ": " + Broken.some(what, ", ", 16) + ". " + (d.burnt.isEmpty() ? "" : "Burned there already: " + Broken.some(List.of(d.burnt.split(", ")), ", ", 16) + "; what lies near it may yet. ") + Math.max(0, left / 20) + " s left on them" + (d.toldRuns ? ", and running" : "; it runs only while somebody is near them") + "."; String way = " The way: ~" + Math.round(there) + " s there; ", what0 = DeathLog.threatNote(g, d.dim, d.at) + ". " + arms(g); if (com.claudemod.body.Body.on()) return lie + way + what0;
+        return lie + way + "there and back "
+                + (run < 1e6 ? "~" + Math.round(run) + " s" : "more than you have") + " by your body's sums, the hits it expects counted in (" + sum + "); " + what0 + " Getting it all again: ~" + Math.round(DeathLog.worthS(d.what)) + " s. Going back is your call, and one call: `skill` recover_drops, target " + Job.xyz(d.at) + (here ? "" : " " + d.dim) + "."
                 + (d.toldRuns && DeathLog.next(g, dim) == d ? " Your body leaves you at what you're on; only with your hands free and not a word or a call from you it goes by itself." : "");
     }
     /** What he has on him for a fight. */
-    private static String arms(ClaudeEntity g) { return "On you for a fight: " + (com.claudemod.entity.goals.WorkGoal.properWeapon(g) ? "your " + Job.id(com.claudemod.entity.goals.WorkGoal.bestWeapon(g).getItem()) : "no proper weapon") + ", armor " + g.getArmorValue() + "."; }
+    static String arms(ClaudeEntity g) { return "On you for a fight: " + (com.claudemod.entity.goals.WorkGoal.properWeapon(g) ? "your " + Job.id(com.claudemod.entity.goals.WorkGoal.bestWeapon(g).getItem()) : "no proper weapon") + ", armor " + g.getArmorValue() + "."; }
+    /** Once it's getting dark: what the open has cost him at night so far, and what of his own is near. Where to be is his call. */
+    static String night(ClaudeEntity g) {
+        long t = g.level().getDayTime() % 24000; if (g.level().dimensionType().hasFixedTime() || t < 10742 || t > 23460) return "";
+        double[] k = com.claudemod.entity.life.NightSky.rate(g); var own = Tools.places(g, (ServerLevel) g.level());
+        return " Out in the open at night something has got at you about every " + Math.round(1 / k[0]) + " s so far, for about " + Math.round(k[1]) + " health each time." + (own.isEmpty() ? "" : " You know of " + String.join("; ", own) + ".");
+    }
     /** ... with the death itself: what he had on him, or that nothing is left of it. "": nothing fell. */
     static String lost(ClaudeEntity g) {
         var l = DeathLog.of(g); var d = l.isEmpty() ? null : l.get(l.size() - 1); if (d == null || d.told >= 0 || Math.abs(g.level().getGameTime() - d.time) > 20 * 120) return "";

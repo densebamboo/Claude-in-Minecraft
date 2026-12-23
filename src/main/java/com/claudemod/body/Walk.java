@@ -137,10 +137,10 @@ public final class Walk implements Move {
         if (path.size() < 2 && !last) path = null;
         return null;
     }
-    /** Where it leads, as he sets out: only when that's out of the light into the dark, or by where he died. No more than that, whether he goes is his own call. (Death 69: `go` said nothing, and 83 min before he had died 14 off from there, by a skeleton too.) */
+    /** Where it leads, as he sets out: only when that's out of the light into the dark, by where he died, or something on his own list. No more than that, whether he goes is his own call. (Death 69: `go` said nothing, and 83 min before he had died 14 off from there, by a skeleton too.) */
     private void ahead(ClaudeEntity g, double all) {
-        if (Body.of(g).move != this) return; List<BlockPos> by = new ArrayList<>(path.stream().map(Way.Step::cell).toList()); long dark = Math.round(all / 20 * by.stream().filter(p -> Tools.dark(g, p)).count() / by.size()); by.add(goal); String died = com.claudemod.entity.life.DeathLog.by(g, by);
-        if ((!died.isEmpty() || dark >= 10 && !Tools.dark(g, g.blockPosition())) && !com.claudemod.mind.Mind.of(g).warned("the way to " + Job.xyz(goal))) Body.tell(g, "Your way to " + Job.xyz(goal) + " takes about " + Math.round(all / 20) + " s" + (dark > 0 ? ", " + dark + " of them in pitch dark" : "") + "." + died + " You go on.", true);
+        if (Body.of(g).move != this) return; List<BlockPos> by = new ArrayList<>(path.stream().map(Way.Step::cell).toList()); long dark = Math.round(all / 20 * by.stream().filter(p -> Tools.dark(g, p)).count() / by.size()); by.add(goal); String own = com.claudemod.entity.life.DeathLog.by(g, by) + com.claudemod.mind.Mind.of(g).noted(by);
+        if ((!own.isEmpty() || dark >= 10 && !Tools.dark(g, g.blockPosition())) && !com.claudemod.mind.Mind.of(g).warned("the way to " + Job.xyz(goal))) Body.tell(g, "Your way to " + Job.xyz(goal) + " takes about " + Math.round(all / 20) + " s" + (dark > 0 ? ", " + dark + " of them in pitch dark" : "") + "." + own + " You go on.", true);
     }
     /** Back onto it a few steps on, and the rest of it stands. (He looked for the whole way anew after each blow: a zombie took him from 20 to 0 in 7.5 s, most of them standing.) */
     private boolean rejoin(ClaudeEntity g) {

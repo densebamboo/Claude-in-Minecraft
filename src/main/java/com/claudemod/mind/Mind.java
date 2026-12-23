@@ -269,15 +269,27 @@ public final class Mind {
     /** What he set down there; null: nothing. And all of those spots. */
     public String his(BlockPos at) { return places().stream().filter(p -> p.his && p.at.equals(at)).map(Place::what).findFirst().orElse(null); }
     public List<BlockPos> his() { return places().stream().filter(Place::his).map(Place::at).toList(); }
+    /** A line of his own list (`note`), and the spot it's about, null for none. He writes it, nobody else, and it never goes through a summary: his plan of 19 raw iron fell out of that, and he died for things long gone (the dragon run of 12-23, death 59). */
+    record Note(String text, net.minecraft.core.GlobalPos at) { @Override public String toString() { return "\"" + text + "\"" + (at == null ? "" : " (" + Job.xyz(at.pos()) + ", " + at.dimension().location().getPath() + ")"); } }
+    final List<Note> notes = new ArrayList<>();
+    /** The whole of it, "" for none. */
+    public String list() { StringBuilder b = new StringBuilder(); int i = 0; for (Note n : notes) b.append(i == 0 ? "\nYour list: " : "; ").append(++i).append(". ").append(n); return b.isEmpty() ? "" : b.append(".").toString(); }
+    /** What it says of that way: the lines about a spot by it, and at a portal those about the other worlds. */
+    public String noted(List<BlockPos> way) {
+        var l = (net.minecraft.server.level.ServerLevel) g.level(); BlockPos end = way.get(way.size() - 1); boolean out = com.claudemod.entity.life.FarSight.there(l, end.offset(-2, 0, -2), end.offset(2, 0, 2)) && BlockPos.betweenClosedStream(end.offset(-2, -1, -2), end.offset(2, 2, 2)).anyMatch(p -> l.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.Portal);
+        var by = notes.stream().filter(n -> n.at != null && (n.at.dimension() == l.dimension() ? way.stream().anyMatch(p -> p.closerThan(n.at.pos(), 24)) : out)).map(Note::toString).toList(); return by.isEmpty() ? "" : " On your list about it: " + String.join("; ", by) + ".";
+    }
     /** What of the land stays with him over a restart: the last spot of each kind of block he saw, the places, what he left cooking. */
     public net.minecraft.nbt.CompoundTag keep() {
         var t = new net.minecraft.nbt.CompoundTag(); var fire = new net.minecraft.nbt.CompoundTag(); cooking.forEach((p, s) -> { var in = fire.getCompound(p.dimension().location().toString()); in.putString(p.pos().asLong() + "", s); fire.put(p.dimension().location().toString(), in); });
         kinds.forEach((w, m) -> { var saw = new net.minecraft.nbt.CompoundTag(); m.forEach((b, p) -> saw.putLong(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b).toString(), p.asLong())); var c = t.getCompound(w.location().toString()); c.put("saw", saw); t.put(w.location().toString(), c); });
         places.forEach((w, l) -> { var all = new net.minecraft.nbt.ListTag(); for (Place p : l) { var o = new net.minecraft.nbt.CompoundTag(); o.putString("what", p.what); o.putLong("at", p.at.asLong()); o.putBoolean("his", p.his); all.add(o); } var c = t.getCompound(w.location().toString()); c.put("places", all); t.put(w.location().toString(), c); });
-        t.put("cooking", fire); return t;
+        var own = new net.minecraft.nbt.ListTag(); for (Note n : notes) { var o = new net.minecraft.nbt.CompoundTag(); o.putString("text", n.text); if (n.at != null) { o.putString("in", n.at.dimension().location().toString()); o.putLong("at", n.at.pos().asLong()); } own.add(o); }
+        t.put("notes", own); t.put("cooking", fire); return t;
     }
     public void back(net.minecraft.nbt.CompoundTag t) {
-        for (String k : t.getAllKeys()) { var c = t.getCompound(k); if (k.equals("cooking")) { for (String w : c.getAllKeys()) for (String p : c.getCompound(w).getAllKeys()) cooking.put(net.minecraft.core.GlobalPos.of(world(w), BlockPos.of(Long.parseLong(p))), c.getCompound(w).getString(p)); continue; }
+        for (var x : t.getList("notes", 10)) { var o = (net.minecraft.nbt.CompoundTag) x; notes.add(new Note(o.getString("text"), o.contains("at") ? net.minecraft.core.GlobalPos.of(world(o.getString("in")), BlockPos.of(o.getLong("at"))) : null)); }
+        for (String k : t.getAllKeys()) { if (k.equals("notes")) continue; var c = t.getCompound(k); if (k.equals("cooking")) { for (String w : c.getAllKeys()) for (String p : c.getCompound(w).getAllKeys()) cooking.put(net.minecraft.core.GlobalPos.of(world(w), BlockPos.of(Long.parseLong(p))), c.getCompound(w).getString(p)); continue; }
             var saw = c.getCompound("saw"); var m = kinds.computeIfAbsent(world(k), w -> new java.util.HashMap<>()); for (String b : saw.getAllKeys()) net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.parse(b)).ifPresent(x -> m.put(x, BlockPos.of(saw.getLong(b)))); // (a mod that's gone took its blocks along)
             for (var x : c.getList("places", 10)) { var o = (net.minecraft.nbt.CompoundTag) x; places.computeIfAbsent(world(k), w -> new ArrayList<>()).add(new Place(o.getString("what"), BlockPos.of(o.getLong("at")), o.getBoolean("his"))); } }
     }
@@ -362,7 +374,7 @@ public final class Mind {
     Call bad;
     /** A call of his hands failed: what he lined up behind it was meant for after it went well, so it falls away, and he hears that with it. (He'd line up more if he could count on that, he said on 12-22; stage 3119) */
     void fall(Call c) { if (!com.claudemod.body.Body.on() || !Tools.hands(c.name)) return; bad = c; List<Call> off = List.copyOf(line); line.clear(); for (Call x : off) fell(x, c); }
-    void fell(Call x, Call c) { if (List.of("look", "know", "stance").contains(x.name)) begin(x); else answer(x, "`" + x.says() + "` fell away, unbegun: `" + c.says() + "` before it failed.", "failed"); }
+    void fell(Call x, Call c) { if (List.of("look", "know", "note", "stance").contains(x.name)) begin(x); else answer(x, "`" + x.says() + "` fell away, unbegun: `" + c.says() + "` before it failed.", "failed"); }
     /** One call of his, its turn come; false: it failed there and then. */
     boolean begin(Call c) {
         String r;
@@ -380,7 +392,7 @@ public final class Mind {
         for (Call c : List.copyOf(owed.values())) if (c == hands || line.contains(c)) running(c);
     }
     void running(Call c) {
-        if ((c.name.equals("look") || c.name.equals("know")) && line.remove(c)) { begin(c); return; } // (his answer goes back before his hands got that far: he sees what's there now, not that he'd have to stop them for it)
+        if (List.of("look", "know", "note").contains(c.name) && line.remove(c)) { begin(c); return; } // (his answer goes back before his hands got that far: he sees what's there now, not that he'd have to stop them for it)
         c.told = true; answer(c, c == hands ? "Job " + c.job.id + " is still running, " + (g.tickCount - c.job.began) / 20 + " s so far." + c.job.sofar() : "Not begun yet: it waits for your hands behind " + ahead(c) + ". `stop` first if it can't wait.", "running");
     }
     private String ahead(Call c) { Call b = hands; for (Call x : line) { if (x == c) break; b = x; } return b == null ? "what your body is doing" : b.job != null ? "job " + b.job.id + " (" + b.job.what + ", " + (g.tickCount - b.job.began) / 20 + " s so far)" : b.says(); }
@@ -453,7 +465,7 @@ public final class Mind {
     }
     private void body(ServerPlayer them) {
         float now = g.getHealth(); int t = g.tickCount;
-        if (g.justRespawned) { g.justRespawned = bareSaid = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + (diedOf.isEmpty() ? "" : " (\"" + diedOf + "\")") + " and came back. " + (com.claudemod.body.Body.on() ? com.claudemod.body.Body.of(g).fell() : "") + Tools.you(g) + Question.night(g) + Question.lost(g) + Tools.boxes(g), true);
+        if (g.justRespawned) { g.justRespawned = bareSaid = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + (diedOf.isEmpty() ? "" : " (\"" + diedOf + "\")") + " and came back. " + (com.claudemod.body.Body.on() ? com.claudemod.body.Body.of(g).fell() : "") + Tools.you(g) + Question.night(g) + Question.lost(g) + Tools.boxes(g) + list() + "\nWhat led to it, and what will you do differently? `note` keeps your answer, and with `at` it comes back to you as you set out for there.", true);
             diedOf = ""; world = g.level().dimension(); over("You died"); }
         if (world != g.level().dimension()) { boolean through = world != null; world = g.level().dimension(); if (through && com.claudemod.body.Body.on()) { event("[body] You've changed worlds. " + Tools.you(g) + Tools.has(g), true); over("You'd changed worlds"); } }
         if (hp >= 0 && now < hp - 0.01f) { if (hurtAt < 0) { hpFrom = hp; hurts.clear(); toldLoss = 0; } hurtAt = t; outAt = -9999; var src = g.getLastDamageSource();

@@ -106,7 +106,7 @@ public final class Tools {
 
             - You act only through your tools. What people read is what you give to `say`: it shows in the game's chat. Anything else you write is a note to yourself that nobody sees.
             - Say things short, the way people type in game chat. Say where something is by what you both know; numbers only when nothing else will do. Never say you did, have or see something the game hasn't shown you.
-            - You have one pair of hands. Every tool but look, know, say, stop, wait and stance needs them, and they run one after another in the order you call them. A call comes back when it's over, with what came of it. Several calls in one answer run in order, like a script. When one fails, whatever waits behind it falls away unbegun (a look, know or stance doesn't), and you hear both together.
+            - You have one pair of hands. Every tool but look, know, note, say, stop, wait and stance needs them, and they run one after another in the order you call them. A call comes back when it's over, with what came of it. Several calls in one answer run in order, like a script. When one fails, whatever waits behind it falls away unbegun (a look, know, note or stance doesn't), and you hear both together.
             - What the world itself put up, a village's house, a mod's castle, you know by heart once you've seen enough of it to tell it: its rooms and ways, what stands where, who belongs there. `know` with a name says where, and `go` takes it too. Only not what's in a chest, who's there now or what somebody changed.
             - Your body does what a call says, exactly, and tells you what came of it. It has reflexes (`stance` sets them) and no opinions: what to do, in what order and how is yours, out of what you're asked, what you know of the game and what this world shows you.
             - An answer of yours takes about two seconds, now and then five or more, and a mob hits about once a second: what your body is to do in a fight, it has to have heard before one (`stance`).
@@ -130,6 +130,7 @@ public final class Tools {
             {"name":"know","description":"What the game and you know about something: how an item is made or got, what a mob does, what a kind of structure or biome looks like and holds, what the place you see looks like, which mod a thing is from, what a mod's guide book or the pack's quest book says, what a skill does and what its count means. Use it instead of guessing, above all for things from mods.","input_schema":{"type":"object","properties":{"about":{"type":"string","description":"an item, block, mob, structure or biome, \\"this place\\", a skill's name, a page's or quest's title or a few words of it, \\"guides\\", \\"quests\\", or \\"mods\\""}},"required":["about"]}},
             {"name":"say","description":"Say something in chat. The only way anyone hears you. An answer with nothing but say in it ends your turn, so what you do next goes in the same answer.","input_schema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}},
             {"name":"stop","description":"Drop what your hands are doing and everything waiting behind it. Also ends going along with someone.","input_schema":{"type":"object","properties":{"only":{"type":"string","enum":["cover"],"description":"cover: just the wait in a cover your body built. It lets you out and your job goes on"}}}},
+            {"name":"note","description":"Your own list, fifteen lines at most: what you want to know again later. Nobody else writes in it. It outlasts this conversation and your deaths. You read it in `look` at \\"me\\", after a death and when you come back to the game, and a line with `at` also when you set out for there.","input_schema":{"type":"object","properties":{"add":{"type":"string","description":"a line, in your own words"},"at":{"type":"string","description":"the spot it's about, x y z, with the world's name behind it if you aren't in that one now"},"out":{"type":"integer","description":"the number of a line to cross out"}}}},
             {"name":"go","description":"Walk somewhere, by whatever way your body finds: it opens doors, swims, climbs, bridges and digs where it must.","input_schema":{"type":"object","properties":{"to":{"type":"string","description":"x y z, a person's name, a thing you see by its name, or a place of yours: home, farm, chests, mine, portal"},"within":{"type":"number","description":"how close, in blocks; left out, close enough to use what is there"},"follow":{"type":"boolean","description":"with a person: go along with them from now on, whenever your hands are free"}},"required":["to"]}},
             {"name":"dig","description":"Break blocks at exact spots, in this order, each with your best tool. For ore, logs or stone by the lot, a skill is quicker.","input_schema":{"type":"object","properties":{"at":{"type":"array","items":{"type":"string"},"description":"spots, each x y z"},"permission":{"type":"string","description":"only for what is someone else's: the owner's whole line from chat, word for word, that said you could"}},"required":["at"]}},
             {"name":"place","description":"Put a block from your pack at an exact spot. water or lava pours your bucket there.","input_schema":{"type":"object","properties":{"item":{"type":"string"},"at":{"type":"string","description":"x y z"}},"required":["item","at"]}},
@@ -148,7 +149,7 @@ public final class Tools {
 
     /** Over in a moment: no word comes before its end. */
     static boolean brief(String tool) { return !hands(tool) || List.of("craft", "place", "hold", "take", "put", "throw", "press", "type", "key", "window").contains(tool); }
-    static boolean hands(String tool) { return !List.of("look", "know", "say", "stop", "wait", "stance").contains(tool); }
+    static boolean hands(String tool) { return !List.of("look", "know", "note", "say", "stop", "wait", "stance").contains(tool); }
     /** Does this call wait for his hands? Not a throw to the ground while they're at a job he knows is still running: nobody lays his work down to empty his pack (the dragon run of 12-22: four jobs of 170 to 471 s stopped for it, build_portal from its start again each time; stage 2968). */
     static boolean hands(Mind m, Mind.Call c) { return hands(c.name) && !beside(m, c); }
     private static boolean beside(Mind m, Mind.Call c) { return c.name.equals("put") && str(c.in, "to").equalsIgnoreCase("ground") && m.hands != null && m.hands != c && m.hands.told && !m.g.isSleeping(); }
@@ -158,10 +159,11 @@ public final class Tools {
     /** Its answer, or null: a job for his hands has begun (c.job). */
     static String run(Mind m, Mind.Call c) {
         JsonObject in = c.in; if (Mind.ADDRESS.matcher(in.toString()).find()) return "failed: there's an e-mail address in it, and none is ever said or written in the game.";
-        if (Body.on() && !List.of("look", "know", "say").contains(c.name)) return body(m, c);
+        if (Body.on() && !List.of("look", "know", "note", "say").contains(c.name)) return body(m, c);
         return switch (c.name) {
             case "look" -> looked(m, in);
             case "know" -> know(m, str(in, "about"));
+            case "note" -> note(m, in);
             case "say" -> { String t = str(in, "text"); if (t.isEmpty()) yield "failed: no words in it."; m.speak(t); yield "Said."; }
             case "go" -> go(m, c);
             case "dig" -> dig(m, c);
@@ -488,13 +490,24 @@ public final class Tools {
         return b.toString();
     }
 
+    /** A line off his list, one more on it, or both. */
+    private static String note(Mind m, JsonObject in) {
+        String add = str(in, "add"), at = str(in, "at"); int out = num(in, "out", 0); BlockPos p = xyz(at);
+        if (add.isEmpty() && out == 0) return "failed: `add` a line, or cross one `out` by its number." + m.list();
+        if (out != 0 && (out < 1 || out > m.notes.size())) return "failed: there's no line " + out + " on it." + m.list();
+        if (!add.isEmpty() && (add.length() > 300 || m.notes.size() - (out == 0 ? 0 : 1) >= 15)) return "failed: " + (add.length() > 300 ? "that's " + add.length() + " letters, a line holds 300." : "fifteen lines are all it holds: cross one `out` in the same call." + m.list());
+        if (!at.isEmpty() && p == null) return "failed: `at` takes x y z.";
+        if (out != 0) m.notes.remove(out - 1);
+        if (!add.isEmpty()) { var died = m.g.getLastDeathLocation().orElse(null); var w = m.g.getServer().levelKeys().stream().filter(k -> at.contains(k.location().getPath().replace("the_", ""))).findFirst().orElse(died != null && died.pos().equals(p) ? died.dimension() : m.g.level().dimension()); m.notes.add(new Mind.Note(add, p == null ? null : net.minecraft.core.GlobalPos.of(w, p))); }
+        return m.notes.isEmpty() ? "Your list is empty." : m.list().strip();
+    }
     private static String me(Mind m, ServerLevel level) {
         ClaudeEntity g = m.g; StringBuilder b = new StringBuilder(you(g)); List<String> pack = pack(g), places = places(g, level);
         b.append("\nOn you: ").append(pack.isEmpty() ? "nothing" : String.join(", ", pack)).append(". Empty slots: ").append(g.getInventory().items.stream().filter(ItemStack::isEmpty).count()).append(".");
         b.append("\nPlaces: ").append(places.isEmpty() ? "none of your own yet" : String.join("; ", places)).append(".").append(boxes(g)).append(back(g));
         Job j = Job.on(g); b.append("\nYour hands: ").append(j == null ? "free" : "on job " + j.id + " (" + j.what + "), " + (g.tickCount - j.began) / 20 + " s so far").append(m.follow == null ? "" : "; going along with " + name(g, m.follow)).append(".").append(m.lookout.names().isEmpty() ? "" : " Watching for: " + m.lookout.names() + ".");
         if (!g.getMainHandItem().isEmpty()) b.append(com.claudemod.director.ClientEcho.offer(g, g.getMainHandItem().getItem()));
-        b.append(Broken.open(g)); String left = Broken.left(g, false); if (!left.isEmpty()) b.append("\n").append(left); String win = Hands.describe(g); return win.isEmpty() ? b.toString() : b.append("\n").append(win).toString();
+        b.append(m.list()).append(Broken.open(g)); String left = Broken.left(g, false); if (!left.isEmpty()) b.append("\n").append(left); String win = Hands.describe(g); return win.isEmpty() ? b.toString() : b.append("\n").append(win).toString();
     }
 
     /** What of his own stands where, and the beds he knows of. */
@@ -565,6 +578,6 @@ public final class Tools {
     /** How things stand as his conversation begins. */
     static String arrival(ClaudeEntity g, ServerPlayer them) {
         boolean alone = them == null || them == g; long day = g.level().getDayTime() / 24000 + 1;
-        return "[session] You're in the game" + (alone ? ", with nobody else on" : ". The person you're with is " + them.getGameProfile().getName() + ": " + where(g, them)) + ". It's day " + day + ". " + you(g) + has(g);
+        return "[session] You're in the game" + (alone ? ", with nobody else on" : ". The person you're with is " + them.getGameProfile().getName() + ": " + where(g, them)) + ". It's day " + day + ". " + you(g) + has(g) + Mind.of(g).list();
     }
 }

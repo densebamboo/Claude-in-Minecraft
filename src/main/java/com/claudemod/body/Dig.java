@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
@@ -54,7 +55,7 @@ final class Dig implements Move {
         BlockState s = g.level().getBlockState(at);
         if (how > 0) return End.done(Way.name(was) + " at " + Job.xyz(at) + " is broken" + dropped(g));
         if (how < 0) return End.cant("the game doesn't let you break the " + Way.name(s) + " at " + Job.xyz(at));
-        boolean leaps = walk != null && !g.onGround() && !g.isInWater() && !g.onClimbable(); // (his way there comes first: in the jump to set a block under himself he saw the ore, dug at it, came down on no block and began again, 103 times)
+        boolean leaps = walk != null && !g.onGround() && !g.isInWater() && !g.onClimbable() || !g.onGround() && floats(g, g.position()); // (his way there comes first: in the jump to set a block under himself he saw the ore, dug at it, came down on no block and began again, 103 times)
         BlockHitResult h = leaps ? null : sight(g, g.getEyePosition(), at);
         if ((was == null || s.getBlock() != was.getBlock()) && (h != null || Way.seen(g, at))) { String no = no(g, s); if (no != null) return End.cant(no); was = s; }
         if (careful && (aside != null || h != null && Collect.on(g.position(), at) && !Way.seen(g, at.below()))) { if (aside == null) aside = aside(g, at); if (aside.tick(g, k) == null) return null; careful = false; aside = null; return null; }
@@ -62,11 +63,14 @@ final class Dig implements Move {
         if (leaf != null) { walk = null; hold(g, k, leaf, tool(g, g.level().getBlockState(leaf.getBlockPos()), null), r -> how = Math.min(r, 0)); return null; }
         if (h == null) {
             if (walk == null) com.claudemod.ClaudeMod.LOGGER.info("[Claude body] no sight of the {} at {} from {}: over to where there is (Dig.tick)", Way.name(s), Job.xyz(at), g.position());
-            if (walk == null) walk = new Walk(() -> at, 6, v -> { Vec3 eye = v.add(0, g.getEyeHeight(), 0); return sight(g, eye, at) != null || through(g, eye, at, theirs) != null || !foot && bares(g, v); }, foot, theirs).known(foot);
+            if (walk == null) walk = new Walk(() -> at, 6, v -> { Vec3 eye = v.add(0, g.getEyeHeight(), 0); return !floats(g, v) && (sight(g, eye, at) != null || through(g, eye, at, theirs) != null || !foot && bares(g, v)); }, foot, theirs).known(foot);
             End e = walk.tick(g, k); return e == null || e.ok() ? null : e;
         }
         walk = null; hold(g, k, h, tool(g, s, with), r -> how = r); return null;
     }
+    /** Under water with nothing to stand on, where it takes 25 times as long: he's out of air before it breaks. (Stone 8 deep: he hung at the end of his reach, came up for air and began again, 28 s for the one.) */
+    private boolean floats(ClaudeEntity g, Vec3 v) { BlockPos p = BlockPos.containing(v.x, v.y + 0.1, v.z); return was != null && g.level().getFluidState(p).is(FluidTags.WATER) && g.level().getFluidState(p.above()).is(FluidTags.WATER) && g.level().getBlockState(p.below()).getCollisionShape(g.level(), p.below()).isEmpty()
+        && ticks(g, was, was.getDestroySpeed(g.level(), at), g.getInventory().getItem(Math.max(0, tool(g, was, with)))) * 5 / g.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED) > 200; }
     /** Right by it, in rock he digs out to stand there: then he sees it. */
     private boolean bares(ClaudeEntity g, Vec3 v) { BlockPos p = BlockPos.containing(v.x, v.y + 0.5, v.z); return at.distSqr(p) <= 1 && (g.level().getBlockState(p).isCollisionShapeFullBlock(g.level(), p) || g.level().getBlockState(p.above()).isCollisionShapeFullBlock(g.level(), p.above())); }
     private String no(ClaudeEntity g, BlockState s) {

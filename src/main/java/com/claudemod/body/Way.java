@@ -1,6 +1,7 @@
 package com.claudemod.body;
 
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.FarSight;
 import com.claudemod.entity.life.Owners;
 import com.claudemod.entity.life.Perception;
 import com.claudemod.mind.Job;
@@ -215,7 +216,7 @@ final class Way {
     private double price(int x, int y, int z) {
         long k = BlockPos.asLong(x, y, z); if (prices.containsKey(k)) return prices.get(k); BlockPos p = new BlockPos(x, y, z); double v = Double.POSITIVE_INFINITY;
         if (cell(x, y, z).kind == Kind.UNSEEN) v = stone; // (rock, for all he knows)
-        else { BlockState s = l.getBlockState(p); float hard = s.getDestroySpeed(l, p); boolean lava = harms(s); for (Direction d : Direction.values()) lava |= d != Direction.DOWN && l.getFluidState(p.relative(d)).is(FluidTags.LAVA) && cell(x + d.getStepX(), y + d.getStepY(), z + d.getStepZ()).kind != Kind.UNSEEN;
+        else { BlockState s = l.getBlockState(p); float hard = s.getDestroySpeed(l, p); boolean lava = harms(s); for (Direction d : Direction.values()) lava |= d != Direction.DOWN && FarSight.there(l, x + d.getStepX() >> 4, z + d.getStepZ() >> 4) && l.getFluidState(p.relative(d)).is(FluidTags.LAVA) && cell(x + d.getStepX(), y + d.getStepY(), z + d.getStepZ()).kind != Kind.UNSEEN;
             if (!lava && shape(s, p).high == 0) v = 0; else if (!lava && hard >= 0 && !s.hasBlockEntity() && (hands.theirs || Owners.stays(g, p) == null)) v = Dig.ticks(g, s, hard, g.getInventory().getItem(Dig.tool(g, s, null))) + NEAT; }
         prices.put(k, v); return v;
     }
@@ -249,6 +250,9 @@ final class Way {
     private void solid(List<BlockPos> out, int x, int y, int z) { BlockPos p = new BlockPos(x, y, z); if (shape(l.getBlockState(p), p).high > 0) out.add(p); }
     /** His block is still to go under it. */
     static boolean bare(ClaudeEntity g, Step b) { return b.c.set && g.level().getBlockState(b.under()).getCollisionShape(g.level(), b.under()).isEmpty(); }
+
+    /** He has dug it out, and there's nothing in it to stand on. (Death 38: the rock under his next step was a ledge one block thick, 28 blocks of air under it.) */
+    static boolean hollow(ClaudeEntity g, Step a, Step b) { if (!b.c.dug || b.c.set || !inWay(g, a, b).isEmpty()) return false; Cell c = now(g, b); return c.kind == Kind.AIR || !c.open(); }
 
     private void next(Step s) {
         work(s);
@@ -334,7 +338,7 @@ final class Way {
     private Cell read(int x, int y, int z) {
         Cell c = new Cell(); c.floor = y; if (y >= l.getMaxBuildHeight()) return c;
         if (y < l.getMinBuildHeight()) { c.kind = Kind.SHUT; return c; }
-        if (!l.hasChunkAt(q.set(x, y, z)) || !seen(x, y, z)) { c.kind = Kind.UNSEEN; return c; }
+        if (!FarSight.there(l, x >> 4, z >> 4) || !seen(x, y, z)) { c.kind = Kind.UNSEEN; return c; }
         BlockState s = l.getBlockState(q.set(x, y, z)); if (harms(s)) return shut(c, s); Shape in = shape(s, q); c.stair = in.stair; if (in.high > 0.99) return shut(c, s);
         c.door = opens(s); boolean water = s.getFluidState().is(FluidTags.WATER), floor = in.high > 0; if (floor) c.floor = y + in.high;
         BlockState u = l.getBlockState(q.set(x, y - 1, z));

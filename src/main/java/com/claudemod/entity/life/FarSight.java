@@ -68,7 +68,7 @@ public final class FarSight {
     public static double reach(ServerLevel level) { return level.dimension() == Level.NETHER ? Math.min(Perception.RENDER, 192) * 0.5 : Perception.RENDER; }
 
     /** That land is there now. `isLoaded` says yes to land still on its way in too, and the server waits for that: 3.3 s in one tick (12-23, stage 3128). */
-    static boolean there(ServerLevel level, int cx, int cz) { return level.getChunkSource().getChunkNow(cx, cz) != null; }
+    public static boolean there(ServerLevel level, int cx, int cz) { return level.getChunkSource().getChunkNow(cx, cz) != null; }
 
     // ---- the ray ----
     public static final int HIT = 0, OPEN = 1, UNLOADED = 2, LAVA = 3;

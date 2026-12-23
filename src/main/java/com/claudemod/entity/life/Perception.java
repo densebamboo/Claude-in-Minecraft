@@ -76,7 +76,7 @@ public final class Perception {
         if (listeners.stream().noneMatch(r -> r.get() == g)) { listeners.removeIf(r -> r.get() == null || r.get().isRemoved()); listeners.add(new WeakReference<>(g)); }
         Mind m = mind(g); ServerLevel level = (ServerLevel) g.level(); int now = g.tickCount;
         if (m.spinLeft > 0) { // the turn round: 12 degrees a tick, a full circle in 1.5 s, his sight with it
-            m.spinLeft--; float yaw = g.getYRot() + 12f; g.setYRot(yaw); g.yBodyRot = yaw; g.setYHeadRot(yaw); lookNow(g);
+            m.spinLeft--; float yaw = g.getYRot() + 12f; if (com.claudemod.body.Body.on()) g.getLookControl().setLookAt(g.getEyePosition().add(Vec3.directionFromRotation(0, yaw).scale(8))); else { g.setYRot(yaw); g.yBodyRot = yaw; g.setYHeadRot(yaw); } lookNow(g); // (the new body turns him itself, while he's at nothing: Body.tick)
             if (m.spinLeft % 5 == 0) { scanFluids(g, level); scanStructures(g, level); scanSigns(g, level); } // (a look round sees what faces him as he turns, 60 degrees a scan inside his view: the lava and water, a structure's blocks, a spawner; never all round at once)
             if (m.spinLeft % 10 == 0) FarSight.scan(g, level, false); // (and the horizon all round)
             if (m.spinLeft == 0) {
@@ -87,7 +87,7 @@ public final class Perception {
         }
         if (m.turnTo != null && now - m.turnTick <= TURN_FOR && !precise(g)) {
             g.getLookControl().setLookAt(m.turnTo.x, m.turnTo.y, m.turnTo.z);
-            if (g.getNavigation().isDone() && !(g.currentTask instanceof Task.GoTo)) { // standing: the whole of him turns (a head alone stops at the shoulder), about a quarter turn a tick like a flick of the mouse
+            if (!com.claudemod.body.Body.on() && g.getNavigation().isDone() && !(g.currentTask instanceof Task.GoTo)) { // standing: the whole of him turns (a head alone stops at the shoulder), about a quarter turn a tick like a flick of the mouse
                 float want = (float) Math.toDegrees(Math.atan2(-(m.turnTo.x - g.getX()), m.turnTo.z - g.getZ()));
                 float yaw = g.getYRot() + net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(want - g.getYRot()), -45f, 45f);
                 g.setYRot(yaw); g.yBodyRot = yaw; g.setYHeadRot(yaw);
@@ -244,7 +244,7 @@ public final class Perception {
             double[] lf = src0 == null ? null : m.lookedFor.get(src0.getUUID());
             if (hostile && !seenNow && d <= 24 && lf != null && est.distanceTo(new Vec3(lf[0], lf[1], lf[2])) <= 4 && d > lf[3] - 3) { if (now % 200 < 2) com.claudemod.ClaudeMod.LOGGER.info("[Claude sense] heard the {} again {} blocks off, where he looked for it already (not closer): not turning (Perception.heard)", src0.getType().getDescription().getString(), (int) d); continue; } // a groan through rock he's placed: no new look
             if (hostile && !seenNow && d <= 24 && src0 != null) { m.lookedFor.put(src0.getUUID(), new double[] {est.x, est.y, est.z, d}); m.turns++; if (m.lookedFor.size() > 32) m.lookedFor.clear(); }
-            if (hostile && d <= 6) com.claudemod.entity.goals.WorkGoal.drawFor(g, src0, d); // (heard close: the sword out before it's on him)
+            if (hostile && d <= 6 && !com.claudemod.body.Body.on()) com.claudemod.entity.goals.WorkGoal.drawFor(g, src0, d); // (heard close: the sword out before it's on him)
             if (hostile && !seenNow && d <= 24) { if (m.turnTo == null || now - m.turnTick > 40) com.claudemod.ClaudeMod.LOGGER.info("[Claude sense] heard a {} {} blocks off (about {}), not in sight: turning to it", src0 == null ? "mob" : src0.getType().getDescription().getString(), (int) d, net.minecraft.core.BlockPos.containing(est).toShortString()); m.turnTo = est.add(0, 1, 0); m.turnTick = now; } // a groan behind him: he turns to it
         }
     }

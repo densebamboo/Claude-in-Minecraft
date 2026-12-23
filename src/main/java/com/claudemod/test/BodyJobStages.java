@@ -32,6 +32,7 @@ final class BodyJobStages {
         if (stage == 3173) return mines(l, c, level, o);
         if (stage == 3174) return hands(l, c, level, o);
         if (stage == 3175) return designs(l, c, level, o);
+        if (stage == 3179) return tables(l, c, level, o);
         if (stage == 3176) return kept(l, c, level, o, () -> tree.accept(TreeFeatures.OAK, 2));
         l.add(new WalkStages.Leg("three logs", o.offset(-3, 0, 0), p, WalkStages.run(8) + 3 * 16 + 40, null, () -> { kit.run(); tree.accept(TreeFeatures.OAK, 2); }, collect("#logs", 3), () -> pack.countItem(Items.OAK_LOG) == 3));
         for (var k : Map.of("a whole oak", TreeFeatures.OAK, "a whole birch", TreeFeatures.BIRCH, "a whole spruce", TreeFeatures.SPRUCE, "a big oak", TreeFeatures.FANCY_OAK, "an acacia", TreeFeatures.ACACIA).entrySet())
@@ -114,6 +115,16 @@ final class BodyJobStages {
         return l;
     }
     private static String tunnel(String way, String more) { return MindStages.call("a1", "tunnel", "\"way\":\"" + way + "\"," + more); }
+    /** The table on him: 47 of his 229 `craft` failed on 12-22 for want of one in reach, some with it in his pack. */
+    private static List<WalkStages.Leg> tables(List<WalkStages.Leg> l, ClaudeEntity c, ServerLevel level, BlockPos o) {
+        var pack = c.getInventory(); Runnable kit = () -> { pack.add(new ItemStack(Items.COBBLESTONE, 8)); pack.add(new ItemStack(Items.CRAFTING_TABLE)); }; String furnace = MindStages.call("a1", "craft", "\"item\":\"furnace\"");
+        java.util.function.BooleanSupplier none = () -> BlockPos.betweenClosedStream(o.offset(-6, -2, -6), o.offset(6, 4, 6)).noneMatch(q -> level.getBlockState(q).is(Blocks.CRAFTING_TABLE)) && pack.countItem(Items.CRAFTING_TABLE) == 1;
+        l.add(new WalkStages.Leg("the table on him", o, o, 160, null, kit, furnace, () -> none.getAsBoolean() && pack.countItem(Items.FURNACE) == 1));
+        l.add(new WalkStages.Leg("the table on him, in a tunnel", o, o, 160, null, () -> { kit.run(); WalkStages.fill(level, o.offset(-4, 0, -4), o.offset(4, 4, 4), Blocks.STONE.defaultBlockState()); WalkStages.fill(level, o.offset(-1, 0, 0), o.offset(4, 1, 0), Blocks.AIR.defaultBlockState()); }, furnace, () -> none.getAsBoolean() && pack.countItem(Items.FURNACE) == 1));
+        l.add(new WalkStages.Leg("one there, one on him", o, o, 100, null, () -> { kit.run(); level.setBlock(o.offset(2, 0, 0), Blocks.CRAFTING_TABLE.defaultBlockState(), 3); }, furnace, () -> level.getBlockState(o.offset(2, 0, 0)).is(Blocks.CRAFTING_TABLE) && pack.countItem(Items.CRAFTING_TABLE) == 1 && pack.countItem(Items.FURNACE) == 1));
+        l.add(new WalkStages.Leg("no table", o, o, 60, "no crafting table is in your reach and none on you", () -> pack.add(new ItemStack(Items.COBBLESTONE, 8)), furnace, () -> pack.countItem(Items.COBBLESTONE) == 8));
+        return l;
+    }
     /** Nobody is on record for them: a log wall from before his time, a village's, one set down whole while the world runs. They stand after each of his jobs, and he hears why; the oak and the dirt among them are his to take. */
     private static List<WalkStages.Leg> kept(List<WalkStages.Leg> l, ClaudeEntity c, ServerLevel level, BlockPos o, Runnable oak) {
         BlockPos p = o.offset(5, 0, 0); var pack = c.getInventory(); var pieces = com.claudemod.director.Structures.testPieces(); BlockPos[] w = {o, o}; String all = "that's all the oak_log you've seen";

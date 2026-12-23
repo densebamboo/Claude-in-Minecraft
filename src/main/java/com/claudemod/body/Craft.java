@@ -29,6 +29,7 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.ShapedRecipe;
 import net.minecraft.world.level.block.CraftingTableBlock;
+import net.minecraft.world.level.block.state.BlockState;
 
 /** A thing made in a crafting grid out of what's on him, and all that goes into it made first: any mod's, by the game's own recipes. What's missing it says, and gets nothing. */
 final class Craft implements Move {
@@ -40,17 +41,22 @@ final class Craft implements Move {
     @Override public String now() { return "crafting " + count + " " + name; }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
+        if (how == null) { End e = craft(g, k); if (e == null || !station.stands()) return e; Client.of(g).close(); how = e; } return station.back(g, k, how);
+    }
+    private final Station station = new Station(); private End how;
+    private End craft(ClaudeEntity g, Keys k) {
         if (plan == null) { Object p = plan(g); if (p instanceof String no) return End.cant(no); had = Stacks.on(g).getOrDefault(what, 0); }
         if (at >= plan.size()) { if (opened) Client.of(g).close(); int made = Stacks.on(g).getOrDefault(what, 0) - had; String out = "made " + made + " " + Stacks.id(what) + (plan.size() > 1 ? ", by way of " + plan.stream().limit(plan.size() - 1).map(x -> x.times * x.per + " " + Stacks.id(x.makes)).collect(Collectors.joining(", then ")) : ""); ClaudeMod.LOGGER.info("[Claude craft] {} (Craft.tick)", out); return End.done(out); }
         Go go = plan.get(at); AbstractContainerMenu m = g.containerMenu; int[] grid = grid(m, go);
         if (sub != null && grid != null) { sub = null; opened = true; } // (at once: whatever comes at him in between would have his hands, and the window be shut)
         if (sub != null) { End e = sub.tick(g, k); if (e == null) return null; sub = null; return Client.of(g).shut ? null : End.cant("the crafting table opened no 3x3 grid: " + e.says()); }
         if (grid == null && m != g.inventoryMenu) { Client.of(g).close(); return null; }
-        if (grid == null) { BlockPos t = table(g); if (t == null) return End.cant(Stacks.id(go.makes) + " takes a 3x3 grid, and no crafting table is in your reach" + (Stacks.on(g).keySet().stream().anyMatch(i -> i instanceof net.minecraft.world.item.BlockItem b && b.getBlock() instanceof CraftingTableBlock) ? "; there's one on you" : "")); sub = new Use(t, null, null, false, 1, 0); return null; }
+        if (grid == null) { BlockPos t = station.sets() ? null : table(g); if (t == null) { End e = station.down(g, k, Craft::table); return e == null || e.ok() ? null : End.cant(Stacks.id(go.makes) + " takes a 3x3 grid, and no crafting table is in your reach" + e.says()); } sub = new Use(t, null, null, false, 1, 0); return null; }
         String no = fill(g, m, grid, go); if (no != null) { if (opened) Client.of(g).close(); return End.cant(no); } at++; return null;
     }
+    private static boolean table(BlockState s) { return s.getBlock() instanceof CraftingTableBlock || s.is(net.neoforged.neoforge.common.Tags.Blocks.PLAYER_WORKSTATIONS_CRAFTING_TABLES); }
     private static BlockPos table(ClaudeEntity g) {
-        net.minecraft.world.phys.Vec3 at = Body.of(g).stood; BlockPos from = BlockPos.containing(at); int r = (int) Math.ceil(g.blockInteractionRange()); return BlockPos.betweenClosedStream(from.offset(-r, -r, -r), from.offset(r, r + 1, r)).filter(p -> g.level().getBlockState(p).getBlock() instanceof CraftingTableBlock || g.level().getBlockState(p).is(net.neoforged.neoforge.common.Tags.Blocks.PLAYER_WORKSTATIONS_CRAFTING_TABLES)).map(BlockPos::immutable).filter(p -> Use.sight(g, at.add(0, g.getEyeHeight(), 0), p) != null).min(Comparator.comparingDouble(p -> p.distSqr(from))).orElse(null);
+        net.minecraft.world.phys.Vec3 at = Body.of(g).stood; BlockPos from = BlockPos.containing(at); int r = (int) Math.ceil(g.blockInteractionRange()); return BlockPos.betweenClosedStream(from.offset(-r, -r, -r), from.offset(r, r + 1, r)).filter(p -> table(g.level().getBlockState(p))).map(BlockPos::immutable).filter(p -> Use.sight(g, at.add(0, g.getEyeHeight(), 0), p) != null).min(Comparator.comparingDouble(p -> p.distSqr(from))).orElse(null);
     }
 
     /** The window's slots for that filling's cells, the result's slot last; null: it has no such grid. */

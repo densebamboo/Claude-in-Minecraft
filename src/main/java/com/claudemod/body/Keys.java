@@ -70,7 +70,8 @@ public final class Keys {
     static boolean canSprint(ServerPlayer p) { return p.getFoodData().getFoodLevel() > 6 && !p.isUsingItem() && !p.hasEffect(MobEffects.BLINDNESS); }
 
     /** The point of its box nearest his eyes: how far his hand has to get. */
-    static Vec3 near(ServerPlayer p, Entity e) { Vec3 eye = p.getEyePosition(); var b = e.getBoundingBox().deflate(0.02); return new Vec3(Mth.clamp(eye.x, b.minX, b.maxX), Mth.clamp(eye.y, b.minY, b.maxY), Mth.clamp(eye.z, b.minZ, b.maxZ)); }
+    static Vec3 near(ServerPlayer p, Entity e) { return near(p.getEyePosition(), e); }
+    static Vec3 near(Vec3 eye, Entity e) { var b = e.getBoundingBox().deflate(0.02); return new Vec3(Mth.clamp(eye.x, b.minX, b.maxX), Mth.clamp(eye.y, b.minY, b.maxY), Mth.clamp(eye.z, b.minZ, b.maxZ)); }
     /** Where his crosshair goes for a hit: that point; on an enderman its legs, as low as his hand gets: one looked in the eyes from under 4 blocks is gone (EndermanLookForPlayerGoal). */
     public static Vec3 aim(ServerPlayer p, Entity e) {
         Vec3 at = near(p, e), eye = p.getEyePosition(); if (!(e instanceof net.minecraft.world.entity.monster.EnderMan)) return at;

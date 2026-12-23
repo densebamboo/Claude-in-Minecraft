@@ -156,14 +156,14 @@ final class ClientCode {
         Deque<Object[]> down = new ArrayDeque<>(); Set<M> met = new HashSet<>(); List<String> line = w.line(p);
         for (C c : w.own.values()) for (M m : c.ms.values()) if (m.takes(p) && !m.bytes() && window(w, c.name) == null && met.add(m)) down.add(new Object[] {m, 0});
         for (String n : line) { C c = w.get(n); if (c == null || game(n)) break; for (M m : c.ms.values()) if (!m.name.startsWith("<") && !m.name.equals("equals") && Type.getArgumentTypes(m.desc).length > 0 && !m.bytes() && (m.access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT)) == 0 && met.add(m)) down.add(new Object[] {m, 0}); }
-        boolean handled = !down.isEmpty(); String operator = "", sets = "", moves = "", gives = "", lost = "";
+        boolean handled = !down.isEmpty(); String operator = "", sets = "", moves = "", gives = "", lost = "", held = ""; boolean had = false, opens = false;
         while (!down.isEmpty()) { Object[] o = down.poll(); M m = (M) o[0]; int deep = (Integer) o[1]; if (deep <= 2) touched(about, m);
             if (met.size() > MOST) { if (lost.isEmpty()) lost = "more than " + MOST + " methods"; break; }
             Run run = run(w, m); if (deep <= NEAR && operator.isEmpty() && run != null && !run.asked.isEmpty() && !run.did && !m.desc.endsWith(")Z")) operator = run.asked + " in " + m.at();
             for (String raw : run == null ? m.calls : run.calls) { String call = raw.startsWith("ref:") ? raw.substring(4) : raw; int d = call.indexOf('.'); String owner = call.substring(0, d), sig = call.substring(d + 1), n = sig.substring(0, sig.indexOf('('));
                 if (sets.isEmpty() && deep <= NEAR && sets(owner, n)) sets = n + " in " + m.at();
                 if (moves.isEmpty() && moves(n) && w.line(owner).stream().anyMatch(x -> x.startsWith("net/minecraft/world/entity/") || x.startsWith("net/minecraft/server/"))) moves = n + " in " + m.at();
-                if (gives.isEmpty() && gives(owner, n) && !(n.equals("setCarried") && keepsCursor(run == null ? m.calls : run.calls))) gives = n + " in " + m.at();
+                if (gives(owner, n)) { if (n.equals("setCarried")) held = n + " in " + m.at(); else if (gives.isEmpty()) gives = n + " in " + m.at(); } had |= n.equals("getCarried"); opens |= n.equals("openMenu") || n.equals("doCloseContainer") || n.equals("closeContainer");
                 if (game(owner) || n.equals("<clinit>")) continue;
                 M to = w.find(line.contains(owner) ? p : owner, sig);
                 if (to == null) { if (lost.isEmpty() && deep <= NEAR && does(n) && w.line(owner).stream().noneMatch(x -> game(x) && !x.equals("java/lang/Object"))) lost = owner.substring(owner.lastIndexOf('/') + 1) + "." + n + " from " + m.at(); continue; } // (what it inherits from the game is the game's own)
@@ -174,6 +174,7 @@ final class ClientCode {
                 while (!kids.isEmpty()) { String k = kids.poll(); if (!been.add(k)) continue; C kc = w.get(k); M x = kc == null ? null : kc.ms.get(sig); if (x != null && (x.access & Opcodes.ACC_ABSTRACT) == 0) { any = true; if (met.add(x)) down.add(new Object[] {x, deep + 1}); } kids.addAll(w.kids.apply(k)); }
                 for (String body : w.bodies.getOrDefault(to.in.name, List.of())) { any = true; int at = body.indexOf('.'); M x = w.find(body.substring(0, at), body.substring(at + 1)); if (x != null && !game(x.in.name) && (x.access & Opcodes.ACC_ABSTRACT) == 0 && met.add(x)) down.add(new Object[] {x, deep + 1}); }
                 if (!any && !to.in.mixin && lost.isEmpty() && deep <= NEAR && does(n)) lost = to.at() + ", which nothing here says how it's done"; } }
+        if (gives.isEmpty() && !(had && opens)) gives = held; // (one window for another with what the cursor held put back on it, a tab of the inventory a mod adds: no gift)
         return new Told(List.copyOf(makes.values()), hand, key, windows, after, via, about, handled, operator, sets, moves, gives, lost);
     }
 
@@ -236,8 +237,6 @@ final class ClientCode {
     private static boolean moves(String n) {
         return switch (n) { case "teleportTo", "teleportToWithTicket", "randomTeleport", "changeDimension", "teleportRelative", "absMoveTo", "moveTo", "dismountTo", "teleport" -> true; default -> false; };
     }
-    /** One window for another with what the cursor held put back on it (a tab of the inventory a mod adds): no gift. */
-    private static boolean keepsCursor(Collection<String> calls) { boolean had = false, opens = false; for (String c : calls) { had |= c.contains(".getCarried()"); opens |= c.contains(".openMenu(") || c.contains(".doCloseContainer()") || c.contains(".closeContainer()"); } return had && opens; }
     /** Puts a thing in somebody's pack or hand, or on the ground. */
     private static boolean gives(String owner, String n) {
         return switch (n) {

@@ -101,7 +101,7 @@ public final class Window {
 
     // ------------------------------------------------------------------ a hand on it
 
-    private static String flat(String s) { return s.toLowerCase().replaceAll("[^\\p{L}\\p{N}#]+", " ").strip(); }
+    private static String flat(String s) { String f = s.toLowerCase().replaceAll("[^\\p{L}\\p{N}#]+", " ").strip(); return f.isEmpty() ? s.strip() : f; } // ("+" and "-" are names too)
     /** The one he means: by the words on it, else the only one those words are a part of. */
     private static Object pick(Client c, String what, boolean box) {
         List<Client.Spot> all = new ArrayList<>(); c.draw(all); List<Client.Spot> of = all.stream().filter(s -> s.box() == box).toList(); String w = flat(what);
@@ -110,7 +110,7 @@ public final class Window {
     }
     /** A press on whatever he names in the window that's open: a button, a trade, a word the screen wrote. */
     public static Move press(String what, boolean shift, int times) {
-        String w = what.strip(); return new Step("pressing " + w, times, c -> {
+        String w = what.strip(), f = flat(w); return new Step("pressing " + w, times, c -> {
             var g = (ClaudeEntity) c.p; AbstractContainerMenu m = g.containerMenu == g.inventoryMenu ? null : g.containerMenu; if (m == null && c.screen == null) return End.cant("no window is open"); if (w.equalsIgnoreCase("close")) { c.close(); return End.done("closed it"); }
             if (w.equalsIgnoreCase("enter") && c.screen != null && c.enter()) return End.done("pressed Enter");
             if (m instanceof MerchantMenu t && c.screen == null && w.matches("(?i)trade \\d+")) return trade(g, t, Integer.parseInt(w.substring(6).strip()));
@@ -118,7 +118,9 @@ public final class Window {
             if (c.screen != null && w.matches("(?i)scroll (up|down)")) return c.scroll(w.toLowerCase().endsWith("up") ? 1 : -1) ? End.done(w.toLowerCase() + ", one notch") : End.cant("nothing here scrolls");
             if (m != null && Mods.game(m.getClass().getName().replace('.', '/')) && w.matches("(?i)button \\d+")) return m.clickMenuButton(g, Integer.parseInt(w.substring(7).strip())) ? End.done("pressed " + w) : End.cant(w + " does nothing: there's no such button now, or what it costs isn't there");
             if (c.screen != null) { Object hit = pick(c, w, false); if (hit instanceof String s) return End.cant(s); if (hit instanceof Client.Spot s) { if (s.grey()) return End.cant("\"" + s.says() + "\" is greyed out"); c.press(s, shift); return End.done("pressed \"" + s.says() + "\""); }
-                String word = c.places.keySet().stream().filter(x -> flat(x).equals(flat(w))).findFirst().orElse(c.places.keySet().stream().filter(x -> flat(x).contains(flat(w))).findFirst().orElse(null)); if (word != null && c.click(word)) return End.done("clicked on \"" + word + "\""); }
+                Client.Word word = c.places.stream().filter(x -> flat(x.says()).equals(f)).findFirst().or(() -> c.places.stream().filter(x -> !f.isEmpty() && flat(x.says()).contains(f)).findFirst()).orElse(null); if (word != null && c.click(word)) return End.done("clicked on \"" + word.says() + "\""); }
+            if (m != null) for (Slot s : m.slots) if (s.container == g.getInventory() && Stacks.is(s.getItem(), w)) { String is = Stacks.say(s.getItem()); click(g, m, s.index, 0, shift ? ClickType.QUICK_MOVE : ClickType.PICKUP); return End.done("clicked on slot " + s.index + " of your pack: " + is); }
+            var line = c.places.stream().filter(x -> flat(x.says()).length() > 2 && f.contains(flat(x.says()))).max(java.util.Comparator.comparingInt(x -> x.says().length())); if (line.isPresent() && c.click(line.get())) return End.done("clicked on \"" + line.get().says() + "\""); // (he said the whole line)
             return End.cant("nothing here is called \"" + w + "\"");
         });
     }

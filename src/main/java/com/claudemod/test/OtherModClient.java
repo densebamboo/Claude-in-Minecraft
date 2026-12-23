@@ -34,7 +34,7 @@ final class OtherModClient {
         var mc = Minecraft.getInstance(); if (mc.player == null) return;
         if (MARK.consumeClick() && mc.player.getMainHandItem().getItem() instanceof OtherModSends.Chart && mc.hitResult instanceof BlockHitResult hit) PacketDistributor.sendToServer(new OtherModSends.Mark(hit.getBlockPos()));
         if (BELT.consumeClick()) OtherModSends.half.sender().send(mc.player.containerMenu.getCarried());
-        if (CHEAT.consumeClick()) mc.setScreen(new Cheats());
+        if (CHEAT.consumeClick()) if (mc.player.getMainHandItem().is(net.minecraft.world.item.Items.STICK)) PacketDistributor.sendToServer(new OtherModSends.Grant(mc.player.getMainHandItem())); else mc.setScreen(new Cheats());
     }
     static final class PlayerHalf extends OtherModSends.Half { @Override void open(ItemStack held) { PacketDistributor.sendToServer(new OtherModSends.OpenBelt(held)); } }
     /** A library's list of screens: the window's kind comes as something to ask for it. */
@@ -61,7 +61,8 @@ final class OtherModClient {
     }
     static final class TillScreen extends AbstractContainerScreen<net.minecraft.world.inventory.ChestMenu> { final int coins; int top;
         TillScreen(net.minecraft.world.inventory.ChestMenu m, Inventory inv, Component title, int coins) { super(m, inv, title); this.coins = coins; }
-        @Override protected void renderBg(GuiGraphics g, float part, int x, int y) { g.drawString(font, "You have " + coins + " coins", 8, 4, -1); for (int i = 0; i < 3; i++) g.drawString(font, "ware " + (top + i) + ": " + (top + i) * 7 + " coins", leftPos + 10, topPos + 22 + i * 20, -1); }
+        @Override protected void renderBg(GuiGraphics g, float part, int x, int y) { g.drawString(font, "You have " + coins + " coins", 8, 4, -1); for (int i = 0; i < 3; i++) { g.drawString(font, "14 coins", leftPos + 60, topPos + 25 + i * 20, -1); g.drawString(font, "ware " + (top + i), leftPos + 10, topPos + 22 + i * 20, -1); } }
+        @Override protected void init() { super.init(); for (String s : new String[] {"+", "-"}) addRenderableWidget(net.minecraft.client.gui.components.Button.builder(Component.literal(s), b -> PacketDistributor.sendToServer(new OtherModSends.Deal(s, 1))).bounds(leftPos + 120, topPos + 20, 9, 9).build()); }
         private boolean over(double x, double y) { return isHovering(8, 20, 90, 60, x, y); }
         @Override public boolean mouseClicked(double x, double y, int button) { if (!over(x, y)) return super.mouseClicked(x, y, button); PacketDistributor.sendToServer(new OtherModSends.Deal("buy", top + (int) (y - topPos - 20) / 20)); return true; }
         @Override public boolean mouseScrolled(double x, double y, double dx, double dy) { if (!over(x, y)) return super.mouseScrolled(x, y, dx, dy); top = net.minecraft.util.Mth.clamp(top - (int) dy, 0, 9); return true; }

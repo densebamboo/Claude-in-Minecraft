@@ -123,7 +123,8 @@ public final class OtherModSends {
         static void handle(Deal m, IPayloadContext ctx) { RAN.add(m.what + " " + m.which); } @Override public Type<Deal> type() { return TYPE; } }
     record OpenBelt(ItemStack carried) implements CustomPacketPayload {
         static final Type<OpenBelt> TYPE = OtherModSends.type("open_belt"); static final StreamCodec<RegistryFriendlyByteBuf, OpenBelt> CODEC = StreamCodec.composite(ItemStack.OPTIONAL_STREAM_CODEC, OpenBelt::carried, OpenBelt::new);
-        static void handle(OpenBelt m, IPayloadContext ctx) { RAN.add("open_belt"); Player p = ctx.player(); ItemStack had = p.isCreative() ? m.carried : p.containerMenu.getCarried(); p.containerMenu.setCarried(ItemStack.EMPTY); p.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> new BeltMenu(id, inv), Component.literal("Belt"))); if (!had.isEmpty()) p.containerMenu.setCarried(had); }
+        static void handle(OpenBelt m, IPayloadContext ctx) { RAN.add("open_belt"); Player p = ctx.player(); ItemStack had = p.isCreative() ? m.carried : p.containerMenu.getCarried(); p.containerMenu.setCarried(ItemStack.EMPTY); open(p, had); }
+        private static void open(Player p, ItemStack held) { p.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, pl) -> new BeltMenu(id, inv), Component.literal("Belt"))); if (!held.isEmpty()) p.containerMenu.setCarried(held); }
         @Override public Type<OpenBelt> type() { return TYPE; } }
     /** Things a player keeps the button down on: a lance that charges till it's let go, and a sprayer that puffs with every click. Each keeps its count on itself. */
     static final class Lance extends Item { Lance(Properties p) { super(p); }

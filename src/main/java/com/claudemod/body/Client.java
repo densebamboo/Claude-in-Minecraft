@@ -68,7 +68,7 @@ final class Client implements Paper.World {
     /** What the code did that reaches the server, in its order: done when it's through, as a message is. */
     private final java.util.ArrayDeque<BooleanSupplier> out = new java.util.ArrayDeque<>(); private boolean byServer; final List<String> sent = new ArrayList<>(), told = new ArrayList<>();
     private final Map<Object, Object> copies = new IdentityHashMap<>(); private final Set<Object> his = Collections.newSetFromMap(new com.google.common.collect.MapMaker().weakKeys().makeMap()); private final Map<Class<?>, Object> kept = new HashMap<>();
-    final Map<MenuType<?>, Fn> windows = new HashMap<>(); private final Set<Object> asked = new HashSet<>(); private final Set<String> dull = new HashSet<>(); private Map<String, int[]> texts = new LinkedHashMap<>(); /** What the screen last drew itself, and where: a click goes there. */ Map<String, int[]> places = Map.of();
+    final Map<MenuType<?>, Fn> windows = new HashMap<>(); private final Set<Object> asked = new HashSet<>(); private final Set<String> dull = new HashSet<>(); private List<Word> texts = new ArrayList<>(); private final java.util.ArrayDeque<int[]> frames = new java.util.ArrayDeque<>(); /** What the screen last drew itself, and where: a click goes there. */ List<Word> places = List.of();
 
     // ------------------------------------------------------------------ what the server sends him
 
@@ -106,7 +106,7 @@ final class Client implements Paper.World {
 
     /** The window that's open and the screen the mod draws for it; or the screen a message put up; or none. false: still reading that mod's code. */
     boolean sync() {
-        copies.clear(); AbstractContainerMenu open = p.containerMenu == p.inventoryMenu ? null : p.containerMenu; if (!listen(open == menu ? null : open)) return false;
+        if (screen == null) byServer = false; copies.clear(); AbstractContainerMenu open = p.containerMenu == p.inventoryMenu ? null : p.containerMenu; if (!listen(open == menu ? null : open)) return false;
         if (open == null && menu != null) { if (screen != null && screen.has.get("menu") == menu) screen = null; menu = null; }
         if (open == null && screen != null && at != null && at.distSqr(p.blockPosition()) > 9) { at(screen.cls); run("walked off", () -> virtual(screen, "onClose", "()V")); screen = null; } // (no player walks with a screen up)
         if (open != null && open != menu) { menu = open; screen = null; String cls = Type.getInternalName(open.getClass()); if (!Mods.game(cls)) { var code = Mods.of(cls); if (code == null) { menu = null; return false; }
@@ -133,15 +133,22 @@ final class Client implements Paper.World {
     }
     /** Something on the screen: what it's called, what it is, and whether it's greyed out. */
     record Spot(Thing it, String says, boolean box, boolean grey) {}
+    /** x, y: where it's drawn; -1: not known. */
+    record Word(String says, int x, int y) {}
+    /** Line by line, as they're read: a thing, its name and its price stand side by side. */
+    private static List<String> rows(List<Word> all) {
+        List<List<Word>> rows = new ArrayList<>(); for (Word w : all) { List<Word> r = w.y < 0 ? null : rows.stream().filter(x -> x.get(0).y >= 0 && Math.abs(x.get(0).y - w.y) <= 6).findFirst().orElse(null); if (r == null) rows.add(r = new ArrayList<>()); r.add(w); }
+        return rows.stream().map(l -> String.join(", ", l.stream().sorted(java.util.Comparator.comparingInt(Word::x)).map(Word::says).toList())).toList();
+    }
     private static final String DRAW = "(Lnet/minecraft/client/gui/GuiGraphics;IIF)V";
     /** Draws it as his client would, and says what stands there; spots: what can be pressed or typed into. */
     List<String> draw(List<Spot> spots) {
-        if (screen == null) return List.of(); texts = new LinkedHashMap<>(); Thing s = screen; at(s.cls); run("drawing " + s.cls, 300, () -> virtual(s, "render", DRAW, pen(), -999, -999, 0f)); places = texts; Set<String> all = new LinkedHashSet<>(texts.keySet()); List<Spot> found = new ArrayList<>(); if (s.has.get("title") instanceof Component t && !t.getString().isBlank()) { Set<String> first = new LinkedHashSet<>(List.of(t.getString())); first.addAll(all); all = first; }
-        walk(s, found, all, Collections.newSetFromMap(new IdentityHashMap<>())); spots.addAll(found); for (Spot x : found) if (!x.box) all.remove(x.says); all.remove(""); return List.copyOf(all);
+        if (screen == null) return List.of(); texts = new ArrayList<>(); frames.clear(); Thing s = screen; at(s.cls); run("drawing " + s.cls, 300, () -> virtual(s, "render", DRAW, pen(), -999, -999, 0f)); places = texts; Set<String> more = new LinkedHashSet<>(), pressed = new HashSet<>(List.of("")); List<Spot> found = new ArrayList<>(); List<String> all = new ArrayList<>(); if (s.has.get("title") instanceof Component t && !t.getString().isBlank()) { all.add(t.getString()); pressed.add(t.getString()); }
+        walk(s, found, more, Collections.newSetFromMap(new IdentityHashMap<>())); spots.addAll(found); for (Spot x : found) if (!x.box) pressed.add(x.says); all.addAll(rows(places.stream().filter(w -> !pressed.contains(w.says)).toList())); for (Word w : places) pressed.add(w.says); for (String x : more) if (pressed.add(x)) all.add(x); return all;
     }
     private void walk(Object o, List<Spot> out, Set<String> words, Set<Object> been) {
         if (!(o instanceof Thing t) || !been.add(t)) return; if (t != screen) { if (off(t, "visible")) return; boolean box = is(t, "net/minecraft/client/gui/components/EditBox") || t.cls.matches(".*(TextBox|EditBox|TextField|TextArea)\\w*"); String says = t.says.isBlank() && t.name.isBlank() ? t.cls.replaceAll(".*[/$]", "").replaceAll("([a-z])([A-Z])", "$1 $2").toLowerCase() : t.says;
-                boolean said = !t.says.isBlank(); if (by(t, "renderWidget", DRAW) || by(t, "render", DRAW)) { var was = texts; texts = new LinkedHashMap<>(); run("drawing " + t.cls, 300, () -> virtual(t, by(t, "renderWidget", DRAW) ? "renderWidget" : "render", DRAW, pen(), -999, -999, 0f)); String own = String.join(" ", texts.keySet()); texts = was; if (!own.isBlank()) { says = own; said = true; } }
+                boolean said = !t.says.isBlank(); if (by(t, "renderWidget", DRAW) || by(t, "render", DRAW)) { var was = texts; texts = new ArrayList<>(); run("drawing " + t.cls, 300, () -> virtual(t, by(t, "renderWidget", DRAW) ? "renderWidget" : "render", DRAW, pen(), -999, -999, 0f)); String own = texts.stream().map(Word::says).distinct().collect(java.util.stream.Collectors.joining(" ")); texts = was; if (!own.isBlank()) { says = own; said = true; } }
                 if (box) out.add(new Spot(t, says.isBlank() ? t.name : says, true, off(t, "active"))); else if (presses(t)) out.add(new Spot(t, says.isBlank() ? t.name : says, false, off(t, "active"))); else if (said && !t.cls.endsWith("Tooltip")) words.add(says); }
         List<Object> in = new ArrayList<>(t.kids); if (t != screen && by(t, "children", "()Ljava/util/List;")) run("what's in " + t.cls, () -> { if (virtual(t, "children", "()Ljava/util/List;") instanceof Collection<?> l) in.addAll(l); }); // (a row of a list keeps its own)
         for (Object k : in) walk(k, out, words, been);
@@ -157,18 +164,20 @@ final class Client implements Paper.World {
             else if (by(t, "onPress", "()V")) virtual(t, "onPress", "()V"); else { double x = mid(t, "x", "width"), y = mid(t, "y", "height"); if (by(t, "onClick", "(DD)V")) virtual(t, "onClick", "(DD)V", x, y); else virtual(t, "mouseClicked", "(DDI)Z", x, y, 0); } });
         shift = false; flush();
     }
-    boolean clicks() { return screen != null && by(screen, "mouseClicked", "(DDI)Z"); }
+    /** The screen that's up has its own idea of that; its mod's code is the one that runs from here on. */
+    private boolean own(String name, String desc) { if (screen == null) return false; at(screen.cls); return by(screen, name, desc); }
+    boolean clicks() { return own("mouseClicked", "(DDI)Z"); }
     /** A click on something the screen drew itself, where it stands. false: that screen takes no clicks of its own. */
-    boolean click(String text) { int[] at = places.get(text); if (at == null || !clicks()) return false; Thing s = screen; run("a click on " + text, () -> { virtual(s, "mouseClicked", "(DDI)Z", at[0] + 1d, at[1] + 1d, 0); if (by(s, "mouseReleased", "(DDI)Z")) virtual(s, "mouseReleased", "(DDI)Z", at[0] + 1d, at[1] + 1d, 0); }); flush(); return true; }
+    boolean click(Word w) { if (!clicks()) return false; Thing s = screen; run("a click on " + w.says, () -> { virtual(s, "mouseClicked", "(DDI)Z", w.x + 1d, w.y + 1d, 0); if (by(s, "mouseReleased", "(DDI)Z")) virtual(s, "mouseReleased", "(DDI)Z", w.x + 1d, w.y + 1d, 0); }); flush(); return true; }
     private static final String SLOT = "(Lnet/minecraft/world/inventory/Slot;IILnet/minecraft/world/inventory/ClickType;)V", WHEEL = "(DDDD)Z";
     /** A click on a slot of the window, where its screen has a say in that. false: it has none. */
-    boolean slot(AbstractContainerMenu m, int i, int button, ClickType how) { Thing s = screen; if (s == null || m != menu || !by(s, "slotClicked", SLOT)) return false; shift = how == ClickType.QUICK_MOVE; run("a click on slot " + i, () -> virtual(s, "slotClicked", SLOT, i < 0 ? null : m.getSlot(i), i, button, how)); shift = false; flush(); return true; }
+    boolean slot(AbstractContainerMenu m, int i, int button, ClickType how) { Thing s = screen; if (m != menu || !own("slotClicked", SLOT)) return false; shift = how == ClickType.QUICK_MOVE; run("a click on slot " + i, () -> virtual(s, "slotClicked", SLOT, i < 0 ? null : m.getSlot(i), i, button, how)); shift = false; flush(); return true; }
     /** The wheel, over one thing after another till one of them takes it. */
-    boolean scroll(int by) { Thing s = screen; boolean[] did = {false}; run("the wheel", () -> { if (by(s, "mouseScrolled", WHEEL)) for (int[] at : places.values()) if (!did[0]) did[0] = whole(virtual(s, "mouseScrolled", WHEEL, at[0] + 1d, at[1] + 1d, 0d, (double) by)) == 1;
+    boolean scroll(int by) { Thing s = screen; boolean[] did = {false}; boolean own = own("mouseScrolled", WHEEL); run("the wheel", () -> { if (own) for (Word w : places) if (!did[0]) did[0] = whole(virtual(s, "mouseScrolled", WHEEL, w.x + 1d, w.y + 1d, 0d, (double) by)) == 1;
         for (Object k : s.kids) if (!did[0] && k instanceof Thing t && by(t, "mouseScrolled", WHEEL)) did[0] = whole(virtual(t, "mouseScrolled", WHEEL, mid(t, "x", "width"), mid(t, "y", "height"), 0d, (double) by)) == 1; }); flush(); return did[0]; }
     /** Letters typed with no box to type them in, or Enter. false: that screen takes none. */
-    boolean letters(String text) { Thing s = screen; if (!by(s, "charTyped", "(CI)Z")) return false; run("typing", () -> { for (char c : text.toCharArray()) virtual(s, "charTyped", "(CI)Z", (int) c, 0); }); flush(); return true; }
-    boolean enter() { Thing s = screen; if (!by(s, "keyPressed", "(III)Z")) return false; run("Enter", () -> virtual(s, "keyPressed", "(III)Z", 257, 28, 0)); flush(); return true; }
+    boolean letters(String text) { Thing s = screen; if (!own("charTyped", "(CI)Z")) return false; run("typing", () -> { for (char c : text.toCharArray()) virtual(s, "charTyped", "(CI)Z", (int) c, 0); }); flush(); return true; }
+    boolean enter() { Thing s = screen; if (!own("keyPressed", "(III)Z")) return false; run("Enter", () -> virtual(s, "keyPressed", "(III)Z", 257, 28, 0)); flush(); return true; }
     private static double mid(Thing t, String from, String size) { return (t.has.get(from) instanceof Integer i ? i : 0) + (t.has.get(size) instanceof Integer i ? i : 0) / 2.0; }
     /** Typed into a box, all that stood there replaced. */
     void type(Spot s, String text) { Object max = s.it.has.get("maxLength"); String t = max instanceof Integer n && text.length() > n ? text.substring(0, n) : text; run("typing", () -> { s.it.has.put("value", t); if (s.it.has.get("responder") instanceof Fn f) paper.apply(f, new Object[] {t}, Type.VOID_TYPE); }); flush(); }
@@ -332,12 +341,16 @@ final class Client implements Paper.World {
         return b.equals("Screen") && a.endsWith("Screen") || b.equals("AbstractContainerScreen") && is.contains("/screens/inventory/");
     }
     private String words(Object o) {
-        if (o instanceof Component c) return c.getString(); if (o instanceof String s) return s; if (o instanceof FormattedText f) return f.getString(); if (o instanceof ItemStack s) return s.isEmpty() ? null : s.getCount() + " " + BuiltInRegistries.ITEM.getKey(s.getItem());
+        if (o instanceof Component c) return c.getString(); if (o instanceof String s) return s; if (o instanceof FormattedText f) return f.getString(); if (o instanceof ItemStack s) return s.isEmpty() ? null : Stacks.say(s);
         if (o instanceof FormattedCharSequence f) { StringBuilder b = new StringBuilder(); f.accept((i, st, ch) -> { b.appendCodePoint(ch); return true; }); return b.toString(); } if (o instanceof Optional<?> x) return x.map(this::words).orElse(null);
         if (o instanceof Collection<?> l && !l.isEmpty() && l.size() <= 60) { List<String> all = new ArrayList<>(); for (Object x : l) { String s = words(x); if (s != null && !s.isBlank()) all.add(s); } return all.isEmpty() ? null : String.join(" / ", all); } return null;
     }
     private String words(Object[] a) { List<String> all = new ArrayList<>(); boolean text = false; for (Object o : a) text |= !(o instanceof String) && !(o instanceof ItemStack) && words(o) != null; for (Object o : a) { String s = text && o instanceof String ? null : words(o); if (s != null && !s.isBlank()) all.add(s); } return all.isEmpty() ? null : String.join(" ", all); }
-    private void wrote(String s, Object[] a) { int[] at = {0, 0}; int n = 0; for (Object o : a) if (o instanceof Integer || o instanceof Float) { at[n++] = ((Number) o).intValue(); if (n == 2) break; } texts.putIfAbsent(s, at); }
+    private void wrote(String s, Object[] a) {
+        int[] at = {-1, -1}; int n = 0; for (Object o : a) if (n < 2 && (o instanceof Integer || o instanceof Float || o instanceof Unknown)) at[n++] = o instanceof Number i ? i.intValue() : -1; int x = at[0], y = at[1], h = Arrays.stream(a).anyMatch(o -> o instanceof ItemStack) ? 16 : 9;
+        for (int[] f : frames) if (y >= 0 && (y + h <= f[1] || y >= f[3] || x >= f[2])) return; // (a list draws more than its frame shows)
+        for (Word w : texts) if (w.says.equals(s) && Math.abs(w.x - x) < 2 && Math.abs(w.y - y) < 2) return; texts.add(new Word(s, x, y)); // (its shadow)
+    }
     private void take(Thing on, String name, Object[] a) {
         for (Object o : a) if (o instanceof Fn f) { boolean does = f.as.getReturnType() == Type.VOID_TYPE; if (does && !name.equals("<init>") && NOW.matcher(name).matches()) { Type[] in = f.as.getArgumentTypes(); Object[] with = new Object[in.length]; for (int i = 0; i < with.length; i++) with[i] = none(in[i]); paper.apply(f, with, Type.VOID_TYPE); }
                 else if (name.toLowerCase().contains("responder") || name.toLowerCase().contains("onchanged")) on.has.put("responder", f); else if (does && !NO_CLICK.matcher(name).matches()) on.clicks.put(name, f); }
@@ -356,7 +369,7 @@ final class Client implements Paper.World {
         if (owner.contains("/client/event/InputEvent")) { if (name.equals("getKey") || name.equals("getAction") || name.equals("getButton")) return 1; }
         if (owner.equals("java/util/ServiceLoader$Provider")) return on; if (on.cls.endsWith("KeyConflictContext") && name.equals("isActive")) return on.name.equals("UNIVERSAL") || on.name.equals("GUI") == (screen != null) ? 1 : 0;
         if (on == font || is(on, "net/minecraft/client/gui/Font")) { String s = a.length > 0 ? words(a[0]) : null; if (name.equals("width")) return s == null ? 0 : 6 * s.length(); if (name.equals("plainSubstrByWidth") && a[1] instanceof Integer n && s != null) return s.substring(0, Math.max(0, Math.min(s.length(), n / 6))); if (name.equals("split") && a[0] instanceof FormattedText f) return new ArrayList<>(List.of(net.minecraft.locale.Language.getInstance().getVisualOrder(f))); return none(ret); }
-        if (on.cls.endsWith("GuiGraphics") || is(on, "net/minecraft/client/gui/GuiGraphics")) { if (DRAWS.matcher(name).matches()) { String s = words(a); if (s != null) wrote(s, a); } if (name.equals("guiWidth")) return 427; if (name.equals("guiHeight")) return 240; return none(ret); }
+        if (on.cls.endsWith("GuiGraphics") || is(on, "net/minecraft/client/gui/GuiGraphics")) { if (DRAWS.matcher(name).matches()) { String s = words(a); if (s != null) wrote(s, a); } if (name.equals("guiWidth")) return 427; if (name.equals("guiHeight")) return 240; if (name.equals("enableScissor") && a.length == 4) frames.push(Arrays.stream(a).allMatch(Integer.class::isInstance) ? Arrays.stream(a).mapToInt(Client::whole).toArray() : new int[] {0, 0, 427, 240}); if (name.equals("disableScissor")) frames.poll(); return none(ret); }
         boolean screens = is(on, "net/minecraft/client/gui/screens/Screen") || on == screen;
         if (name.equals("<init>")) { for (Object o : a) { if (o instanceof AbstractContainerMenu) on.has.putIfAbsent("menu", o); if (o instanceof Component) on.has.putIfAbsent(screens ? "title" : "message", o); } if (screens) return null; int n = 0; while (n < 4 && n < a.length && a[n] instanceof Integer) n++; if (n == 4) { on.has.put("x", a[0]); on.has.put("y", a[1]); on.has.put("width", a[2]); on.has.put("height", a[3]); } String s = words(a); if (s != null) on.says = s; take(on, name, a); return null; }
         if (screens) switch (name) {

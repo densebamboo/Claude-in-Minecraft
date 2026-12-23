@@ -213,10 +213,13 @@ final class Paper {
         if (v instanceof Fn f && t != Object.class) { Object p = proxy(f); return p != null && t.isInstance(p) ? p : NO; }
         return t.isInstance(v) ? v : NO;
     }
+    private final Map<Class<?>, Constructor<?>[]> news = new HashMap<>();
+    /** None where one of them takes what no server has; asked once, for each time the game looks for that class anew. */
+    private static Constructor<?>[] news(Class<?> k) { try { return k.getDeclaredConstructors(); } catch (LinkageError | RuntimeException e) { return new Constructor<?>[0]; } }
     /** new: the real thing where the server has its class and takes these values, else a Thing its constructor is run on. */
     Object make(String cls, String desc, Object[] a, Thing t) {
         Class<?> k = t != null || starting && runs(cls) && (node(cls).access & Opcodes.ACC_RECORD) == 0 ? null : real(cls);
-        if (k != null) try { for (Constructor<?> c : k.getDeclaredConstructors()) { if (!Type.getConstructorDescriptor(c).equals(desc)) continue; Object[] args = given(c.getParameterTypes(), a); if (args == null || !w.may(null, cls, "<init>")) break;
+        if (k != null) try { for (Constructor<?> c : news.computeIfAbsent(k, Paper::news)) { if (!Type.getConstructorDescriptor(c).equals(desc)) continue; Object[] args = given(c.getParameterTypes(), a); if (args == null || !w.may(null, cls, "<init>")) break;
                 if (!(Modifier.isPublic(c.getModifiers()) && Modifier.isPublic(k.getModifiers()))) c.setAccessible(true); Object o = c.newInstance(args); w.own(o); return o; } }
             catch (InvocationTargetException e) { if (!(e.getCause() instanceof LinkageError || String.valueOf(e.getCause().getMessage()).startsWith("Attempted to load class"))) throw new Thrown(e.getCause()); } catch (ReflectiveOperationException | LinkageError | RuntimeException e) { if (e instanceof Thrown || e instanceof Enough) throw (RuntimeException) e; } // (one that needs what no server has: made on paper)
         if (t == null) t = new Thing(cls); if (starting) born.put(cls, t); init(cls, desc, t, a); return t;

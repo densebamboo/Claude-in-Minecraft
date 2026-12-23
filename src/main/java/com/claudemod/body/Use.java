@@ -28,7 +28,7 @@ import net.minecraft.world.phys.Vec3;
 /** The right button: on a block, on a creature, or just with what's in his hand; held as long as the thing wants it. It tells what the game made of it. */
 final class Use implements Move {
     private final BlockPos block; private final Entity who; private final String with; private final boolean crouch; private final int hold; private int times;
-    private int at, held, done, since = -1; private Walk way; private double near = 3; private boolean clicked; private String what; private BlockState was; private Map<Item, Integer> had; private ItemStack stack; private float health; private int food, levels; private Map<Holder<MobEffect>, Integer> effects; private Entity rode; private boolean slept, took; private List<String> all = new ArrayList<>();
+    private int at, held, done, since = -1; private Walk way; private boolean clicked; private String what; private BlockState was; private Map<Item, Integer> had; private ItemStack stack; private float health; private int food, levels; private Map<Holder<MobEffect>, Integer> effects; private Entity rode; private boolean slept, took; private List<String> all = new ArrayList<>();
 
     /** block or who: what the click goes on; neither: the thing in his hand. with: what's in that hand; null: as it is, "": nothing. hold: ticks to keep one down that has no end of its own (a bow). */
     Use(BlockPos block, Entity who, String with, boolean crouch, int times, int hold) { this.block = block; this.who = who; this.with = with; this.crouch = crouch; this.times = Math.max(1, times); this.hold = hold <= 0 ? 20 : hold; what = who != null ? who.getName().getString() : block != null ? "what's at " + block.toShortString() : with == null || with.isEmpty() ? "what's in your hand" : with; }
@@ -40,17 +40,19 @@ final class Use implements Move {
         if (g.isUsingItem() && clicked) { ItemStack s = g.getUseItem(); boolean own = s.getUseDuration(g) < 72000; if (own ? !s.useOnRelease() || g.getUseItemRemainingTicks() > 0 : held < hold) { k.use = g.getUsedItemHand(); held++; } since = 0; return null; } // (let go by leaving the key alone)
         if (since < 0) {
             if (with != null) { int slot = slot(g); if (slot < 0) return End.cant(with.isEmpty() ? "both your hands and your pack are full: no empty hand" : "there's no " + with + " on you"); if (slot != g.getInventory().selected) { k.slot = slot; return null; } }
-            if (who != null && !who.isAlive()) return End.cant(what + " is gone"); BlockHitResult hit = block == null ? null : sight(g, block); if (block != null && g.level().getBlockState(block).isAir() && Keys.open(g, g.getEyePosition(), Vec3.atCenterOf(block))) return End.cant("there's nothing at " + block.toShortString());
-            if (way != null || who != null && !Keys.reaches(g, who) || block != null && hit == null) { // shortcut: he ends beside it and may have a wall between, till Walk takes a spot to see it from (B1, with dig)
-                if (way == null) way = new Walk(() -> who != null ? who.blockPosition() : block, near); End e = way.tick(g, k); if (e == null) return null; way = null; if (!e.ok()) return e; hit = block == null ? null : sight(g, block);
-                if (who != null ? !Keys.reaches(g, who) : hit == null) { if (near == 3) { near = 1.5; return null; } return End.cant("something stands between you and " + what + ", " + far(g, who != null ? Keys.aim(g, who) : Vec3.atCenterOf(block))); } }
+            if (who != null && !who.isAlive()) return End.cant(what + " is gone"); Vec3 eye = eye(g, g.position()); BlockHitResult hit = block == null ? null : sight(g, eye, block); if (block != null && g.level().getBlockState(block).isAir() && Keys.open(g, g.getEyePosition(), Vec3.atCenterOf(block))) return End.cant("there's nothing at " + block.toShortString());
+            if (way != null || (who != null || block != null) && !from(g, eye)) {
+                if (way == null) way = new Walk(() -> who != null ? who.blockPosition() : block, 6, v -> from(g, eye(g, v)), true, false); End e = way.tick(g, k); if (e == null) return null; way = null; return e.ok() ? null : e; }
             k.look = who != null ? Keys.aim(g, who) : hit == null ? null : hit.getLocation(); k.sneak = crouch; if (block != null) { what = BuiltInRegistries.BLOCK.getKey(g.level().getBlockState(block).getBlock()).getPath() + " at " + block.toShortString(); if (wet(g, block)) hit = null; } // (a click goes through water: the bucket finds it by where he looks)
             k.exact = k.look != null; if (at++ < 1) return null; HitResult on = hit; k.work = () -> { took |= click(g, on); clicked = true; }; since = 0; return null; // (his eyes and his crouch first, the click a tick later)
         }
         if (!c.sync() || ++since < (times > 1 ? 4 : 5)) return null; done++; if (--times > 0) { since = -1; at = 0; held = 0; clicked = false; return null; } // (four ticks between two clicks: the game's own pace for a button held)
         return over(g, c);
     }
-    private static String far(ClaudeEntity g, Vec3 p) { return String.format("%.1f blocks from your eyes", g.getEyePosition().distanceTo(p)); }
+    /** Where his eyes are for that click, when he stands there. */
+    private Vec3 eye(ClaudeEntity g, Vec3 at) { return at.add(0, crouch ? g.getEyeHeight(net.minecraft.world.entity.Pose.CROUCHING) : g.getEyeHeight(), 0); }
+    /** With his eyes there, he can click it. */
+    private boolean from(ClaudeEntity g, Vec3 eye) { if (block != null) return sight(g, eye, block) != null; Vec3 at = Keys.near(eye, who); return eye.distanceTo(at) <= g.entityInteractionRange() && Keys.open(g, eye, at); }
 
     private int slot(ClaudeEntity g) {
         var inv = g.getInventory(); if (with.isEmpty()) { if (inv.getSelected().isEmpty()) return inv.selected; for (int i = 0; i < 36; i++) if (inv.items.get(i).isEmpty()) return i; return -1; }
@@ -58,8 +60,9 @@ final class Use implements Move {
     }
     private static boolean wet(ClaudeEntity g, BlockPos p) { BlockState s = g.level().getBlockState(p); return !s.getFluidState().isEmpty() && s.getShape(g.level(), p).isEmpty(); }
     /** A point of that block his crosshair can be on, nothing between; null: none in reach. */
-    static BlockHitResult sight(ClaudeEntity g, BlockPos p) {
-        Vec3 eye = g.getEyePosition(); double r = g.blockInteractionRange(); BlockHitResult best = null; var through = !wet(g, p) ? ClipContext.Fluid.NONE : g.level().getFluidState(p).isSource() ? ClipContext.Fluid.SOURCE_ONLY : ClipContext.Fluid.ANY; var shape = g.level().getBlockState(p).getShape(g.level(), p, net.minecraft.world.phys.shapes.CollisionContext.of(g));
+    static BlockHitResult sight(ClaudeEntity g, BlockPos p) { return sight(g, g.getEyePosition(), p); }
+    private static BlockHitResult sight(ClaudeEntity g, Vec3 eye, BlockPos p) {
+        double r = g.blockInteractionRange(); BlockHitResult best = null; var through = !wet(g, p) ? ClipContext.Fluid.NONE : g.level().getFluidState(p).isSource() ? ClipContext.Fluid.SOURCE_ONLY : ClipContext.Fluid.ANY; var shape = g.level().getBlockState(p).getShape(g.level(), p, net.minecraft.world.phys.shapes.CollisionContext.of(g));
         for (AABB b : shape.isEmpty() ? List.of(new AABB(0, 0, 0, 1, 1, 1)) : shape.toAabbs()) for (double x : new double[] {0.5, 0.1, 0.9}) for (double y : new double[] {0.5, 0.1, 0.9}) for (double z : new double[] {0.5, 0.1, 0.9}) {
             Vec3 to = new Vec3(p.getX() + b.minX + x * b.getXsize(), p.getY() + b.minY + y * b.getYsize(), p.getZ() + b.minZ + z * b.getZsize()); BlockHitResult h = g.level().clip(new ClipContext(eye, to.add(to.subtract(eye).normalize()), ClipContext.Block.OUTLINE, through, g));
             if (h.getType() == HitResult.Type.BLOCK && h.getBlockPos().equals(p) && h.getLocation().distanceToSqr(eye) <= r * r) { if (x == 0.5 && y == 0.5 && z == 0.5) return h; if (best == null) best = h; } }

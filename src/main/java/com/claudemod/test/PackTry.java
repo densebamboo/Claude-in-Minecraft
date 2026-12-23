@@ -83,17 +83,25 @@ final class PackTry {
             /item replace entity @s hotbar.0 with bread 5
             /item replace entity @s weapon.offhand with othermod:till
             /item replace entity @s hotbar.1 with othermod:till
-            use with othermod:till => You have 40 coins.*ware 2: 14 coins
+            use with othermod:till => You have 40 coins.*ware 1, 14 coins.*ware 2, 14 coins
+            press - => pressed "-"
+            ran - 1
             press ware 1 => clicked on
             ran buy 1
-            press scroll down => ware 3: 21 coins
+            press scroll down => ware 3, 14 coins
             press ware 3 => clicked on
             ran buy 3
             press slot 54 => clicked on slot 54
             ran sell 5
+            press bread => clicked on slot 54 of your pack
+            ran sell 5
             press slot 0 => On your cursor: 1 emerald
             press slot 1 => 1: 1 emerald
             press close => No window is open
+            /item replace entity @s weapon.mainhand with stick
+            key othermod cheat => not sent.*grant
+            ran
+            /item replace entity @s weapon.mainhand with air
             key othermod cheat => Cheats
             type rsgj => not sent.*set_rule.*not sent.*set_speed.*not sent.*grant.*not sent.*jump
             ran
@@ -159,6 +167,14 @@ final class PackTry {
             /give @s bucket
             /setblock ~-1 ~-1 ~ water
             use block ~-1 ~-1 ~ with bucket => water_bucket
+            /fill ~-4 ~ ~-4 ~4 ~2 ~4 air
+            /fill ~-4 ~-1 ~-4 ~4 ~-1 ~4 stone
+            /execute at @s align xyz run tp @s ~0.5 ~ ~0.5
+            wait 5
+            /setblock ~1 ~ ~ stone
+            /setblock ~1 ~1 ~ stone_slab
+            /setblock ~2 ~1 ~ note_block
+            use crouched block ~2 ~1 ~ => note 0 -> 1
             look => No window is open""",
         // Out of what's on him, through the recipe tree: by hand, at a table, short of something, not made in a grid at all; and a furnace.
         3115, """

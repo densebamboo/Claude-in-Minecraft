@@ -209,6 +209,18 @@ public final class Perception {
         }, lv -> Boolean.TRUE);
         return ok == null || ok;
     }
+    /** Where his eyes can be without a step: as he stands, or leaning out over an edge, sneaking. */
+    public static List<Vec3> eyes(ClaudeEntity g) {
+        ServerLevel l = g.serverLevel(); Vec3 eye = g.getEyePosition(); List<Vec3> out = new ArrayList<>(List.of(eye));
+        for (int k = 0; k < 4; k++) { Vec3 e = eye.add(k == 0 ? 0.79 : k == 1 ? -0.79 : 0, -0.35, k == 2 ? 0.79 : k == 3 ? -0.79 : 0); if (clear(l, eye, e) && !l.getBlockState(BlockPos.containing(e)).canOcclude()) out.add(e); }
+        return out;
+    }
+    /** That cell seen from there, however far off: a side it turns to that eye is open, and nothing opaque before its middle or that side. */
+    public static boolean sees(ServerLevel level, Vec3 eye, BlockPos q) {
+        Vec3 at = Vec3.atCenterOf(q), d = eye.subtract(at); List<Vec3> to = new ArrayList<>();
+        for (var a : net.minecraft.core.Direction.Axis.values()) { double off = d.get(a); BlockPos by = q.relative(a, off > 0 ? 1 : -1); if (Math.abs(off) > 0.51 && level.isLoaded(by) && !level.getBlockState(by).isSolidRender(level, by)) to.add(at.with(a, at.get(a) + 0.49 * Math.signum(off))); }
+        return !to.isEmpty() && (clear(level, eye, at) || to.stream().anyMatch(p -> clear(level, eye, p)));
+    }
     /**
      * What of a block a look stops at. One the game takes for solid: its shape. The others: what its own camera stops at, so a door, a shulker box, a bed; nothing of glass, bars and whatever he walks through.
      * And see-through besides: ice and the like, what's climbed (a ladder's rungs), leaves (clear() counts them).

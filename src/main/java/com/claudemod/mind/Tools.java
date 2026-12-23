@@ -387,7 +387,7 @@ public final class Tools {
         BlockPos q = xyz(at);
         if (q != null) { if (!level.isLoaded(q) || Primitives.knownHow(g, them(g), level, q) == null) return "You haven't seen " + Job.xyz(q) + ": something is in the way, or it's too far.";
             BlockState s = level.getBlockState(q); String owner = whose(g, q); return Job.xyz(q) + ": " + (s.isAir() ? "nothing, open air" : s.toString().replaceFirst("^Block\\{(.*?)}", "$1")) + (owner == null ? "" : ", " + owner + "'s") + "." + com.claudemod.director.Shown.of(g, level, q) + com.claudemod.director.ClientEcho.offer(g, q); }
-        String f = Hands.find(g, them(g), new Step("find", at, 1)); return f.contains("none in sight") ? "No " + at + " in your sight within 24 blocks. There may be one behind a wall or round a corner." + Mind.lastSaw(g, at) : f;
+        String f = Hands.find(g, them(g), new Step("find", at, 1)); var none = Pattern.compile("none in sight( within \\d+)?").matcher(f); return none.find() ? "No " + at + " in your sight" + (none.group(1) == null ? "" : none.group(1) + " blocks, and you looked no farther") + ". There may be one behind a wall or round a corner." + Mind.lastSaw(g, at) : f;
     }
 
     private static String around(ClaudeEntity g, ServerLevel level) {

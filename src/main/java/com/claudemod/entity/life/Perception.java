@@ -107,6 +107,7 @@ public final class Perception {
         if (now % 20 == 9) drips(g, level); // (the drips he can see under a block with lava or water on it, each second: the client's own particles)
         if (now % 20 == 12) scanStructures(g, level); // (the structures he can see, each second)
         if (now % FarSight.SCAN_EVERY == 23) FarSight.scan(g, level, false); // (far off, every 3 s: his rays out to 320, the Nether's fog at 96)
+        else if (now % 15 == 8 && com.claudemod.body.Body.on()) FarSight.scan(g, level, false, Math.floorMod(now - 23, FarSight.SCAN_EVERY) / 15); // (and between them right, behind and left of him: an arena 45 off behind him he never knew of, stage 3124)
         if (now % 20 == 7) scanSigns(g, level); // (the hazard blocks he can see, each second)
         if (now % 20 == 17) earLava(g, level); // (the lava he can hear, each second: the client's own sampling)
         if (now % 4 != 0) return;
@@ -584,8 +585,6 @@ public final class Perception {
         }
         /** In words: what it looks like, by what, and how far it goes as far as he has seen. */
         public String told() { return (sure ? "" : "maybe ") + "a " + id.replace('_', ' ') + " (by its " + block + "), from " + minX + " " + minY + " " + minZ + " to " + maxX + " " + maxY + " " + maxZ + " as far as you've seen"; }
-        /** The same with no name to it: what he saw, for a mind that names things itself. */
-        public String plain() { return block + (cells.size() > 1 ? " and the like" : "") + ", from " + minX + " " + minY + " " + minZ + " to " + maxX + " " + maxY + " " + maxZ + " as far as you've seen"; }
         void add(BlockPos p, int now) {
             if (cells.size() < 4096) cells.add(p.immutable()); // (a fortress is thousands of bricks: its first 512 seen were all the search had to go on)
             minX = Math.min(minX, p.getX()); minY = Math.min(minY, p.getY()); minZ = Math.min(minZ, p.getZ()); maxX = Math.max(maxX, p.getX()); maxY = Math.max(maxY, p.getY()); maxZ = Math.max(maxZ, p.getZ());

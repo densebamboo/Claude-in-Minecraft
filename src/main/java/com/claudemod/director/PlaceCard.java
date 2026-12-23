@@ -149,7 +149,7 @@ public final class PlaceCard {
     }
     private static Map<Biome, Set<Block>> grown; // (static: fields added live start null)
     /** What a biome's own features put on its land, any mod's: every block their data names (a tree's stem, cap and lights, an ore), or that carries a feature's own name (glowstone). A crimson forest's stems, shroomlight and glowstone passed for a player's walls round a fortress (stage 3037). */
-    static synchronized boolean grows(ServerLevel level, Holder<Biome> h, Block b) {
+    public static synchronized boolean grows(ServerLevel level, Holder<Biome> h, Block b) {
         if (grown == null) grown = new HashMap<>();
         return grown.computeIfAbsent(h.value(), k -> { Set<Block> out = new java.util.HashSet<>(); var ops = level.registryAccess().createSerializationContext(JsonOps.INSTANCE);
             for (var step : k.getGenerationSettings().features()) for (var f : step) { f.unwrapKey().ifPresent(x -> BuiltInRegistries.BLOCK.getOptional(x.location()).ifPresent(out::add));

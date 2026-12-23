@@ -401,7 +401,7 @@ public final class Tools {
         b.append("\nBlocks in your sight, the nearest of each kind: ").append(blocks(g, level)); List<BlockPos> doors = new ArrayList<>(); BlockPos me = g.blockPosition();
         for (BlockPos q : BlockPos.betweenClosed(me.offset(-32, -8, -32), me.offset(32, 10, 32))) { if (!level.isLoaded(q)) continue; BlockState s = level.getBlockState(q); if (s.getBlock() instanceof DoorBlock && s.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER && ClaudeLife.canSee(g, level, q)) doors.add(q.immutable()); }
         doors.sort(Comparator.comparingDouble(q -> q.distSqr(me))); doors.forEach(q -> shown(g, level, q)); if (!doors.isEmpty()) b.append("\nDoors you see: ").append(String.join("; ", doors.stream().limit(12).map(q -> doorway(g, level, q)).toList()));
-        var far = Perception.landmarks(g); if (!far.isEmpty()) b.append("\nSeen before, further off: ").append(String.join("; ", far.stream().limit(6).map(Perception.Sighting::plain).toList()));
+        String far = FarSight.standing(g, level), land = FarSight.land(g); if (!far.isEmpty()) b.append("\nStanding further off, not plain land, as much of each as you've seen: ").append(far).append("."); if (!land.isEmpty()) b.append("\nThe land further off: ").append(land).append(".");
         return b.append("\n").append(Clocks.describe(g, level).trim()).toString();
     }
 

@@ -187,6 +187,12 @@ final class PackTry {
             take elytra => you wear no elytra
             /item replace entity @s armor.head with carved_pumpkin[enchantments={levels:{"minecraft:binding_curse":1}}]
             take carved_pumpkin => doesn't come off
+            /fill ~1 ~ ~-1 ~4 ~2 ~1 air
+            /setblock ~2 ~ ~ white_bed[part=foot,facing=east]
+            /setblock ~3 ~ ~ white_bed[part=head,facing=east]
+            /time set 14000
+            wait 2
+            use block ~2 ~ ~ => you're in the bed
             look => No window is open""",
         // Out of what's on him, through the recipe tree: by hand, at a table, short of something, not made in a grid at all; and a furnace.
         3115, """

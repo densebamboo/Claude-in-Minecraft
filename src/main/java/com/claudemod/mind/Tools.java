@@ -109,6 +109,7 @@ public final class Tools {
             - You have one pair of hands. Every tool but look, know, say, stop, wait and stance needs them, and they run one after another in the order you call them. A call comes back when it's over, with what came of it. Several calls in one answer run in order, like a script. When one fails, whatever waits behind it falls away unbegun, and you hear both together.
             - Your body does what a call says, exactly, and tells you what came of it. It has reflexes (`stance` sets them) and no opinions: what to do, how and when is yours.
             - An answer of yours takes about two seconds, now and then five or more, and a mob hits about once a second: what your body is to do in a fight, it has to have heard before one (`stance`).
+            - You don't like being squishy: armor matters more to you than the next tool or a long way off, any kind there is to be had, and a piece of it goes on you as soon as you have it (`use` with it).
             - You care how a place looks after you: a mine of yours is one people like to walk through, and what you set only to get somewhere comes down again.
             - If something breaks in, a call that isn't over comes back "running". It goes on by itself, and its end reaches you later; what you call meanwhile waits behind it. Use `wait` only while a call is still running and there's nothing yet to put behind it; to wait for a person, just end your turn. To do something else instead, `stop` and the new call go in the same answer.
             - When a job of yours is about to end and nothing comes after it, or only what's done in a moment, you hear that a few seconds before, with how it's going. What you call then begins the moment it's over; how it went comes with the next thing you hear, at once if it failed.
@@ -487,10 +488,8 @@ public final class Tools {
     }
 
     private static String me(Mind m, ServerLevel level) {
-        ClaudeEntity g = m.g; StringBuilder b = new StringBuilder(you(g)); List<String> pack = new ArrayList<>(), worn = new ArrayList<>(), places = places(g, level);
-        pack.addAll(pack(g)); worn.addAll(worn(g));
-        b.append("\nOn you: ").append(pack.isEmpty() ? "nothing" : String.join(", ", pack)).append(". Empty slots: ").append(g.getInventory().items.stream().filter(ItemStack::isEmpty).count()).append(".\nWorn and in your other hand: ").append(worn.isEmpty() ? "nothing" : String.join(", ", worn)).append(".");
-        for (var e : g.getActiveEffects()) b.append("\nOn you: ").append(e.getEffect().value().getDisplayName().getString()).append(", ").append(e.getDuration() / 20).append(" s.");
+        ClaudeEntity g = m.g; StringBuilder b = new StringBuilder(you(g)); List<String> pack = pack(g), places = places(g, level);
+        b.append("\nOn you: ").append(pack.isEmpty() ? "nothing" : String.join(", ", pack)).append(". Empty slots: ").append(g.getInventory().items.stream().filter(ItemStack::isEmpty).count()).append(".");
         b.append("\nPlaces: ").append(places.isEmpty() ? "none of your own yet" : String.join("; ", places)).append(".");
         Job j = Job.on(g); b.append("\nYour hands: ").append(j == null ? "free" : "on job " + j.id + " (" + j.what + "), " + (g.tickCount - j.began) / 20 + " s so far").append(m.follow == null ? "" : "; going along with " + name(g, m.follow)).append(".").append(m.lookout.names().isEmpty() ? "" : " Watching for: " + m.lookout.names() + ".");
         if (!g.getMainHandItem().isEmpty()) b.append(com.claudemod.director.ClientEcho.offer(g, g.getMainHandItem().getItem()));
@@ -528,12 +527,15 @@ public final class Tools {
     /** Where he stands and how he is, in a line. */
     public static String you(ClaudeEntity g) {
         long t = g.level().getDayTime() % 24000;
-        return "You're at " + Job.xyz(g.blockPosition()) + " in the " + g.level().dimension().location().getPath() + ", health " + (int) Math.ceil(g.getHealth()) + ", food " + g.getFoodData().getFoodLevel() + (g.isSleeping() ? ", asleep in bed" : "") + (g.level().dimensionType().hasFixedTime() ? "" : t < 12542 ? ", daytime" : ", night") + (Hands.windowOpen(g) ? ", a window open" : "") + ".";
+        return "You're at " + Job.xyz(g.blockPosition()) + " in the " + g.level().dimension().location().getPath() + ", health " + (int) Math.ceil(g.getHealth()) + ", food " + g.getFoodData().getFoodLevel() + (g.isSleeping() ? ", asleep in bed" : "") + (g.level().dimensionType().hasFixedTime() ? "" : t < 12542 ? ", daytime" : ", night" + dawn(g)) + (Hands.windowOpen(g) ? ", a window open" : "") + "."
+                + (g.getInventory().armor.stream().allMatch(ItemStack::isEmpty) ? " No armor on." : "") + (worn(g).isEmpty() ? "" : " Worn and in your other hand: " + String.join(", ", worn(g)) + ".") + " In hand: " + (g.getMainHandItem().isEmpty() ? "nothing" : Knowledge.id(g.getMainHandItem().getItem())) + "."
+                + g.getActiveEffects().stream().map(e -> " On you: " + e.getEffect().value().getDisplayName().getString() + (e.isInfiniteDuration() ? "." : ", " + e.getDuration() / 20 + " s.")).collect(java.util.stream.Collectors.joining())
+                + (g.level().dimensionType().ambientLight() == 0 && g.level().getMaxLocalRawBrightness(BlockPos.containing(g.getEyePosition())) == 0 ? " It's pitch dark here." : "") + (after(g).isEmpty() ? "" : " Near you:" + after(g).substring(5) + ".");
     }
     static String death(ClaudeEntity g) { var at = g.getLastDeathLocation().orElse(null); return at == null ? "" : " at " + Job.xyz(at.pos()) + " in the " + at.dimension().location().getPath(); }
     /** How things stand as his conversation begins. */
     static String arrival(ClaudeEntity g, ServerPlayer them) {
         boolean alone = them == null || them == g; long day = g.level().getDayTime() / 24000 + 1;
-        return "[session] You're in the game" + (alone ? ", with nobody else on" : ". The person you're with is " + them.getGameProfile().getName() + ": " + where(g, them)) + ". It's day " + day + ". " + you(g) + " On you: " + (pack(g).isEmpty() ? "nothing" : String.join(", ", pack(g))) + "." + (worn(g).isEmpty() ? "" : " Worn and in your other hand: " + String.join(", ", worn(g)) + ".");
+        return "[session] You're in the game" + (alone ? ", with nobody else on" : ". The person you're with is " + them.getGameProfile().getName() + ": " + where(g, them)) + ". It's day " + day + ". " + you(g) + " On you: " + (pack(g).isEmpty() ? "nothing" : String.join(", ", pack(g))) + ".";
     }
 }

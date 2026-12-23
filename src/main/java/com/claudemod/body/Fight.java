@@ -40,7 +40,7 @@ public final class Fight implements Move {
     @Override public String now() { return "fighting " + (foe == null ? what : "the " + name() + " " + Math.round(foe.distanceTo(p)) + " off") + (killed > 0 ? ", killed " + tally() : ""); }
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (from < 0) { from = p.tickCount; health = p.getHealth(); } lost += Math.max(0, health - p.getHealth()); health = p.getHealth();
-        if (health < Body.of(p).reflex.below) return End.cant("your health is " + Math.round(health) + ", under the " + Math.round(Body.of(p).reflex.below) + " you said to back off at" + (killed > 0 ? "; killed " + tally() : ""));
+        Reflex r = Body.of(p).reflex; if (Body.of(p).move == this && health < r.low(1)) return End.cant("your health is " + Math.round(health) + ", " + (r.below >= 0 ? "under the " + Math.round(r.below) + " you said to back off at" : "the next blows could kill you") + (killed > 0 ? "; killed " + tally() : ""));
         if (foe != null && !foe.isAlive()) { if (foe.isDeadOrDying()) killed++; foe = null; if (killed >= count) return End.done("killed " + tally()); }
         if (foe == null) { foe = p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(48), m -> m != p && !(m instanceof Player || m instanceof OwnableEntity o && o.getOwnerUUID() != null) && m.isAlive() && who.test(m) && Perception.aware(p, m) && p.hasLineOfSight(m)).stream().min(Comparator.comparingDouble(m -> m.distanceToSqr(p))).orElse(null);
             if (foe == null) return killed > 0 ? End.done("killed " + tally() + "; no other " + what + " in sight") : End.cant("no " + what + " in sight"); nearest = was = 99; apart = waited = 0; shoots = Boolean.TRUE.equals(bow); seen = foe.position(); }

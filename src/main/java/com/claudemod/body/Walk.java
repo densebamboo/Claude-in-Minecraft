@@ -60,9 +60,6 @@ public final class Walk implements Move {
     /** At the pace he has had: a way is reckoned at a sprint, and over open ground he jumps along, a fifth quicker. */
     @Override public double left(ClaudeEntity g) { if (path == null || !last) return -1; double n = Way.time(g, path, i); return n * Math.max(0.8, Math.min(1, (g.tickCount - began) / Math.max(1, told - n))); }
 
-    /** Which way it leads, as the crow flies, and how far. */
-    Vec3 leads(Vec3 from) { return Vec3.atBottomCenterOf(to.get()).subtract(from).multiply(1, 0, 1); }
-
     @Override public End tick(ClaudeEntity g, Keys k) {
         BlockPos was = goal; goal = to.get(); me = g; double d = Math.sqrt(goal.distSqr(g.blockPosition())); if (was == null || was.distSqr(goal) > 2) { last = false; began = g.tickCount; far = d; } // (they've moved on)
         boolean stands = g.onGround() || g.isInWater() || g.onClimbable();

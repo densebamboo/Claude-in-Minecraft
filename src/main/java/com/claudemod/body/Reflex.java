@@ -40,10 +40,10 @@ import net.neoforged.neoforge.common.ItemAbilities;
  */
 public final class Reflex {
     static final Act STANCE = new Act("stance", "Say beforehand how your body acts by itself while your hands and feet are at something. It holds till you say otherwise; what you leave out stays as it is. Your answer is how it stands now.",
-        "{\"type\":\"object\",\"properties\":{\"hit_back\":{\"type\":\"boolean\",\"description\":\"fight off what's after you, or after the one you're with, once it's near: what you're doing waits till that's over, unless you're walking away from it. One that shoots at you while you stand and work, no shield up: go up to it\"},\"shield\":{\"type\":\"string\",\"enum\":[\"shots\",\"always\",\"off\"],\"description\":\"shots: up for what's about to land. always: up as long as something is on you within reach\"},\"eat\":{\"type\":\"boolean\",\"description\":\"eat when you're hungry and it's quiet\"},\"back_off_below\":{\"type\":\"number\",\"description\":\"under that much health (of 20) your feet take you away from what's after you; 0: never\"}}}",
+        "{\"type\":\"object\",\"properties\":{\"hit_back\":{\"type\":\"boolean\",\"description\":\"fight off what's after you, or after the one you're with, once it's near: what you're doing waits till that's over, unless you're walking away from it. One that shoots at you while you stand and work, no shield up: go up to it\"},\"shield\":{\"type\":\"string\",\"enum\":[\"shots\",\"always\",\"off\"],\"description\":\"shots: up for what's about to land. always: up as long as something is on you within reach\"},\"eat\":{\"type\":\"boolean\",\"description\":\"eat when you're hungry and it's quiet\"},\"back_off_below\":{\"type\":\"number\",\"description\":\"under that much health (of 20) your feet take you away from what's after you; 0: never; as long as you've said nothing: when the next blows could kill you\"}}}",
         (m, in) -> says(m.g, in));
     private static String says(ClaudeEntity g, com.google.gson.JsonObject in) { Reflex r = Body.of(g).reflex; if (in.has("hit_back")) r.hitBack = in.get("hit_back").getAsBoolean(); if (in.has("eat")) r.eats = in.get("eat").getAsBoolean(); if (in.has("back_off_below")) r.below = in.get("back_off_below").getAsFloat(); if (in.has("shield")) { String s = in.get("shield").getAsString(); r.blocks = !s.equals("off"); r.guarded = s.equals("always"); }
-            return "You hit back: " + (r.hitBack ? "yes" : "no") + ". Shield: " + (r.guarded ? "always" : r.blocks ? "shots" : "off") + ". Eating by yourself: " + (r.eats ? "yes" : "no") + ". Backing off: " + (r.below > 0 ? "under " + Math.round(r.below) + " health" : "never") + "."; }
+            return "You hit back: " + (r.hitBack ? "yes" : "no") + ". Shield: " + (r.guarded ? "always" : r.blocks ? "shots" : "off") + ". Eating by yourself: " + (r.eats ? "yes" : "no") + ". Backing off: " + (r.below > 0 ? "under " + Math.round(r.below) + " health" : r.below == 0 ? "never" : "when the next blows could kill you (you've said nothing on it)") + "."; }
     /** His word as it's saved with him, in the tool's own terms: it holds over a death and a new start. */
     public static String word(ClaudeEntity g) { Reflex r = Body.of(g).reflex; return "{\"hit_back\":" + r.hitBack + ",\"eat\":" + r.eats + ",\"back_off_below\":" + r.below + ",\"shield\":\"" + (r.guarded ? "always" : r.blocks ? "shots" : "off") + "\"}"; }
     public static void word(ClaudeEntity g, String was) { says(g, com.google.gson.JsonParser.parseString(was).getAsJsonObject()); }
@@ -54,7 +54,12 @@ public final class Reflex {
     private static final int QUIET = 100;
 
     /** His word in advance (`stance`). Without one: he hits back what comes in his reach, blocks what's about to land, eats when it's quiet, and never backs off. guarded: the shield up as long as something is in his reach. */
-    boolean hitBack = true, eats = true, blocks = true, guarded; float below;
+    boolean hitBack = true, eats = true, blocks = true, guarded; float below = -1;
+    /** Under that much health he backs off: what he said, or without a word of his what can land on him at once, the hardest of it that many times. */
+    float low(int times) {
+        if (below >= 0) return below; double all = 0, most = 0; for (Mob m : onHim(16)) { double d = shoots(m) ? 5 : m.getAttribute(Attributes.ATTACK_DAMAGE) == null ? 0 : m.getAttributeValue(Attributes.ATTACK_DAMAGE); d = net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, (float) d, p.damageSources().mobAttack(m), p.getArmorValue(), (float) p.getAttributeValue(Attributes.ARMOR_TOUGHNESS)); most = Math.max(most, d); if (m.distanceTo(p) < 4 || shoots(m)) all += d; }
+        return (float) Math.min(p.getMaxHealth(), Math.max(all, most) + (times - 1) * most);
+    }
 
     /** The next hit that can be seen coming: in how many ticks, from where (a shield has to face that), by whom, and the shot if it's in the air already. */
     record Blow(int in, Vec3 from, Mob by, Projectile shot) {}
@@ -87,26 +92,27 @@ public final class Reflex {
     boolean fights() { return duel != null; }
     private boolean bolts, keeps; private Walk run; private Entity from; private double far; private int shut; // (bolts: from a blast, a burn a step is the cheaper one)
     /** Going at one that shoots; when it couldn't get to it, not again before that tick. */
-    private Fight duel; private Move job; private Mob rival; private int tired, beset, idle; private final Map<UUID, Integer> fired = new HashMap<>();
+    private Fight duel; private Move job; private Mob rival; private int tired, beset, idle; private boolean flees, dies; private final Map<UUID, Integer> fired = new HashMap<>();
     /** What can be seen of it: a bow, a crossbow, a trident in its hand, or it shot at him in the last ten seconds. */
     private boolean shoots(Mob m) { var i = m.getMainHandItem().getItem(); return i instanceof net.minecraft.world.item.ProjectileWeaponItem || i instanceof TridentItem || p.tickCount - fired.getOrDefault(m.getUUID(), -999) < 200; }
     private void acts(Keys k) {
         went = was == null || was.distanceToSqr(p.position()) > 4 ? Vec3.ZERO : p.position().subtract(was); was = p.position(); coming = null; does = null;
         String feet = out(k); if (feet == null) feet = fall(k); if (feet != null) { does = feet; if (!up) note(null, k); /* (a breath is no news) */ if (++stuck % 100 == 0) Body.tell(p, "Still at it after " + stuck / 20 + " s: " + feet + ". You're at " + Fight.at(p.position()) + ", " + Math.round(p.getHealth()) + " health.", true); return; } stuck = 0;
-        Move his = Body.of(p).move; Mob on = onHimInReach(), archer = nearest(16, this::shoots), close = hitBack && !p.isPassenger() ? nearest(4.5, m -> !(m instanceof Creeper) && !(his instanceof Walk && shoots(m)) /* (he runs past a bow) */ && m.getAttribute(Attributes.ATTACK_DAMAGE) != null && p.hasLineOfSight(m) && (Keys.reaches(p, m) || Math.abs(m.getY() - p.getY()) < 1.5)) : null;
+        Move his = Body.of(p).move; boolean walks = his instanceof Walk; dies = (p.getHealth() < low(his instanceof Fight ? 1 : 2) || dies && nearest(20, m -> true) != null) && (below >= 0 || !walks); /* (once off, till none is after him: a heart more and he turned round and was shot again) */ Mob on = onHimInReach(), archer = nearest(flees ? 20 : 16, this::shoots), close = hitBack && !p.isPassenger() ? nearest(4.5, m -> !(m instanceof Creeper) && !(walks && shoots(m)) /* (he runs past a bow) */ && m.getAttribute(Attributes.ATTACK_DAMAGE) != null && p.hasLineOfSight(m) && (Keys.reaches(p, m) || Math.abs(m.getY() - p.getY()) < 1.5)) : null;
         boolean digs = k.work != null && k.on != null && k.on.equals(piece), clicks = k.work != null && !digs, bites = p.isUsingItem() && p.getUseItem().getFoodProperties(p) != null && p.getUseItemRemainingTicks() < 10; piece = k.on;
-        boolean fire = archer != null && !shield() && (digs || !(his instanceof Walk) && k.walk.lengthSqr() < 1e-6 && !k.jump && k.use == null) && p.hasLineOfSight(archer); // (he'd stand there and be shot at)
-        beset = duel == null && close != null && Keys.reaches(p, close) ? beset + 1 : 0; boolean leaves = close != null && beset < 20 && his instanceof Walk w && !digs && w.leads(p.position()).length() > 3 && w.leads(p.position()).dot(close.position().subtract(p.position())) <= 0; // (his way leads off from it, and it does get him off)
+        boolean fire = archer != null && !shield() && (digs || !walks && k.walk.lengthSqr() < 1e-6 && !k.jump && k.use == null) && p.hasLineOfSight(archer); // (he'd stand there and be shot at)
+        flees = archer != null && !shield() && his == null && (flees || p.tickCount < tired || archer.distanceTo(p) / 5.6 + onHim(16).stream().mapToDouble(m -> m.getMaxHealth() / dps(p, p.getInventory().getItem(weapon(p, m)), m)).sum() > 6); // (it shoots every 3 s: twice, and it's cheaper out of its range)
+        beset = duel == null && close != null && close.isWithinMeleeAttackRange(p) ? beset + 1 : 0; boolean leaves = walks && !digs && beset < 20, off = dies || flees && p.tickCount >= shut; // (a way of his goes on, past them too, as long as it does get him off)
         if (duel != null) idle = Keys.reaches(p, rival) ? 0 : idle + 1;
-        if (duel != null && (!rival.isAlive() || p.getHealth() < below || his instanceof Fight || leaves && his != job /* (sent off in the middle of it) */ || rival.distanceTo(p) > 6 && (shield() || !shoots(rival)) || idle > 60 && !shoots(rival))) { duel = null; if (idle > 60) tired = p.tickCount + 100; }
-        if (duel == null && hitBack && p.getHealth() >= below && !(his instanceof Fight) && !clicks && !bites) { Mob one = close != null && !leaves ? close : fire ? archer : null; if (one != null && (p.tickCount >= tired || on == one)) { rival = one; job = his; idle = 0; duel = new Fight(p, "one", m -> m == rival, 1, null); } }
+        if (duel != null && (!rival.isAlive() || off || his instanceof Fight || leaves && his != job /* (sent off in the middle of it) */ || rival.distanceTo(p) > 6 && (shield() || !shoots(rival)) || idle > 60 && !shoots(rival))) { duel = null; if (idle > 60) tired = p.tickCount + 100; }
+        if (duel == null && hitBack && !off && !(his instanceof Fight) && !clicks && !bites) { Mob one = close != null && !leaves ? close : fire && !flees ? archer : null; if (one != null && (p.tickCount >= tired || on == one)) { rival = one; job = his; idle = 0; duel = new Fight(p, "one", m -> m == rival, 1, null); } }
         boolean fights = duel != null; if (fights) { does = shoots(rival) && !shield() ? "you go at it, it shoots and you have no shield up" : "you fight it off" + (his == null ? "" : ", what you were doing waits till that's over"); note(rival, k); go(k, null); k.walk = Vec3.ZERO; k.jump = false; keeps = true; End e = duel.tick(p, k); if (e != null) { duel = null; if (!e.ok()) tired = p.tickCount + 100; } }
         if (thrown(k)) { does = "you steer for the ground, or you'd go over the edge"; return; }
         foe = k.foe; Ghost z = new Ghost(p); Vec3 way = k.walk.horizontalDistanceSqr() < 1e-6 ? null : k.walk.multiply(1, 0, 1).normalize(); for (int t = 1; t < path.length; t++) { z.tick(way, k.jump && t == 1, k.sprint); path[t] = z.at.subtract(p.position()); }
         Blow blow = coming = blow(went.multiply(1, 0, 1));
         boolean roars = blow != null && blow.in <= 12 && roars(blow.by); if (roars || blow != null && blow.by instanceof Creeper && (!shield() || blow.by == k.foe && blow.in > WARM)) if (away(k, blow.by, 7)) { bolts = true; does = "you run from it, it's about to " + (roars ? "roar" : "go off"); note(blow.by, k); return; }
         boolean shot = blow != null && blow.in <= WARM + 1, click = clicks && !fights;
-        Mob after = p.getHealth() < below ? nearest(20, m -> true) : null; if (after == null && far == 20) { if (p.onGround() || p.isInWater()) run = null; else if (run != null) after = (Mob) from; } /* (it gave up while he's in a jump: he ends that, or he comes down on an edge and slides over) */ boolean backs = after != null && away(k, after, 20); if (backs) does = "you back off from it, as you said for under " + Math.round(below) + " health"; // (a skeleton follows and shoots over 16 to 18: at 16 he stood at the end of its range and was shot on)
+        Mob after = dies || flees ? nearest(20, m -> true) : null; if (after == null && far == 20) { if (p.onGround() || p.isInWater()) run = null; else if (run != null) after = (Mob) from; } /* (it gave up while he's in a jump: he ends that, or he comes down on an edge and slides over) */ boolean backs = after != null && away(k, after, 20); if (backs) does = !dies ? "you get out of its range: it shoots, you have no shield up, and it would take you long to kill" : below >= 0 ? "you back off from it, as you said for under " + Math.round(below) + " health" : "you back off from it, or its next blows could kill you"; // (a skeleton follows and shoots over 16 to 18: at 16 he stood at the end of its range and was shot on)
         boolean stands = p.tickCount < shut; Projectile back = sentBack();
         if (back != null) { k.hit = back; k.look = sendTo(back); k.exact = true; k.use = null; k.work = null; does = "you hit its shot back"; note(back.getOwner() instanceof Mob m ? m : null, k); return; }
         if (blow != null && !flying.isEmpty() && !shield()) dodge(k, blow.in);
@@ -137,6 +143,7 @@ public final class Reflex {
 
     /** In his reach and after him or the one he's with: the nearest. */
     Mob onHimInReach() { return nearest(5, m -> Keys.reaches(p, m)); }
+    private java.util.List<Mob> onHim(double r) { return p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(r), m -> m.isAlive() && m.getTarget() == p && Perception.aware(p, m)); }
     private Mob nearest(double r, Predicate<Mob> which) {
         Mob best = null; for (Mob m : p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(r), m -> m.isAlive() && Perception.aware(p, m) && m.getTarget() != null && (m.getTarget() == p || m.getTarget() == p.owner()) && !(m instanceof OwnableEntity o && o.getOwnerUUID() != null) && which.test(m)))
             if (best == null || m.distanceToSqr(p) < best.distanceToSqr(p)) best = m;
@@ -295,7 +302,7 @@ public final class Reflex {
 
     /** Two or more at him: out between them at a run, the one of sixteen ways on which they're at him for the fewest ticks and he ends up furthest from them, each of them coming at him meanwhile. False: no crowd, or no ground to run on. */
     private boolean breaks(Keys k) {
-        var crowd = p.level().getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(4), m -> m.isAlive() && m.getTarget() == p && Perception.aware(p, m)); if (crowd.size() < 2 || p.isInWater()) return false;
+        var crowd = onHim(4); if (crowd.size() < 2 || p.isInWater()) return false;
         Vec3 best = null; double least = 1e9; for (int i = 0; i < 16; i++) { Vec3 way = Vec3.directionFromRotation(0, i * 22.5f); Ghost z = new Ghost(p); Vec3[] at = crowd.stream().map(Mob::position).toArray(Vec3[]::new); double cost = 0, near = 99; boolean floor = true;
             for (int t = 1; t <= 16 && floor; t++) { z.tick(way, false, Keys.canSprint(p)); if (t % 4 == 0) floor = Fight.floor(p, z.at); near = 99;
                 for (int n = 0; n < at.length; n++) { Mob m = crowd.get(n); Vec3 to = z.at.subtract(at[n]).multiply(1, 0, 1); double d = to.length(); at[n] = at[n].add(to.normalize().scale(Math.min(d, Math.pow(m.getAttributeValue(Attributes.MOVEMENT_SPEED), 2) * 2.16))); near = Math.min(near, d); if (d < m.getBbWidth() / 2 + 1.13) cost++; } }

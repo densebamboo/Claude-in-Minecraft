@@ -90,15 +90,15 @@ public final class Walk implements Move {
     public static long slice = 15_000_000;
     private End plan(ClaudeEntity g, boolean stands) {
         if (path != null) {
-            Along at = along(g.position()); i = at.step; Vec3 left = path.get(path.size() - 1).at().subtract(g.position());
+            Along at = along(g.position()); if ((i = at.step) > 0) came = path.get(i - 1); Vec3 left = path.get(path.size() - 1).at().subtract(g.position());
             if (stands && at.off > 1.3) { if (g.isInWater() || !rejoin(g)) { path = null; next = null; } } // (knocked off it. A swim drifts: from where it has taken him)
             else if (stands && i >= path.size() - 2 && left.horizontalDistance() < 0.4 && Math.abs(left.y) < 0.6) { bestAt = g.tickCount; if (next == null) path = null; } // (at the end of it: on from here, or as soon as he's found the rest)
             if (path != null && stands && g.tickCount % 4 == 0) for (int n = i + 1; n < path.size() && n <= stop && n < i + 7; n++) if (Way.pressed(g, shy(g), path.get(n - 1), path.get(n)) || Way.hollow(g, path.get(n - 1), path.get(n)) || (n < stop ? !path.get(n).c.door && !Way.now(g, path.get(n)).same(path.get(n).c) : !path.get(n).c.dug && !Way.inWay(g, path.get(n - 1), path.get(n)).isEmpty())) { path = null; next = null; break; } // (it isn't as it was. In a leap he steers by it all the same: without one he pressed nothing, and fell short)
         }
         if (path == null && !stands) return null;
         if (next == null) {
-            if (path == null) seek(g, Way.here(g), -1);
-            else if (!last && g.tickCount - soughtAt >= (i + 8 >= path.size() - 1 ? 5 : 30)) seek(g, path.get(Math.min(path.size() - 1, i + 6)), Math.min(path.size() - 1, i + 6));
+            if (path == null) { came = null; seek(g, Way.here(g), -1); }
+            else if (!last && g.tickCount - soughtAt >= (i + 8 >= path.size() - 1 ? 5 : 30)) { int n = soughtAt < 0 && step(i + 1).c.dug ? i : Math.min(path.size() - 1, i + 6); seek(g, path.get(n), n); } // (i: he has just dug something out of the next step's way, and sees from here what's under it. Looking on from that step, the way down led back under his feet: 60 ticks for each step of a stair, not 45)
         }
         if (next == null || !next.run(path == null || i + 8 >= path.size() - 1 ? slice : 2_000_000) || !stands) return null; // (his keys in the air belong to the leap: new steps that led back turned him round over the gap, death 23)
         Way w = next; next = null;
@@ -110,7 +110,7 @@ public final class Walk implements Move {
             }
             last = true; path = new ArrayList<>(path.subList(0, Math.min(path.size(), Math.max(since, i + 1) + 1))); return null; // (the rest was no way: from the end of this one, or the step he's on, he looks once more)
         }
-        if (since >= 0 && i > since) { if (stands) path = null; return stands ? plan(g, stands) : null; } // (he's past where it goes on from)
+        if (since >= 0 && i > since) { if (i < path.size() - 1) return null; path = null; return plan(g, stands); } // (he's past where it goes on from: what he has of it still stands)
         List<Way.Step> on = w.steps(); double all = w.time();
         if (w.unseen() && on.size() == 1 && since < 0) Body.of(g).seen.add(w.end.cell()); // (he stands right by it)
         if (since >= 0) { List<Way.Step> p = new ArrayList<>(path.subList(i, since)); p.addAll(on); on = p; }
@@ -125,11 +125,13 @@ public final class Walk implements Move {
     private boolean rejoin(ClaudeEntity g) {
         int n = Math.max(i, Math.min(stop - 1, i + 3)); Way w = way(g, Way.here(g), path.get(n).cell(), 0.5, null, 0, 0); if (!w.run(5_000_000) || w.end == null || w.unseen()) return false;
         List<Way.Step> p = w.steps(); if (next != null && since > n) since += p.size() - 1 - n; else next = null;
-        p.addAll(path.subList(n + 1, path.size())); path = p; i = 0; bestStep = -1; bestAt = g.tickCount; undone(); com.claudemod.ClaudeMod.LOGGER.info("[Claude body] off his way at {}, back onto it at {} (Walk.rejoin)", g.position(), Job.xyz(w.end.cell())); return true;
+        p.addAll(path.subList(n + 1, path.size())); path = p; i = 0; came = null; bestStep = -1; bestAt = g.tickCount; undone(); com.claudemod.ClaudeMod.LOGGER.info("[Claude body] off his way at {}, back onto it at {} (Walk.rejoin)", g.position(), Job.xyz(w.end.cell())); return true;
     }
+    /** The step he came by to the one he's on. */
+    private Way.Step came;
     private void seek(ClaudeEntity g, Way.Step s, int n) {
         double lost = known ? Double.POSITIVE_INFINITY : Math.max(0, g.tickCount - began - (far - Math.sqrt(goal.distSqr(g.blockPosition()))) * Way.RUN);
-        next = way(g, s, goal, within, ok, lost, 0); if (n > 0) next.behind(path.get(n - 1)); since = n; soughtAt = g.tickCount;
+        next = way(g, s, goal, within, ok, lost, 0); if (n > 0) next.behind(path.get(n - 1)); else if (came != null) next.behind(came); since = n; soughtAt = g.tickCount;
     }
     private Way way(ClaudeEntity g, Way.Step s, BlockPos to, double within, Predicate<Vec3> ok, double lost, int spare) { boolean foot = this.foot || kept > 1; Way.Step on = s.put + s.fell == 0 ? s : step(i); /* (what he has set by now has left his pack) */ return new Way(g, s, to, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : on.put + spare + count(g, Walk::builds), foot ? 0 : on.fell + count(g, Walk::falls), lost, shy(g))); }
     private List<Way.Shy> shy(ClaudeEntity g) { return full.stream().filter(Entity::isAlive).map(m -> new Way.Shy(m.getBoundingBox(), past ? 0 : m.getBoundingBox().getCenter().distanceTo(g.position()) - 0.5)).toList(); }

@@ -224,20 +224,23 @@ final class Way {
 
     /** Through blocks one up, level or one down; over a gap on a block of his; straight up on one. (Straight down only onto what he sees: else he falls into he doesn't know what.) */
     private void work(Step s) {
-        int x = s.x, y = s.y, z = s.z; if (hands.foot || s.c.kind != Kind.STAND || s.c.wet || s.c.floor > y + 0.6) return; boolean has = s.put < hands.blocks && Math.abs(s.c.floor - y) < 0.01;
+        int x = s.x, y = feet(s), z = s.z; if (hands.foot || s.c.kind != Kind.STAND || s.c.wet) return; boolean has = s.put < hands.blocks && s.c.floor - y < 0.01;
         for (int i = 0; i < 4; i++) for (int up = -1; up <= 1; up++) {
             int tx = x + DX[i], tz = z + DZ[i], ty = y + up; double dig = price(tx, ty, tz) + price(tx, ty + 1, tz) + (up > 0 ? price(x, y + 2, z) : up < 0 ? price(tx, y + 1, tz) : 0); if (dig > 1e6 || cell(tx, ty, tz).kind == Kind.UNSEEN) continue;
             double under = floor(tx, ty, tz); boolean set = up == 0 && has && under == 0 && l.getBlockState(q.set(tx, ty - 1, tz)).canBeReplaced() && l.getFluidState(q.set(tx, ty, tz)).isEmpty();
             if (set || dig > 0 && under != 0) add(s, tx, ty, tz, made(ty, under, dig > 0, set), dig + (set ? 7 + NEAT : up > 0 ? RUN + 3 : RUN));
         }
         double over = price(x, y + 2, z), below = price(x, y - 1, z), deep = floor(x, y - 1, z); if (has && over < 1e6 && l.getBlockState(q.set(x, y, z)).canBeReplaced()) add(s, x, y + 1, z, made(y + 1, 0, over > 0, true), over + 9 + NEAT);
-        if (below > 0 && below < 1e6 && deep > 0) add(s, x, y - 1, z, made(y - 1, deep, true, false), below + 5);
+        // shortcut: not straight down through such a low block (it'd be the cell he's in already), but down beside it; worth a cell of its own if he ever has to in a shaft
+        if (y == s.y && below > 0 && below < 1e6 && deep > 0) add(s, x, y - 1, z, made(y - 1, deep, true, false), below + 5);
     }
+    /** The level his feet are at: on soul sand, mud, a path or a field, a little lower than a block, the one over it. (He had no hands on those: in a hollow of soul sand there was no way for him.) */
+    private static int feet(Step s) { return s.c.floor > s.y + 0.6 ? s.y + 1 : s.y; }
     /** What still fills the room he needs to go from a to b, the top first: solid, and not a door. */
     static List<BlockPos> inWay(ClaudeEntity g, Step a, Step b) {
-        List<BlockPos> out = new ArrayList<>(); if (!b.c.dug && !b.c.set) return out; Way w = new Way(g); boolean same = a.x == b.x && a.z == b.z;
-        if (b.y > a.y) for (int y = b.y + 1; y > a.y + 1; y--) w.solid(out, a.x, y, a.z);
-        if (!same) for (int y = Math.max(a.y, b.y) + 1; y >= b.y; y--) w.solid(out, b.x, y, b.z); else if (b.y < a.y) w.solid(out, b.x, b.y, b.z);
+        List<BlockPos> out = new ArrayList<>(); if (!b.c.dug && !b.c.set) return out; Way w = new Way(g); boolean same = a.x == b.x && a.z == b.z; int at = feet(a);
+        if (b.y > at) for (int y = b.y + 1; y > at + 1; y--) w.solid(out, a.x, y, a.z);
+        if (!same) for (int y = Math.max(at, b.y) + 1; y >= b.y; y--) w.solid(out, b.x, y, b.z); else if (b.y < at) w.solid(out, b.x, b.y, b.z);
         return out;
     }
     private void solid(List<BlockPos> out, int x, int y, int z) { BlockPos p = new BlockPos(x, y, z); if (shape(l.getBlockState(p), p).high > 0) out.add(p); }

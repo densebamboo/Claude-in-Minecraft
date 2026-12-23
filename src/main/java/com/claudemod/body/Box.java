@@ -29,7 +29,7 @@ final class Box implements Move {
         }
         if (now == null && !open && Client.of(g).boxed == g.containerMenu && at.equals(Client.of(g).box)) open = Window.up(g); // (he had it open already, and has read what came with it)
         if (now == null) now = !open ? new Use(at, null, null, false, 1, 0) : in ? Window.put(kinds[n], null, count) : Window.take(kinds[n], count);
-        End e = now.tick(g, k); if (e == null) return null; now = null; boolean cut = Client.of(g).shut;
+        End e = now.tick(g, k); if (e == null) return null; now = null; boolean cut = Client.of(g).shut == Client.KEY;
         if (!open) { open = Window.up(g); if (open && !theirs && (Owners.whose(g, at) != null || !Client.of(g).told.isEmpty())) return End.cant("it's open, and you've taken nothing yet: `take` with `theirs` takes it all the same. " + e.says()); return open || cut ? null : e.ok() ? End.cant("no window opened there: " + e.says()) : e; }
         if (!e.ok() && cut) { open = false; return null; } // (his hands were needed elsewhere, and it was shut: once more)
         String[] says = e.says().split("\\.? ?OPEN: ", 2); (e.ok() ? did : no).add(says[0]); if (says.length > 1) holds = says[1]; if (++n < kinds.length) return null;

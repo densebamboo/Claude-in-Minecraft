@@ -35,7 +35,7 @@ public final class Window {
     static boolean up(ClaudeEntity g) { Client c = Client.of(g); c.gone(); return g.containerMenu != g.inventoryMenu || c.screen != null; } // (with that screen left up he no longer ate: stage 3180 after 3370)
     /** Nobody walks, hits or turns his head with a screen up: any key is Esc first, his eyes stay where they are. */
     static void keys(ClaudeEntity g, Keys k) {
-        if (!up(g)) return; if (k.walk.lengthSqr() > 1e-6 || k.jump || k.sneak || k.hit != null || k.use != null || k.work != null || k.slot >= 0) { Client.of(g).close(); Client.of(g).shut = true; } else k.look = null;
+        if (!up(g)) return; if (k.walk.lengthSqr() > 1e-6 || k.jump || k.sneak || k.hit != null || k.use != null || k.work != null || k.slot >= 0) { Client.of(g).close(); Client.of(g).shut = Client.KEY; } else k.look = null;
     }
     /** What stands in it now. */
     public static Move look() { return new Step("looking", 1, c -> End.done("looked")); }
@@ -125,7 +125,7 @@ public final class Window {
     /** A press on whatever he names in the window that's open: a button, a trade, a word the screen wrote. */
     public static Move press(String what, boolean shift, int times) {
         String w = what.strip(), f = flat(w); return new Step("pressing " + w, times, c -> {
-            var g = (ClaudeEntity) c.p; AbstractContainerMenu m = g.containerMenu == g.inventoryMenu ? null : g.containerMenu; if (m == null && c.screen == null) return w.equalsIgnoreCase("close") ? End.done("no window is open") : End.cant("no window is open" + (c.shut ? ": " + Client.SHUT : "")); if (w.equalsIgnoreCase("close")) { c.close(); return End.done("closed it"); }
+            var g = (ClaudeEntity) c.p; AbstractContainerMenu m = g.containerMenu == g.inventoryMenu ? null : g.containerMenu; if (m == null && c.screen == null) return w.equalsIgnoreCase("close") ? End.done("no window is open") : End.cant("no window is open" + (c.shut.isEmpty() ? "" : ": " + c.shut)); if (w.equalsIgnoreCase("close")) { c.close(); return End.done("closed it"); }
             if (w.equalsIgnoreCase("enter") && c.screen != null && c.enter()) return End.done("pressed Enter");
             if (m instanceof MerchantMenu t && c.screen == null && w.matches("(?i)trade \\d+")) return trade(g, t, Integer.parseInt(w.substring(6).strip()));
             if (m != null && w.matches("(?i)slot \\d+")) { int i = Integer.parseInt(w.substring(5).strip()); if (i >= m.slots.size()) return End.cant("no slot " + i + ": it has 0-" + (m.slots.size() - 1)); click(g, m, i, 0, shift ? ClickType.QUICK_MOVE : ClickType.PICKUP); return End.done("clicked on slot " + i); }

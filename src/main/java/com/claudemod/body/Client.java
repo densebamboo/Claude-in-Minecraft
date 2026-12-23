@@ -65,7 +65,7 @@ final class Client implements Paper.World {
     /** Held or pressed while the code runs. */
     private boolean shift, took; private String key; private final Set<Thing> clicked = Collections.newSetFromMap(new IdentityHashMap<>());
     /** What the code did that reaches the server, in its order: done when it's through, as a message is. */
-    private final java.util.ArrayDeque<BooleanSupplier> out = new java.util.ArrayDeque<>(); private boolean byServer; final List<String> sent = new ArrayList<>(), told = new ArrayList<>(); /** A key closed the last window he had open. */ boolean shut; static final String SHUT = "your body shut the window that was open: it needed your hands or feet";
+    private final java.util.ArrayDeque<BooleanSupplier> out = new java.util.ArrayDeque<>(); private boolean byServer; final List<String> sent = new ArrayList<>(), told = new ArrayList<>(); /** Why the last window he had open is gone without his word; "": it isn't. */ String shut = ""; static final String KEY = "your body shut the window that was open: it needed your hands or feet";
     private final Map<Object, Object> copies = new IdentityHashMap<>(); private final Set<Object> his = Collections.newSetFromMap(new com.google.common.collect.MapMaker().weakKeys().makeMap()); private final Set<Object> lent = Collections.newSetFromMap(new com.google.common.collect.MapMaker().weakKeys().makeMap()); private final Map<Class<?>, Object> kept = new HashMap<>();
     final Map<MenuType<?>, Fn> windows = new HashMap<>(); private final Set<Object> asked = new HashSet<>(); private final Set<String> dull = new HashSet<>(); private List<Word> texts = new ArrayList<>(); private final java.util.ArrayDeque<int[]> frames = new java.util.ArrayDeque<>(); /** What the screen last drew itself, and where: a click goes there. */ List<Word> places = List.of();
 
@@ -109,7 +109,7 @@ final class Client implements Paper.World {
     // ------------------------------------------------------------------ the screen that's up
 
     /** The server shut his window (he was moved off, its block is gone): its screen goes with it, as in a player's game. */
-    void gone() { if (menu == null || p.containerMenu != p.inventoryMenu) return; if (screen != null && screen.has.get("menu") == menu) screen = null; menu = null; }
+    void gone() { if (menu == null || p.containerMenu != p.inventoryMenu) return; if (screen != null && screen.has.get("menu") == menu) screen = null; menu = null; shut = "the window that was open has shut, not by you: you came too far off, what it belongs to is gone, or it was done"; }
     private int late;
     /** The window that's open and the screen the mod draws for it; or the screen a message put up; or none. false: still reading that mod's code, for 30 s at most (4.4 is the longest it has taken). */
     boolean sync() { if (!synced()) { if (++late < 600) return false; ClaudeMod.LOGGER.warn("[Claude client] not read after 30 s, he goes on without: window {}, waiting {} (Client.sync)", p.containerMenu.getClass().getName(), heard.entrySet().stream().filter(e -> !e.getValue().run).map(Map.Entry::getKey).toList()); sent.add("the mod's own code is still being read, so what it puts up there can't be shown to you yet"); } late = 0; return true; }
@@ -201,7 +201,7 @@ final class Client implements Paper.World {
     /** Typed into a box, all that stood there replaced. */
     void type(Spot s, String text) { Object max = s.it.has.get("maxLength"); String t = max instanceof Integer n && text.length() > n ? text.substring(0, n) : text; run("typing", () -> { s.it.has.put("value", t); if (s.it.has.get("responder") instanceof Fn f) paper.apply(f, new Object[] {t}, Type.VOID_TYPE); }); flush(); }
     /** Esc. */
-    void close() { shut = false; if (screen != null) at(screen.cls); if (screen != null) run("closing", () -> virtual(screen, "onClose", "()V")); then(() -> { if (p.containerMenu != p.inventoryMenu) p.closeContainer(); }); flush(); screen = null; menu = null; copies.clear(); }
+    void close() { shut = ""; if (screen != null) at(screen.cls); if (screen != null) run("closing", () -> virtual(screen, "onClose", "()V")); then(() -> { if (p.containerMenu != p.inventoryMenu) p.closeContainer(); }); flush(); screen = null; menu = null; copies.clear(); }
 
     /** The mods' keys by their id, as a player's list of controls has them. */
     final Map<String, net.neoforged.neoforgespi.locating.IModFile> keys = new java.util.TreeMap<>(); private final java.util.ArrayDeque<Map.Entry<net.neoforged.neoforgespi.locating.IModFile, List<String>>> unread = new java.util.ArrayDeque<>(); private boolean listed;

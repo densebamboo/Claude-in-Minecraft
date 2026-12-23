@@ -62,7 +62,9 @@ public final class Reflex {
     private final java.util.Set<String> told = new java.util.HashSet<>(); // (what's on him and what he does about it, since it was last quiet)
     private final java.util.Set<Integer> shots = new java.util.HashSet<>(); // (seen once: he knows where it goes when it's out of his view)
     /** Where he was last tick, and what he went since: he and a mob close in on each other. */
-    private Vec3 was, went = Vec3.ZERO;
+    private Vec3 was, went = Vec3.ZERO; private Entity foe;
+    /** Where he'll be from here in that many ticks, the way his move takes him. */
+    private final Vec3[] path = new Vec3[WARM + 3]; { java.util.Arrays.fill(path, Vec3.ZERO); }
     Blow coming;
     /** A step out of a shot's way, and till when. */
     private Vec3 side; private int sideTill;
@@ -83,17 +85,18 @@ public final class Reflex {
     /** What can be seen of it: a bow, a crossbow, a trident in its hand, or it shot at him in the last ten seconds. */
     private boolean shoots(Mob m) { var i = m.getMainHandItem().getItem(); return i instanceof net.minecraft.world.item.ProjectileWeaponItem || i instanceof TridentItem || p.tickCount - fired.getOrDefault(m.getUUID(), -999) < 200; }
     private void acts(Keys k) {
-        went = was == null || was.distanceToSqr(p.position()) > 4 ? Vec3.ZERO : p.position().subtract(was); was = p.position(); coming = null; does = null;
+        went = was == null || was.distanceToSqr(p.position()) > 4 ? Vec3.ZERO : p.position().subtract(was); was = p.position(); coming = null; does = null; foe = k.foe;
         String feet = out(k); if (feet == null) feet = fall(k); if (feet != null) { does = feet; if (!up) note(null, k); /* (a breath is no news) */ if (++stuck % 100 == 0) Body.tell(p, "Still at it after " + stuck / 20 + " s: " + feet + ". You're at " + Fight.at(p.position()) + ", " + Math.round(p.getHealth()) + " health.", true); return; } stuck = 0; if (thrown(k)) { does = "you steer for the ground, or you'd go over the edge"; return; }
+        Ghost z = new Ghost(p); Vec3 way = k.walk.horizontalDistanceSqr() < 1e-6 ? null : k.walk.multiply(1, 0, 1).normalize(); for (int t = 1; t < path.length; t++) { z.tick(way, k.jump && t == 1, k.sprint); path[t] = z.at.subtract(p.position()); }
         Mob on = onHimInReach(); Blow blow = coming = blow(went.multiply(1, 0, 1));
         boolean roars = blow != null && blow.in <= 12 && roars(blow.by); if (roars || blow != null && blow.by instanceof Creeper && (!shield() || blow.by == k.foe && blow.in > WARM)) if (away(k, blow.by, 7)) { bolts = true; does = "you run from it, it's about to " + (roars ? "roar" : "go off"); note(blow.by, k); return; }
-        boolean digs = k.work != null && k.on != null && k.on.equals(piece), click = k.work != null && !digs; piece = k.on; Move his = Body.of(p).move; Mob archer = nearest(16, this::shoots);
-        Mob after = p.getHealth() < below ? nearest(16, m -> true) : null; if (after != null && away(k, after, 16)) { does = "you back off from it, as you said for under " + Math.round(below) + " health"; note(after, k); return; }
+        boolean shot = blow != null && blow.in <= WARM + 1, digs = k.work != null && k.on != null && k.on.equals(piece), click = k.work != null && !digs; piece = k.on; Move his = Body.of(p).move; Mob archer = nearest(16, this::shoots);
+        Mob after = p.getHealth() < below ? nearest(16, m -> true) : null; if (after != null && away(k, after, 16)) { does = "you back off from it, as you said for under " + Math.round(below) + " health"; if (!shot || !shield()) { note(after, k); return; } } // (his shield is for what lands on his way too)
         boolean fire = archer != null && !shield() && !(his instanceof Fight) && (digs || !(his instanceof Walk) && k.walk.lengthSqr() < 1e-6 && !k.jump && k.use == null) && p.hasLineOfSight(archer); // (he'd stand there and be shot at)
         if (duel != null && (!rival.isAlive() || p.getHealth() < below || shield() || his instanceof Fight)) duel = null;
         if (duel == null && fire && hitBack && p.getHealth() >= below && (p.tickCount >= tired || on == archer)) { rival = archer; duel = new Fight(p, "one", m -> m == rival, 1, null); }
         if (duel != null) { does = "you go at it, it shoots and you have no shield up"; note(rival, k); go(k, null); keeps = true; End e = duel.tick(p, k); if (e != null) { duel = null; if (!e.ok()) tired = p.tickCount + 100; } }
-        boolean stands = p.tickCount < shut; Projectile back = sentBack(); boolean shot = blow != null && blow.in <= WARM + 1;
+        boolean stands = p.tickCount < shut; Projectile back = sentBack();
         if (back != null) { k.hit = back; k.look = sendTo(back); k.exact = true; k.use = null; k.work = null; does = "you hit its shot back"; note(back.getOwner() instanceof Mob m ? m : null, k); return; }
         if (blow != null && blow.shot != null && !blow.shot.getType().is(EntityTypeTags.REDIRECTABLE_PROJECTILE) && p.tickCount >= sideTill && !shield()) { side = aside(blow.shot); sideTill = p.tickCount + blow.in + 1; } // (no shield for it: a step aside, as soon as he sees it coming)
         if (side != null && p.tickCount < sideTill && Fight.floor(p, p.position().add(side.scale(0.6)))) { k.walk = side; k.sprint = k.jump = false; if (k.use == InteractionHand.MAIN_HAND && p.getUseItem().getItem() instanceof BowItem && sideTill - p.tickCount <= 7) { int w = weapon(p, null); k.use = null; k.exact = false; k.slot = w == p.getInventory().selected ? (w + 1) % 9 : w; } } // (behind a drawn bow he's a fifth as fast: he drops the draw for it, by a hotbar key, so no arrow goes)
@@ -103,13 +106,13 @@ public final class Reflex {
             Vec3 to = on.position().subtract(p.position()).multiply(1, 0, 1); if (to.length() < 3.3) away(k, on, 3.5); else if (k.walk.dot(to) > 0) { keeps = true; k.walk = Vec3.ZERO; k.jump = false; }
         }
         does = (does != null ? does : keeps ? "you keep out of the three blocks that light it" : stands ? "there's no way off from it on foot, so you stand" : waits ? "your dig waits till that's over" : "you go on") + (shield() ? ", your shield up for what lands" : "") + (hitBack ? ", a swing at what's in your reach" : "");
-        note(on != null ? on : blow.by, k); if (click) return;
+        note(on != null ? on : blow.by, k); if (click && !(shot && shield() && (!(blow.by instanceof Mob m) || m.isWithinMeleeAttackRange(p) || m.distanceToSqr(m.xo, m.yo, m.zo) > 1e-4))) return; // (a block set down waits for a blow, not the other way round; one that only stands near is no reason to)
         boolean eating = p.isUsingItem() && p.getUseItem().getFoodProperties(p) != null && p.getUseItemRemainingTicks() < 10; if (eating) return; // (the last bites)
         Mob b = blow == null || blow.in > WARM + 2 ? null : blow.by; boolean using = p.isUsingItem();
-        if (b != null && (hitBack || b == k.foe) && swings(b) && (b.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) < 0.5 || !using && blow.in < 5) && p.getAttackStrengthScale(0.5f) >= 1 && Keys.reaches(p, b) && all.stream().allMatch(x -> x.by == b) && (!using || blow.in > 2)) { k.use = null; k.slot = weapon(p, b); k.look = Keys.aim(p, b); k.exact = true; k.hit = b; k.work = null; return; } // (his own hit is there first and throws it back: before a shield, and before one that would be up too late; behind his shield he has to let go of that first, a tick)
+        if (b != null && (hitBack || b == k.foe) && swings(b) && !under(b) && (b.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) < 0.5 || !using && blow.in < 5) && p.getAttackStrengthScale(0.5f) >= 1 && Keys.reaches(p, b) && all.stream().allMatch(x -> x.by == b) && (!using || blow.in > 2)) { k.use = null; k.slot = weapon(p, b); k.look = Keys.aim(p, b); k.exact = true; k.hit = b; k.work = null; return; } // (his own hit is there first and throws it back: before a shield, and before one that would be up too late; behind his shield he has to let go of that first, a tick)
         if (blow != null && shield() && (blow.in <= WARM || using && p.getUsedItemHand() == InteractionHand.OFF_HAND && blow.in <= WARM + 2)) { Vec3 eye = p.getEyePosition(), mid = Vec3.ZERO; java.util.List<Vec3> now = all.stream().filter(x -> x.in <= blow.in + 1).map(x -> x.from.subtract(eye).multiply(1, 0, 1).normalize()).toList(); for (Vec3 x : now) mid = mid.add(x); Vec3 half = mid; guard(k, now.stream().anyMatch(x -> x.dot(half) < 1e-3) ? blow.from : eye.add(mid.normalize().scale(4))); return; } // (it takes what comes from the half in front of him: between two that land together, both)
         if (k.use == InteractionHand.OFF_HAND) k.use = null;
-        if (k.hit == null && k.use == null && hitBack && on != null && on != k.foe) { k.slot = weapon(p, on); k.look = Keys.aim(p, on); k.exact = true; if (p.getAttackStrengthScale(0.5f) >= 1) k.hit = on; }
+        if (k.hit == null && k.use == null && hitBack && on != null && on != k.foe && !under(on)) { k.slot = weapon(p, on); k.look = Keys.aim(p, on); k.exact = true; if (p.getAttackStrengthScale(0.5f) >= 1) k.hit = on; }
         if (k.hit == null && k.use == null && guarded && on != null && shield()) guard(k, on.getEyePosition());
     }
     /** Something is on him: a fact for his mind, each kind of it once; not what he's fighting because he said so. */
@@ -140,7 +143,7 @@ public final class Reflex {
         Vec3 eye = p.getEyePosition(); AABB box = p.getBoundingBox(); Blow b = null; all.clear(); if (shots.size() > 200) shots.clear();
         for (Projectile s : p.level().getEntitiesOfClass(Projectile.class, box.inflate(32), s -> s.isAlive() && s.getOwner() != p && (seen(s) || s.getOwner() instanceof Mob m && m.distanceTo(p) < 16 && Perception.aware(p, m)) /* (or heard it go: a bow, a blaze he knows of) */ && (s instanceof AbstractArrow a ? a.getPierceLevel() == 0 : s instanceof AbstractHurtingProjectile || s instanceof net.minecraft.world.entity.projectile.ShulkerBullet) && s.position().distanceToSqr(s.xo, s.yo, s.zo) > 1e-4 /* (one stuck in a block keeps its speed and stays where it is) */))
             { if (s.getOwner() instanceof Mob m) fired.put(m.getUUID(), p.tickCount); Blow go = lands(s, box, mine), stay = lands(s, box, Vec3.ZERO); b = first(b, stay.in < go.in ? stay : go); } // (behind a shield he all but stands)
-        for (Mob m : p.level().getEntitiesOfClass(Mob.class, box.inflate(24), m -> m.isAlive() && m.getTarget() == p && (p.hasLineOfSight(m) || m instanceof Creeper c && c.getSwelling(1) > 0) && Perception.aware(p, m))) b = first(b, new Blow(next(m), m.getEyePosition(), m, null));
+        for (Mob m : p.level().getEntitiesOfClass(Mob.class, box.inflate(24), m -> m.isAlive() && m.getTarget() == p && (p.hasLineOfSight(m) || m instanceof Creeper c && c.getSwelling(1) > 0) && Perception.aware(p, m))) b = first(b, new Blow(next(m), m.getEyePosition().subtract(path[1]), m, null)); // (as he'll have it after this tick's step: dropping past one, front and back change in a tick)
         return b;
     }
     private Blow first(Blow a, Blow b) { if (b.in <= WARM + 2) all.add(b); return b.in >= 99 ? a : a == null || b.in < a.in ? b : a; }
@@ -157,15 +160,19 @@ public final class Reflex {
         else if (d < 9 && CrossbowItem.isCharged(m.getMainHandItem())) loose = Math.max(0, 20 - (p.tickCount - lit.computeIfAbsent(m.getUUID(), u -> p.tickCount))); // (RangedCrossbowAttackGoal: loaded, it aims for 20 to 40 more)
         else if (!(m instanceof Blaze)) lit.remove(m.getUUID());
         if (loose < 99) return loose + fly;
-        UUID id = m.getUUID(); if (m.swinging && m.swingTime <= 1 || p.hurtTime == p.hurtDuration && p.hurtDuration > 0 && p.getLastHurtByMob() == m) struck.put(id, p.tickCount);
+        UUID id = m.getUUID(); if (m.swinging && m.swingTime >= 0 && m.swingTime <= 1 || p.getLastHurtByMob() == m && p.tickCount - p.getLastHurtByMobTimestamp() <= 1) struck.put(id, p.tickCount); // (a hoglin's swing never ends, nor any animal's: the game stops at -1 for them; a blow he blocked counts too)
         if (m.getAttribute(Attributes.ATTACK_DAMAGE) == null) return 99;
-        boolean blaze = m instanceof Blaze; double arm = blaze ? 1.4 : 0.83; AABB b = m.getBoundingBox().inflate(arm, 0, arm); Vec3 v = new Vec3(m.getX() - m.xo, m.onGround() ? 0 : m.getY() - m.yo, m.getZ() - m.zo).subtract(went.x, 0, went.z); int t = 0;
-        Vec3 to = p.position().subtract(m.position()).multiply(1, 0, 1).normalize(), run = to.dot(new Vec3(m.getX() - m.xo, 0, m.getZ() - m.zo)) > 0.02 ? to.scale(Math.pow(m.getAttributeValue(Attributes.MOVEMENT_SPEED), 2) * 2.16).add(0, v.y, 0).subtract(went.x, 0, went.z) : v; // (a mob's steady pace is its speed squared times that: one that's coming may be about to run)
-        if (blaze ? d >= 2 : !m.isWithinMeleeAttackRange(p)) for (t = 1; t <= WARM + 2 && !b.move(v.scale(t)).intersects(p.getBoundingBox()) && !b.move(run.scale(t)).intersects(p.getBoundingBox()); t++); // (as the two of them close in)
-        if (t > 0) near.remove(id); if (t > WARM + 2) return 99;
-        int here = t > 0 ? 0 : p.tickCount - near.computeIfAbsent(id, u -> p.tickCount), since = p.tickCount - struck.getOrDefault(id, -999), each = m instanceof Slime ? 10 : m instanceof net.minecraft.world.entity.monster.EnderMan ? 5 : 20; // (a slime hurts by touch, as often as he can be hurt; an enderman's swing starts anew each time it's looked at)
-        return since < each ? Math.max(t, each - since) : here < 15 || m instanceof Slime ? t : 99; // (a swing each 20 ticks, the first the moment it's there; one that has stood there and swung at nothing isn't about to)
+        boolean blaze = m instanceof Blaze; double arm = blaze ? 1.4 : 0.83; AABB b = m.getBoundingBox().inflate(arm, 0, arm), leap = foe != null ? b : b.inflate(0, 1.25, 0); Vec3 v = new Vec3(m.getX() - m.xo, m.onGround() ? 0 : m.getY() - m.yo, m.getZ() - m.zo); int t = 0; // (leap: it may jump up at him or drop down on him)
+        Vec3 to = p.position().subtract(m.position()).multiply(1, 0, 1).normalize(), run = to.dot(v) > 0.02 || foe == null && (!p.onGround() || b.inflate(0.75, 0, 0.75).intersects(p.getBoundingBox())) ? to.scale(Math.pow(m.getAttributeValue(Attributes.MOVEMENT_SPEED), 2) * 2.16) : v; // (a mob's steady pace is its speed squared times that: one that's coming, or a step away, may be about to run, and in the air he can't wait to see it; in a fight he picks how near he is himself)
+        if (blaze ? d >= 2 : !m.isWithinMeleeAttackRange(p)) { int sure = meets(b, v); if (sure <= WARM + 2) near.remove(id); t = Math.min(sure, meets(leap, run)); }
+        int since = p.tickCount - struck.getOrDefault(id, -999), each = m instanceof Slime ? 10 : m instanceof net.minecraft.world.entity.monster.EnderMan ? 5 : m instanceof net.minecraft.world.entity.monster.hoglin.HoglinBase ? m.isBaby() ? 15 : 40 : 20; // (a slime hurts by touch, as often as he can be hurt; an enderman's swing starts anew each time it's looked at)
+        if (t > WARM + 2 || since < each || !m.onGround()) near.remove(id); if (t > WARM + 2) return 99; if (since < each) return Math.max(t, each - since);
+        return p.tickCount - near.computeIfAbsent(id, u -> p.tickCount) < Math.max(20, each) || m instanceof Slime ? t : 99; // (a swing each 20 ticks, a hoglin's each 40, the first the moment it's there; one that could for that long and didn't isn't about to, unless something throws it up at him, his own swing from a ledge too)
     }
+    /** His hit throws it up by 1.25: from under him, where it can't reach him, to where it can. */
+    private boolean under(Mob m) { double top = m.getBoundingBox().maxY; return top <= p.getY() && top + 1.25 > p.getY() + path[5].y; }
+    /** In how many ticks that box, moving so, is where he'll be. */
+    private int meets(AABB b, Vec3 v) { int t = 1; while (t <= WARM + 2 && !b.move(v.scale(t)).intersects(p.getBoundingBox().move(path[t]))) t++; return t; }
     /** Dazed or drawing breath: its roar throws whoever is near, shield or not. */
     private static boolean roars(Mob m) { return m instanceof Ravager r && (r.getStunnedTick() > 0 || r.getRoarTick() > 10); }
     /** It hurts with a swing, and a hit in time stops that; not a shot, nor a fuse. */

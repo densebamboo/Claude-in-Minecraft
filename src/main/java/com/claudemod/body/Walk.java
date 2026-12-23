@@ -2,6 +2,7 @@ package com.claudemod.body;
 
 import com.claudemod.director.ClaudeLife;
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Perception;
 import com.claudemod.mind.Job;
 import com.claudemod.mind.Tools;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
@@ -12,12 +13,14 @@ import java.util.function.Supplier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.FallingBlock;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -59,6 +62,7 @@ public final class Walk implements Move {
         BlockPos was = goal; goal = to.get(); me = g; double d = Math.sqrt(goal.distSqr(g.blockPosition())); if (was == null || was.distSqr(goal) > 2) { last = false; began = g.tickCount; far = d; } // (they've moved on)
         boolean stands = g.onGround() || g.isInWater() || g.onClimbable();
         if (stands && d <= within && (ok == null || ok.test(g.position()))) return End.done(hands());
+        if (!named && within < 1 && d < 8) for (Mob m : g.level().getEntitiesOfClass(Mob.class, new AABB(goal), m -> m.isAlive() && m.isPushable() && Perception.aware(g, m))) { inWay(g, m, goal, "right where you want to stand"); break; }
         undone(); End e = plan(g, stands); if (e != null) return e;
         if (path == null) return null;
         undone(); if (g.isInWater()) swim(g, k); else walk(g, k);
@@ -209,7 +213,9 @@ public final class Walk implements Move {
         int dx = Integer.signum(b.x - a.x), dz = Integer.signum(b.z - a.z), n = Way.behind(g, a, dx, dz); if (n > 0) back = a.at().subtract(dx * n, 0, dz * n);
         return n > 0;
     }
-    private Vec3 back; private final LongOpenHashSet ran = new LongOpenHashSet();
+    /** His mind hears it at once, one time each walk: he may push there for long. */
+    private void inWay(ClaudeEntity g, Entity e, BlockPos at, String how) { named = true; Body.tell(g, "A " + e.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " stands at " + Job.xyz(at) + ", " + how + ".", true); }
+    private boolean named; private Vec3 back; private final LongOpenHashSet ran = new LongOpenHashSet();
 
     private boolean stuck(ClaudeEntity g, Along at, int ticks) {
         if (at.step > bestStep || at.on > best + 0.3 || Body.of(g).reflex.holds()) { bestStep = at.step; best = at.on; bestAt = g.tickCount; }
@@ -219,7 +225,7 @@ public final class Walk implements Move {
     private void held(ClaudeEntity g, Way.Step a, Way.Step b) {
         Entity by = null; this.by = ""; for (Entity e : g.level().getEntities(g, g.getBoundingBox().inflate(0.6), Entity::isPushable)) by = e;
         com.claudemod.ClaudeMod.LOGGER.info("[Claude body] held at {} on the way from {} to {}{} (Walk.held)", g.position(), Job.xyz(a.cell()), Job.xyz(b.cell()), by == null ? "" : " by a " + by.getType().getDescription().getString());
-        if (by != null) this.by = ". A " + by.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " stood in the way at " + Job.xyz(b.cell());
+        if (by != null) { String who = by.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT); this.by = ". A " + who + " stood in the way at " + Job.xyz(b.cell()); if (!named) inWay(g, by, b.cell(), "in your way, and you look for one past it"); }
         out(a, b); bestAt = g.tickCount;
     }
 

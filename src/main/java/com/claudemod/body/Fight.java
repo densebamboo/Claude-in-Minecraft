@@ -127,6 +127,17 @@ public final class Fight implements Move {
         for (int d = 1; d <= 3; d++) { BlockPos u = c.below(d); if (l.getFluidState(u).is(FluidTags.LAVA) || l.getBlockState(u).is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK)) return false; if (!l.getBlockState(u).getCollisionShape(l, u).isEmpty()) return true; }
         return false;
     }
+    /** What drops away right beside him and would hurt him, how deep and onto what; "": nothing. (It's open down there: a look over the rim shows it, unless it's dark.) */
+    public static String drops(ClaudeEntity p) {
+        java.util.Map<String, java.util.List<String>> all = new java.util.LinkedHashMap<>(); var l = p.level(); if (!p.onGround()) return "";
+        for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+            Vec3 to = p.position().add(d.getStepX(), 0, d.getStepZ()); if (!l.noCollision(p, p.getBoundingBox().move(d.getStepX(), 0, d.getStepZ())) || ground(p, to)) continue;
+            BlockPos u = BlockPos.containing(to.x, to.y - 0.9, to.z); int top = u.getY(); while (u.getY() >= l.getMinBuildHeight() && l.getBlockState(u).getCollisionShape(l, u).isEmpty() && l.getFluidState(u).isEmpty() && !l.getBlockState(u).is(net.minecraft.tags.BlockTags.FIRE)) u = u.below();
+            var s = l.getBlockState(u); int deep = top - u.getY(); boolean none = u.getY() < l.getMinBuildHeight(), hot = l.getFluidState(u).is(FluidTags.LAVA) || s.is(net.minecraft.tags.BlockTags.FIRE);
+            if (none || hot || deep > 3 && l.getFluidState(u).isEmpty()) all.computeIfAbsent(none ? "into the void" : deep == 0 ? Way.name(s) : !hot && l.getMaxLocalRawBrightness(u.above()) == 0 ? "down into the dark" : deep + " down to " + Way.name(s), k -> new java.util.ArrayList<>()).add(d.getName());
+        }
+        return String.join("; ", all.entrySet().stream().map(e -> String.join(" and ", e.getValue()) + " " + e.getKey()).toList());
+    }
 
     // ---- his bow ----
     private int bowSlot() { int s = p.getInventory().selected; if (p.getInventory().getItem(s).getItem() instanceof BowItem) return s; for (int i = 0; i < 36; i++) if (p.getInventory().getItem(i).getItem() instanceof BowItem) return i; return -1; }

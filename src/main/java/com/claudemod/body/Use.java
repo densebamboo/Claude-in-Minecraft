@@ -8,6 +8,7 @@ import java.util.Map;
 
 import com.claudemod.ClaudeMod;
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Harm;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -28,7 +29,7 @@ import net.minecraft.world.phys.Vec3;
 /** The right button: on a block, on a creature, or just with what's in his hand; held as long as the thing wants it. It tells what the game made of it. */
 final class Use implements Move {
     private final BlockPos block; private final Entity who; private String with; private final boolean crouch; private final int hold; private int times;
-    private int at, held, done, since = -1; private Walk way; private boolean clicked, holds; private String what; private BlockState was; private Map<Item, Integer> had; private List<Item> worn; private ItemStack stack; private float health; private int food, levels; private Map<Holder<MobEffect>, Integer> effects; private Entity rode; private boolean slept; private Keys mine; private int cut, came, hits; private List<String> all = new ArrayList<>();
+    private int at, held, done, since = -1; private Walk way; private boolean clicked, holds; private String what; private BlockState was; private Map<Item, Integer> had; private List<Item> worn; private ItemStack stack; private float health; private int food, levels; private Map<Holder<MobEffect>, Integer> effects; private Entity rode; private boolean slept; private Keys mine; private int cut, came, hits; private String spared; private List<String> all = new ArrayList<>();
 
     /** block or who: what the click goes on; neither: the thing in his hand. with: what's in that hand; null: as it is, "": nothing. hold: ticks to keep one down that has no end of its own (a bow). */
     Use(BlockPos block, Entity who, String with, boolean crouch, int times, int hold) { this.block = block; this.who = who; this.with = with; this.crouch = crouch; this.times = Math.max(1, times); this.hold = hold <= 0 ? 20 : hold; what = who != null ? who.getName().getString() : block != null ? "what's at " + block.toShortString() : with == null || with.isEmpty() ? "what's in your hand" : with; }
@@ -76,16 +77,20 @@ final class Use implements Move {
     private boolean click(ClaudeEntity g, HitResult hit) {
         for (InteractionHand hand : InteractionHand.values()) {
             Client c = Client.of(g); ItemStack held = g.getItemInHand(hand); if (who != null) { c.used(who, hand, held); Vec3 spot = Keys.aim(g, who).subtract(who.position()); InteractionResult r = who.interactAt(g, spot, hand); if (!r.consumesAction()) r = g.interactOn(who, hand); if (r.consumesAction()) { if (r.shouldSwing()) g.swing(hand); return true; } }
-            else if (hit instanceof BlockHitResult b) { BlockState on = g.level().getBlockState(b.getBlockPos()); if (!crouch || held.isEmpty()) c.used(on.getBlock(), on, b.getBlockPos(), b, hand, held); var ctx = new net.minecraft.world.item.context.UseOnContext(g, hand, b); reached = false; InteractionResult r = g.gameMode.useItemOn(g, g.level(), g.getItemInHand(hand), hand, b); if (reached) c.used(held.getItem(), ctx, held); if (r.consumesAction()) { if (r.shouldSwing()) g.swing(hand); return true; } if (r == InteractionResult.FAIL) return false; }
-            if (!g.getItemInHand(hand).isEmpty()) { c.used(held.getItem(), hand, held); InteractionResult r = g.gameMode.useItem(g, g.level(), g.getItemInHand(hand), hand); if (r.consumesAction()) { if (r.shouldSwing()) g.swing(hand); return true; } } }
+            else if (hit instanceof BlockHitResult b) { BlockState on = g.level().getBlockState(b.getBlockPos()); if (spares(g, held, b)) return false; if (!crouch || held.isEmpty()) c.used(on.getBlock(), on, b.getBlockPos(), b, hand, held); var ctx = new net.minecraft.world.item.context.UseOnContext(g, hand, b); reached = false; InteractionResult r = g.gameMode.useItemOn(g, g.level(), g.getItemInHand(hand), hand, b); if (reached) c.used(held.getItem(), ctx, held); if (r.consumesAction()) { if (r.shouldSwing()) g.swing(hand); return true; } if (r == InteractionResult.FAIL) return false; }
+            if (!g.getItemInHand(hand).isEmpty()) { if (spares(g, held, null)) return false; c.used(held.getItem(), hand, held); InteractionResult r = g.gameMode.useItem(g, g.level(), g.getItemInHand(hand), hand); if (r.consumesAction()) { if (r.shouldSwing()) g.swing(hand); return true; } } }
         return false;
     }
+
+    /** That click would hurt somebody he's with: he doesn't make it. */
+    private boolean spares(ClaudeEntity g, ItemStack held, BlockHitResult at) { var e = Harm.click(g, held, at); if (e != null) spared = String.format("you didn't use your %s: there it would hurt %s, %.1f blocks off", Stacks.id(held.getItem()), e.getName().getString(), g.distanceTo(e)); return e != null; }
 
     // ------------------------------------------------------------------ what came of it
 
     private void note(ClaudeEntity g) { had = Stacks.on(g); worn = g.getInventory().armor.stream().map(ItemStack::getItem).toList(); health = g.getHealth(); food = g.getFoodData().getFoodLevel(); levels = g.experienceLevel; effects = effects(g); rode = g.getVehicle(); slept = g.isSleeping(); was = block == null ? null : g.level().getBlockState(block); }
     private static Map<Holder<MobEffect>, Integer> effects(ClaudeEntity g) { Map<Holder<MobEffect>, Integer> m = new HashMap<>(); g.getActiveEffects().forEach(e -> m.put(e.getEffect(), e.getAmplifier())); return m; }
     private End over(ClaudeEntity g, Client c) {
+        if (spared != null) { if (hits == 0) return End.cant(spared); all.add(spared); }
         if (block != null) { BlockState is = g.level().getBlockState(block); if (is.getBlock() != was.getBlock()) all.add("it's " + (is.isAir() ? "gone" : BuiltInRegistries.BLOCK.getKey(is.getBlock()).getPath()) + " now"); else for (var p : was.getProperties()) if (!was.getValue(p).equals(is.getValue(p))) all.add(p.getName() + " " + was.getValue(p) + " -> " + is.getValue(p)); }
         for (int i = 0; i < worn.size(); i++) { ItemStack s = g.getInventory().armor.get(i); if (!s.isEmpty() && s.getItem() != worn.get(i)) all.add("you wear " + Stacks.say(s) + " now"); }
         String pack = Stacks.since(had, g); if (!pack.isEmpty()) all.add("your pack: " + pack); else if (with != null && !with.isEmpty() && !ItemStack.isSameItemSameComponents(stack, g.getMainHandItem())) all.add("in your hand now: " + Stacks.say(g.getMainHandItem()));

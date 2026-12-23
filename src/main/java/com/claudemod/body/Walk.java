@@ -2,6 +2,7 @@ package com.claudemod.body;
 
 import com.claudemod.director.ClaudeLife;
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Harm;
 import com.claudemod.entity.life.Perception;
 import com.claudemod.mind.Job;
 import com.claudemod.mind.Tools;
@@ -185,7 +186,7 @@ public final class Walk implements Move {
     private boolean work(ClaudeEntity g, Keys k, int s) {
         if (stop >= path.size() || stop > s + 5) return false;
         Way.Step a = path.get(stop - 1), b = path.get(stop); List<BlockPos> solid = Way.inWay(g, a, b);
-        for (BlockPos p : solid) { BlockHitResult h = Dig.sight(g, g.getEyePosition(), p); if (h == null) h = Dig.through(g, g.getEyePosition(), p, theirs); if (h == null) continue; bestAt = g.tickCount;
+        for (BlockPos p : solid) { BlockHitResult h = Dig.sight(g, g.getEyePosition(), p); if (h == null) h = Dig.through(g, g.getEyePosition(), p, theirs); if (h == null) continue; bestAt = g.tickCount; if (Harm.on(g, h.getBlockPos()) != null) { out(a, b); return false; }
             Dig.hold(g, k, h, Dig.tool(g, g.level().getBlockState(h.getBlockPos()), null), r -> { if (r > 0) { dug++; soughtAt = -100; } else if (r < 0) out(a, b); }); return false; }
         if (!solid.isEmpty() || stop > s + 1 && (stop > s + 2 || a.x - step(s).x != b.x - a.x || a.z - step(s).z != b.z - a.z || a.y != step(s).y)) return false; // (straight on from here a bridge goes at a run)
         BlockPos p = b.under(); boolean up = a.x == b.x && a.z == b.z; var inv = g.getInventory(); // (of the kind he has most of)

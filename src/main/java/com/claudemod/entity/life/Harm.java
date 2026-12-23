@@ -40,14 +40,16 @@ public final class Harm {
         return s.getItem() instanceof TridentItem && drawn >= 10 ? along(g, 2.5, 0.05, 0.99, 0).hit() : null;
     }
     /** Who a click with what he holds would hurt (at that cell's face, or null: along his look), or null. */
-    public static LivingEntity click(ClaudeEntity g, net.minecraft.world.phys.BlockHitResult at) {
-        ItemStack s = g.getMainHandItem();
+    public static LivingEntity click(ClaudeEntity g, net.minecraft.world.phys.BlockHitResult at) { return click(g, g.getMainHandItem(), at); }
+    public static LivingEntity click(ClaudeEntity g, ItemStack s, net.minecraft.world.phys.BlockHitResult at) {
         if (at == null && s.getItem() instanceof CrossbowItem && CrossbowItem.isCharged(s)) return along(g, 3.15, 0.05, 0.99, 0).hit();
         if (at == null && s.getItem() instanceof net.minecraft.world.item.BucketItem b && b.content.is(net.minecraft.tags.FluidTags.LAVA)) return lava(g);
         if (at != null && (s.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.FIRESTARTER_LIGHT) || s.getItem() instanceof net.minecraft.world.item.FireChargeItem)) return fire(g, at);
         if (at == null && s.getItem() instanceof net.minecraft.world.item.ThrowablePotionItem) return splash(g, s);
         return null;
     }
+    /** The player who stands on that block, or null. What's under it he can't see, so how far they'd fall isn't asked. */
+    public static LivingEntity on(ClaudeEntity g, BlockPos p) { return near(g, new AABB(p).inflate(1), e -> e instanceof Player && person(g, e) && e.isSupportedBy(p)).stream().findFirst().orElse(null); }
     /** Who a harmful bottle thrown down his look would splash: within 4 of where it breaks (a lingering one's cloud: 3), as the game shares it out. One with nothing harmful in it is anyone's. */
     private static LivingEntity splash(ClaudeEntity g, ItemStack s) {
         var in = s.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS); if (in == null) return null; boolean harms = false; for (var e : in.getAllEffects()) harms |= e.getEffect().value().getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL; if (!harms) return null;

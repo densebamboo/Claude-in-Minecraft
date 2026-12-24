@@ -25,6 +25,8 @@ final class Fall {
     private String blow; private int struck = -9999, hurt; private boolean pushed;
     /** Off his footing: how that came. Kept till he stands somewhere that doesn't burn him. */
     private String why; private boolean air, own, told;
+    /** The highest he was in this fall, and his health before it was over. */
+    private double top; private float had;
     /** The walk his feet were on last, and when: where that leads down he meant to go down. */
     Walk way; int walked;
 
@@ -37,7 +39,9 @@ final class Fall {
 
     /** What he died of, for whoever comes back: "" when no fall led to it. */
     String word = "";
-    Fall(ClaudeEntity g, Fall was) { this(g); word = was.why == null || !was.told && was.at.y - was.g.getY() <= 1.01 ? "" : "How you came to fall: " + was.why + ". "; }
+    Fall(ClaudeEntity g, Fall was) { this(g); word = was.why == null || !was.told && was.at.y - was.g.getY() <= 1.01 ? "" : "How you came to fall: " + was.why + (was.told ? "" : was.far(was.g.getY(), was.g.getLastDamageSource() != null && was.g.getLastDamageSource().is(DamageTypeTags.IS_FALL) ? was.had : 0)) + ". "; }
+    /** ", up to 82 first, 23 down from there, and that took 20 health": what no one falling can see for himself. */
+    private String far(double y, float took) { return (top - at.y > 1.5 ? ", up to " + Math.round(top) + " first, " + Math.round(top - y) + " down from there" : "") + (took >= 1 ? ", and that took " + Math.round(took) + " health" : ""); }
 
     /** Before his keys: what the last tick made of him. last: the keys of that tick. */
     void tick(Keys last, boolean elsewhere) {
@@ -49,7 +53,7 @@ final class Fall {
         if (pushed && !air && g.tickCount > struck + 1 && stands && (go || g.getDeltaMovement().horizontalDistance() < 0.05)) { pushed = false; if (!heard && !told && p.subtract(from).horizontalDistance() > 4) moved(" threw you ", p, ", to " + Job.xyz(BlockPos.containing(p)) + ".", false); }
         if (pushed && air && !heard && p.distanceTo(from) > 6) moved(" has thrown you ", p, " so far, and you're still in the air.", true);
         if (!air && !stands && at != null) leaves(p, last, go);
-        if (air && (stands || lava)) { air = false; down(p, lava, burns); at = p; }
+        if (air) top = Math.max(top, p.y); if (air && (stands || lava)) { air = false; down(p, lava, burns); at = p; } if (g.getHealth() > 0) had = g.getHealth();
         if (g.isPassenger() || g.getAbilities().flying || g.isFallFlying()) { at = null; why = null; } else if (stands) { at = p; hung = !g.onGround() && g.onClimbable(); BlockPos q = g.onGround() ? g.getOnPos() : g.blockPosition(); BlockState s = g.level().getBlockState(q); if (!g.onGround() || !q.equals(on) || !s.getCollisionShape(g.level(), q).isEmpty()) { on = q; under = s; } /* (the block just gone from under him: he counts as standing for a tick more) */ if (!burns && !g.isOnFire()) why = null; }
     }
 
@@ -65,7 +69,7 @@ final class Fall {
     private void moved(String how, Vec3 p, String on, boolean wakes) { heard = true; String s = blow + how + Math.round(p.distanceTo(from)) + " blocks from " + Job.xyz(BlockPos.containing(from)) + on; ClaudeMod.LOGGER.info("[Claude body] {} (Fall.moved)", s); Body.tell(g, Character.toUpperCase(s.charAt(0)) + s.substring(1), wakes); }
 
     private void leaves(Vec3 p, Keys last, boolean go) {
-        air = true; if (why != null) return; /* (burning still from the one before) */ told = own = false; Body b = Body.of(g); String off = (b.set.containsKey(on) ? "your own " : "the ") + Way.name(under) + " at " + Job.xyz(on), does = b.reflex.does, now = b.now(); boolean jumps = last != null && last.jump;
+        air = true; top = this.at.y; if (why != null) return; /* (burning still from the one before) */ told = own = false; Body b = Body.of(g); String off = (b.set.containsKey(on) ? "your own " : "the ") + Way.name(under) + " at " + Job.xyz(on), does = b.reflex.does, now = b.now(); boolean jumps = last != null && last.jump;
         String at = (b.reflex.holds() || b.reflex.fights()) && does != null ? " (your body acted by itself just then: " + does + ")" : now.isEmpty() ? "" : " while " + now, none = blow == null || g.tickCount - struck > 200 ? ", and nobody had hit you" : ", not thrown: " + blow + " was " + String.format(Locale.ROOT, "%.1f", (g.tickCount - struck) / 20.0) + " s before";
         BlockState is = g.level().getBlockState(on);
         if (pushed && (!go || p.y > this.at.y + 1e-3 && !jumps)) why = blow + " threw you off " + off;
@@ -79,6 +83,6 @@ final class Fall {
     private void down(Vec3 p, boolean lava, boolean burns) {
         double deep = at.y - p.y; boolean water = !lava && g.isInWater(), meant = own && !burns && way != null && g.tickCount - walked < 3 && way.leads(p); if (told || why == null || deep <= 1.01 && !burns && !(water && !own && !under.getCollisionShape(g.level(), on).isEmpty() /* (up from the water and back in as he treads it: 97 times on 12-23 he "fell 0 down") */)) return;
         String where = Math.max(0, Math.round(deep)) + " down " + (lava ? "into lava " : burns ? "into fire " : water ? "into water " : "") + "at " + Job.xyz(BlockPos.containing(p)); ClaudeMod.LOGGER.info("[Claude body] off his footing, {}: {}{} (Fall.down)", where, why, meant ? "; his way led there" : "");
-        if (meant) return; told = true; Body.tell(g, "You fell " + where + ": " + why + ".", burns || deep > 3.5);
+        if (meant) return; told = true; why += far(p.y, had - g.getHealth()); Body.tell(g, "You fell " + where + ": " + why + ".", burns || deep > 3.5);
     }
 }

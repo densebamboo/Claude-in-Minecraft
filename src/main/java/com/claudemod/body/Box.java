@@ -31,6 +31,7 @@ final class Box implements Move {
         }
         if (now == null && !open && Client.of(g).boxed == g.containerMenu && at.equals(Client.of(g).box)) open = Window.up(g); // (he had it open already, and has read what came with it)
         if (now == null && open && !in && waits(g)) return null;
+        if (now == null && !open && Window.up(g)) Client.of(g).close(); // (another's: with no way to this one he took out of that. Stage 3114)
         if (now == null) now = !open ? new Use(at, null, null, false, 1, 0) : in ? Window.put(kinds[n], null, count) : Window.take(kinds[n], count);
         End e = now.tick(g, k); if (e == null) return null; now = null; boolean cut = Client.of(g).shut == Client.KEY;
         if (!open) { open = Window.up(g); if (open && !theirs && (Owners.whose(g, at) != null || !Client.of(g).told.isEmpty())) return End.cant("it's open, and you've taken nothing yet: `take` with `theirs` takes it all the same. " + e.says()); return open || cut ? null : e.ok() ? End.cant("no window opened there: " + e.says()) : e; }

@@ -139,6 +139,10 @@ final class PackTry {
             /item replace block ~2 ~ ~ container.0 with bread 5
             /item replace block ~2 ~ ~ container.3 with coal 8
             use block ~2 ~ ~ => 0: 5 bread \\| 3: 8 coal
+            /setblock ~2 ~9 ~ chest
+            take {"what":"0-26","from":"~2 ~9 ~"} => ^CAN'T: (?!.*(took|in slot|shut it again)).*(way|reach)
+            /setblock ~2 ~9 ~ air
+            use block ~2 ~ ~ => 0: 5 bread \\| 3: 8 coal
             take bread x2 => \\+2 bread
             take 3 => \\+8 coal
             put bread in 7 x1 => put 1 bread in slot 7
@@ -508,7 +512,7 @@ final class PackTry {
 
     private static Move move(ClaudeEntity c, String line) {
         var n = java.util.regex.Pattern.compile("^(.*?) x(\\d+)$").matcher(line); int times = n.matches() ? Integer.parseInt(n.group(2)) : 0; String s = times > 0 ? n.group(1) : line; String[] w = s.split(" ", 2); String rest = w.length > 1 ? w[1] : "";
-        switch (w[0]) {
+        switch (rest.startsWith("{") ? "" : w[0]) {
             case "look": return Window.look(); case "press": return Window.press(rest, false, times); case "shift": return Window.press(rest, true, times); case "type": { String[] p = rest.split(" into ", 2); return Window.type(p[0], p.length > 1 ? p[1] : null); } case "key": return Window.key(rest); case "take": return Window.take(rest, times);
             case "put": { String[] p = rest.split(" in ", 2); return Window.put(p[0], p.length > 1 ? p[1] : null, times); }
             case "craft": return Window.craft(rest, times, null); case "smelt": { String[] p = rest.split(" over ", 2); return Window.smelt(p[0], times, p.length > 1 ? p[1] : null); }

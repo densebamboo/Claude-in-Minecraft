@@ -293,7 +293,7 @@ public final class Reflex {
     private int likely(Blow b) { return b.shot != null ? b.in : Math.max(b.in, 20 - p.tickCount + struck.getOrDefault(b.by.getUUID(), -999)); }
     private Blow first(Blow a, Blow b) { if (b.in <= WARM + 2) all.add(b); return b.in >= 99 ? a : a == null || b.in < a.in ? b : a; }
     /** Nothing between its eyes and his, now or a moment ago: a pillar it walks past doesn't take it away. (Death 60: gone for a tick, his shield came down for that tick and was cold for its blow.) */
-    boolean sees(LivingEntity m) { if (sight.size() > 200) sight.clear(); if (p.hasLineOfSight(m)) sight.put(m.getUUID(), p.tickCount); return p.tickCount - sight.getOrDefault(m.getUUID(), -99) <= 8; }
+    boolean sees(Entity m) { if (sight.size() > 200) sight.clear(); if (p.hasLineOfSight(m)) sight.put(m.getUUID(), p.tickCount); return p.tickCount - sight.getOrDefault(m.getUUID(), -99) <= 8; }
     private final java.util.Map<UUID, Integer> sight = new java.util.HashMap<>();
     /** No shot of its lands for a second (it burns for three before the first), and none is under way. */
     boolean calm(Blaze m) { return next(m) > 20 && (coming == null || coming.in > 20); }

@@ -68,7 +68,7 @@ public final class Keys {
         p.setYRot(yaw); p.setYHeadRot(yaw); p.setXRot(Mth.clamp(pitch, -90, 90)); if (look == null || !exact) offEndermen(p);
         if (hit != null && !using && !swapped) { // (vanilla: a click while the right button is down is lost, so a hit comes the tick after it's let go; a new item's damage counts from the next tick)
             if (hit instanceof Player) hit = null; else if (sweeps(p, hit) != null) { jump = true; hit = null; } // (off the ground no sword sweeps)
-            if (hit != null && reaches(p, hit)) { p.attack(hit); p.swing(InteractionHand.MAIN_HAND); } }
+            if (hit != null && reaches(p, hit)) { p.attack(part(p.getEyePosition(), hit)); p.swing(InteractionHand.MAIN_HAND); } }
         if (using && use != p.getUsedItemHand() && !((p.getUseItem().getItem() instanceof net.minecraft.world.item.ProjectileWeaponItem || p.getUseItem().getItem() instanceof net.minecraft.world.item.TridentItem) && someone(p))) { p.releaseUsingItem(); dropped = true; } // (a shot let go at a person: never, he holds it)
         else if (use != null && !using) p.gameMode.useItem(p, p.level(), p.getItemInHand(use), use);
         if (work != null && !p.isUsingItem()) work.run();
@@ -95,9 +95,11 @@ public final class Keys {
     /** The same but for what's in his hand this moment: a way is for longer than a meal, or a shield put up. */
     static boolean fit(ServerPlayer p) { return p.getFoodData().getFoodLevel() > 6 && !p.hasEffect(MobEffects.BLINDNESS); }
 
+    /** What of it a click or an arrow lands on: what's made of parts is struck on one of those, the dragon best on her head (all of a blow; a quarter anywhere else). */
+    static Entity part(Vec3 eye, Entity e) { var all = e.getParts(); return all == null || all.length == 0 ? e : e instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon d ? d.head : java.util.Arrays.stream(all).min(java.util.Comparator.comparingDouble(x -> x.distanceToSqr(eye))).get(); }
     /** The point of its box nearest his eyes: how far his hand has to get. */
     static Vec3 near(ServerPlayer p, Entity e) { return near(p.getEyePosition(), e); }
-    static Vec3 near(Vec3 eye, Entity e) { var b = e.getBoundingBox().deflate(0.02); return new Vec3(Mth.clamp(eye.x, b.minX, b.maxX), Mth.clamp(eye.y, b.minY, b.maxY), Mth.clamp(eye.z, b.minZ, b.maxZ)); }
+    static Vec3 near(Vec3 eye, Entity e) { var b = part(eye, e).getBoundingBox().deflate(0.02); return new Vec3(Mth.clamp(eye.x, b.minX, b.maxX), Mth.clamp(eye.y, b.minY, b.maxY), Mth.clamp(eye.z, b.minZ, b.maxZ)); }
     /** Where his crosshair goes for a hit: that point; on an enderman its legs, as low as his hand gets: one looked in the eyes from under 4 blocks is gone (EndermanLookForPlayerGoal). */
     public static Vec3 aim(ServerPlayer p, Entity e) {
         Vec3 at = near(p, e), eye = p.getEyePosition(); if (!(e instanceof net.minecraft.world.entity.monster.EnderMan)) return at;

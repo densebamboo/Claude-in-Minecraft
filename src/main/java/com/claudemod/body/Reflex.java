@@ -230,8 +230,10 @@ public final class Reflex {
         if (firm != null) { Keys to = new Keys(); End e = firm.tick(p, to); if (e == null) { by(k, to); does = "a hit of its would throw you down from here: you get to firmer ground first"; note(m, k); return true; } firm = null; }
         return goes && covers(k, m, false);
     }
+    /** The slot of the block he sets before him by himself; -1: none, or only such as take him half a minute to dig away (obsidian with an iron pickaxe: 42 s in his own cover, stage 3403). */
+    private int cover() { int s = Walk.block(p); if (s < 0) return s; var b = ((net.minecraft.world.item.BlockItem) p.getInventory().getItem(s).getItem()).getBlock().defaultBlockState(); return Dig.ticks(p, b, b.getDestroySpeed(p.level(), p.blockPosition()), p.getInventory().getItem(Dig.tool(p, b, null))) > 600 ? -1 : s; }
     private boolean covers(Keys k, Mob m, boolean leans) {
-        if (!p.onGround()) return false; boolean none = Place.slot(p, Walk::builds) < 0; if (none || !shuts(k, m) && !(leans && leans(k, m))) { if (none) { does = "a hit of its would throw you down from here, and you have no block to set between you"; note(m, k); does = null; } return false; }
+        if (!p.onGround()) return false; boolean none = cover() < 0; if (none || !shuts(k, m) && !(leans && leans(k, m))) { if (none) { does = "a hit of its would throw you down from here, and you have no block to set between you that you'd get away again"; note(m, k); does = null; } return false; }
         keeps = true; does = "a hit of its would throw you down from here: you set a block between it and you"; note(m, k); return true;
     }
     /** Something is on him: a fact for his mind, each kind of it once; not what he's fighting because he said so. */
@@ -551,7 +553,7 @@ public final class Reflex {
 
     /** No way off from one that's lit: a block of his into the line between them. It goes out when it can't see him, and what lies behind a block isn't hurt. False: no block on him, or no spot for one. */
     private boolean shuts(Keys k, Mob m) {
-        int slot = Walk.block(p); boolean seen = false; for (Vec3 to : new Vec3[] {m.position().add(0, 0.1, 0), m.getEyePosition()}) for (double y : new double[] {p.getEyeHeight(), 0.9, 0.1}) {
+        int slot = cover(); boolean seen = false; for (Vec3 to : new Vec3[] {m.position().add(0, 0.1, 0), m.getEyePosition()}) for (double y : new double[] {p.getEyeHeight(), 0.9, 0.1}) {
             Object at = net.minecraft.world.level.BlockGetter.traverseBlocks(p.position().add(0, y, 0), to, p, (g, q) -> { BlockPos c = q.immutable(); return solid(c) ? "" : slot < 0 || Place.in(p, c) != null ? null : Place.click(p, p.getEyePosition(), c, p.getInventory().getItem(slot), s -> true); }, g -> true);
             if (at instanceof net.minecraft.world.phys.BlockHitResult h) { go(k, null); k.walk = Vec3.ZERO; k.jump = false; Place.set(p, k, h, slot, n -> { if (n > 0) Body.of(p).cover.put(h.getBlockPos().relative(h.getDirection()), p.tickCount); }); does = "there's no way off from it: you set a block between it and you"; return true; } seen |= at != ""; }
         if (seen) return false; go(k, null); k.walk = Vec3.ZERO; k.jump = false; does = "you wait behind your block till it's out"; return true;
@@ -559,7 +561,7 @@ public final class Reflex {
 
     /** No spot he can click for that block: out over the edge to that side, crouched, till he sees the face it goes on; that one set, back off it, and the next goes on top. False: no block on him, or it's no use. */
     private boolean leans(Keys k, Mob m) {
-        if (Place.slot(p, Walk::builds) < 0 || lean > 40) return false; if (lean++ == 0) stood = p.blockPosition();
+        if (cover() < 0 || lean > 40) return false; if (lean++ == 0) stood = p.blockPosition();
         Vec3 to = m.position().subtract(Vec3.atBottomCenterOf(stood)).multiply(1, 0, 1), back = Vec3.atBottomCenterOf(stood).subtract(p.position()).multiply(1, 0, 1); boolean set = solid(stood.relative(Direction.getNearest(to.x, 0, to.z)).below()); if (set && back.length() < 0.1) { lean = 0; return false; }
         go(k, null); k.walk = (set ? back : to).normalize(); k.sprint = k.jump = false; k.sneak = true; return true;
     }

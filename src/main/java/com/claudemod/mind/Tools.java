@@ -560,9 +560,12 @@ public final class Tools {
         var sword = com.claudemod.body.Craft.could(g, net.minecraft.core.registries.BuiltInRegistries.ITEM.stream().filter(i -> i.builtInRegistryHolder().is(net.minecraft.tags.ItemTags.SWORDS)).sorted(Comparator.comparingDouble(i -> -hits.applyAsDouble(new ItemStack(i)))).toList());
         return " Nothing to hit with" + (sword == null ? "." : ": what's on you makes a " + Knowledge.id(sword) + ".");
     }
+    private static List<ItemStack> food(ClaudeEntity g) { List<ItemStack> on = new ArrayList<>(); for (int i = 0; i < g.getInventory().getContainerSize(); i++) { ItemStack s = g.getInventory().getItem(i); if (s.getFoodProperties(g) != null) on.add(s); } return on; }
+    /** Null: he has a meal on him. Else that he has none, and what there is that does more to him than feed him: his body doesn't eat that by itself. */
+    static String unfed(ClaudeEntity g) { var on = food(g); return on.stream().anyMatch(s -> s.getFoodProperties(g).effects().isEmpty()) ? null : "nothing to eat on you" + (on.isEmpty() ? "" : " but " + String.join(", ", on.stream().map(s -> s.getCount() + " " + Knowledge.id(s.getItem())).toList())); }
     /** What there is to eat on him, by the foods' own values, while it's less than a whole bar of it. */
     private static String eat(ClaudeEntity g) {
-        Map<net.minecraft.world.item.Item, Integer> of = new java.util.LinkedHashMap<>(); int all = 0; for (int i = 0; i < g.getInventory().getContainerSize(); i++) { ItemStack s = g.getInventory().getItem(i); var f = s.getFoodProperties(g); if (f == null) continue; of.merge(s.getItem(), s.getCount(), Integer::sum); all += f.nutrition() * s.getCount(); }
+        Map<net.minecraft.world.item.Item, Integer> of = new java.util.LinkedHashMap<>(); int all = 0; for (ItemStack s : food(g)) { of.merge(s.getItem(), s.getCount(), Integer::sum); all += s.getFoodProperties(g).nutrition() * s.getCount(); }
         return all >= 20 ? "" : (of.isEmpty() ? " Nothing to eat on you" : " To eat on you: " + String.join(", ", of.entrySet().stream().map(e -> e.getValue() + " " + Knowledge.id(e.getKey())).toList()) + ", " + all + " food in all") + ". Under 18 food you don't heal.";
     }
     private static String now(ClaudeEntity g, boolean told) { var now = now(g); if (told && Mind.on(g)) now.keySet().forEach(k -> Mind.of(g).warned("now " + k)); return String.join("", now.values()); }

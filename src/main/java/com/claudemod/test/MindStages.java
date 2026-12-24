@@ -1018,14 +1018,15 @@ final class MindStages {
     }
     /** Stage 3180 (death 48, 12-23): his food falls while he walks, with nothing to eat on him. He hears it at 17, once, as he stops healing (33 of 53 deaths since 12-22 came under that), and at 10, once, before he can't sprint any more; not while he has something to eat. */
     private static boolean st3180(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        BlockPos o = scene(t, 55650, c, h, level, mock); String low = "of 20, and there's nothing to eat on you. "; java.util.function.Supplier<java.util.List<String>> said = () -> SessionStages.told(low);
+        BlockPos o = scene(t, 55650, c, h, level, mock); String low = "of 20, and there's nothing to eat on you"; java.util.function.Supplier<java.util.List<String>> said = () -> SessionStages.told(low);
         if (t[0] == 10) { com.claudemod.body.Body.test = true; c.body = null; }
-        if (t[0] == 20) { lead(x -> ""); c.getInventory().add(new ItemStack(Items.BREAD)); c.getFoodData().setFoodLevel(10); }
-        if (t[0] == 50) { ClaudeBodyTest.check(said.get().isEmpty(), "bread on him, and told of his food: " + api.all()); c.getInventory().clearContent(); c.getFoodData().setFoodLevel(18); }
+        if (t[0] == 20) { lead(x -> ""); ItemStack pie = new ItemStack(Items.PUMPKIN_PIE, 2); com.claudemod.entity.life.FoodLog.ate(c, pie); com.claudemod.entity.life.FoodLog.hurt(c, c.damageSources().onFire(), 1); // (he burned as he ate one, and his old record holds it against them: "nothing to eat on you" with 2 cooked_porkchop, 12-23, 22:12:30)
+            c.getInventory().add(pie); c.getFoodData().setFoodLevel(10); }
+        if (t[0] == 50) { ClaudeBodyTest.check(said.get().isEmpty(), "two pies on him, and told he has nothing to eat: " + api.all()); c.getInventory().clearContent(); c.getFoodData().setFoodLevel(18); }
         if (t[0] == 80) { ClaudeBodyTest.check(said.get().isEmpty(), "told at 18 already: " + api.all()); c.getFoodData().setFoodLevel(17); }
-        if (t[0] == 110) { ClaudeBodyTest.check(said.get().size() == 1 && said.get().get(0).contains("Your food is at 17 " + low + "Under 18 you don't heal."), "at 17 with nothing to eat he heard: " + api.all()); mark = api.heard.size(); c.getFoodData().setFoodLevel(11); }
-        if (t[0] == 140) { ClaudeBodyTest.check(api.heard.size() == mark, "told again at 11: " + api.all()); c.getFoodData().setFoodLevel(10); }
-        if (t[0] == 170) { ClaudeBodyTest.check(said.get().size() == 2 && said.get().get(1).contains("Your food is at 10 " + low + "At 6 you can't sprint any more."), "at 10 with nothing to eat he heard: " + api.all()); mark = api.heard.size(); c.getFoodData().setFoodLevel(9); }
+        if (t[0] == 110) { ClaudeBodyTest.check(said.get().size() == 1 && said.get().get(0).contains("Your food is at 17 " + low + ". Under 18 you don't heal."), "at 17 with nothing to eat he heard: " + api.all()); mark = api.heard.size(); c.getFoodData().setFoodLevel(11); }
+        if (t[0] == 140) { ClaudeBodyTest.check(api.heard.size() == mark, "told again at 11: " + api.all()); c.getInventory().add(new ItemStack(Items.ROTTEN_FLESH, 2)); c.getFoodData().setFoodLevel(10); }
+        if (t[0] == 170) { ClaudeBodyTest.check(said.get().size() == 2 && said.get().get(1).contains("Your food is at 10 " + low + " but 2 rotten_flesh. At 6 you can't sprint any more."), "at 10 with rotten flesh and no more he heard: " + api.all()); mark = api.heard.size(); c.getFoodData().setFoodLevel(9); }
         if (t[0] == 198) ClaudeBodyTest.check(api.heard.size() == mark, "told again: " + api.all());
         // (and what his body eats by itself, 12-23, 10:30:15: it rides along, and doesn't wake him)
         if (t[0] == 200) { c.getFoodData().setFoodLevel(14); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 3)); }

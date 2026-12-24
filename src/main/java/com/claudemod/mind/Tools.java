@@ -126,7 +126,7 @@ public final class Tools {
     }
 
     private static final String SCHEMAS = """
-            [{"name":"look","description":"See what's there: your surroundings, yourself, a person, a thing or a spot. Use it when someone means something near you, before acting on what you haven't seen, and after you've got somewhere new. Your head turns to who or what you name, if your hands are free. Costs no time.","input_schema":{"type":"object","properties":{"at":{"type":"string","description":"\\"around\\" (default), \\"me\\" (your pack, what you wear, your places, your open window), a person's name (where they are, what they hold and look at), the name of a block, mob or item (a block out of sight: where you last saw one), or x y z"},"watch":{"type":"boolean","description":"true: from now on you're told when one comes into your sight, whatever you're doing (a person, or a kind of block, mob or item; one word like ore or chest takes every kind of it). false: no longer"}}}},
+            [{"name":"look","description":"See what's there: your surroundings, yourself, a person, a thing or a spot. Use it when someone means something near you, before acting on what you haven't seen, and after you've got somewhere new. Your head turns to who or what you name, if your hands are free. Costs no time.","input_schema":{"type":"object","properties":{"at":{"type":"string","description":"\\"around\\" (default), \\"me\\" (your pack, what you wear, your places, your open window), a person's name (where they are, what they hold and look at), the name of a block, mob or item (a block out of sight: where you last saw one), or x y z"},"watch":{"type":"boolean","description":"true: from now on you're told when one comes into your sight, whatever you're doing (a person, or a kind of block, mob or item; one word like ore or chest takes every kind of it). false: no longer"},"picture":{"type":"boolean","description":"true: you also get what your eyes see that way as a picture (the way you're facing, if you name nothing). Takes about a second"}}}},
             {"name":"know","description":"What the game and you know about something: how an item is made or got, what a mob does, what a kind of structure or biome looks like and holds, what the place you see looks like, which mod a thing is from, what a mod's guide book or the pack's quest book says, what a skill does and what its count means. Use it instead of guessing, above all for things from mods.","input_schema":{"type":"object","properties":{"about":{"type":"string","description":"an item, block, mob, structure or biome, \\"this place\\", a skill's name, a page's or quest's title or a few words of it, \\"guides\\", \\"quests\\", or \\"mods\\""}},"required":["about"]}},
             {"name":"say","description":"Say something in chat. The only way anyone hears you. An answer with nothing but say in it ends your turn, so what you do next goes in the same answer. A line that starts with / is a command, as any player may type it, and what the game says to it comes back to you.","input_schema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}},
             {"name":"stop","description":"Drop what your hands are doing and everything waiting behind it. Also ends going along with someone.","input_schema":{"type":"object","properties":{"only":{"type":"string","enum":["cover"],"description":"cover: just the wait in a cover your body built. It lets you out and your job goes on"}}}},
@@ -163,7 +163,7 @@ public final class Tools {
         JsonObject in = c.in; if (Mind.ADDRESS.matcher(in.toString()).find()) return "failed: there's an e-mail address in it, and none is ever said or written in the game.";
         if (Body.on() && !List.of("look", "know", "note", "say").contains(c.name)) return body(m, c);
         return switch (c.name) {
-            case "look" -> looked(m, in);
+            case "look" -> looked(m, c);
             case "know" -> know(m, str(in, "about"));
             case "note" -> note(m, in);
             case "say" -> { String t = str(in, "text"); if (t.isEmpty()) yield "failed: no words in it."; if (!words(c)) yield com.claudemod.body.Hud.command(m.g, t); m.speak(t); yield "Said."; }
@@ -380,12 +380,13 @@ public final class Tools {
     }
 
     /** The look itself, and his head turned to it: to a person, that way, or where the thing it told of is (the first spot it names). With `watch`, he's told of the next one too, or no longer. */
-    private static String looked(Mind m, JsonObject in) {
-        String at = str(in, "at"), w = at.toLowerCase(Locale.ROOT); boolean self = List.of("", "around", "me", "myself").contains(w); if (in.has("watch") && !in.get("watch").getAsBoolean()) return m.lookout.end(at);
+    private static String looked(Mind m, Mind.Call c) {
+        JsonObject in = c.in; String at = str(in, "at"), w = at.toLowerCase(Locale.ROOT); boolean self = List.of("", "around", "me", "myself").contains(w); if (in.has("watch") && !in.get("watch").getAsBoolean()) return m.lookout.end(at);
         String seen = look(m, at); ServerPlayer p = person(m.g, at); int way = List.of(WAYS).indexOf(w);
         if (in.has("watch")) { String on = self || way >= 0 || xyz(at) != null ? null : m.lookout.begin(m.g, at); boolean no = seen.startsWith("failed"); // (what's in sight of all he watches for is in its own answer)
             seen = on == null ? "failed: watching takes a name: a person's, or a block's, mob's or item's (one word of it will do)." + (no ? " " + seen.substring(7).trim() : "") : !no && (p != null || on.contains("none in sight yet")) ? seen + (seen.endsWith(".") ? " " : ". ") + on : on; }
-        BlockPos q = self ? null : xyz(seen); if (p != null) m.turn(p.getUUID(), null); else if (way >= 0) m.turn(null, m.g.getEyePosition().add(Vec3.directionFromRotation(0, 180 + 45 * way).scale(8))); else if (q != null) m.turn(null, Vec3.atCenterOf(q));
+        BlockPos q = self ? null : xyz(seen); Vec3 to = way >= 0 ? m.g.getEyePosition().add(Vec3.directionFromRotation(0, 180 + 45 * way).scale(8)) : q != null ? Vec3.atCenterOf(q) : null; if (p != null) m.turn(p.getUUID(), null); else if (to != null) m.turn(null, to);
+        if (in.has("picture") && in.get("picture").getAsBoolean() && !seen.startsWith("failed")) { if (c.open == null) seen += "\n(No picture: there's no way to hand you one here.)"; else { c.open.picture = com.claudemod.body.Picture.of(m.g, p != null && seen(m.g, p) ? p.getEyePosition().subtract(m.g.getEyePosition()) : to != null ? to.subtract(m.g.getEyePosition()) : m.g.getViewVector(1)); if (!FarSight.aboard(m.g, m.g.serverLevel()).isEmpty()) seen += "\n(Ships aren't in the picture.)"; } }
         return seen;
     }
 

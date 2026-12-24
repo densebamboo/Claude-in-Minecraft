@@ -8,6 +8,7 @@ import com.claudemod.llm.ChatListener;
 import com.claudemod.mind.Mind;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import java.awt.image.BufferedImage;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -19,6 +20,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * Stage 2958: a Claude Code session is his mind (mind = session). A stand-in comes in by the same door as the real one, over HTTP: nobody without the token, one at a time.
@@ -30,7 +33,7 @@ final class SessionStages {
     private static final StringBuilder api = new StringBuilder();
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        try { return stage[0] == 3219 ? st3219(stage, t, c, h, level, mock) : stage[0] == 3149 ? st3149(stage, t, c, h, level, mock) : stage[0] == 3144 ? st3144(stage, t, c, h, level, mock) : stage[0] == 3375 ? st3375(stage, t, c, h, level, mock) : stage[0] == 3368 ? st3368(stage, t, c, h, level, mock) : stage[0] == 3369 ? st3369(stage, t, c, h, level, mock) : stage[0] == 3367 || stage[0] == 3370 ? st3367(stage, t, c, h, level, mock) : stage[0] == 3360 ? st3360(stage, t, c, h, level, mock) : stage[0] == 3361 ? st3361(stage, t, c, h, level, mock) : stage[0] == 3362 ? st3362(stage, t, c, h, level, mock) : stage[0] == 3365 ? st3365(stage, t, c, h, level, mock) : stage[0] == 3366 ? st3366(stage, t, c, h, level, mock) : stage[0] == 3111 ? st3111(stage, t, c, h, level, mock) : stage[0] == 3110 ? st3110(stage, t, c, h, level, mock) : stage[0] == 3127 ? st3127(stage, t, c, h, level, mock) : stage[0] == 3128 ? st3128(stage, t, c, h, level, mock) : stage[0] == 3126 ? st3126(stage, t, c, h, level, mock) : stage[0] == 3125 ? st3125(stage, t, c, h, level, mock) : stage[0] == 3124 ? st3124(stage, t, c, h, level, mock) : stage[0] == 3117 ? st3117(stage, t, c, h, level, mock) : stage[0] == 3118 ? st3118(stage, t, c, h, level, mock) : stage[0] == 3119 ? st3119(stage, t, c, h, level, mock) : stage[0] == 3120 ? st3120(stage, t, c, h, level, mock) : stage[0] == 3121 ? st3121(stage, t, c, h, level, mock) : stage[0] == 3448 ? st3448(stage, t, c, h, level, mock) : stage[0] == 3447 ? st3447(stage, t, c, h, level, mock) : stage[0] == 3446 ? st3446(stage, t, c, h, level, mock) : stage[0] == 3122 ? st3122(stage, t, c, h, level, mock) : stage[0] == 3123 ? st3123(stage, t, c, h, level, mock) : st2958(stage, t, c, h, level, mock); }
+        try { return stage[0] == 3480 ? st3480(stage, t, c, h, level, mock) : stage[0] == 3219 ? st3219(stage, t, c, h, level, mock) : stage[0] == 3149 ? st3149(stage, t, c, h, level, mock) : stage[0] == 3144 ? st3144(stage, t, c, h, level, mock) : stage[0] == 3375 ? st3375(stage, t, c, h, level, mock) : stage[0] == 3368 ? st3368(stage, t, c, h, level, mock) : stage[0] == 3369 ? st3369(stage, t, c, h, level, mock) : stage[0] == 3367 || stage[0] == 3370 ? st3367(stage, t, c, h, level, mock) : stage[0] == 3360 ? st3360(stage, t, c, h, level, mock) : stage[0] == 3361 ? st3361(stage, t, c, h, level, mock) : stage[0] == 3362 ? st3362(stage, t, c, h, level, mock) : stage[0] == 3365 ? st3365(stage, t, c, h, level, mock) : stage[0] == 3366 ? st3366(stage, t, c, h, level, mock) : stage[0] == 3111 ? st3111(stage, t, c, h, level, mock) : stage[0] == 3110 ? st3110(stage, t, c, h, level, mock) : stage[0] == 3127 ? st3127(stage, t, c, h, level, mock) : stage[0] == 3128 ? st3128(stage, t, c, h, level, mock) : stage[0] == 3126 ? st3126(stage, t, c, h, level, mock) : stage[0] == 3125 ? st3125(stage, t, c, h, level, mock) : stage[0] == 3124 ? st3124(stage, t, c, h, level, mock) : stage[0] == 3117 ? st3117(stage, t, c, h, level, mock) : stage[0] == 3118 ? st3118(stage, t, c, h, level, mock) : stage[0] == 3119 ? st3119(stage, t, c, h, level, mock) : stage[0] == 3120 ? st3120(stage, t, c, h, level, mock) : stage[0] == 3121 ? st3121(stage, t, c, h, level, mock) : stage[0] == 3448 ? st3448(stage, t, c, h, level, mock) : stage[0] == 3447 ? st3447(stage, t, c, h, level, mock) : stage[0] == 3446 ? st3446(stage, t, c, h, level, mock) : stage[0] == 3122 ? st3122(stage, t, c, h, level, mock) : stage[0] == 3123 ? st3123(stage, t, c, h, level, mock) : st2958(stage, t, c, h, level, mock); }
         catch (AssertionError | RuntimeException e) { end(c); throw e instanceof AssertionError a ? a : new AssertionError(e.toString(), e); }
     }
     private static void end(ClaudeEntity c) { Mind.testHead = null; com.claudemod.entity.life.LearnedStore.rootOverride = null; com.claudemod.entity.life.CombatLog.ownRecordForTest = false; Config.MIND_WAKES.set(""); if (ear != null) { ear.stop(); ear = null; } com.claudemod.body.Body.test = false; if (c.mind != null) c.mind.close(); c.mind = null; if (one != null) one.live = false; if (two != null) two.live = false; one = two = null; for (ServerPlayer p : out) AloneStages.listed(p.serverLevel(), p, true); out = java.util.List.of(); if (was != null) { Config.HEAD.set(was[0]); Config.MIND.set(was[1]); Config.MIND_LISTEN.set(was[2]); was = null; } }
@@ -568,6 +571,70 @@ final class SessionStages {
     }
     private static long began; private static java.util.function.Consumer<net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract> trades; private static java.util.function.Consumer<net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem> guide;
     private static int mark; private static String clocks = "";
+    private static BufferedImage picture; private static Vec3 eyes; private static final java.util.List<String> off = new java.util.ArrayList<>();
+    /** The picture in that answer of the door's; null: there's none. */
+    private static BufferedImage picture(String answer) {
+        JsonObject r = JsonParser.parseString(answer.substring(answer.lastIndexOf("data: ") + 6)).getAsJsonObject().getAsJsonObject("result");
+        for (var e : r.getAsJsonArray("content")) { JsonObject b = e.getAsJsonObject(); if (b.get("type").getAsString().equals("image") && b.get("mimeType").getAsString().equals("image/png")) try { return javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(java.util.Base64.getDecoder().decode(b.get("data").getAsString()))); } catch (java.io.IOException x) { throw new AssertionError(x); } }
+        return null;
+    }
+    /** What the picture shows at that spot in front of him (east): how far, to his right, up from his eyes; red, green, blue. */
+    private static int[] at(double far, double right, double up) {
+        double v = Math.tan(Math.toRadians(35)), w = picture.getWidth(), h = picture.getHeight(); int c = picture.getRGB((int) ((right / far / (v * w / h) + 1) / 2 * w), (int) ((1 - up / far / v) / 2 * h)); return new int[] {c >> 16 & 255, c >> 8 & 255, c & 255};
+    }
+    /** Of that colour, in whatever light. */
+    private static boolean like(int[] is, int r, int g, int b) { double k = Math.max(1, Math.max(is[0], Math.max(is[1], is[2]))) / (double) Math.max(r, Math.max(g, b)); return k > 0.25 && Math.abs(is[0] / k - r) < 26 && Math.abs(is[1] / k - g) < 26 && Math.abs(is[2] / k - b) < 26; }
+    private static void shows(String what, int[] is, int r, int g, int b) { if (!like(is, r, g, b)) off.add(what + " should be like " + r + " " + g + " " + b + ", is " + java.util.Arrays.toString(is)); }
+    private static boolean red() { for (int x = 0; x < picture.getWidth(); x++) for (int y = 0; y < picture.getHeight(); y++) { int c = picture.getRGB(x, y), g = c >> 8 & 255, b = c & 255; if ((c >> 16 & 255) > 2.5 * g && (c >> 16 & 255) > 2.5 * b && (c >> 16 & 255) > 40) return true; } return false; }
+    private static double bright() { long s = 0; for (int x = 0; x < picture.getWidth(); x++) for (int y = 0; y < picture.getHeight(); y++) { int c = picture.getRGB(x, y); s += (c >> 16 & 255) + (c >> 8 & 255) + (c & 255); } return s / 3.0 / picture.getWidth() / picture.getHeight(); }
+    /**
+     * Stage 3480 (the user, 12-24, watching him build: "I think he should have the ability to see pictures tho"): asked for with `picture`, a look brings what a player's screen would show, and without it nothing of the kind.
+     * At known spots of it: a stair's step and the riser behind it, a slab's half and nothing over it, two woods side by side, a mod's block by the mod's own texture, under and between a fence's posts, someone in gold and diamond, glass seen through and
+     * a wall not. Then shut in without a light: dark. Then blind: what's five blocks off is gone.
+     */
+    private static boolean st3480(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        try { Thread.sleep(Math.max(0, 48 - (System.nanoTime() - last) / 1_000_000)); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } last = System.nanoTime();
+        if (t[0] == 1) { step = at = 0; picture = null; off.clear(); com.claudemod.body.Body.test = true; } BlockPos o = MindStages.scene(t, 60200, c, h, level, mock); var none = Blocks.AIR.defaultBlockState();
+        if (t[0] == 12) { was = new String[] {Config.HEAD.get(), Config.MIND.get(), Config.MIND_LISTEN.get()}; Config.HEAD.set("mind"); Config.MIND.set("session"); Config.MIND_LISTEN.set("127.0.0.1:0");
+            WalkStages.fill(level, o.offset(12, 0, -15), o.offset(12, 6, 15), Blocks.WHITE_CONCRETE.defaultBlockState()); java.util.Map<BlockPos, net.minecraft.world.level.block.state.BlockState> set = new java.util.LinkedHashMap<>();
+            set.put(o.offset(8, 0, -8), Blocks.GLASS.defaultBlockState()); set.put(o.offset(11, 0, -12), Blocks.LIME_WOOL.defaultBlockState()); set.put(o.offset(11, 0, -11), Blocks.LIME_WOOL.defaultBlockState());
+            set.put(o.offset(8, 0, -6), OtherMod.GRINDER.get().defaultBlockState()); set.put(o.offset(8, 0, -5), OtherMod.RUBY_ORE.get().defaultBlockState()); set.put(o.offset(8, 0, -4), Blocks.OAK_PLANKS.defaultBlockState()); set.put(o.offset(8, 0, -3), Blocks.CHERRY_PLANKS.defaultBlockState());
+            set.put(o.offset(8, 0, -1), Blocks.OAK_STAIRS.defaultBlockState().setValue(net.minecraft.world.level.block.StairBlock.FACING, net.minecraft.core.Direction.EAST)); set.put(o.offset(8, 0, 1), Blocks.BIRCH_SLAB.defaultBlockState());
+            for (int i = 0; i < 6; i++) set.put(o.offset(8, i / 3, 2 + i % 3), Blocks.STONE.defaultBlockState()); set.put(o.offset(9, 0, 3), Blocks.RED_WOOL.defaultBlockState()); set.put(o.offset(8, 3, -3), Blocks.OAK_LEAVES.defaultBlockState()); set.put(o.offset(8, 3, 0), Blocks.TORCH.defaultBlockState());
+            var fence = Blocks.OAK_FENCE.defaultBlockState(); set.put(o.offset(8, 0, 7), fence.setValue(net.minecraft.world.level.block.FenceBlock.SOUTH, true)); set.put(o.offset(8, 0, 8), fence.setValue(net.minecraft.world.level.block.FenceBlock.NORTH, true)); set.forEach((q, s) -> level.setBlock(q, s, 2 | 16)); }
+        if (t[0] == 13) { mock[0].setItemSlot(net.minecraft.world.entity.EquipmentSlot.CHEST, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.GOLDEN_CHESTPLATE)); mock[0].setItemSlot(net.minecraft.world.entity.EquipmentSlot.LEGS, new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.DIAMOND_LEGGINGS)); }
+        if (t[0] >= 13 && step < 3) { mock[0].teleportTo(level, o.getX() + 8.5, o.getY(), o.getZ() + 5.5, 90f, 0f); mock[0].setYBodyRot(90); }
+        if (t[0] < 20) return true; at++; ClaudeBodyTest.check(at < 20 * 30, "stuck at step " + step + ": " + (show(call).length() > 900 ? show(call).substring(0, 900) : show(call)));
+        switch (step) {
+            case 0 -> { if (!Files.exists(file())) return true; one = new Seat(); ClaudeBodyTest.check(one.post("/start", "").join().startsWith("200"), "the seat was refused"); one.beat(); next = one.next(); step(1); }
+            case 1 -> { if (at < 40) return true; if (at == 40) { eyes = c.getEyePosition(); more = one.tool("look", "{\"at\":\"east\"}"); one.ends(); } if (!more.isDone()) return true; ClaudeBodyTest.check(picture(more.join()) == null, "a picture nobody asked for");
+                call = one.tool("look", "{\"at\":\"east\",\"picture\":true}"); one.ends(); step(2); }
+            case 2 -> { if (!call.isDone()) return true; ClaudeBodyTest.check(call.join().contains("The ground east of you"), "with the picture, the look's own words are gone: " + show(call).substring(0, 200)); picture = picture(call.join()); ClaudeBodyTest.check(picture != null, "he asks for a picture, and there's none in the answer: " + call.join());
+                try { javax.imageio.ImageIO.write(picture, "png", new java.io.File("picture-3480.png")); } catch (java.io.IOException e) { throw new AssertionError(e); } double f = eyes.y - o.getY();
+                shows("the white wall", at(11.5, 0, 1), 207, 213, 214); shows("oak planks", at(7.5, -4, 0.5 - f), 162, 130, 78); shows("cherry planks", at(7.5, -3, 0.5 - f), 226, 178, 172); shows("a mod's block of one texture", at(7.5, -5, 0.5 - f), 40, 90, 200); shows("a mod's block, its side", at(7.5, -6, 0.5 - f), 120, 200, 60); shows("a mod's block, its top", at(7.8, -6, 1 - f), 230, 220, 40);
+                int[] lime = at(10.5, -11.2, 0.5 - f); if (lime[1] < 1.4 * lime[0] || lime[1] < 2 * lime[2]) off.add("lime wool behind glass is " + java.util.Arrays.toString(lime)); shows("a stair's step from before", at(7.5, -1, 0.25 - f), 162, 130, 78); shows("a stair's step from above", at(7.8, -1, 0.5 - f), 162, 130, 78); shows("a stair's riser", at(8, -1, 0.8 - f), 162, 130, 78);
+                ClaudeBodyTest.check(off.isEmpty(), String.join("; ", off)); int step = at(7.8, -1, 0.5 - f)[0], front = at(7.5, -1, 0.25 - f)[0], riser = at(8, -1, 0.8 - f)[0]; if (step < 1.3 * front || step < 1.3 * riser) off.add("a stair's step stands out from nothing: its front " + front + ", the step " + step + ", the riser " + riser);
+                shows("a slab", at(7.5, 1, 0.3 - f), 192, 175, 121); if (like(at(7.5, 1, 0.8 - f), 192, 175, 121)) off.add("a slab is a whole block"); shows("stone", at(7.5, 3, 1 - f), 125, 125, 125); if (red()) off.add("red wool, seen through a wall of stone");
+                shows("someone's golden chestplate", at(7.8, 5, 1.25 - f), 234, 190, 70); shows("their diamond leggings", at(7.8, 5, 0.55 - f), 80, 215, 205); shows("a fence's post", at(7.88, 7, 0.9 - f), 162, 130, 78); shows("a fence's rail", at(7.94, 7.5, 0.7 - f), 162, 130, 78); if (like(at(7.94, 7.5, 0.2 - f), 162, 130, 78)) off.add("a fence is a wall down to the ground");
+                int[] leaf = at(7.5, -3, 3.5 - f), torch = at(7.88, 0, 3.3 - f); if (leaf[1] < 2.5 * leaf[2]) off.add("leaves are a haze: " + java.util.Arrays.toString(leaf)); if (torch[0] < 1.25 * torch[2]) off.add("there's hardly a torch: " + java.util.Arrays.toString(torch));
+                ClaudeBodyTest.check(off.isEmpty(), String.join("; ", off));
+                WalkStages.fill(level, o.offset(-3, -1, -3), o.offset(3, 4, 3), Blocks.STONE.defaultBlockState()); WalkStages.fill(level, o.offset(-2, 0, -2), o.offset(2, 3, 2), none); step(3); }
+            case 3 -> { if (at < 60) return true; if (at == 60) { api.setLength(0); api.append(bright()); call = one.tool("look", "{\"at\":\"east\",\"picture\":true}"); one.ends(); } if (!call.isDone()) return true; picture = picture(call.join()); double day = Double.parseDouble(api.toString()), dark = bright(); ClaudeBodyTest.check(day > 80 && dark < 25, "by day it's " + day + " bright, shut in without a light " + dark);
+                WalkStages.fill(level, o.offset(-3, 0, -3), o.offset(3, 4, 3), none); c.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS, 2000)); step(4); }
+            case 4 -> { if (at < 60) return true; if (at == 60) { call = one.tool("look", "{\"at\":\"east\",\"picture\":true}"); one.ends(); } if (!call.isDone()) return true; picture = picture(call.join()); c.removeAllEffects(); int[] wall = at(11.5, 0, 1), near = at(3, 0, -1.62);
+                ClaudeBodyTest.check(wall[0] + wall[1] + wall[2] < 30 && near[1] > 25, "blind, the wall ten blocks off is " + java.util.Arrays.toString(wall) + ", the grass three off " + java.util.Arrays.toString(near)); mock[0].getInventory().clearContent();
+                WalkStages.fill(level, o.offset(8, 0, -15), o.offset(12, 6, 15), none); end(c); ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.pass(stage, t, "a look brought a picture: a stair's step, a slab's half, two woods, a mod's own colours, a fence, someone's armor, nothing through a wall; dark without a light, five blocks when blind"); }
+            default -> { }
+        }
+        return true;
+    }
+    /** Stage 3481: the table of the game's own colours (Paint) is what a player's jar of this version gives. Left behind in the run's folder as it should be: when this is red, that file belongs in src/main/resources/claude. */
+    static boolean st3481(int[] stage, int[] t) {
+        try (var jars = Files.list(Path.of("../build/moddev/artifacts")); var is = com.claudemod.body.Paint.class.getResourceAsStream("/claude/colours.txt")) {
+            var out = com.claudemod.body.Paint.table(jars.filter(p -> p.toString().contains("client-extra")).findFirst().orElseThrow()); String now = String.join("\n", out) + "\n"; Files.writeString(Path.of("colours.txt"), now);
+            ClaudeBodyTest.check(now.equals(new String(is.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).replace("\r", "")), "the table isn't what this version's jar gives: " + out.size() + " lines now in " + Path.of("colours.txt").toAbsolutePath()); ClaudeBodyTest.pass(stage, t, out.size() + " colours are the game's own"); return true;
+        } catch (java.io.IOException e) { throw new AssertionError(e.toString(), e); }
+    }
     private static void step(int n) { step = n; at = 0; }
     private static String xyz(BlockPos p) { return p.getX() + " " + p.getY() + " " + p.getZ(); }
     private static String show(CompletableFuture<String> f) { return f == null ? "none" : f.isDone() ? f.join() : "open"; }

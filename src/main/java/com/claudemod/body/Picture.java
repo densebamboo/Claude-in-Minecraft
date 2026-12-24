@@ -1,0 +1,222 @@
+package com.claudemod.body;
+
+import com.claudemod.ClaudeMod;
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Perception;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.SpawnEggItem;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.BaseFireBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.chunk.LevelChunkSection;
+import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
+import net.minecraft.world.level.lighting.LayerLightEventListener;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/**
+ * What a player's screen shows, from his eyes: one line of sight for each point of it, to the first thing on it and on through what's see-through. Blocks in their own shape (the one the game hides others behind: a fence has its gap) and each side's average colour (Paint),
+ * creatures and people as boxes with what they wear and hold, in the light that's there, with a player's fogs. His eyes only: what's behind a wall no line gets to, where there's no light it's dark.
+ * The server's thread only gathers who is there and which land; the lines are followed on a thread of its own, one picture at a time. It reads the land as the game's own light thread does, beside the server, and writes nothing.
+ */
+public final class Picture {
+    private static final int W = 640, H = 360;
+    /** Half the height of what he sees, one block off: the game's own 70 degrees. */
+    private static final double V = Math.tan(Math.toRadians(35));
+    private static final ExecutorService HAND = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "claude-picture"); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); return t; });
+
+    /** On the server's thread. The picture (a PNG) comes later. */
+    public static CompletableFuture<byte[]> of(ClaudeEntity g, Vec3 way) {
+        long t0 = System.nanoTime(); Picture p = new Picture(g, way); long t1 = System.nanoTime();
+        return CompletableFuture.supplyAsync(() -> { long t2 = System.nanoTime(); try { byte[] png = p.draw(); ClaudeMod.LOGGER.info("[Claude mind] a picture for him: {} ms, {} of them the server's; {} KB (Picture.of)", (System.nanoTime() - t2) / 1_000_000, String.format("%.2f", (t1 - t0) / 1e6), png.length >> 10); return png; } catch (IOException e) { throw new java.io.UncheckedIOException(e); } }, HAND);
+    }
+
+    // ------------------------------------------------------------------ what's gathered
+
+    /** Someone or something there, as it stood. worn: head, chest, legs, feet, main hand, off hand. */
+    private record Seen(Vec3 at, float turned, float wide, float high, ItemStack own, ItemStack[] worn, boolean person, boolean alive, boolean unseen) { }
+    private final ServerLevel level; private final Vec3 eye, front, right, up; private final LevelChunk[] land; private final int r, cx, cz, minY, maxY; private final double reach; private final List<Seen> seen = new ArrayList<>();
+    private final LayerLightEventListener sun, lamps; private final float[] light = new float[256 * 3], fog, dome; private final double from, to, time; private final boolean round, open, wetEye;
+
+    private Picture(ClaudeEntity g, Vec3 way) {
+        level = g.serverLevel(); eye = g.getEyePosition(); front = way.normalize(); Vec3 side = front.cross(new Vec3(0, 1, 0)); right = side.lengthSqr() < 1e-6 ? Vec3.directionFromRotation(0, g.getYRot() + 90) : side.normalize(); up = right.cross(front);
+        int view = g.getServer().getPlayerList().getViewDistance(); double far = view == 0 ? Perception.RENDER : Math.min(Perception.RENDER, 16 * view); r = (int) far / 16 + 1; BlockPos at = BlockPos.containing(eye); cx = at.getX() >> 4; cz = at.getZ() >> 4; minY = level.getMinBuildHeight(); maxY = level.getMaxBuildHeight();
+        land = new LevelChunk[(2 * r + 1) * (2 * r + 1)]; for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) land[(x + r) * (2 * r + 1) + z + r] = level.getChunkSource().getChunkNow(cx + x, cz + z);
+        for (Entity e : level.getEntities(g, g.getBoundingBox().inflate(far), e -> e.isAlive() && !e.isSpectator() && e.getBbHeight() > 0 && e.broadcastToPlayer(g) && e.distanceTo(g) < e.getType().clientTrackingRange() * 16 && e.shouldRenderAtSqrDistance(e.distanceToSqr(eye)))) {
+            ItemStack own = e instanceof ItemEntity i ? i.getItem() : e.getPickResult(); ItemStack[] worn = null; if (e instanceof LivingEntity l) { worn = new ItemStack[6]; int i = 0; for (var s : new EquipmentSlot[] {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND}) worn[i++] = l.getItemBySlot(s).copy(); }
+            seen.add(new Seen(e.position(), e instanceof LivingEntity l ? l.yBodyRot : e.getYRot(), e.getBbWidth(), e.getBbHeight(), own == null ? ItemStack.EMPTY : own.copy(), worn, e instanceof Player, e instanceof LivingEntity, e.isInvisible())); }
+        sun = level.getLightEngine().getLayerListener(LightLayer.SKY); lamps = level.getLightEngine().getLayerListener(LightLayer.BLOCK);
+        // the light a player's screen makes of the two kinds (LightTexture), and the sky and the fog (ClientLevel.getSkyColor, FogRenderer)
+        var dim = level.dimensionType(); boolean end = dim.effectsLocation().equals(BuiltinDimensionTypes.END_EFFECTS), nether = dim.effectsLocation().equals(BuiltinDimensionTypes.NETHER_EFFECTS); Biome b = level.getBiome(at).value(); float rain = level.getRainLevel(1), storm = level.getThunderLevel(1);
+        time = level.getTimeOfDay(1) * 2 * Math.PI; float noon = (float) Math.cos(time) * 2, day = Mth.clamp(noon + 0.8f, 0, 1) * (1 - rain * 5 / 16) * (1 - storm * 5 / 16) * 0.8f + 0.2f, bright = Mth.clamp(noon + 0.5f, 0, 1); boolean night = g.hasEffect(MobEffects.NIGHT_VISION);
+        for (int s = 0; s < 16; s++) for (int l = 0; l < 16; l++) { float a = glow(dim.ambientLight(), s) * (day * 0.95f + 0.05f), f = glow(dim.ambientLight(), l) * 1.5f; float[] c = {f + a * (day * 0.65f + 0.35f), f * ((f * 0.6f + 0.4f) * 0.6f + 0.4f) + a * (day * 0.65f + 0.35f), f * (f * f * 0.6f + 0.4f) + a};
+            if (end) { c[0] = Mth.lerp(0.25f, f, 0.99f); c[1] = Mth.lerp(0.25f, f * ((f * 0.6f + 0.4f) * 0.6f + 0.4f), 1.12f); c[2] = Mth.lerp(0.25f, f * (f * f * 0.6f + 0.4f), 1); } float most = 0; for (int i = 0; i < 3; i++) most = Math.max(most, c[i] = Mth.clamp(end ? c[i] : c[i] * 0.96f + 0.03f, 0, 1));
+            for (int i = 0; i < 3; i++) { float v = night ? c[i] / most : c[i], w = 1 - v; light[(s << 4 | l) * 3 + i] = Mth.clamp(Mth.lerp(0.5f, v, 1 - w * w * w * w) * 0.96f + 0.03f, 0, 1); } }
+        float wet = (1 - rain * 0.75f) * (1 - storm * 0.75f); dome = rgb(b.getSkyColor()); float grey = (dome[0] * 0.3f + dome[1] * 0.59f + dome[2] * 0.11f) * (0.6f - 0.4f * storm); for (int i = 0; i < 3; i++) dome[i] = bright * (dome[i] * wet + grey * (1 - wet));
+        float[] haze = rgb(b.getFogColor()); if (end) for (int i = 0; i < 3; i++) haze[i] *= 0.15f; else if (!nether) for (int i = 0; i < 3; i++) haze[i] = Mth.lerp(0.13f, haze[i] * (i < 2 ? bright * 0.94f + 0.06f : bright * 0.91f + 0.09f), dome[i]) * (1 - rain * 0.45f) * (1 - storm * 0.5f);
+        double near = far - Mth.clamp(far / 10, 4, 64), last = far; if (nether) { near = far * 0.05; last = Math.min(far, 192) * 0.5; } wetEye = g.isEyeInFluid(FluidTags.WATER);
+        var blind = g.getEffect(MobEffects.BLINDNESS); var dark = g.getEffect(MobEffects.DARKNESS); boolean snow = level.getBlockState(at).is(Blocks.POWDER_SNOW), lava = g.isEyeInFluid(FluidTags.LAVA);
+        if (lava) { near = g.hasEffect(MobEffects.FIRE_RESISTANCE) ? 0 : 0.25; last = near == 0 ? 5 : 1; haze = new float[] {0.6f, 0.1f, 0}; } else if (snow) { near = 0; last = 2; haze = new float[] {0.623f, 0.734f, 0.785f}; }
+        else if (blind != null || dark != null) { last = blind != null ? 5 : 15; near = last * (blind != null ? 0.25 : 0.75); haze = new float[3]; }
+        else if (wetEye) { float s = g.canBreatheUnderwater() || g.hasEffect(MobEffects.WATER_BREATHING) || g.hasEffect(MobEffects.CONDUIT_POWER) ? 600 : g.getMaxAirSupply() - g.getAirSupply(); near = -8; last = Math.min(far, 96 * Math.max(0.25, Math.min(1, s / 100) * 0.6 + Mth.clamp((s - 100) / 500, 0, 1) * 0.4) * (level.getBiome(at).is(BiomeTags.HAS_CLOSER_WATER_FOG) ? 0.85 : 1)); haze = rgb(b.getWaterFogColor()); } // (his eyes get used to it; how long he's been under his air says)
+        open = !end && !nether && last == far; fog = haze; this.from = near; this.to = last; round = last != far; reach = Math.min(far, last);
+    }
+    private static float glow(float ambient, int l) { float f = l / 15f; return Mth.lerp(ambient, f / (4 - 3 * f), 1); }
+    private static float[] rgb(int c) { return new float[] {(c >> 16 & 255) / 255f, (c >> 8 & 255) / 255f, (c & 255) / 255f}; }
+
+    // ------------------------------------------------------------------ on its own thread
+
+    private static Paint paint;
+    /** How a block looks: a whole cube or these boxes (six numbers each), its sides' colours, what the biome's tint is (grass, leaves, water or always the same), and whether it's a plant of blades (what the game sets a bit off its middle). */
+    private record Look(boolean whole, float[] boxes, int[] sides, int tint, boolean blades) { }
+    private static final Map<BlockState, Look> LOOKS = new IdentityHashMap<>(); private static final Look NONE = new Look(false, new float[0], new int[12], 0, false);
+    private static Look look(BlockState s) {
+        Look k = LOOKS.get(s); if (k != null) return k;
+        if (s.getRenderShape() == RenderShape.INVISIBLE && !s.hasBlockEntity() && s.getFluidState().isEmpty()) k = NONE; // (a barrier)
+        else { VoxelShape v; try { v = s.getOcclusionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO); if (v.isEmpty()) v = s.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO); } catch (RuntimeException e) { v = Shapes.block(); } if (s.getBlock() instanceof BaseFireBlock) v = Shapes.block(); // (its own is the ground it burns on)
+            MapColor map = s.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO); float[] b = boxes(v); k = new Look(Block.isShapeFullBlock(v), b, laid(paint.block(s), b, s.is(BlockTags.LEAVES)), s.is(BlockTags.LEAVES) || s.is(Blocks.VINE) ? 1 : map == MapColor.WATER ? 2 : map == MapColor.GRASS || map == MapColor.PLANT || map.col == 0 ? 0 : map.col, s.hasOffsetFunction()); }
+        LOOKS.put(s, k); return k;
+    }
+    /** The paint of a side smaller than a block's lies on what there is of it (a torch: two of its texture's sixteen columns). Leaves are solid, as with the game's fast graphics: evened out, their holes would make them blue glass. */
+    private static int[] laid(int[] by, float[] b, boolean solid) {
+        int[] out = by.clone(); for (int i = 0; i < 12; i++) { float most = solid ? 0.01f : 0; for (int j = 0; j < b.length && !solid; j += 6) { float x = b[j + 3] - b[j], y = b[j + 4] - b[j + 1], z = b[j + 5] - b[j + 2]; most = Math.max(most, i < 4 ? x * z : i < 8 ? x * y : y * z); } if (most > 0) out[i] = Math.min(255, (int) ((by[i] >>> 24) / most)) << 24 | by[i] & 0xFFFFFF; }
+        return out;
+    }
+    private static float[] boxes(VoxelShape v) { List<AABB> l = v.toAabbs(); float[] out = new float[6 * l.size()]; int i = 0; for (AABB b : l) for (double d : new double[] {b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ}) out[i++] = (float) d; return out; }
+    private final Map<Biome, int[]> tints = new IdentityHashMap<>();
+    /** The biome's colour of grass, leaves and water. The game takes the first two from a picture only a player has: it runs evenly between three corners, hot and wet, hot and dry, cold. */
+    private int tint(int kind, int x, int y, int z) {
+        if (kind > 2) return kind; LevelChunk c = chunk(x >> 4, z >> 4); if (c == null) return 0xFFFFFF;
+        return tints.computeIfAbsent(c.getNoiseBiome(x >> 2, y >> 2, z >> 2).value(), b -> { var w = b.getModifiedClimateSettings(); var s = b.getModifiedSpecialEffects(); float hot = Mth.clamp(w.temperature(), 0, 1), damp = Mth.clamp(w.downfall(), 0, 1) * hot;
+            return new int[] {s.getGrassColorModifier().modifyColor(x, z, s.getGrassColorOverride().orElse(between(hot, damp, 0x47CD33, 0xBFB755, 0x80B497))), s.getFoliageColorOverride().orElse(between(hot, damp, 0x1ABF00, 0xAEA42A, 0x60A17B)), b.getWaterColor()}; })[kind];
+    }
+    private static int between(float hot, float damp, int wet, int dry, int cold) { int out = 0; for (int i = 0; i < 24; i += 8) out |= Math.round((wet >> i & 255) * damp + (dry >> i & 255) * (hot - damp) + (cold >> i & 255) * (1 - hot)) << i; return out; }
+    private LevelChunk chunk(int x, int z) { int i = x - cx + r, j = z - cz + r; return i < 0 || j < 0 || i > 2 * r || j > 2 * r ? null : land[i * (2 * r + 1) + j]; }
+
+    /** One of those there, as boxes with a colour each, for a line that is turned to it instead. */
+    private record Figure(double x, double y, double z, double sin, double cos, float[] boxes, int[] colours, double mid, double size, int lit) { }
+    private final List<Figure> figures = new ArrayList<>();
+    private void figure(Seen s) {
+        int own = 0xB0B0B0, face = 0; if (s.own.getItem() instanceof SpawnEggItem egg) { own = egg.getColor(0); face = egg.getColor(1) | 0xFF000000; } else if (!s.own.isEmpty()) own = paint.item(s.own); if (s.person) { own = 0x7A8794; face = 0xFFC69C7E; }
+        List<float[]> b = new ArrayList<>(); List<Integer> c = new ArrayList<>(); boolean stands = s.alive && s.high > 2.2 * s.wide; float px = stands ? s.high / 32 : 1, w = s.wide / 2, h = s.high;
+        if (stands) { if (!s.unseen) { for (float[] q : new float[][] {{-4, 0, -2, -0.2f, 12, 2}, {0.2f, 0, -2, 4, 12, 2}, {-4, 12, -2, 4, 24, 2}, {-8, 12, -2, -4, 24, 2}, {4, 12, -2, 8, 24, 2}, {-4, 24, -4, 4, 32, 4}}) { b.add(q); c.add(own); } if (face != 0) { b.add(new float[] {-3.5f, 24.5f, 3.9f, 3.5f, 30, 4.1f}); c.add(face); } }
+            float[][] on = {{-4.6f, 28, -4.6f, 4.6f, 32.7f, 4.6f}, {-4.5f, 12, -2.5f, 4.5f, 24.4f, 2.5f}, {-4.3f, 5, -2.3f, 4.3f, 13, 2.3f}, {-4.5f, 0, -2.5f, 4.5f, 5, 2.5f}, {-6.8f, 11, 2, -5.2f, 14, 13}, {5.2f, 9, 2, 6.8f, 19, 4}}; for (int i = 0; i < 6; i++) if (!s.worn[i].isEmpty()) { b.add(on[i]); c.add(paint.item(s.worn[i])); if (i == 1) for (int k = -1; k <= 1; k += 2) { b.add(new float[] {6.2f * k - 2.3f, 17, -2.4f, 6.2f * k + 2.3f, 24.4f, 2.4f}); c.add(paint.item(s.worn[i])); } } }
+        else if (!s.unseen) { b.add(new float[] {-w, 0, -w, w, h, w}); c.add(own); if (face != 0) { b.add(new float[] {-w * 0.6f, h * 0.5f, w, w * 0.6f, h * 0.9f, w + 0.02f}); c.add(face); } }
+        if (b.isEmpty()) return; float[] all = new float[6 * b.size()]; for (int i = 0; i < all.length; i++) all[i] = b.get(i / 6)[i % 6] * px; double a = Math.toRadians(s.turned); BlockPos at = BlockPos.containing(s.at.x, s.at.y + h / 2, s.at.z);
+        figures.add(new Figure(eye.x - s.at.x, eye.y - s.at.y, eye.z - s.at.z, Math.sin(a), Math.cos(a), all, c.stream().mapToInt(i -> i).toArray(), h / 2.0, Math.sqrt(h * h / 4 + 4 * w * w) + 0.3, lit(at.getX(), at.getY(), at.getZ())));
+    }
+
+    private byte[] draw() throws IOException {
+        if (paint == null) paint = Paint.live(); seen.forEach(this::figure); BufferedImage out = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { double a = (2 * (x + 0.5) / W - 1) * V * W / H, b = (1 - 2 * (y + 0.5) / H) * V; Vec3 d = new Vec3(front.x + right.x * a + up.x * b, front.y + right.y * a + up.y * b, front.z + right.z * a + up.z * b).normalize(); out.setRGB(x, y, line(d.x, d.y, d.z)); }
+        ByteArrayOutputStream png = new ByteArrayOutputStream(); javax.imageio.ImageIO.write(out, "png", png); return png.toByteArray();
+    }
+
+    private final BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
+    /** Both kinds of light there, as `light` has them. */
+    private int lit(int x, int y, int z) { cell.set(x, y, z); return sun.getLightValue(cell) << 4 | lamps.getLightValue(cell); }
+
+    // the line it's on: what has come together, how much still gets through, and the nearest creature on it
+    private float red, green, blue, left; private double wayX, wayY, wayZ, metre, hitAt, whoAt; private int hitOn, hitBox, whoOn; private Figure who; private int whoBox;
+
+    private int line(double dx, double dy, double dz) {
+        red = green = blue = 0; left = 1; wayX = dx; wayY = dy; wayZ = dz; metre = round ? 1 : Math.max(Math.sqrt(dx * dx + dz * dz), Math.abs(dy)); who = null; whoAt = Double.MAX_VALUE;
+        for (Figure f : figures) { double b = -(f.x * dx + (f.y - f.mid) * dy + f.z * dz), cc = f.x * f.x + (f.y - f.mid) * (f.y - f.mid) + f.z * f.z; if (b < -f.size || cc - b * b > f.size * f.size) continue;
+            if (hit(f.boxes, f.x * f.cos + f.z * f.sin, f.y, f.z * f.cos - f.x * f.sin, dx * f.cos + dz * f.sin, dy, dz * f.cos - dx * f.sin) && hitAt < whoAt) { whoAt = hitAt; who = f; whoOn = hitOn; whoBox = hitBox; } }
+        int x = Mth.floor(eye.x), y = Mth.floor(eye.y), z = Mth.floor(eye.z), sx = dx > 0 ? 1 : -1, sy = dy > 0 ? 1 : -1, sz = dz > 0 ? 1 : -1; double ix = 1 / dx, iy = 1 / dy, iz = 1 / dz, t = 0; int on = -1; boolean wet = wetEye; // (on: the side it comes in by; -1: his eye's own cell)
+        LevelChunk ch = null; int hx = Integer.MIN_VALUE, hz = 0; LevelChunkSection[] secs = null;
+        while (t * metre < reach && left > 0.02f) {
+            double tx = ((sx > 0 ? x + 1 : x) - eye.x) * ix, ty = ((sy > 0 ? y + 1 : y) - eye.y) * iy, tz = ((sz > 0 ? z + 1 : z) - eye.z) * iz; if (dx == 0) tx = Double.MAX_VALUE; if (dy == 0) ty = Double.MAX_VALUE; if (dz == 0) tz = Double.MAX_VALUE;
+            if (y < minY || y >= maxY) { if (y < minY == dy <= 0) break; }
+            else {
+                if (x >> 4 != hx || z >> 4 != hz || ch == null) { hx = x >> 4; hz = z >> 4; ch = chunk(hx, hz); if (ch == null) break; secs = ch.getSections(); } // (land that isn't there: a player sees the sky)
+                LevelChunkSection sec = secs[y - minY >> 4];
+                if (sec.hasOnlyAir()) { // (out of these 16 in one go)
+                    wet = false; int bx = x & ~15, by = y & ~15, bz = z & ~15; tx = dx == 0 ? Double.MAX_VALUE : ((sx > 0 ? bx + 16 : bx) - eye.x) * ix; ty = dy == 0 ? Double.MAX_VALUE : ((sy > 0 ? by + 16 : by) - eye.y) * iy; tz = dz == 0 ? Double.MAX_VALUE : ((sz > 0 ? bz + 16 : bz) - eye.z) * iz; t = Math.min(tx, Math.min(ty, tz));
+                    x = t == tx ? sx > 0 ? bx + 16 : bx - 1 : Mth.clamp(Mth.floor(eye.x + dx * t), bx, bx + 15); y = t == ty && t != tx ? sy > 0 ? by + 16 : by - 1 : Mth.clamp(Mth.floor(eye.y + dy * t), by, by + 15); z = t == tz && t != tx && t != ty ? sz > 0 ? bz + 16 : bz - 1 : Mth.clamp(Mth.floor(eye.z + dz * t), bz, bz + 15);
+                    on = t == tx ? sx > 0 ? 4 : 5 : t == ty ? sy > 0 ? 0 : 1 : sz > 0 ? 2 : 3; continue;
+                }
+                BlockState s = sec.getBlockState(x & 15, y & 15, z & 15);
+                if (s.isAir()) wet = false;
+                else {
+                    Look k = look(s); double at = Double.MAX_VALUE; int side = on; if (k.whole) { if (on >= 0) at = t; } else if (k.boxes.length > 0 && hit(k.boxes, eye.x - x, eye.y - y, eye.z - z, dx, dy, dz)) { at = hitAt; side = hitOn; }
+                    FluidState f = s.getFluidState(); if (f.isEmpty()) wet = false;
+                    else { float top = y + 1 < maxY && (y + 1 >> 4 == y >> 4 ? sec : secs[y + 1 - minY >> 4]).getFluidState(x & 15, y + 1 & 15, z & 15).getType().isSame(f.getType()) ? 1 : f.getOwnHeight(); double out = Math.min(tx, Math.min(ty, tz));
+                        if (!(wet && eye.y + dy * t - y <= top + 1e-4)) { wet = hit(new float[] {0, 0, 0, 1, top, 1}, eye.x - x, eye.y - y, eye.z - z, dx, dy, dz); if (wet) { double sat = hitAt; int son = hitOn; if (at < sat) { block(k, side, at, x, y, z); at = Double.MAX_VALUE; } if (left > 0.02f) block(look(f.createLegacyBlock()), son, sat, x, y, z); } }
+                        wet &= eye.y + dy * out - y <= top + 1e-4; }
+                    if (at < Double.MAX_VALUE && left > 0.02f) block(k, side, at, x, y, z);
+                }
+            }
+            t = Math.min(tx, Math.min(ty, tz)); if (t == tx) { x += sx; on = sx > 0 ? 4 : 5; } else if (t == ty) { y += sy; on = sy > 0 ? 0 : 1; } else { z += sz; on = sz > 0 ? 2 : 3; }
+        }
+        if (left > 0.02f && who != null && whoAt * metre < reach) someone(); if (left > 0) sky(dx, dy, dz);
+        return Mth.clamp(Math.round(red * 255), 0, 255) << 16 | Mth.clamp(Math.round(green * 255), 0, 255) << 8 | Mth.clamp(Math.round(blue * 255), 0, 255);
+    }
+    /** The nearest of these boxes on a line from there: hitAt, hitOn (the side: down up north south west east), hitBox. One he's inside of doesn't count. */
+    private boolean hit(float[] b, double ox, double oy, double oz, double dx, double dy, double dz) {
+        hitAt = Double.MAX_VALUE;
+        for (int i = 0; i < b.length; i += 6) {
+            double x0 = (b[i] - ox) / dx, x1 = (b[i + 3] - ox) / dx, y0 = (b[i + 1] - oy) / dy, y1 = (b[i + 4] - oy) / dy, z0 = (b[i + 2] - oz) / dz, z1 = (b[i + 5] - oz) / dz, nx = Math.min(x0, x1), ny = Math.min(y0, y1), nz = Math.min(z0, z1), in = Math.max(nx, Math.max(ny, nz));
+            if (in <= 0 || in >= hitAt || in > Math.min(Math.max(x0, x1), Math.min(Math.max(y0, y1), Math.max(z0, z1)))) continue; hitAt = in; hitBox = i / 6; hitOn = in == nx ? dx > 0 ? 4 : 5 : in == ny ? dy > 0 ? 0 : 1 : dz > 0 ? 2 : 3;
+        }
+        return hitAt < Double.MAX_VALUE;
+    }
+    private static final float[] SHADE = {0.5f, 1, 0.8f, 0.8f, 0.6f, 0.6f};
+    private void block(Look k, int side, double at, int x, int y, int z) {
+        if (whoAt < at) { someone(); return; } int own = k.sides[2 * side], tinted = k.sides[2 * side + 1]; float a = (own >>> 24) / 255f, b = (tinted >>> 24) / 255f; if (a + b == 0) return; double px = eye.x + wayX * at - x, py = eye.y + wayY * at - y, pz = eye.z + wayZ * at - z;
+        if (k.blades) { int n = (int) ((side < 4 ? px : pz) * 16) + x * 31 + z * 57; if (py > k.boxes[4] * 2 * (a + b) * ((n * 0x9E3779B9 >>> 24) / 255f)) return; b /= a + b; a = 1 - b; } // (each of its sixteen columns up to a height of its own: grass, no hedge)
+        Direction d = Direction.from3DDataValue(side); int l = lit(x + d.getStepX(), y + d.getStepY(), z + d.getStepZ()); if (!k.whole) { int in = lit(x, y, z); l = Math.max(l >> 4, in >> 4) << 4 | Math.max(l & 15, in & 15); }
+        int t = b == 0 ? 0 : Paint.times(tinted, tint(k.tint, x, y, z)); add(Math.min(1, a + b), ((own >> 16 & 255) * a + (t >> 16 & 255) * b) / (a + b), ((own >> 8 & 255) * a + (t >> 8 & 255) * b) / (a + b), ((own & 255) * a + (t & 255) * b) / (a + b), a + b < 0.99f ? SHADE[side] : SHADE[side] * open(side, x, y, z, px, py, pz), l, at);
+    }
+    /** How open it is before that spot of a block's side (from 0 to 1 in the block, each way): darker toward the blocks standing beside it, as the game shades its corners. */
+    private float open(int side, int x, int y, int z, double px, double py, double pz) {
+        double u = side < 4 ? px : py, v = side == 2 || side == 3 ? py : pz, in = side < 2 ? py : side < 4 ? pz : px; int out = Math.abs(in - (side & 1)) < 1e-3 ? 2 * (side & 1) - 1 : 0, fx = side > 3 ? x + out : x, fy = side < 2 ? y + out : y, fz = side == 2 || side == 3 ? z + out : z; float all = 0;
+        for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) { // (each corner of the side is as open as the four cells round it, and between them evenly)
+            double w = (i < 0 ? 1 - u : i > 0 ? u : 1) * (j < 0 ? 1 - v : j > 0 ? v : 1) / 4; boolean shut = (i != 0 || j != 0) && shuts(side < 4 ? fx + i : fx, side < 2 ? fy : side < 4 ? fy + j : fy + i, side < 2 || side > 3 ? fz + j : fz); all += (float) (w * (shut ? 0.2 : 1)); }
+        return all;
+    }
+    private boolean shuts(int x, int y, int z) { if (y < minY || y >= maxY) return false; LevelChunk c = chunk(x >> 4, z >> 4); if (c == null) return false; LevelChunkSection s = c.getSections()[y - minY >> 4]; if (s.hasOnlyAir()) return false; BlockState b = s.getBlockState(x & 15, y & 15, z & 15); return b.canOcclude() && look(b).whole; }
+    private void someone() { int c = who.colours[whoBox]; add(1, c >> 16 & 255, c >> 8 & 255, c & 255, SHADE[whoOn], who.lit, whoAt); }
+    private void add(float a, float r, float g, float b, float shade, int l, double at) {
+        float mist = (float) Mth.clamp((at * metre - from) / (to - from), 0, 1), k = left * a, clear = k * (1 - mist) * shade / 255; red += r * light[l * 3] * clear + fog[0] * mist * k; green += g * light[l * 3 + 1] * clear + fog[1] * mist * k; blue += b * light[l * 3 + 2] * clear + fog[2] * mist * k; left -= k;
+    }
+    /** Where nothing is: the sky, hazy low down, with the sun or the moon in it. */
+    private void sky(double dx, double dy, double dz) {
+        float mist = !open || dy <= 0 ? 1 : (float) Math.min(1, 16 / dy / reach), r = Mth.lerp(mist, dome[0], fog[0]), g = Mth.lerp(mist, dome[1], fog[1]), b = Mth.lerp(mist, dome[2], fog[2]);
+        if (open && level.getRainLevel(1) < 0.5f) { double toSun = -Math.sin(time) * dx + Math.cos(time) * dy, across = Math.cos(time) * dx + Math.sin(time) * dy; boolean disc = Math.abs(across / toSun) < 0.08 && Math.abs(dz / toSun) < 0.08; if (disc && toSun > 0) { r = 1; g = 1; b = 0.85f; } else if (disc && Math.abs(across / toSun) < 0.05 && Math.abs(dz / toSun) < 0.05) { r = g = 0.85f; b = 0.9f; } }
+        red += r * left; green += g * left; blue += b * left; left = 0;
+    }
+}

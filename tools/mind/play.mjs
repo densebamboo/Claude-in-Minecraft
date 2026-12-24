@@ -79,7 +79,7 @@ async function sit() {
   process.once('SIGINT', onEnd); process.once('SIGTERM', onEnd);
   c.on('error', e => stop('claude did not start: ' + e.message)); c.on('exit', x => stop('claude ended (' + x + ')')); c.stdin.on('error', () => { });
   c.stderr.on('data', d => say('claude:', short(d)));
-  const keep = o => log.write(clean(JSON.stringify(o)) + '\n');
+  const keep = o => log.write(clean(JSON.stringify(o, (k, v) => v?.type === 'image' ? 'a picture' : v)) + '\n');
   let buf = ''; c.stdout.setEncoding('utf8').on('data', d => { buf += d; for (let n; (n = buf.indexOf('\n')) >= 0; buf = buf.slice(n + 1)) { let j; try { j = JSON.parse(buf.slice(0, n)); } catch { continue; } hear(j); } });
   function hear(j) {
     if (j.type === 'stream_event') { const e = j.event;
@@ -96,7 +96,7 @@ async function sit() {
     else if (j.type === 'assistant') for (const b of j.message.content) { if (b.type === 'thinking' && b.thinking) say('  thinks:', short(b.thinking)); if (b.type === 'text' && b.text.trim()) { say('  writes:', short(b.text, 1500)); hold('you noted: ' + b.text); } if (b.type === 'tool_use') { const n = b.name.replace('mcp__game__', ''); say('  ' + n, short(JSON.stringify(b.input))); hold(n === 'say' ? 'you said at ' + clock() + ': ' + b.input.text : 'you called ' + n + ' ' + JSON.stringify(b.input)); } }
     else if (j.type === 'user' && j.isSynthetic) { const t = [].concat(j.message.content).map(b => b.text ?? b).join('\n'), m = /Summary:\n([\s\S]*?)\n\n(?:If you need specific details|The messages after this summary)/.exec(t); if (!t.startsWith('This session is being continued')) return;
       if (m) { kept.notes = clean(m[1].trim()); kept.since = lately(); hold(); say('his notes:', short(kept.notes, 3000)); } else say('his notes were NOT found in the shortened conversation: the last ones stay'); }
-    else if (j.type === 'user') for (const b of [].concat(j.message.content)) { if (b.type === 'tool_result') { const t = [].concat(b.content).map(t => t.text ?? t).join(' '); say('    ->', short(t)); took('-> ', t); } }
+    else if (j.type === 'user') for (const b of [].concat(j.message.content)) { if (b.type === 'tool_result') { const t = [].concat(b.content).map(t => t.text ?? (t.type === 'image' ? 'a picture' : t)).join(' '); say('    ->', short(t)); took('-> ', t); } }
     else if (j.type === 'rate_limit_event') { const r = j.rate_limit_info; say('plan:', JSON.stringify(r)); kept.plan = r.status; hold(); state = r.status === 'rejected' ? 'the plan he runs on is used up till ' + new Date(r.resetsAt * 1000).toTimeString().slice(0, 5) : state; if (r.status === 'rejected') tryAt = Math.max(tryAt, Date.now() + 60_000); }
     else if (j.type === 'result') {
       if (j.is_error) { say('error:', short(j.result ?? JSON.stringify(j.errors ?? j.subtype))); if (!state) state = 'his session ran into an error'; tryAt = Date.now() + 60_000; } else state = '';

@@ -49,10 +49,10 @@ public final class News {
     public static void died(ServerPlayer p, DamageSource src) {
         ClaudeEntity g = Whereabouts.claudeOf(p); if (g == null) return;
         var last = Whereabouts.believed(g, p); BlockPos at = Whereabouts.aware(g, p) ? p.blockPosition() : last == null ? null : BlockPos.containing(last);
-        String how = src.getLocalizedDeathMessage(p).getString();
+        String how = p.getCombatTracker().getDeathMessage().getString(); boolean mind = com.claudemod.mind.Mind.on(g); if (mind) com.claudemod.mind.Mind.of(g).knows(how); // (the chat's own words, which come right after this)
         FELL.put(g.getUUID(), new Fell(at, p.level().dimension(), p.level().getGameTime(), how)); HITS.remove(g.getUUID());
         String where = at == null ? ", you don't know where" : (Whereabouts.aware(g, p) ? " at " : ", you didn't see where: the last you knew of them was ") + com.claudemod.mind.Job.xyz(at) + ", " + (int) Math.sqrt(at.distToCenterSqr(g.position())) + " off";
-        ASKS.put(g.getUUID(), new Ask("they just died" + where + ": \"" + how + "\"", g.tickCount + 20)); // (a second: what they had is on the ground by then)
+        ASKS.put(g.getUUID(), new Ask("they just died" + where + ": \"" + how + "\"", g.tickCount + (mind ? 0 : 20))); // (a second: what they had is on the ground by then)
         ClaudeMod.LOGGER.info("[Claude news] they died ({}), {}: his brain hears it (News.died)", how, at == null ? "he doesn't know where" : "at " + at.toShortString() + " as he knows it");
     }
 

@@ -112,6 +112,11 @@ public final class Mind {
         Integer was = told.put(bar ? s.replaceAll("\\d+", "#") : s, g.tickCount); if (told.size() > 200) told.remove(told.keySet().iterator().next());
         if (was == null || g.tickCount - was > 1200) event("[game] \"" + esc(s.length() > 600 ? s.substring(0, 600) + "..." : s) + "\"", false);
     }
+    /** That line he has already, with more to it: the game's own is no news. */
+    public void knows(String line) { told.put(line, g.tickCount); }
+    private boolean day;
+    /** The tick from which on beds take anybody, by the game's own word (a bed asks for the same; rain and thunder bring it on): at a long job nothing else would tell him. */
+    private void dusk() { boolean now = g.level().isDay(); if (day && !now && !g.level().dimensionType().hasFixedTime() && !g.isSleeping()) event("[world] Beds take you from now on.", true); day = now; }
     private int abed; private long night;
     /** The game's line on who lies in bed, by its key: the number is the news, so it's told each time. Somebody more has lain down and he's up: he hears it now (main, 12-23, 13:22:07: "1/2 players sleeping" rode along, and he sat in `wait` till they called him, 57 s). */
     private boolean beds(Component said, String s) {
@@ -188,7 +193,7 @@ public final class Mind {
         if (!begun) { begun = true; deaf = g.tickCount; ClaudeLife.interrupt(g, "your new head takes over", false); g.playerGoal = ""; g.commandActive = false; g.staying = false;
             event(Tools.arrival(g, them), false); } // (how things stand is no reason to speak: every restart had him greet and ask what's up)
         talk(); ClaudeLife.mindTick(g, them);
-        body(them); begins(); untold(); wear(); given(); watch(); gazing = gaze(them);
+        body(them); begins(); untold(); wear(); given(); watch(); dusk(); gazing = gaze(them);
         if (hands != null && hands.job.ended < 0 && !ClaudeLife.handsFree(g) && onlyCover()) { Job.said(g, "you're shut in, " + (gap(g).isEmpty() ? "safe" : "but" + gap(g)) + (g.coverStays() ? ". You stay in there till you say otherwise: go anywhere, or `stop` with only \"cover\"" : ". Your body climbs out by itself " + (g.reflexCover() != 0 ? "once what's about has gone" : "when it's light"))); Job.close(g); } // (a night in cover is no job for a pair of hands)
         next();
         if (hands != null) { headway(); ending(); overdue(); } else { along(); safe(); }
@@ -565,7 +570,7 @@ public final class Mind {
             else { going = p.getGameProfile().getName(); if (p.level() == g.level() && Whereabouts.current(g, p)) lostFor = 0; else if (++lostFor == 10) event("[body] You've lost sight of " + going + ", who you're going along with: " + Tools.where(g, p) + ". You stand where you are till you see them again or do something else.", true); } }
         ServerLevel level = (ServerLevel) g.level();
         if (!level.dimensionType().hasFixedTime()) { long d = level.getDayTime() % 24000;
-            if (dayTime >= 0) { if (dayTime < 10742 && d >= 10742 && d < 12542) event("[world] The sun is going down: dark in " + (12542 - d) / 20 + " s. " + Question.arms(g) + Question.night(g), true);
+            if (dayTime >= 0) { if (dayTime < 10742 && d >= 10742 && d < 12542) event("[world] The sun is going down. " + Question.arms(g) + Question.night(g), true);
                 if (dayTime > 12542 && d < 12000) event("[world] It's morning." + Tools.company(g), true); }
             dayTime = d; }
         for (var it = cooking.entrySet().iterator(); it.hasNext(); ) { var e = it.next(); BlockPos at = e.getKey().pos(); if (e.getKey().dimension() != level.dimension() || !level.isLoaded(at)) continue;

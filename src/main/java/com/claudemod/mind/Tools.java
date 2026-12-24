@@ -532,8 +532,8 @@ public final class Tools {
     }
     /** The clock, with all that reaches him, in every world: the tick, and how long till the game lets anybody sleep, or till it's light. (The user, 12-23: "he should know the time of day at all times. he's an ai") */
     static String clock(ClaudeEntity g) {
-        boolean none = g.level().dimensionType().hasFixedTime(); ServerLevel l = none ? g.getServer().overworld() : (ServerLevel) g.level(); int t = (int) (l.getDayTime() % 24000), dusk = l.isRaining() ? 12010 : 12542, dawn = l.isRaining() ? 23992 : 23460; boolean night = t >= dusk && t < dawn;
-        float pace = l.getDayTimePerTick(); String left = Clocks.fmt((int) (Math.floorMod((night ? dawn : dusk) - t, 24000) / (pace > 0 ? pace : 1)) + 19); // (a mod can stretch the day; a second begun counts whole, or he's in front of his bed too early)
+        boolean none = g.level().dimensionType().hasFixedTime(); ServerLevel l = none ? g.getServer().overworld() : (ServerLevel) g.level(); int t = (int) (l.getDayTime() % 24000), dusk = l.isRaining() ? 12010 : 12542, dawn = l.isRaining() ? 23992 : 23460; boolean night = t > dusk && t <= dawn; // (the game reckons the sky before it moves the clock on: a bed sees it a tick later)
+        float pace = l.getDayTimePerTick(); String left = Clocks.fmt((int) (Math.floorMod((night ? dawn : dusk) - t, 24000) / (pace > 0 ? pace : 1)) + 20); // (a mod can stretch the day; that tick, and a second begun counts whole, or he's in front of his bed too early)
         return "[clock] " + (none ? "In the overworld day " : "Day ") + (l.getDayTime() / 24000 + 1) + ", time " + t + " of 24000: " + (night ? "night; " + (none ? "" : "beds work, ") + "light in " + left : "day; " + (none ? "night in " + left : l.isThundering() ? "beds work while it thunders" : "beds work in " + left)) + ".";
     }
     public static boolean dark(ClaudeEntity g, BlockPos p) { return g.level().dimensionType().ambientLight() == 0 && com.claudemod.entity.life.FarSight.there(g.level(), p, p) && g.level().getMaxLocalRawBrightness(p) == 0; }

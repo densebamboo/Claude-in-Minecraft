@@ -279,15 +279,36 @@ final class Told {
         ClaudeBodyTest.check(told == leg, (leg == 0 ? "with an axe" : "with bare hands") + " he heard " + told + " times what a log takes by hand: " + all); if (leg++ == 0) { since = t[0] + 20; c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); return true; }
         Body.test = false; MindStages.rules(); MindStages.done(stage, t, c, level, o, "what a log takes by hand, once, and not with an axe on him"); return true;
     }
-    /** Stage 3147 (main, 12-24, 00:49:04: the user shot down, on the death screen, and he "left the game" with "nobody to play with"). In one tick: a dead one's body goes after a second. */
-    static boolean st3147(int[] stage, int[] t, ClaudeEntity c, net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer[] mock) {
-        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c); if (t[0] < 10) return true;
-        var srv = level.getServer(); var in = srv.getPlayerList().getPlayers(); ClaudeBodyTest.check(in.contains(c) && in.contains(mock[0]), "setup: both in the game");
-        try {
-            var next = com.claudemod.entity.ClaudeSpawner.class.getDeclaredField("nextTick"); next.setAccessible(true); next.setInt(null, 0); com.claudemod.entity.ClaudeSpawner.testing = false; mock[0].setHealth(0);
-            com.claudemod.entity.ClaudeSpawner.onServerTick(new net.neoforged.neoforge.event.tick.ServerTickEvent.Post(() -> true, srv));
-        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); } finally { com.claudemod.entity.ClaudeSpawner.testing = true; mock[0].setHealth(20); }
-        ClaudeBodyTest.check(srv.getPlayerList().getPlayers().contains(c), "the one he plays with is on the death screen, and he has left the game");
-        ClaudeBodyTest.pass(stage, t, "he stays while the one he plays with is on the death screen"); return true;
+    /** Stage 3147 (main, 12-24, 00:49:04: the user shot down, on the death screen, and he "left the game" with "nobody to play with"): 200 ticks there. He stays, digs on, heard of it the same second, once, in the chat's words; and once they're back he's with them, in their new body. */
+    static boolean st3147(int[] stage, int[] t, ClaudeEntity c, net.minecraft.gametest.framework.GameTestHelper h, net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer[] mock) {
+        if (t[0] == 1) Body.test = true; BlockPos o = MindStages.scene(t, 57300, c, h, level, mock), at = o.offset(3, 0, -2); if (t[0] < 20) return true; var list = level.getServer().getPlayerList(); Job j = c.jobs.peekLast();
+        if (t[0] == 20) { c.setTarget(mock[0]); stone(level, c, at); MindStages.lead(said -> said.contains("dig there") ? dig(at) : said.contains("enough") ? MindStages.call("a2", "stop", "") : "{\"type\":\"text\",\"text\":\"Well.\"}"); }
+        if (t[0] == 30) com.claudemod.llm.ChatListener.respond(mock[0], "dig there", false);
+        if (t[0] == 80) { ClaudeBodyTest.check(j != null && j.ended < 0, "setup: he's digging: " + MindStages.api.all()); com.claudemod.entity.ClaudeSpawner.testing = false; mock[0].kill(); }
+        if (t[0] == 95) { String all = MindStages.api.all(); int died = all.split("was killed", -1).length - 1; ClaudeBodyTest.check(died == 1 && all.contains("About " + mock[0].getGameProfile().getName() + ": they just died at "), "15 ticks after they died he has heard it " + died + " times: " + all); }
+        if (t[0] == 100) mock[0].remove(net.minecraft.world.entity.Entity.RemovalReason.KILLED); // (a dead one's body goes after a second)
+        if (t[0] < 280) { if (t[0] > 80) ClaudeBodyTest.check(list.getPlayers().contains(c), "the one he plays with is on the death screen, and he has left the game"); return true; }
+        if (t[0] == 280) { com.claudemod.entity.ClaudeSpawner.testing = true; String all = MindStages.api.all(); ClaudeBodyTest.check(all.split("was killed", -1).length == 2, "told more than once that they died: " + all);
+            long gone = BlockPos.betweenClosedStream(at, at.offset(4, 2, 4)).filter(p -> level.getBlockState(p).isAir()).count(); ClaudeBodyTest.check(j.ended < 0 && gone > 6, "his job didn't go on: " + gone + " blocks in 12 s, " + j.result); mock[0] = list.respawn(mock[0], false, net.minecraft.world.entity.Entity.RemovalReason.KILLED); return true; }
+        if (t[0] == 285) com.claudemod.llm.ChatListener.respond(mock[0], "enough", false); if (t[0] < 300) return true; boolean with = c.owner() == mock[0] && j.ended >= 0; RequestScene.gone(mock[0]); mock[0] = RequestScene.them(h); Body.test = false;
+        ClaudeBodyTest.check(with, "they're back and said \"enough\"; he's with " + c.owner() + ", and heard: " + MindStages.api.all()); MindStages.rules(); MindStages.done(stage, t, c, level, o, "he stays and works on while the one he plays with is on the death screen, heard of it at once, and is with them after"); return true;
     }
+    private static final String BEDS = "[world] Beds take you from now on."; private static int asked, flipped;
+    /** Stage 3148 (main, 12-23, 23:41: "when we can sleep lmk"; he dug on past nightfall and the user lay in bed alone. 12-24, 00:34: in the rain beds take him at 12010 already): asked at 11900 he has the number, and in that very second the game's own day is over (what a bed asks); he hears it then, once, at his digging. In the clear, in the rain, and at noon as it begins to thunder. */
+    static boolean st3148(int[] stage, int[] t, ClaudeEntity c, net.minecraft.gametest.framework.GameTestHelper h, net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer[] mock) {
+        if (t[0] == 1) { Body.test = true; leg = 0; since = 140; asked = flipped = 0; } BlockPos o = MindStages.scene(t, 57500, c, h, level, mock), at = o.offset(3, 0, -2); if (t[0] < 20) return true; int s = t[0] - since, day = 2 * 24000;
+        if (t[0] == 20) { stone(level, c, at); level.setWeatherParameters(12000, 0, false, false); level.setDayTime(day + 6000); MindStages.lead(said -> said.contains("sleep 0") ? dig(at) : said.contains("enough") ? MindStages.call("a2", "stop", "") : "{\"type\":\"text\",\"text\":\"Well.\"}"); }
+        if (leg == 3) { if (s < 15) return true; Body.test = false; MindStages.rules(); MindStages.done(stage, t, c, level, o, "beds take him in the second he was told, and he hears it then at his digging: clear, rain, thunder"); return true; }
+        if (s == 0) { if (leg < 2) level.setDayTime(day + 11900); else level.setWeatherParameters(0, 12000, true, true); flipped = 0; } if (s == (leg < 2 ? 1 : 130)) com.claudemod.llm.ChatListener.respond(mock[0], "when can we sleep " + leg, false);
+        if (s < 1) return true; if (flipped == 0 && !level.isDay()) { flipped = t[0]; asked = (int) (level.getDayTime() % 24000); } ClaudeBodyTest.check(s < 800, "leg " + leg + ": it never got dark"); if (flipped == 0 || t[0] < flipped + 5 || leg == 2 && s < 150) return true;
+        int ask = leg; String all = MindStages.api.all(), in = MindStages.api.heard.stream().filter(x -> x.contains("when can we sleep " + ask)).findFirst().orElse(""); int told = all.split(java.util.regex.Pattern.quote(BEDS), -1).length - 1;
+        ClaudeBodyTest.check(told == leg + 1, "leg " + leg + ": beds take him since " + (t[0] - flipped) + " ticks, and he heard so " + told + " times: " + all); ClaudeBodyTest.check(c.jobs.peekLast().ended < 0, "his digging ended: " + c.jobs.peekLast().result);
+        if (leg < 2) { var m = Pattern.compile("time (\\d+) of 24000: day; beds work in (\\d+)s\\.").matcher(in); ClaudeBodyTest.check(m.find(), "no number with the question: " + in); int then = Integer.parseInt(m.group(1)) + 20 * Integer.parseInt(m.group(2));
+            ClaudeBodyTest.check(asked <= then && asked > then - 20, "leg " + leg + ": told at " + m.group(1) + " \"in " + m.group(2) + "s\", and the game's day was over at " + asked); level.setDayTime(day + 6000); if (leg == 0) level.setWeatherParameters(0, 12000, true, false); leg++; since = t[0] + 130; return true; }
+        level.setWeatherParameters(12000, 0, false, false); level.setRainLevel(0); level.setThunderLevel(0); level.setDayTime(6000);
+        ClaudeBodyTest.check(in.contains("day; beds work while it thunders"), "at noon in a thunderstorm he read: " + in); com.claudemod.llm.ChatListener.respond(mock[0], "enough", false); leg++; since = t[0]; return true;
+    }
+    /** A block of stone for a minute's digging, and a pickaxe. */
+    private static void stone(net.minecraft.server.level.ServerLevel level, ClaudeEntity c, BlockPos at) { c.getInventory().clearContent(); c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WOODEN_PICKAXE)); WalkStages.fill(level, at, at.offset(4, 2, 4), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()); }
+    private static String dig(BlockPos at) { return MindStages.call("a1", "dig", "\"at\":\"" + MindStages.xyz(at) + "\",\"to\":\"" + MindStages.xyz(at.offset(4, 2, 4)) + "\""); }
 }

@@ -62,7 +62,7 @@ final class Place implements Move {
         if (h != null && thin && g.level().getBlockState(at.above()).getBlock() instanceof net.minecraft.world.level.block.Block b && b instanceof net.minecraft.world.level.block.Fallable && g.level().getBlockTicks().hasScheduledTick(at.above(), b)) return null; // (it lets go within two ticks and breaks on the torch; a torch that's there before that holds it up. Stage 3430)
         if (h != null) { walk = null; if (by != null && (!by.isAlive() || by instanceof net.minecraft.world.entity.item.FallingBlockEntity)) return null; /* (what he just killed is in the way for a second more; gravel on its way down, less) */ if (by != null) return End.cant("the " + by.getName().getString() + " is standing in " + spot); set(g, k, h, slot, r -> how = r); return null; }
         if (jumps < 40 && by == g && at.equals(g.blockPosition()) && s.canBeReplaced() && g.level().noCollision(g, g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(Vec3.atBottomCenterOf(at.above())))) { jumps++; walk = null; up(g, k, at); return null; } // (two seconds of it: on honey he doesn't get that high, and steps aside)
-        Vec3 over = g.onGround() && leans < 40 ? edge(g, g.position(), t) : null; if (over != null) { leans++; walk = null; if (over.y > g.getY() + 0.6) up(g, k, g.blockPosition()); else { k.walk = over.subtract(g.position()).multiply(1, 0, 1); k.sneak = true; } return null; }
+        Vec3 over = (g.onGround() || g.isInWater()) && leans < 40 ? edge(g, g.position(), t) : null; if (over != null) { leans++; walk = null; if (over.y > g.getY() + 0.6) up(g, k, g.blockPosition()); else { k.walk = over.subtract(g.position()).multiply(1, 0, 1); k.sneak = true; } return null; }
         if (Way.seen(g, at)) {
             if (!s.canBeReplaced() && Direction.stream().allMatch(f -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at).relative(f, 2), at, t, at, f, Vec3.atCenterOf(at).relative(f, 0.5)) == null)) { BlockPos free = there != null ? null : Station.room(g, t); return there != null ? there : End.cant(Way.name(s) + " stands at " + spot + (free == null ? "" : "; free beside you is " + Job.xyz(free))); }
             if (Direction.stream().allMatch(d -> g.level().getBlockState(at.relative(d)).getShape(g.level(), at.relative(d)).isEmpty())) return End.cant("there's nothing beside " + spot + " to set it against");
@@ -72,8 +72,9 @@ final class Place implements Move {
         End e = walk.tick(g, k); return e == null || e.ok() ? null : End.cant("you find no spot round " + spot + " to stand on from where a click sets " + what + " down there: " + e.says());
     }
 
-    /** Beside the block he's on, as a bridge goes on: from where on it he gets at that; null: from nowhere there. */
-    private Vec3 edge(ClaudeEntity g, Vec3 v, ItemStack t) { BlockPos on = BlockPos.containing(v.x, v.y - 0.5, v.z); return on.getY() == at.getY() && on.distManhattan(at) == 1 ? stretch(g, on.above(), at, t, ok) : null; }
+    /** Beside the block he's on, or afloat over it, as a bridge goes on: from where on it he gets at that; null: from nowhere there. */
+    private Vec3 edge(ClaudeEntity g, Vec3 v, ItemStack t) { BlockPos on = BlockPos.containing(v.x, v.y - 0.5, v.z); if (on.getY() > at.getY() && v.y < at.getY() + 3 && g.level().getFluidState(BlockPos.containing(v)).is(net.minecraft.tags.FluidTags.WATER)) on = on.atY(at.getY()); // (the rehearsal of 12-24, 07:12:54: he trod water over that edge and never came down on it)
+        return on.getY() == at.getY() && on.distManhattan(at) == 1 ? stretch(g, on.above(), at, t, ok) : null; }
 
     // ------------------------------------------------------------------ for every move that sets blocks
 

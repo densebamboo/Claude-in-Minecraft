@@ -48,7 +48,7 @@ public final class Reflex {
     private double killing() { return onHim(16).stream().mapToDouble(m -> m.getMaxHealth() / dps(p, p.getInventory().getItem(weapon(p, m)), m)).sum(); }
     /** He'd back off only when one hit more of its kills him. (Death 58: `back_off_below` 8 against a wither skeleton, nothing on.) */
     private boolean late(Mob m) { return below > 0 && hurts(m) >= below; }
-    private String takes(Mob m) { return m instanceof Creeper ? "" : ", one hit of its takes " + Math.round(hurts(m)) + (late(m) ? ": backing off under " + Math.round(below) + " is too late for that" : ""); }
+    private String takes(Mob m) { return m instanceof Creeper ? "" : ", one hit of its takes " + Math.round(hurts(m) + (shield() ? burns(m) : 0)) + (burns(m) > 0 ? " with its fire" : "") + (late(m) ? ": backing off under " + Math.round(below) + " is too late for that" : ""); }
     /** His word as it's saved with him, in the tool's own terms: it holds over a death and a new start. */
     public static String word(ClaudeEntity g) { Reflex r = Body.of(g).reflex; return "{\"hit_back\":" + r.hitBack + ",\"eat\":" + r.eats + ",\"back_off_below\":" + r.below + ",\"shield\":\"" + (r.guarded ? "always" : r.blocks ? "shots" : "off") + "\"}"; }
     public static void word(ClaudeEntity g, String was) { says(g, com.google.gson.JsonParser.parseString(was).getAsJsonObject()); }
@@ -66,8 +66,11 @@ public final class Reflex {
         return (float) Math.min(p.getMaxHealth(), Math.max(most, shield() ? all - most : all) + (dies ? most : 0));
     }
 
-    /** What one hit of its costs him, through what he wears. */
-    double hurts(Mob m) { double d = shoots(m) ? 5 : m.getAttribute(Attributes.ATTACK_DAMAGE) == null ? 0 : m.getAttributeValue(Attributes.ATTACK_DAMAGE); return net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, (float) d, p.damageSources().mobAttack(m), p.getArmorValue(), (float) p.getAttributeValue(Attributes.ARMOR_TOUGHNESS)); }
+    private final java.util.Set<UUID> torches = new java.util.HashSet<>();
+    /** What its shot takes after the hit, whatever he wears, if it comes burning: 5 s alight, one a second, the first of them within the hit's own cooldown. (Death 4 at the spawner: he heard 2, and it was 6.) */
+    private double burns(Mob m) { return shoots(m) && torches.contains(m.getUUID()) && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) ? 4 : 0; }
+    /** What one hit of its costs him, through what he wears; the fire too, unless his shield is there for it. */
+    double hurts(Mob m) { double d = m instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon ? 10 /* (her head; it's in no attribute of hers) */ : shoots(m) ? 5 : m.getAttribute(Attributes.ATTACK_DAMAGE) == null ? 0 : m.getAttributeValue(Attributes.ATTACK_DAMAGE); return net.minecraft.world.damagesource.CombatRules.getDamageAfterAbsorb(p, (float) d, p.damageSources().mobAttack(m), p.getArmorValue(), (float) p.getAttributeValue(Attributes.ARMOR_TOUGHNESS)) + (shield() ? 0 : burns(m)); }
 
     /** Whom his way leads him near: hostiles he knows of, each by what a hit of its costs him: the ticks to heal it (80 a point: FoodData), by how much of his health that is. */
     java.util.List<Way.Shy> shy() { return foes().stream().limit(8) /* shortcut: the nearest eight; at night on open ground he knows of thirty, and each step he looks at adds them up */.map(m -> { double d = hurts(m); return new Way.Shy(net.minecraft.world.phys.AABB.ofSize(at(m), 0, 0, 0), shoots(m) ? 16 : 2, 80 * d * d / has()); }).toList(); }
@@ -282,7 +285,7 @@ public final class Reflex {
     Blow blow(Vec3 mine) {
         Vec3 eye = p.getEyePosition(); AABB box = p.getBoundingBox(); Blow b = null; all.clear(); flying.clear(); drawn.clear(); if (shots.size() > 200) shots.clear();
         for (Projectile s : p.level().getEntitiesOfClass(Projectile.class, box.inflate(32), s -> s.isAlive() && s.getOwner() != p && (seen(s) || s.getOwner() instanceof Mob m && Perception.heardSince(p, m, s.tickCount + 2)) /* (or heard it go: as far as a bow or a blaze is heard) */ && (s instanceof AbstractArrow a ? a.getPierceLevel() == 0 : s instanceof AbstractHurtingProjectile && !(s instanceof net.minecraft.world.entity.projectile.DragonFireball) /* (that hurts nobody, it leaves its cloud: a shield is no help, and behind it he's slow out of there) */ || s instanceof net.minecraft.world.entity.projectile.ShulkerBullet) && s.position().distanceToSqr(s.xo, s.yo, s.zo) > 1e-4 /* (one stuck in a block keeps its speed and stays where it is) */))
-            { if (s.getOwner() instanceof Mob m) fired.put(m.getUUID(), p.tickCount); if (!s.getType().is(EntityTypeTags.REDIRECTABLE_PROJECTILE) && !(s instanceof net.minecraft.world.entity.projectile.ShulkerBullet)) flying.add(s); Blow go = lands(s, box, mine), stay = lands(s, box, Vec3.ZERO); b = first(b, stay.in < go.in ? stay : go); } // (behind a shield he all but stands)
+            { if (s.getOwner() instanceof Mob m) { fired.put(m.getUUID(), p.tickCount); if (s.isOnFire()) torches.add(m.getUUID()); else torches.remove(m.getUUID()); } if (!s.getType().is(EntityTypeTags.REDIRECTABLE_PROJECTILE) && !(s instanceof net.minecraft.world.entity.projectile.ShulkerBullet)) flying.add(s); Blow go = lands(s, box, mine), stay = lands(s, box, Vec3.ZERO); b = first(b, stay.in < go.in ? stay : go); } // (behind a shield he all but stands)
         for (Mob m : Perception.known(p, Mob.class, box.inflate(24), m -> m.isAlive() && (m.getTarget() == p || lights(m) && lit.containsKey(m.getUUID())) && (sees(m) || m == (duel != null ? duel.foe : Body.of(p).move instanceof Fight f ? f.foe : null) /* (an edge between him and the one he fights is gone in a step of either) */ || m.distanceTo(p) < 5 && Keys.open(p, p.getEyePosition().add(path[path.length - 1]), m.getEyePosition()) /* (his next steps bring him round the corner to it) */ || m instanceof Creeper c && c.getSwelling(1) > 0))) { if (m.isUsingItem() && m.getUseItem().getItem() instanceof BowItem && m.distanceTo(p) > 4 && p.hasLineOfSight(m)) { if (m.getTicksUsingItem() >= 5) drawn.add(m); } b = first(b, new Blow(next(m), m.getEyePosition().subtract(path[1]), m, null)); } // (as he'll have it after this tick's step: dropping past one, front and back change in a tick)
         return b;
     }

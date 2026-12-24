@@ -476,7 +476,7 @@ final class Way {
     Cell cell(int x, int y, int z) { long k = BlockPos.asLong(x, y, z); Cell c = cells.get(k); if (c == null) cells.put(k, c = read(x, y, z)); return c; }
     private Cell read(int x, int y, int z) {
         Cell c = new Cell(); c.floor = y; if (y >= l.getMaxBuildHeight()) return c;
-        if (y < l.getMinBuildHeight()) { c.kind = Kind.SHUT; return c; }
+        if (y < l.getMinBuildHeight()) { q.set(x, y, z); return shut(c, Blocks.VOID_AIR.defaultBlockState()); } // (without its block and place `go "99 -60 -8"` broke in him, three times in the End, 12-24 04:37)
         if (!FarSight.there(l, x >> 4, z >> 4) || !seen(x, y, z)) { c.kind = Kind.UNSEEN; return c; }
         BlockState s = state(q.set(x, y, z)); if (harms(s)) return shut(c, s); Shape in = shape(s, q); c.stair = in.stair; if (in.high > 0.99) return shut(c, s);
         c.door = opens(s); boolean water = s.getFluidState().is(FluidTags.WATER), floor = in.high > 0; if (floor) c.floor = y + in.high;

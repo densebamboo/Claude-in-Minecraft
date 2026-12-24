@@ -307,7 +307,7 @@ public final class PlaceCard {
     }
     private static Set<String> born(Holder<Biome> bio) { Set<String> born = new java.util.HashSet<>(); for (var cat : net.minecraft.world.entity.MobCategory.values()) for (var sd : bio.value().getMobSettings().getMobs(cat).unwrap()) born.add(Knowledge.id(sd.type)); return born; }
     private static String whose(ClaudeEntity g, ServerLevel level, BlockPos q) {
-        if (Primitives.ownBuild(g, q) != null || com.claudemod.context.PlayerProfile.placedBy(g).contains(q)) return "his"; return com.claudemod.entity.life.Owners.at(level, q) instanceof com.claudemod.entity.life.Owners.Who w ? w.name() : null;
+        if (Primitives.ownBuild(g, q) != null || com.claudemod.entity.life.Owners.hisOwn(level, q)) return "his"; return com.claudemod.entity.life.Owners.at(level, q) instanceof com.claudemod.entity.life.Owners.Who w ? w.name() : null;
     }
     private static String names(Map<Block, Integer> n, int max) { return some(n.entrySet().stream().sorted(Map.Entry.<Block, Integer>comparingByValue().reversed()).map(e -> Knowledge.id(e.getKey())).toList(), max); }
     /** Not where all its land is another world's. (On the End's obsidian towers he heard "ruined_portal, likely", stage 3383) */

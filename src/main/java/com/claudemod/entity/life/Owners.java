@@ -71,23 +71,23 @@ public final class Owners {
     static final class Put { String name; final LongOpenHashSet at = new LongOpenHashSet(); Put(String name) { this.name = name; } }
     static final class Ledger extends SavedData {
         static final SavedData.Factory<Ledger> FACTORY = new SavedData.Factory<>(Ledger::new, Ledger::load);
-        final Map<UUID, Put> by = new LinkedHashMap<>(); final Set<BoundingBox> down = new HashSet<>();
+        final Map<UUID, Put> by = new LinkedHashMap<>(); final Set<BoundingBox> down = new HashSet<>(); final LongOpenHashSet his = new LongOpenHashSet(); // (what he put down himself: no player's, so in none of `by`)
         static Ledger load(CompoundTag t, HolderLookup.Provider r) {
             Ledger l = new Ledger();
             for (Tag x : t.getList("players", Tag.TAG_COMPOUND)) { CompoundTag c = (CompoundTag) x; Put p = new Put(c.getString("name")); for (long q : c.getLongArray("at")) p.at.add(q); l.by.put(c.getUUID("id"), p); }
             for (Tag x : t.getList("down", Tag.TAG_INT_ARRAY)) { int[] c = ((IntArrayTag) x).getAsIntArray(); l.down.add(new BoundingBox(c[0], c[1], c[2], c[3], c[4], c[5])); }
-            return l;
+            for (long q : t.getLongArray("his")) l.his.add(q); return l;
         }
         @Override public CompoundTag save(CompoundTag t, HolderLookup.Provider r) {
             ListTag l = new ListTag();
             for (var e : by.entrySet()) { CompoundTag c = new CompoundTag(); c.putUUID("id", e.getKey()); c.putString("name", e.getValue().name); c.putLongArray("at", e.getValue().at.toLongArray()); l.add(c); }
             ListTag d = new ListTag(); for (BoundingBox b : down) d.add(new IntArrayTag(new int[] {b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()}));
-            t.put("players", l); t.put("down", d); return t;
+            t.put("players", l); t.put("down", d); t.putLongArray("his", his.toLongArray()); return t;
         }
-        void drop(BlockPos p) { long k = p.asLong(); for (Put x : by.values()) if (x.at.remove(k)) setDirty(); }
+        void drop(BlockPos p) { long k = p.asLong(); for (Put x : by.values()) if (x.at.remove(k)) setDirty(); if (his.remove(k)) setDirty(); }
     }
     /** Nobody has put anything down or said a word yet: the arena the last stage's players built in is laid afresh (tests). */
-    public static void resetForTest(MinecraftServer server) { for (ServerLevel l : server.getAllLevels()) { ledger(l).by.clear(); ledger(l).down.clear(); } FELLED.clear(); OUT.clear(); Consent.forgetLines(); }
+    public static void resetForTest(MinecraftServer server) { for (ServerLevel l : server.getAllLevels()) { ledger(l).by.clear(); ledger(l).down.clear(); ledger(l).his.clear(); } FELLED.clear(); OUT.clear(); Consent.forgetLines(); }
     /** The record as a restart leaves it: written out, read back (tests). */
     public static void restartForTest(ServerLevel level) { Ledger l = ledger(level); level.getDataStorage().set(FILE, Ledger.load(l.save(new CompoundTag(), level.registryAccess()), level.registryAccess())); OUT.clear(); }
     private static Ledger ledger(ServerLevel level) { return level.getDataStorage().computeIfAbsent(Ledger.FACTORY, FILE); }
@@ -120,12 +120,15 @@ public final class Owners {
         };
     }
 
+    /** He put the block there down himself, whenever that was. */
+    public static boolean hisOwn(ServerLevel level, BlockPos p) { return ledger(level).his.contains(p.asLong()); }
+
     public static void onPlace(BlockEvent.EntityPlaceEvent e) {
         if (!(e.getLevel() instanceof ServerLevel level) || !(e.getEntity() instanceof ServerPlayer who) || who instanceof FakePlayer) return; // (a machine's hand: nobody's by it)
         Set<BlockPos> at = new HashSet<>(Set.of(e.getPos())); if (e instanceof BlockEvent.EntityMultiPlaceEvent m) for (var s : m.getReplacedBlockSnapshots()) at.add(s.getPos()); // (a bed or a door: both halves)
         for (BlockPos p : at) {
             Out o = OUT.remove(GlobalPos.of(level.dimension(), p));
-            if (!ClaudeEntity.isClaude(who)) put(who, level, p); else if (o != null && level.getBlockState(p).is(o.block())) put(o.who(), level, p); else ledger(level).drop(p);
+            if (!ClaudeEntity.isClaude(who)) put(who, level, p); else if (o != null && level.getBlockState(p).is(o.block())) put(o.who(), level, p); else { Ledger l = ledger(level); l.drop(p); l.his.add(p.asLong()); l.setDirty(); }
         }
     }
     /** A blast tells nobody of each block it takes. */

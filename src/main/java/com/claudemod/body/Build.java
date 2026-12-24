@@ -57,7 +57,7 @@ final class Build implements Move {
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         ServerLevel l = g.serverLevel(); Body.of(g).set.keySet().removeAll(cells.keySet()); // (a bridge that's part of it stays)
-        while (true) { // (the next one begins in the tick the last one ended)
+        for (long since = System.nanoTime(); ; ) { if (late(since)) return null; // (the next one begins in the tick the last one ended)
             if (dark && Way.seen(g, at)) { did = true; dark = false; now = null; }
             if (now != null) {
                 End e = now.tick(g, k); if (e == null) return null; if (dark && now instanceof Walk) { now = new Dig(at, null, theirs, foot); continue; } // (not to be seen from beside it either: under snow, or in rock)

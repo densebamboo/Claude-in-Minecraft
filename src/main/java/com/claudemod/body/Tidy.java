@@ -35,7 +35,7 @@ final class Tidy implements Move {
         }
         if (off != null) { if (off.tick(g, k) == null) return null; off = null; }
         if (!sorted) { sorted = true; todo.sort(Comparator.<BlockPos>comparingInt(p -> -p.getY()).thenComparingDouble(p -> -p.distToCenterSqr(g.position()))); }
-        while (true) { // (the next one begins in the tick the last one ended)
+        for (long since = System.nanoTime(); ; ) { if (late(since)) return null; // (the next one begins in the tick the last one ended)
             if (now != null) {
                 End e = now.tick(g, k); if (e == null) return null;
                 if (now instanceof Dig d) { BlockPos p = todo.remove(0); stays = false; if (e.ok()) { back++; set.remove(p); fell.addAll(d.drops(g)); } else left.put(p, e.says()); } else if (now instanceof Walk) stays = !e.ok();

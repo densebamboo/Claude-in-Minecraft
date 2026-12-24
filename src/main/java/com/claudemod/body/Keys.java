@@ -73,7 +73,7 @@ public final class Keys {
         if (hit != null && !using && !swapped) { // (vanilla: a click while the right button is down is lost, so a hit comes the tick after it's let go; a new item's damage counts from the next tick)
             if (hit instanceof Player) hit = null; else if (sweeps(p, hit) != null) { jump = true; hit = null; } // (off the ground no sword sweeps)
             if (hit != null && reaches(p, hit)) { p.attack(part(p.getEyePosition(), hit)); p.swing(InteractionHand.MAIN_HAND); } }
-        if (using && use != p.getUsedItemHand() && someone(p) == null) { p.releaseUsingItem(); dropped = true; } // (a shot let go at a person: never, he holds it)
+        if (using && use != p.getUsedItemHand() && (someone(p) == null || foe == null)) { if (someone(p) == null) p.releaseUsingItem(); else p.stopUsingItem(); dropped = true; } // (a shot let go at a person: never. In a fight he holds it till the line is clear; else he lets the string down, or it went off later, wherever he looked)
         else if (use != null && !using) p.gameMode.useItem(p, p.level(), p.getItemInHand(use), use);
         if (work != null && !p.isUsingItem()) work.run();
         if (floor != null && (work != floor || p.isUsingItem())) sneak = true;

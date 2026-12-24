@@ -297,6 +297,7 @@ final class Way {
         if (c.out && !leaves) return;
         if (along != null && (c.kind == Kind.UNSEEN || !along.contains(BlockPos.asLong(x, y, z)))) return;
         if (into != null) { leads |= x == into.getX() && y == into.getY() && z == into.getZ(); return; }
+        if ((c.dug || c.set) && state(q.set(from.x, from.y + 1, from.z)).getBlock() instanceof net.minecraft.world.level.block.Portal) return; // (from in there his crosshair meets nothing but the portal: he stood in his own, held, till he was in the Nether with nothing on, 12-24 08:11:55)
         boolean beside = x != from.x || z != from.z;
         if (c.kind == Kind.UNSEEN && (from.c.dug || beside && !from.c.wet && roofed(from, x, y, z))) { // (what he can't see past rock is rock, for all he knows; and so is what's roofed. Beside a step up of soul sand he went from one such cell to the next, 60 s on end)
             if (hands.foot || x != from.x && z != from.z) return; c = new Cell(); c.kind = Kind.UNSEEN; c.dug = true; ticks = 2 * rock(from) + RUN;

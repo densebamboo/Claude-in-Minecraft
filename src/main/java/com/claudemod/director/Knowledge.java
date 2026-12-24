@@ -113,7 +113,9 @@ public final class Knowledge {
     /** The name his steps use: vanilla's bare ("oak_log"), another mod's with its namespace ("create:shaft"). */
     static String id(ResourceLocation k) { return k.getNamespace().equals("minecraft") ? k.getPath() : k.toString(); }
     public static String id(Item i) { return id(BuiltInRegistries.ITEM.getKey(i)); }
-    public static String id(Block b) { return id(BuiltInRegistries.BLOCK.getKey(b)); }
+    public static String id(Block b) { return id(BuiltInRegistries.BLOCK.getKey(looks(b))); }
+    /** What it is to whoever sees it: a stone with a silverfish in it looks like any other. */
+    public static Block looks(Block b) { return b instanceof net.minecraft.world.level.block.InfestedBlock i ? i.getHostBlock() : b; }
     public static String id(EntityType<?> e) { return id(BuiltInRegistries.ENTITY_TYPE.getKey(e)); }
     private static final Map<EntityType<?>, String> BREEDING = new HashMap<>();
     /** What an animal is bred with and walks after, read off the game itself (its own isFood over every item, its own goals): a mod's animals the same way. Empty: not an animal, or nothing feeds it. */

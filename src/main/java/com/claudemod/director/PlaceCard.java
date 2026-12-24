@@ -38,6 +38,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
@@ -70,8 +71,8 @@ import org.objectweb.asm.Type;
 public final class PlaceCard {
     private PlaceCard() {}
 
-    /** One structure: its looks (each built block's share of its built blocks), its buildings and how many of them hold what, its creatures and its chests' loot. {@code read}: from its own templates, not from a player's signs. */
-    record Kind(ResourceLocation id, String family, HolderSet<Biome> biomes, String where, Map<Block, Double> looks, int buildings, Map<String, Integer> holds, Set<String> mobs, List<Item> loot, boolean read) {}
+    /** One structure: its looks (each built block's share of its built blocks), its buildings and how many of them hold what, its creatures and its chests' loot. {@code read}: from its own templates, not from a player's signs. wide: more than that across it never is, all its templates side by side (put together from pools or by code: no end known). */
+    record Kind(ResourceLocation id, String family, HolderSet<Biome> biomes, String where, Map<Block, Double> looks, int buildings, Map<String, Integer> holds, Set<String> mobs, List<Item> loot, boolean read, int wide) {}
 
     private static CompletableFuture<List<Kind>> reading; private static MinecraftServer readFor; // (static: fields added live start null)
     /** Read once a server, off its thread (a pack ships thousands of templates). shortcut: a /reload keeps the old cards; read again when a data pack is ever swapped mid-game. */
@@ -105,7 +106,7 @@ public final class PlaceCard {
             st.spawnOverrides().values().forEach(o -> o.spawns().unwrap().forEach(sd -> mobs.add(Knowledge.id(sd.type))));
             boolean read = sum > 0; if (read) byTemplate++; else { n = coded(st.getClass()); sum = n.values().stream().mapToDouble(x -> x).sum(); }
             final double all0 = Math.max(1e-9, sum); n.replaceAll((b, c) -> c / all0);
-            out.add(new Kind(id, family(all, id), st.biomes(), st.step().getName().startsWith("underground") ? ", under the ground" : j != null && j.isJsonObject() && j.getAsJsonObject().has("project_start_to_heightmap") ? ", on the surface" : "", n, buildings, holds, mobs, loot(s, tables, ops), read));
+            out.add(new Kind(id, family(all, id), st.biomes(), st.step().getName().startsWith("underground") ? ", under the ground" : j != null && j.isJsonObject() && j.getAsJsonObject().has("project_start_to_heightmap") ? ", on the surface" : "", n, buildings, holds, mobs, loot(s, tables, ops), read, read && seen.isEmpty() ? of.stream().mapToInt(p -> p.wide).sum() : Integer.MAX_VALUE));
         }
         out.sort(Comparator.comparing(k -> k.id().toString()));
         ClaudeMod.LOGGER.info("[Claude knowledge] {} structures' cards read off the game's data, {} by their own templates ({} of them), in {} ms (PlaceCard.read)", out.size(), byTemplate, parts.size(), (System.nanoTime() - t0) / 1_000_000);
@@ -121,19 +122,19 @@ public final class PlaceCard {
         if (pools.containsKey(rl)) toPools.add(rl); if (files.contains(NBT.idToFile(rl))) toTemps.add(rl);
     }
     /** One template, as it lies in its file: its built blocks, what it holds, who stands in it, its chests' loot tables, the pools its jigsaw blocks lead to. */
-    private static final class Part { final Map<Block, Integer> blocks = new HashMap<>(); final Set<String> holds = new TreeSet<>(), mobs = new TreeSet<>(); final Set<ResourceLocation> loot = new LinkedHashSet<>(), pools = new LinkedHashSet<>(); boolean building; }
+    private static final class Part { final Map<Block, Integer> blocks = new HashMap<>(); final Set<String> holds = new TreeSet<>(), mobs = new TreeSet<>(); final Set<ResourceLocation> loot = new LinkedHashSet<>(), pools = new LinkedHashSet<>(); boolean building; int wide; }
     private static Part part(MinecraftServer s, ResourceLocation t) {
         Part p = new Part(); CompoundTag n; var res = s.getResourceManager().getResource(NBT.idToFile(t)); if (res.isEmpty()) return p;
         try (var in = res.get().open()) { n = NbtIo.readCompressed(in, NbtAccounter.unlimitedHeap()); } catch (java.io.IOException | RuntimeException e) { return p; }
         ListTag pal = n.contains("palettes", Tag.TAG_LIST) ? n.getList("palettes", Tag.TAG_LIST).getList(0) : n.getList("palette", Tag.TAG_COMPOUND); List<BlockState> states = new ArrayList<>(); var look = BuiltInRegistries.BLOCK.asLookup();
         for (int i = 0; i < pal.size(); i++) states.add(net.minecraft.nbt.NbtUtils.readBlockState(look, pal.getCompound(i))); // (a block name no longer in the game reads as air)
-        ListTag bl = n.getList("blocks", Tag.TAG_COMPOUND);
+        ListTag bl = n.getList("blocks", Tag.TAG_COMPOUND), size = n.getList("size", Tag.TAG_INT); p.wide = Math.max(size.getInt(0), size.getInt(2));
         for (int i = 0; i < bl.size(); i++) { CompoundTag b = bl.getCompound(i); int k = b.getInt("state"); if (k < 0 || k >= states.size()) continue; BlockState bs = states.get(k); CompoundTag be = b.getCompound("nbt");
             if (bs.is(Blocks.JIGSAW)) { ResourceLocation q = ResourceLocation.tryParse(be.getString("pool")); if (q != null) p.pools.add(q); ResourceLocation fin = ResourceLocation.tryParse(be.getString("final_state").replaceAll("\\[.*", "")); if (fin == null) continue; bs = BuiltInRegistries.BLOCK.get(fin).defaultBlockState(); }
             if (be.contains("LootTable")) { ResourceLocation l = ResourceLocation.tryParse(be.getString("LootTable")); if (l != null) { p.loot.add(l); p.holds.add("chests with loot"); } }
             if (be.contains("SpawnData")) { String m = be.getCompound("SpawnData").getCompound("entity").getString("id"); p.holds.add(m.isEmpty() ? "spawners" : "spawners (" + shortId(m) + ")"); }
             if (wild(bs)) continue;
-            p.blocks.merge(bs.getBlock(), 1, Integer::sum); String h = holds(bs); if (h != null) p.holds.add(h); if (bs.getBlock() instanceof DoorBlock) p.building = true; }
+            p.blocks.merge(Knowledge.looks(bs.getBlock()), 1, Integer::sum); String h = holds(bs); if (h != null) p.holds.add(h); if (bs.getBlock() instanceof DoorBlock) p.building = true; }
         if (!p.holds.isEmpty()) p.building = true;
         ListTag en = n.getList("entities", Tag.TAG_COMPOUND);
         for (int i = 0; i < en.size(); i++) { String m = en.getCompound(i).getCompound("nbt").getString("id"); ResourceLocation rl = ResourceLocation.tryParse(m); if (rl != null && BuiltInRegistries.ENTITY_TYPE.containsKey(rl) && moves(BuiltInRegistries.ENTITY_TYPE.get(rl))) p.mobs.add(Knowledge.id(BuiltInRegistries.ENTITY_TYPE.get(rl))); }
@@ -183,10 +184,10 @@ public final class PlaceCard {
             @Override public void visitInvokeDynamicInsn(String name, String d, Handle h, Object... args) { for (Object a : args) if (a instanceof Handle x) ref(x.getOwner()); }
             @Override public void visitFieldInsn(int op, String c, String name, String d) {
                 ref(c); Class<?> t = op == Opcodes.GETSTATIC && d.startsWith("L") ? load(Type.getType(d).getInternalName(), st, false) : null; if (t == null || !Block.class.isAssignableFrom(t) && !Holder.class.isAssignableFrom(t) && !java.util.function.Supplier.class.isAssignableFrom(t)) return;
-                try { var f = load(c, st, true).getDeclaredField(name); Object v = f.trySetAccessible() ? f.get(null) : null; if (v instanceof java.util.function.Supplier<?> s) v = s.get(); else if (v instanceof Holder<?> h) v = h.value(); if (v instanceof Block b && !wild(b.defaultBlockState())) n.merge(b, 1.0, Double::sum); } catch (ReflectiveOperationException | RuntimeException | LinkageError e) { /* (not to be had: that block isn't known) */ }
+                try { var f = load(c, st, true).getDeclaredField(name); Object v = f.trySetAccessible() ? f.get(null) : null; if (v instanceof java.util.function.Supplier<?> s) v = s.get(); else if (v instanceof Holder<?> h) v = h.value(); if (v instanceof Block b && !wild(b.defaultBlockState())) n.merge(Knowledge.looks(b), 1.0, Double::sum); } catch (ReflectiveOperationException | RuntimeException | LinkageError e) { /* (not to be had: that block isn't known) */ }
             } };
         while (!next.isEmpty()) { Class<?> k = next.poll(); try (var in = k.getResourceAsStream("/" + Type.getInternalName(k) + ".class")) { if (in != null) new ClassReader(in).accept(new ClassVisitor(Opcodes.ASM9) { @Override public MethodVisitor visitMethod(int a, String name, String d, String s, String[] x) { return refs; } }, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES); } catch (java.io.IOException | RuntimeException e) { /* (a class file that can't be read: nothing in it is known) */ } }
-        if (n.size() < 4) n.clear(); return n; // (a chest and a spawner are what it puts into a template, not what it looks like)
+        n.replaceAll((b, c) -> Math.sqrt(c)); /* (named often isn't set often: a stronghold's mossy and cracked bricks stand in one line of its code and in half its walls, so it lost to an igloo's cellar by them, stage 3383) */ if (n.size() < 4) n.clear(); return n; // (a chest and a spawner are what it puts into a template, not what it looks like)
     }
     private static String outer(String c) { int i = c.indexOf('$'); return i < 0 ? c : c.substring(0, i); }
     private static Class<?> load(String c, Class<?> by, boolean init) { if (c.startsWith("[")) return null; try { return Class.forName(c.replace('/', '.'), init, by.getClassLoader()); } catch (ClassNotFoundException | LinkageError e) { return null; } }
@@ -270,21 +271,21 @@ public final class PlaceCard {
     /** One thing that wide is as many houses side by side as fit in it: nobody's one house is 118 across (a stronghold, seen from inside, was one house and no name, stage 3363). */
     public static int houses(int wide) { return 1 + wide / 32; }
     /** How many separate builds those blocks make: more than 3 of open ground between two is two of them; a path joins nothing. */
-    private static int builds(ServerLevel level, Set<BlockPos> at) {
+    private static int builds(ServerLevel level, Set<BlockPos> at, int[] wide) {
         Set<Long> left = new java.util.HashSet<>(); for (BlockPos q : at) if (!level.getBlockState(q).is(Blocks.DIRT_PATH)) left.add(net.minecraft.world.level.ChunkPos.asLong(q.getX(), q.getZ())); int n = 0;
         while (!left.isEmpty()) { var next = new java.util.ArrayDeque<Long>(); long a = left.iterator().next(); left.remove(a); next.add(a); int big = 0, x0 = Integer.MAX_VALUE, x1 = Integer.MIN_VALUE, z0 = x0, z1 = x1;
             while (!next.isEmpty()) { long c = next.poll(); big++; int x = net.minecraft.world.level.ChunkPos.getX(c), z = net.minecraft.world.level.ChunkPos.getZ(c); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); for (int dx = -4; dx <= 4; dx++) for (int dz = -4; dz <= 4; dz++) { long q = net.minecraft.world.level.ChunkPos.asLong(x + dx, z + dz); if (left.remove(q)) next.add(q); } }
-            if (big >= 4) n += houses(Math.max(x1 - x0, z1 - z0)); } // (a lone torch or post is no build)
+            wide[0] = Math.max(wide[0], Math.max(x1 - x0, z1 - z0) + 1); if (big >= 4) n += houses(Math.max(x1 - x0, z1 - z0)); } // (a lone torch or post is no build)
         return n;
     }
     /** What the built things he has seen within 48 look most like, and how sure that makes him: his own and other players' blocks left out, a look all round first. */
     public static String here(ClaudeEntity g, ServerLevel level) {
         String biome = "The biome round you is " + biomeAt(level, g.blockPosition()) + ".";
         List<Kind> all = kinds(level.getServer()).getNow(null); if (all == null) return biome + " What each kind of place looks like is still being read: ask again in a few seconds.";
-        FarSight.lookAllRound(g, level); Map<Block, Integer> seen = new HashMap<>(); Set<BlockPos> at = new java.util.HashSet<>();
-        for (BlockPos q : FarSight.builtSeen(g, level, 48, s -> !wild(s))) if (!land(level, q, level.getBlockState(q)) && whose(g, level, q) == null) { seen.merge(level.getBlockState(q).getBlock(), 1, Integer::sum); at.add(q.immutable()); }
+        FarSight.lookAllRound(g, level); Map<Block, Integer> seen = new HashMap<>(); Set<BlockPos> at = new java.util.HashSet<>(); int[] wide = {0};
+        for (BlockPos q : FarSight.builtSeen(g, level, 48, s -> !wild(s))) if (!land(level, q, level.getBlockState(q)) && whose(g, level, q) == null) { seen.merge(Knowledge.looks(level.getBlockState(q).getBlock()), 1, Integer::sum); at.add(q.immutable()); }
         Set<String> alive = new TreeSet<>(); for (var m : Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(48), m -> m.isAlive())) alive.add(Knowledge.id(m.getType()));
-        String heart = g.mind == null ? "" : g.mind.heart.of(g, at), line = biome + " " + (heart.isEmpty() ? match(level, all, seen, builds(level, at), alive, g.blockPosition(), FarSight.kind(g, g.blockPosition())).all() : "What stands here is " + heart + ", put up by the world itself, nobody's own build: you know it by heart."); ClaudeMod.LOGGER.info("[Claude hands] what is this place: {} (seen {}; {}) (PlaceCard.here)", line, names(seen, 12), alive); return line;
+        String heart = g.mind == null ? "" : g.mind.heart.of(g, at), line = biome + " " + (heart.isEmpty() ? match(level, all, seen, builds(level, at, wide), wide[0], alive, g.blockPosition(), FarSight.kind(g, g.blockPosition())).all() : "What stands here is " + heart + ", put up by the world itself, nobody's own build: you know it by heart."); ClaudeMod.LOGGER.info("[Claude hands] what is this place: {} (seen {}; {}) (PlaceCard.here)", line, names(seen, 12), alive); return line;
     }
     public static String biomeAt(ServerLevel level, BlockPos p) { return level.getBiome(p).unwrapKey().map(k -> Knowledge.id(k.location())).orElse("unknown"); }
     /** What a match came to: all of it in words; and with a kind it's likelier to be than somebody's own, that kind, its name, how sure that is and by what (else null). */
@@ -294,10 +295,10 @@ public final class PlaceCard {
     static Kind card(ServerLevel level, String path) { var all = kinds(level.getServer()).getNow(null); return all == null ? null : all.stream().filter(k -> k.id().getPath().equals(path)).findFirst().orElse(null); }
     public record Look(String all, String kind, String name, String sure, String by) {}
     private static final Map<Object, Look> looks = new LinkedHashMap<>(64, 0.75f, true) { @Override protected boolean removeEldestEntry(Map.Entry<Object, Look> e) { return size() > 64; } }; // (weighed again only once he has seen more of it)
-    /** What these look like, so many builds standing together, with those creatures about, and he had made it out as that kind before (was; "": he hadn't); null: nothing to tell it by. */
-    public static Look look(ServerLevel level, Map<Block, Integer> seen, int builds, Set<String> alive, BlockPos at, String was) {
+    /** What these look like, so many builds standing together, the widest of them so wide, with those creatures about, and he had made it out as that kind before (was; "": he hadn't); null: nothing to tell it by. */
+    public static Look look(ServerLevel level, Map<Block, Integer> seen, int builds, int wide, Set<String> alive, BlockPos at, String was) {
         List<Kind> all = kinds(level.getServer()).getNow(null); if (all == null || seen.isEmpty()) return null; Map<Block, Integer> about = new HashMap<>(seen); about.replaceAll((b, n) -> 32 - Integer.numberOfLeadingZeros(n));
-        Look l = looks.computeIfAbsent(List.of(all.size(), biomeAt(level, at), about, builds, Set.copyOf(alive), was), k -> match(level, all, seen, builds, alive, at, was)); return l.kind() == null ? null : l;
+        Look l = looks.computeIfAbsent(List.of(all.size(), biomeAt(level, at), about, builds, wide / 4, Set.copyOf(alive), was), k -> match(level, all, seen, builds, wide, alive, at, was)); return l.kind() == null ? null : l;
     }
     /** The kinds of structure that have it, a block's or a creature's id: more than three, or a creature this land brings forth by itself, tells nothing (""). */
     public static String of(ServerLevel level, Block b, EntityType<?> mob, BlockPos at) {
@@ -309,27 +310,31 @@ public final class PlaceCard {
         if (Primitives.ownBuild(g, q) != null || com.claudemod.context.PlayerProfile.placedBy(g).contains(q)) return "his"; return com.claudemod.entity.life.Owners.at(level, q) instanceof com.claudemod.entity.life.Owners.Who w ? w.name() : null;
     }
     private static String names(Map<Block, Integer> n, int max) { return some(n.entrySet().stream().sorted(Map.Entry.<Block, Integer>comparingByValue().reversed()).map(e -> Knowledge.id(e.getKey())).toList(), max); }
+    /** Not where all its land is another world's. (On the End's obsidian towers he heard "ruined_portal, likely", stage 3383) */
+    private static boolean lies(Kind k, Holder<Biome> bio) { for (var in : List.of(BiomeTags.IS_OVERWORLD, BiomeTags.IS_NETHER, BiomeTags.IS_END)) if (bio.is(in) && k.biomes().size() > 0 && k.biomes().stream().noneMatch(b -> b.is(in))) return false; return true; }
     /** Bayes over the cards: each seen block weighs by how much likelier it is in that structure than in structures at large; against them stand "a player's house" and "something no card knows", which explains nothing better than that. */
-    static Look match(ServerLevel level, List<Kind> all, Map<Block, Integer> seen, int builds, Set<String> alive, BlockPos at, String was) {
+    static Look match(ServerLevel level, List<Kind> all, Map<Block, Integer> seen, int builds, int wide, Set<String> alive, BlockPos at, String was) {
         if (seen.isEmpty()) return new Look("Nothing built in sight round you: only the land itself.", null, null, null, null);
         Map<Block, Double> bg = background(all); Map<String, Long> live = new HashMap<>(); for (String m : alive) live.put(m, all.stream().filter(x -> x.mobs().contains(m)).count()); Holder<Biome> bio = level.getBiome(at); Map<String, Double> fam = new HashMap<>(); Map<String, Kind> top = new HashMap<>(); Map<String, Double> best = new HashMap<>(); Map<String, Long> size = new HashMap<>(); all.forEach(k -> size.merge(k.family(), 1L, Long::sum));
-        for (Kind k : all) { if (k.looks().isEmpty()) continue; double s = (k.biomes().contains(bio) ? 0 : -3) + (k.family().equals(was) ? 3 : 0); /* (what he took it for he goes on taking it for, till what he sees speaks clearly for something else: told of a stronghold, he stood in its library and it was "somebody's house", stage 3363) */ // (a village's edge can lie a biome over from where it stands)
+        Set<String> one = new java.util.HashSet<>(); for (Block b : seen.keySet()) if (Knowledge.nobodys(level, b)) { Set<String> have = new java.util.HashSet<>(); for (Kind k : all) if (k.looks().containsKey(b)) have.add(k.family()); if (have.size() == 1) one.addAll(have); } // (nobody sets it down, and one kind of structure has it: that's what stands here. Beside the End portal, its frame in sight, he took the stronghold for somebody's house, stage 3383)
+        for (Kind k : all) { if (k.looks().isEmpty() || k.wide() < wide || !one.isEmpty() && !one.contains(k.family()) || !lies(k, bio)) continue; double s = (k.biomes().contains(bio) ? 0 : -3) + (k.family().equals(was) ? 3 : 0); /* (what he took it for he goes on taking it for, till what he sees speaks clearly for something else: told of a stronghold, he stood in its library and it was "somebody's house", stage 3363) */ // (a village's edge can lie a biome over from where it stands)
             for (var e : seen.entrySet()) s += weight(e.getValue()) * Math.log((k.looks().getOrDefault(e.getKey(), 0.0) + EPS) / (bg.getOrDefault(e.getKey(), 0.0) + EPS));
             for (String m : alive) { long with = live.get(m); if (with > 0) s += k.mobs().contains(m) ? Math.log((double) all.size() / with) : -1; }
             double w = Math.exp(Math.min(200, s)) / size.get(k.family()); fam.merge(k.family(), w, Double::sum); if (w > best.getOrDefault(k.family(), -1.0)) { best.put(k.family(), w); top.put(k.family(), k); } }
         double hs = Math.log(3) - Math.log(4) * Math.max(0, builds - 1); /* (one house, mostly: each more beside it is rarer) */ Set<Block> only = new java.util.HashSet<>(); Map<Double, Integer> walls = new HashMap<>();
         for (var e : seen.entrySet().stream().sorted(Map.Entry.<Block, Integer>comparingByValue().reversed()).toList()) if (Knowledge.nobodys(level, e.getKey())) { only.add(e.getKey()); hs -= 4; } /* (a player builds round a spawner he found now and then, and never puts one up) */
             else { double in = inAHouse(e.getKey().defaultBlockState()); if (in > 0.04 || in == 0.03) in /= walls.merge(in, 1, Integer::sum); hs += weight(e.getValue()) * Math.log((in + EPS) / (bg.getOrDefault(e.getKey(), 0.0) + EPS)); } // (a wall's materials share its walls: with fifteen odd ones in full an ancient city came out as somebody's house, the more of it he saw, and so did a stronghold by its four stone bricks, stage 3363)
-        for (String m : alive) if (live.get(m) > 0) hs -= 1; /* (three to one before he looks: round players, most of what stands is theirs) */ double house = Math.exp(Math.min(200, hs));
+        for (String m : alive) if (live.get(m) > 0) hs -= 1; /* (three to one before he looks: round players, most of what stands is theirs) */ double house = one.isEmpty() ? Math.exp(Math.min(200, hs)) : 0;
         double sum = 1 + house + fam.values().stream().mapToDouble(x -> x).sum(); List<Map.Entry<String, Double>> l = new ArrayList<>(fam.entrySet()); l.sort(Map.Entry.<String, Double>comparingByValue().reversed());
-        ClaudeMod.LOGGER.info("[Claude hands] the match: {} separate builds; somebody's own {}, unknown 0, {} (PlaceCard.match)", builds, String.format("%.1f", hs), l.stream().limit(3).map(e -> Knowledge.id(top.get(e.getKey()).id()) + String.format(" %.1f", Math.log(e.getValue()))).toList());
+        ClaudeMod.LOGGER.info("[Claude hands] the match: {} separate builds, the widest {}; somebody's own {}, unknown 0, {} (PlaceCard.match)", builds, wide, String.format("%.1f", hs), l.stream().limit(3).map(e -> Knowledge.id(top.get(e.getKey()).id()) + String.format(" %.1f", Math.log(e.getValue()))).toList());
         String what = names(seen, 8); double p = l.isEmpty() ? 0 : l.get(0).getValue() / sum;
         if (p < 0.3 && house / sum > 0.75) return new Look("What's built here looks like somebody's own house or build: " + what + (!only.isEmpty() ? "" : ". Nothing in sight that only a structure has") + (p > 0.05 ? "; it could still be a " + Knowledge.id(top.get(l.get(0).getKey()).id()) : "") + ".", null, null, null, null);
         if (p < 0.3) return new Look("Something built here: " + what + ". What it is can't be told from what's in sight: " + (p > 0.05 ? "a " + Knowledge.id(top.get(l.get(0).getKey()).id()) + ", " : "") + "somebody's own build, or a kind the game's data says nothing of.", null, null, null, null);
         Kind k = top.get(l.get(0).getKey()); String of = called(k); List<String> by = seen.keySet().stream().filter(b -> k.looks().containsKey(b)).sorted(Comparator.comparingDouble(b -> -weight(seen.get(b)) * Math.log((k.looks().get(b) + EPS) / (bg.getOrDefault(b, 0.0) + EPS)))).limit(6).map(Knowledge::id).toList();
         double p2 = l.size() < 2 ? 0 : l.get(1).getValue() / sum; alive.retainAll(k.mobs()); Set<String> born = born(bio);
         boolean sure = only.stream().anyMatch(k.looks()::containsKey) || alive.stream().anyMatch(m -> !born.contains(m)); // (what a player can carry he can have put up: only what nobody sets down, or a creature this land doesn't bring forth by itself, makes it certain; a hut of nether brick in a crimson forest, stage 3037)
-        String how = p >= 0.95 && sure ? "nearly certain" : p >= 0.75 ? "likely" : "a guess", why = "by its " + String.join(", ", by) + (alive.isEmpty() ? "" : " and the " + String.join(", ", alive) + " about") + (house / sum >= 0.1 || !sure ? "; or somebody's own build" : "") + (p2 >= 0.1 ? "; or " + Knowledge.id(top.get(l.get(1).getKey()).id()) : "");
+        Kind or = !k.read() || !alive.isEmpty() ? null : all.stream().filter(x -> !x.read() && x.biomes().contains(bio) && x.looks().keySet().containsAll(seen.keySet())).findFirst().orElse(null); // (of one that code puts up he knows which blocks it has, not how many: while it has all he sees, another one's shares settle nothing. In a stronghold's bare corridor he heard "igloo, likely", stage 3383)
+        String how = or != null ? "a guess" : p >= 0.95 && sure ? "nearly certain" : p >= 0.75 ? "likely" : "a guess", why = "by its " + String.join(", ", by) + (alive.isEmpty() ? "" : " and the " + String.join(", ", alive) + " about") + (house / sum >= 0.1 || !sure ? "; or somebody's own build" : "") + (or != null ? "; or " + Knowledge.id(or.id()) : p2 >= 0.1 ? "; or " + Knowledge.id(top.get(l.get(1).getKey()).id()) : "");
         return new Look("What's built here looks like " + of + ", " + how + ", " + why + ". look_up " + Knowledge.id(k.id()) + " says what one holds.", k.family(), of, how, why);
     }
 }

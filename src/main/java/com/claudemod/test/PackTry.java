@@ -117,6 +117,12 @@ final class PackTry {
             ran sell 5
             press bread => clicked on slot 54 of your pack
             ran sell 5
+            type 12 into offer => typed "12"
+            press enter => pressed Enter
+            ran offer 12 1
+            type 13 into offer => typed "13"
+            press enter => pressed Enter
+            ran offer 13 1
             press slot 0 => On your cursor: 1 emerald
             press slot 1 => 1: 1 emerald
             press close => No window is open

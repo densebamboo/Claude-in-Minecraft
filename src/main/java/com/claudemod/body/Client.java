@@ -183,9 +183,11 @@ final class Client implements Paper.World {
     private boolean by(Thing t, String name, String desc) { return paper.find(t.cls, name, desc) != null; }
     private boolean presses(Thing t) { return !t.clicks.isEmpty() || by(t, "onPress", "()V") || by(t, "onClick", "(DD)V") || by(t, "mouseClicked", "(DDI)Z"); }
 
+    /** The keys go to what he typed in or pressed last, as after any click; the one before hears that it's over. */
+    private Thing focus; private void focus(Thing to) { Thing was = focus; focus = to; run("the keys on " + to.says, 1000, () -> { if (was != null && was != to) virtual(was, "setFocused", "(Z)V", 0); virtual(to, "setFocused", "(Z)V", 1); }); }
     /** Its click, as the game makes it. */
     boolean press(Spot s, boolean shifted, int button) {
-        Thing t = s.it; if (button != 0 && !by(t, "mouseClicked", "(DDI)Z")) return false; shift = shifted; run("pressing " + s.says, () -> {
+        Thing t = s.it; if (button != 0 && !by(t, "mouseClicked", "(DDI)Z")) return false; focus(t); shift = shifted; run("pressing " + s.says, () -> {
             if (button != 0) virtual(t, "mouseClicked", "(DDI)Z", mid(t, "x", "width"), mid(t, "y", "height"), button); else if (!t.clicks.isEmpty()) for (Fn f : List.copyOf(t.clicks.values())) { Type[] in = f.as.getArgumentTypes(); Object[] a = new Object[in.length]; for (int i = 0; i < a.length; i++) a[i] = in[i].getSort() >= Type.ARRAY ? t : in[i].getSort() == Type.DOUBLE ? (Object) 0d : in[i].getSort() == Type.FLOAT ? (Object) 0f : (Object) 0; paper.apply(f, a, Type.VOID_TYPE); }
             else if (by(t, "onPress", "()V")) virtual(t, "onPress", "()V"); else { double x = mid(t, "x", "width"), y = mid(t, "y", "height"); if (by(t, "onClick", "(DD)V")) virtual(t, "onClick", "(DD)V", x, y); else virtual(t, "mouseClicked", "(DDI)Z", x, y, 0); } });
         shift = false; flush(); return true;
@@ -206,7 +208,7 @@ final class Client implements Paper.World {
     boolean enter() { Thing s = screen; if (!own("keyPressed", "(III)Z")) return false; run("Enter", () -> virtual(s, "keyPressed", "(III)Z", 257, 28, 0)); flush(); return true; }
     private static double mid(Thing t, String from, String size) { return (t.has.get(from) instanceof Integer i ? i : 0) + (t.has.get(size) instanceof Integer i ? i : 0) / 2.0; }
     /** Typed into a box, all that stood there replaced. */
-    void type(Spot s, String text) { Object max = s.it.has.get("maxLength"); String t = max instanceof Integer n && text.length() > n ? text.substring(0, n) : text; run("typing", () -> { s.it.has.put("value", t); if (s.it.has.get("responder") instanceof Fn f) paper.apply(f, new Object[] {t}, Type.VOID_TYPE); }); flush(); }
+    void type(Spot s, String text) { Object max = s.it.has.get("maxLength"); String t = max instanceof Integer n && text.length() > n ? text.substring(0, n) : text; focus(s.it); run("typing", () -> { s.it.has.put("value", t); if (s.it.has.get("responder") instanceof Fn f) paper.apply(f, new Object[] {t}, Type.VOID_TYPE); }); flush(); }
     /** Esc. */
     void close() { shut = ""; if (!Hud.sign(p).isEmpty()) Hud.write(p, null); if (screen != null) at(screen.cls); if (screen != null) run("closing", () -> virtual(screen, "onClose", "()V")); then(() -> { if (p.containerMenu != p.inventoryMenu) p.closeContainer(); else if (pack) p.inventoryMenu.removed(p); pack = false; }); flush(); screen = null; menu = null; copies.clear(); }
 

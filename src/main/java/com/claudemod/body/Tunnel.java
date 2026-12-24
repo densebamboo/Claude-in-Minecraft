@@ -124,7 +124,8 @@ final class Tunnel implements Move {
         for (BlockPos p : cells) { BlockState s = l.getBlockState(p); if (s.is(Tags.Blocks.ORES) && !Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null))) && poor.add(s.getBlock())) Body.tell(g, "There's " + Way.name(s) + " in your tunnel's way, at " + Job.xyz(p) + ", and nothing on you gets what it gives: it goes with the rest of the rock, for nothing. You go on.", true); } // (15:37:20, copper: it ended there, and he had asked for a tunnel)
         for (BlockPos r : near) if (cells(r).anyMatch(p -> solid(g, p))) { if (digs < 0) digs = rows.size() - 1; now = new DigOut(r, r.relative(right(), width - 1).above(height - 1), null, theirs, rows.size() > 1).way(); return true; }
         if (digs < 0) return walk(g); // (nothing dug yet: it's open ground he goes over)
-        for (int x = 0; x < width; x++) { BlockPos f = feet.relative(right(), x).below(); if (open(g, f) && (fill(g, f, true) || fill(g, f.below(), true))) return true; } // (out in the open a step up hangs on the block under it)
+        boolean airy = false; for (int x = 0; x < width; x++) { BlockPos f = feet.relative(right(), x).below(); if (open(g, f)) { if (fill(g, f, true) || fill(g, f.below(), true)) return true; airy = true; } } // (out in the open a step up hangs on the block under it)
+        if (airy && level()) return next(g);
         if (walk(g)) return true;
         if (!g.onGround() && !g.isInWater() && !g.onClimbable()) return true; // (up in a jump for a drop he sees ore that he doesn't from the ground)
         // all the ore he sees from here and can reach
@@ -147,6 +148,11 @@ final class Tunnel implements Move {
             for (Direction d : Direction.values()) { BlockPos q = p.relative(d); var f = g.level().getFluidState(q); if (!path.contains(q) && (f.is(FluidTags.LAVA) || !f.isEmpty() && !solid(g, p)) && fill(g, q, true)) return true; }
         }
         return false;
+    }
+    /** The step down he has just dug goes through a cave's roof, and beside its floor there's nothing a block would hold to: that row goes level, its floor on the one before. (Dragon run 12-24, 08:01:55, stage 3173) */
+    private boolean level() {
+        int n = rows.size(); BlockPos p = last(); if (p.getY() >= (n > 1 ? rows.get(n - 2) : home).getY()) return false;
+        ClaudeMod.LOGGER.info("[Claude body] tunnel row {} at {}: no floor to be had there, it goes level (Tunnel.level)", n, Job.xyz(p)); for (int x = 0; x < width; x++) path.remove(p.relative(right(), x)); rows.remove(n - 1); row(p.above()); return true;
     }
     private boolean walk(ClaudeEntity g) {
         BlockPos f = last(); for (int x = 0; x < width; x++) if (g.blockPosition().equals(f.relative(right(), x))) return false;

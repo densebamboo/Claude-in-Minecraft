@@ -135,7 +135,7 @@ public final class Body {
     public void take(Move m) { take(m, asked); }
     /** at: the tick he said so; it may have waited in line. */
     public void take(Move m, int at) { move = m; asked = at; stood = g.position(); whys.clear(); }
-    int asked;
+    int asked; final java.util.Set<net.minecraft.world.entity.AreaEffectCloud> clouds = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     /** When he last gave an order, begun or still in line, or said `stop`; and up to when he had read what he was told as he said it. */
     public int word, read;
     /** Where he was when he was told, and what he had in his reach there: a fight may have taken him off before his hands got to it. */

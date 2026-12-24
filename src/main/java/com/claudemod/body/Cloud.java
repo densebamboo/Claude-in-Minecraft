@@ -16,8 +16,8 @@ import net.minecraft.world.phys.Vec3;
 final class Cloud {
     private static final Field IN; static { try { IN = AreaEffectCloud.class.getDeclaredField("potionContents"); IN.setAccessible(true); } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); } }
 
-    /** Those he knows of that would do him harm, and one he stands in, seen or not: it's all about him. (What's in one its colour tells a player; the game sends him no more than that.) */
-    static List<AreaEffectCloud> bad(ClaudeEntity g) { return g.level().getEntitiesOfClass(AreaEffectCloud.class, g.getBoundingBox().inflate(Perception.RENDER), c -> harm(g, c) != null && (has(c, g.position(), 0) || Perception.aware(g, c))); }
+    /** Those he knows of that would do him harm, and one he stands in, seen or not: it's all about him. (What's in one its colour tells a player; the game sends him no more than that.) He remembers it: looking elsewhere for a few seconds, his way led him back through it, and in the middle of the jump out he no longer knew what he was getting out of, six bites on one spot (stage 3406). */
+    static List<AreaEffectCloud> bad(ClaudeEntity g) { return g.level().getEntitiesOfClass(AreaEffectCloud.class, g.getBoundingBox().inflate(Perception.RENDER), c -> harm(g, c) != null && (Body.of(g).clouds.contains(c) || (has(c, g.position(), 0) || Perception.aware(g, c)) && Body.of(g).clouds.add(c))); }
     private static MobEffectInstance harm(ClaudeEntity g, AreaEffectCloud c) {
         try { return StreamSupport.stream(((PotionContents) IN.get(c)).getAllEffects().spliterator(), false).filter(e -> e.getEffect().value().getCategory() == MobEffectCategory.HARMFUL && g.canBeAffected(e)).findFirst().orElse(null); } catch (IllegalAccessException e) { throw new IllegalStateException(e); }
     }

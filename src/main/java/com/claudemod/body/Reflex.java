@@ -438,12 +438,14 @@ public final class Reflex {
         Vec3 from = p.getEyePosition().subtract(0, 0.1, 0), best = null; int soon = 60, ground = 0, near = 0, seen = 0; p.setKnownMovement(p.getDeltaMovement());
         for (int r = 4; r <= 60; r += 4) for (int a = 0; a < 32; a++) {
             BlockPos c = top(from.x + r * Math.cos(a * Math.PI / 16), from.z + r * Math.sin(a * Math.PI / 16)); if (!solid(c.below()) || java.util.stream.Stream.of(c.offset(4, 0, 0), c.offset(-4, 0, 0), c.offset(0, 0, 4), c.offset(0, 0, -4)).anyMatch(q -> Math.abs(top(q.getX(), q.getZ()).getY() - c.getY()) > 3)) continue; ground++;
-            Vec3 to = Vec3.atBottomCenterOf(c), at = from, v = p.getDeltaMovement(); double far = 0;
-            for (int t = 1; t < soon; t++) { at = at.add(v); far += Math.pow(0.99, t - 1); v = v.scale(0.99).subtract(0, 0.03, 0); Vec3 need = to.subtract(at).scale(1 / far); if (need.length() <= 1.5) { near++; if (Keys.open(p, p.getEyePosition(), to.add(0, 0.5, 0)) && seen++ >= 0 && flies(from, p.getDeltaMovement().add(need.normalize().scale(1.5)), to)) { soon = t; best = need.normalize(); } break; } }
+            Vec3 to = Vec3.atBottomCenterOf(c);
+            Vec3 need = flight(from, to, soon); if (need != null) { near++; if (Keys.open(p, p.getEyePosition(), to.add(0, 0.5, 0)) && seen++ >= 0 && flies(from, p.getDeltaMovement().add(need.normalize().scale(1.5)), to)) { soon = (int) Math.round(need.length()); best = need.normalize(); } }
         }
         if (p.tickCount % 10 == 0 || best != null) com.claudemod.ClaudeMod.LOGGER.info("[Claude body] falling at {}, {} a tick, a pearl on him: of {} spots of ground its flight gets to {}, {} of them in his sight, the soonest in {} ticks (Reflex.toss)", p.position(), p.getDeltaMovement(), ground, near, seen, best == null ? "-" : soon);
         if (best == null) return false; k.look = p.getEyePosition().add(best.scale(8)); k.exact = true; k.hit = null; k.work = null; k.use = p.getInventory().selected == e ? InteractionHand.MAIN_HAND : null; return true;
     }
+    /** Where he has to look for a pearl to get from there to that spot soonest, as long as it's ticks on its way; null: not within that many. */
+    private Vec3 flight(Vec3 from, Vec3 to, int soon) { Vec3 at = from, v = p.getDeltaMovement(); double far = 0; for (int t = 1; t < soon; t++) { at = at.add(v); far += Math.pow(0.99, t - 1); v = v.scale(0.99).subtract(0, 0.03, 0); Vec3 need = to.subtract(at).scale(1 / far); if (need.length() <= 1.5) return need.normalize().scale(t); } return null; }
     private BlockPos top(double x, double z) { return p.level().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, BlockPos.containing(x, 0, z)); }
     /** It comes down within three blocks of there. */
     private boolean flies(Vec3 at, Vec3 v, Vec3 to) { for (int t = 0; t < 70; t++) { Vec3 on = at.add(v); var h = p.level().clip(new net.minecraft.world.level.ClipContext(at, on, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p)); if (h.getType() != net.minecraft.world.phys.HitResult.Type.MISS) return h.getLocation().distanceTo(to) < 3; at = on; v = v.scale(0.99).subtract(0, 0.03, 0); } return false; }
@@ -556,23 +558,26 @@ public final class Reflex {
     }
     /** Straight there through such cells, as wide as he is. */
     private boolean straight(Vec3 to, Predicate<BlockPos> by) { for (double t = 0; t <= 1; t += 0.05) for (int i = 0; i < 4; i++) if (!by.test(BlockPos.containing(p.position().lerp(to, t).add((i & 1) * 0.58 - 0.29, 0, (i >> 1) * 0.58 - 0.29)))) return false; return true; }
-    /** Falling farther than his legs take, a bucket of water on him: poured under his feet as the ground comes in reach, scooped up again. */
+    private static final double[] FEET = {0, -0.25, 0.25};
+    /** Falling farther than his legs take, a bucket of water on him: poured where he comes down as that is in reach, scooped up again. */
     private String fall(Keys k) {
         p.setKnownMovement(Vec3.ZERO); // (a client reports its speed, and the game adds it to what a player throws. shortcut: only for the pearl below, or it falls no faster than he does; his arrows are aimed without it, for them the aim would have to reckon it in)
         if (poured != null) { int e = find(s -> s.is(Items.BUCKET)); Vec3 it = Vec3.atCenterOf(poured); if (e < 0 || !p.level().getFluidState(poured).isSource()) { poured = null; return null; } if (!p.isInWater() && !p.onGround()) return null; // (beside it too: he came down on the edge, let it lie, and it was the only water in the End; stage 3409)
             if (p.tickCount > wet + 60 || it.distanceTo(p.getEyePosition()) > p.blockInteractionRange() - 0.1 || !Keys.open(p, p.getEyePosition(), it)) { Body.tell(p, "The water you poured under your fall is still at " + com.claudemod.mind.Job.xyz(poured) + ", and your bucket is empty.", true); poured = null; return null; } k.work = null; k.hit = null; k.slot = e; k.look = it; k.exact = true; k.use = p.getInventory().selected == e ? InteractionHand.MAIN_HAND : null; return "you take your water up again"; }
-        if (p.onGround() || p.isInWater() || p.getDeltaMovement().y > -0.6 || p.onClimbable()) return null;
-        int w = p.level().dimensionType().ultraWarm() ? -1 : find(s -> s.is(Items.WATER_BUCKET)), deep = 0;
-        BlockPos c = p.blockPosition(); while (deep < 64 && !solid(c.below(deep + 1)) && p.level().getFluidState(c.below(deep + 1)).isEmpty()) deep++;
-        double takes = p.fallDistance + deep - p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); boolean lava = p.level().getFluidState(c.below(deep + 1)).is(FluidTags.LAVA) && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE), kills = lava || w < 0 && solid(c.below(deep + 1)) && takes >= Math.max(6, p.getHealth() - 4);
-        if (kills && stops(k, BlockPos.containing(p.position().add(p.getDeltaMovement().multiply(1, 0, 1))).below())) return "you set a block under your feet as you fall"; // (against the wall he falls along: in the lava it's too late, he sinks 3 and comes up at 0.8 a second, and then he burns for 15 more; 12-24, 08:10:48)
-        if (takes <= 1 || !solid(c.below(deep + 1))) return null;
+        if (p.onGround() || p.isInWater() || p.getDeltaMovement().y > -0.6 && p.fallDistance < 3 /* (thrown again in mid-fall he's slow, and what he fell before counts) */ || p.onClimbable()) return null;
+        Vec3 way = k.walk.horizontalDistanceSqr() < 1e-6 ? null : k.walk.multiply(1, 0, 1).normalize(), under = null; Ghost z = new Ghost(p); int left = 0; boolean lava = false; // (all three go where he comes down, not where he is: thrown by her wings he poured it under himself and came down a block and a half farther on, death 5 of 12-24, stage 3422)
+        while (left < 100 && !z.ground && !z.water && !lava) { z.tick(way, false, k.sprint); left++; if (under == null && z.at.y < p.getBlockY()) under = z.at; lava = p.level().getFluidState(BlockPos.containing(z.at)).is(FluidTags.LAVA); }
+        int w = p.level().dimensionType().ultraWarm() ? -1 : find(s -> s.is(Items.WATER_BUCKET)); double takes = z.landed - p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); boolean kills = lava ? !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) : w < 0 && z.ground && takes >= Math.max(6, p.getHealth() - 4);
+        if (kills && under != null && stops(k, BlockPos.containing(under.x, p.getBlockY() - 1, under.z))) return "you set a block under your feet as you fall"; // (against the wall he falls along: in the lava it's too late, he sinks 3 and comes up at 0.8 a second, and then he burns for 15 more; 12-24, 08:10:48)
+        if (takes <= 1 || lava || !z.ground) return null;
         if (w < 0) { // (a pearl is down there before him and takes 5, whatever the fall would: thrown off his tower in the End, 23 down, he died with 20 health and two of them in his pack, death 11 of 12-24)
-            w = pearl(); if (w < 0 || deep > 12 || !kills) return null;
-            k.slot = w; k.look = p.position().subtract(0, 8, 0); k.exact = true; k.hit = null; k.work = null; k.use = p.getInventory().selected == w ? InteractionHand.MAIN_HAND : null; p.setKnownMovement(p.getDeltaMovement()); return "you throw a pearl under your fall: that takes 5, the fall " + Math.round(takes);
+            w = pearl(); Vec3 to = w < 0 || p.getY() - z.at.y > 12 || !kills ? null : flight(p.getEyePosition().subtract(0, 0.1, 0), z.at, left); if (to == null) return null;
+            k.slot = w; k.look = p.getEyePosition().add(to); k.exact = true; k.hit = null; k.work = null; k.use = p.getInventory().selected == w ? InteractionHand.MAIN_HAND : null; p.setKnownMovement(p.getDeltaMovement()); return "you throw a pearl under your fall: that takes 5, the fall " + Math.round(takes);
         }
-        k.slot = w; k.look = p.position().subtract(0, 8, 0); k.exact = true; k.hit = null; k.work = null; k.use = null;
-        if (p.getInventory().selected == w && p.getEyeY() - (c.getY() - deep) <= p.blockInteractionRange() - 0.1) { k.use = InteractionHand.MAIN_HAND; poured = c.below(deep); wet = p.tickCount; }
+        k.slot = w; k.look = z.at; k.exact = true; k.hit = null; k.work = null; k.use = null;
+        AABB lies = p.getBoundingBox().move(z.at.subtract(p.position())); if (p.getInventory().selected == w && left <= 2 /* (a blow till then would take him elsewhere) */) for (double dx : FEET) for (double dz : FEET) {
+            Vec3 to = z.at.add(dx, -0.01, dz); var h = Dig.clip(p, p.getEyePosition(), to); BlockPos at = h.getBlockPos().relative(h.getDirection());
+            if (poured == null && h.getType() != net.minecraft.world.phys.HitResult.Type.MISS && h.getLocation().distanceTo(p.getEyePosition()) < p.blockInteractionRange() - 0.1 && new AABB(at).intersects(lies)) { k.look = h.getLocation(); k.use = InteractionHand.MAIN_HAND; poured = at; wet = p.tickCount; } }
         return "you pour water under your fall";
     }
     /** The shortest way on foot that gets him that far from it (a direction chosen anew each tick had him dither before a hillside while the fuse burned). False: there is none, he's down a hole or it leads past what he's backing off from, and he has to stand (pressed to its wall, back off, he let a zombie beat him to death). */

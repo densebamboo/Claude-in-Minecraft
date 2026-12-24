@@ -408,7 +408,7 @@ public final class Tools {
         List<String> lying = new ArrayList<>(); for (ItemEntity i : Perception.known(g, ItemEntity.class, i -> lies(g, i) != null)) if (lying.size() < 8) { String o = whose(g, i); lying.add(stack(i.getItem()) + (seen(g, i) ? " at " : " last seen at ") + Job.xyz(lies(g, i)) + (o == null ? "" : " (" + o + "'s)")); }
         if (!lying.isEmpty()) b.append("\nOn the ground: ").append(String.join(", ", lying));
         String use = Hands.inSight(g); use = use.substring(use.indexOf("): ") + 3); if (!use.startsWith("none")) b.append("\nThings to use in your sight: ").append(use);
-        b.append("\nThe ground from where you stand: ").append(String.join("; ", java.util.Arrays.stream(WAYS).map(w -> w + ": " + lay(g, level, w)).toList())).append(".");
+        b.append("\nThe ground from where you stand: ").append(String.join("; ", java.util.Arrays.stream(WAYS).map(w -> w + ": " + lay(g, level, w)).toList())).append("."); String holes = holes(g, level); if (!holes.isEmpty()) b.append("\nHoles in the ground you see: ").append(holes).append(".");
         b.append("\nBlocks in your sight, the nearest of each kind: ").append(blocks(g, level)); List<BlockPos> doors = Hands.seen(g, level, s -> s.getBlock() instanceof DoorBlock && s.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER, 24, 12); // (near ones: a search of all the land for a door each look costs half a tick, and far off the building itself is told)
         doors.forEach(q -> shown(g, level, q)); if (!doors.isEmpty()) b.append("\nDoors you see: ").append(String.join("; ", doors.stream().map(q -> doorway(g, level, q)).toList()));
         String far = FarSight.standing(g, level), land = FarSight.land(g); if (!far.isEmpty()) b.append("\nStanding further off, not plain land, as much of each as you've seen: ").append(far).append("."); if (!land.isEmpty()) b.append("\nThe land further off: ").append(land).append("."); String aboard = FarSight.aboard(g, level, 16, s -> true); if (!aboard.isEmpty()) b.append("\nOn what can move, close by, where you see it now: ").append(aboard).append(".");
@@ -462,6 +462,37 @@ public final class Tools {
             if (gap++ == 0) { open = said(out, open, "open "); deep = 0; } deep = Math.max(deep, d - 1); at = q; if (gap > 12) { out.add("a drop, " + (deep >= 12 ? "12 or more" : "" + deep) + " deep, from " + Job.xyz(q.offset(-dx * 12, 0, -dz * 12))); return String.join(", ", out); }
         }
         open = said(out, open, "open "); return String.join(", ", out);
+    }
+    /**
+     * What lies lower than all the ground about it, up to 12 cells wide, within 16 of him and in his sight: which cells, and how deep if he sees the bottom. (`lay` follows eight lines: of the holes he was to fill in flat sand he
+     * found none, and the one he's with showed him one after another, main 12-24 02:56.) As if water rose in it: the last level that stays in there is its rim.
+     */
+    private static String holes(ClaudeEntity g, ServerLevel level) {
+        int r = 16, n = 2 * r + 1; BlockPos me = g.blockPosition(); int[] h = new int[n * n]; for (int i = 0; i < h.length; i++) h[i] = floor(level, me.offset(i % n - r, 2, i / n - r));
+        var out = new java.util.TreeMap<Double, String>(); boolean[] been = new boolean[h.length];
+        for (int s = 0; s < h.length; s++) { if (been[s] || h[s] == Integer.MIN_VALUE) continue;
+            List<Integer> all = List.of(); int top = h[s] - 1; for (; top < me.getY(); top++) { var in = under(h, n, s, top + 2); if (in == null) break; all = in; } // (the cell under the rim)
+            int deep = 0; boolean bottom = false; List<BlockPos> cells = new ArrayList<>();
+            for (int i : all) { been[i] = true; BlockPos q = new BlockPos(me.getX() + i % n - r, top, me.getZ() + i / n - r); if (!into(g, level, q, 0.9)) continue; cells.add(q); shown(g, level, q); int d = 1; while (d < top + 1 - h[i] && into(g, level, q.below(d), 0.9)) d++; if (d > deep) { deep = d; bottom = d == top + 1 - h[i] && into(g, level, q.below(d - 1), 0.05); } }
+            if (cells.isEmpty()) continue; cells.sort(Comparator.comparingDouble(q -> q.distSqr(me)));
+            out.put(cells.get(0).distSqr(me) + s * 1e-6, (cells.size() > 4 ? cells.size() + " cells from " + Job.xyz(cells.get(0)) + " to " + Job.xyz(cells.get(cells.size() - 1)) : String.join(" and ", cells.stream().map(Job::xyz).toList())) + ", " + (bottom ? deep + " deep" : "the bottom out of your sight"));
+        }
+        List<String> l = List.copyOf(out.values()); return String.join("; ", l.subList(0, Math.min(8, l.size()))) + (l.size() > 8 ? "; and " + (l.size() - 8) + " more further off" : "");
+    }
+    /** The cells water would stand in up to that level, poured in at s; null: it runs off, over the edge of what he looks over or wider than a hole. */
+    private static List<Integer> under(int[] h, int n, int s, int level) {
+        List<Integer> all = new ArrayList<>(List.of(s)); for (int k = 0; k < all.size(); k++) { int i = all.get(k), x = i % n, z = i / n; if (all.size() > 12 || h[i] == Integer.MIN_VALUE || x == 0 || x == n - 1 || z == 0 || z == n - 1) return null; for (int j : new int[] {i + 1, i - 1, i + n, i - n}) if (h[j] < level && !all.contains(j)) all.add(j); }
+        return all;
+    }
+    /** The height of the ground in that column, from there down: on top of what stops him or of water. */
+    private static int floor(ServerLevel level, BlockPos from) {
+        if (!level.isLoaded(from)) return Integer.MIN_VALUE; var q = from.mutable(); for (int k = 0; k < 16; k++, q.move(Direction.DOWN)) { var s = level.getBlockState(q).getCollisionShape(level, q); if (!s.isEmpty()) return s.max(Direction.Axis.Y) < 0.5 ? q.getY() : q.getY() + 1; if (!level.getFluidState(q).isEmpty()) return q.getY() + 1; }
+        return q.getY();
+    }
+    /** He sees into that cell, at its far side, so high over its floor. */
+    private static boolean into(ClaudeEntity g, ServerLevel level, BlockPos q, double up) {
+        Vec3 eye = g.getEyePosition(), m = Vec3.atBottomCenterOf(q), to = m.add(m.subtract(eye).multiply(1, 0, 1).normalize().scale(0.45)).add(0, up, 0);
+        return level.clip(new net.minecraft.world.level.ClipContext(eye, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g)).getType() == HitResult.Type.MISS;
     }
     private static int said(List<String> out, int n, String what) { if (n > 0) out.add(what + n); return 0; }
     private static boolean clear(ServerLevel level, BlockPos q) { return level.getBlockState(q).getCollisionShape(level, q).isEmpty(); }

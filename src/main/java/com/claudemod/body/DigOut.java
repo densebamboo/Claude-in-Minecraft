@@ -19,7 +19,8 @@ final class DigOut implements Move {
     /** What stays, and why. */
     private final Map<BlockPos, String> left = new LinkedHashMap<>();
     /** foot: he has begun on it, and the rest he gets to on foot: no hole beside it to come round to the other end. */
-    DigOut(BlockPos a, BlockPos b, String with, boolean theirs, boolean foot) { this.a = a; this.b = b; this.with = with; this.theirs = theirs; this.foot = foot; }
+    DigOut(BlockPos a, BlockPos b, String with, boolean theirs, boolean foot) { this.a = a; this.b = b; this.with = with; this.theirs = theirs; this.foot = only = foot; }
+    private final boolean only;
     /** A means to something else (Dig.way). */
     DigOut way() { way = true; return this; } private boolean way;
     private Dig dig() { Dig d = new Dig(at, with, theirs, foot).careful().low(low); return way ? d.way() : d; }
@@ -44,6 +45,7 @@ final class DigOut implements Move {
             at = next(g); if (at != null) { now = Dig.dam(g, at, closed); if (now == null) now = dig(); continue; }
             if (!hot && left.values().removeIf(Collect.LAVA::equals)) { hot = true; continue; } // (now those too)
             if (dug && !left.isEmpty()) { dug = false; left.clear(); continue; } // (what's gone since may have been in the way)
+            if (foot && !only && !left.isEmpty()) { foot = false; left.clear(); continue; } // (through with what he gets to on foot: now up to the rest on blocks of his, or in to it. The top log of a palm, 7 over the ground, he left hanging)
             String stays = Collect.stays(g, left, s -> !s.isAir()); return stays.isEmpty() ? End.done("") : End.cant("it's dug out but for what you couldn't" + stays);
         }
     }

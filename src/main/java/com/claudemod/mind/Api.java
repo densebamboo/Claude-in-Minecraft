@@ -129,7 +129,7 @@ final class Api implements Mind.Talk {
             m.came(c); if (m.now(c)) blocked = false;
             if (c.name.equals("stop")) { m.stop(c); blocked = false; }
             else if (c.name.equals("wait")) continue;
-            else if (m.bad != null) m.fell(c, m.bad);
+            else if (m.bad != null && c.name.equals("say")) m.unsaid(c);
             else if (m.died && Tools.hands(c.name)) m.tooLate(c);
             else if (blocked || Tools.hands(m, c) && (m.hands != null || !m.line.isEmpty())) { if (!blocked && !m.nearly()) m.wake = true; m.line.add(c); blocked = true; } // (behind an older job: told so at once, unless he knows it's about to end)
             else { if (!m.begin(c)) m.fall(c); blocked = m.hands == c; }

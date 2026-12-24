@@ -188,6 +188,7 @@ public final class Mind {
         eyes();
         for (Call c : List.copyOf(owed.values())) if (c.name.equals("wait") && g.tickCount - c.at >= 20 * Math.min(WAIT_MAX, Tools.num(c.in, "timeout_seconds", WAIT_MAX)))
             answer(c, "No news. The wait ended after " + (g.tickCount - c.at) / 20 + " seconds.", null);
+        if (bad != null && g.tickCount - badAt == 10 && hands != null && owed.containsKey(hands.id)) wake = true; // (what failed is back, and he reads it once nothing of that answer is open any more)
         if (unheard && hands == null && line.isEmpty() && talk.hears()) wake = true; // (he put nothing after it: then the end itself is what he hears next)
         talk.tick();
     }
@@ -201,7 +202,7 @@ public final class Mind {
     private void ending() {
         if (hands.near > 0 || !line.stream().allMatch(c -> Tools.brief(c.name)) || resting() || g.tickCount % 5 != 0 || !talk.hears()) return; double n = com.claudemod.body.Body.of(g).left(); if (n < 20 || n > 120) return;
         int till = g.tickCount + (int) n + 20; hands.near = till; line.forEach(c -> c.near = till); /* (it's right to within a second) */ var how = com.claudemod.body.Body.of(g).soon(); // (told only that it was ending, he waited to see how: 7 times out of 7, the dragon run of 12-22)
-        event("[body] About " + Math.round(n / 20) + " s left on job " + hands.job.id + (line.isEmpty() ? ", nothing after it." : ", and after it only " + String.join(", ", line.stream().map(c -> "`" + c.says() + "`").toList()) + ".") + (how == null ? "" : (how.ok() ? " On track: " : " So far: ") + how.says() + ".") + " If you know what comes next, call it now instead of `wait`: it begins the moment this is over, and only if it went well.", true);
+        event("[body] About " + Math.round(n / 20) + " s left on job " + hands.job.id + (line.isEmpty() ? ", nothing after it." : ", and after it only " + String.join(", ", line.stream().map(c -> "`" + c.says() + "`").toList()) + ".") + (how == null ? "" : (how.ok() ? " On track: " : " So far: ") + how.says() + ".") + " If you know what comes next, call it now instead of `wait`: it begins the moment this is over.", true);
     }
     /** His job is one he knows is about to end, and it isn't late. */
     boolean nearly() { return hands != null && g.tickCount < hands.near; }
@@ -413,11 +414,12 @@ public final class Mind {
     private String over = "You died"; private net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> world;
     private void over(String how) { over = how; died = true; List<Call> off = new ArrayList<>(line); line.clear(); for (Call c : off) tooLate(c); }
     void tooLate(Call c) { answer(c, over + " before `" + c.says() + "` began.", "failed"); }
-    /** The last call of his hands that failed: the rest of its answer may still be on its way. */
-    Call bad;
-    /** A call of his hands failed: what he lined up behind it was meant for after it went well, so it falls away, and he hears that with it. (He'd line up more if he could count on that, he said on 12-22; stage 3119) */
-    void fall(Call c) { if (!com.claudemod.body.Body.on() || !Tools.hands(c.name)) return; bad = c; List<Call> off = List.copyOf(line); line.clear(); for (Call x : off) fell(x, c); }
-    void fell(Call x, Call c) { if (List.of("look", "know", "note", "stance").contains(x.name)) begin(x); else answer(x, "`" + x.says() + "` fell away, unbegun: `" + c.says() + "` before it failed.", "failed"); }
+    /** The last call of his hands that failed, and when. */
+    Call bad; private int badAt;
+    /** A call of his hands failed. What he lined up behind it begins all the same: whether it needed that one the game says, not his body. He hears of it half a second later at most (most of what can't be is over by then too, and it's one message) and can `stop`. (stage 3119) */
+    void fall(Call c) { if (!com.claudemod.body.Body.on() || !Tools.hands(c.name)) return; bad = c; badAt = g.tickCount; List<Call> off = line.stream().filter(x -> x.name.equals("say")).toList(); line.removeAll(off); for (Call x : off) unsaid(x); }
+    /** Words for after it went well can't be taken back. */
+    void unsaid(Call x) { answer(x, "Not said: `" + bad.says() + "` before it failed.", "failed"); }
     /** One call of his, its turn come; false: it failed there and then. */
     boolean begin(Call c) {
         String r;

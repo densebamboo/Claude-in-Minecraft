@@ -462,6 +462,7 @@ public class ClaudeEntity extends ServerPlayer {
                 if (view.dot(to.normalize()) > 1.0 - 0.025 / d * 1.5 && hasLineOfSight(em)) { /* every one in the cone this tick, not only the first: the view is read again after each turn */ if (hunt && tickCount % 40 == 0) ClaudeMod.LOGGER.info("[Claude fight] eyes off the enderman {} off: one at a time ({}) (ClaudeEntity.tick)", (int) d, onMe ? "one is on me" : "after the nearest"); setXRot(Math.min(90f, Math.max(getXRot(), (float) Math.toDegrees(Math.atan2(em.getEyeY() - getEyeY(), Math.sqrt(to.x * to.x + to.z * to.z))) * -1f + 25f))); setYHeadRot(getYRot()); view = getViewVector(1.0F).normalize(); }
             }
         }
+        if (connection instanceof com.claudemod.entity.body.FakeGameListener l) l.arrived();
         super.tick();  // the light per-tick player stuff (block breaking progress, menus, criteria)
         doTick();      // the full player tick: movement physics, hunger, item pickup, using items
         armedItem = getMainHandItem().getItem(); // (what his attack attributes now belong to: doTick's equipment check applied them)

@@ -5,6 +5,9 @@ import javax.annotation.Nullable;
 import net.minecraft.network.Connection;
 import net.minecraft.network.PacketSendListener;
 import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.game.ClientboundPlayerPositionPacket;
+import net.minecraft.network.protocol.game.ServerboundAcceptTeleportationPacket;
+import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
@@ -22,7 +25,13 @@ public final class FakeGameListener extends ServerGamePacketListenerImpl {
     }
 
     @Override
-    public void send(Packet<?> packet, @Nullable PacketSendListener listener) { com.claudemod.body.Hud.heard(player, packet); } // (dropped, but read for what it shows a player)
+    public void send(Packet<?> packet, @Nullable PacketSendListener listener) { if (packet instanceof ClientboundPlayerPositionPacket p) set = p.getId(); com.claudemod.body.Hud.heard(player, packet); } // (dropped, but read for what it shows a player)
+    private int set = -1;
+    /** Set down somewhere by the server, a player's game answers that it got that, and where he is now. Till then the server waits for him, and whoever goes by his game's word doesn't know he's gone: a ship he had stood on took him along from 900 blocks off, 34 down into rock in one tick (12-23 20:36). On his first tick there. */
+    public void arrived() {
+        if (set < 0) return; int id = set; set = -1; var at = player.position(); handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(id)); player.setPos(at); // (moved on by the server since: he stays there)
+        handleMovePlayer(new ServerboundMovePlayerPacket.PosRot(at.x, at.y, at.z, player.getYRot(), player.getXRot(), false));
+    }
 
     /** The bars on top of his screen, since he came on. */
     public final java.util.Map<java.util.UUID, com.claudemod.body.Hud.Bar> bars = new java.util.LinkedHashMap<>();

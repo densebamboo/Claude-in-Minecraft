@@ -298,6 +298,7 @@ final class PackTry {
             /fill ~2 ~39 ~-4 ~30 ~39 ~4 water
             /tp @s ~ ~40 ~
             wait 10
+            arrived => ^yes
             /summon boat ~4 ~ ~
             wait 10
             use mob boat => you're in the
@@ -481,6 +482,7 @@ final class PackTry {
         if (s.startsWith("wait ")) return since < Integer.parseInt(s.substring(5).strip()) || next(l, "over");
         if (s.startsWith("hungry ")) { c.getFoodData().setFoodLevel(Integer.parseInt(s.substring(7).strip())); return next(l, "so he is"); }
         if (s.equals("unread") || s.equals("read")) try { var f = Class.forName("com.claudemod.body.Mods").getDeclaredField("read"); f.setAccessible(true); @SuppressWarnings("unchecked") var all = (java.util.Map<Object, Object>) f.get(null); if (s.equals("read")) all.putAll(codes); else { codes = new java.util.HashMap<>(all); all.clear(); } return next(l, codes.size() + " mod files"); } catch (ReflectiveOperationException x) { throw new IllegalStateException(x); } // (as when the reading of them tripped: asked for once, and never there)
+        if (s.equals("arrived")) try { var f = net.minecraft.server.network.ServerGamePacketListenerImpl.class.getDeclaredField("awaitingPositionFromClient"); f.setAccessible(true); Object o = f.get(c.connection); return next(l, o == null ? "yes" : "no, the server still waits for him at " + o); } catch (ReflectiveOperationException x) { throw new IllegalStateException(x); }
         if (s.startsWith("looks ")) return next(l, ShownStages.look(c, s.substring(6)));
         if (s.equals("hears")) try { var f = com.claudemod.mind.Mind.class.getDeclaredField("news"); f.setAccessible(true); var all = new ArrayList<String>(SessionStages.told("")); all = new ArrayList<>(all.subList(Math.max(0, all.size() - 12), all.size())); for (Object o : (List<?>) f.get(com.claudemod.mind.Mind.of(c))) all.add(o.toString()); return next(l, String.join(" || ", all)); } catch (ReflectiveOperationException x) { throw new IllegalStateException(x); }
         if (s.startsWith("msg ") || s.startsWith("signed ")) { // (a player's /msg to him; or so many signed lines of chat, as a server with accounts has them)

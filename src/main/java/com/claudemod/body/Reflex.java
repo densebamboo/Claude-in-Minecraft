@@ -436,6 +436,7 @@ public final class Reflex {
             k.jump = true; k.sneak = false; if (k.look != null && k.look.y < p.getEyeY()) k.look = null; because("you stay at the top till your breath is full"); return null; // (his way goes on, along the top, till his breath is full; a tick out of the water as he bobs isn't the end of it)
         }
         BlockPos eye = BlockPos.containing(p.getEyePosition()); int been = trail.indexOf(eye); if (been >= 0) trail.subList(been + 1, trail.size()).clear(); else if (!trail.isEmpty()) trail.add(eye);
+        if (!up && !k.gasp && k.airs > 0 && p.getAirSupply() > k.airs + 30) return null; // (his way ahead gets him to air in time. By the air behind him alone he was turned round half a breath out, three times: the river's bank 6 s ahead, 8 s of breath, and back down into the flooded shaft)
         boolean flat = Keys.fit(p); int each = flat ? 6 : 10; // (ticks for a block: lying flat at a sprint, or upright)
         if (p.tickCount % 5 == 0 || air == null) { // (straight up first: he sees that far through water, and nothing is surer; death 41: the nearest air was a cave under the lake's bed)
             BlockPos top = eye; while (!solid(top) && top.getY() - eye.getY() < 64 && !p.level().getFluidState(top).isEmpty()) top = top.above(); boolean clear = !solid(top) && p.level().getFluidState(top).isEmpty(); air = clear ? Vec3.atBottomCenterOf(top) : null; airS = top.getY() - eye.getY(); airAt = top;

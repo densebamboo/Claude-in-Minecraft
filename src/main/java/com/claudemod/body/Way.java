@@ -302,6 +302,8 @@ final class Way {
             if (!lava && shape(s, p).high == 0) v = 0; else if (!lava && hard >= 0 && !s.hasBlockEntity() && (hands.theirs || Owners.stays(g, p) == null)) v = Dig.ticks(g, s, hard, g.getInventory().getItem(Dig.tool(g, s, null))) + NEAT; }
         prices.put(k, v); return v;
     }
+    /** Not for his hands after all: when he worked his way out he hadn't seen it, and took it for rock. (Bedrock: he dug at it till he was told something else.) */
+    static boolean stays(ClaudeEntity g, BlockPos p, boolean theirs) { Way w = new Way(g); w.hands = new Hands(true, theirs, 0, 0, 0, 0, List.of()); return w.price(p.getX(), p.getY(), p.getZ()) == Double.POSITIVE_INFINITY; }
     /** Ticks to have what comes down out of his way as well, once the block under that cell is gone: sand, gravel, as many as he knows of. */
     private double falls(int x, int y, int z) { double t = 0; for (; cell(x, y, z).kind != Kind.UNSEEN && state(q.set(x, y, z)).getBlock() instanceof net.minecraft.world.level.block.Fallable; y++) t += price(x, y, z); return t; }
     /** What's over his head there comes down on him once it's open, and there's nowhere to step aside: a shaft of his own. */

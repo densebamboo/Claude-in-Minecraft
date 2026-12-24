@@ -37,6 +37,8 @@ public final class Keys {
     boolean top;
     /** There is no way on for what breath he has: up for more first. */
     boolean gasp;
+    /** In how many ticks his way takes his head out of the water; 0: not as far as he has it. */
+    int airs;
     /** The left button on that one. */
     public Entity hit;
     /** The one his move is fighting: when to hit that one is the move's, no reflex hits it before. */

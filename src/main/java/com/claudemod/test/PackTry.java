@@ -400,6 +400,7 @@ final class PackTry {
             wait 5
             use crouched mob horse => OPEN: Bella
             press close
+            /kill @e[type=horse]
             /item replace entity @s hotbar.0 with map
             use with map => filled_map
             /setblock ~2 ~ ~ white_banner{CustomName:'"Home"'}

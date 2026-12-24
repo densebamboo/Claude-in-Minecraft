@@ -118,7 +118,7 @@ final class Place implements Move {
                 var x = f.getAxis(); double px = x == Direction.Axis.X ? f.getStepX() > 0 ? 1 : 0 : u, py = x == Direction.Axis.Y ? f.getStepY() > 0 ? 1 : 0 : x == Direction.Axis.X ? u : v, pz = x == Direction.Axis.Z ? f.getStepZ() > 0 ? 1 : 0 : v;
                 Vec3 to = new Vec3(on.getX() + b.minX + px * b.getXsize(), on.getY() + b.minY + py * b.getYsize(), on.getZ() + b.minZ + pz * b.getZsize()); if (eye.distanceToSqr(to) > r * r) continue;
                 BlockHitResult h = Dig.clip(g, eye, to); if (h.getType() == HitResult.Type.MISS || !h.getBlockPos().equals(on) || h.getDirection() != f || h.getLocation().distanceToSqr(eye) > r * r) continue;
-                BlockState s = PlaceAim.predict(g, g.serverLevel(), eye, at, t, on, f, h.getLocation()); if (s == null || !ok.test(s)) continue;
+                BlockState s = PlaceAim.predict(g, g.serverLevel(), eye, at, t, on, f, h.getLocation()); if (s == null || !ok.test(s) || Keys.before(g, eye, h.getLocation()) != null) continue;
                 if (!any && eye == low) { BlockState stands = PlaceAim.predict(g, g.serverLevel(), eye, at, t, on, f, h.getLocation(), false); if (stands != null && stands != s && ok.test(stands)) continue; }
                 return h;
             } }

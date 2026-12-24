@@ -94,7 +94,7 @@ final class Use implements Move {
         double r = g.blockInteractionRange(); BlockHitResult best = null; var through = !wet(g, p) ? ClipContext.Fluid.NONE : g.level().getFluidState(p).isSource() ? ClipContext.Fluid.SOURCE_ONLY : ClipContext.Fluid.ANY; var shape = g.level().getBlockState(p).getShape(g.level(), p, net.minecraft.world.phys.shapes.CollisionContext.of(g));
         for (AABB b : shape.isEmpty() ? List.of(new AABB(0, 0, 0, 1, 1, 1)) : shape.toAabbs()) for (double x : new double[] {0.5, 0.1, 0.9}) for (double y : new double[] {0.5, 0.1, 0.9}) for (double z : new double[] {0.5, 0.1, 0.9}) {
             Vec3 to = new Vec3(p.getX() + b.minX + x * b.getXsize(), p.getY() + b.minY + y * b.getYsize(), p.getZ() + b.minZ + z * b.getZsize()); BlockHitResult h = g.level().clip(new ClipContext(eye, to.add(to.subtract(eye).normalize()), ClipContext.Block.OUTLINE, through, g));
-            if (h.getType() == HitResult.Type.BLOCK && h.getBlockPos().equals(p) && h.getLocation().distanceToSqr(eye) <= r * r) { if (x == 0.5 && y == 0.5 && z == 0.5) return h; if (best == null) best = h; } }
+            if (h.getType() == HitResult.Type.BLOCK && h.getBlockPos().equals(p) && h.getLocation().distanceToSqr(eye) <= r * r && Keys.before(g, eye, h.getLocation()) == null) { if (x == 0.5 && y == 0.5 && z == 0.5) return h; if (best == null) best = h; } }
         return best;
     }
     /** What was in his hand had that click too, after what he aimed at. */ private String on;

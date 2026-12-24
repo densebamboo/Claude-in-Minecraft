@@ -74,6 +74,7 @@ final class Dig implements Move {
         BlockHitResult leaf = h != null || leaps ? null : through(g, low ? eyes(g, g.position()) : g.getEyePosition(), at, theirs); if (h != null || leaf != null) { BlockPos p = (h != null ? h : leaf).getBlockPos(); var on = Harm.on(g, p); if (on != null) return End.cant(on.getName().getString() + " stands on the " + Way.name(g.level().getBlockState(p)) + " at " + Job.xyz(p)); }
         if (low && (h != null || leaf != null)) { k.sneak = true; if (!g.isShiftKeyDown() && !g.isPassenger()) { walk = null; return null; } }
         if (leaf != null) { walk = null; hold(g, k, leaf, tool(g, g.level().getBlockState(leaf.getBlockPos()), null), r -> how = Math.min(r, 0)); return null; }
+        var on = h == null && walk == null ? Keys.before(g, g.getEyePosition(), Vec3.atCenterOf(at)) : null; if (on != null && shy++ < 20) { k.look = Vec3.atCenterOf(at); if (shy == 1) Body.why(g, "the " + on.getName().getString().toLowerCase(java.util.Locale.ROOT) + " stands between you and the " + Way.name(s) + " at " + Job.xyz(at) + ", your click would go into it", "{} stands before {} (Dig.tick)", on, at); return null; } // (a second for it to go, then round it)
         if (h == null) {
             if (walk == null) { String it = "the " + Way.name(s) + " at " + Job.xyz(at); if (deep && !afloat && sight(g, g.getEyePosition(), at) != null) Body.why(g, "you see " + it + ", but afloat it takes you about " + secs(g) + " s: over to where there's ground to stand on for it", "{} takes {} s afloat from {}: over to where there's ground (Dig.tick)", it, secs(g), g.position());
                 else Body.why(g, (g.isInWater() && !g.onGround() ? "you're afloat, and from where the water holds you" : "from where you stand") + " there's no sight of " + it, "no sight of {} from {}: over to where there is (Dig.tick)", it, g.position()); }
@@ -94,7 +95,7 @@ final class Dig implements Move {
     private void slow(ClaudeEntity g) { ItemStack t = g.getInventory().getItem(Math.max(0, tool(g, was, with))); double one = ticks(g, was, was.getDestroySpeed(g.level(), at), t); if (one >= 40 && t.getDestroySpeed(was) <= 1 && !com.claudemod.mind.Mind.of(g).warned("by hand " + was.getBlock())) Body.tell(g, Way.name(was).replace(' ', '_') + " takes you " + Math.round(one / 20) + " s a block by hand" + (with == null ? ", nothing on you is quicker." : "."), false); }
     private Vec3 stand;
     /** afloat: he digs it so, there's no ground for it. deep: that's what kept him from it, here or at a spot he looked at. */
-    private boolean afloat, deep, near = true; private int dives, air;
+    private boolean afloat, deep, near = true; private int dives, air, shy;
     private boolean wet(ClaudeEntity g) { return Direction.stream().anyMatch(d -> g.level().getFluidState(at.relative(d)).is(FluidTags.WATER)); }
     private boolean swims(ClaudeEntity g, Vec3 v) { boolean d = !afloat && floats(g, v); deep |= d; return d; }
     /** That many ticks a block, as he is just now: his head under water, and afloat. */
@@ -125,7 +126,7 @@ final class Dig implements Move {
     static BlockHitResult through(ClaudeEntity g, Vec3 eye, BlockPos at, boolean theirs) {
         Vec3 to = Vec3.atCenterOf(at); if (eye.distanceTo(to) > g.blockInteractionRange()) return null; BlockHitResult[] first = {null};
         return BlockGetter.traverseBlocks(eye, to, g.level(), (l, p) -> { BlockState s = l.getBlockState(p); BlockHitResult h = s.getShape(l, p, CollisionContext.of(g)).clip(eye, to, p.immutable()); if (h == null) return null; if (first[0] == null) first[0] = h;
-            return p.equals(at) ? Optional.of(first[0]) : (s.is(BlockTags.LEAVES) || s.canBeReplaced() || Owners.light(l, p, s)) && (theirs || Owners.stays(g, p.immutable()) == null) ? null : Optional.<BlockHitResult>empty(); }, l -> Optional.<BlockHitResult>empty()).orElse(null);
+            return p.equals(at) ? Optional.of(first[0]) : (s.is(BlockTags.LEAVES) || s.canBeReplaced() || Owners.light(l, p, s)) && (theirs || Owners.stays(g, p.immutable()) == null) ? null : Optional.<BlockHitResult>empty(); }, l -> Optional.<BlockHitResult>empty()).filter(h -> Keys.before(g, eye, h.getLocation()) == null).orElse(null);
     }
     private String dropped(ClaudeEntity g) {
         var l = new java.util.LinkedHashMap<String, Integer>(); drops(g).forEach(i -> l.merge(com.claudemod.director.Knowledge.id(i.getItem()), i.getItem().getCount(), Integer::sum));
@@ -166,8 +167,8 @@ final class Dig implements Move {
         double r = g.blockInteractionRange(); BlockHitResult best = null; if (eye.distanceToSqr(Vec3.atCenterOf(p)) > (r + 1) * (r + 1)) return null;
         for (AABB b : g.level().getBlockState(p).getShape(g.level(), p, CollisionContext.of(g)).toAabbs()) for (double x : SEES) for (double y : SEES) for (double z : SEES) {
             Vec3 to = new Vec3(p.getX() + b.minX + x * b.getXsize(), p.getY() + b.minY + y * b.getYsize(), p.getZ() + b.minZ + z * b.getZsize());
-            BlockHitResult h = clip(g, eye, to); if (h.getType() == HitResult.Type.MISS || !h.getBlockPos().equals(p) || h.getLocation().distanceToSqr(eye) > r * r) continue;
-            if (x == 0.5 && y == 0.5 && z == 0.5) return h; if (best == null) best = h;
+            BlockHitResult h = clip(g, eye, to); if (h.getType() == HitResult.Type.MISS || !h.getBlockPos().equals(p) || h.getLocation().distanceToSqr(eye) > r * r || best != null && !(x == 0.5 && y == 0.5 && z == 0.5) || Keys.before(g, eye, h.getLocation()) != null) continue;
+            if (x == 0.5 && y == 0.5 && z == 0.5) return h; best = h;
         }
         return best;
     }

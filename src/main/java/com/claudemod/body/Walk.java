@@ -146,7 +146,7 @@ public final class Walk implements Move {
             if (path == null) seek(g, Way.here(g), -1, came = null);
             else if (!last && g.tickCount - soughtAt >= (i + 8 >= path.size() - 1 ? 5 : 30)) { boolean vain = aim != null && !aim.c.dug && Way.nothing(g, aim); int n = soughtAt < 0 && step(i + 1).c.dug ? i : Math.min(path.size() - 1, i + (vain ? 1 : 6)); if (vain) path = new ArrayList<>(path.subList(0, n + 1)); seek(g, path.get(n), n, vain ? null : n > 0 ? path.get(n - 1) : came); } // (i: he has just dug something out of the next step's way, and sees from here what's under it. Looking on from that step, the way down led back under his feet: 60 ticks for each step of a stair, not 45. vain: by now he sees that there's nothing for him where he's going to look, so from here, and back too if need be. From the end of it he laid six blocks out over the drop, and a second row on top of them to come back. And no further than that step: at a run he was past it before he knew his way, and went the whole length to look at nothing)
         }
-        if (next == null || !next.run(path == null || i + 8 >= path.size() - 1 ? slice : 2_000_000) || !stands) return null; // (his keys in the air belong to the leap: new steps that led back turned him round over the gap, death 23)
+        if (next == null || !next.run(path == null || i + 8 >= path.size() - 1 || path.get(Math.max(0, since)).cell().equals(edge) ? slice : 2_000_000) || !stands) return null; // (his keys in the air belong to the leap: new steps that led back turned him round over the gap, death 23)
         Way w = next; next = null;
         if (w.end == null || known && w.unseen() || w.unseen() && w.cloud != null && Cloud.has(w.cloud, Vec3.atBottomCenterOf(goal), Cloud.BY - within)) { // (or right where he's to go: 94 blocks about the island, looking for another way there)
             if (since < 0) {
@@ -187,6 +187,8 @@ public final class Walk implements Move {
     }
     /** The step he came by to the one he's on. */
     private Way.Step came;
+    /** Where he last looked down before he set the first block out from there. */
+    private BlockPos edge;
     private Way.Back rear;
     private void seek(ClaudeEntity g, Way.Step s, int n, Way.Step by) {
         double lost = known ? Double.POSITIVE_INFINITY : Math.max(0, g.tickCount - began - (far - Math.sqrt(goal.distSqr(g.blockPosition()))) * Way.RUN);
@@ -306,6 +308,7 @@ public final class Walk implements Move {
         BlockPos p = b.under(); boolean up = a.x == b.x && a.z == b.z; var inv = g.getInventory(); // (what falls first, where it does; then rock and dirt, what's in his hand before what he has to fetch; then of the kind he has most of: his wood went into bridges with stone on him)
         int slot = inv.items.stream().filter(t -> builds(t) || up && falls(t)).max(java.util.Comparator.comparing(Walk::falls).thenComparing(Walk::worth).thenComparing(t -> !burns(t)).thenComparing(t -> Tunnel.rubble(t) && t == inv.getSelected()).thenComparing(t -> inv.countItem(t.getItem()))).map(ItemStack::getItem).map(x -> Place.slot(g, t -> t.is(x))).orElse(-1); if (slot < 0) { out(a, b, "no block on him to set there"); return true; }
         BlockHitResult h = Place.in(g, p) != null ? null : Place.click(g, g.getEyePosition(), p, inv.getItem(slot), x -> true); Vec3 d = (up ? a : b).at().subtract(g.position());
+        if (h != null && b.c.blind && !a.c.set) { if (!a.cell().equals(edge)) { edge = a.cell(); seek(g, a, stop - 1, null); } if (next != null && since == stop - 1) h = null; } // (he couldn't see down there when he planned it, and now he does: first he looks again. Down a hill with steps he had laid five logs out level, and came back over them)
         if (h != null && !up && a.y == b.y && wide(g, k, a, b, slot)) h = null; // (this tick's click isn't his floor)
         String what = Job.id(inv.getItem(slot).getItem()); if (h != null) Place.set(g, k, h, slot, r -> { if (r > 0 && !g.level().getBlockState(p).canBeReplaced()) { kept = 0; Body.of(g).set.put(p, g.level().getBlockState(p).getBlock()); soughtAt = -100; } else { kept(g, "The " + what + " you set at " + Job.xyz(p) + " didn't stay"); out(a, b, "his block didn't stay"); } }); k.floor = k.work; k.sneak |= hot(inv.getItem(slot)); // (it's there only once his feet are on it: his reflex would see it a tick too late)
         if (!up && !g.onGround()) return false; // (his feet stay with the leap: with W held toward that block nothing braked him, and he shot past the corner where his bridge began)

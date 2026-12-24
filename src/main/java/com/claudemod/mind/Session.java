@@ -33,7 +33,7 @@ final class Session implements Mind.Talk {
         if (m.wake && !m.owed.isEmpty()) { m.running(); for (Call c : List.copyOf(m.owed.values())) m.answer(c, c.name.equals("wait") ? "Something happened." : "Said.", null); return; }
         for (Call c : List.copyOf(m.owed.values())) {
             if (c.name.equals("wait")) { if (!busy && c.told || before(c.id) || back(c)) m.answer(c, "Nothing more than you've just been told.", null); else if (t - c.at > OPEN) m.answer(c, "No news in " + OPEN / 20 + " seconds. If nothing is running, end your turn: you'll be woken when there's something.", null); else if (busy) c.told = true; } // (told, for a wait: his hands were on something when it began)
-            else if (c.name.equals("say")) { var with = Door.with(c.id); if (before(c.id) || t - c.at > (with == null ? WRITING : OPEN) || with != null && !with.values().stream().allMatch("say"::equals)) m.answer(c, "Said.", null); } // (words alone are no reason to ask him again: open till there is one)
+            else if (c.name.equals("say")) { var with = Door.with(c.id); if (before(c.id) || t - c.at > (with == null ? WRITING : OPEN) || with != null && !with.values().stream().allMatch("say"::equals)) { if (m.line.contains(c)) m.running(c); else m.answer(c, "Said.", null); } } // (words alone are no reason to ask him again: open till there is one)
             else if (before(c.id) || t - c.at > OPEN) m.running(c);
         }
         if (m.wake && m.owed.isEmpty() && Door.wake(news())) said(null);
@@ -59,7 +59,7 @@ final class Session implements Mind.Talk {
     private static boolean still(Call c) { return c.name.equals("wait") || c.name.equals("say"); }
 
     @Override public void answer(Call c, String text, String status) {
-        if (c.told && !"running".equals(status) && !still(c)) { m.event("[body] " + text, !m.rides(c)); return; }
+        if (c.told && !"running".equals(status) && !c.name.equals("wait")) { if (!c.name.equals("say") || "failed".equals(status)) m.event("[body] " + text, !m.rides(c)); return; } // (words that waited: only that they weren't said is news)
         reply(c, text, "failed".equals(status));
     }
     /** It goes back, with what he hasn't heard behind the last one still open: only then does he read any of it. */

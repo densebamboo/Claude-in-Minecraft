@@ -44,9 +44,9 @@ public final class Fight implements Move {
         if (foe == null) { var all = Perception.known(p, LivingEntity.class, m -> !(m instanceof Player || m instanceof OwnableEntity o && o.getOwnerUUID() != null) && who.test(m)); foe = all.stream().filter(p::hasLineOfSight).findFirst().orElse(killed > 0 || all.isEmpty() ? null : all.getFirst()); // (none in sight: the nearest he knows of, he goes and looks)
             if (foe == null) return killed > 0 ? End.done("killed " + tally() + "; no other " + what + " in sight") : End.cant("you neither see nor hear a " + what); nearest = was = 99; apart = waited = 0; shoots = Boolean.TRUE.equals(bow); seen = Perception.believedAt(p, foe); }
         boolean sees = foe.level() == p.level() && r.sees(foe) && Perception.aware(p, foe); Vec3 now = sees ? foe.position() : Perception.believedAt(p, foe); if (now != null) { if (now.distanceTo(seen) > 1) gone = 0; seen = now; } // (or where he hears it)
-        if (walk != null && walked == p.tickCount - 1 && !p.onGround() && !p.isInWater()) { walked++; if (walk.tick(p, k) == null) return null; walk = null; } // (leapt, he comes down where that way meant to: his feet's next idea halfway over took him into the lava)
         if (!sees) return search(k); gone = 0; blind = false; k.foe = foe;
         double off = p.getEyePosition().distanceTo(Keys.near(p, foe)); idle = shoots || off < nearest - 0.5 || Keys.reaches(p, foe) ? 0 : idle + 1; if (idle > 0 && idle % 20 == 0) Body.why(p, noBlow(), "no blow at the {} at {} from {}, {} off (Fight.tick)", name(), foe.position(), p.position(), off); if (off < nearest - 0.5) { nearest = off; apart = 0; } else if (off > reach()) apart++; else apart = 0;
+        if (walk != null && walked == p.tickCount - 1 && !p.onGround() && !p.isInWater()) { walked++; if (walk.tick(p, k) == null) return null; walk = null; } // (leapt, he comes down where that way meant to: his feet's next idea halfway over took him into the lava)
         boolean hand = foe.getY() - p.getEyeY() - 1.25 < reach() - 0.1; if (shoots && bow == null && hand && off <= reach() + 0.5) shoots = false; // (it has come to his sword; 1.25: a jump)
         if (shoots) return shoot(k);
         k.slot = Reflex.weapon(p, foe); double up = 1.62 + 1.25 + reach() - 0.3; int wait = 400; // (what a jump and his arm get to from the ground; a phantom comes down every 5 to 15 s)
@@ -83,6 +83,7 @@ public final class Fight implements Move {
     /** Out of his sight: to where he sees the spot he last knew it at (right under the rim he stands on, that's a step), then to that spot, and a look all round from there. */
     private End search(Keys k) {
         k.slot = shoots ? bowSlot() : Reflex.weapon(p, foe); // (in his hand on the way already: a weapon taken up has to charge first)
+        if (++idle % 20 == 0) Body.why(p, "the " + name() + " is out of your sight, last seen at " + at(seen), "no sight of the {} at {} from {} (Fight.search)", name(), seen, p.position());
         if (gone == 0 && walk != null && within < 3) { if (walk.tick(p, k) == null) return null; walk = null; } // (the way he's on first: turning round each time a rim hides it, he went to and fro)
         if (gone == 0 && !blind && !spots(p.position())) { End e = toward(seen, 16, this::spots, k); blind = e != null && !e.ok(); return null; }
         End no = gone > 0 ? End.done("") : toward(under(seen, 99), 1, null, k); if (no == null) return null;

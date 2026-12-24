@@ -193,7 +193,7 @@ public final class Mind {
         eyes();
         for (Call c : List.copyOf(owed.values())) if (c.name.equals("wait") && g.tickCount - c.at >= 20 * Math.min(WAIT_MAX, Tools.num(c.in, "timeout_seconds", WAIT_MAX)))
             answer(c, "No news. The wait ended after " + (g.tickCount - c.at) / 20 + " seconds.", null);
-        if (bad != null && g.tickCount - badAt == 10 && hands != null && owed.containsKey(hands.id)) wake = true; // (what failed is back, and he reads it once nothing of that answer is open any more)
+        if (bad != null && hands != null && g.tickCount - badAt >= 10 && hands.at - badAt < 40 && owed.containsKey(hands.id)) { wake = true; badAt = Integer.MAX_VALUE; } // (what failed is back, and he reads it once nothing of that answer is open any more; its next call may come a second behind)
         if (unheard && hands == null && line.isEmpty() && talk.hears()) wake = true; // (he put nothing after it: then the end itself is what he hears next)
         talk.tick();
     }

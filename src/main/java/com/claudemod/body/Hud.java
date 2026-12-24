@@ -44,7 +44,7 @@ public final class Hud {
         switch (m) {
             case ClientboundBundlePacket b -> b.subPackets().forEach(s -> heard(p, s));
             case ClientboundCustomPayloadPacket b -> { Client.heard(p, b.payload()); ClientEcho.heard(p, b.payload()); } // (kept with the old body too: much is sent only once, when he joins)
-            case ClientboundLevelEventPacket e when c != null -> Perception.heardEvent(c, e.getType(), e.getPos());
+            case ClientboundLevelEventPacket e when c != null -> Perception.heardEvent(c, e.getType(), e.getPos(), e.getData());
             case net.minecraft.network.protocol.game.ClientboundExplodePacket e when c != null -> Perception.heardBlast(c, e);
             case net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket v when c != null && v.getId() == p.getId() && p.hurtMarked -> c.pushed = p.getDeltaMovement(); // (a player's blow on a player: Player.attack leaves the push to his client and puts his old speed back; a mob's stays on the server, its packet comes later)
             case ClientboundSystemChatPacket s -> line(p, s.content(), s.overlay());

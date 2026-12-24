@@ -20,7 +20,7 @@ final class Fall {
     Fall(ClaudeEntity g) { this.g = g; }
 
     /** Where he last stood, and on what. */
-    private Vec3 at; private BlockPos on; private BlockState under;
+    private Vec3 at; private BlockPos on; private BlockState under; private boolean hung;
     /** The last blow that pushes: whose, and when. It has him till he walks again or stands still. */
     private String blow; private int struck = -9999, hurt; private boolean pushed;
     /** Off his footing: how that came. Kept till he stands somewhere that doesn't burn him. */
@@ -36,10 +36,10 @@ final class Fall {
     void tick(Keys last, boolean elsewhere) {
         Vec3 p = g.position(); boolean lava = g.isInLava(), burns = lava || Reflex.burns(g.level(), g.getBoundingBox()), stands = g.onGround() || g.isInWater() || g.onClimbable() || g.isPassenger() || g.getAbilities().flying || g.isFallFlying();
         if (elsewhere || at != null && !air && p.distanceTo(at) > 4) { at = null; why = null; air = false; } // (through a portal, or set somewhere: no step of his)
-        boolean go = last != null && last.walk.horizontalDistanceSqr() > 1e-6; hit(); if (pushed && !air && g.tickCount > struck + 1 && stands && (go || g.getDeltaMovement().horizontalDistance() < 0.05)) pushed = false;
+        boolean go = last != null && Body.goes(last); hit(); if (pushed && !air && g.tickCount > struck + 1 && stands && (go || g.getDeltaMovement().horizontalDistance() < 0.05)) pushed = false;
         if (!air && !stands && at != null) leaves(p, last, go);
         if (air && (stands || lava)) { air = false; down(p, lava, burns); at = p; }
-        if (g.isPassenger() || g.getAbilities().flying || g.isFallFlying()) { at = null; why = null; } else if (stands) { at = p; BlockPos q = g.onGround() ? g.getOnPos() : g.blockPosition(); BlockState s = g.level().getBlockState(q); if (!g.onGround() || !q.equals(on) || !s.getCollisionShape(g.level(), q).isEmpty()) { on = q; under = s; } /* (the block just gone from under him: he counts as standing for a tick more) */ if (!burns && !g.isOnFire()) why = null; }
+        if (g.isPassenger() || g.getAbilities().flying || g.isFallFlying()) { at = null; why = null; } else if (stands) { at = p; hung = !g.onGround() && g.onClimbable(); BlockPos q = g.onGround() ? g.getOnPos() : g.blockPosition(); BlockState s = g.level().getBlockState(q); if (!g.onGround() || !q.equals(on) || !s.getCollisionShape(g.level(), q).isEmpty()) { on = q; under = s; } /* (the block just gone from under him: he counts as standing for a tick more) */ if (!burns && !g.isOnFire()) why = null; }
     }
 
     /** A new blow of somebody's that throws him. */
@@ -55,7 +55,9 @@ final class Fall {
         BlockState is = g.level().getBlockState(on);
         if (pushed && (!go || p.y > this.at.y + 1e-3 && !jumps)) why = blow + " threw you off " + off;
         else if (!jumps && is.getBlock() != under.getBlock() && is.getCollisionShape(g.level(), on).isEmpty()) why = last != null && on.equals(last.on) ? "you dug " + off + " away under yourself" + at : off + " under you " + (under.getBlock() instanceof Fallable ? "came down" : "was gone, and you hadn't dug it") + at;
-        else { own = jumps || go; why = (jumps ? "you jumped off " + off + " yourself" : go ? "you stepped off " + off + " yourself" : "you slid off " + off + ", no key of yours was pressed") + at + none; }
+        else { // (down a vine and off its end: whatever key was down in that tick, it took no key)
+            boolean slid = !jumps && !go || hung && p.y < this.at.y && on.equals(BlockPos.containing(p.x, on.getY(), p.z)), byBody = !slid && (jumps ? !b.his.jump : Body.strays(b.his, last)); own = slid ? last != null && (last.coast || Body.goes(b.his)) : !byBody;
+            why = (byBody ? "your body " + (jumps ? "jumped" : "stepped") + " off " + off + " by itself" + (does == null ? "" : ": " + does) : slid ? "you slid off " + off + (b.his.jump || Body.goes(b.his) ? "" : ", no key of yours was pressed") + at : (jumps ? "you jumped off " : "you stepped off ") + off + " yourself" + at) + none; }
     }
 
     /** He's down. Where his walk led him, or no more than a block lower, there's nothing to say. */

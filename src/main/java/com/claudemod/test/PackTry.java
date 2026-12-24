@@ -69,7 +69,7 @@ final class PackTry {
         // A mod's key: its window opens, the charm goes in its slot. Another key's screen could give, set and jump: his client could send all four, and none goes out.
         3113, """
             /give @s othermod:charm
-            key nonsense => no mod here has a key called that.*othermod
+            key nonsense => no key is called nonsense.*othermod
             key othermod belt => Belt.*Own 795ab23br4h1.*Worn at the waist.*Empty slots: 0 \\(A charm goes here\\)
             ran open_belt
             put charm in 0 => put 1 charm in slot 0
@@ -513,7 +513,7 @@ final class PackTry {
     private static Move move(ClaudeEntity c, String line) {
         var n = java.util.regex.Pattern.compile("^(.*?) x(\\d+)$").matcher(line); int times = n.matches() ? Integer.parseInt(n.group(2)) : 0; String s = times > 0 ? n.group(1) : line; String[] w = s.split(" ", 2); String rest = w.length > 1 ? w[1] : "";
         switch (rest.startsWith("{") ? "" : w[0]) {
-            case "look": return Window.look(); case "press": return Window.press(rest, false, times); case "shift": return Window.press(rest, true, times); case "type": { String[] p = rest.split(" into ", 2); return Window.type(p[0], p.length > 1 ? p[1] : null); } case "key": return Window.key(rest); case "take": return Window.take(rest, times);
+            case "look": return Window.look(); case "press": return Window.press(rest, false, false, times); case "shift": return Window.press(rest, true, false, times); case "type": { String[] p = rest.split(" into ", 2); return Window.type(p[0], p.length > 1 ? p[1] : null); } case "key": return Window.key(rest); case "take": return Window.take(rest, times);
             case "put": { String[] p = rest.split(" in ", 2); return Window.put(p[0], p.length > 1 ? p[1] : null, times); }
             case "craft": return Window.craft(rest, times, null); case "smelt": { String[] p = rest.split(" over ", 2); return Window.smelt(p[0], times, p.length > 1 ? p[1] : null); }
             case "use": { boolean crouch = rest.startsWith("crouched"); rest = rest.replaceFirst("^crouched ?", ""); String[] p = (" " + rest).split(" with ", 2); String on = p[0].strip(), with = p.length > 1 ? p[1].strip() : on.startsWith("item") ? null : "";

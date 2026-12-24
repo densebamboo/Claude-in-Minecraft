@@ -1,0 +1,158 @@
+package com.claudemod.body;
+
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
+
+import com.claudemod.ClaudeMod;
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Harm;
+import com.claudemod.entity.life.Owners;
+import com.claudemod.mind.Job;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.HasCustomInventoryScreen;
+import net.minecraft.world.entity.OwnableEntity;
+import net.minecraft.world.entity.PlayerRideableJumping;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * The keys of the controls as his hands press them: several at once, for as long as he says, his crosshair on what he names. (The user, 12-24: "he should have every input a player has".)
+ * What spares who he's with and what's somebody's, and keeps him off a drop, holds for these as for every job.
+ */
+public final class Held implements Move {
+    /** The game's own, by their ids in its list of controls (Options, without "key."). */
+    public static final Set<String> KEYS = Stream.concat(Stream.of("forward", "back", "left", "right", "jump", "sneak", "sprint", "attack", "use", "drop", "swapOffhand", "inventory"), IntStream.rangeClosed(1, 9).mapToObj(i -> "hotbar." + i)).collect(Collectors.toCollection(LinkedHashSet::new));
+    private static final String VIEW = "only changes what's drawn on a screen";
+    /** Those he has another way, or that do nothing in the world. */
+    public static final Map<String, String> ELSE = Map.ofEntries(Map.entry("chat", "is your `say`"), Map.entry("command", "is your `say` with a / in front"), Map.entry("pickItem", "is your `hold`"), Map.entry("playerlist", "shows who's online, and you're told that"), Map.entry("advancements", "shows what you hear of in chat as you get it"), Map.entry("socialInteractions", "is for muting people"),
+        Map.entry("screenshot", VIEW), Map.entry("togglePerspective", VIEW), Map.entry("smoothCamera", VIEW), Map.entry("fullscreen", VIEW), Map.entry("spectatorOutlines", "is for spectators"), Map.entry("saveToolbarActivator", "is for creative mode"), Map.entry("loadToolbarActivator", "is for creative mode"));
+
+    private final String what; private final BlockPos at; private final Entity who; private final int hold; private final boolean theirs;
+    private final Set<String> keys = new LinkedHashSet<>(), mods = new LinkedHashSet<>(), no = new LinkedHashSet<>(); private final List<String> said = new ArrayList<>(); private End end;
+    private Vec3 from; private float yaw, pitch; private float health; private Map<Item, Integer> had; private int levels, lead, n, since = -1, waits, air; private boolean off;
+    private Use click; private Keys mine; private Entity foe; private BlockPos mark; private BlockState was;
+
+    /** at or who: what he looks at meanwhile; neither: where he looks. hold: ticks; 1 is a press. */
+    Held(String what, BlockPos at, Entity who, int hold, boolean theirs) { this.what = what; this.at = at; this.who = who; this.hold = Math.max(1, hold); this.theirs = theirs; }
+
+    @Override public String now() { return (hold > 1 ? "holding " : "pressing ") + (what.isBlank() ? "a key" : what); }
+    @Override public int got() { return n; }
+    @Override public double left(ClaudeEntity g) { return Math.max(0, lead + hold - n); }
+
+    // ------------------------------------------------------------------ which keys
+
+    private static String one(String s) { return Window.flat(s).replace(" ", ""); }
+    static String label(String key) { return Component.translatable(key).getString(); }
+    private static String own(String s) { String w = one(s); return w.equals("crouch") ? "sneak" : Stream.concat(KEYS.stream(), ELSE.keySet().stream()).filter(k -> one(k).equals(w) || one("key." + k).equals(w) || one(label("key." + k)).equals(w)).findFirst().orElse(null); }
+    private List<String> named() { return Stream.of(what.split("[,+]")).map(String::strip).filter(s -> !s.isEmpty()).toList(); }
+    /** What he named, sorted out; null: all of it is known. */
+    private String find(Client c) {
+        keys.clear(); mods.clear(); for (String s : named()) { String own = own(s), w = Window.flat(s); if (own != null) { if (ELSE.containsKey(own)) return "that key " + ELSE.get(own); keys.add(own); continue; }
+            var all = c.keys.keySet(); List<String> is = all.stream().filter(k -> Window.flat(k).equals(w) || Window.flat(label(k)).equals(w)).toList(); if (is.isEmpty()) is = all.stream().filter(k -> Window.flat(label(k)).contains(w)).toList();
+            if (is.size() != 1) return (is.isEmpty() ? "no key is called " + s + ". The game's: " + String.join(", ", KEYS) + ". " : "more than one is called that. ") + list(c, is.isEmpty() ? all : is); mods.add(is.get(0)); }
+        return keys.isEmpty() && mods.isEmpty() ? list(c, c.keys.keySet()) : null;
+    }
+    private static String list(Client c, java.util.Collection<String> l) { return "The mods' keys: " + String.join(" | ", l.stream().map(k -> label(k) + " (" + c.keys.get(k).getModInfos().get(0).getDisplayName() + ")").toList()); }
+
+    // ------------------------------------------------------------------ pressing them
+
+    @Override public End tick(ClaudeEntity g, Keys k) {
+        if (end != null) return end; Client c = Client.of(g); if (from == null && !c.sync()) return null;
+        if (from == null) {
+            if ((named().isEmpty() || named().stream().anyMatch(s -> own(s) == null)) && !c.keys()) { c.reading(++waits); return null; } String none = find(c); if (none != null) return End.cant(none);
+            for (String id : mods) { Mods.Code code = Mods.of(c.keys.get(id)); if (code == null) { c.reading(++waits); return null; } if (code.keys().isEmpty()) return End.cant("I found nothing in that mod that listens for " + label(id)); }
+            from = g.position(); yaw = g.getYRot(); pitch = g.getXRot(); lead = mods.isEmpty() && Stream.of("attack", "use", "drop", "swapOffhand").noneMatch(keys::contains) ? 0 : 1; note(g, c); // (his eyes, his crouch and what's in his hand are there a tick before a button goes down)
+        }
+        boolean down = since < 0 && !off && n < lead + hold && !(n > lead && Window.up(g)); /* (a window that opens takes every key off him) */ Vec3 look = aim(g);
+        if (!down && since < 0 && missed() && air++ < 20 && aimed(g, look) instanceof EntityHitResult h && h.getEntity() == foe) { k.look = look; k.exact = true; left(g, k, h, false); return null; } // (one press, and his sword would have swept somebody beside it: his body jumps first, then the blow goes out)
+        if (down) press(g, k, c, look); else if (since < 0) { since = 0; if (keys.contains("jump") && g.getControlledVehicle() instanceof PlayerRideableJumping j && j.canJump() && j.getJumpCooldown() == 0) { int t = n - lead - 1, up = (int) ((t < 10 ? t * 0.1 : 0.8 + 0.2 / (t - 9)) * 100); k.work = () -> { j.onPlayerJump(up); j.handleStartJump(up); }; } } // (LocalPlayer.aiStep: as high as the key was held)
+        if (click != null) { Runnable first = k.work; k.work = null; End e = click.tick(g, k); if (first != null) { Runnable then = k.work; k.work = first; if (then != null) also(k, then); } if (down || k.look == null) k.look = look; if (e != null) { click = null; if (said.size() < 6 && !said.contains(e.says())) said.add(e.says()); note(g, c); } }
+        if (down) { n++; return null; }
+        if (click != null || !c.sync() || ++since < 4 || !g.onGround() && !g.isInWater() && !g.onClimbable() && !g.isPassenger() && !g.isFallFlying() && ++air < 100) return null; // (what came of it he knows once he's down again)
+        return end = over(g, c);
+    }
+    private void note(ClaudeEntity g, Client c) { had = Stacks.on(g); levels = g.experienceLevel; health = g.getHealth(); c.sent.clear(); c.told.clear(); }
+
+    private void press(ClaudeEntity g, Keys k, Client c, Vec3 look) {
+        k.look = look; k.exact = true; k.sneak = k.off = keys.contains("sneak"); k.sprint = keys.contains("sprint"); for (int i = 0; i < 9; i++) if (n == 0 && keys.contains("hotbar." + (i + 1))) k.slot = i;
+        if (n < lead) return; boolean first = n == lead;
+        if (keys.contains("jump") && !g.isPassenger()) { k.jump = true; if (first && !g.onGround() && !g.isInWater()) g.tryToStartFallFlying(); } // (LocalPlayer.aiStep: in the air that key opens what he glides with)
+        int ahead = (keys.contains("forward") ? 1 : 0) - (keys.contains("back") ? 1 : 0), side = (keys.contains("right") ? 1 : 0) - (keys.contains("left") ? 1 : 0);
+        if (ahead != 0 || side != 0) { Vec3 way = Vec3.directionFromRotation(0, Keys.yaw(g, look) + (float) Math.toDegrees(Math.atan2(side, ahead))); String drop = k.sneak || k.jump || !g.onGround() || g.isInWater() || g.isPassenger() ? "" : Fight.drop(g, g.position().add(way.scale(0.5)));
+            if (drop.isEmpty()) k.walk = way; else { off = true; no.add("you let go at the edge, " + drop + ": with jump held too you'd go over it"); return; } }
+        if (keys.contains("attack")) left(g, k, aimed(g, look), first);
+        if (keys.contains("use") && click == null && k.on == null) { /* (Minecraft.startUseItem: not while he digs) */ HitResult on = aimed(g, look); int rest = lead + hold - n; click = new Use(on instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK ? b.getBlockPos() : null, on instanceof EntityHitResult e ? e.getEntity() : null, null, k.sneak, on.getType() == HitResult.Type.MISS && g.getMainHandItem().getUseDuration(g) == 0 ? 1 + (rest - 1) / 4 : 1, rest).here(on); }
+        for (String id : mods) if (!c.key(id) && first) no.add("nothing in that mod takes " + label(id) + " as things are, as far as can be told here");
+        if (!first) return;
+        if (keys.contains("drop")) also(k, () -> g.drop(false)); if (keys.contains("swapOffhand")) also(k, () -> g.connection.handlePlayerAction(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN)));
+        if (keys.contains("inventory")) { if (Window.up(g)) c.close(); else if (g.getVehicle() instanceof HasCustomInventoryScreen v) v.openCustomInventoryScreen(g); else c.pack = true; }
+    }
+    private static void also(Keys k, Runnable r) { Runnable was = k.work; k.work = was == null ? r : () -> { was.run(); r.run(); }; }
+
+    /** The left button on what his crosshair is on: a creature gets one blow, however long it's held; a block is dug as long as it's down. */
+    private void left(ClaudeEntity g, Keys k, HitResult on, boolean first) {
+        if (gone(g)) { boolean his = mark.equals(at); said.add(it() + " is gone"); mark = null; if (his) { off = true; return; } } // (what he had it on: he lets go)
+        if (on instanceof EntityHitResult h) { Entity e = h.getEntity(); mark = null;
+            String whose = e instanceof OwnableEntity o && o.getOwnerUUID() != null ? "somebody's pet" : theirs || e instanceof Player ? null : Owners.whose(g, e);
+            if (e instanceof Player || whose != null) { no.add(e.getName().getString() + " is where your crosshair is" + (whose == null ? "" : ", " + whose) + ": you didn't strike"); off = e == who; return; }
+            if (mine != null && !missed() && foe == e || g.isUsingItem()) return; foe = e; k.hit = e; mine = k; return; }
+        if (!(on instanceof BlockHitResult h) || h.getType() == HitResult.Type.MISS) { if (first) also(k, () -> g.swing(InteractionHand.MAIN_HAND)); return; }
+        BlockPos p = h.getBlockPos(); if (!p.equals(mark)) { mark = p; was = g.level().getBlockState(p); String whose = theirs ? null : Owners.stays(g, p); if (whose != null) { no.add(it() + " is " + whose + " and stands as it was"); off = p.equals(at); mark = null; return; } }
+        var stands = Harm.on(g, p); if (stands != null) { no.add(stands.getName().getString() + " stands on " + it()); return; }
+        k.on = p; also(k, () -> Body.of(g).left.hold(g, h));
+    }
+    /** His last blow never went out: Keys took it back. */
+    private boolean missed() { return mine != null && mine.hit == null; }
+    private String it() { return "the " + Way.name(was) + " at " + Job.xyz(mark); }
+    private boolean gone(ClaudeEntity g) { return mark != null && g.level().getBlockState(mark).getBlock() != was.getBlock(); }
+
+    // ------------------------------------------------------------------ where he looks
+
+    /** What his crosshair is on, as the game's client picks it: the nearer of a creature and a block, each in its own reach. shortcut: a block on something that drives or sails isn't found, `use` does that. */
+    private static HitResult aimed(ClaudeEntity g, Vec3 look) {
+        Vec3 eye = g.getEyePosition(), d = look.subtract(eye).normalize(), far = d.scale(g.entityInteractionRange()); BlockHitResult b = g.level().clip(new ClipContext(eye, eye.add(d.scale(g.blockInteractionRange())), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, g));
+        EntityHitResult e = ProjectileUtil.getEntityHitResult(g, eye, eye.add(far), g.getBoundingBox().expandTowards(far).inflate(1), x -> !x.isSpectator() && x.isPickable(), far.lengthSqr()); return e != null && (b.getType() == HitResult.Type.MISS || e.getLocation().distanceToSqr(eye) < b.getLocation().distanceToSqr(eye)) ? e : b;
+    }
+    private Vec3 aim(ClaudeEntity g) {
+        Vec3 eye = g.getEyePosition(), to; if (who == null && at == null) return eye.add(Vec3.directionFromRotation(pitch, yaw).scale(8));
+        if (who != null) { if (Keys.reaches(g, who)) return Keys.aim(g, who); to = who.getBoundingBox().getCenter(); } else { BlockHitResult b = Use.sight(g, eye, at); if (b != null) return b.getLocation(); to = Vec3.atCenterOf(at); }
+        double[] f = keys.contains("use") ? flies(g.getMainHandItem()) : null; Vec3 d = to.subtract(eye).add(0, 0.1, 0); double flat = d.horizontalDistance(), lo = -1.5, hi = 0.75; if (f == null || flat < 1e-4) return to;
+        for (int i = 0; i < 24; i++) { double a = (lo + hi) / 2; double[] y = Fight.fly(f[0], f[1], a, flat); if (y == null || y[0] < d.y) lo = a; else hi = a; } hi += Math.toRadians(f[2]); return eye.add(new Vec3(d.x / flat * Math.cos(hi), Math.sin(hi), d.z / flat * Math.cos(hi)).scale(8)); // (too far: as far as it goes)
+    }
+    /** How what's in his hand leaves it: its pace, what it falls a tick, and by how many degrees over his crosshair. null: it doesn't fly, or straight on. (The game's own numbers. shortcut: thrown from a stand; and a mod's thing goes straight on till its numbers can be read, he hears where it came down.) */
+    private double[] flies(ItemStack s) {
+        Item i = s.getItem(); if (i instanceof BowItem) return new double[] {Math.max(0.3, 3 * BowItem.getPowerForTime(hold)), 0.05, 0}; if (i instanceof CrossbowItem) return new double[] {3.15, 0.05, 0}; if (i instanceof TridentItem) return new double[] {2.5, 0.05, 0};
+        if (i instanceof ThrowablePotionItem) return new double[] {0.5, 0.05, -20}; if (i instanceof ExperienceBottleItem) return new double[] {0.7, 0.07, -20}; return i instanceof EnderpearlItem || i instanceof SnowballItem || i instanceof EggItem ? new double[] {1.5, 0.03, 0} : null;
+    }
+
+    // ------------------------------------------------------------------ what came of it
+
+    private End over(ClaudeEntity g, Client c) {
+        if (missed()) no.add("your blow at the " + foe.getName().getString().toLowerCase(Locale.ROOT) + " didn't go out: your sword would have swept somebody beside it"); List<String> all = new ArrayList<>(no); all.addAll(said); if (mine != null && !missed()) all.add("you struck the " + foe.getName().getString().toLowerCase(Locale.ROOT) + (foe.isAlive() ? "" : ", and that was the end of it")); if (mark != null) all.add(it() + (gone(g) ? " is gone" : " still stands"));
+        if (keys.contains("swapOffhand")) all.add("in your hand now: " + Stacks.say(g.getMainHandItem()) + ", in your other hand: " + Stacks.say(g.getOffhandItem())); all.addAll(Window.came(g, c, had, levels)); all.addAll(Window.missed(c)); if (Math.abs(g.getHealth() - health) > 0.01) all.add(String.format(Locale.ROOT, "health %.1f -> %.1f", health, g.getHealth()));
+        double far = g.position().distanceTo(from); if (far > 0.1) all.add(String.format(Locale.ROOT, "you're at %.1f %.1f %.1f now, %.1f from where you were", g.getX(), g.getY(), g.getZ(), far)); String up = said.stream().anyMatch(s -> s.contains("OPEN: ")) ? "" : Window.see(g);
+        if (all.isEmpty() && up.isEmpty() && lead > 0 && c.sent.isEmpty()) all.add("nothing came of it that can be shown to you");
+        String out = (hold > 1 ? "held " : "pressed ") + String.join(" and ", Stream.concat(keys.stream(), mods.stream().map(Held::label)).toList()) + (hold > 1 ? String.format(Locale.ROOT, " for %.1f s", (n - lead) / 20.0) : "") + (all.isEmpty() ? "" : ": " + String.join("; ", all)) + (up.isEmpty() ? "" : ". " + up);
+        ClaudeMod.LOGGER.info("[Claude keys] {} (Held.over)", out); return no.isEmpty() ? End.done(out) : End.cant(out);
+    }
+}

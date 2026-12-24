@@ -81,7 +81,7 @@ public final class Body {
                 if (jump == null && was == world && g.mind != null) { g.mind.next(); next = move != null; if (next) k = new Keys(); } } // (what he said in one go loses no tick between: stage 3430)
         } else k.look = g.getLookControl().wanted(); /* (whoever speaks to him, a sound: Mind.gaze, Perception) */ } while (next);
         his = k.copy(); boolean waits = on != null && !feet && was == world && reflex.fights();
-        reflex.tick(k); if (stands && !reflex.holds()) jump = move; if ((k.slot > 8 /* (the tick he has his pack open: no key takes him on or stops him) */ || k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) && !k.sneak) { boolean hangs = hangs(g); if (hangs || slides()) { k.sneak = true; reflex.because(hangs ? "you hold on: with no key held you'd slide down it" : "standing, you'd slide over the edge there"); } } /* (hangs: between two orders he slid off the end of a vine, 30 down into lava) */ Window.keys(g, k); keys = k; k.press(g); own(his, k, waits); left.tick(g);
+        reflex.tick(k); if (stands && !reflex.holds()) jump = move; if ((k.slot > 8 /* (the tick he has his pack open: no key takes him on or stops him) */ || k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) && !k.sneak) { boolean hangs = hangs(g); if (hangs || slides()) { k.sneak = true; reflex.because(hangs ? "you hold on: with no key held you'd slide down it" : "standing, you'd slide over the edge there"); } } /* (hangs: between two orders he slid off the end of a vine, 30 down into lava) */ Window.keys(g, k); keys = k; k.press(g); own(his, k, waits); left.tick(g); Client.of(g).lift();
     }
 
     /** What his body does that his order hasn't asked for, each kind for as long as it goes on. */

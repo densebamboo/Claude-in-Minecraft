@@ -33,7 +33,9 @@ import net.minecraft.world.item.ItemStack;
 /** Any window or screen, the game's or a mod's: what stands in it, and a hand on whatever can be pressed, typed in, taken out or put in. */
 public final class Window {
     private Window() {}
-    static boolean up(ClaudeEntity g) { Client c = Client.of(g); c.gone(); return g.containerMenu != g.inventoryMenu || c.screen != null || !Hud.sign(g).isEmpty(); } // (with that screen left up he no longer ate: stage 3180 after 3370)
+    static boolean up(ClaudeEntity g) { Client c = Client.of(g); c.gone(); return menu(g) != null || c.screen != null || !Hud.sign(g).isEmpty(); } // (with that screen left up he no longer ate: stage 3180 after 3370)
+    /** The window with slots that's open, his own pack too once he has opened it; null: none. */
+    private static AbstractContainerMenu menu(ClaudeEntity g) { return g.containerMenu != g.inventoryMenu || Client.of(g).pack ? g.containerMenu : null; }
     /** Nobody walks, hits or turns his head with a screen up: any key is Esc first, his eyes stay where they are. */
     static void keys(ClaudeEntity g, Keys k) {
         if (!up(g)) return; if (k.walk.lengthSqr() > 1e-6 || k.jump || k.sneak || k.hit != null || k.use != null || k.work != null || k.slot >= 0) { Client.of(g).close(); Client.of(g).shut = k.sneak && Body.hangs(g) ? Client.HANGS /* (and it would again: no use trying once more) */ : Client.KEY; } else k.look = null;
@@ -54,12 +56,16 @@ public final class Window {
             return over(g, c, done > 1 ? ", " + done + " times" : "");
         }
         private End over(ClaudeEntity g, Client c, String how) {
-            g.containerMenu.broadcastChanges(); List<String> all = new ArrayList<>(); String pack = Stacks.since(had, g); if (!pack.isEmpty()) all.add("your pack: " + pack); if (g.experienceLevel != levels) all.add("levels " + levels + " -> " + g.experienceLevel);
-            for (String s : new LinkedHashSet<>(c.told)) all.add("it says: " + s); String up = see(g); all.addAll(missed(c)); if (now.startsWith("the key ") && up.isEmpty() && all.isEmpty() && c.sent.isEmpty()) all.add("nothing came of it that can be shown to you");
+            List<String> all = came(g, c, had, levels); String up = see(g); all.addAll(missed(c));
             String out = did + how + (all.isEmpty() ? "" : " (" + String.join("; ", all) + ")") + ". " + (up.isEmpty() ? "No window is open" : up); ClaudeMod.LOGGER.info("[Claude window] {}: {} (Window.over)", now, out); return End.done(out);
         }
     }
 
+    /** What has changed on him since, and what he was told. */
+    static List<String> came(ClaudeEntity g, Client c, Map<Item, Integer> had, int levels) {
+        g.containerMenu.broadcastChanges(); List<String> all = new ArrayList<>(); String pack = Stacks.since(had, g); if (!pack.isEmpty()) all.add("your pack: " + pack); if (g.experienceLevel != levels) all.add("levels " + levels + " -> " + g.experienceLevel);
+        for (String s : new LinkedHashSet<>(c.told)) all.add("it says: " + s); return all;
+    }
     /** What a player would have got there and he didn't. */
     static List<String> missed(Client c) { return c.sent.stream().distinct().filter(s -> s.startsWith("not sent") || s.startsWith("the mod's own")).toList(); }
 
@@ -67,7 +73,7 @@ public final class Window {
 
     /** What's up, as a player reads it; "" when nothing is. After Client.sync. */
     static String see(ClaudeEntity g) {
-        Client c = Client.of(g); AbstractContainerMenu m = g.containerMenu == g.inventoryMenu ? null : g.containerMenu; if (m == null && c.screen == null) return Hud.sign(g).isEmpty() ? "" : "OPEN: " + Hud.sign(g);
+        Client c = Client.of(g); AbstractContainerMenu m = menu(g); if (m == null && c.screen == null) return Hud.sign(g).isEmpty() ? "" : "OPEN: " + Hud.sign(g);
         StringBuilder b = new StringBuilder("OPEN: "); if (c.screen != null) { List<Client.Spot> spots = new ArrayList<>(); List<String> words = c.draw(spots); b.append(words.isEmpty() ? "a screen with nothing written on it (what's only drawn there can't be shown to you)" : String.join(" | ", words).replace(Client.DARK, "?"));
             Set<String> can = new LinkedHashSet<>(), grey = new LinkedHashSet<>(), box = new LinkedHashSet<>(); for (Client.Spot s : spots) (s.box() ? box : s.grey() ? grey : can).add(row(s, spots) + (s.box() ? ": \"" + (s.it().has.get("value") instanceof String v ? v : "") + "\"" : ""));
             if (!can.isEmpty()) b.append(". TO PRESS: ").append(String.join(" | ", can)); if (c.clicks()) b.append(". What's written there can be pressed too"); if (!grey.isEmpty()) b.append(". Greyed out: ").append(String.join(" | ", grey)); if (!box.isEmpty()) b.append(". TO TYPE IN: ").append(String.join(" | ", box)); }
@@ -75,7 +81,7 @@ public final class Window {
         if (c.over()) return b.append(". That lies over another window that's open too, ").append(name(c, m)).append(": what's in that one can't be seen or used from here, and closing closes both").toString();
         if (m != null) b.append(slots(g, m)).append(more(g, m)); if (m != null && !m.getCarried().isEmpty()) b.append(". On your cursor: ").append(Stacks.say(m.getCarried())); return b.append(". You have ").append(g.experienceLevel).append(" level(s)").toString();
     }
-    private static String name(Client c, AbstractContainerMenu m) { return c.title == null || c.title.getString().isBlank() ? kind(m) : c.title.getString(); }
+    private static String name(Client c, AbstractContainerMenu m) { return m instanceof InventoryMenu ? "your own pack (0 is what the grid 1-4 makes, 5-8 is what you wear, 36-44 is what your hand can hold, 45 is your other hand)" : c.title == null || c.title.getString().isBlank() ? kind(m) : c.title.getString(); }
     /** He has that block's window open. */
     public static boolean at(ClaudeEntity g, net.minecraft.core.BlockPos p) { Client c = Client.of(g); return g.containerMenu != g.inventoryMenu && c.boxed == g.containerMenu && p.equals(c.box); }
     /** It's closed: what he has seen lying in that block goes into his book, any mod's. What only lay there while it was open he has back by now. */
@@ -93,7 +99,7 @@ public final class Window {
 
     private static String slots(ClaudeEntity g, AbstractContainerMenu m) {
         List<String> full = new ArrayList<>(); Map<String, List<String>> free = new java.util.LinkedHashMap<>(); Map<Class<?>, Integer> mute = new java.util.HashMap<>(); int a = -1, z = -1;
-        for (int i = 0; i < m.slots.size(); i++) { Slot s = m.getSlot(i); if (s.container == g.getInventory()) { if (a < 0) a = i; z = i; } else if (s.hasItem()) full.add(i + ": " + Stacks.say(s.getItem()) + (s.mayPickup(g) ? "" : " (can't be taken)")); else { String tip = mute.getOrDefault(s.getClass(), 0) > 2 ? "" : Client.of(g).tip(s).replace(Client.DARK, "?"); mute.merge(s.getClass(), tip.isEmpty() ? 1 : -9, Integer::sum); free.computeIfAbsent(tip, k -> new ArrayList<>()).add("" + i); } } // (a kind of slot that says nothing three times has nothing to say)
+        for (int i = 0; i < m.slots.size(); i++) { Slot s = m.getSlot(i); if (s.container == g.getInventory() && !(m instanceof InventoryMenu)) { if (a < 0) a = i; z = i; } else if (s.hasItem()) full.add(i + ": " + Stacks.say(s.getItem()) + (s.mayPickup(g) ? "" : " (can't be taken)")); else { String tip = mute.getOrDefault(s.getClass(), 0) > 2 ? "" : Client.of(g).tip(s).replace(Client.DARK, "?"); mute.merge(s.getClass(), tip.isEmpty() ? 1 : -9, Integer::sum); free.computeIfAbsent(tip, k -> new ArrayList<>()).add("" + i); } } // (a kind of slot that says nothing three times has nothing to say)
         String kinds = kinds(g, m); return (full.isEmpty() ? "" : ". SLOTS: " + String.join(" | ", full)) + (free.isEmpty() ? "" : ". Empty slots: " + String.join(", ", free.entrySet().stream().map(e -> runs(e.getValue()) + (e.getKey().isEmpty() ? "" : " (" + e.getKey() + ")")).toList())) + (kinds.isEmpty() ? "" : ". By the window's own code they are: " + kinds) + (a < 0 ? "" : ". Your pack is " + a + "-" + z);
     }
     private static String runs(List<String> n) { List<String> out = new ArrayList<>(); for (int i = 0; i < n.size(); ) { int j = i; while (j + 1 < n.size() && Integer.parseInt(n.get(j + 1)) == Integer.parseInt(n.get(j)) + 1) j++; out.add(i == j ? n.get(i) : n.get(i) + "-" + n.get(j)); i = j + 1; } return String.join(", ", out); }
@@ -127,7 +133,7 @@ public final class Window {
 
     // ------------------------------------------------------------------ a hand on it
 
-    private static String flat(String s) { String f = Mods.icons(s).toLowerCase().replaceAll("[^\\p{L}\\p{N}#]+", " ").strip(); return f.isEmpty() ? s.strip() : f; } // ("+" and "-" are names too)
+    static String flat(String s) { String f = Mods.icons(s).toLowerCase().replaceAll("[^\\p{L}\\p{N}#]+", " ").strip(); return f.isEmpty() ? s.strip() : f; } // ("+" and "-" are names too)
     /** The one he means: by the words on it, else the only one those words are a part of. */
     private static Object pick(Client c, String what, boolean box) {
         List<Client.Spot> all = new ArrayList<>(); c.draw(all); List<Client.Spot> of = all.stream().filter(s -> s.box() == box).toList(); String w = flat(what);
@@ -135,19 +141,19 @@ public final class Window {
         if (hit.size() > 1) return "there are " + hit.size() + " called that: " + String.join(", ", hit.stream().map(s -> name(s, all)).toList()); return hit.isEmpty() ? null : hit.get(0);
     }
     /** A press on whatever he names in the window that's open: a button, a trade, a word the screen wrote. */
-    public static Move press(String what, boolean shift, int times) {
-        String w = what.strip(), f = flat(w); return new Step("pressing " + w, times, c -> {
-            var g = (ClaudeEntity) c.p; AbstractContainerMenu m = g.containerMenu == g.inventoryMenu ? null : g.containerMenu; if (m == null && c.screen == null && Hud.sign(g).isEmpty()) return w.equalsIgnoreCase("close") ? End.done("no window is open") : End.cant("no window is open" + (c.shut.isEmpty() ? "" : ": " + c.shut)); if (w.equalsIgnoreCase("close")) { c.close(); return End.done("closed it"); }
+    public static Move press(String what, boolean shift, boolean right, int times) {
+        String w = what.strip(), f = flat(w), did = right ? "right-clicked on " : "clicked on "; int button = right ? 1 : 0; return new Step("pressing " + w, times, c -> {
+            var g = (ClaudeEntity) c.p; AbstractContainerMenu m = menu(g); if (m == null && c.screen == null && Hud.sign(g).isEmpty()) return w.equalsIgnoreCase("close") ? End.done("no window is open") : End.cant("no window is open" + (c.shut.isEmpty() ? "" : ": " + c.shut)); if (w.equalsIgnoreCase("close")) { c.close(); return End.done("closed it"); }
             if (w.equalsIgnoreCase("enter") && c.screen != null && c.enter()) return End.done("pressed Enter");
             if (m instanceof MerchantMenu t && c.screen == null && w.matches("(?i)trade \\d+")) return trade(g, t, Integer.parseInt(w.substring(6).strip()));
             var power = m instanceof BeaconMenu b ? powers(b).get(w.toLowerCase(java.util.Locale.ROOT)) : null; if (power != null) { if (m.getSlot(0).getItem().isEmpty()) return End.cant("nothing in slot 0 to pay with"); g.connection.handleSetBeaconPacket(new net.minecraft.network.protocol.game.ServerboundSetBeaconPacket(java.util.Optional.of(power.get(0)), power.stream().skip(1).findFirst())); c.close(); return End.done("pressed " + w + ", and with that it closes"); }
-            if (m != null && w.matches("(?i)slot \\d+")) { int i = Integer.parseInt(w.substring(5).strip()); if (i >= m.slots.size()) return End.cant("no slot " + i + ": it has 0-" + (m.slots.size() - 1)); if (m instanceof CrafterMenu grid && i < 9 && !m.getSlot(i).hasItem() && (grid.isSlotDisabled(i) || m.getCarried().isEmpty())) { boolean open = grid.isSlotDisabled(i); g.connection.handleContainerSlotStateChanged(new net.minecraft.network.protocol.game.ServerboundContainerSlotStateChangedPacket(i, m.containerId, open)); return End.done((open ? "opened" : "closed off") + " slot " + i); } click(g, m, i, 0, shift ? ClickType.QUICK_MOVE : ClickType.PICKUP); return End.done("clicked on slot " + i); }
+            if (m != null && w.matches("(?i)slot \\d+")) { int i = Integer.parseInt(w.substring(5).strip()); if (i >= m.slots.size()) return End.cant("no slot " + i + ": it has 0-" + (m.slots.size() - 1)); if (m instanceof CrafterMenu grid && i < 9 && !m.getSlot(i).hasItem() && (grid.isSlotDisabled(i) || m.getCarried().isEmpty())) { boolean open = grid.isSlotDisabled(i); g.connection.handleContainerSlotStateChanged(new net.minecraft.network.protocol.game.ServerboundContainerSlotStateChangedPacket(i, m.containerId, open)); return End.done((open ? "opened" : "closed off") + " slot " + i); } click(g, m, i, button, shift ? ClickType.QUICK_MOVE : ClickType.PICKUP); return End.done(did + "slot " + i); }
             if (c.screen != null && w.matches("(?i)scroll (up|down)")) return c.scroll(w.toLowerCase().endsWith("up") ? 1 : -1) ? End.done(w.toLowerCase() + ", one notch") : End.cant("nothing here scrolls");
             if (m != null && Mods.game(m.getClass().getName().replace('.', '/')) && w.matches("(?i)button \\d+")) return m.clickMenuButton(g, Integer.parseInt(w.substring(7).strip())) ? End.done("pressed " + w) : End.cant(w + " does nothing: there's no such button now, or what it costs isn't there");
-            if (c.screen != null) { Object hit = pick(c, w, false); if (hit instanceof String s) return End.cant(s); if (hit instanceof Client.Spot s) { if (s.grey()) return End.cant("\"" + s.says() + "\" is greyed out"); c.press(s, shift); return End.done("pressed \"" + s.says() + "\""); }
-                Client.Word word = c.places.stream().filter(x -> flat(x.says()).equals(f)).findFirst().or(() -> c.places.stream().filter(x -> !f.isEmpty() && flat(x.says()).contains(f)).findFirst()).orElse(null); if (word != null && c.click(word)) return End.done("clicked on \"" + word.says() + "\""); }
-            if (m != null) for (Slot s : m.slots) if (s.container == g.getInventory() && Stacks.is(s.getItem(), w)) { String is = Stacks.say(s.getItem()); click(g, m, s.index, 0, shift ? ClickType.QUICK_MOVE : ClickType.PICKUP); return End.done("clicked on slot " + s.index + " of your pack: " + is); }
-            var line = c.places.stream().filter(x -> flat(x.says()).length() > 2 && f.contains(flat(x.says()))).max(java.util.Comparator.comparingInt(x -> x.says().length())); if (line.isPresent() && c.click(line.get())) return End.done("clicked on \"" + line.get().says() + "\""); // (he said the whole line)
+            if (c.screen != null) { Object hit = pick(c, w, false); if (hit instanceof String s) return End.cant(s); if (hit instanceof Client.Spot s) { if (s.grey()) return End.cant("\"" + s.says() + "\" is greyed out"); return c.press(s, shift, button) ? End.done((right ? "right-clicked \"" : "pressed \"") + s.says() + "\"") : End.cant("\"" + s.says() + "\" takes no right click"); }
+                Client.Word word = c.places.stream().filter(x -> flat(x.says()).equals(f)).findFirst().or(() -> c.places.stream().filter(x -> !f.isEmpty() && flat(x.says()).contains(f)).findFirst()).orElse(null); if (word != null && c.click(word, button)) return End.done(did + "\"" + word.says() + "\""); }
+            if (m != null) for (Slot s : m.slots) if (s.container == g.getInventory() && Stacks.is(s.getItem(), w)) { String is = Stacks.say(s.getItem()); click(g, m, s.index, button, shift ? ClickType.QUICK_MOVE : ClickType.PICKUP); return End.done(did + "slot " + s.index + " of your pack: " + is); }
+            var line = c.places.stream().filter(x -> flat(x.says()).length() > 2 && f.contains(flat(x.says()))).max(java.util.Comparator.comparingInt(x -> x.says().length())); if (line.isPresent() && c.click(line.get(), button)) return End.done(did + "\"" + line.get().says() + "\""); // (he said the whole line)
             return End.cant("nothing here is called \"" + w + "\"");
         });
     }
@@ -159,13 +165,8 @@ public final class Window {
             if (hit instanceof String s) return End.cant(s); if (hit instanceof Client.Spot s) { if (s.grey()) return End.cant("that box is greyed out"); c.type(s, text); return End.done("typed \"" + text + "\""); }
             return c.letters(text) ? End.done("typed \"" + text + "\"") : End.cant("there's no box to type in"); });
     }
-    /** A key of a mod's, by the name the list of controls gives it. "": says what there is. */
-    public static Move key(String what) {
-        return new Step("the key " + what, 1, c -> { if (!c.keys()) return null; String w = flat(what); List<String> is = c.keys.keySet().stream().filter(k -> flat(k).equals(w) || flat(label(k)).equals(w)).toList(); if (is.isEmpty() && !w.isEmpty()) is = c.keys.keySet().stream().filter(k -> flat(label(k)).contains(w)).toList();
-            if (is.size() != 1) return End.cant((is.isEmpty() ? w.isEmpty() ? "" : "no mod here has a key called that. " : "more than one is called that. ") + "The mods' keys: " + String.join(" | ", (is.isEmpty() ? c.keys.keySet() : is).stream().map(k -> label(k) + " (" + c.keys.get(k).getModInfos().get(0).getDisplayName() + ")").toList()));
-            String id = is.get(0); Mods.Code code = Mods.of(c.keys.get(id)); if (code == null) return null; if (code.keys().isEmpty()) return End.cant("I found nothing in that mod that listens for " + label(id)); return c.key(code, id) ? End.done("pressed " + label(id)) : End.cant("nothing in that mod takes " + label(id) + " as things are, as far as can be told here"); });
-    }
-    private static String label(String key) { return Component.translatable(key).getString(); }
+    /** A key, by the name the list of controls gives it. "": says what there is. */
+    public static Move key(String what) { return new Held(what, null, null, 1, false); }
 
     private static End trade(ClaudeEntity g, MerchantMenu m, int n) {
         var all = m.getOffers(); if (n < 1 || n > all.size()) return End.cant("no trade " + n + ": there are " + all.size()); var o = all.get(n - 1); if (o.isOutOfStock()) return End.cant("trade " + n + " is sold out");

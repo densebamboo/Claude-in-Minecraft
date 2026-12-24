@@ -19,7 +19,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 final class OtherModClient {
     private OtherModClient() {}
-    static final KeyMapping MARK = new KeyMapping("key.othermod.mark", 77, "othermod"), CHEAT = new KeyMapping("key.othermod.cheat", 78, "othermod"), BELT = new KeyMapping("key.othermod.belt", 66, "othermod"), PAGER = new KeyMapping("key.othermod.pager", 80, "othermod"), PANORAMA = new KeyMapping("key.othermod.panorama", 79, "othermod");
+    static final KeyMapping MARK = new KeyMapping("key.othermod.mark", 77, "othermod"), CHEAT = new KeyMapping("key.othermod.cheat", 78, "othermod"), BELT = new KeyMapping("key.othermod.belt", 66, "othermod"), PAGER = new KeyMapping("key.othermod.pager", 80, "othermod"), PANORAMA = new KeyMapping("key.othermod.panorama", 79, "othermod"), HOVER = new KeyMapping("key.othermod.hover", 72, "othermod");
 
     static final class VaultScreen extends AbstractContainerScreen<OtherMod.VaultMenu> {
         java.util.List<ItemStack> list = java.util.List.of(); VaultScreen(OtherMod.VaultMenu m, Inventory inv, Component title) { super(m, inv, title); }
@@ -36,6 +36,8 @@ final class OtherModClient {
         if (BELT.consumeClick()) OtherModSends.half.sender().send(mc.player.containerMenu.getCarried());
         if (CHEAT.consumeClick()) if (mc.player.getMainHandItem().is(net.minecraft.world.item.Items.STICK)) PacketDistributor.sendToServer(new OtherModSends.Grant(mc.player.getMainHandItem())); else mc.setScreen(new Cheats());
     }
+    /** It hovers as long as the key is down, lower for one who crouches, and the server hears of each change. */
+    private static boolean hovers; static void hover(net.neoforged.neoforge.client.event.ClientTickEvent.Post e) { var p = Minecraft.getInstance().player; if (p == null || HOVER.isDown() == hovers) return; hovers = !hovers; PacketDistributor.sendToServer(new OtherModSends.Deal(!hovers ? "land" : p.isShiftKeyDown() ? "hover low" : "hover", p.tickCount)); }
     static final class PlayerHalf extends OtherModSends.Half { @Override void open(ItemStack held) { PacketDistributor.sendToServer(new OtherModSends.OpenBelt(held)); } }
     /** A library's list of screens: the window's kind comes as something to ask for it. */
     interface Screens { <M extends net.minecraft.world.inventory.AbstractContainerMenu> void add(java.util.function.Supplier<net.minecraft.world.inventory.MenuType<M>> menu, Maker<M> screen); }

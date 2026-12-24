@@ -167,14 +167,18 @@ public final class Fight implements Move {
     }
     /** What drops away right beside him and would hurt him, how deep and onto what; "": nothing. (It's open down there: a look over the rim shows it, unless it's dark.) */
     public static String drops(ClaudeEntity p) {
-        java.util.Map<String, java.util.List<String>> all = new java.util.LinkedHashMap<>(); var l = p.level(); if (!p.onGround()) return "";
+        java.util.Map<String, java.util.List<String>> all = new java.util.LinkedHashMap<>(); if (!p.onGround()) return "";
         for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) {
-            Vec3 to = p.position().add(d.getStepX(), 0, d.getStepZ()); if (!l.noCollision(p, p.getBoundingBox().move(d.getStepX(), 0, d.getStepZ())) || ground(p, to)) continue;
-            BlockPos u = BlockPos.containing(to.x, to.y - 0.9, to.z); int top = u.getY(); while (u.getY() >= l.getMinBuildHeight() && l.getBlockState(u).getCollisionShape(l, u).isEmpty() && l.getFluidState(u).isEmpty() && !l.getBlockState(u).is(net.minecraft.tags.BlockTags.FIRE)) u = u.below();
-            var s = l.getBlockState(u); int deep = top - u.getY(); boolean none = u.getY() < l.getMinBuildHeight(), hot = l.getFluidState(u).is(FluidTags.LAVA) || s.is(net.minecraft.tags.BlockTags.FIRE);
-            if (none || hot || deep > 3 && l.getFluidState(u).isEmpty()) all.computeIfAbsent(none ? "into the void" : deep == 0 ? Way.name(s) : !hot && l.getMaxLocalRawBrightness(u.above()) == 0 ? "down into the dark" : deep + " down to " + Way.name(s), k -> new java.util.ArrayList<>()).add(d.getName());
+            String s = drop(p, p.position().add(d.getStepX(), 0, d.getStepZ())); if (!s.isEmpty()) all.computeIfAbsent(s, k -> new java.util.ArrayList<>()).add(d.getName());
         }
         return String.join("; ", all.entrySet().stream().map(e -> String.join(" and ", e.getValue()) + " " + e.getKey()).toList());
+    }
+    /** The same of one spot. */
+    static String drop(ClaudeEntity p, Vec3 to) {
+        var l = p.level(); if (!l.noCollision(p, p.getBoundingBox().move(to.subtract(p.position()))) || ground(p, to)) return "";
+        BlockPos u = BlockPos.containing(to.x, to.y - 0.9, to.z); int top = u.getY(); while (u.getY() >= l.getMinBuildHeight() && l.getBlockState(u).getCollisionShape(l, u).isEmpty() && l.getFluidState(u).isEmpty() && !l.getBlockState(u).is(net.minecraft.tags.BlockTags.FIRE)) u = u.below();
+        var s = l.getBlockState(u); int deep = top - u.getY(); boolean none = u.getY() < l.getMinBuildHeight(), hot = l.getFluidState(u).is(FluidTags.LAVA) || s.is(net.minecraft.tags.BlockTags.FIRE);
+        return !none && !hot && (deep <= 3 || !l.getFluidState(u).isEmpty()) ? "" : none ? "into the void" : deep == 0 ? Way.name(s) : !hot && l.getMaxLocalRawBrightness(u.above()) == 0 ? "down into the dark" : deep + " down to " + Way.name(s);
     }
 
     // ---- what blows up, and what he can't get a shot at ----
@@ -215,14 +219,14 @@ public final class Fight implements Move {
     /** The way to look so that a full draw's arrow meets it where it will be: 3 a tick, 0.99 of it kept, 0.05 down; his own pace goes with it. high: the steeper one of the two. Null: too far. */
     private Vec3 meets; private Vec3 lead(Vec3 eye, boolean high) {
         Vec3 o = eye.add(0, -0.1, 0), move = new Vec3(it.getX() - it.xo, it.onGround() ? 0 : it.getY() - it.yo, it.getZ() - it.zo).subtract(p.getX() - p.xo, 0, p.getZ() - p.zo); double t = 0; Vec3 aim = null;
-        for (int n = 0; n < 4; n++) { Vec3 to = it.getBoundingBox().getCenter().add(move.scale(t)).subtract(o); meets = o.add(to); double flat = to.horizontalDistance(), lo = -1.5, hi = Math.min(1.5, Math.PI / 4 + Math.atan2(Math.max(0, to.y), flat) / 2); /* (the angle that carries farthest, that high up) */ double[] at = fly(hi, flat); if (at == null || at[0] < to.y) return null;
-            if (high) lo = Math.PI / 2; for (int i = 0; i < 24; i++) { double a = (lo + hi) / 2; at = fly(a, flat); if (at == null || at[0] < to.y) lo = a; else hi = a; } at = fly(hi, flat); if (at == null) return null; t = at[1];
+        for (int n = 0; n < 4; n++) { Vec3 to = it.getBoundingBox().getCenter().add(move.scale(t)).subtract(o); meets = o.add(to); double flat = to.horizontalDistance(), lo = -1.5, hi = Math.min(1.5, Math.PI / 4 + Math.atan2(Math.max(0, to.y), flat) / 2); /* (the angle that carries farthest, that high up) */ double[] at = fly(3, 0.05, hi, flat); if (at == null || at[0] < to.y) return null;
+            if (high) lo = Math.PI / 2; for (int i = 0; i < 24; i++) { double a = (lo + hi) / 2; at = fly(3, 0.05, a, flat); if (at == null || at[0] < to.y) lo = a; else hi = a; } at = fly(3, 0.05, hi, flat); if (at == null) return null; t = at[1];
             aim = flat < 1e-4 ? new Vec3(0, Math.signum(to.y), 0) : new Vec3(to.x / flat * Math.cos(hi), Math.sin(hi), to.z / flat * Math.cos(hi)); }
         return aim;
     }
-    /** How high the arrow is that far off, looking up by that angle, and after how many ticks; null: it never gets there. */
-    private static double[] fly(double up, double flat) {
-        double x = 0, y = 0, vx = 3 * Math.cos(up), vy = 3 * Math.sin(up); for (int t = 1; t <= 100; t++) { if (x + vx >= flat) { double part = vx < 1e-9 ? 1 : (flat - x) / vx; return new double[] {y + vy * part, t - 1 + part}; } x += vx; y += vy; vx *= 0.99; vy = vy * 0.99 - 0.05; }
+    /** How high an arrow, or what else flies at that pace and falls by that much a tick, is that far off, sent up by that angle, and after how many ticks; null: it never gets there. */
+    static double[] fly(double pace, double fall, double up, double flat) {
+        double x = 0, y = 0, vx = pace * Math.cos(up), vy = pace * Math.sin(up); for (int t = 1; t <= 100; t++) { if (x + vx >= flat) { double part = vx < 1e-9 ? 1 : (flat - x) / vx; return new double[] {y + vy * part, t - 1 + part}; } x += vx; y += vy; vx *= 0.99; vy = vy * 0.99 - fall; }
         return null;
     }
     /** Nobody it mustn't hit and no block on the arrow's way, a person or a pet behind it counted too. */

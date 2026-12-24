@@ -21,6 +21,8 @@ final class Until implements Move {
     boolean after(Object what) { return what instanceof net.minecraft.world.level.block.Block b ? is != null && is.test(b.defaultBlockState()) : who != null && what instanceof net.minecraft.world.entity.EntityType<?> k && who.equals(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(k).toString()); }
     @Override public String now() { return move.now(); }
     @Override public double left(ClaudeEntity g) { return move.left(g); }
+    @Override public int got() { return move.got(); }
+    @Override public boolean stays() { return move.stays(); }
     @Override public End soon(ClaudeEntity g) { return move.soon(g); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {

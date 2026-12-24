@@ -126,7 +126,7 @@ final class Api implements Mind.Talk {
         JsonObject a = new JsonObject(); a.addProperty("role", "assistant"); a.add("content", content); messages.add(a);
         if (!stop.equals("tool_use")) return;
         boolean blocked = false; m.bad = null;
-        for (Call c : calls) m.owed.put(c.id, c); spoke = calls.stream().allMatch(c -> c.name.equals("say"));
+        for (Call c : calls) m.owed.put(c.id, c); spoke = calls.stream().allMatch(Tools::words);
         for (Call c : calls) {
             m.came(c); if (m.now(c)) blocked = false;
             if (c.name.equals("stop")) { m.stop(c); blocked = false; }

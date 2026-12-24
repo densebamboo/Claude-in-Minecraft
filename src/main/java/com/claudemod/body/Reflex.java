@@ -184,7 +184,7 @@ public final class Reflex {
         if (duel != null && (!hitBack || !rival.isAlive() || braves(rival) || stays || his instanceof Fight || leaves && his != job /* (sent off in the middle of it) */ || rival.distanceTo(p) > 6 && (shield() || !shoots(rival)) || idle > 60 && !shoots(rival))) { duel = null; if (idle > 60) tired = p.tickCount + 100; }
         if (duel == null && hitBack && !off && !stays && !(his instanceof Fight) && !clicks && !bites) { Mob one = close != null && !leaves ? close : fire && !flees && Keys.hostile(archer) ? archer : null; if (one != null && (p.tickCount >= tired || on == one)) { rival = one; job = his; idle = 0; duel = new Fight(p, "one", m -> m == rival, 1, null); } }
         boolean fights = duel != null; if (fights) { does = shoots(rival) && !shield() ? "you go at it, it shoots and you have no shield up" : "you fight it off" + (his == null ? "" : ", what you were doing waits till that's over"); note(rival, k); Vec3 way = k.walk; boolean run = k.sprint; go(k, null); k.walk = Vec3.ZERO; k.jump = false; keeps = true; End e = duel.tick(p, k); if (leaps()) { k.walk = way; k.sprint = run; k.jump = false; } if (e != null) { duel = null; if (!e.ok()) tired = p.tickCount + 100; } }
-        if (thrown(k)) { does = "you steer for the ground, or you'd go over the edge"; return; }
+        if (thrown(k)) { does = doomed && toss(k) ? "you throw a pearl at ground you can still reach" : "you steer for the ground, or you'd go over the edge"; return; }
         foe = k.foe; Ghost z = new Ghost(p); Vec3 way = k.walk.horizontalDistanceSqr() < 1e-6 ? null : k.walk.multiply(1, 0, 1).normalize(); for (int t = 1; t < path.length; t++) { z.tick(way, k.jump && t == 1, k.sprint); path[t] = z.at.subtract(p.position()); }
         if (shield()) { z = new Ghost(p); z.slow = 99; for (int t = 1; t < laden.length; t++) { z.tick(way, k.jump && t == 1, false); laden[t] = z.at.subtract(p.position()); } }
         Blow blow = coming = blow(path[path.length - 1].multiply(1, 0, 1).scale(1.0 / (path.length - 1))); // (where his keys take him now, not where the last ones did: standing, he set off right into a shot that would have gone past him)
@@ -411,9 +411,28 @@ public final class Reflex {
         Vec3 v = p.getDeltaMovement().multiply(1, 0, 1); double jolt = p.isFallFlying() || p.isPassenger() ? 0 : v.distanceTo(pace); if (jolt > 0.35 && v.length() > 0.45 || jolt > 0.1 && p.hurtTime > hurtBefore) flung = v; else if (flung != null && (p.isInWater() || p.onGround() && v.length() < 0.1)) flung = null; pace = v; hurtBefore = p.hurtTime;
         if (flung == null && (p.onGround() || k.foe == null && (k.coast || k.walk.lengthSqr() > 1e-6)) || lands(k.walk, k.jump, k.sprint)) return false;
         k.jump = false; if (p.onGround()) { k.sneak = true; because("you hold on to the edge, or you'd go over it"); return false; }
-        Vec3 back = v.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : v.scale(-1).normalize(), to = back; for (int i = 0; i < 8; i++) { Vec3 d = back.yRot((i + 1) / 2 * (i % 2 == 0 ? 1 : -1) * (float) Math.PI / 4); if (lands(d, false, true)) { to = d; break; } }
+        Vec3 back = v.lengthSqr() < 1e-4 ? new Vec3(1, 0, 0) : v.scale(-1).normalize(), to = back; doomed = true; for (int i = 0; i < 8; i++) { Vec3 d = back.yRot((i + 1) / 2 * (i % 2 == 0 ? 1 : -1) * (float) Math.PI / 4); if (lands(d, false, true)) { to = d; doomed = false; break; } }
         k.walk = to; k.sprint = true; k.sneak = false; k.use = null; if (!k.exact) k.look = null; return true;
     }
+    private boolean doomed;
+    /** Where he has one to throw now: none is on its way. */
+    private int pearl() { return p.getCooldowns().isOnCooldown(Items.ENDER_PEARL) || !p.level().getEntitiesOfClass(net.minecraft.world.entity.projectile.ThrownEnderpearl.class, p.getBoundingBox().inflate(96), x -> x.getOwner() == p).isEmpty() ? -1 : find(s -> s.is(Items.ENDER_PEARL)); }
+    /** No way he steers ends on ground he'd live on: a pearl then, to the ground he sees that it gets to soonest, four blocks in from any edge (her wings threw him 39 out over the void with two in his pack, death 13 of 12-24); even where its 5 kill him: his things lie on land then. It flies on with his own speed, 1.5 more where he looks, a hundredth slower and 0.03 lower each tick (ThrowableProjectile.tick). shortcut: ground is the topmost block, so under a roof, in the Nether, he finds none. */
+    private boolean toss(Keys k) {
+        int e = pearl(); if (e < 0) return false; k.slot = e; var l = p.level(); Ghost z = new Ghost(p); for (int n = 0; n < 100 && !z.ground && !z.water; n++) z.tick(k.walk, false, true);
+        if (z.water || z.ground && !burns(l, p.getBoundingBox().move(z.at.subtract(p.position()))) && z.landed - p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE) < p.getHealth() - 4) return false;
+        Vec3 from = p.getEyePosition().subtract(0, 0.1, 0), best = null; int soon = 60, ground = 0, near = 0, seen = 0; p.setKnownMovement(p.getDeltaMovement());
+        for (int r = 4; r <= 60; r += 4) for (int a = 0; a < 32; a++) {
+            BlockPos c = top(from.x + r * Math.cos(a * Math.PI / 16), from.z + r * Math.sin(a * Math.PI / 16)); if (!solid(c.below()) || java.util.stream.Stream.of(c.offset(4, 0, 0), c.offset(-4, 0, 0), c.offset(0, 0, 4), c.offset(0, 0, -4)).anyMatch(q -> Math.abs(top(q.getX(), q.getZ()).getY() - c.getY()) > 3)) continue; ground++;
+            Vec3 to = Vec3.atBottomCenterOf(c), at = from, v = p.getDeltaMovement(); double far = 0;
+            for (int t = 1; t < soon; t++) { at = at.add(v); far += Math.pow(0.99, t - 1); v = v.scale(0.99).subtract(0, 0.03, 0); Vec3 need = to.subtract(at).scale(1 / far); if (need.length() <= 1.5) { near++; if (Keys.open(p, p.getEyePosition(), to.add(0, 0.5, 0)) && seen++ >= 0 && flies(from, p.getDeltaMovement().add(need.normalize().scale(1.5)), to)) { soon = t; best = need.normalize(); } break; } }
+        }
+        if (p.tickCount % 10 == 0 || best != null) com.claudemod.ClaudeMod.LOGGER.info("[Claude body] falling at {}, {} a tick, a pearl on him: of {} spots of ground its flight gets to {}, {} of them in his sight, the soonest in {} ticks (Reflex.toss)", p.position(), p.getDeltaMovement(), ground, near, seen, best == null ? "-" : soon);
+        if (best == null) return false; k.look = p.getEyePosition().add(best.scale(8)); k.exact = true; k.hit = null; k.work = null; k.use = p.getInventory().selected == e ? InteractionHand.MAIN_HAND : null; return true;
+    }
+    private BlockPos top(double x, double z) { return p.level().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, BlockPos.containing(x, 0, z)); }
+    /** It comes down within three blocks of there. */
+    private boolean flies(Vec3 at, Vec3 v, Vec3 to) { for (int t = 0; t < 70; t++) { Vec3 on = at.add(v); var h = p.level().clip(new net.minecraft.world.level.ClipContext(at, on, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p)); if (h.getType() != net.minecraft.world.phys.HitResult.Type.MISS) return h.getLocation().distanceTo(to) < 3; at = on; v = v.scale(0.99).subtract(0, 0.03, 0); } return false; }
     /** On paper: that way till he stands again, then nothing pressed, and he hasn't gone four blocks down (into water: any depth). */
     boolean lands(Vec3 way, boolean jump, boolean sprint) { return lands(way, jump, sprint, 1); }
     private boolean lands(Vec3 way, boolean jump, boolean sprint, double pace) {
@@ -533,7 +552,7 @@ public final class Reflex {
         BlockPos c = p.blockPosition(); while (deep < 24 && !solid(c.below(deep + 1)) && p.level().getFluidState(c.below(deep + 1)).isEmpty()) deep++;
         if (p.fallDistance + deep <= p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE) + 1 || !solid(c.below(deep + 1))) return null;
         if (w < 0) { // (a pearl is down there before him and takes 5, whatever the fall would: thrown off his tower in the End, 23 down, he died with 20 health and two of them in his pack, death 11 of 12-24)
-            double takes = p.fallDistance + deep - p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); w = find(s -> s.is(Items.ENDER_PEARL)); if (w < 0 || deep > 12 || takes < p.getHealth() - 4 || p.getHealth() <= 5 || p.getCooldowns().isOnCooldown(Items.ENDER_PEARL)) return null;
+            double takes = p.fallDistance + deep - p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); w = pearl(); if (w < 0 || deep > 12 || takes < Math.max(6, p.getHealth() - 4)) return null;
             k.slot = w; k.look = p.position().subtract(0, 8, 0); k.exact = true; k.hit = null; k.work = null; k.use = p.getInventory().selected == w ? InteractionHand.MAIN_HAND : null; p.setKnownMovement(p.getDeltaMovement()); return "you throw a pearl under your fall: that takes 5, the fall " + Math.round(takes);
         }
         k.slot = w; k.look = p.position().subtract(0, 8, 0); k.exact = true; k.hit = null; k.work = null; k.use = null;

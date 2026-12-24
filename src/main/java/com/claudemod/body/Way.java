@@ -125,6 +125,8 @@ final class Way {
         Cell c = new Cell(); c.kind = Kind.STAND; c.floor = g.getY(); return new Step(b.getX(), b.getY(), b.getZ(), c); // (pressed into something odd: from where he is)
     }
     Way(ClaudeEntity g) { this.g = g; l = g.serverLevel(); body = Body.of(g); goal = me = g.blockPosition(); flat = Keys.fit(g); swim = flat ? RUN : 2.8 * RUN; within = safe = 0; bad = null; eyes.add(g.getEyePosition()); }
+    /** He sees by now that there's nothing there for him to go on by: rock, air, or no room over it. */
+    static boolean nothing(ClaudeEntity g, Step s) { Way w = new Way(g); Kind k = w.cell(s.x, s.y, s.z).kind; return k == Kind.SHUT || k == Kind.AIR || k == Kind.UNSEEN && w.roofed(s.x, s.y, s.z); }
     /** A cell as it is now. */
     static Cell now(ClaudeEntity g, Step s) { return new Way(g).cell(s.x, s.y, s.z); }
 

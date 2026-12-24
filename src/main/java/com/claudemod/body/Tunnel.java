@@ -109,6 +109,8 @@ final class Tunnel implements Move {
     /** (Through an open cell over it too: from just past the last edge his own floor hid the hole ahead of him, and he planned a step down into the air.) */
     private boolean gone(ClaudeEntity g, BlockPos p) { return !solid(g, p) && (Way.seen(g, p) || !solid(g, p.above()) && Way.seen(g, p.above())); }
     /** The floor of a cell he has dug out too: he looks down over the edge before he steps in. */
+    /** Ore in his way that gives him nothing: he has heard of that kind. */
+    private final Set<net.minecraft.world.level.block.Block> poor = new HashSet<>();
     private boolean sees(ClaudeEntity g, BlockPos p) { return Way.seen(g, p) || path.contains(p.above()); }
     private static boolean solid(ClaudeEntity g, BlockPos p) { return !g.level().getBlockState(p).getCollisionShape(g.level(), p).isEmpty(); }
 
@@ -119,7 +121,7 @@ final class Tunnel implements Move {
         ServerLevel l = g.serverLevel(); BlockPos feet = last(); Vec3 eye = g.getEyePosition(); List<BlockPos> near = rows.subList(Math.max(0, rows.size() - 3), rows.size()), cells = near.stream().flatMap(this::cells).toList();
         Comparator<BlockPos> nearest = Comparator.comparingDouble(p -> p.distToCenterSqr(eye));
         if (runs(g)) return true;
-        for (BlockPos p : cells) { BlockState s = l.getBlockState(p); if (s.is(Tags.Blocks.ORES) && !Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null)))) { stops = End.cant("row " + rows.size() + " at " + Job.xyz(feet) + ": " + Way.name(s) + " is in the way at " + Job.xyz(p) + ", and nothing on you gets what it gives"); return true; } }
+        for (BlockPos p : cells) { BlockState s = l.getBlockState(p); if (s.is(Tags.Blocks.ORES) && !Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null))) && poor.add(s.getBlock())) Body.tell(g, "There's " + Way.name(s) + " in your tunnel's way, at " + Job.xyz(p) + ", and nothing on you gets what it gives: it goes with the rest of the rock, for nothing. You go on.", true); } // (15:37:20, copper: it ended there, and he had asked for a tunnel)
         for (BlockPos r : near) if (cells(r).anyMatch(p -> solid(g, p))) { if (digs < 0) digs = rows.size() - 1; now = new DigOut(r, r.relative(right(), width - 1).above(height - 1), null, theirs, rows.size() > 1).way(); return true; }
         if (digs < 0) return walk(g); // (nothing dug yet: it's open ground he goes over)
         for (int x = 0; x < width; x++) { BlockPos f = feet.relative(right(), x).below(); if (open(g, f) && (fill(g, f, true) || fill(g, f.below(), true))) return true; } // (out in the open a step up hangs on the block under it)

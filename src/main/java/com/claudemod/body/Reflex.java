@@ -231,19 +231,21 @@ public final class Reflex {
     }
     /** Nothing under his feet there. */
     private boolean bare(Vec3 at) { return p.level().noCollision(p, p.getBoundingBox().move(at.subtract(p.position())).move(0, -0.1, 0)); }
+    /** Whom it's after: him, or the one he's with. */
+    private String whom(Mob m) { return m.getTarget() == null || m.getTarget() == p ? "you" : m.getTarget().getName().getString(); }
     private void note(Mob who, Keys k) {
         if (p.tickCount - last > QUIET) told.clear(); last = p.tickCount; boolean first = told.isEmpty();
-        if ((who == null || who != k.foe) && told.add((who == null ? "" : who.getType()) + does)) Body.tell(p, (who == null ? coming == null ? "Your body acts by itself" : "A shot is coming at you" : "A " + who.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + ", " + Math.round(who.distanceTo(p)) + " off at " + Fight.at(who.position()) + ", is on you") + ": " + does + ". " + Math.round(p.getHealth()) + " of " + Math.round(p.getMaxHealth()) + " health" + (who == null ? "" : takes(who)) + "." + (blocks && !p.getOffhandItem().canPerformAction(ItemAbilities.SHIELD_BLOCK) && find(s -> s.canPerformAction(ItemAbilities.SHIELD_BLOCK)) >= 0 ? " Your shield is in your pack, not in your left hand." : ""), first);
+        if ((who == null || who != k.foe) && told.add((who == null ? "" : who.getType() + whom(who)) + does)) Body.tell(p, (who == null ? coming == null ? "Your body acts by itself" : "A shot is coming at you" : "A " + who.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + ", " + Math.round(who.distanceTo(p)) + " off at " + Fight.at(who.position()) + ", is on " + whom(who)) + ": " + does + ". " + Math.round(p.getHealth()) + " of " + Math.round(p.getMaxHealth()) + " health" + (who == null ? "" : takes(who)) + "." + (blocks && !p.getOffhandItem().canPerformAction(ItemAbilities.SHIELD_BLOCK) && find(s -> s.canPerformAction(ItemAbilities.SHIELD_BLOCK)) >= 0 ? " Your shield is in your pack, not in your left hand." : ""), first);
     }
     /** One he sees coming at him, there within five seconds, or with its bow on him: a fact for his mind while there's time left, once for each (on him at three blocks was the first he heard of it). */
     private void warns() {
-        Mob m = onHim(24).stream().filter(x -> !warned.contains(x.getUUID()) && x.distanceTo(p) > 5 && p.hasLineOfSight(x) && there(x) <= 5).min(java.util.Comparator.comparingDouble(this::there)).orElse(null); if (m == null) return; if (warned.size() > 200) warned.clear(); warned.add(m.getUUID());
-        if (p.tickCount - last > QUIET) told.clear(); last = p.tickCount; boolean first = told.isEmpty(), bow = shoots(m); told.add("comes"); Body.tell(p, "A " + m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + ", " + Math.round(m.distanceTo(p)) + " off at " + Fight.at(m.position()) + ", " + (bow ? "has you in its sight, and it shoots" : "is coming at you: there in about " + Math.max(1, Math.round(there(m))) + " s") + ". " + Math.round(p.getHealth()) + " of " + Math.round(p.getMaxHealth()) + " health" + takes(m) + ".", first);
+        Mob m = Perception.known(p, Mob.class, p.getBoundingBox().inflate(24), x -> x.isAlive() && x.getTarget() != null && (x.getTarget() == p || x.getTarget() == p.owner())).stream().filter(x -> !warned.contains(x.getUUID()) && x.distanceTo(x.getTarget()) > 5 && p.hasLineOfSight(x) && there(x) <= 5).min(java.util.Comparator.comparingDouble(this::there)).orElse(null); if (m == null) return; if (warned.size() > 200) warned.clear(); warned.add(m.getUUID());
+        if (p.tickCount - last > QUIET) told.clear(); last = p.tickCount; boolean first = told.isEmpty(), bow = shoots(m); told.add("comes"); Body.tell(p, "A " + m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + ", " + Math.round(m.distanceTo(p)) + " off at " + Fight.at(m.position()) + ", " + (bow ? "has " + whom(m) + " in its sight, and it shoots" : "is coming at " + whom(m) + ": there in about " + Math.max(1, Math.round(there(m))) + " s") + "." + (m.getTarget() != p ? "" : " " + Math.round(p.getHealth()) + " of " + Math.round(p.getMaxHealth()) + " health" + takes(m) + "."), first);
     }
     private final java.util.Set<UUID> warned = new java.util.HashSet<>();
-    /** In how many seconds it's at him, by its steady pace; 99: it isn't on its way to him. */
+    /** In how many seconds it's at the one it's after, by its steady pace; 99: it isn't on its way there. */
     private double there(Mob m) {
-        if (shoots(m)) return m.distanceTo(p) < 16 ? 0 : 99; Vec3 to = p.position().subtract(m.position()); double pace = Math.pow(m.getAttributeValue(Attributes.MOVEMENT_SPEED), 2) * 2.16;
+        var at = m.getTarget(); if (shoots(m)) return m.distanceTo(at) < 16 ? 0 : 99; Vec3 to = at.position().subtract(m.position()); double pace = Math.pow(m.getAttributeValue(Attributes.MOVEMENT_SPEED), 2) * 2.16;
         return new Vec3(m.getX() - m.xo, 0, m.getZ() - m.zo).dot(to.normalize()) < pace / 2 ? 99 : (to.length() - 2) / pace / 20;
     }
     /** He has it before his eyes now (his screen's half width, about 53 degrees; nothing solid between). */

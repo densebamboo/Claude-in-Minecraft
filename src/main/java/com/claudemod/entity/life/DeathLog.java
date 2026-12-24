@@ -145,11 +145,9 @@ public final class DeathLog {
             break; }
     }
 
-    /** What he picked up off a pending pile of his (OwnEvents.onPickup), for its line: what he took, not "none of it picked up". */
-    public static void tookOff(ClaudeEntity g, BlockPos p, String id, int n) { tookOff(g, p, id, n, 8); }
-    /** Off the nearest pile of his, no other. (12-23: two piles 7.8 apart, and what he took off the one was on both lines.) */
-    static void tookOff(ClaudeEntity g, BlockPos p, String id, int n, int far) { String dim = g.level().dimension().location().getPath(); of(g).stream().filter(d -> d.pending() && d.dim.equals(dim) && d.at.distSqr(p) <= far * far).min(java.util.Comparator.comparingDouble(d -> d.at.distSqr(p))).ifPresent(d -> took(d, id, n)); }
-    /** ... and off the one it fell in. */
+    /** The same by where it lay, off the nearest within 8 (the stages'). */
+    public static void tookOff(ClaudeEntity g, BlockPos p, String id, int n) { String dim = g.level().dimension().location().getPath(); of(g).stream().filter(d -> d.pending() && d.dim.equals(dim) && d.at.distSqr(p) <= 8 * 8).min(java.util.Comparator.comparingDouble(d -> d.at.distSqr(p))).ifPresent(d -> took(d, id, n)); }
+    /** What he picked up off a pending pile of his (OwnEvents.onPickup), for its line: what he took, not "none of it picked up". Off the one it fell in, no other. (12-23: two piles 7.8 apart, and what he took off the one was on both lines.) */
     static void tookOff(ClaudeEntity g, ItemEntity i, String id, int n) { String dim = g.level().dimension().location().getPath(); Death d = fell(of(g), dim, i); if (d != null && d.pending() && d.at.distSqr(i.blockPosition()) <= (com.claudemod.director.ClaudeLife.ownDrop(g, i) || d.marked ? 48 * 48 : 8 * 8)) took(d, id, n); }
     private static void took(Death d, String id, int n) { d.took = plus(d.took, id, n); d.what = less(d.what, id, n); d.wasNear = true; }
     static String plus(String list, String id, int n) { var m = counts(list); m.merge(id, n, Integer::sum); return list(m); }

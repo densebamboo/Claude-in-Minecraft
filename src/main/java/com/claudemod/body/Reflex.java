@@ -515,10 +515,10 @@ public final class Reflex {
         int slot = Walk.block(p); var h = slot < 0 || Place.in(p, hole) != null ? null : Place.click(p, p.getEyePosition(), hole, p.getInventory().getItem(slot), s -> true); if (h == null) return false;
         go(k, null); k.walk = Vec3.ZERO; k.jump = false; Place.set(p, k, h, slot, u -> { }); return true;
     }
-    /** In lava with its edge more than one over the surface: no swim lifts him that far, so a block of his goes in beside him where he gets up from it. False: he can swim out, no block, or no such spot here. */
+    /** In lava with its edge more than one over the surface: no swim lifts him that far, so a block of his goes in beside him where he gets up from it. With no way out near the block alone will do: he stands on it, out of the lava. False: he can swim out, no block, or no such spot here. */
     private boolean step(Keys k, BlockPos at, BlockPos dry) {
-        BlockPos top = at; while (p.level().getFluidState(top.above()).is(FluidTags.LAVA)) top = top.above(); int slot = Walk.block(p); if (slot < 0 || dry != null && dry.getY() <= top.getY() + 1) return false; boolean mine = false;
-        for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos c = top.relative(d); if (solid(c) || solid(c.above()) || solid(c.above(2)) || Direction.Plane.HORIZONTAL.stream().noneMatch(h -> stands(c.above(2).relative(h)))) continue;
+        BlockPos top = at; while (p.level().getFluidState(top.above()).is(FluidTags.LAVA)) top = top.above(); int slot = Walk.block(p); boolean near = dry != null && Math.abs(dry.getX() - at.getX()) + Math.abs(dry.getZ() - at.getZ()) <= 2 /* (0.8 a second in there: with the shore 5 off he burned to death on it) */, mine = false; if (slot < 0 || near && dry.getY() <= top.getY() + 1) return false;
+        for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos c = top.relative(d); if (solid(c) || solid(c.above()) || solid(c.above(2)) || near && Direction.Plane.HORIZONTAL.stream().noneMatch(h -> stands(c.above(2).relative(h)))) continue;
             if (Place.in(p, c) != null) { if (!mine) { mine = true; go(k, null); k.walk = p.position().subtract(Vec3.atCenterOf(c)).multiply(1, 0, 1); k.jump = true; } continue; } // (he's in it himself: off it first)
             var h = Place.click(p, p.getEyePosition(), c, p.getInventory().getItem(slot), s -> true); if (h == null) continue; go(k, null); k.walk = Vec3.ZERO; k.jump = true; Place.set(p, k, h, slot, n -> { }); return true; }
         return mine;
@@ -561,10 +561,12 @@ public final class Reflex {
             if (p.tickCount > wet + 60 || it.distanceTo(p.getEyePosition()) > p.blockInteractionRange() - 0.1 || !Keys.open(p, p.getEyePosition(), it)) { Body.tell(p, "The water you poured under your fall is still at " + com.claudemod.mind.Job.xyz(poured) + ", and your bucket is empty.", true); poured = null; return null; } k.work = null; k.hit = null; k.slot = e; k.look = it; k.exact = true; k.use = p.getInventory().selected == e ? InteractionHand.MAIN_HAND : null; return "you take your water up again"; }
         if (p.onGround() || p.isInWater() || p.getDeltaMovement().y > -0.6 || p.onClimbable()) return null;
         int w = p.level().dimensionType().ultraWarm() ? -1 : find(s -> s.is(Items.WATER_BUCKET)), deep = 0;
-        BlockPos c = p.blockPosition(); while (deep < 24 && !solid(c.below(deep + 1)) && p.level().getFluidState(c.below(deep + 1)).isEmpty()) deep++;
-        if (p.fallDistance + deep <= p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE) + 1 || !solid(c.below(deep + 1))) return null;
+        BlockPos c = p.blockPosition(); while (deep < 64 && !solid(c.below(deep + 1)) && p.level().getFluidState(c.below(deep + 1)).isEmpty()) deep++;
+        double takes = p.fallDistance + deep - p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); boolean lava = p.level().getFluidState(c.below(deep + 1)).is(FluidTags.LAVA) && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE), kills = lava || w < 0 && solid(c.below(deep + 1)) && takes >= Math.max(6, p.getHealth() - 4);
+        if (kills && stops(k, BlockPos.containing(p.position().add(p.getDeltaMovement().multiply(1, 0, 1))).below())) return "you set a block under your feet as you fall"; // (against the wall he falls along: in the lava it's too late, he sinks 3 and comes up at 0.8 a second, and then he burns for 15 more; 12-24, 08:10:48)
+        if (takes <= 1 || !solid(c.below(deep + 1))) return null;
         if (w < 0) { // (a pearl is down there before him and takes 5, whatever the fall would: thrown off his tower in the End, 23 down, he died with 20 health and two of them in his pack, death 11 of 12-24)
-            double takes = p.fallDistance + deep - p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); w = pearl(); if (w < 0 || deep > 12 || takes < Math.max(6, p.getHealth() - 4)) return null;
+            w = pearl(); if (w < 0 || deep > 12 || !kills) return null;
             k.slot = w; k.look = p.position().subtract(0, 8, 0); k.exact = true; k.hit = null; k.work = null; k.use = p.getInventory().selected == w ? InteractionHand.MAIN_HAND : null; p.setKnownMovement(p.getDeltaMovement()); return "you throw a pearl under your fall: that takes 5, the fall " + Math.round(takes);
         }
         k.slot = w; k.look = p.position().subtract(0, 8, 0); k.exact = true; k.hit = null; k.work = null; k.use = null;

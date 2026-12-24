@@ -148,6 +148,8 @@ final class Dig implements Move {
     static { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockDropsEvent e) -> e.getDrops().forEach(i -> OF.put(i, e.getState().getBlock()))); }
     /** What has just come out of the block he broke, wherever it fell: a bed's lies where its head was, broken at the foot. (Main, 12-23, 23:31:52: "gave nothing", and it lay a block further on.) */
     List<ItemEntity> drops(ClaudeEntity g) { List<ItemEntity> l = g.level().getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(2), i -> i.getAge() < 3 && (i.blockPosition().equals(at) || was != null && OF.get(i) == was.getBlock())); l.forEach(i -> Perception.shown(g, i)); return l; }
+    /** And of that what the block itself gives, without what lay in it; all of it, where the game names none. (Dragon run 12-24, 07:46: `collect furnace` had its beef and was done, the furnace lay there.) */
+    List<ItemEntity> its(ClaudeEntity g) { var all = drops(g); var l = all.stream().filter(i -> was != null && OF.get(i) == was.getBlock()).toList(); return l.isEmpty() ? all : l; }
 
     /** His left button on that this tick, his eyes with it. then: what came of it (Button.hold). */
     static void hold(ClaudeEntity g, Keys k, BlockHitResult h, int slot, IntConsumer then) {

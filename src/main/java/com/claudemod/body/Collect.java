@@ -108,7 +108,7 @@ final class Collect implements Move {
         if (now instanceof Place) return;
         if (!e.ok()) { left.put(at, e.says()); if (now instanceof Dig d) { all = d.all; none = e.says(); } return; }
         if (now instanceof Walk) return;
-        dug = true; all = null; List<ItemEntity> out = ((Dig) now).drops(g); out.forEach(i -> gives.add(i.getItem().getItem())); out.stream().filter(i -> counts(i.getItem().getItem())).forEach(lie::add);
+        dug = true; all = null; List<ItemEntity> out = item.isEmpty() ? ((Dig) now).its(g) : ((Dig) now).drops(g); out.forEach(i -> gives.add(i.getItem().getItem())); out.stream().filter(i -> counts(i.getItem().getItem())).forEach(lie::add);
         if (gives.isEmpty() && !told) { told = true; Body.tell(g, "The " + what + " at " + Job.xyz(at) + " gave nothing. You go on.", true); }
     }
     private boolean full(ClaudeEntity g) { var inv = g.getInventory(); return inv.getFreeSlot() < 0 && !gives.isEmpty() && gives.stream().filter(this::counts).noneMatch(i -> inv.getSlotWithRemainingSpace(new ItemStack(i)) >= 0); }

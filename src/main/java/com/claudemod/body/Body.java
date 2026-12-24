@@ -44,34 +44,37 @@ public final class Body {
     final Dig.Button left = new Dig.Button();
     /** What he has seen, in the world he's in and in each. */
     public Seen seen; private final Map<String, Seen> worlds;
-    /** What he set only to get somewhere, and what it was. shortcut: kept till he changes worlds, dies or the game restarts; `save` can take it along like `seen`. */
-    public final java.util.Map<BlockPos, net.minecraft.world.level.block.Block> set = new java.util.LinkedHashMap<>();
+    /** What he set only to get somewhere, and what it was, in the world he's in and in each: like what he has seen it outlasts a death and a restart (dragon run 12-24, 04:11: 40 of his stood there, and `tidy` said none did). */
+    public Map<BlockPos, net.minecraft.world.level.block.Block> set; private final Map<String, Map<BlockPos, net.minecraft.world.level.block.Block>> sets;
     /** What a reflex of his set between him and one that was after him, and when: a job that was on by then doesn't take it out again. */
     final java.util.Map<BlockPos, Integer> cover = new java.util.HashMap<>();
     private ResourceKey<Level> world;
 
-    private Body(ClaudeEntity g) { this(g, new HashMap<>()); }
-    private Body(ClaudeEntity g, Map<String, Seen> worlds) { this.g = g; this.worlds = worlds; reflex = new Reflex(g); fall = new Fall(g); in(g.level().dimension()); Mods.ready(); }
+    private Body(ClaudeEntity g) { this(g, new HashMap<>(), new HashMap<>()); }
+    private Body(ClaudeEntity g, Map<String, Seen> worlds, Map<String, Map<BlockPos, net.minecraft.world.level.block.Block>> sets) { this.g = g; this.worlds = worlds; this.sets = sets; reflex = new Reflex(g); fall = new Fall(g); in(g.level().dimension()); Mods.ready(); }
     /** The same him, after a death. */
-    public Body(ClaudeEntity g, Body was) { this(g, was.worlds); fall = new Fall(g, was.fall); }
+    public Body(ClaudeEntity g, Body was) { this(g, was.worlds, was.sets); fall = new Fall(g, was.fall); }
     /** What of him stays over a restart: all he has seen, in a file beside the game's own of him. (Megabytes after a long run: packed and written off the server's thread. How he stands: Reflex.word.) */
     public static void keep(PlayerEvent.SaveToFile e) {
         if (!(e.getEntity() instanceof ClaudeEntity g) || g.body == null) return; long t = System.nanoTime(); var f = e.getPlayerFile("seen").toPath();
         CompoundTag all = new CompoundTag(); int n = 0; for (var w : g.body.worlds.entrySet()) { long[] a = w.getValue().save(); all.putLongArray(w.getKey(), a); n += a.length / 65; }
+        for (var w : g.body.sets.entrySet()) { var by = new HashMap<net.minecraft.world.level.block.Block, List<Long>>(); w.getValue().forEach((p, b) -> by.computeIfAbsent(b, x -> new java.util.ArrayList<>()).add(p.asLong())); CompoundTag c = new CompoundTag(); by.forEach((b, at) -> c.putLongArray(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b).toString(), at)); all.put(w.getKey() + " set", c); }
         com.claudemod.ClaudeMod.LOGGER.info("[Claude body] what he has seen, kept: {} sections, {} KB, {} ms of the server's (Body.keep)", n, n / 2, (System.nanoTime() - t) / 100000 / 10.0);
         kept = kept.thenRunAsync(() -> { try { var next = f.resolveSibling(f.getFileName() + "_new"); NbtIo.writeCompressed(all, next); Util.safeReplaceFile(f, next, f.resolveSibling(f.getFileName() + "_old")); } catch (IOException | RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude body] what he has seen couldn't be written: {} (Body.keep)", x.toString()); } }, Util.ioPool());
     }
     private static CompletableFuture<Void> kept = CompletableFuture.completedFuture(null); // (one after the other)
     public static void back(PlayerEvent.LoadFromFile e) {
         if (!(e.getEntity() instanceof ClaudeEntity g)) return; kept.join(); var f = e.getPlayerFile("seen"); if (!f.exists()) return;
-        try { CompoundTag all = NbtIo.readCompressed(f.toPath(), NbtAccounter.unlimitedHeap()); Map<String, Seen> worlds = new HashMap<>(); for (String w : all.getAllKeys()) worlds.put(w, new Seen(all.getLongArray(w))); g.body = new Body(g, worlds); }
+        try { CompoundTag all = NbtIo.readCompressed(f.toPath(), NbtAccounter.unlimitedHeap()); Map<String, Seen> worlds = new HashMap<>(); var sets = new HashMap<String, Map<BlockPos, net.minecraft.world.level.block.Block>>();
+            for (String w : all.getAllKeys()) if (all.get(w) instanceof CompoundTag c) { var set = new java.util.LinkedHashMap<BlockPos, net.minecraft.world.level.block.Block>(); for (String b : c.getAllKeys()) for (long p : c.getLongArray(b)) set.put(BlockPos.of(p), net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(b))); sets.put(w.replace(" set", ""), set); } else worlds.put(w, new Seen(all.getLongArray(w)));
+            g.body = new Body(g, worlds, sets); }
         catch (IOException | RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude body] what he has seen couldn't be read: {} (Body.back)", x.toString()); }
     }
-    private void in(ResourceKey<Level> world) { seen = worlds.computeIfAbsent(world.location().toString(), w -> new Seen(new long[0])); }
+    private void in(ResourceKey<Level> world) { seen = worlds.computeIfAbsent(world.location().toString(), w -> new Seen(new long[0])); set = sets.computeIfAbsent(world.location().toString(), w -> new java.util.LinkedHashMap<>()); }
 
     /** Each tick, after his mind and his senses. */
     public void tick() {
-        Keys k = new Keys(); var was = world; world = g.level().dimension(); if (was != world) { in(world); set.clear(); jump = null; }
+        Keys k = new Keys(); var was = world; world = g.level().dimension(); if (was != world) { in(world); jump = null; }
         fall.tick(keys, was != world); boolean stands = g.onGround() || g.isInWater() || g.onClimbable() || g.isPassenger(); /* (a seat is footing: taken for a leap without an end, his feet stayed with the click that got him on, and no new word of his was done) */ if (stands) jump = null;
         Move on; boolean feet, next; do { next = false; on = jump != null ? jump : move; feet = jump != null && (jump != move || reflex.fights());
         if (on != null && (feet || was != world || !reflex.fights())) { // (what waits gets no turn: a hoglin that fell past the spot ended a `place`)

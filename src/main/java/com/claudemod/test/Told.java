@@ -68,7 +68,7 @@ final class Told {
         Body b = Body.of(g); int t = g.tickCount; String now = b.now(); Integer was = been.put(List.of(g.getBlockX() >> 1, g.getBlockY() >> 1, g.getBlockZ() >> 1), t); if (was == null || t - was > 160) gotAt = Math.max(gotAt, t); /* (by twos: 17 round under the ice stayed inside two cubes of four; and ground he left 8 s ago is new again, so the way back out of a dead end counts and to and fro on a spot doesn't: stage 3211) */
         got(List.of("crack", crack("destroyPos"), crack("lastSentState")), 0); // (a dig begun on his feet and ended afloat takes five times what it said at its start; the crack grows all the same, stages 3211, 3213)
         if (t % 10 == 0) Job.pack(g).forEach((i, n) -> { if (n > most.getOrDefault(i, 0)) { most.put(i, n); gotAt = Math.max(gotAt, t); } });
-        if (g.getLastHurtMobTimestamp() > gotAt || b.reflex.does != null || g.isUsingItem() || g.isSleeping() || now.isEmpty() || now.equals("a scene") || now.contains("smelting")) gotAt = Math.max(gotAt, t);
+        if (g.getLastHurtMobTimestamp() > gotAt || b.reflex.does != null || !g.landed() || g.isUsingItem() || g.isSleeping() || now.isEmpty() || now.equals("a scene") || now.contains("smelting")) gotAt = Math.max(gotAt, t);
         if (still || t - gotAt <= 110 || !b.why(false).isEmpty()) return;
         still = true; out.add("why he gets nowhere: " + now.replaceAll("-?\\d+ -?\\d+ -?\\d+", "x y z")); ClaudeMod.LOGGER.info("[Claude told] nowhere for {} s and no reason: {}, at {}", (t - gotAt) / 20, now, g.position());
     }

@@ -34,12 +34,12 @@ public final class Fight implements Move {
         });
 
     private final ClaudeEntity p; private final Predicate<Entity> who; private final String what; private final int count; private final Boolean bow;
-    Entity foe; /** What of it he strikes. */ private Entity it; private Vec3 seen; private int killed, from = -1, gone, waited, apart, idle, stares; private Walk back; private double nearest = 99, was; private float health, lost; private boolean shoots; private Walk walk; private BlockPos goal; private double within;
+    Entity foe; /** What of it he strikes. */ private Entity it; private Vec3 seen, flew = Vec3.ZERO; private int killed, from = -1, gone, waited, apart, idle, stares; private Walk back; private double nearest = 99, was; private float health, lost; private boolean shoots; private Walk walk; private BlockPos goal; private double within;
 
     /** @param bow true: from afar only; false: by hand only; null: by hand, and with the bow at what his hand can't get to */
     public Fight(ClaudeEntity p, String what, Predicate<Entity> who, int count, Boolean bow) { this.p = p; this.what = what; this.who = who; this.count = count; this.bow = bow; }
 
-    @Override public String now() { return "fighting " + (foe == null ? what : "the " + name() + " " + Math.round(foe.distanceTo(p)) + " off") + (killed > 0 ? ", killed " + tally() : ""); }
+    @Override public String now() { return "fighting " + (foe == null ? what : "the " + name() + " " + Math.round(seen.distanceTo(p.position())) + " off" + (under(seen, up()) == null ? ", in the air" : "")) + (killed > 0 ? ", killed " + tally() : ""); }
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (from < 0) { from = p.tickCount; health = p.getHealth(); } lost += Math.max(0, health - p.getHealth()); health = p.getHealth();
         Reflex r = Body.of(p).reflex; if (Body.of(p).move == this && !r.dares(this) && health < r.low()) return End.cant("your health is " + Math.round(health) + ", " + (r.below >= 0 ? "under the " + Math.round(r.below) + " you said to back off at" : "the next blows could kill you") + (killed > 0 ? "; killed " + tally() : ""));
@@ -55,7 +55,8 @@ public final class Fight implements Move {
         if (walk != null && walked == p.tickCount - 1 && !p.onGround() && !p.isInWater()) { walked++; if (walk.tick(p, k) == null) return null; walk = null; } // (leapt, he comes down where that way meant to: his feet's next idea halfway over took him into the lava)
         boolean hand = it.getY() - p.getEyeY() - 1.25 < reach() - 0.1, sits = foe instanceof EnderDragon d && d.getPhaseManager().getCurrentPhase().isSitting(); if (sits && !sat) { apart = 0; nearest = 99; } sat = sits; if (shoots && bow == null && !bursts() && hand && (off <= reach() + 0.5 || sits /* (no arrow does anything to her there) */)) by(false, sits ? "she sits" : "it's come to his hand"); // (it has come to his sword; 1.25: a jump)
         if (shoots) return shoot(k);
-        k.slot = Reflex.weapon(p, foe); double up = 1.62 + 1.25 + reach() - 0.3; int wait = 400; // (what a jump and his arm get to from the ground; a phantom comes down every 5 to 15 s)
+        k.slot = Reflex.weapon(p, foe); double up = up(); int wait = 400; // (what a jump and his arm get to from the ground; a phantom comes down every 5 to 15 s)
+        if (under(it.position(), up) == null && it.position().distanceTo(flew) > 8) { flew = it.position(); apart = idle = 0; } // (one that flies about comes down again: his order stands, and nothing's in his way. After 20 s of her in the air it was over, and she sat 14 off with nobody hitting her, 12-24, 14:00:32. One that hangs in one place over a drop doesn't)
         if (bow == null && arrows()) { wait = sits ? 400 : 40; if (!sits && (it.getY() - p.getY() > up || !hand && under(it.position(), up) == null)) { by(true, "over all his hand gets to"); return shoot(k); } } // (over all his hand gets to from here, and he has a bow: that, at once)
         if (foe instanceof EnderMan e && off > reach() + 1) { // (he calls it to him: met in the eyes for five ticks it's after him; from then on he looks at its feet, or it stands still)
             k.look = e.isCreepy() ? e.position() : e.getEyePosition(); k.exact = true; if (!e.isCreepy() && stares++ < 40) return null;
@@ -104,6 +105,7 @@ public final class Fight implements Move {
     private End toward(Vec3 to, double near, Predicate<Vec3> ok, Keys k) { goal = BlockPos.containing(to); if (walk == null || within != near) { within = near; walk = new Walk(() -> goal, near, ok, Body.of(p).move != this || k.foe != null && bow == null && !shoots && arrows(), false); walk.bold = true; } walked = p.tickCount; End e = walk.tick(p, k); if (e == null && Body.of(p).move != this && walk.harms() > 0) { k.walk = Vec3.ZERO; k.jump = false; e = End.cant("only by a fall that hurts"); } if (e != null) walk = null; return e; } // (his body's own fight: down from his pillar at an archer, and what he was doing up there was over, stage 3336)
     private int walked; private boolean blind, sat; private boolean spots(Vec3 v) { return Keys.open(p, v.add(0, 1.62, 0), seen.add(0, 0.5, 0)); }
     private double reach() { return p.entityInteractionRange(); }
+    private double up() { return 1.62 + 1.25 + reach() - 0.3; }
     private String name() { return foe.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT); }
     private String tally() { return killed + " " + what + " in " + (p.tickCount - from) / 20 + " s, " + Math.round(lost) + " health lost"; }
     static String at(Vec3 v) { return BlockPos.containing(v).toShortString().replace(",", ""); }

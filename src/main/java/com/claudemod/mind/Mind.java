@@ -258,7 +258,7 @@ public final class Mind {
     private final Map<net.minecraft.world.level.block.Block, BlockPos> far = new LinkedHashMap<>();
     /** What he said he's watching for: told as it comes into his sight, and it wakes him. */
     final com.claudemod.director.Lookout lookout = new com.claudemod.director.Lookout();
-    private void watch() { String s = g.tickCount % 20 == 15 ? lookout.tick(g) : null; if (s != null) event("[world] In sight now, what you're watching for: " + s + ".", true); }
+    private void watch() { String s = g.tickCount % 20 == 15 ? lookout.tick(g) : null; if (s != null) event("[world] In sight now, what you're watching for: " + s + ".", lookout.fresh); }
     /** What has a name to him, by world: a structure he made out (the last he saw of it), and a block to use he set down himself (his). */
     record Place(String what, BlockPos at, boolean his) {}
     private final Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, List<Place>> places = new java.util.HashMap<>();
@@ -308,7 +308,7 @@ public final class Mind {
             while (said.find()) if (Math.abs(Integer.parseInt(said.group(1)) - m.distanceTo(g)) <= 2) { catches(m.getType(), id, m.blockPosition(), 64); break; } /* (that one, and no other behind a wall nearer by) */ }
     }
     /** That's his from now on. True: he had it, twice as far off. */
-    private boolean catches(Object what, String name, BlockPos at, double r) {
+    public boolean catches(Object what, String name, BlockPos at, double r) {
         double foe = what instanceof net.minecraft.world.entity.EntityType<?> k && !k.getCategory().isFriendly() ? Math.sqrt(at.distSqr(g.blockPosition())) : 0; boolean nearer = foe > 0 && caught.removeIf(c -> c.foe > 0 && same(c, name, at));
         caught.add(new Caught(name, here(at), r, g.tickCount, !(what instanceof net.minecraft.world.level.block.Block), foe)); return nearer;
     }

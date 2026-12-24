@@ -298,7 +298,7 @@ public final class Perception {
             ClaudeEntity g = ref.get(); if (g == null || only != null && g != only || g.isRemoved() || g.level() != lv) continue;
             double d = g.getEyePosition().distanceTo(at); if (d > range) continue;
             Entity src0 = from;
-            if (src0 == null && (g.clicking() || src == SoundSource.PLAYERS && g.position().distanceToSqr(at) < 0.01)) continue; // his own: the sound of a click of his in mid-use (his bucket poured or filled, a block set), or a player's sound from the very spot he stands on (his steps, his meal, his bucket). "Whatever stands where the sound came from" gave those to the zombie standing on him, and his sword was drawn for it in the middle of the bucket's use (World 21's copy 12-17 08:13:04, stage 2583)
+            if (src0 == null && (g.clicking() || src != SoundSource.HOSTILE && g.position().distanceToSqr(at) < 0.01)) continue; // his own: the sound of a click of his in mid-use (his bucket poured or filled, a block set), or a sound from the very spot he stands on (his steps, his meal, his bucket, his throw: that one's on the channel of the creatures, stage 3142). "Whatever stands where the sound came from" gave those to the zombie standing on him, and his sword was drawn for it in the middle of the bucket's use (World 21's copy 12-17 08:13:04, stage 2583)
             if (src0 == null) { // whose it is: whatever stands where the sound came from
                 double best = 1.0;
                 for (Entity e : lv.getEntities(g, new AABB(at, at).inflate(1.0), Entity::isAlive)) { double dd = e.position().distanceTo(at); if (dd < best) { best = dd; src0 = e; } }

@@ -62,11 +62,15 @@ public final class Lookout {
         for (var tag : Knowledge.tags(reg, w)) for (var x : reg.getTagOrEmpty(tag)) out.add(x.value());
         return out;
     }
+    /** Whether what the last look found is a find of its own, and no more of a herd he was told of (as with blocks: the same find). A hostile one always is. */
+    public boolean fresh;
     private String sighted(ClaudeEntity g, Collection<Kind> kinds, boolean all) {
-        Map<String, List<BlockPos>> found = new LinkedHashMap<>(); ServerLevel level = (ServerLevel) g.level();
-        for (Kind k : kinds) { for (BlockPos q : blocks(g, level, k, all)) found.computeIfAbsent(Knowledge.id(level.getBlockState(q).getBlock()), x -> new ArrayList<>()).add(q);
+        Map<String, List<BlockPos>> found = new LinkedHashMap<>(); ServerLevel level = (ServerLevel) g.level(); fresh = false;
+        for (Kind k : kinds) { for (BlockPos q : blocks(g, level, k, all)) { fresh = true; found.computeIfAbsent(Knowledge.id(level.getBlockState(q).getBlock()), x -> new ArrayList<>()).add(q); }
             for (Entity e : Perception.known(g, Entity.class, e -> (k.mobs.contains(e.getType()) || e instanceof ItemEntity i && k.items.contains(i.getItem().getItem()) || e instanceof Player p && p.getGameProfile().getName().equalsIgnoreCase(k.person)) && Perception.seesNow(g, e))) {
                 Integer last = k.seen.put(e.getUUID(), g.tickCount); if (last != null && g.tickCount - last <= AGAIN) continue;
+                fresh |= !(e instanceof net.minecraft.world.entity.Mob) || !e.getType().getCategory().isFriendly() || k.seen.entrySet().stream().noneMatch(s -> !s.getKey().equals(e.getUUID()) && g.tickCount - s.getValue() <= AGAIN && level.getEntity(s.getKey()) instanceof Entity o && o.getType() == e.getType() && o.closerThan(e, 32));
+                if (e instanceof net.minecraft.world.entity.Mob) g.mind.catches(e.getType(), Knowledge.id(e.getType()), e.blockPosition(), 64); // (its voice is no news after that)
                 found.computeIfAbsent(e instanceof Player p ? p.getGameProfile().getName() : Knowledge.id(e instanceof ItemEntity i ? BuiltInRegistries.ITEM.getKey(i.getItem().getItem()) : BuiltInRegistries.ENTITY_TYPE.getKey(e.getType())) + (e instanceof ItemEntity ? " (lying there)" : ""), x -> new ArrayList<>()).add(e.blockPosition()); } }
         met.clear(); if (found.isEmpty()) return null; BlockPos me = g.blockPosition(); List<String> out = new ArrayList<>();
         found.forEach((id, at) -> { at.sort(Comparator.comparingDouble(q -> q.distSqr(me))); out.add(id + " at " + Primitives.xyz(at.get(0)) + " (" + (int) Math.sqrt(at.get(0).distSqr(me)) + " off)" + (at.size() > 1 ? " and " + (at.size() - 1) + " more" : "")); });

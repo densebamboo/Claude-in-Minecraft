@@ -51,7 +51,7 @@ final class DigOut implements Move {
         ServerLevel l = g.serverLevel(); Vec3 eye = g.getEyePosition(); int feet = g.blockPosition().getY(); BlockPos best = null; double most = Double.MAX_VALUE;
         for (BlockPos p : BlockPos.betweenClosed(a, b)) {
             if (left.containsKey(p) || l.isLoaded(p) && l.getBlockState(p).getShape(l, p).isEmpty()) continue;
-            double off = Math.sqrt(p.distToCenterSqr(eye)) + 1000 * Math.max(0, feet - p.getY()) + (Collect.on(g.position(), p) ? 500 : 0); if (off >= most || Dig.sight(g, eye, p) == null && (off += 100) >= most) continue;
+            double off = Math.sqrt(p.distToCenterSqr(eye)) + 1000 * Math.max(0, feet - p.getY()) + (Collect.on(g, p) ? 500 : 0); if (off >= most || Dig.sight(g, eye, p) == null && (off += 100) >= most) continue;
             String no = Collect.stands(g, p, theirs, hot); if (no != null) { left.put(p.immutable(), no); continue; }
             best = p.immutable(); most = off;
         }

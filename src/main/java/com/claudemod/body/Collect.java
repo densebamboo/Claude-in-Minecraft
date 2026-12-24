@@ -125,7 +125,7 @@ final class Collect implements Move {
     private Look near(ClaudeEntity g, boolean bare) {
         if (!bare) under = null;
         return new Look(s -> is.test(s) && Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null))) != bare, p -> {
-            if (left.containsKey(p)) return false; String no = bare ? "with what's on you it gives nothing" : all != null && all.stream().noneMatch(c -> p.distSqr(c) <= 36) ? none : stands(g, p, theirs, hot); if (no == null && hot && Place.slot(g, Tunnel::rubble) < 0 && Dig.lava(g, p, closed) != null) no = "lava is against it, and there's no stone or dirt on you to close that with: it runs in as the block breaks, and what falls out burns"; if (no != null) { left.put(p, no); return bare; } if (on(g.position(), p)) { under = p; return false; } return true; });
+            if (left.containsKey(p)) return false; String no = bare ? "with what's on you it gives nothing" : all != null && all.stream().noneMatch(c -> p.distSqr(c) <= 36) ? none : stands(g, p, theirs, hot); if (no == null && hot && Place.slot(g, Tunnel::rubble) < 0 && Dig.lava(g, p, closed) != null) no = "lava is against it, and there's no stone or dirt on you to close that with: it runs in as the block breaks, and what falls out burns"; if (no != null) { left.put(p, no); return bare; } if (on(g, p)) { under = p; return false; } return true; });
     }
     private record Part(LevelChunkSection cells, BlockPos at, double off) { }
     /** The look for the nearest of a kind he has seen, of those that are `ok`: `best`, null for none, once `run` says it's over. Ring by ring of chunks out from him, over as many ticks as it takes.
@@ -167,7 +167,10 @@ final class Collect implements Move {
             return java.util.Arrays.copyOf(out, many);
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }
-    static boolean on(Vec3 feet, BlockPos p) { return BlockPos.containing(feet.x, feet.y - 0.1, feet.z).equals(p); }
+    /** That block bears him now: the game's own word on it, not the block under his middle. (Death 8 of 12-24, 39 down: two thousandths of him on the last of his bridge, he dug it.) */
+    static boolean on(ClaudeEntity g, BlockPos p) { return g.onGround() ? g.getOnPos().equals(p) : on(g.position(), p); }
+    /** Some of him is over that block there. (By his middle he was off it already, right where it still held him.) */
+    static boolean on(Vec3 feet, BlockPos p) { return Math.abs(feet.x - p.getX() - 0.5) < 0.8 && Math.abs(feet.z - p.getZ() - 0.5) < 0.8 && net.minecraft.util.Mth.floor(feet.y - 0.1) == p.getY(); }
     /** Not walled in on every side he looks at it from (or could, leaning out). */
     private static boolean open(ServerLevel l, BlockPos p, Vec3 eye) { for (Direction d : Direction.values()) if ((eye.x - p.getX() - 0.5) * d.getStepX() + (eye.y - p.getY() - 0.5) * d.getStepY() + (eye.z - p.getZ() - 0.5) * d.getStepZ() > -0.3 && !l.getBlockState(p.relative(d)).canOcclude()) return true; return false; }
     static final String LAVA = "there's lava against it";

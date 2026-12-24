@@ -31,7 +31,7 @@ final class Tidy implements Move {
             set.entrySet().removeIf(e -> FarSight.there(l, e.getKey().getX() >> 4, e.getKey().getZ() >> 4) && !l.getBlockState(e.getKey()).is(e.getValue()));
             todo = new ArrayList<>(set.keySet().stream().filter(which).toList()); BlockPos at = g.blockPosition();
             if (todo.isEmpty()) return End.done("nothing you set on your way stands there");
-            if (todo.stream().anyMatch(p -> Collect.on(g.position(), p))) off = new Walk(() -> at, 64, v -> todo.stream().noneMatch(p -> Collect.on(v, p)), true, false).known(true); // (death 39: at the open end of his bridge he took it from the solid side to his own feet, 12 down)
+            if (todo.stream().anyMatch(p -> Collect.on(g, p))) off = new Walk(() -> at, 64, v -> todo.stream().noneMatch(p -> Collect.on(v, p)), true, false).known(true); // (death 39: at the open end of his bridge he took it from the solid side to his own feet, 12 down)
         }
         if (off != null) { if (off.tick(g, k) == null) return null; off = null; }
         if (!sorted) { sorted = true; todo.sort(Comparator.<BlockPos>comparingInt(p -> -p.getY()).thenComparingDouble(p -> -p.distToCenterSqr(g.position()))); }
@@ -42,8 +42,8 @@ final class Tidy implements Move {
                 now = null;
             }
             if (!todo.isEmpty()) { // (off it first, where there's a spot to do it from)
-                BlockPos at = todo.get(0); if (stays && Collect.on(g.position(), at) && !shallow(g, at)) { stays = false; left.put(todo.remove(0), "you stand on it, with no way off and no ground close under it"); continue; }
-                now = Collect.on(g.position(), at) && !stays ? Dig.aside(g, at) : new Dig(at, null, false, true); continue;
+                BlockPos at = todo.get(0); if (stays && Collect.on(g, at) && !shallow(g, at)) { stays = false; left.put(todo.remove(0), "you stand on it, with no way off and no ground close under it"); continue; }
+                now = Collect.on(g, at) && !stays ? Dig.aside(g, at) : new Dig(at, null, false, true); continue;
             }
             fell.removeIf(i -> !i.isAlive() || i.distanceTo(g) > 8); // (what fell into a gorge stays there)
             if (fell.stream().anyMatch(i -> !i.onGround() && !i.isInWater())) return null; // (still falling)
@@ -51,6 +51,8 @@ final class Tidy implements Move {
             String no = Collect.stays(g, left, s -> !s.isAir()); return no.isEmpty() ? End.done("you took back " + back) : End.cant("you took back " + back + no);
         }
     }
+    /** What lies under it, for all he has seen. */
+    static String deep(ClaudeEntity g, BlockPos at) { int n = 1; while (Way.seen(g, at.below(n)) && g.level().getBlockState(at.below(n)).isAir()) n++; return Way.seen(g, at.below(n)) ? n + " deep, onto " + Way.name(g.level().getBlockState(at.below(n))) : "farther than you've seen"; }
     /** Ground right under that block, or water, and he has seen it: down with it he comes to no harm. (A tower: the next of its own.) */
     static boolean shallow(ClaudeEntity g, BlockPos at) {
         for (int n = 1; n <= g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); n++) { if (!Way.seen(g, at.below(n))) return false; var s = g.level().getBlockState(at.below(n)); if (!s.getFluidState().isEmpty()) return s.getFluidState().is(FluidTags.WATER); if (!s.getCollisionShape(g.level(), at.below(n)).isEmpty()) return true; }

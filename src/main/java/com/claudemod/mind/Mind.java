@@ -187,9 +187,8 @@ public final class Mind {
             event(Tools.arrival(g, them), false); } // (how things stand is no reason to speak: every restart had him greet and ask what's up)
         talk(); ClaudeLife.mindTick(g, them);
         body(them); begins(); untold(); wear(); given(); watch(); gazing = gaze(them);
-        if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, " + (gap(g).isEmpty() ? "safe" : "but" + gap(g)) + (g.coverStays() ? ". You stay in there till you say otherwise: go anywhere, or `stop` with only \"cover\"" : ". Your body climbs out by itself " + (g.reflexCover() != 0 ? "once what's about has gone" : "when it's light"))); Job.close(g); } } // (a night in cover is no job for a pair of hands)
-        if (hands != null && hands.job.ended >= 0) end();
-        while (hands == null && !line.isEmpty()) { Call c = line.poll(); if (!begin(c)) fall(c); }
+        if (hands != null && hands.job.ended < 0 && !ClaudeLife.handsFree(g) && onlyCover()) { Job.said(g, "you're shut in, " + (gap(g).isEmpty() ? "safe" : "but" + gap(g)) + (g.coverStays() ? ". You stay in there till you say otherwise: go anywhere, or `stop` with only \"cover\"" : ". Your body climbs out by itself " + (g.reflexCover() != 0 ? "once what's about has gone" : "when it's light"))); Job.close(g); } // (a night in cover is no job for a pair of hands)
+        next();
         if (hands != null) { headway(); ending(); overdue(); } else { along(); safe(); }
         eyes();
         for (Call c : List.copyOf(owed.values())) if (c.name.equals("wait") && g.tickCount - c.at >= 20 * Math.min(WAIT_MAX, Tools.num(c.in, "timeout_seconds", WAIT_MAX)))
@@ -197,6 +196,13 @@ public final class Mind {
         if (bad != null && g.tickCount - badAt == 10 && hands != null && owed.containsKey(hands.id)) wake = true; // (what failed is back, and he reads it once nothing of that answer is open any more)
         if (unheard && hands == null && line.isEmpty() && talk.hears()) wake = true; // (he put nothing after it: then the end itself is what he hears next)
         talk.tick();
+    }
+
+    /** Once his hands are free: how it went, and the next in his line begins. */
+    public void next() {
+        if (hands != null && hands.job.ended < 0 && ClaudeLife.handsFree(g)) Job.close(g);
+        if (hands != null && hands.job.ended >= 0) end();
+        while (hands == null && !line.isEmpty()) { Call c = line.poll(); if (!begin(c)) fall(c); }
     }
 
     /** An end he hasn't been told yet, that goes along with the next thing. */

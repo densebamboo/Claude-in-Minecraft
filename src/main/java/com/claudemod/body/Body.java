@@ -73,12 +73,13 @@ public final class Body {
     public void tick() {
         Keys k = new Keys(); var was = world; world = g.level().dimension(); if (was != world) { in(world); set.clear(); jump = null; }
         fall.tick(keys, was != world); boolean stands = g.onGround() || g.isInWater() || g.onClimbable() || g.isPassenger(); /* (a seat is footing: taken for a leap without an end, his feet stayed with the click that got him on, and no new word of his was done) */ if (stands) jump = null;
-        Move on = jump != null ? jump : move; boolean feet = jump != null && (jump != move || reflex.fights());
+        Move on; boolean feet, next; do { next = false; on = jump != null ? jump : move; feet = jump != null && (jump != move || reflex.fights());
         if (on != null && (feet || was != world || !reflex.fights())) { // (what waits gets no turn: a hoglin that fell past the spot ended a `place`)
             End e; if (was != null && was != world) e = End.cant("you're in the " + world.location().getPath() + " now, and that was for the " + was.location().getPath()); else try { e = on.tick(g, k); } catch (RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.error("[Claude body] {} broke (Body.tick)", on.now(), x); e = End.cant("something in your own body broke at it: " + x); k = new Keys(); }
             if (feet) { Keys all = k; k = new Keys(); k.walk = all.walk; k.sprint = all.sprint; k.look = all.look; if (jump != move) stood = g.position(); }
-            else if (e != null) { move = null; Job j = Job.on(g); if (j != null) j.end = e.ok() ? e : because(e); }
-        } else k.look = g.getLookControl().wanted(); // (whoever speaks to him, a sound: Mind.gaze, Perception)
+            else if (e != null) { move = null; Job j = Job.on(g); if (j != null) j.end = e.ok() ? e : because(e);
+                if (jump == null && was == world && g.mind != null) { g.mind.next(); next = move != null; if (next) k = new Keys(); } } // (what he said in one go loses no tick between: stage 3430)
+        } else k.look = g.getLookControl().wanted(); /* (whoever speaks to him, a sound: Mind.gaze, Perception) */ } while (next);
         his = k.copy(); boolean waits = on != null && !feet && was == world && reflex.fights();
         reflex.tick(k); if (stands && !reflex.holds()) jump = move; if ((k.slot > 8 /* (the tick he has his pack open: no key takes him on or stops him) */ || k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) && !k.sneak) { boolean hangs = hangs(g); if (hangs || slides()) { k.sneak = true; reflex.because(hangs ? "you hold on: with no key held you'd slide down it" : "standing, you'd slide over the edge there"); } } /* (hangs: between two orders he slid off the end of a vine, 30 down into lava) */ Window.keys(g, k); keys = k; k.press(g); own(his, k, waits); left.tick(g);
     }

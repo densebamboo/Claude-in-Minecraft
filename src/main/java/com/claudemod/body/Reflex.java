@@ -87,7 +87,10 @@ public final class Reflex {
     /** A hit of its would throw him down there. (Could it where he stands as it is, a step along that edge is no worse, and he set no block at a deck's end any more; a shot reaches all of that edge.) */
     boolean downs(Mob m, Vec3 v) { return hits(m, v) && tosses(m, v) && v.distanceTo(at(m)) < at(m).distanceTo(p.position()) - (!shoots(m) && tosses(m, p.position()) ? 2 : 0); }
     /** He was told of that one, and has given his word since: what he says then counts, for as long as he's at it, and five seconds more for the next. */
-    private boolean braves(Mob m) { Body b = Body.of(p); if (b.move == null && p.tickCount - b.word > 100) return false; Integer told = deadly.get(m); int[] on = known.get(m); return told != null && b.read > told && b.read - told < 1200 || on != null && b.read > on[0] && b.read - on[1] < 100; }
+    private boolean braves(Mob m) { Body b = Body.of(p); int[] on = known.get(m); return dared(m) || word() && on != null && b.read > on[0] && b.read - on[1] < 100; }
+    private boolean word() { Body b = Body.of(p); return b.move != null || p.tickCount - b.word <= 100; }
+    /** He was told that a hit of that one throws him down, or kills him on his way, and has given his word since. (That it's on him isn't that: he said `place` six ticks after he heard of a hoglin, and stood at the end of his deck till it threw him off; stage 3297) */
+    private boolean dared(Mob m) { Body b = Body.of(p); Integer told = deadly.get(m); return word() && told != null && b.read > told && b.read - told < 1200; }
     /** What his body does about that one he has been told: from when, and till when it was at it. */
     private final Map<Mob, int[]> known = new java.util.WeakHashMap<>();
     /** Nearer than he is now, and as near as it shoots, or as it comes up while he sees it, stops and turns. */
@@ -228,18 +231,19 @@ public final class Reflex {
     /** One is near whose hit would throw him down from where he stands (deaths 55, 60, 62, 63, 67, 68 and 71): on his way he gets to where it's half as open, or sets a block between them; at some work of his the block comes first. False: nothing like that, or neither can be had, or he was told and ordered it all the same. */
     private boolean brink(Keys k, Move his) {
         boolean goes = his instanceof Walk || k.work == null && k.walk.horizontalDistanceSqr() > 1e-6;
-        Mob m = his instanceof Fight || duel != null /* (each step of a fight reckons with the edge already; taken out of it he had his shield down) */ || his != null && his.stays() || leaps() || p.isInWater() || p.isPassenger() ? null : nearest(16, x -> (shoots(x) || x.distanceTo(p) < 8) && !braves(x) && p.hasLineOfSight(x) && (lean > 0 || (goes || !shoots(x) ? tosses(x, p.position()) : tosses(x, p.position(), 3) /* (standing there, no fall is worth it) */)));
+        Mob m = his instanceof Fight || duel != null /* (each step of a fight reckons with the edge already; taken out of it he had his shield down) */ || his != null && his.stays() || leaps() || p.isInWater() || p.isPassenger() ? null : nearest(16, x -> (shoots(x) || x.distanceTo(p) < 8) && !dared(x) && p.hasLineOfSight(x) && (lean > 0 || (goes || !shoots(x) ? tosses(x, p.position()) : tosses(x, p.position(), 3) /* (standing there, no fall is worth it) */)));
         if (m == null) { firm = null; lean = 0; return false; } BlockPos at = p.blockPosition(); int half = open(at) / 2;
         if (!goes && covers(k, m, true)) return true;
         if (firm == null && p.onGround() && p.tickCount >= sought) { sought = p.tickCount + 10; if (way(at, 8, c -> !solid(c) && !solid(c.above()) && Fight.ground(p, Vec3.atBottomCenterOf(c)) && m.distanceToSqr(Vec3.atBottomCenterOf(c)) > 4, c -> stands(c) && open(c) <= half && m.distanceToSqr(Vec3.atBottomCenterOf(c)) > 6) != null) { BlockPos to = end; firm = new Walk(() -> to, 0.5); firm.full = java.util.List.of(m); } }
-        if (firm != null) { Keys to = new Keys(); End e = firm.tick(p, to); if (e == null) { by(k, to); does = "a hit of its would throw you down from here: you get to firmer ground first"; note(m, k); return true; } firm = null; }
+        if (firm != null) { Keys to = new Keys(); End e = firm.tick(p, to); if (e == null) { by(k, to); rim(m, k, ": you get to firmer ground first"); return true; } firm = null; }
         return goes && covers(k, m, false);
     }
     /** The slot of the block he sets before him by himself; -1: none, or only such as take him half a minute to dig away (obsidian with an iron pickaxe: 42 s in his own cover, stage 3403). */
     private int cover() { int s = Walk.block(p); if (s < 0) return s; var b = ((net.minecraft.world.item.BlockItem) p.getInventory().getItem(s).getItem()).getBlock().defaultBlockState(); return Dig.ticks(p, b, b.getDestroySpeed(p.level(), p.blockPosition()), p.getInventory().getItem(Dig.tool(p, b, null))) > 600 ? -1 : s; }
+    private void rim(Mob m, Keys k, String so) { does = "a hit of its would throw you down from here" + so; note(m, k); news(java.util.List.of(m)); }
     private boolean covers(Keys k, Mob m, boolean leans) {
-        if (!p.onGround()) return false; boolean none = cover() < 0; if (none || !shuts(k, m) && !(leans && leans(k, m))) { if (none) { does = "a hit of its would throw you down from here, and you have no block to set between you that you'd get away again"; note(m, k); does = null; } return false; }
-        keeps = true; does = "a hit of its would throw you down from here: you set a block between it and you"; note(m, k); return true;
+        if (!p.onGround()) return false; boolean none = cover() < 0; if (none || !shuts(k, m) && !(leans && leans(k, m))) { if (none) { rim(m, k, ", and you have no block to set between you that you'd get away again"); does = null; } return false; }
+        keeps = true; rim(m, k, ": you set a block between it and you"); return true;
     }
     /** Something is on him: a fact for his mind, each kind of it once; not what he's fighting because he said so. */
     /** He leaves the ground now, that lands before he's down again, and there's a drop on his way or where it throws him: deaths 45, 47 and 51, never the damage, always the fall. He takes it standing, his shield up, and goes right after it. */

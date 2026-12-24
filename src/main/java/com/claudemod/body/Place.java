@@ -62,7 +62,7 @@ final class Place implements Move {
             if (Direction.stream().allMatch(d -> g.level().getBlockState(at.relative(d)).getShape(g.level(), at.relative(d)).isEmpty())) return End.cant("there's nothing beside " + spot + " to set it against");
         }
         if (walk == null) walk = new Walk(() -> at, 6, v -> !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && click(g, Dig.eye(g, v), Dig.eye(g, v).y - v.y, at, t, ok) != null, foot, false).known(foot);
-        End e = walk.tick(g, k); return e == null || e.ok() ? null : End.cant("you find no spot round " + spot + " to stand on from where a click sets " + what + " down there");
+        End e = walk.tick(g, k); return e == null || e.ok() ? null : End.cant("you find no spot round " + spot + " to stand on from where a click sets " + what + " down there: " + e.says());
     }
 
     // ------------------------------------------------------------------ for every move that sets blocks

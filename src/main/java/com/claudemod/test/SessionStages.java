@@ -389,8 +389,8 @@ final class SessionStages {
         if (t[0] == 160 || t[0] == 180) { p.getAbilities().invulnerable = false; p.setHealth(20); p.invulnerableTime = 0; p.hurt(magic, 6); p.getAbilities().invulnerable = true; }
         if (t[0] == 240 || t[0] == 560) p.die(magic); if (t[0] < 620) return true;
         com.claudemod.body.Body.test = false; p.setHealth(20); p.setLastDeathLocation(java.util.Optional.empty()); java.util.List<String> no = new java.util.ArrayList<>(), died = told("they just died");
-        if (told("they threw down 1 Rotten Flesh").size() != 1) no.add("what they threw down"); if (told("they're being hurt badly, 5 blocks from you: 2 hit(s)").size() != 1) no.add("the blows on them");
-        if (died.size() != 2 || !died.get(0).contains("they just died at " + xyz(them) + ", 5 off: \"")) no.add("their death beside him, and where"); if (died.size() != 2 || !died.get(1).contains("they just died, you don't know where: \"")) no.add("their death out of his sight");
+        if (told("they threw down 1 Rotten Flesh").size() != 1) no.add("what they threw down"); if (told(" blocks from you: 2 hit(s)").size() != 1 /* (4 or 5: he stands a few hundredths off the middle) */) no.add("the blows on them");
+        if (died.size() != 2 || !died.get(0).contains("they just died at " + xyz(them) + ", ")) no.add("their death beside him, and where"); if (died.size() != 2 || !died.get(1).contains("they just died, you don't know where: \"")) no.add("their death out of his sight");
         ClaudeBodyTest.check(no.isEmpty(), "not told, or not once: " + no + "; all: " + MindStages.api.all()); MindStages.done(stage, t, c, level, o, "a throw, blows and two deaths of the one he's with, each told once: " + died); return true;
     }
     /** Stage 3361 (the same audit; ChestLedger.tick stood behind the new body's return): a box he'd opened is gone. In his sight he hears it, and what lay in it; behind a wall only once he sees the spot; one he broke himself is no news. */

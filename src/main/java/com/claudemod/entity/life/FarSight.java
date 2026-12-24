@@ -428,9 +428,12 @@ public final class FarSight {
     }
     /** (tests) those rays now, and how many of them. */
     public static int shipsForTest(ClaudeEntity g, ServerLevel level) { int n = view(g).ways.size(); ships(g, level); return n - view(g).ways.size(); }
-    public static BlockHitResult elsewhere(ClaudeEntity g, ServerLevel level, Vec3 from, Vec3 d, double far) {
+    /** Where he has seen a ship's blocks, one of each few, so near that he could be on it. */
+    public static List<BlockPos> decks(ClaudeEntity g) { return stood(g).values().stream().filter(s -> s.off != null && s.at.closerThan(g.blockPosition(), 48)).map(Stood::at).toList(); }
+    public static BlockHitResult elsewhere(ClaudeEntity g, ServerLevel level, Vec3 from, Vec3 d, double far) { return elsewhere(g, level, from, d, far, net.minecraft.world.level.ClipContext.Block.OUTLINE); }
+    public static BlockHitResult elsewhere(ClaudeEntity g, ServerLevel level, Vec3 from, Vec3 d, double far, net.minecraft.world.level.ClipContext.Block by) {
         Vec3 to = from.add(d.scale(far)); if (net.minecraft.world.level.BlockGetter.traverseBlocks(from.scale(1 / 16.0), to.scale(1 / 16.0), level, (l, c) -> there(l, c.getX(), c.getZ()) ? null : c, l -> null) != null) return null; // (the game's ray gets what land it lacks: chunk by chunk first)
-        BlockHitResult h = level.clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g)); if (h.getType() == net.minecraft.world.phys.HitResult.Type.MISS) return null;
+        BlockHitResult h = level.clip(new net.minecraft.world.level.ClipContext(from, to, by, net.minecraft.world.level.ClipContext.Fluid.NONE, g)); if (h.getType() == net.minecraft.world.phys.HitResult.Type.MISS) return null;
         Vec3 off = Vec3.atCenterOf(h.getBlockPos()).subtract(from); double along = off.dot(d); return along > -2 && along < far + 2 && off.subtract(d.scale(along)).lengthSqr() < 4 ? null : h;
     }
     /** One thing standing there, as much of it as he has seen: how big, how far, the nearest of it. */

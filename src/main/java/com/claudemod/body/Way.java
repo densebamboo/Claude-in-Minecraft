@@ -52,7 +52,7 @@ final class Way {
 
     /** What a cell is to him. floor: how high his feet are in it. low: room for him only crouched. lying: water with a block over it, room for him only as he swims. why, at: what shuts it, and where that is: in it, over it or under it. */
     static final class Cell {
-        Kind kind = Kind.AIR; double floor, slow = 1; boolean stair, door, wet, low, lying; BlockState why; BlockPos at;
+        Kind kind = Kind.AIR; double floor, slow = 1; boolean stair, door, wet, low, lying, /** A ship's block is in it: nothing of the land, he doesn't dig there. */ deck; BlockState why; BlockPos at;
         /** His hands' doing: something had to go to stand there, a block of his had to go under it. */
         boolean dug, set, /** Sand or gravel with nothing to hold it: whatever moves beside it, down it goes. */ loose, /** He comes down there into his own bucket of water. */ poured, /** His block out over an edge, and what's under it he can't see yet. */ blind, /** A portal with nothing under it: it takes him at a touch, he needs no ground there. (12-24 03:40, the End's: "there's nothing to stand on".) */ out;
         boolean open() { return kind != Kind.SHUT && kind != Kind.UNSEEN; }
@@ -323,7 +323,7 @@ final class Way {
     private double price(int x, int y, int z) {
         long k = BlockPos.asLong(x, y, z); if (prices.containsKey(k)) return prices.get(k); BlockPos p = new BlockPos(x, y, z); double v = Double.POSITIVE_INFINITY;
         if (cell(x, y, z).kind == Kind.UNSEEN) v = stone; // (rock, for all he knows)
-        else { BlockState s = state(p); float hard = s.getDestroySpeed(l, p); boolean lava = harms(s) || holds(p);
+        else if (!cell(x, y, z).deck) { BlockState s = state(p); float hard = s.getDestroySpeed(l, p); boolean lava = harms(s) || holds(p);
             if (!lava && shape(s, p).high == 0) v = 0; else if (!lava && hard >= 0 && !s.hasBlockEntity() && (hands.theirs || Owners.stays(g, p) == null)) v = Dig.ticks(g, s, hard, g.getInventory().getItem(Dig.tool(g, s, null))) + NEAT; }
         prices.put(k, v); return v;
     }
@@ -494,7 +494,7 @@ final class Way {
         PathType t = s.getBlockPathType(l, q, null); return t == PathType.LAVA || t == PathType.DAMAGE_FIRE || t == PathType.DAMAGE_OTHER; // (a mod's block says so itself)
     }
 
-    Cell cell(int x, int y, int z) { long k = BlockPos.asLong(x, y, z); Cell c = cells.get(k); if (c == null) cells.put(k, c = read(x, y, z)); return c; }
+    Cell cell(int x, int y, int z) { long k = BlockPos.asLong(x, y, z); Cell c = cells.get(k); if (c == null) { cells.put(k, c = read(x, y, z)); g.deck().over(c, x, y, z); } return c; }
     private Cell read(int x, int y, int z) {
         Cell c = new Cell(); c.floor = y; if (y >= l.getMaxBuildHeight()) return c;
         if (y < l.getMinBuildHeight()) { q.set(x, y, z); return shut(c, Blocks.VOID_AIR.defaultBlockState()); } // (without its block and place `go "99 -60 -8"` broke in him, three times in the End, 12-24 04:37)

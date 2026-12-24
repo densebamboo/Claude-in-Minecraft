@@ -28,12 +28,14 @@ final class Ghost {
     boolean hair;
     /** Creatures round him: what he runs into pushes him off (Entity.push). A leap for pace into a hoglin on a ledge ended beside the ledge, in lava (death 67). shortcut: they stay where they stand now; one that comes at him is the reflex's. */
     List<? extends Entity> near = List.of();
+    /** A ship is by him. shortcut: on paper it stands still. */
+    private final Deck deck;
 
     Ghost(ServerPlayer p) {
         this.p = p; l = p.level(); at = p.position(); v = p.getDeltaMovement(); ground = p.onGround(); fell = p.fallDistance;
-        pace = p.getAttributeValue(Attributes.MOVEMENT_SPEED) / (p.isSprinting() ? 1.3 : 1); jump = p.getAttributeValue(Attributes.JUMP_STRENGTH) + p.getJumpBoostPower(); step = p.maxUpStep(); size = p.getDimensions(Pose.STANDING); look();
+        pace = p.getAttributeValue(Attributes.MOVEMENT_SPEED) / (p.isSprinting() ? 1.3 : 1); jump = p.getAttributeValue(Attributes.JUMP_STRENGTH) + p.getJumpBoostPower(); step = p.maxUpStep(); size = p.getDimensions(Pose.STANDING); deck = p instanceof com.claudemod.entity.ClaudeEntity g && g.deck().near() ? new Deck(g) : null; look();
     }
-    Ghost(Ghost o) { p = o.p; l = o.l; pace = o.pace; jump = o.jump; step = o.step; size = o.size; keys = o.keys; at = o.at; v = o.v; ground = o.ground; water = o.water; climbs = o.climbs; bumped = o.bumped; web = o.web; fell = o.fell; slow = o.slow; near = o.near; }
+    Ghost(Ghost o) { p = o.p; l = o.l; deck = o.deck; pace = o.pace; jump = o.jump; step = o.step; size = o.size; keys = o.keys; at = o.at; v = o.v; ground = o.ground; water = o.water; climbs = o.climbs; bumped = o.bumped; web = o.web; fell = o.fell; slow = o.slow; near = o.near; }
 
     /** Crouched from here on. */
     void crouch() { size = p.getDimensions(Pose.CROUCHING); keys = p.getAttributeValue(Attributes.SNEAKING_SPEED); }
@@ -70,7 +72,8 @@ final class Ghost {
     /** A wall only brushed keeps him sprinting (LocalPlayer.isHorizontalCollisionMinor). */
     private static boolean minor(Vec3 got, Vec3 dir) { double a = got.horizontalDistance(); return dir != null && a > 1e-5 && (got.x * dir.x + got.z * dir.z) / a > Math.cos(0.13962634); }
 
-    private Vec3 move(Vec3 want) {
+    private Vec3 move(Vec3 want) { Vec3 got = land(want), to = deck == null ? null : deck.step(at, v, want, ground, size).subtract(at); return to == null || to.distanceToSqr(got) < 1e-8 ? got : to; }
+    private Vec3 land(Vec3 want) {
         AABB box = size.makeBoundingBox(at); Vec3 got = Entity.collideBoundingBox(p, want, box, l, List.of());
         if ((got.x != want.x || got.z != want.z) && (ground || want.y < 0 && got.y != want.y)) { // (up a step he can walk up)
             AABB low = want.y < 0 ? box.move(0, got.y, 0) : box; Vec3 up = Entity.collideBoundingBox(p, new Vec3(0, step, 0), low, l, List.of()), over = Entity.collideBoundingBox(p, new Vec3(want.x, 0, want.z), low.move(up), l, List.of());

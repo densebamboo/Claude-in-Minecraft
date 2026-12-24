@@ -57,6 +57,7 @@ final class Dig implements Move {
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         BlockState s = g.level().getBlockState(at);
+        if (how == 0 && was != null && s.getBlock() != was.getBlock() && at.equals(Body.of(g).left.at)) how = 1; // (his button was on it till now: the game broke it in a tick of its own)
         if (how > 0) return End.done(Way.name(was) + " at " + Job.xyz(at) + " is broken" + dropped(g));
         if (how < 0) return End.cant("the game doesn't let you break the " + Way.name(s) + " at " + Job.xyz(at));
         boolean leaps = walk != null && !g.onGround() && !g.isInWater() && !g.onClimbable() || !g.onGround() && swims(g, g.position()); // (his way there comes first: in the jump to set a block under himself he saw the ore, dug at it, came down on no block and began again, 103 times)
@@ -158,18 +159,21 @@ final class Dig implements Move {
 
     /** The left button on a block as the game's client counts it (MultiPlayerGameMode.continueDestroyBlock): a tick to begin, its ticks to break, five more before the next. One that breaks at a touch has no wait. */
     static final class Button {
-        private BlockPos at; private ItemStack with; private float done; private int wait, since; private boolean held;
+        private BlockPos at; private ItemStack with; private float done; private int wait; private boolean held;
 
         /** A tick of it: 1 broken, -1 the game doesn't give it up, 0 still at it. */
         int hold(ClaudeEntity g, BlockHitResult h) {
             ServerLevel l = g.serverLevel(); BlockPos p = h.getBlockPos(); BlockState s = l.getBlockState(p); float step = s.getDestroyProgress(g, l, p); held = true; g.swing(InteractionHand.MAIN_HAND);
             if (wait > 0 && step < 1) return 0;
-            if (!p.equals(at) || with != g.getMainHandItem()) { off(g); at = p; with = g.getMainHandItem(); done = 0; since = g.tickCount; g.gameMode.handleBlockBreakAction(p, Action.START_DESTROY_BLOCK, h.getDirection(), l.getMaxBuildHeight(), 0); if (l.getBlockState(p) == s) return 0; at = null; return 1; }
+            if (!p.equals(at) || with != g.getMainHandItem()) { off(g); at = p; with = g.getMainHandItem(); done = 0; g.gameMode.handleBlockBreakAction(p, Action.START_DESTROY_BLOCK, h.getDirection(), l.getMaxBuildHeight(), 0); if (l.getBlockState(p) == s) return 0; at = null; return 1; }
             float was = done; if ((done += step) < 1) return 0;
             if (was < 1) g.gameMode.handleBlockBreakAction(p, Action.STOP_DESTROY_BLOCK, h.getDirection(), l.getMaxBuildHeight(), 0); boolean there = l.getBlockState(p) == s;
-            if (there && step * (g.tickCount - since - 2) < 1) return 0; // (the game counts it all at the pace of now, off the ground a fifth, and breaks it by itself once that's enough: ServerPlayerGameMode.tick)
+            if (there && waits(g)) return 0; // (it counts it all at the pace of now, off the ground a fifth, and breaks it by itself once that's enough: ServerPlayerGameMode.tick)
             at = null; wait = 6; return there ? -1 : 1;
         }
+        /** The game has taken the dig over and isn't through with it. (Reckoned here, it was a tick early as he came down from a jump: "still there after you dug right through it", nine times on 12-23, and it broke right after.) */
+        private static boolean waits(ClaudeEntity g) { try { return WAITS.getBoolean(g.gameMode); } catch (IllegalAccessException e) { throw new IllegalStateException(e); } }
+        private static final java.lang.reflect.Field WAITS; static { try { WAITS = net.minecraft.server.level.ServerPlayerGameMode.class.getDeclaredField("hasDelayedDestroy"); WAITS.setAccessible(true); } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); } }
         /** Each tick, after his keys. */
         void tick(ClaudeEntity g) { if (!held) off(g); held = false; if (wait > 0) wait--; }
         private void off(ClaudeEntity g) { if (at != null) g.gameMode.handleBlockBreakAction(at, Action.ABORT_DESTROY_BLOCK, net.minecraft.core.Direction.UP, g.level().getMaxBuildHeight(), 0); at = null; }

@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.function.IntConsumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
 import net.minecraft.server.level.ServerLevel;
@@ -94,7 +95,7 @@ final class Dig implements Move {
     private Vec3 stand;
     /** afloat: he digs it so, there's no ground for it. deep: that's what kept him from it, here or at a spot he looked at. */
     private boolean afloat, deep, near = true; private int dives, air;
-    private boolean wet(ClaudeEntity g) { return java.util.Arrays.stream(net.minecraft.core.Direction.values()).anyMatch(d -> g.level().getFluidState(at.relative(d)).is(FluidTags.WATER)); }
+    private boolean wet(ClaudeEntity g) { return Direction.stream().anyMatch(d -> g.level().getFluidState(at.relative(d)).is(FluidTags.WATER)); }
     private boolean swims(ClaudeEntity g, Vec3 v) { boolean d = !afloat && floats(g, v); deep |= d; return d; }
     /** That many ticks a block, as he is just now: his head under water, and afloat. */
     static double wets(ClaudeEntity g, double t) { return g.isUnderWater() ? Math.max(t, (t - 6) / g.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED) * (g.onGround() ? 1 : 5) + 6) : t; }
@@ -133,6 +134,15 @@ final class Dig implements Move {
 
     // ------------------------------------------------------------------ for every move that digs
 
+    /** Lava he sees against that cell. (No reason to leave the block in it: obsidian never lies anywhere else. 12-23 17:15, `collect obsidian` for his portal, over in 0.2 s.) */
+    static BlockPos lava(ClaudeEntity g, BlockPos p, java.util.Set<BlockPos> but) { return Direction.stream().map(p::relative).filter(q -> !but.contains(q) && g.level().getFluidState(q).is(FluidTags.LAVA) && Way.seen(g, q)).findFirst().orElse(null); }
+    /** What closes it, before he breaks that block or right as he has; null: there's none, or he has nothing for it, and then he's told so. tried: where he has been at that. */
+    static Place dam(ClaudeEntity g, BlockPos p, java.util.Set<BlockPos> tried) {
+        BlockPos q = lava(g, p, tried); if (q == null) return null; tried.add(q);
+        int slot = Place.slot(g, Tunnel::rubble); String it = "lava against " + Job.xyz(p); com.claudemod.ClaudeMod.LOGGER.info("[Claude body] {}: {} (Dig.dam)", it, slot < 0 ? "nothing to close it with" : "closed first, at " + Job.xyz(q));
+        if (slot < 0) { if (tried.size() == 1) Body.tell(g, "There's " + it + ", and no stone or dirt on you to close it with: it runs in there. You go on.", true); return null; }
+        var i = (net.minecraft.world.item.BlockItem) g.getInventory().getItem(slot).getItem(); return new Place(q, i, s -> true, Job.id(i));
+    }
     /** What block let it fall. */
     private static final java.util.Map<ItemEntity, net.minecraft.world.level.block.Block> OF = new java.util.WeakHashMap<>();
     static { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockDropsEvent e) -> e.getDrops().forEach(i -> OF.put(i, e.getState().getBlock()))); }

@@ -15,7 +15,7 @@ final class DigOut implements Move {
     /** As much as the game's own /fill takes. */
     static final int MOST = 32768;
 
-    private final BlockPos a, b; private final String with; private final boolean theirs; private boolean foot; private Dig now; private BlockPos at; private boolean dug;
+    private final BlockPos a, b; private final String with; private final boolean theirs; private boolean foot; private Move now; private BlockPos at, cut; private boolean dug, hot; private final java.util.Set<BlockPos> closed = new java.util.HashSet<>();
     /** What stays, and why. */
     private final Map<BlockPos, String> left = new LinkedHashMap<>();
     /** foot: he has begun on it, and the rest he gets to on foot: no hole beside it to come round to the other end. */
@@ -37,20 +37,22 @@ final class DigOut implements Move {
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         while (true) { // (the next one begins in the tick the last one ended)
-            if (now != null && g.tickCount % 5 == 0 && Dig.sight(g, g.getEyePosition(), at) == null) { BlockPos p = next(g); if (p != null && !p.equals(at) && Dig.sight(g, g.getEyePosition(), p) != null) { at = p; now = dig(); } } // (gravel that came down in front of the next one)
-            if (now != null) { End e = now.tick(g, k); if (e == null) return null; if (e.ok()) dug = foot = true; else if (!g.level().getBlockState(at).isAir()) { left.put(at, e.says()); Body.why(g, Job.xyz(at) + ": " + e.says(), "digging out {} to {}: {} not done: {} (DigOut.tick)", Job.xyz(a), Job.xyz(b), Job.xyz(at), e.says()); } now = null; }
+            if (now instanceof Dig && g.tickCount % 5 == 0 && Dig.sight(g, g.getEyePosition(), at) == null) { BlockPos p = next(g); if (p != null && !p.equals(at) && Dig.sight(g, g.getEyePosition(), p) != null) { at = p; now = dig(); } } // (gravel that came down in front of the next one)
+            if (now != null) { End e = now.tick(g, k); if (e == null) return null; if (now instanceof Place) { now = null; continue; } if (e.ok()) { dug = foot = true; cut = at; } else if (!g.level().getBlockState(at).isAir()) { left.put(at, e.says()); Body.why(g, Job.xyz(at) + ": " + e.says(), "digging out {} to {}: {} not done: {} (DigOut.tick)", Job.xyz(a), Job.xyz(b), Job.xyz(at), e.says()); } now = null; }
             if (at != null && Reflex.falls(g, at) || !g.level().getEntitiesOfClass(FallingBlockEntity.class, AABB.encapsulatingFullBlocks(a, b)).isEmpty()) return null; // (gravel on its way down into it)
-            at = next(g); if (at != null) { now = dig(); continue; }
+            if (cut != null) { now = Dig.dam(g, cut, closed); if (now != null) continue; cut = null; } // (what he let in there he closes before it runs)
+            at = next(g); if (at != null) { now = Dig.dam(g, at, closed); if (now == null) now = dig(); continue; }
+            if (!hot && left.values().removeIf(Collect.LAVA::equals)) { hot = true; continue; } // (now those too)
             if (dug && !left.isEmpty()) { dug = false; left.clear(); continue; } // (what's gone since may have been in the way)
             String stays = Collect.stays(g, left, s -> !s.isAir()); return stays.isEmpty() ? End.done("") : End.cant("it's dug out but for what you couldn't" + stays);
         }
     }
     private BlockPos next(ClaudeEntity g) {
-        ServerLevel l = g.serverLevel(); Way w = new Way(g); Vec3 eye = g.getEyePosition(); int feet = g.blockPosition().getY(); BlockPos best = null; double most = Double.MAX_VALUE;
+        ServerLevel l = g.serverLevel(); Vec3 eye = g.getEyePosition(); int feet = g.blockPosition().getY(); BlockPos best = null; double most = Double.MAX_VALUE;
         for (BlockPos p : BlockPos.betweenClosed(a, b)) {
             if (left.containsKey(p) || l.isLoaded(p) && l.getBlockState(p).getShape(l, p).isEmpty()) continue;
             double off = Math.sqrt(p.distToCenterSqr(eye)) + 1000 * Math.max(0, feet - p.getY()) + (Collect.on(g.position(), p) ? 500 : 0); if (off >= most || Dig.sight(g, eye, p) == null && (off += 100) >= most) continue;
-            String no = Collect.stands(g, w, p, theirs); if (no != null) { left.put(p.immutable(), no); continue; }
+            String no = Collect.stands(g, p, theirs, hot); if (no != null) { left.put(p.immutable(), no); continue; }
             best = p.immutable(); most = off;
         }
         return best;

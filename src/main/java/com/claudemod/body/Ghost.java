@@ -35,10 +35,13 @@ final class Ghost {
         this.p = p; l = p.level(); at = p.position(); v = p.getDeltaMovement(); ground = p.onGround(); fell = p.fallDistance;
         pace = p.getAttributeValue(Attributes.MOVEMENT_SPEED) / (p.isSprinting() ? 1.3 : 1); jump = p.getAttributeValue(Attributes.JUMP_STRENGTH) + p.getJumpBoostPower(); step = p.maxUpStep(); size = p.getDimensions(Pose.STANDING); deck = p instanceof com.claudemod.entity.ClaudeEntity g && g.deck().near() ? new Deck(g) : null; look();
     }
-    Ghost(Ghost o) { p = o.p; l = o.l; deck = o.deck; pace = o.pace; jump = o.jump; step = o.step; size = o.size; keys = o.keys; at = o.at; v = o.v; ground = o.ground; water = o.water; climbs = o.climbs; bumped = o.bumped; web = o.web; fell = o.fell; slow = o.slow; near = o.near; }
+    Ghost(Ghost o) { p = o.p; l = o.l; deck = o.deck; pace = o.pace; jump = o.jump; step = o.step; size = o.size; keys = o.keys; at = o.at; v = o.v; ground = o.ground; water = o.water; climbs = o.climbs; bumped = o.bumped; web = o.web; fell = o.fell; slow = o.slow; near = o.near; holds = o.holds; }
 
     /** Crouched from here on. */
     void crouch() { size = p.getDimensions(Pose.CROUCHING); keys = p.getAttributeValue(Attributes.SNEAKING_SPEED); }
+    /** With the crouch key held: over no edge deeper than a step (Player.maybeBackOffFromEdge). shortcut: he stops up to a tick's pace short of it, the game lets him on to the last 0.05. */
+    void sneak() { crouch(); holds = true; }
+    private boolean holds;
     private BlockState below(double d) { return l.getBlockState(BlockPos.containing(at.x, at.y - d, at.z)); }
     private void look() { BlockState s = below(0); water = s.getFluidState().is(FluidTags.WATER); climbs = s.is(BlockTags.CLIMBABLE); web = webbed(l, size.makeBoundingBox(at)); if (water || climbs || web) fell = 0; }
     /** A cobweb touches him, be it by a corner: he hangs in it. shortcut: a berry bush and powder snow hold him less, and aren't in it. */
@@ -74,7 +77,7 @@ final class Ghost {
 
     private Vec3 move(Vec3 want) { Vec3 got = land(want), to = deck == null ? null : deck.step(at, v, want, ground, size).subtract(at); return to == null || to.distanceToSqr(got) < 1e-8 ? got : to; }
     private Vec3 land(Vec3 want) {
-        AABB box = size.makeBoundingBox(at); Vec3 got = Entity.collideBoundingBox(p, want, box, l, List.of());
+        AABB box = size.makeBoundingBox(at); if (holds && ground && want.y <= 0 && l.noCollision(p, box.move(want.x, -step, want.z))) want = new Vec3(0, want.y, 0); Vec3 got = Entity.collideBoundingBox(p, want, box, l, List.of());
         if ((got.x != want.x || got.z != want.z) && (ground || want.y < 0 && got.y != want.y)) { // (up a step he can walk up)
             AABB low = want.y < 0 ? box.move(0, got.y, 0) : box; Vec3 up = Entity.collideBoundingBox(p, new Vec3(0, step, 0), low, l, List.of()), over = Entity.collideBoundingBox(p, new Vec3(want.x, 0, want.z), low.move(up), l, List.of());
             if (over.horizontalDistanceSqr() > got.horizontalDistanceSqr()) { Vec3 down = Entity.collideBoundingBox(p, new Vec3(0, -up.y, 0), low.move(up).move(over), l, List.of()); return new Vec3(over.x, low.minY - box.minY + up.y + down.y, over.z); }

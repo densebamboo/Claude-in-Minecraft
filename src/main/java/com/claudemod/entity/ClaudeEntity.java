@@ -589,8 +589,9 @@ public class ClaudeEntity extends ServerPlayer {
     /** The block he steps on, the same way (magma's stepOn): run inside the move, before the cells he is in. */
     @Override public void move(net.minecraft.world.entity.MoverType type, Vec3 by) {
         var ship = noPhysics || !deck().near() ? null : deck; Vec3 to = ship == null ? null : ship.step(position(), getDeltaMovement(), maybeBackOffFromEdge(stuckSpeedMultiplier.lengthSqr() > 1e-7 ? by.multiply(stuckSpeedMultiplier) : by, type), onGround(), getDimensions(getPose())); // (shortcut: sneaking on a deck he stays where he is, the game finds no ground of the land's round him)
-        touch = 2; touchHit = null; try { super.move(type, by); } finally { touch = 0; touchHit = null; }
+        Vec3 was = position(), v = getDeltaMovement(); touch = 2; touchHit = null; try { super.move(type, by); } finally { touch = 0; touchHit = null; }
         if (ship != null && to.distanceToSqr(position()) > 1e-8) { setPos(to); setDeltaMovement(ship.getDeltaMovement()); setOnGroundWithMovement(ship.onGround(), by); horizontalCollision = ship.horizontalCollision; verticalCollision = ship.verticalCollision; verticalCollisionBelow = ship.verticalCollisionBelow; minorHorizontalCollision = ship.minorHorizontalCollision; }
+        else if (onGround() && by.y < 0 && getY() == was.y + by.y) { setOnGround(false); verticalCollision = verticalCollisionBelow = false; setDeltaMovement(getDeltaMovement().x, v.y, getDeltaMovement().z); } // (nothing stopped him, so he's on nothing: out of a wagon's seat its mod had him on the ground all the way down, 0.078 a tick and no fall)
     }
     private com.claudemod.body.Deck deck;
     /** Him on a ship. */

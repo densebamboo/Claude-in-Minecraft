@@ -30,13 +30,13 @@ public final class Deck extends Entity {
     /** That cell of the land with the ship in it: its deck is floor, its walls are walls. shortcut: by one line down and one up the middle; what sticks in at the side he finds out on paper (Ghost). */
     void over(Way.Cell c, int x, int y, int z) {
         if (!near() || c.kind == Way.Kind.SHUT || c.kind == Way.Kind.UNSEEN || ship.stream().noneMatch(p -> Math.abs(p.getX() - x) < 5 && Math.abs(p.getY() - y) < 5 && Math.abs(p.getZ() - z) < 5)) return;
-        double f = y + 1 - free(x, y + 1, z, -1, 1.01), low = Math.max(y, f); if (f > y - 0.005) { c.deck = true; if (c.kind != Way.Kind.STAND || f > c.floor) { c.kind = Way.Kind.STAND; c.floor = f; c.wet = false; } }
-        if (f > y + 0.99 || free(x, low + 0.01, z, 1, 1.78) < 1.78) { c.deck = true; c.kind = Way.Kind.SHUT; c.why = met; c.at = new BlockPos(x, y, z); }
+        double f = y + 1 - free(x, y + 1, z, -1, 1.01), low = Math.max(y, f); if (f > y - 0.003) { c.deck = true; if (c.kind != Way.Kind.STAND || f > c.floor) { c.kind = Way.Kind.STAND; c.floor = f; c.wet = false; } }
+        if (f > y + 0.999 /* (a wagon floats, its tops lie at .985: they were no floor to him) */ || free(x, low + 0.01, z, 1, 1.78) < 1.78) { c.deck = true; c.kind = Way.Kind.SHUT; c.why = met; c.at = new BlockPos(x, y, z); }
     }
     private net.minecraft.world.level.block.state.BlockState met;
     private double free(int x, double y, int z, int way, double far) {
         Vec3 from = new Vec3(x + 0.5, y, z + 0.5), d = new Vec3(0, way, 0); var h = FarSight.elsewhere(g, g.serverLevel(), from, d, far, ClipContext.Block.COLLIDER); if (h == null) return far;
-        met = g.level().getBlockState(h.getBlockPos()); double lo = 0; while (far - lo > 0.01) { double mid = (lo + far) / 2; if (FarSight.elsewhere(g, g.serverLevel(), from, d, mid, ClipContext.Block.COLLIDER) == null) lo = mid; else far = mid; } return lo;
+        met = g.level().getBlockState(h.getBlockPos()); double lo = 0; while (far - lo > 0.001) { double mid = (lo + far) / 2; if (FarSight.elsewhere(g, g.serverLevel(), from, d, mid, ClipContext.Block.COLLIDER) == null) lo = mid; else far = mid; } return lo;
     }
 
     @Override protected AABB makeBoundingBox() { return size == null ? super.makeBoundingBox() : size.makeBoundingBox(position()); }

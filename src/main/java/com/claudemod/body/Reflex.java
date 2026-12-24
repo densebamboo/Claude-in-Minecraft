@@ -113,7 +113,7 @@ public final class Reflex {
     private final ClaudeEntity p;
     private final java.util.List<Blow> all = new java.util.ArrayList<>(); // (what lands within a shield's lead)
     private final Map<UUID, Integer> lit = new HashMap<>(), struck = new HashMap<>(), near = new HashMap<>();
-    private int last = -QUIET, stuck; private Object piece; private boolean poured;
+    private int last = -QUIET, stuck; private Object piece; private BlockPos poured; private int wet;
     private final java.util.Set<String> told = new java.util.HashSet<>(); // (what's on him and what he does about it, since it was last quiet)
     private final java.util.Set<Integer> shots = new java.util.HashSet<>(); // (seen once: he knows where it goes when it's out of his view)
     private Entity foe;
@@ -525,13 +525,14 @@ public final class Reflex {
     private boolean straight(Vec3 to, Predicate<BlockPos> by) { for (double t = 0; t <= 1; t += 0.05) for (int i = 0; i < 4; i++) if (!by.test(BlockPos.containing(p.position().lerp(to, t).add((i & 1) * 0.58 - 0.29, 0, (i >> 1) * 0.58 - 0.29)))) return false; return true; }
     /** Falling farther than his legs take, a bucket of water on him: poured under his feet as the ground comes in reach, scooped up again. */
     private String fall(Keys k) {
-        if (poured) { int e = find(s -> s.is(Items.BUCKET)); if (!p.isInWater() || !p.level().getFluidState(p.blockPosition()).isSource() || e < 0) { if (p.onGround() || e < 0) poured = false; return null; } k.work = null; k.hit = null; k.slot = e; k.look = p.position().add(0, 0.5, 0); k.exact = true; k.use = p.getInventory().selected == e ? InteractionHand.MAIN_HAND : null; return "you take your water up again"; }
+        if (poured != null) { int e = find(s -> s.is(Items.BUCKET)); Vec3 it = Vec3.atCenterOf(poured); if (e < 0 || !p.level().getFluidState(poured).isSource()) { poured = null; return null; } if (!p.isInWater() && !p.onGround()) return null; // (beside it too: he came down on the edge, let it lie, and it was the only water in the End; stage 3409)
+            if (p.tickCount > wet + 60 || it.distanceTo(p.getEyePosition()) > p.blockInteractionRange() - 0.1 || !Keys.open(p, p.getEyePosition(), it)) { Body.tell(p, "The water you poured under your fall is still at " + com.claudemod.mind.Job.xyz(poured) + ", and your bucket is empty.", true); poured = null; return null; } k.work = null; k.hit = null; k.slot = e; k.look = it; k.exact = true; k.use = p.getInventory().selected == e ? InteractionHand.MAIN_HAND : null; return "you take your water up again"; }
         if (p.onGround() || p.isInWater() || p.getDeltaMovement().y > -0.6 || p.onClimbable() || p.level().dimensionType().ultraWarm()) return null;
         int w = find(s -> s.is(Items.WATER_BUCKET)), deep = 0; if (w < 0) return null;
         BlockPos c = p.blockPosition(); while (deep < 24 && !solid(c.below(deep + 1)) && p.level().getFluidState(c.below(deep + 1)).isEmpty()) deep++;
         if (p.fallDistance + deep <= p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE) + 1 || !solid(c.below(deep + 1))) return null;
         k.slot = w; k.look = p.position().subtract(0, 8, 0); k.exact = true; k.hit = null; k.work = null; k.use = null;
-        if (p.getInventory().selected == w && p.getEyeY() - (c.getY() - deep) <= p.blockInteractionRange() - 0.1) { k.use = InteractionHand.MAIN_HAND; poured = true; }
+        if (p.getInventory().selected == w && p.getEyeY() - (c.getY() - deep) <= p.blockInteractionRange() - 0.1) { k.use = InteractionHand.MAIN_HAND; poured = c.below(deep); wet = p.tickCount; }
         return "you pour water under your fall";
     }
     /** The shortest way on foot that gets him that far from it (a direction chosen anew each tick had him dither before a hillside while the fuse burned). False: there is none, he's down a hole or it leads past what he's backing off from, and he has to stand (pressed to its wall, back off, he let a zombie beat him to death). */

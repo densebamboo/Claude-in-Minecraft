@@ -33,7 +33,7 @@ final class Ride implements Move {
         boolean push = d > within + pace * (reins ? 1 : 8) && (reins || !own || Math.abs(off) < 60); if (push) k.walk = a; if (Math.abs(off) > 5) k.walk = k.walk.add(Vec3.directionFromRotation(0, is + (off > 0 ? 90 : -90)));
         return null;
     }
-    private static float yaw(Vec3 way) { return (float) Math.toDegrees(Math.atan2(-way.x, way.z)); }
+    static float yaw(Vec3 way) { return (float) Math.toDegrees(Math.atan2(-way.x, way.z)); }
     /** What nobody rides into with his eyes open: a drop of more than three, or lava. */
     private static String ahead(ClaudeEntity g, Vec3 p, Vec3 dir, double far) {
         BlockPos here = floor(g, p); for (double r = 1; r <= far; r++) { Vec3 at = p.add(dir.scale(r)); BlockPos q = BlockPos.containing(at); if (!FarSight.there(g.level(), q, q)) return "the land ahead isn't there yet"; q = floor(g, at); if (g.level().getFluidState(q).is(FluidTags.LAVA)) return "there's lava at " + Job.xyz(q); if (here.getY() - q.getY() > 3) return "at " + Job.xyz(q.atY(here.getY())) + " it goes down " + (here.getY() - q.getY()) + " blocks" + (here.getY() - q.getY() > 15 ? " or more" : ""); }

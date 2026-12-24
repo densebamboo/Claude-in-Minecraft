@@ -405,7 +405,15 @@ final class PackTry {
             press haste => pressed haste
             wait 5
             /data get block ~2 ~ ~ primary_effect => haste
-            signed 5000 => still on""");
+            signed 5000 => still on
+            /tp @s ~ ~30 ~
+            /fill ~-1 ~-1 ~-1 ~1 ~-1 ~1 stone
+            wait 5
+            /give @s snowball
+            use with snowball => Snowball flew from .*heading .* lower than it started; there
+            /give @s bow
+            /give @s arrow
+            use with bow => Arrow flew from .*heading .*; there""");
 
     private static List<String> steps; private static int at, since; private static Move move; private static ClaudeEntity him; private static boolean strict; private static long began; private static final List<String> wrong = new ArrayList<>();
 

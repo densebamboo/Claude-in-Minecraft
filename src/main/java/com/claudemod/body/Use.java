@@ -30,12 +30,12 @@ import net.minecraft.world.phys.Vec3;
 /** The right button: on a block, on a creature, or just with what's in his hand; held as long as the thing wants it. It tells what the game made of it. */
 final class Use implements Move {
     private BlockPos block, cell; private Vec3 spot; private final Entity who; private String with; private final boolean crouch; private final int hold; private int times;
-    private int at, held, done, since = -1; private Walk way; private boolean clicked, holds; private String what; private BlockState was; private Map<Item, Integer> had; private List<Item> worn; private ItemStack stack; private float health; private int food, levels; private Map<Holder<MobEffect>, Integer> effects; private Entity rode; private boolean slept; private Keys mine; private int cut, came, hits; private String spared; private List<String> all = new ArrayList<>();
+    private int at, held, done, since = -1; private Walk way; private boolean clicked, holds; private String what; private BlockState was; private Map<Item, Integer> had; private List<Item> worn; private ItemStack stack; private float health; private int food, levels; private Map<Holder<MobEffect>, Integer> effects; private Entity rode; private boolean slept; private Keys mine; private int cut, came, hits; private String spared; private List<String> all = new ArrayList<>(); private Flown flown;
 
     /** block or who: what the click goes on; neither: the thing in his hand. with: what's in that hand; null: as it is, "": nothing. hold: ticks to keep one down that has no end of its own (a bow). */
     Use(BlockPos block, Entity who, String with, boolean crouch, int times, int hold) { this.block = block; this.who = who; this.with = with; this.crouch = crouch; this.times = Math.max(1, times); this.hold = hold <= 0 ? 20 : hold; what = who != null ? who.getName().getString() : block != null ? "what's at " + block.toShortString() : with == null || with.isEmpty() ? "what's in your hand" : with; }
 
-    @Override public String now() { return way != null ? way.now() + " to use it" : "using " + what + (cut > 0 ? ", broken off " + cut + " times: your hands were needed for something quicker" : ""); }
+    @Override public String now() { return way != null ? way.now() + " to use it" : flown != null && flown.up() ? "watching what flew from your hand" : "using " + what + (cut > 0 ? ", broken off " + cut + " times: your hands were needed for something quicker" : ""); }
     @Override public End tick(ClaudeEntity g, Keys k) {
         Client c = Client.of(g);
         if (had == null) { var ship = block == null ? null : com.claudemod.entity.life.FarSight.on(g, g.serverLevel(), block); cell = block; if (ship != null) { block = ship.getKey(); cell = ship.getValue(); } note(g); c.sent.clear(); c.told.clear(); }
@@ -48,8 +48,9 @@ final class Use implements Move {
             if (way != null || (who != null || block != null) && !from(g, eye)) {
                 if (way == null) way = new Walk(() -> who != null ? who.blockPosition() : cell, 6, v -> from(g, eye(g, v)), true, false); End e = way.tick(g, k); if (e == null) return null; way = null; return e.ok() ? null : e; }
             k.look = who != null ? Keys.aim(g, who) : hit == null ? null : spot; k.sneak = crouch; if (block != null) { what = BuiltInRegistries.BLOCK.getKey(g.level().getBlockState(block).getBlock()).getPath() + " at " + cell.toShortString(); if (wet(g, block)) hit = null; } // (a click goes through water: the bucket finds it by where he looks)
-            k.exact = true; if (at++ < 1) return null; HitResult on = hit; if (done == 0) stack = g.getMainHandItem().copy(); k.work = () -> { if (block != null && g.isShiftKeyDown() != crouch && cut < 20) return; /* (at an edge he crouches by himself, and a click then passes the table by and eats what's in his hand: 11:04 12-23) */ came = c.came; c.shut = ""; if (click(g, on)) hits++; clicked = true; holds = g.isUsingItem(); }; since = 0; return null; // (his eyes and his crouch first, the click a tick later; exact: no meal of his own begins in between and takes the click)
+            k.exact = true; if (at++ < 1) return null; HitResult on = hit; if (done == 0) stack = g.getMainHandItem().copy(); k.work = () -> { if (block != null && g.isShiftKeyDown() != crouch && cut < 20) return; /* (at an edge he crouches by himself, and a click then passes the table by and eats what's in his hand: 11:04 12-23) */ came = c.came; c.shut = ""; flown = new Flown(g); if (click(g, on)) hits++; clicked = true; holds = g.isUsingItem(); }; since = 0; return null; // (his eyes and his crouch first, the click a tick later; exact: no meal of his own begins in between and takes the click)
         }
+        if (times == 1 && flown.goes(g, k)) return null;
         if (!c.still(came) && !c.sync() || ++since < (times > 1 ? 4 : 5)) return null; done++; if (--times > 0) { since = -1; at = 0; held = 0; clicked = false; return null; } // (four ticks between two clicks: the game's own pace for a button held)
         return over(g, c);
     }
@@ -101,6 +102,7 @@ final class Use implements Move {
         if (spared != null) { if (hits == 0) return End.cant(spared); all.add(spared); }
         if (block != null) { BlockState is = g.level().getBlockState(block); if (is.getBlock() != was.getBlock()) all.add("it's " + (is.isAir() ? "gone" : BuiltInRegistries.BLOCK.getKey(is.getBlock()).getPath()) + " now"); else for (var p : was.getProperties()) if (!was.getValue(p).equals(is.getValue(p))) all.add(p.getName() + " " + was.getValue(p) + " -> " + is.getValue(p)); }
         for (int i = 0; i < worn.size(); i++) { ItemStack s = g.getInventory().armor.get(i); if (!s.isEmpty() && s.getItem() != worn.get(i)) all.add("you wear " + Stacks.say(s) + " now"); }
+        String flew = flown.says(); if (!flew.isEmpty()) all.add(flew);
         String pack = Stacks.since(had, g); if (!pack.isEmpty()) all.add("your pack: " + pack); else if (with != null && !with.isEmpty() && !ItemStack.isSameItemSameComponents(stack, g.getMainHandItem())) all.add("in your hand now: " + Stacks.say(g.getMainHandItem()));
         if (block == null && who == null && stack != null && stack.has(net.minecraft.core.component.DataComponents.WRITABLE_BOOK_CONTENT)) all.add(Hud.book(stack)); // (his own game opens this one, the server says nothing)
         if (g.getFoodData().getFoodLevel() != food) all.add("food " + food + " -> " + g.getFoodData().getFoodLevel()); if (g.experienceLevel != levels) all.add("levels " + levels + " -> " + g.experienceLevel);

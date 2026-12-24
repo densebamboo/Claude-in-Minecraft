@@ -110,14 +110,17 @@ final class Dig implements Move {
             return p.equals(at) ? Optional.of(first[0]) : (s.is(BlockTags.LEAVES) || s.canBeReplaced() || Owners.light(l, p, s)) && (theirs || Owners.stays(g, p.immutable()) == null) ? null : Optional.<BlockHitResult>empty(); }, l -> Optional.<BlockHitResult>empty()).orElse(null);
     }
     private String dropped(ClaudeEntity g) {
-        List<String> l = drops(g, at).stream().map(i -> i.getItem().getCount() + " " + Job.id(i.getItem().getItem())).toList();
+        List<String> l = drops(g).stream().map(i -> i.getItem().getCount() + " " + Job.id(i.getItem().getItem())).toList();
         return !l.isEmpty() ? "; there lies " + String.join(", ", l) : was.requiresCorrectToolForDrops() && !g.getMainHandItem().isCorrectToolForDrops(was) ? "; it gave nothing, that takes another tool than " + (g.getMainHandItem().isEmpty() ? "a bare hand" : "your " + Job.id(g.getMainHandItem().getItem())) : "";
     }
 
     // ------------------------------------------------------------------ for every move that digs
 
-    /** What has just come out of that block. */
-    static List<ItemEntity> drops(ClaudeEntity g, BlockPos p) { List<ItemEntity> l = g.level().getEntitiesOfClass(ItemEntity.class, new AABB(p), i -> i.getAge() < 3 && i.blockPosition().equals(p)); l.forEach(i -> Perception.shown(g, i)); return l; }
+    /** What block let it fall. */
+    private static final java.util.Map<ItemEntity, net.minecraft.world.level.block.Block> OF = new java.util.WeakHashMap<>();
+    static { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockDropsEvent e) -> e.getDrops().forEach(i -> OF.put(i, e.getState().getBlock()))); }
+    /** What has just come out of the block he broke, wherever it fell: a bed's lies where its head was, broken at the foot. (Main, 12-23, 23:31:52: "gave nothing", and it lay a block further on.) */
+    List<ItemEntity> drops(ClaudeEntity g) { List<ItemEntity> l = g.level().getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(2), i -> i.getAge() < 3 && (i.blockPosition().equals(at) || was != null && OF.get(i) == was.getBlock())); l.forEach(i -> Perception.shown(g, i)); return l; }
 
     /** His left button on that this tick, his eyes with it. then: what came of it (Button.hold). */
     static void hold(ClaudeEntity g, Keys k, BlockHitResult h, int slot, IntConsumer then) {

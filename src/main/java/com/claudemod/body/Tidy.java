@@ -38,7 +38,7 @@ final class Tidy implements Move {
         while (true) { // (the next one begins in the tick the last one ended)
             if (now != null) {
                 End e = now.tick(g, k); if (e == null) return null;
-                if (now instanceof Dig) { BlockPos p = todo.remove(0); stays = false; if (e.ok()) { back++; set.remove(p); fell.addAll(Dig.drops(g, p)); } else left.put(p, e.says()); } else if (now instanceof Walk) stays = !e.ok();
+                if (now instanceof Dig d) { BlockPos p = todo.remove(0); stays = false; if (e.ok()) { back++; set.remove(p); fell.addAll(d.drops(g)); } else left.put(p, e.says()); } else if (now instanceof Walk) stays = !e.ok();
                 now = null;
             }
             if (!todo.isEmpty()) { // (off it first, where there's a spot to do it from)

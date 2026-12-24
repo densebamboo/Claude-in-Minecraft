@@ -124,6 +124,12 @@ public final class Mind {
         if (given.isEmpty() || g.tickCount - givenAt < 20) return;
         given.forEach((who, what) -> event("[body] You picked up what " + who + " threw: " + String.join(", ", what.entrySet().stream().map(e -> e.getValue() + " " + com.claudemod.director.Knowledge.id(e.getKey())).toList()) + ". You have it on you.", true)); given.clear();
     }
+    private final Map<String, Map<Item, Integer>> taken = new LinkedHashMap<>(); private String takenSaid = "";
+    /** Somebody took that off the ground before his eyes, his hands on no job: one line of it, which grows till he has heard it. */
+    static void took(ClaudeEntity g, String who, Item item, int n) {
+        if (!on(g)) return; Mind m = of(g); int at = m.news.indexOf(m.takenSaid); if (at < 0) m.taken.clear();
+        m.taken.computeIfAbsent(who, k -> new LinkedHashMap<>()).merge(item, n, Integer::sum); m.takenSaid = "[body] " + Job.others(m.taken); if (at < 0) m.event(m.takenSaid, false); else m.news.set(at, m.takenSaid);
+    }
     /** What takes more than one slot of his pack, the most first. */
     static String slots(ClaudeEntity g) {
         Map<Item, int[]> n = new LinkedHashMap<>(); for (var s : g.getInventory().items) if (!s.isEmpty()) { int[] v = n.computeIfAbsent(s.getItem(), k -> new int[2]); v[0]++; v[1] += s.getCount(); }

@@ -25,7 +25,7 @@ final class PickUp implements Move {
     private static final java.util.Map<ItemEntity, Integer> DUG = new java.util.WeakHashMap<>();
     static { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockDropsEvent e) -> { if (e.getBreaker() instanceof ClaudeEntity g) e.getDrops().forEach(i -> DUG.put(i, g.tickCount)); }); }
     private int began = -1;
-    private boolean one, got, failed; private ItemEntity now; private Walk walk; private int had = -1, by, air;
+    private boolean one, got, failed; private ItemEntity now; private Walk walk; private int had = -1, by, air; /** Picked up by whom he's with: fetched too. */ private int handed;
     /** That one and no other. foot: nothing broken and nothing set down for it. */
     PickUp(ItemEntity i, boolean theirs, boolean foot) { this(Job.id(i.getItem().getItem()), Integer.MAX_VALUE, theirs, foot); one = true; want.add(i); }
     private PickUp(String what, int count, boolean theirs, boolean foot) { this.foot = foot; this.what = what; this.count = count; this.theirs = theirs; }
@@ -35,10 +35,10 @@ final class PickUp implements Move {
     @Override public double left(ClaudeEntity g) { return want.stream().mapToDouble(g::distanceTo).max().orElse(0) * Way.RUN; }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (now != null && !now.isAlive()) { want.remove(now); now = null; }
+        want.removeIf(i -> { if (i.isAlive()) return false; handed += Job.took(g, i); return true; }); if (now != null && !now.isAlive()) now = null;
         if (began < 0) began = g.tickCount; if (g.tickCount % 5 == 0 || now == null) look(g); if (had < 0) had = has(g);
-        if (has(g) - had >= count) return End.done("");
-        if (now == null) { want.removeIf(i -> !i.isAlive()); now = want.stream().min(Comparator.<ItemEntity, Boolean>comparing(i -> !own.contains(i)).thenComparingDouble(g::distanceToSqr)).orElse(null); walk = null; by = air = 0; got |= now != null; }
+        if (has(g) - had + handed >= count) return End.done("");
+        if (now == null) { now = want.stream().min(Comparator.<ItemEntity, Boolean>comparing(i -> !own.contains(i)).thenComparingDouble(g::distanceToSqr)).orElse(null); walk = null; by = air = 0; got |= now != null; }
         if (now == null) return left.isEmpty() ? End.done(got ? "" : "you see no " + (what.isEmpty() ? "things" : what) + " lying about") : new End(!failed, "left lying: " + String.join("; ", left));
         String who = theirs ? null : Owners.whose(g, now); if (who != null) return leave(g, who + "'s");
         var inv = g.getInventory(); if (inv.getFreeSlot() < 0 && inv.getSlotWithRemainingSpace(now.getItem()) < 0) { if (one && !Tunnel.rubble(now.getItem())) Job.lies(g, now); return leave(g, "no room for it in your pack"); }

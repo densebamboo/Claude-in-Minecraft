@@ -51,6 +51,7 @@ public class ClaudeMod {
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.OwnEvents::onPlace);
         NeoForge.EVENT_BUS.addListener(com.claudemod.director.BaseYard::onExplode); // a creeper's crater by his house, on his list to fill
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.DeathLog::onLeave); // why items off his death piles leave the world
+        NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.Perception::gone); // what a hopper takes before his eyes
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.DeathLog::onEquip); // which mob took what off his piles
         NeoForge.EVENT_BUS.addListener(com.claudemod.context.PlayerTrace::onTick); // how the real player plays, recorded (to model him after them)
         NeoForge.EVENT_BUS.addListener(com.claudemod.context.PlayerTrace::onAttack);

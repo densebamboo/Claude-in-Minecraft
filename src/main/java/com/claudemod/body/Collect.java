@@ -50,8 +50,8 @@ final class Collect implements Move {
     private Map<Item, Integer> had; private final Set<Item> gives = new HashSet<>();
     /** What he's at: a dig of `at`, a step off `under`, the one he stands on, or fetching `thing`. */
     private Move now; private BlockPos at, under; private ItemEntity thing; private boolean dug, told;
-    /** What came out and lies there still. */
-    private final Set<ItemEntity> lie = new HashSet<>();
+    /** What came out and lies there still; and how many of it whom he's with has picked up: fetched too. */
+    private final Set<ItemEntity> lie = new HashSet<>(); private int handed;
     /** What stays, and why. */
     private final Map<BlockPos, String> left = new LinkedHashMap<>(); private final Map<ItemEntity, String> lost = new LinkedHashMap<>();
     /** The cells he can get to, all of them, and what that says of any block out of their reach. (On an islet in lava he asked for the way to each of 1,000 netherracks, 31 s.) */
@@ -65,12 +65,12 @@ final class Collect implements Move {
             t -> s -> s.is(t.tag()) && t.vagueProperties().entrySet().stream().allMatch(e -> { var p = s.getBlock().getStateDefinition().getProperty(e.getKey()); return p != null && p.getValue(e.getValue()).filter(v -> v.equals(s.getValue(p))).isPresent(); }));
     }
     private boolean counts(Item i) { return item.isEmpty() ? gives.contains(i) : Dig.named(new ItemStack(i), item); }
-    private int got(ClaudeEntity g) { return had == null ? 0 : Stacks.on(g).entrySet().stream().filter(e -> counts(e.getKey())).mapToInt(e -> e.getValue() - had.getOrDefault(e.getKey(), 0)).sum(); }
+    private int got(ClaudeEntity g) { return had == null ? 0 : handed + Stacks.on(g).entrySet().stream().filter(e -> counts(e.getKey())).mapToInt(e -> e.getValue() - had.getOrDefault(e.getKey(), 0)).sum(); }
 
     @Override public String now() { return "collecting " + what + (now == null ? "" : ", " + now.now()); }
     @Override public End soon(ClaudeEntity g) {
         var lies = lie.stream().filter(ItemEntity::isAlive).toList(); int got = got(g), n = lies.stream().mapToInt(i -> i.getItem().getCount()).sum(); var far = lies.stream().max(Comparator.comparingDouble(g::distanceToSqr));
-        return new End(got + n + (now instanceof Dig ? 1 : 0) >= count, got + " of " + count + " on you" + far.map(i -> ", " + n + " lying at " + Job.xyz(i.blockPosition())).orElse("") + (now instanceof Dig ? ", the next block at " + Job.xyz(at) : "") + (lost.isEmpty() ? "" : "; " + String.join("; ", lost.values())));
+        return new End(got + n + (now instanceof Dig ? 1 : 0) >= count, (got - handed) + " of " + count + " on you" + (handed > 0 ? ", " + handed + " picked up by the one you're with" : "") + far.map(i -> ", " + n + " lying at " + Job.xyz(i.blockPosition())).orElse("") + (now instanceof Dig ? ", the next block at " + Job.xyz(at) : "") + (lost.isEmpty() ? "" : "; " + String.join("; ", lost.values())));
     }
     /** The block he's at, the way to what lies there, and for what's missing after that the pace he has had so far. */
     @Override public double left(ClaudeEntity g) {
@@ -81,9 +81,10 @@ final class Collect implements Move {
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (had == null) { had = Stacks.on(g); began = g.tickCount; }
         for (long t = System.nanoTime(); ; ) { // (the next thing begins in the tick the last one ended)
+            lie.removeIf(i -> { if (i.isAlive()) return false; handed += Job.took(g, i); return true; });
             int got = got(g); if (got >= count) return End.done("");
             if (now != null) { End e = now.tick(g, k); if (e == null) return null; over(g, e); now = null; if (System.nanoTime() - t > 15_000_000) return null; continue; } // (1,586 of them in one tick, each with its look for a way: the server stood for 27 s)
-            lie.addAll(Perception.known(g, ItemEntity.class, i -> counts(i.getItem().getItem()))); lie.removeIf(i -> !i.isAlive() || lost.containsKey(i));
+            lie.addAll(Perception.known(g, ItemEntity.class, i -> counts(i.getItem().getItem()))); lie.removeAll(lost.keySet());
             if (poor == null) {
                 boolean enough = got + lie.stream().mapToInt(i -> i.getItem().getCount()).sum() >= count; if (look == null) look = near(g, false); if (!look.run(g, 10_000_000)) return null; BlockPos p = look.best;
                 ClaudeMod.LOGGER.info("[Claude body] collect {}: next {} (Collect.tick)", what, p == null ? "none" : Job.xyz(p)); look = null; thing = lie.stream().min(Comparator.comparingDouble(g::distanceToSqr)).orElse(null);
@@ -105,7 +106,7 @@ final class Collect implements Move {
         if (now instanceof PickUp) { if (!e.ok()) lost.put(thing, e.says()); return; }
         if (!e.ok()) { left.put(at, e.says()); if (now instanceof Dig d) { all = d.all; none = e.says(); } return; }
         if (now instanceof Walk) return;
-        dug = true; all = null; List<ItemEntity> out = Dig.drops(g, at); out.forEach(i -> gives.add(i.getItem().getItem())); out.stream().filter(i -> counts(i.getItem().getItem())).forEach(lie::add);
+        dug = true; all = null; List<ItemEntity> out = ((Dig) now).drops(g); out.forEach(i -> gives.add(i.getItem().getItem())); out.stream().filter(i -> counts(i.getItem().getItem())).forEach(lie::add);
         if (gives.isEmpty() && !told) { told = true; Body.tell(g, "The " + what + " at " + Job.xyz(at) + " gave nothing. You go on.", true); }
     }
     private boolean full(ClaudeEntity g) { var inv = g.getInventory(); return inv.getFreeSlot() < 0 && !gives.isEmpty() && gives.stream().filter(this::counts).noneMatch(i -> inv.getSlotWithRemainingSpace(new ItemStack(i)) >= 0); }

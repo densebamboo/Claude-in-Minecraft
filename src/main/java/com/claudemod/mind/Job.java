@@ -66,6 +66,15 @@ public final class Job {
         Map<String, Integer> n = new LinkedHashMap<>(); String at = ""; for (var i : lies) if (i.getRemovalReason() == null || i.getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK) { n.merge(id(i.getItem().getItem()), i.getItem().getCount(), Integer::sum); at = xyz(i.blockPosition()); }
         return n.isEmpty() ? "" : " Left lying, no room for it in your pack: " + String.join(", ", n.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).toList()) + ", the last at " + at + ".";
     }
+    /** What others took off the ground before his eyes while it ran; and how many of which thing whom he's with took: as good as fetched. */
+    private final Map<String, Map<Item, Integer>> took = new LinkedHashMap<>(); private final Map<ItemEntity, Integer> handed = new java.util.WeakHashMap<>();
+    /** He hears it with the job's end, or at the next word to him when he's on none. */
+    public static void took(ClaudeEntity g, ItemEntity i, String who, boolean with, Item what, int n) {
+        ClaudeMod.LOGGER.info("[Claude look] {} took {} {} at {} (Job.took)", who, n, id(what), xyz(i.blockPosition())); Job j = on(g); if (j == null) { Mind.took(g, who, what, n); return; }
+        j.took.computeIfAbsent(who, k -> new LinkedHashMap<>()).merge(what, n, Integer::sum); if (with) j.handed.merge(i, n, Integer::sum);
+    }
+    public static int took(ClaudeEntity g, ItemEntity i) { Job j = on(g); return j == null ? 0 : j.handed.getOrDefault(i, 0); }
+    static String others(Map<String, Map<Item, Integer>> took) { return "Picked up by others: " + String.join("; ", took.entrySet().stream().map(e -> e.getKey() + " " + String.join(", ", e.getValue().entrySet().stream().map(x -> x.getValue() + " " + id(x.getKey())).toList())).toList()) + "."; }
     /** A step of it was called and said this. From here a wipe of his queue is a wipe of the job (a step clearing the way for its own work isn't). */
     public static void said(ClaudeEntity g, String line) { Job j = on(g); if (j == null) return; j.starting = false; if (j.said.isEmpty() || !j.said.get(j.said.size() - 1).equals(line)) j.said.add(line); if (j.said.size() > 8) j.said.remove(0);
         if (j.lines.merge(line, 1, Integer::sum) == 3) j.twice = "a step of it has said the same three times over, with nothing gained in between: \"" + line + "\""; }
@@ -209,7 +218,7 @@ public final class Job {
         if (!unsaid.isEmpty() && !Boolean.TRUE.equals(so)) b.append(" ").append(some(unsaid)).append(": over, with nothing to show for it and no word why.");
         kills.forEach((k, n) -> feats.merge("killed the " + k, n, Math::max));
         if (!feats.isEmpty()) b.append(" You ").append(some(feats)).append(".");
-        String left = Broken.left(g, true); return b.append(Broken.world(g, this)).append(left.isEmpty() ? "" : " " + left).append(lying()).append(" ").append(gained(g)).toString();
+        String left = Broken.left(g, true); return b.append(Broken.world(g, this)).append(left.isEmpty() ? "" : " " + left).append(lying()).append(took.isEmpty() ? "" : " " + others(took)).append(" ").append(gained(g)).toString();
     }
     private static String some(Map<String, Integer> m) { return String.join("; ", m.entrySet().stream().limit(4).map(e -> e.getKey() + (e.getValue() > 1 ? " (" + e.getValue() + " times)" : "")).toList()) + (m.size() > 4 ? "; and " + (m.size() - 4) + " more" : ""); }
     /** What his pack gained and lost since it began. */

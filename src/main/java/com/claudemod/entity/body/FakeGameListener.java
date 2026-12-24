@@ -11,7 +11,9 @@ import net.minecraft.network.protocol.game.ServerboundMovePlayerPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.PlayerChunkSender;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 /**
  * The server side of Claude's connection. Packets "to Claude" go nowhere (no client), which also skips
@@ -22,7 +24,13 @@ public final class FakeGameListener extends ServerGamePacketListenerImpl {
     public FakeGameListener(MinecraftServer server, Connection connection, ServerPlayer player, CommonListenerCookie cookie) {
         super(server, connection, player, cookie);
         if (connection instanceof FakeConnection f) f.game = this;
+        try { SENDER.set(this, new PlayerChunkSender(true) { @Override public void markChunkPendingToSend(LevelChunk chunk) {} }); } catch (IllegalAccessException e) { throw new IllegalStateException(e); }
     }
+    /**
+     * He reads the land itself, so none is sent to him, and none waits to be. On land that waits, the server tells a player nothing: who takes what, a wither's bar, what mods send to all who see a thing.
+     * It sent the first nine chunks and waited for a word of his game that they had come, for good. (Main, 12-23, 23:31:52: two beds picked up beside him.)
+     */
+    private static final java.lang.reflect.Field SENDER; static { try { SENDER = ServerGamePacketListenerImpl.class.getDeclaredField("chunkSender"); SENDER.setAccessible(true); } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); } }
 
     @Override
     public void send(Packet<?> packet, @Nullable PacketSendListener listener) { if (packet instanceof ClientboundPlayerPositionPacket p) set = p.getId(); com.claudemod.body.Hud.heard(player, packet); } // (dropped, but read for what it shows a player)

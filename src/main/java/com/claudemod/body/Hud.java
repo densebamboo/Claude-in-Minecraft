@@ -46,6 +46,7 @@ public final class Hud {
             case ClientboundCustomPayloadPacket b -> { Client.heard(p, b.payload()); ClientEcho.heard(p, b.payload()); } // (kept with the old body too: much is sent only once, when he joins)
             case ClientboundLevelEventPacket e when c != null -> Perception.heardEvent(c, e.getType(), e.getPos(), e.getData());
             case net.minecraft.network.protocol.game.ClientboundExplodePacket e when c != null -> Perception.heardBlast(c, e);
+            case ClientboundTakeItemEntityPacket t when c != null && t.getPlayerId() != c.getId() && c.level().getEntity(t.getItemId()) instanceof net.minecraft.world.entity.item.ItemEntity i && c.level().getEntity(t.getPlayerId()) instanceof net.minecraft.world.entity.LivingEntity by -> Perception.took(c, i, by, by instanceof net.minecraft.world.entity.player.Player ? by.getScoreboardName() : "the " + by.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT), Math.max(1, t.getAmount())); // (a fox says 0)
             case net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket v when c != null && v.getId() == p.getId() && p.hurtMarked -> c.pushed = p.getDeltaMovement(); // (a player's blow on a player: Player.attack leaves the push to his client and puts his old speed back; a mob's stays on the server, its packet comes later)
             case ClientboundSystemChatPacket s -> line(p, s.content(), s.overlay());
             case ClientboundSetActionBarTextPacket s -> line(p, s.text(), true);

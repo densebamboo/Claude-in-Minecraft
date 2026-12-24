@@ -24,6 +24,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ExperienceOrb;
 import net.minecraft.world.entity.LivingEntity;
@@ -63,8 +65,11 @@ public final class Perception {
     static final int SEEN_MEMORY = 200, HEARD_MEMORY = 100, FELT_MEMORY = 100, TURN_FOR = 30;
 
     public enum How { SEEN, HEARD, FELT }
-    /** One thing he knows of: what, where he believes it is, when, and how he knows. */
-    public record Contact(UUID id, EntityType<?> type, Vec3 at, int tick, How how, String sound) {}
+    /** One thing he knows of: what, where he believes it is, when, and how he knows. lies: of a thing on the ground, what he saw it is; once somebody has taken it the game has nothing in it any more. */
+    public record Contact(UUID id, EntityType<?> type, Vec3 at, int tick, How how, String sound, ItemStack lies) {
+        Contact(UUID id, EntityType<?> type, Vec3 at, int tick, How how, String sound) { this(id, type, at, tick, how, sound, ItemStack.EMPTY); }
+        Contact(Entity e, int tick) { this(e.getUUID(), e.getType(), e.position(), tick, How.SEEN, null, e instanceof ItemEntity i ? i.getItem().copy() : ItemStack.EMPTY); }
+    }
 
     static final class Mind { // what he saw, heard and felt with this body in this world: gone with either (mind())
         final int body; final net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> world; Mind(ClaudeEntity g) { body = g.getId(); world = g.level().dimension(); }
@@ -140,7 +145,7 @@ public final class Perception {
         Vec3 r = f.cross(new Vec3(0, 1, 0)); r = r.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : r.normalize(); Vec3 u = r.cross(f).normalize();
         for (net.minecraft.world.entity.player.Player pl : level.players()) if (pl != g && tagSeen(level, pl, eye, f, r, u)) m.tagged.put(pl.getUUID(), new Contact(pl.getUUID(), pl.getType(), pl.position(), now, How.SEEN, "nametag"));
         for (Entity e : level.getEntities(g, g.getBoundingBox().inflate(RENDER), e -> e.isAlive() && !(e instanceof ExperienceOrb))) {
-            if (sees(g, level, e, eye, f, r, u)) { m.seen.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), now, How.SEEN, null)); if (e instanceof net.minecraft.world.entity.npc.Villager) FarSight.villager(g, level, e.position()); }
+            if (sees(g, level, e, eye, f, r, u)) { m.seen.put(e.getUUID(), new Contact(e, now)); if (e instanceof net.minecraft.world.entity.npc.Villager) FarSight.villager(g, level, e.position()); }
             else if (e.distanceTo(g) <= TOUCH) m.felt.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), now, How.FELT, null));
         }
         for (UUID id : new ArrayList<>(m.heard.keySet())) checkSpot(level, m, id, eye, f, r, u, now);
@@ -375,7 +380,17 @@ public final class Perception {
         return s != null && now - s.tick <= SEEN_MEMORY || h != null && now - h.tick <= HEARD_MEMORY || t != null && now - t.tick <= FELT_MEMORY;
     }
     /** It came from his own hands (what a block he broke let fall): as good as seen, though he turns away the same tick. */
-    public static void shown(ClaudeEntity g, Entity e) { mind(g).seen.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), g.tickCount, How.SEEN, null)); }
+    public static void shown(ClaudeEntity g, Entity e) { mind(g).seen.put(e.getUUID(), new Contact(e, g.tickCount)); }
+    /** Somebody (by; null: no creature) took a thing off the ground, n of it (0: all): he sees it fly to them, if it or they are before his eyes. */
+    public static void took(ClaudeEntity g, ItemEntity i, Entity by, String who, int n) {
+        if (!seesNow(g, i) && (by == null || !seesNow(g, by))) return; Contact s = mind(g).seen.get(i.getUUID()); var what = s == null ? i.getItem() : s.lies;
+        if (what.isEmpty()) com.claudemod.ClaudeMod.LOGGER.info("[Claude look] {} took a thing at {} he hadn't seen lying there: he can't tell what (Perception.took)", who, i.blockPosition().toShortString()); else com.claudemod.mind.Job.took(g, i, who, by != null && by == g.owner(), what.getItem(), n > 0 ? n : what.getCount());
+    }
+    /** A thing gone with nobody taking it, where a hopper or the like stands: that has it. The game says so to nobody, he sees it go. (Merged with one beside it, or run over by a player, its stack is another one, shrunk to nothing.) */
+    public static void gone(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent e) {
+        if (!(e.getEntity() instanceof ItemEntity i) || !(e.getLevel() instanceof ServerLevel l) || i.getRemovalReason() != Entity.RemovalReason.DISCARDED || i.getItem() != ItemStack.EMPTY) return;
+        BlockPos p = l.getBlockEntity(i.blockPosition()) != null ? i.blockPosition() : i.blockPosition().below(); if (l.getBlockEntity(p) != null) for (var g : l.players()) if (g instanceof ClaudeEntity c) took(c, i, null, "the " + com.claudemod.director.Knowledge.id(l.getBlockState(p).getBlock()) + " at " + com.claudemod.mind.Job.xyz(p), 0);
+    }
     /** Where he last had it in his eyes, within the minute he keeps it; null: never, or longer ago. */
     public static Vec3 lastSeen(ClaudeEntity g, Entity e) { Contact s = mind(g).seen.get(e.getUUID()); return s != null && g.tickCount - s.tick <= 1200 ? s.at : null; }
     /** In his view this moment (or a tick or two ago): for aiming, chasing, judging exactly where it is. */
@@ -693,7 +708,7 @@ public final class Perception {
     /** (tests) A sign he saw earlier: on his record as if seen. */
     /** Tests: he has just seen {@code e} (a stage's blaze, known to his planner without the wait for his eyes). */
     public static void noteHeardTest(ClaudeEntity g, Entity e) { mind(g).heard.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), g.tickCount, How.HEARD, "test")); }
-    public static void noteSeenTest(ClaudeEntity g, Entity e) { mind(g).seen.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), g.tickCount, How.SEEN, null)); }
+    public static void noteSeenTest(ClaudeEntity g, Entity e) { shown(g, e); }
     public static void noteLandmarkTest(ClaudeEntity g, String id, BlockPos p) { sightList(g).add(new Sighting(id, g.level().dimension(), p, g.tickCount, id, true)); }
     public static void noteSignTest(ClaudeEntity g, BlockPos p, String what) { seenSigns(g).put(p.immutable(), what); }
     /** The signs he has seen, kept across a relaunch like his seen ore (live 12:09 11-10: the relaunch dropped death 76's spawner and the spiders came again). Heard ones are only a guess at where: not kept. */

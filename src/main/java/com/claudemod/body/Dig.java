@@ -53,7 +53,7 @@ final class Dig implements Move {
 
     @Override public String now() { return walk != null ? walk.now() + " to dig" : "digging " + (was == null ? "" : Way.name(was) + " at ") + Job.xyz(at); }
     @Override public End soon(ClaudeEntity g) { return was == null ? null : End.done("the " + Way.name(was) + " at " + Job.xyz(at) + (gets(was, g.getInventory().getItem(Math.max(0, tool(g, was, with)))) ? "" : ", which gives nothing with what's on you")); }
-    @Override public double left(ClaudeEntity g) { double n = walk == null ? 0 : walk.left(g); return was == null || n < 0 ? -1 : n + ticks(g, was, was.getDestroySpeed(g.level(), at), g.getInventory().getItem(Math.max(0, tool(g, was, with)))) * (1 - (at.equals(Body.of(g).left.at) ? Body.of(g).left.done : 0)); }
+    @Override public double left(ClaudeEntity g) { double n = walk == null ? 0 : walk.left(g); return was == null || n < 0 ? -1 : n + wets(g, ticks(g, was, was.getDestroySpeed(g.level(), at), g.getInventory().getItem(Math.max(0, tool(g, was, with))))) * (1 - (at.equals(Body.of(g).left.at) ? Body.of(g).left.done : 0)); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         BlockState s = g.level().getBlockState(at);
@@ -89,6 +89,8 @@ final class Dig implements Move {
     private boolean afloat, deep, near = true; private int dives, air;
     private boolean wet(ClaudeEntity g) { return java.util.Arrays.stream(net.minecraft.core.Direction.values()).anyMatch(d -> g.level().getFluidState(at.relative(d)).is(FluidTags.WATER)); }
     private boolean swims(ClaudeEntity g, Vec3 v) { boolean d = !afloat && floats(g, v); deep |= d; return d; }
+    /** That many ticks a block, as he is just now: his head under water, and afloat. */
+    static double wets(ClaudeEntity g, double t) { return g.isUnderWater() ? Math.max(t, (t - 6) / g.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED) * (g.onGround() ? 1 : 5) + 6) : t; }
     /** What it takes him afloat with his head under: a fifth of the pace, and a fifth of that. */
     private double drifts(ClaudeEntity g) { return (ticks(g, was, was.getDestroySpeed(g.level(), at), g.getInventory().getItem(Math.max(0, tool(g, was, with)))) - 6) * 5 / g.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED); }
     private long secs(ClaudeEntity g) { return Math.max(1, Math.round(drifts(g) / 20)); }

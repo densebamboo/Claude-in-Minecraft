@@ -23,8 +23,10 @@ final class DigOut implements Move {
 
     @Override public String now() { return "digging out " + Job.xyz(a) + " to " + Job.xyz(b) + (now == null ? "" : ", " + now.now()); }
     @Override public End soon(ClaudeEntity g) { long all = BlockPos.betweenClosedStream(a, b).count(), open = BlockPos.betweenClosedStream(a, b).filter(p -> g.level().getBlockState(p).getShape(g.level(), p).isEmpty()).count(); String stays = Collect.stays(g, left, s -> !s.isAir()); return new End(stays.isEmpty(), open + " of " + all + " are clear" + stays); }
+    /** What the last block of it took that still stood. (Just broken it's air, a tick: "About 6 s left", 105 blocks to go, and it was 60) */
+    private double one;
     /** The rest of it as if it were all like the block he's at (no more than 200 counted: that many are far from done). */
-    @Override public double left(ClaudeEntity g) { double n = now == null ? -1 : now.left(g); return n < 0 ? -1 : n + (BlockPos.betweenClosedStream(a, b).filter(p -> !left.containsKey(p) && !g.level().getBlockState(p).getShape(g.level(), p).isEmpty()).limit(200).count() - 1) * Collect.ticks(g, at); }
+    @Override public double left(ClaudeEntity g) { double n = now == null ? -1 : now.left(g); if (at != null && !g.level().getBlockState(at).getShape(g.level(), at).isEmpty()) one = Dig.wets(g, Collect.ticks(g, at)); return n < 0 ? -1 : n + (BlockPos.betweenClosedStream(a, b).filter(p -> !left.containsKey(p) && !g.level().getBlockState(p).getShape(g.level(), p).isEmpty()).limit(200).count() - 1) * one; }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         while (true) { // (the next one begins in the tick the last one ended)

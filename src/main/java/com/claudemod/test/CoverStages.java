@@ -22,18 +22,18 @@ import net.minecraft.world.phys.Vec3;
 final class CoverStages {
     /** most: in ticks, from the first call. calls null: nothing ordered, looked at when that time is up. late: once his second job is on. */
     private record Scene(String name, int most, Runnable set, List<String> calls, BooleanSupplier ok, Runnable late) { Scene(String name, int most, Runnable set, List<String> calls, BooleanSupplier ok) { this(name, most, set, calls, ok, null); } }
-    private static List<Scene> scenes; private static List<String> table; private static int at, from, sent; private static final int[] opened = new int[2]; private static final boolean[] stood = new boolean[2]; private static String next = ""; private static float hp; private static boolean came;
+    private static List<Scene> scenes; private static List<String> table; private static int at, from, sent; private static final int[] opened = new int[2]; private static final boolean[] stood = new boolean[2]; private static String next = ""; private static float hp; private static String heard = ""; private static boolean came;
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = MindStages.scene(t, 55850, c, h, level, mock), wall = o.offset(1, 0, 0);
         if (t[0] == 1) { Body.test = true; at = 0; from = -1; table = new ArrayList<>(); scenes = scenes(c, level, o).stream().filter(s -> s.name.contains(System.getProperty("claude.leg", ""))).toList(); }
-        if (t[0] == 20) MindStages.lead(said -> { String r = next; next = ""; return r; });
+        if (t[0] == 20) MindStages.lead(said -> { heard += said; String r = next; next = ""; return r; });
         if (t[0] < 40) return true;
         java.util.concurrent.locks.LockSupport.parkNanos(45_000_000); // (his eyes go by the clock, the ticks here don't)
         Scene s = scenes.get(at); if (from < 0) {
             clear(); c.getInventory().clearContent(); c.removeAllEffects(); for (var e : EquipmentSlot.values()) c.setItemSlot(e, ItemStack.EMPTY); level.setDayTime(18000); c.body = null; c.jobs.clear(); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90, 0); c.setDeltaMovement(Vec3.ZERO); c.getFoodData().setFoodLevel(16); c.getFoodData().setSaturation(0); c.setHealth(20);
             WalkStages.fill(level, o.offset(-20, -5, -12), o.offset(20, 8, 12), Blocks.STONE.defaultBlockState()); WalkStages.fill(level, o, o.offset(16, 1, 0), Blocks.AIR.defaultBlockState()); // (a passage one wide to the east, its end at his back)
-            mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 9, o.getZ() + 0.5, 0, 0); s.set.run(); hp = c.getHealth(); came = false; from = t[0]; sent = 0; java.util.Arrays.fill(opened, 0); java.util.Arrays.fill(stood, false); return true; }
+            mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 9, o.getZ() + 0.5, 0, 0); s.set.run(); hp = c.getHealth(); came = false; heard = ""; from = t[0]; sent = 0; java.util.Arrays.fill(opened, 0); java.util.Arrays.fill(stood, false); return true; }
         int n = t[0] - from; for (var e : MindStages.foes) if (e instanceof Mob m && m.isAlive()) m.setTarget(c); if (c.getHealth() < hp) c.setHealth(hp); // (the scene goes on, whatever hits him)
         if (s.late != null && !came && c.jobs.size() == 2) { came = true; s.late.run(); }
         for (int y = 0; y < 2; y++) { boolean is = !level.getBlockState(wall.above(y)).isAir(); if (stood[y] && !is) opened[y]++; stood[y] = is; }
@@ -49,6 +49,7 @@ final class CoverStages {
     private static List<Scene> scenes(ClaudeEntity c, ServerLevel l, BlockPos o) {
         var pack = c.getInventory(); BlockPos wall = o.offset(1, 0, 0); String shut = MindStages.call("a1", "shut_in", ""), east = "\"way\":\"east\",\"length\":5,\"width\":1,\"height\":2", west = east.replace("east", "west");
         Runnable logs = () -> { pack.add(new ItemStack(Items.SPRUCE_LOG, 6)); c.setHealth(7); Body.of(c); com.claudemod.body.Reflex.word(c, "{\"back_off_below\":8}"); mob(l, EntityType.SKELETON, o.offset(9, 0, 0), false); }, stone = () -> { pack.add(new ItemStack(Items.STONE_PICKAXE)); pack.add(new ItemStack(Items.COBBLESTONE, 16)); };
+        Runnable gap = () -> { WalkStages.fill(l, o.offset(2, -5, 0), o.offset(7, -1, 0), Blocks.AIR.defaultBlockState()); pack.add(new ItemStack(Items.SPRUCE_LOG, 8)); }; List<String> over = List.of(MindStages.call("a1", "go", "\"to\":\"" + Job.xyz(o.offset(10, 0, 0)) + "\"")); // (six wide, five deep)
         BooleanSupplier whole = () -> !l.getBlockState(wall).isAir() && !l.getBlockState(wall.above()).isAir();
         return List.of(
             // (death 1: six spruce_log set as cover, cobblestone on him, and no planks for the shield)
@@ -60,6 +61,9 @@ final class CoverStages {
             new Scene("out of his shelter into rock", 400, () -> { stone.run(); mob(l, EntityType.ZOMBIE, o.offset(6, 0, 0), true); }, List.of(shut, MindStages.call("a2", "tunnel", west)), () -> whole.getAsBoolean() && c.jobs.peekLast().result.startsWith("done")),
             new Scene("out of his shelter into the cave, and he says so", 400, stone, List.of(shut, MindStages.call("a2", "tunnel", east + ",\"open\":true")), () -> c.jobs.peekLast().result.startsWith("done")),
             new Scene("out of his shelter into rock, one is heard behind it", 400, () -> { stone.run(); WalkStages.fill(l, o.offset(-4, 0, 0), o.offset(-3, 1, 0), Blocks.AIR.defaultBlockState()); }, List.of(shut, MindStages.call("a2", "tunnel", west)), () -> !l.getBlockState(o.offset(-1, 1, 0)).isAir() && c.jobs.peekLast().result.startsWith("not done") && c.jobs.peekLast().result.contains("right behind that wall") && !c.jobs.peekLast().result.contains("west, down"), () -> mob(l, EntityType.ZOMBIE, o.offset(-3, 0, 0), true)),
+            // (death 3: 3 planks and 2 logs of his went into a bridge, and he heard of it when they were gone)
+            new Scene("over a gap, 6 cobblestone on him too", 300, () -> { gap.run(); pack.add(new ItemStack(Items.COBBLESTONE, 6)); }, over, () -> !heard.contains("your wood") && c.jobs.peekLast().result.startsWith("done")),
+            new Scene("over a gap, wood and 2 cobblestone on him", 300, () -> { gap.run(); pack.add(new ItemStack(Items.COBBLESTONE, 2)); }, over, () -> heard.contains("4 of them your wood") && heard.contains("only 2 of anything else") && c.jobs.peekLast().result.startsWith("done")),
             // (death 1: the tunnel took it out, the reflex put it back, the tunnel took it out again)
             new Scene("he says so, and a bow shoots in", 400, () -> { stone.run(); c.setHealth(7); Body.of(c); com.claudemod.body.Reflex.word(c, "{\"back_off_below\":8}"); }, List.of(shut, MindStages.call("a2", "tunnel", east + ",\"open\":true")), () -> opened[0] < 2 && opened[1] < 2 && c.jobs.peekLast().result.startsWith("not done") && c.jobs.peekLast().result.contains("to cover you"), () -> mob(l, EntityType.SKELETON, o.offset(5, 0, 0), false).getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0)));
     }

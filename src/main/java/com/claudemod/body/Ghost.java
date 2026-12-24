@@ -22,8 +22,12 @@ final class Ghost {
     Vec3 at, v; boolean ground, water, climbs, bumped, web;
     /** How far he has come down since he last stood, swam or climbed; and how far that was, the tick he lands. */
     double fell, landed;
-    /** That many ticks more he goes at a fifth of his pace and doesn't sprint: a meal, a bow, a shield in use. */
+    /** That many ticks more he goes at a fifth of his pace and no sprint of his begins: a meal, a bow, a shield in use. */
     int slow;
+    /** At a sprint: that one goes on through all of it, crouched too, till W is let go of or a wall stops him (Keys.feet). */
+    private boolean runs;
+    /** Where his eyes are held, whichever way his keys take him; null: he looks where he goes. */
+    Float face;
     /** He stands, but only just: nothing is under his feet any more, his pace alone takes him on; or he has come down on less than 0.15 of an edge. */
     boolean hair() { double in = landed > 0 ? 0.15 : 0; return ground && deck == null && Entity.collideBoundingBox(p, new Vec3(0, -0.1, 0), size.makeBoundingBox(at).deflate(in, 0, in), l, List.of()).y == -0.1; }
     /** Creatures round him: what he runs into pushes him off (Entity.push). A leap for pace into a hoglin on a ledge ended beside the ledge, in lava (death 67). shortcut: they stay where they stand now; one that comes at him is the reflex's. */
@@ -32,10 +36,10 @@ final class Ghost {
     private final Deck deck;
 
     Ghost(ServerPlayer p) {
-        this.p = p; l = p.level(); at = p.position(); v = p.getDeltaMovement(); ground = p.onGround(); fell = p.fallDistance;
+        this.p = p; l = p.level(); at = p.position(); v = p.getDeltaMovement(); ground = p.onGround(); fell = p.fallDistance; runs = p.isSprinting(); bumped = p.horizontalCollision && !p.minorHorizontalCollision;
         pace = p.getAttributeValue(Attributes.MOVEMENT_SPEED) / (p.isSprinting() ? 1.3 : 1); jump = p.getAttributeValue(Attributes.JUMP_STRENGTH) + p.getJumpBoostPower(); step = p.maxUpStep(); size = p.getDimensions(Pose.STANDING); deck = p instanceof com.claudemod.entity.ClaudeEntity g && g.deck().near() ? new Deck(g) : null; look();
     }
-    Ghost(Ghost o) { p = o.p; l = o.l; deck = o.deck; pace = o.pace; jump = o.jump; step = o.step; size = o.size; keys = o.keys; at = o.at; v = o.v; ground = o.ground; water = o.water; climbs = o.climbs; bumped = o.bumped; web = o.web; fell = o.fell; slow = o.slow; near = o.near; holds = o.holds; }
+    Ghost(Ghost o) { p = o.p; l = o.l; deck = o.deck; pace = o.pace; jump = o.jump; step = o.step; size = o.size; keys = o.keys; at = o.at; v = o.v; ground = o.ground; water = o.water; climbs = o.climbs; bumped = o.bumped; web = o.web; fell = o.fell; slow = o.slow; near = o.near; holds = o.holds; runs = o.runs; face = o.face; }
 
     /** Crouched from here on. */
     void crouch() { size = p.getDimensions(Pose.CROUCHING); keys = p.getAttributeValue(Attributes.SNEAKING_SPEED); }
@@ -50,7 +54,7 @@ final class Ghost {
     /** One tick with W held toward `dir` (a unit vector; null: no key), him looking that way. */
     void tick(Vec3 dir, boolean press, boolean sprint) {
         double x = Math.abs(v.x) < 0.003 ? 0 : v.x, y = Math.abs(v.y) < 0.003 ? 0 : v.y, z = Math.abs(v.z) < 0.003 ? 0 : v.z;
-        boolean drags = slow-- > 0; sprint &= dir != null && !water && !bumped && !drags;
+        boolean drags = slow-- > 0; if (runs && !sprint && dir != null) dir = Keys.freed(dir, face); runs = sprint &= dir != null && !water && !bumped && (runs || !drags && keys >= 0.8);
         if (press && water) y += 0.04;
         else if (press && ground) { y = jump * factor(true); if (sprint) { x += dir.x * 0.2; z += dir.z * 0.2; } }
         double slip = water ? 0 : below(0.500001).getBlock().getFriction(), keep = water ? 0.8 : ground ? slip * 0.91 : 0.91;
@@ -65,7 +69,7 @@ final class Ghost {
         double hold = factor(false);
         x = bx ? 0 : x * hold; z = bz ? 0 : z * hold; if (got.y != y) y = 0; if (web) x = y = z = 0; // (Entity.move: what a web lets through is all, nothing is left of his speed)
         if (climbs && (bx || bz || press)) y = 0.2;
-        landed = ground ? fell : 0; fell = ground ? 0 : fell - Math.min(0, got.y);
+        landed = ground ? fell : 0; fell = ground || got.y > 0 ? 0 : fell - got.y;
         v = water ? new Vec3(x * keep, bx || bz ? 0.3 : y * 0.8 - 0.005, z * keep) : new Vec3(x * keep, (y - 0.08) * 0.98, z * keep);
         for (Entity e : near) if (e.getBoundingBox().intersects(size.makeBoundingBox(at))) { double dx = at.x - e.getX(), dz = at.z - e.getZ(), far = Mth.absMax(dx, dz); if (far >= 0.01) v = v.add(new Vec3(dx, 0, dz).scale(0.05 * Math.min(1, 1 / Math.sqrt(far)) / Math.sqrt(far))); }
         look();

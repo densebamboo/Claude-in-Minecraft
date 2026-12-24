@@ -104,7 +104,7 @@ public final class Held implements Move {
         if (keys.contains("use") && click == null && k.on == null) { /* (Minecraft.startUseItem: not while he digs) */ HitResult on = aimed(g, look); int rest = lead + hold - n; click = new Use(on instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK ? b.getBlockPos() : null, on instanceof EntityHitResult e ? e.getEntity() : null, null, k.sneak, on.getType() == HitResult.Type.MISS && g.getMainHandItem().getUseDuration(g) == 0 ? 1 + (rest - 1) / 4 : 1, rest).here(on); }
         for (String id : mods) if (!c.key(id) && first) no.add("nothing in that mod takes " + label(id) + " as things are, as far as can be told here");
         if (!first) return;
-        if (keys.contains("drop")) also(k, () -> g.drop(false)); if (keys.contains("swapOffhand")) also(k, () -> g.connection.handlePlayerAction(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN)));
+        if (keys.contains("drop")) also(k, () -> { if (g.drop(false)) g.swing(InteractionHand.MAIN_HAND); }); if (keys.contains("swapOffhand")) also(k, () -> g.connection.handlePlayerAction(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN)));
         if (keys.contains("inventory")) { if (Window.up(g)) c.close(); else if (g.getVehicle() instanceof HasCustomInventoryScreen v) v.openCustomInventoryScreen(g); else c.pack = true; }
     }
     private static void also(Keys k, Runnable r) { Runnable was = k.work; k.work = was == null ? r : () -> { was.run(); r.run(); }; }

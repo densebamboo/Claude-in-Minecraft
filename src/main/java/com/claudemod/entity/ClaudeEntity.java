@@ -467,7 +467,11 @@ public class ClaudeEntity extends ServerPlayer {
         doTick();      // the full player tick: movement physics, hunger, item pickup, using items
         armedItem = getMainHandItem().getItem(); // (what his attack attributes now belong to: doTick's equipment check applied them)
         // fall damage, the way the server applies it to a real player (from their movement packets): without this he never took a fall hit in two days of logs and walked off a 50-block drop into a cave
-        if (isAlive() && !isSleeping()) doCheckFallDamage(getX() - xo, getY() - yo, getZ() - zo, onGround());
+        if (isAlive() && !isSleeping()) {
+            doCheckFallDamage(getX() - xo, getY() - yo, getZ() - zo, onGround());
+            if (getY() > yo) resetFallDistance(); // (the rest of what it does after a move of a player's, ServerGamePacketListenerImpl.handleMovePlayer: thrown up in a fall, that one is over; back on his feet, so is a wind charge's grace)
+            if (onGround() || hasLandedInLiquid() || onClimbable() || isFallFlying() || isAutoSpinAttack()) tryResetCurrentImpulseContext();
+        }
         traceMovement();
     }
 
@@ -670,6 +674,12 @@ public class ClaudeEntity extends ServerPlayer {
         hit(target);
     }
     private int sweepSaid = -100;
+
+    /** A wall he only brushes, no more than 8 degrees between his keys' way and what he got of it, ends no sprint (LocalPlayer's own; everybody else's answer is no). */
+    @Override protected boolean isHorizontalCollisionMinor(net.minecraft.world.phys.Vec3 got) {
+        double yaw = Math.toRadians(getYRot()), x = xxa * Math.cos(yaw) - zza * Math.sin(yaw), z = zza * Math.cos(yaw) + xxa * Math.sin(yaw), keys = x * x + z * z, went = got.horizontalDistanceSqr();
+        return keys >= 1e-5 && went >= 1e-5 && Math.acos((x * got.x + z * got.z) / Math.sqrt(keys * went)) < 0.13962634f;
+    }
 
     private void hit(net.minecraft.world.entity.Entity target) {
         boolean foe = !level().isClientSide && target instanceof net.minecraft.world.entity.monster.Enemy;

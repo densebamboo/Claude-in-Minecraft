@@ -43,7 +43,7 @@ final class Pack {
             }
             if (to != null && (g.position().distanceTo(Vec3.atBottomCenterOf(to.get())) > 3.2 || !free(g, g.position()))) { if (walk == null) walk = new Walk(to, 2.5, v -> free(g, v), false, false); End e = walk.tick(g, k); return e == null || e.ok() ? null : e; }
             walk = null; if (on < 0) k.slot = slot; k.exact = true; k.look = who != null ? who.getEyePosition() : to != null ? Vec3.atCenterOf(to.get()) : g.getEyePosition().add(g.getForward().multiply(1, 0, 1).normalize()).add(0, -0.5, 0);
-            k.work = () -> { any = true; if (on >= 0) { Window.click(g, g.inventoryMenu, on, 1, net.minecraft.world.inventory.ClickType.THROW); stays = g.inventoryMenu.getSlot(on).hasItem(); left = 0; mine(g); return; } int had = g.getMainHandItem().getCount(); if (!g.drop(left >= had)) { stays = true; return; } left -= had - g.getMainHandItem().getCount(); kept = has(g); g.swing(InteractionHand.MAIN_HAND, true); mine(g); }; // (Q, a tick each; with Ctrl the whole stack)
+            k.work = () -> { any = true; if (on >= 0) { Window.click(g, g.inventoryMenu, on, 1, net.minecraft.world.inventory.ClickType.THROW); stays = g.inventoryMenu.getSlot(on).hasItem(); left = 0; mine(g); return; } int had = g.getMainHandItem().getCount(); if (!g.drop(left >= had)) { stays = true; return; } left -= had - g.getMainHandItem().getCount(); kept = has(g); g.swing(InteractionHand.MAIN_HAND); mine(g); }; // (Q, a tick each; with Ctrl the whole stack)
             return null;
         }
         /** What he has just thrown is out there. */

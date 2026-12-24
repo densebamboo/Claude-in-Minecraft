@@ -63,6 +63,7 @@ public final class Keys {
 
     public void press(ServerPlayer p) {
         if (walk == null) walk = Vec3.ZERO;
+        if (p.getControlledVehicle() instanceof net.minecraft.world.entity.vehicle.Boat && (p.xxa != 0 || p.zza != 0) && (hit != null || work != null || use != null && !p.isUsingItem())) { walk = Vec3.ZERO; hit = null; work = null; use = null; } // (LocalPlayer.rideTick: with an oar out neither button does anything; he lets go of those first)
         var inv = p.getInventory(); boolean swapped = slot >= 0 && slot != inv.selected, using = p.isUsingItem();
         if (swapped && using && p.getUsedItemHand() == InteractionHand.MAIN_HAND) { p.stopUsingItem(); using = false; dropped = true; } // (a hotbar key drops what the right button was at)
         if (swapped && slot < 9) inv.selected = slot;
@@ -77,28 +78,37 @@ public final class Keys {
             if (hit != null && (reaches(p, hit) || Held.aimed(p, p.getEyePosition().add(p.getLookAngle())) instanceof net.minecraft.world.phys.EntityHitResult h && h.getEntity() == hit) /* (what his crosshair is on he hits, also when the spot of it nearest his eyes lies behind something: death 8, the crystal through a gap in its cage, stage 3449) */) { p.attack(part(p.getEyePosition(), hit)); p.swing(InteractionHand.MAIN_HAND); }
             else if (hit != null) { hit = null; kept = "something is in between, or it's farther than your arm"; } }
         if (using && use != p.getUsedItemHand() && (someone(p) == null || foe == null)) { if (someone(p) == null) p.releaseUsingItem(); else p.stopUsingItem(); dropped = true; } // (a shot let go at a person: never. In a fight he holds it till the line is clear; else he lets the string down, or it went off later, wherever he looked)
-        else if (use != null && !using) p.gameMode.useItem(p, p.level(), p.getItemInHand(use), use);
+        else if (use != null && !using && !(p instanceof com.claudemod.entity.ClaudeEntity g && Body.of(g).left.digs())) swung(p, use, p.gameMode.useItem(p, p.level(), p.getItemInHand(use), use)); // (Minecraft.startUseItem: not in the tick he lets go of a dig)
         if (work != null && !p.isUsingItem()) work.run();
         if (floor != null && (work != floor || p.isUsingItem())) sneak = true;
         feet(p, go ? walk : Vec3.ZERO, yaw, p.isUsingItem());
     }
 
-    /** Crouched with no key held: the game does that where there's no room to stand. */
-    static boolean low(ServerPlayer p) { return p.isCrouching() && !p.level().noCollision(p, p.getDimensions(Pose.STANDING).makeBoundingBox(p.position())); }
+    /** His arm goes with a click that did something, and his next blow's charge with it (ServerPlayer.swing). A client tells such a click by SUCCESS, the server by CONSUME, and that one is also for what's held down from there on (InteractionResult.sidedSuccess). shortcut: a bed and a loaded crossbow move no arm on a client either. */
+    static void swung(ServerPlayer p, InteractionHand hand, net.minecraft.world.InteractionResult r) { if (r.shouldSwing() || r.consumesAction() && !p.isUsingItem()) p.swing(hand); }
+
+    /** A blow at a sprint takes four tenths of his pace only where a player's own game sees the hit go through (Player.attack): a mob's copy there says it isn't hurt, the dragon's parts, a crystal and what one rides say it is. */
+    public static boolean slows(Entity e) { return !(e instanceof LivingEntity) || e instanceof Player; }
+
+    /** Crouched with no key held, or flat: the game does that where there's no room to stand. */
+    static boolean low(ServerPlayer p) { return p.isVisuallyCrawling() || p.isCrouching() && !p.level().noCollision(p, p.getDimensions(Pose.STANDING).makeBoundingBox(p.position())); }
     private void feet(ServerPlayer p, Vec3 dir, float yaw, boolean using) {
         boolean go = dir != Vec3.ZERO; int turn = go ? Math.round(Mth.wrapDegrees(yaw(dir) - yaw) / 45) : 0; // (eighths of a turn from the way he faces)
         float ahead = !go ? 0 : Math.signum(Math.round(Mth.cos(turn * Mth.PI / 4) * 10)), left = !go ? 0 : -Math.signum(Math.round(Mth.sin(turn * Mth.PI / 4) * 10)), pace = (using && !p.isPassenger() ? 0.2f : 1) * ((sneak || low(p)) && !p.isSwimming() ? (float) p.getAttributeValue(Attributes.SNEAKING_SPEED) : 1);
+        if (p.isSprinting() && !sprint && ahead > 0) ahead = 0; // (a sprint that's on ends with W, not with its own key: a tick without. S ends it as it's pressed)
         p.zza = ahead * pace; p.xxa = left * pace; p.setShiftKeyDown(p.isPassenger() ? off : sneak); p.setJumping(jump); if (p.getControlledVehicle() instanceof net.minecraft.world.entity.vehicle.Boat b) b.setInput(left > 0, left < 0, ahead > 0, ahead < 0); // (LocalPlayer.rideTick)
-        boolean run = sprint && ahead > 0 && canSprint(p) && (p.isSwimming() || p.isUnderWater() || !sneak && !(p.horizontalCollision && !p.minorHorizontalCollision) && !p.isInWater()); if (run != p.isSprinting()) p.setSprinting(run);
+        boolean run = ahead > 0 && canSprint(p) && (p.isSprinting() || (ahead * pace >= 0.8f || p.isUnderWater()) && !p.isFallFlying() && (!p.isPassenger() || p.getVehicle().canSprint())) && (p.isSwimming() ? p.isInWater() : !(p.horizontalCollision && !p.minorHorizontalCollision) && (!p.isInWater() || p.isUnderWater())); if (run != p.isSprinting()) p.setSprinting(run); // (LocalPlayer.aiStep)
         if (sneak && p.isInWater()) p.setDeltaMovement(p.getDeltaMovement().add(0, -0.04, 0)); // (the client sinks him: LivingEntity.goDownInWater)
     }
+    /** What's left of that way in the tick W is let go of to end a sprint: sideways and back he goes on. */
+    static Vec3 freed(Vec3 way, Float yaw) { int turn = yaw == null ? 0 : Math.round(Mth.wrapDegrees(yaw(way) - yaw) / 45); return turn == 0 ? null : Math.abs(turn) > 1 ? way : Vec3.directionFromRotation(0, yaw + 90 * turn); }
     /** The nearest to that way of the eight his keys take him, his eyes on the other. */
     static Vec3 eighth(Vec3 way, float yaw) { return Vec3.directionFromRotation(0, yaw + Math.round((yaw(way) - yaw) / 45) * 45); }
     /** The way he faces with his eyes on that point; straight up or down: as he does now. */
     static float yaw(ServerPlayer p, Vec3 look) { Vec3 d = look.subtract(p.getEyePosition()); return d.horizontalDistanceSqr() > 1e-8 ? yaw(d) : p.getYRot(); }
-    private static float yaw(Vec3 way) { return (float) Math.toDegrees(Math.atan2(-way.x, way.z)); }
-    /** The sprint key would do something for him (LocalPlayer.canStartSprinting). */
-    static boolean canSprint(ServerPlayer p) { return fit(p) && !p.isUsingItem(); }
+    static float yaw(Vec3 way) { return (float) Math.toDegrees(Math.atan2(-way.x, way.z)); }
+    /** He'd sprint with that key: what's in use and blindness keep one from starting, and end none that's on (LocalPlayer.aiStep). */
+    static boolean canSprint(ServerPlayer p) { return p.isSprinting() ? p.getFoodData().getFoodLevel() > 6 : fit(p) && !p.isUsingItem(); }
     /** The same but for what's in his hand this moment: a way is for longer than a meal, or a shield put up. */
     static boolean fit(ServerPlayer p) { return p.getFoodData().getFoodLevel() > 6 && !p.hasEffect(MobEffects.BLINDNESS); }
 

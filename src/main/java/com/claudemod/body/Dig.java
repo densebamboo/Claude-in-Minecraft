@@ -210,6 +210,8 @@ final class Dig implements Move {
         /** The game has taken the dig over and isn't through with it. (Reckoned here, it was a tick early as he came down from a jump: "still there after you dug right through it", nine times on 12-23, and it broke right after.) */
         private static boolean waits(ClaudeEntity g) { try { return WAITS.getBoolean(g.gameMode); } catch (IllegalAccessException e) { throw new IllegalStateException(e); } }
         private static final java.lang.reflect.Field WAITS; static { try { WAITS = net.minecraft.server.level.ServerPlayerGameMode.class.getDeclaredField("hasDelayedDestroy"); WAITS.setAccessible(true); } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); } }
+        /** He had it down on a block till now, and that one stands. */
+        boolean digs() { return at != null; }
         /** Each tick, after his keys. */
         void tick(ClaudeEntity g) { if (!held) off(g); held = false; if (wait > 0) wait--; }
         private void off(ClaudeEntity g) { if (at != null) g.gameMode.handleBlockBreakAction(at, Action.ABORT_DESTROY_BLOCK, net.minecraft.core.Direction.UP, g.level().getMaxBuildHeight(), 0); at = null; }

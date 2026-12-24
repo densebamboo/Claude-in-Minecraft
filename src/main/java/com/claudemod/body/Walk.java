@@ -354,7 +354,7 @@ public final class Walk implements Move {
 
     /** Those keys on paper till he stands again: how far along that gets him, a tick lost counted as the blocks it's worth, and how far off it he comes down from a leap. No good at all: off the way and down, into lava or a fire's corner, or a fall that hurts more than his way has reckoned with. */
     private double attempt(ClaudeEntity g, double ahead, int how, boolean sprint) {
-        Ghost z = new Ghost(g); z.near = bodies; if (low) z.crouch(); z.slow = g.isUsingItem() ? g.getUseItemRemainingTicks() : 0; double safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); int n = 0, down = 0; Along a = along(z.at); double corner = 0;
+        Ghost z = new Ghost(g); z.near = bodies; z.face = held; if (low) z.crouch(); z.slow = g.isUsingItem() ? g.getUseItemRemainingTicks() : 0; double safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); int n = 0, down = 0; Along a = along(z.at); double corner = 0;
         for (; n < 40 || !z.ground && !z.water && !z.climbs && n < 120; n++) { // (a fall to its end)
             Way.Step on = step(a.step), then = step(a.step + 1); if (then.c.kind == Way.Kind.STAND && !then.c.wet) safe = Math.max(safe, on.c.floor - then.c.floor + 0.1); /* (into water it is the water or nothing) */ Vec3 to = ahead == BRAKE && z.v.horizontalDistance() > 0.03 ? z.v.scale(-1) : deep(on, then) || (ahead == OFF || ahead == SLOW && !z.ground) && then.c.floor < on.c.floor - 1 ? onto(then, z.at, z.v, z.ground) : spot(a.on + ahead).subtract(z.at); Vec3 dir = to.horizontalDistanceSqr() < 0.0025 ? null : held != null ? Keys.eighth(to, held) : new Vec3(to.x, 0, to.z).normalize();
             if (!z.ground && deep(on, then)) down++; // (the fall itself is no time lost: he wants down)
@@ -365,7 +365,7 @@ public final class Walk implements Move {
             if (z.at.y < a.low - 0.7 && !z.water || z.landed > safe && !z.water || Reflex.burns(g.level(), g.getBoundingBox().move(z.at.subtract(g.position()))) && !Reflex.burns(g.level(), g.getBoundingBox())) return -1e9;
             if (n >= 17 && (z.ground || z.water || z.climbs && z.v.horizontalDistance() < 0.05)) break;
         }
-        return a.on - 0.28 * Math.max(0, n - down - 17) - 4 * Math.max(0, Math.max(corner, a.off) - 0.5);
+        return a.on - 0.28 * Math.max(0, n - down - 17) - 4 * Math.max(0, Math.max(corner, a.off) - 0.5) - (how == NOW && a.step >= stop - 1 ? 0.1 : 0); // (where he's to stop, a leap that's no better than his feet is none: on ice it came out even, and he was up in the air over it)
     }
     /** A tick later and he's off the edge he has to leap from, or against what he has to jump up. */
     private boolean must(Ghost z, Along a, Vec3 dir, boolean sprint) {
@@ -435,7 +435,7 @@ public final class Walk implements Move {
             BlockPos q = path.get(n).cell(); BlockState door = g.level().getBlockState(q); if (!path.get(n).c.door || !Way.closed(door)) continue;
             BlockPos on = Way.opens(door) ? q : new Way(g).key(q, g.getEyePosition()); BlockHitResult aim = on == null ? null : Use.sight(g, on); if (aim == null) return;
             k.look = aim.getLocation(); k.exact = true; k.jump = false; k.on = on;
-            k.work = () -> { if (g.pick(g.blockInteractionRange(), 1, false) instanceof BlockHitResult h && h.getBlockPos().equals(on) && g.gameMode.useItemOn(g, g.level(), g.getMainHandItem(), InteractionHand.MAIN_HAND, h).consumesAction()) g.swing(InteractionHand.MAIN_HAND, true); }; return;
+            k.work = () -> { if (g.pick(g.blockInteractionRange(), 1, false) instanceof BlockHitResult h && h.getBlockPos().equals(on) && g.gameMode.useItemOn(g, g.level(), g.getMainHandItem(), InteractionHand.MAIN_HAND, h).consumesAction()) g.swing(InteractionHand.MAIN_HAND); }; return;
         }
     }
 }

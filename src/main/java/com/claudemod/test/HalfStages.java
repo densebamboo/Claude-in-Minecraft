@@ -1,0 +1,120 @@
+package com.claudemod.test;
+
+import com.claudemod.ClaudeMod;
+import com.claudemod.body.Body;
+import com.claudemod.body.End;
+import com.claudemod.body.Keys;
+import com.claudemod.body.Move;
+import com.claudemod.entity.ClaudeEntity;
+
+import java.lang.reflect.Constructor;
+import java.lang.reflect.Field;
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.IntConsumer;
+import java.util.function.ObjIntConsumer;
+import java.util.function.Supplier;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.projectile.LargeFireball;
+import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoublePlantBlock;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+/** Stage 3450 (the user, 12-24: "why is his body still not 1 to 1 with a minecraft player body?"): what a player's own game does for them and the server doesn't, a leg for each row of CLIENT-HALF-2026-12-24.md. The keys go in by hand, for so many ticks; what comes of them is the game's own code, read there. */
+final class HalfStages {
+    private HalfStages() {}
+    /** What he presses in each tick, and what's wrong at the end (null: nothing). */
+    private record Leg(String is, int ticks, Runnable set, ObjIntConsumer<Keys> press, Supplier<String> wrong) {}
+    private static final Vec3 EAST = new Vec3(1, 0, 0);
+    private static List<Leg> legs = List.of(); private static final List<String> red = new ArrayList<>(); private static int at, began, n; private static double off, x0; private static float seen; private static boolean flag, was; private static Object paper; private static Entity foe; private static ClaudeEntity c;
+
+    static boolean run(int[] stage, int[] t, ClaudeEntity g, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        c = g; if (t[0] == 1) { Body.test = true; at = -1; began = 0; red.clear(); MindStages.lead(said -> ""); } BlockPos o = MindStages.scene(t, 59050, c, h, level, mock); if (t[0] < 20) return true;
+        if (t[0] == 20) { if (c.mind != null) c.mind.close(); c.mind = null; legs = legs(level, o).stream().filter(l -> l.is.matches(".*(" + System.getProperty("claude.leg", "") + ").*")).toList(); }
+        if (at >= 0 && t[0] - began < legs.get(at).ticks + 6) return true;
+        if (at >= 0) { Leg l = legs.get(at); String no = l.wrong.get(); if (no != null) red.add(l.is + ": " + no); ClaudeMod.LOGGER.info("[Claude test] 3450 {}: {}", l.is, no == null ? "ok" : "RED, " + no); }
+        c.stopRiding(); for (Entity e : MindStages.foes) e.discard(); MindStages.foes.clear(); if (foe != null) foe.discard(); foe = null; ClaudeBodyTest.basePlatform(level, o, 16); c.stopUsingItem(); c.removeAllEffects(); c.clearFire(); c.getInventory().clearContent(); for (var s : EquipmentSlot.values()) c.setItemSlot(s, ItemStack.EMPTY); c.setHealth(20); c.getFoodData().setFoodLevel(20); c.resetFallDistance(); c.setSprinting(false); c.body = null;
+        mock[0].teleportTo(level, o.getX() - 14, o.getY(), o.getZ() + 14, 0, 0);
+        if (++at == legs.size()) { Body.test = false; ClaudeBodyTest.check(red.isEmpty(), red.size() + " of " + legs.size() + " red: " + String.join(" ## ", red)); MindStages.done(stage, t, c, level, o, legs.size() + " green"); return true; }
+        put(o.getX() - 11.5, o.getY(), o.getZ() + 0.5); n = 0; off = x0 = 0; seen = 0; flag = was = false; paper = null; Leg l = legs.get(at); l.set.run(); began = t[0];
+        Body.of(c).take(new Move() { @Override public End tick(ClaudeEntity g, Keys k) { if (n < l.ticks) l.press.accept(k, n++); return null; } @Override public String now() { return l.is; } }, c.tickCount); return true;
+    }
+    private static void put(double x, double y, double z) { c.teleportTo(c.serverLevel(), x, y, z, -90, 0); c.setDeltaMovement(Vec3.ZERO); }
+    private static void other(Item i) { c.setItemSlot(EquipmentSlot.OFFHAND, new ItemStack(i)); }
+    private static void main(Item i) { c.getInventory().selected = 0; c.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(i, new ItemStack(i).getMaxStackSize() > 1 ? 8 : 1)); }
+    private static Mob still(ServerLevel l, EntityType<? extends Mob> of, double x, double z) { Mob m = of.create(l); m.setNoAi(true); m.moveTo(c.getX() + x, c.getY(), c.getZ() + z, 90, 0); l.addFreshEntity(m); MindStages.foes.add(m); return m; }
+    private static String hurt(Entity e, boolean should) { boolean is = e instanceof LivingEntity m && m.getHealth() < m.getMaxHealth(); return is == should ? null : "the " + e.getType().toShortString() + (is ? " is hurt" : " isn't hurt"); }
+
+    /** Him on paper from that tick on, with the same keys: what a way is reckoned with has to be what his body does (Ghost). */
+    private static void paper(Keys k, int from, int slow) {
+        try {
+            Class<?> of = Class.forName("com.claudemod.body.Ghost"); if (n - 1 < from) return;
+            if (paper == null) { Constructor<?> make = of.getDeclaredConstructor(ServerPlayer.class); make.setAccessible(true); paper = make.newInstance(c); }
+            Field p = of.getDeclaredField("at"), s = of.getDeclaredField("slow"); p.setAccessible(true); s.setAccessible(true); off = Math.max(off, ((Vec3) p.get(paper)).distanceTo(c.position())); if (slow == n - 1) s.setInt(paper, 99); if (k.sneak && !was) { Method low = of.getDeclaredMethod("sneak"); low.setAccessible(true); low.invoke(paper); } was = k.sneak;
+            Method tick = of.getDeclaredMethod("tick", Vec3.class, boolean.class, boolean.class); tick.setAccessible(true); tick.invoke(paper, k.walk.lengthSqr() < 1e-6 ? null : k.walk.normalize(), k.jump, k.sprint);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
+    private static String both(String no) { return off < 0.03 ? no : (no == null ? "" : no + "; ") + String.format("on paper he's %.2f off", off); }
+    /** At a run from the start, and those keys with it. */
+    private static void runs(Keys k) { k.walk = EAST; k.sprint = true; }
+    private static String sprints(boolean should) { return flag == should ? null : flag ? "he sprints" : "his sprint is over"; }
+    private static String charge() { return seen < 0.4 ? null : String.format("his next blow was charged to %.2f a tick later", seen); }
+
+    private static List<Leg> legs(ServerLevel l, BlockPos o) {
+        List<Leg> all = new ArrayList<>();
+        // rows 20-25: what starts a sprint, what ends one, and his pace
+        all.add(new Leg("a shield up at a run", 26, () -> other(Items.SHIELD), (k, n) -> { runs(k); if (n >= 12) k.use = InteractionHand.OFF_HAND; paper(k, 10, 12); if (n == 22) flag = c.isSprinting() && c.isUsingItem(); }, () -> both(sprints(true))));
+        all.add(new Leg("a shield up at a run, with jumps", 40, () -> other(Items.SHIELD), (k, n) -> { runs(k); if (n >= 12) k.use = InteractionHand.OFF_HAND; k.jump = n > 14 && c.onGround(); paper(k, 10, 12); if (n == 36) flag = c.isSprinting() && c.isUsingItem(); }, () -> both(sprints(true))));
+        all.add(new Leg("the shield up first, then the sprint key", 24, () -> other(Items.SHIELD), (k, n) -> { k.use = InteractionHand.OFF_HAND; if (n > 6) runs(k); if (n == 20) flag = c.isSprinting(); }, () -> sprints(false)));
+        all.add(new Leg("crouched at a run", 26, () -> {}, (k, n) -> { runs(k); k.sneak = n >= 12; paper(k, 13, -1); if (n == 22) flag = c.isSprinting(); }, () -> both(sprints(true))));
+        all.add(new Leg("crouched first, then the sprint key", 24, () -> {}, (k, n) -> { runs(k); k.sneak = true; if (n == 20) flag = c.isSprinting(); }, () -> sprints(false)));
+        all.add(new Leg("blind at a run", 26, () -> {}, (k, n) -> { runs(k); if (n == 12) c.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 200)); if (n == 22) flag = c.isSprinting(); }, () -> sprints(true)));
+        all.add(new Leg("the sprint key let go of, W held", 24, () -> {}, (k, n) -> { runs(k); k.sprint = n < 12; if (was && !c.isSprinting() && c.zza > 0) flag = true; paper(k, 10, -1); was = c.isSprinting(); }, () -> both(!flag ? null : "the sprint was over with W down: a player lets go of W for it")));
+        for (int turn : new int[] {5, 20}) { Vec3 way = Vec3.directionFromRotation(0, -90 - turn); all.add(new Leg("along a wall, " + turn + " degrees into it", 34, () -> { for (BlockPos q : BlockPos.betweenClosed(o.offset(-13, 0, -1), o.offset(14, 2, -1))) l.setBlock(q, Blocks.STONE.defaultBlockState(), 2); put(o.getX() - 11.5, o.getY(), o.getZ() + 0.302); }, (k, n) -> { k.walk = way; k.sprint = true; paper(k, 12, -1); if (n == 30) flag = c.isSprinting(); }, () -> both(sprints(turn < 8)))); }
+        all.add(new Leg("flat in a gap one high", 36, () -> { for (BlockPos q : BlockPos.betweenClosed(o.offset(-13, 0, -1), o.offset(14, 1, 1))) if (q.getZ() != o.getZ() || q.getY() > o.getY()) l.setBlock(q, Blocks.STONE.defaultBlockState(), 2); c.setPose(Pose.SWIMMING); c.refreshDimensions(); }, (k, n) -> { if (n < 10) return; if (n == 10) x0 = c.getX(); runs(k); if (n == 30) off = c.getX() - x0; },
+            () -> c.getPose() != Pose.SWIMMING ? "setup: he doesn't lie flat, " + c.getPose() : off > 1.5 || off < 0.8 ? String.format("%.2f blocks in a second, a player makes 1.3", off) : null));
+        // rows 38-41: what his crosshair is on
+        all.add(new Leg("a pig behind tall grass", 40, () -> { main(Items.IRON_SWORD); l.setBlock(o.offset(-11, 0, 0), Blocks.TALL_GRASS.defaultBlockState(), 2 | 16); l.setBlock(o.offset(-11, 1, 0), Blocks.TALL_GRASS.defaultBlockState().setValue(DoublePlantBlock.HALF, net.minecraft.world.level.block.state.properties.DoubleBlockHalf.UPPER), 2 | 16); foe = still(l, EntityType.PIG, 2, 0); }, (k, n) -> { if (n < 30) return; if (n == 30 && !l.getBlockState(o.offset(-11, 1, 0)).is(Blocks.TALL_GRASS)) flag = true; if (n == 30) strike(k, foe); }, () -> flag ? "setup: the grass is gone" : hurt(foe, false)));
+        all.add(new Leg("a pig behind short grass", 40, () -> { main(Items.IRON_SWORD); l.setBlock(o.offset(-11, 0, 0), Blocks.SHORT_GRASS.defaultBlockState(), 2); foe = still(l, EntityType.PIG, 2, 0); }, (k, n) -> { if (n == 30) strike(k, foe); }, () -> hurt(foe, true)));
+        all.add(new Leg("a pig behind a cow", 40, () -> { main(Items.IRON_AXE); foe = still(l, EntityType.PIG, 2.1, 0); still(l, EntityType.COW, 1.1, 0); }, (k, n) -> { if (n == 30) strike(k, foe); }, () -> hurt(foe, false)));
+        all.add(new Leg("a zombie with only its head in sight", 40, () -> { main(Items.IRON_SWORD); l.setBlock(o.offset(-11, 0, 0), Blocks.STONE.defaultBlockState(), 2); foe = still(l, EntityType.HUSK, 2, 0); }, (k, n) -> { if (n == 30) strike(k, foe); }, () -> hurt(foe, true)));
+        all.add(new Leg("a fireball three and a half off", 34, () -> { main(Items.IRON_SWORD); }, (k, n) -> { if (n == 25) { var f = new LargeFireball(l, still(l, EntityType.HUSK, 14, 9), Vec3.ZERO, 1); f.moveTo(c.getX() + 4, c.getEyeY() - 0.5, c.getZ()); f.setDeltaMovement(Vec3.ZERO); f.accelerationPower = 0; l.addFreshEntity(f); foe = f; } if (n == 30) strike(k, foe); }, () -> ((LargeFireball) foe).getOwner() == c ? null : "he can't reach it"));
+        // rows 68 and 71: what the server does after each move of a player's
+        all.add(new Leg("thrown up in the middle of a fall", 40, () -> put(o.getX() - 11.5, o.getY() + 9, o.getZ() + 0.5), (k, n) -> { if (n == 10) { x0 = c.fallDistance; c.setDeltaMovement(0, 0.6, 0); } if (n == 13) seen = c.fallDistance; }, () -> x0 < 1 ? "setup: fell only " + x0 : seen > 0 ? String.format("on the way up he still had %.1f blocks of fall in him", seen) : null));
+        all.add(new Leg("a wind charge's grace, on the ground", 60, () -> { c.currentImpulseImpactPos = c.position(); c.setIgnoreFallDamageFromCurrentImpulse(true); }, (k, n) -> {}, () -> c.isIgnoringFallDamageFromCurrentImpulse() ? "it still holds, 3 s later" : null));
+        // rows 27, 32, 45, 46, 48, 50: his hands, and his feet in a block
+        all.add(new Leg("a blow while he rows", 45, () -> boat(l), (k, n) -> { if (n < 8) return; k.walk = EAST; if (n == 30) { strike(k, foe); k.exact = false; } }, () -> c.getVehicle() == null ? "setup: not in the boat" : hurt(foe, false)));
+        all.add(new Leg("a blow from a boat at rest", 45, () -> boat(l), (k, n) -> { if (n == 30) strike(k, foe); }, () -> c.getVehicle() == null ? "setup: not in the boat" : hurt(foe, true)));
+        all.add(new Leg("a snowball costs the blow's charge", 36, () -> main(Items.SNOWBALL), (k, n) -> { if (n == 30) { k.use = InteractionHand.MAIN_HAND; k.look = c.getEyePosition().add(5, 3, 0); } if (n == 31) seen = c.getAttackStrengthScale(0.5f); }, HalfStages::charge));
+        all.add(new Leg("a block set costs the blow's charge", 36, () -> main(Items.STONE), (k, n) -> { if (n == 30) set(k, new BlockHitResult(Vec3.atCenterOf(o.offset(-10, -1, 0)).add(0, 0.5, 0), Direction.UP, o.offset(-10, -1, 0), false)); if (n == 31) { seen = c.getAttackStrengthScale(0.5f); flag = l.getBlockState(o.offset(-10, 0, 0)).is(Blocks.STONE); } }, () -> flag ? charge() : "setup: no block there"));
+        all.add(new Leg("a sprint's blow on a pig", 30, () -> { main(Items.IRON_SWORD); foe = still(l, EntityType.PIG, 5.5, 1.3); }, (k, n) -> { runs(k); if (n > 12 && !flag && c.getEyePosition().distanceTo(foe.position()) < 3) { flag = true; x0 = c.getDeltaMovement().x; strike(k, foe); k.exact = false; } else if (flag && seen == 0) seen = (float) (c.getDeltaMovement().x / x0); }, () -> hurt(foe, true) != null ? hurt(foe, true) : seen < 0.8 ? String.format("%.2f of his speed left, a player keeps it", seen) : null));
+        all.add(new Leg("the shield with bread in his hand", 24, () -> { main(Items.BREAD); other(Items.SHIELD); c.getFoodData().setFoodLevel(10); }, (k, n) -> { if (n >= 10) k.use = InteractionHand.OFF_HAND; if (n == 14) flag = c.isBlocking() || c.isUsingItem() && c.getUsedItemHand() == InteractionHand.OFF_HAND; }, () -> flag ? "the shield is up: that key eats the bread" : null));
+        all.add(new Leg("sand down in his side", 30, () -> { l.setBlock(o.offset(-11, 0, 0), Blocks.SAND.defaultBlockState(), 2); l.setBlock(o.offset(-11, 1, 0), Blocks.SAND.defaultBlockState(), 2); put(o.getX() - 11.2, o.getY(), o.getZ() + 0.5); x0 = c.getX(); }, (k, n) -> {}, () -> x0 - c.getX() > 0.02 ? null : "he stays in it, a player is pushed out"));
+        return all;
+    }
+    private static void strike(Keys k, Entity e) { k.hit = e; k.look = Keys.aim(c, e); k.exact = true; }
+    private static void boat(ServerLevel l) { main(Items.IRON_SWORD); Boat b = new Boat(l, c.getX(), c.getY(), c.getZ()); b.setYRot(-90); l.addFreshEntity(b); foe = still(l, EntityType.PIG, 0.4, 1.7); c.startRiding(b, true); }
+    private static void set(Keys k, BlockHitResult h) { try { Method m = Class.forName("com.claudemod.body.Place").getDeclaredMethod("set", ClaudeEntity.class, Keys.class, BlockHitResult.class, int.class, IntConsumer.class); m.setAccessible(true); m.invoke(null, c, k, h, 0, (IntConsumer) r -> { }); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); } }
+}

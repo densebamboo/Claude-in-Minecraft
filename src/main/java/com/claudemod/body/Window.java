@@ -145,7 +145,7 @@ public final class Window {
         String w = what.strip(), f = flat(w), did = right ? "right-clicked on " : "clicked on "; int button = right ? 1 : 0; return new Step("pressing " + w, times, c -> {
             var g = (ClaudeEntity) c.p; AbstractContainerMenu m = menu(g); if (m == null && c.screen == null && Hud.sign(g).isEmpty()) return w.equalsIgnoreCase("close") ? End.done("no window is open") : End.cant("no window is open" + (c.shut.isEmpty() ? "" : ": " + c.shut)); if (w.equalsIgnoreCase("close")) { c.close(); return End.done("closed it"); }
             if (w.equalsIgnoreCase("enter") && c.screen != null && c.enter()) return End.done("pressed Enter");
-            if (m instanceof MerchantMenu t && c.screen == null && w.matches("(?i)trade \\d+")) return trade(g, t, Integer.parseInt(w.substring(6).strip()));
+            if (m instanceof MerchantMenu t && c.screen == null && w.matches("(?i)trade \\d+")) return trade(g, t, Integer.parseInt(w.substring(6).strip()), shift);
             var power = m instanceof BeaconMenu b ? powers(b).get(w.toLowerCase(java.util.Locale.ROOT)) : null; if (power != null) { if (m.getSlot(0).getItem().isEmpty()) return End.cant("nothing in slot 0 to pay with"); g.connection.handleSetBeaconPacket(new net.minecraft.network.protocol.game.ServerboundSetBeaconPacket(java.util.Optional.of(power.get(0)), power.stream().skip(1).findFirst())); c.close(); return End.done("pressed " + w + ", and with that it closes"); }
             if (m != null && w.matches("(?i)slot \\d+")) { int i = Integer.parseInt(w.substring(5).strip()); if (i >= m.slots.size()) return End.cant("no slot " + i + ": it has 0-" + (m.slots.size() - 1)); if (m instanceof CrafterMenu grid && i < 9 && !m.getSlot(i).hasItem() && (grid.isSlotDisabled(i) || m.getCarried().isEmpty())) { boolean open = grid.isSlotDisabled(i); g.connection.handleContainerSlotStateChanged(new net.minecraft.network.protocol.game.ServerboundContainerSlotStateChangedPacket(i, m.containerId, open)); return End.done((open ? "opened" : "closed off") + " slot " + i); } click(g, m, i, button, shift ? ClickType.QUICK_MOVE : ClickType.PICKUP); return End.done(did + "slot " + i); }
             if (c.screen != null && w.matches("(?i)scroll (up|down)")) return c.scroll(w.toLowerCase().endsWith("up") ? 1 : -1) ? End.done(w.toLowerCase() + ", one notch") : End.cant("nothing here scrolls");
@@ -168,10 +168,11 @@ public final class Window {
     /** A key, by the name the list of controls gives it. "": says what there is. */
     public static Move key(String what) { return new Held(what, null, null, 1, false); }
 
-    private static End trade(ClaudeEntity g, MerchantMenu m, int n) {
+    /** shift: on and on, as the game does, till the stack he has laid in for it no longer pays or it's sold out. */
+    private static End trade(ClaudeEntity g, MerchantMenu m, int n, boolean shift) {
         var all = m.getOffers(); if (n < 1 || n > all.size()) return End.cant("no trade " + n + ": there are " + all.size()); var o = all.get(n - 1); if (o.isOutOfStock()) return End.cant("trade " + n + " is sold out");
-        m.setSelectionHint(n - 1); m.tryMoveItems(n - 1); boolean paid = m.getSlot(2).hasItem(); if (paid) { click(g, m, 2, 0, ClickType.PICKUP); stow(g, m); } for (int i = 0; i < 2; i++) if (m.getSlot(i).hasItem()) click(g, m, i, 0, ClickType.QUICK_MOVE);
-        return paid ? End.done("made trade " + n) : End.cant("not enough on you for trade " + n + ": " + Stacks.say(o.getCostA()) + (o.getCostB().isEmpty() ? "" : " + " + Stacks.say(o.getCostB())));
+        m.setSelectionHint(n - 1); m.tryMoveItems(n - 1); boolean paid = m.getSlot(2).hasItem(); int had = o.getUses(); if (paid) { click(g, m, 2, 0, shift ? ClickType.QUICK_MOVE : ClickType.PICKUP); stow(g, m); } for (int i = 0; i < 2; i++) if (m.getSlot(i).hasItem()) click(g, m, i, 0, ClickType.QUICK_MOVE);
+        return paid ? End.done("made trade " + n + (o.getUses() - had > 1 ? ", " + (o.getUses() - had) + " times" : "")) : End.cant("not enough on you for trade " + n + ": " + Stacks.say(o.getCostA()) + (o.getCostB().isEmpty() ? "" : " + " + Stacks.say(o.getCostB())));
     }
 
     public static Move craft(String item, int count, String fuel) { return new Craft(item, count, fuel); }

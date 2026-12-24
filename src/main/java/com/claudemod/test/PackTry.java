@@ -164,6 +164,8 @@ final class PackTry {
             use mob villager => trade 1: 20 wheat -> 1 emerald.*trade 2
             press trade 1 x2 => -40 wheat, \\+2 emerald|\\+2 emerald.*-40 wheat
             press trade 1 => not enough on you for trade 1
+            /give @s wheat 64
+            shift trade 1 => made trade 1, 3 times.*\\+3 emerald
             press trade 2 => \\+4 apple
             press close => No window is open
             /kill @e[type=villager]

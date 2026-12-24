@@ -91,7 +91,7 @@ public final class ClaudeSpawner {
 
         Optional<ClaudeEntity> claude = ClaudeEntity.any(server);
         List<ServerPlayer> real = server.getPlayerList().getPlayers().stream()
-                .filter(p -> !(p instanceof ClaudeEntity) && p.isAlive()).toList(); // a spectator counts: the user watching him play is still someone to play with (he used to log off the moment they switched to spectator)
+                .filter(p -> !(p instanceof ClaudeEntity)).toList(); // who is on the death screen counts, and a spectator: the user watching him play is still someone to play with (he used to log off the moment they switched to spectator)
         if (Boolean.getBoolean("claude.hostSpectator")) for (ServerPlayer p : real) if (p.addTag("claude_spectator_set")) { // once per player (the tag sticks with them) // dev run only (build.gradle live): the user watches, cheats on
             server.getPlayerList().op(p.getGameProfile());
             p.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);

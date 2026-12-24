@@ -11779,7 +11779,7 @@ public final class ClaudeBodyTest {
             case 3140: return Told.st3140(stage, t, c, h, level, mock);
             case 3141: return Told.st3141(stage, t, c, h, level, mock);
             case 3142: return Told.st3142(stage, t, c, h, level, mock);
-            case 3143: return Told.st3143(stage, t, c, h, level, mock); case 3146: return Told.st3146(stage, t, c, h, level, mock); case 3145: return Told.st3145(stage, t, c, h, level, mock);
+            case 3143: return Told.st3143(stage, t, c, h, level, mock); case 3147: return Told.st3147(stage, t, c, level, mock); case 3146: return Told.st3146(stage, t, c, h, level, mock); case 3145: return Told.st3145(stage, t, c, h, level, mock);
             case 3144: return SessionStages.run(stage, t, c, h, level, mock);
             case 2889: case 2890: case 2891: case 2892: case 2893: case 2894: case 2895: case 2896: case 2911: case 2912: case 2913: case 2914: case 2915: return ClientStages.run(stage[0], stage, t, c, h, level, mock);
             case 2884: return consentStages(stage, t, c, h, level, mock);

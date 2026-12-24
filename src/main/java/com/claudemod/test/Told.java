@@ -279,4 +279,15 @@ final class Told {
         ClaudeBodyTest.check(told == leg, (leg == 0 ? "with an axe" : "with bare hands") + " he heard " + told + " times what a log takes by hand: " + all); if (leg++ == 0) { since = t[0] + 20; c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); return true; }
         Body.test = false; MindStages.rules(); MindStages.done(stage, t, c, level, o, "what a log takes by hand, once, and not with an axe on him"); return true;
     }
+    /** Stage 3147 (main, 12-24, 00:49:04: the user shot down, on the death screen, and he "left the game" with "nobody to play with"). In one tick: a dead one's body goes after a second. */
+    static boolean st3147(int[] stage, int[] t, ClaudeEntity c, net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer[] mock) {
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c); if (t[0] < 10) return true;
+        var srv = level.getServer(); var in = srv.getPlayerList().getPlayers(); ClaudeBodyTest.check(in.contains(c) && in.contains(mock[0]), "setup: both in the game");
+        try {
+            var next = com.claudemod.entity.ClaudeSpawner.class.getDeclaredField("nextTick"); next.setAccessible(true); next.setInt(null, 0); com.claudemod.entity.ClaudeSpawner.testing = false; mock[0].setHealth(0);
+            com.claudemod.entity.ClaudeSpawner.onServerTick(new net.neoforged.neoforge.event.tick.ServerTickEvent.Post(() -> true, srv));
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); } finally { com.claudemod.entity.ClaudeSpawner.testing = true; mock[0].setHealth(20); }
+        ClaudeBodyTest.check(srv.getPlayerList().getPlayers().contains(c), "the one he plays with is on the death screen, and he has left the game");
+        ClaudeBodyTest.pass(stage, t, "he stays while the one he plays with is on the death screen"); return true;
+    }
 }

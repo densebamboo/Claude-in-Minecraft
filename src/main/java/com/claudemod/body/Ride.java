@@ -11,6 +11,7 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.PlayerRideableJumping;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -18,7 +19,7 @@ import net.minecraft.world.phys.Vec3;
  * Straight there. shortcut: no way round what's in between, he's told where it stopped and goes on in legs; a planned one when that's too slow for him.
  */
 final class Ride implements Move {
-    private final Supplier<BlockPos> to; private final double within; private Entity on; private Vec3 was; private float facing; private double near = 1e9, turn; private int nearAt = -1, went;
+    private final Supplier<BlockPos> to; private final double within; private Entity on; private Vec3 was; private float facing; private double near = 1e9, turn; private int nearAt = -1, went, held;
     Ride(Supplier<BlockPos> to, double within) { this.to = to; this.within = Math.max(2.5, within); }
 
     @Override public String now() { return "riding to " + Job.xyz(to.get()); }
@@ -31,6 +32,7 @@ final class Ride implements Move {
         String no = pace > 0.02 || reins ? ahead(g, p, Vec3.directionFromRotation(0, is), 2 + pace * 15) : ""; if (!no.isEmpty()) return End.cant("you stopped: " + no + ". You're at " + Job.xyz(g.blockPosition()) + ", " + Math.round(d) + " short of it" + still);
         double off = Mth.wrapDegrees(yaw(way) - is) - turn * 6; Vec3 a = Vec3.directionFromRotation(0, is); k.look = g.getEyePosition().add(a.scale(8)); k.exact = true; // (a turn goes on a while after the key is let go)
         boolean push = d > within + pace * (reins ? 1 : 8) && (reins || !own || Math.abs(off) < 60); if (push) k.walk = a; if (Math.abs(off) > 5) k.walk = k.walk.add(Vec3.directionFromRotation(0, is + (off > 0 ? 90 : -90)));
+        if (push && v.horizontalCollision && v instanceof PlayerRideableJumping j && j.canJump() && j.getJumpCooldown() == 0 && ++held > 10) { held = 0; k.work = () -> { j.onPlayerJump(100); j.handleStartJump(100); }; } // (something it doesn't step up: the jump key held half a second and let go, as high as it jumps; LocalPlayer.aiStep. shortcut: over a ditch it doesn't jump)
         return null;
     }
     static float yaw(Vec3 way) { return (float) Math.toDegrees(Math.atan2(-way.x, way.z)); }

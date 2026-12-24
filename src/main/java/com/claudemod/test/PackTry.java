@@ -305,10 +305,12 @@ final class PackTry {
             go {"to":"~ ~ ~7","on_foot":true} => ^(?!CAN'T)
             /kill @e[type=boat]
             /fill ~-30 ~-1 ~-20 ~30 ~-1 ~5 stone
-            /summon horse ~2 ~ ~ {Tame:1b,SaddleItem:{id:"minecraft:saddle",count:1}}
+            /summon horse ~2 ~ ~ {Tame:1b,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.jump_strength",base:0.8}]}
             wait 10
             use mob horse => you're in the
             go {"to":"~-24 ~ ~-6"} => ^you're at.*still on the horse
+            /execute as @e[type=horse,sort=nearest,limit=1] at @s run fill ~7 ~ ~-6 ~7 ~1 ~6 stone
+            go {"to":"~14 ~ ~"} => ^you're at.*still on the horse
             go {"to":"~-60 ~ ~"} => ^CAN'T: you stopped: at .* it goes down.*still on the horse
             go {"to":"~8 ~ ~","on_foot":true} => ^(?!CAN'T)
             /kill @e[type=horse]
@@ -324,6 +326,31 @@ final class PackTry {
             use mob minecart => you're in the
             go {"to":"~9 ~ ~"} => ^CAN'T: the minecart doesn't go by your keys
             go {"to":"~ ~ ~4","on_foot":true} => ^(?!CAN'T)""",
+        // On his elytra: off a tower to a spot, to one right at its foot, round a wall, and up from flat ground with rockets; and why he can't. (Before: nothing in his body opened them.)
+        3380, """
+            go {"to":"~50 ~ ~","fly":true} => ^CAN'T: you wear no elytra
+            /item replace entity @s armor.chest with elytra
+            go {"to":"~200 ~ ~","fly":true} => ^CAN'T: from up here you'd glide about \\d+ blocks, and it's 200
+            /fill ~-2 ~60 ~-2 ~2 ~60 ~2 stone
+            /tp @s ~ ~61 ~
+            wait 10
+            go {"to":"~150 ~-61 ~","fly":true} => ^you're down at
+            looks around => health 20
+            /fill ~-2 ~60 ~-2 ~2 ~60 ~2 stone
+            /tp @s ~ ~61 ~
+            wait 10
+            go {"to":"~-12 ~-61 ~","fly":true} => ^you're down at
+            looks around => health 20
+            /fill ~-2 ~60 ~-2 ~2 ~60 ~2 stone
+            /fill ~-60 ~ ~-20 ~-60 ~45 ~20 stone
+            /tp @s ~ ~61 ~
+            wait 10
+            go {"to":"~-150 ~-61 ~","fly":true} => ^you're down at
+            looks around => health 20
+            /give @s firework_rocket 5
+            go {"to":"~2000 ~ ~","fly":true} => ^CAN'T: from up here .* 200 more with each of your 5 firework rockets, and it's 2000
+            go {"to":"~260 ~ ~","fly":true} => ^you're down at .*, \\d firework rocket
+            looks around => health 20""",
         // What the server sends a player's game to show, and a player reads: the big letters, the bars on top, the list at the side, /say and /msg, a book, a horse's pack by its own name. A sign and a book and quill he writes on. A map's marks, a loom's patterns, a crafter's slots and a beacon's powers. (Before: none of it reached him.)
         3379, """
             /title @s subtitle "and take the horses"

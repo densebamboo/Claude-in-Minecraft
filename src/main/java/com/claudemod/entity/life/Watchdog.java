@@ -1084,13 +1084,13 @@ public final class Watchdog {
         String text = b.toString();
         incidents++; lastIncident = kind + ": " + why; recentKinds.addLast(kind); while (recentKinds.size() > 50) recentKinds.removeFirst();
         String file = "-";
-        final boolean record = com.claudemod.context.PlayerTrace.recording();
+        final boolean record = com.claudemod.context.PlayerTrace.recording() && !com.claudemod.context.PlayerTrace.onServer(); // (what others told him is in these too)
         if (record && !com.claudemod.entity.ClaudeSpawner.testing && g.getServer() != null) {
             try {
                 java.nio.file.Path dir = incidentDir(g.getServer());
                 java.nio.file.Files.createDirectories(dir);
                 java.nio.file.Path f = dir.resolve(java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + "-" + kind.toLowerCase().replace(' ', '_') + "-" + incidents + ".txt"); // (two in one second overwrote each other)
-                java.nio.file.Files.writeString(f, text); file = f.toString(); if (incidents % 50 == 1) keepNewest(dir, (int) Weights.w("record.incidents_kept", 2000));
+                java.nio.file.Files.writeString(f, text); file = f.toString(); if (incidents % 50 == 1) keepNewest(dir, "\\d{8}-\\d{6}-.*\\.txt", (int) Weights.w("record.incidents_kept", 2000));
             } catch (Exception e) { file = "unwritten (" + e.getClass().getSimpleName() + ")"; }
         }
         if (!record && !com.claudemod.entity.ClaudeSpawner.testing) ClaudeMod.LOGGER.info("[Claude incident] {}: {}", kind, why);
@@ -1100,9 +1100,9 @@ public final class Watchdog {
 
     /** Beside the saves, a folder a world: claude-incidents/<world>. In the world folder every copy and backup of it carried them. */
     static java.nio.file.Path incidentDir(net.minecraft.server.MinecraftServer s) { return s.getServerDirectory().resolve("claude-incidents").resolve(s.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).toAbsolutePath().normalize().getFileName().toString()); }
-    /** The newest {@code n} incident files there, the older ones gone (by name: it starts with the time). Only this folder's own; the ones saved in a world before are left alone. */
-    public static void keepNewest(java.nio.file.Path dir, int n) throws java.io.IOException {
-        java.util.List<java.nio.file.Path> all; try (var s = java.nio.file.Files.list(dir)) { all = new java.util.ArrayList<>(s.filter(p -> p.getFileName().toString().matches("\\d{8}-\\d{6}-.*\\.txt")).sorted(java.util.Comparator.comparing(p -> p.getFileName().toString())).toList()); }
+    /** The newest {@code n} files there of that name, the older ones gone (by name: it starts with the time). Only this folder's own; the ones saved in a world before are left alone. */
+    public static void keepNewest(java.nio.file.Path dir, String name, int n) throws java.io.IOException {
+        java.util.List<java.nio.file.Path> all; try (var s = java.nio.file.Files.list(dir)) { all = new java.util.ArrayList<>(s.filter(p -> p.getFileName().toString().matches(name)).sorted(java.util.Comparator.comparing(p -> p.getFileName().toString())).toList()); }
         for (int i = 0; i < all.size() - n; i++) java.nio.file.Files.deleteIfExists(all.get(i));
     }
 

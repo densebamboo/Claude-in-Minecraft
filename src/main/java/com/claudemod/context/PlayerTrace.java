@@ -67,7 +67,7 @@ public final class PlayerTrace {
                 Path f = (Path) e[0];
                 try {
                     java.io.BufferedWriter w = open.get(f);
-                    if (w == null) { if (open.size() >= 8) { for (var w0 : open.values()) w0.close(); open.clear(); } Files.createDirectories(f.getParent()); w = Files.newBufferedWriter(f, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND); open.put(f, w); } // (a day's file per player; yesterday's closed as new ones open)
+                    if (w == null) { if (open.size() >= 8) { for (var w0 : open.values()) w0.close(); open.clear(); } Files.createDirectories(f.getParent()); w = Files.newBufferedWriter(f, StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.APPEND); open.put(f, w); if (onServer()) com.claudemod.entity.life.Watchdog.keepNewest(f.getParent(), "\\d{4}-\\d\\d-\\d\\d-" + java.util.regex.Pattern.quote(f.getFileName().toString().substring(11)), 14); } // (a day's file per player; yesterday's closed as new ones open)
                     w.write((String) e[1]); lastWriteThread = Thread.currentThread().getName();
                     if (QUEUE.isEmpty()) for (var w0 : open.values()) w0.flush(); // (to disk whenever it has caught up: nothing waits behind it)
                 } catch (IOException ex) { ClaudeMod.LOGGER.warn("[Claude trace] couldn't write the trace: {}", ex.getMessage()); }
@@ -81,9 +81,14 @@ public final class PlayerTrace {
 
     private PlayerTrace() {}
 
-    public static void onTick(PlayerTickEvent.Post e) { if (recording()) try { onTick0(e); } catch (Throwable ex) { if (traceErrors++ < 5) ClaudeMod.LOGGER.warn("[Claude trace] skipped a tick: {}", ex.toString()); } } // the recorder only watches: it must never take the server down (01:16 crash)
+    public static void onTick(PlayerTickEvent.Post e) { if (e.getEntity() instanceof ServerPlayer p && recording(p)) try { onTick0(e); } catch (Throwable ex) { if (traceErrors++ < 5) ClaudeMod.LOGGER.warn("[Claude trace] skipped a tick: {}", ex.toString()); } } // the recorder only watches: it must never take the server down (01:16 crash)
     /** The recordings (these traces, the incident files) are ours to study a run by: only with -Dclaude.record=true, never on somebody else's install. Left on, they came to 11 GB of traces and 91,202 incident files in one save (audit 2026-12-21, finding 16). */
     public static boolean recording() { return Boolean.getBoolean("claude.record"); }
+    /** On a dedicated server there are other people: only he is recorded there, and only his newest 14 days are kept (the user's yes for main, 12-23, was for him alone). In our own practice game everybody is. */
+    public static boolean onServer() { var s = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer(); return asServer || s != null && s.isDedicatedServer(); }
+    /** Stage 3139: as on a dedicated server. */
+    public static boolean asServer;
+    private static boolean recording(ServerPlayer p) { return recording() && (ClaudeEntity.isClaude(p) || !onServer()); }
     private static int traceErrors = 0;
     private static void onTick0(PlayerTickEvent.Post e) {
         if (!(e.getEntity() instanceof ServerPlayer p) || p.level().isClientSide) return;
@@ -220,7 +225,7 @@ public final class PlayerTrace {
     public static void temp(ServerPlayer p, String kind, String fields) { log(p, kind, fields); }
 
     private static synchronized void log(ServerPlayer p, String kind, String fields) {
-        if (!recording() || com.claudemod.entity.ClaudeSpawner.testing) return; // (the gametest server: nobody to model)
+        if (!recording(p) || com.claudemod.entity.ClaudeSpawner.testing) return; // (the gametest server: nobody to model)
         UUID id = p.getUUID();
         try {
             String today = LocalDate.now().toString(); Path out = outs.get(id);

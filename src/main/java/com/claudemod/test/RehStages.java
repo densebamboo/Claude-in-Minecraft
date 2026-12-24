@@ -46,6 +46,7 @@ final class RehStages {
             case 2838: return st2838(stage, t, c, h, level, mock);
             case 2839: case 2840: return st2839(stage, t, c, h, level, mock);
             case 2990: return st2990(stage, t, c, h, level, mock);
+            case 3139: return st3139(stage, t, c, h, level, mock);
             case 2991: return st2991(stage, t, c);
             case 2992: return st2992(stage, t, c, mock);
             case 2995: return st2995(stage, t, c, h, level, mock);
@@ -302,12 +303,30 @@ final class RehStages {
             try (var s = java.nio.file.Files.walk(root)) { files = s.filter(p -> p.getFileName().toString().contains("stage_2990")).count(); }
             try (var s = java.nio.file.Files.walk(root.resolve("claude-incidents"))) { asked = s.filter(p -> p.getFileName().toString().contains("asked_2990")).count(); } catch (java.nio.file.NoSuchFileException e) { asked = 0; }
             var dir = java.nio.file.Files.createTempDirectory("claude2990"); for (int i = 1; i <= 7; i++) java.nio.file.Files.writeString(dir.resolve("2026122" + i + "-000000-death-1.txt"), "x"); java.nio.file.Files.writeString(dir.resolve("notes.txt"), "x");
-            com.claudemod.entity.life.Watchdog.class.getMethod("keepNewest", java.nio.file.Path.class, int.class).invoke(null, dir, 3);
+            com.claudemod.entity.life.Watchdog.class.getMethod("keepNewest", java.nio.file.Path.class, String.class, int.class).invoke(null, dir, "\\d{8}-\\d{6}-.*\\.txt", 3);
             try (var s = java.nio.file.Files.list(dir)) { kept = s.map(p -> p.getFileName().toString().substring(0, 8)).sorted().toList().toString(); }
         } catch (NoSuchMethodException e) { wrote = true; files = -1; asked = 0; kept = "no limit at all"; } catch (Exception e) { check(false, "setup: " + e); return true; }
         String said = "a trace line on file " + wrote + ", incident files " + files + ", with claude.record on " + asked + " beside the saves, kept of seven: " + kept;
         check(!wrote && files == 0, "recordings written with nobody asking for them: " + said); check(asked == 1, "none written, or not beside the saves, with claude.record on: " + said); check(kept.equals("[20261225, 20261226, 20261227, notes.tx]"), "not the newest three, or another file taken: " + said);
         pass(stage, t, said); return true;
+    }
+    /** Stage 3139 (the user, 12-23: his exact movements recorded on main, and only his). On a server with others on it he and one more walk, break a block and say "mark": his day file has it, theirs isn't written, no incident file, and of his old days the newest 14 are kept, theirs left alone. */
+    private static boolean st3139(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.context.PlayerTrace.onStopping(null); return true; }
+        var dir = level.getServer().getServerDirectory().resolve("claude-traces"); String day = java.time.LocalDate.now() + "-", his = c.getGameProfile().getName() + ".jsonl", other = mock[0].getGameProfile().getName() + ".jsonl"; var theirs = dir.resolve(day + other);
+        try {
+            if (t[0] == 10) { boolean was = com.claudemod.entity.ClaudeSpawner.testing; com.claudemod.entity.ClaudeSpawner.testing = false; com.claudemod.context.PlayerTrace.asServer = true; System.setProperty("claude.record", "true");
+                try { java.nio.file.Files.createDirectories(dir); java.nio.file.Files.deleteIfExists(theirs); java.nio.file.Files.deleteIfExists(dir.resolve(day + his)); java.nio.file.Files.writeString(dir.resolve("2020-01-01-" + other), "x"); for (int i = 1; i <= 20; i++) java.nio.file.Files.writeString(dir.resolve(String.format("2020-01-%02d-", i) + his), "x");
+                    for (ServerPlayer p : new ServerPlayer[] {mock[0], c}) { p.setPos(p.getX() + 0.25, p.getY(), p.getZ()); com.claudemod.context.PlayerTrace.onTick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p)); com.claudemod.context.PlayerTrace.block(p, "break", "minecraft:dirt", p.blockPosition().below()); com.claudemod.context.PlayerTrace.onChat(new net.neoforged.neoforge.event.ServerChatEvent(p, "mark 3139", net.minecraft.network.chat.Component.literal("mark 3139"))); }
+                    com.claudemod.entity.life.Watchdog.incident(c, "SERVER 3139", "on a server with others");
+                } finally { com.claudemod.entity.ClaudeSpawner.testing = was; System.clearProperty("claude.record"); } }
+            if (t[0] < 40) return true; com.claudemod.context.PlayerTrace.asServer = false;
+            String got = java.nio.file.Files.exists(dir.resolve(day + his)) ? java.nio.file.Files.readString(dir.resolve(day + his)) : ""; boolean wrote = java.nio.file.Files.exists(theirs), left = java.nio.file.Files.deleteIfExists(dir.resolve("2020-01-01-" + other)); long days, files;
+            try (var s = java.nio.file.Files.list(dir)) { var all = s.filter(p -> p.getFileName().toString().endsWith("-" + his)).toList(); days = all.size(); for (var p : all) if (p.getFileName().toString().startsWith("2020-")) java.nio.file.Files.delete(p); }
+            try (var s = java.nio.file.Files.walk(level.getServer().getServerDirectory().resolve("claude-incidents"))) { files = s.filter(p -> p.getFileName().toString().contains("server_3139")).peek(p -> p.toFile().delete()).count(); } catch (java.nio.file.NoSuchFileException e) { files = 0; }
+            String said = "his file has his step " + got.contains("\"k\":\"s\"") + ", his block " + got.contains("\"k\":\"break\"") + "; a file of the other player " + wrote + ", incident files " + files + ", days of his kept " + days + ", the other's old one left alone " + left;
+            check(got.contains("\"k\":\"s\"") && got.contains("\"k\":\"break\""), "he isn't recorded: " + said); check(!wrote && files == 0, "somebody else is recorded on a server: " + said); check(days == 14 && left, "not his newest 14 days: " + said); pass(stage, t, said); return true;
+        } catch (java.io.IOException e) { check(false, "setup: " + e); return true; }
     }
     /** Stage 2991 (audit 2026-12-21, finding 12): his lessons file with its second line of three cut short. The other two are read, the file as it was is kept as .bad, and the next save writes both back; the read stopped at the bad line, and the save after it wrote the third away for good. */
     private static boolean st2991(int[] stage, int[] t, ClaudeEntity c) {

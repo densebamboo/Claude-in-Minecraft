@@ -120,7 +120,7 @@ final class Tunnel implements Move {
     private boolean next(ClaudeEntity g) {
         ServerLevel l = g.serverLevel(); BlockPos feet = last(); Vec3 eye = g.getEyePosition(); List<BlockPos> near = rows.subList(Math.max(0, rows.size() - 3), rows.size()), cells = near.stream().flatMap(this::cells).toList();
         Comparator<BlockPos> nearest = Comparator.comparingDouble(p -> p.distToCenterSqr(eye));
-        if (runs(g)) return true;
+        if (runs(g)) return true; if (lake != null) { stops = End.cant(lake + ". " + says(g)); return true; }
         for (BlockPos p : cells) { BlockState s = l.getBlockState(p); if (s.is(Tags.Blocks.ORES) && !Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null))) && poor.add(s.getBlock())) Body.tell(g, "There's " + Way.name(s) + " in your tunnel's way, at " + Job.xyz(p) + ", and nothing on you gets what it gives: it goes with the rest of the rock, for nothing. You go on.", true); } // (15:37:20, copper: it ended there, and he had asked for a tunnel)
         for (BlockPos r : near) if (cells(r).anyMatch(p -> solid(g, p))) { if (digs < 0) digs = rows.size() - 1; now = new DigOut(r, r.relative(right(), width - 1).above(height - 1), null, theirs, rows.size() > 1).way(); return true; }
         if (digs < 0) return walk(g); // (nothing dug yet: it's open ground he goes over)
@@ -175,16 +175,23 @@ final class Tunnel implements Move {
     }
     /** Rubble into that cell, else what else is soon dug again and doesn't burn; false: nothing it would hold to, or it has been tried. must: he can't go on without. What else is open stays so when there's no more on him than the steps up ahead may take. */
     private boolean fill(ClaudeEntity g, BlockPos p, boolean must) {
-        if (left.containsKey(p) || !sees(g, p) || Stream.of(Direction.values()).noneMatch(d -> solid(g, p.relative(d)))) return false;
+        boolean hot = g.level().getFluidState(p).is(FluidTags.LAVA); if (left.containsKey(p) || !sees(g, p) || !hot && Stream.of(Direction.values()).noneMatch(d -> solid(g, p.relative(d)))) return false;
         var in = inside(g); if (in.isEmpty()) { BlockPos b = rows.size() > 1 ? rows.get(rows.size() - 2) : home; now = new Walk(() -> b, 0, null, false, theirs); return back = true; } // (washed out of it: back in first)
         if (!in.contains(p) && Stream.of(Direction.values()).noneMatch(d -> in.contains(p.relative(d)) || !solid(g, p.above()) && in.contains(p.above().relative(d)) /* (what a step hangs on lies one deeper) */)) return false; // (shut off from him already)
         var inv = g.getInventory(); int has = inv.items.stream().filter(Tunnel::fills).mapToInt(ItemStack::getCount).sum(), rest = toY == null ? 0 : 2 * width * Math.max(0, toY - last().getY());
         if (!must && has <= rest) { left.put(p, has == 0 ? NONE : "you keep your last " + has + " blocks for the steps ahead"); return false; }
         var item = inv.items.stream().filter(Tunnel::fills).max(Comparator.comparing(Tunnel::rubble).thenComparing(t -> inv.countItem(t.getItem()))).map(ItemStack::getItem).orElse(null);
         if (item == null) { stops = End.cant("row " + rows.size() + ": " + Job.xyz(p) + " has to be closed, and " + NONE); return true; }
-        ClaudeMod.LOGGER.info("[Claude body] tunnel row {} at {}: {} at {} gets {} (Tunnel.fill)", rows.size(), Job.xyz(last()), Way.name(g.level().getBlockState(p)), Job.xyz(p), Job.id(item));
-        at = p.immutable(); now = new Place(at, (BlockItem) item, s -> true, Job.id(item), !path.contains(at.above()) && !path.contains(at.above(2))).only(v -> BlockPos.betweenClosedStream(g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v.add(0, 0.2, 0)).deflate(0.01)).anyMatch(in::contains)) /* (a floor he sets from its edge, as a bridge: leaning out he's still in there with a part of him) */; return true; // (from in here: for one block of the wall he went out over the hill and in by the cave, 106 steps)
+        at = p.immutable(); if (hot) { // (no click on it from here: the cell it comes in by, rather than a step in under it)
+            var t = new ItemStack(item); Predicate<BlockPos> clicks = q -> Place.in(g, q) == null && Place.click(g, g.getEyePosition(), q, t, s -> true) != null; if (!clicks.test(p)) at = in.stream().filter(q -> q.distManhattan(p) == 1 && q.getY() <= p.getY() /* (up it doesn't come) */ && clicks.test(q)).findFirst().orElse(at);
+            BlockPos more = Stream.of(p.above(), p.relative(way), p.relative(way.getOpposite())).filter(lava::contains).findFirst().orElse(null); lava.add(p.immutable());
+            if (!at.equals(p) || more != null && path.contains(p)) lake = "row " + rows.size() + " at " + Job.xyz(last()) + " leads into lava: it's at " + Job.xyz(p) + (more == null ? "" : " and was at " + Job.xyz(more) + " too");
+        }
+        ClaudeMod.LOGGER.info("[Claude body] tunnel row {} at {}: {} at {} gets {}{} (Tunnel.fill)", rows.size(), Job.xyz(last()), Way.name(g.level().getBlockState(p)), Job.xyz(p), Job.id(item), at.equals(p) ? "" : " at " + Job.xyz(at) + ", where it comes in");
+        now = new Place(at, (BlockItem) item, s -> true, Job.id(item), !path.contains(at.above()) && !path.contains(at.above(2))).only(v -> BlockPos.betweenClosedStream(g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v.add(0, 0.2, 0)).deflate(0.01)).anyMatch(in::contains)) /* (a floor he sets from its edge, as a bridge: leaning out he's still in there with a part of him) */; return true; // (from in here: for one block of the wall he went out over the hill and in by the cave, 106 steps)
     }
+    /** Where he found lava; and that his way leads on into it, more than a pocket or none he could close where it lies: whether to go on is his to say. (Dragon run 12-24, 09:14, death 3) */
+    private final Set<BlockPos> lava = new HashSet<>(); private String lake;
     private static final String NONE = "there's no block on you to do it with (what burns, falls or takes long to dig again doesn't count)";
     /** Rock and dirt, and what else is soon dug again (nether bricks, not his obsidian or iron). */
     private static boolean fills(ItemStack t) { return rubble(t) || Walk.builds(t) && !Walk.burns(t) && ((BlockItem) t.getItem()).getBlock().defaultDestroyTime() < 3; }

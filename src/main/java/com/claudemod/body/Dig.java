@@ -136,12 +136,12 @@ final class Dig implements Move {
 
     /** Lava he sees against that cell. (No reason to leave the block in it: obsidian never lies anywhere else. 12-23 17:15, `collect obsidian` for his portal, over in 0.2 s.) */
     static BlockPos lava(ClaudeEntity g, BlockPos p, java.util.Set<BlockPos> but) { return Direction.stream().map(p::relative).filter(q -> !but.contains(q) && g.level().getFluidState(q).is(FluidTags.LAVA) && Way.seen(g, q)).findFirst().orElse(null); }
-    /** What closes it, before he breaks that block or right as he has; null: there's none, or he has nothing for it, and then he's told so. tried: where he has been at that. */
+    /** What closes it, before he breaks that block or right as he has, from where he gets to on foot (a way dug along a lava lake for it opened the next hole: death 3 of 12-24 09:14); null: there's none, or he has nothing for it, and then he's told so. tried: where he has been at that. */
     static Place dam(ClaudeEntity g, BlockPos p, java.util.Set<BlockPos> tried) {
         BlockPos q = lava(g, p, tried); if (q == null) return null; tried.add(q);
         int slot = Place.slot(g, Tunnel::rubble); String it = "lava against " + Job.xyz(p); com.claudemod.ClaudeMod.LOGGER.info("[Claude body] {}: {} (Dig.dam)", it, slot < 0 ? "nothing to close it with" : "closed first, at " + Job.xyz(q));
         if (slot < 0) { if (tried.size() == 1) Body.tell(g, "There's " + it + ", and no stone or dirt on you to close it with: it runs in there. You go on.", true); return null; }
-        var i = (net.minecraft.world.item.BlockItem) g.getInventory().getItem(slot).getItem(); return new Place(q, i, s -> true, Job.id(i));
+        var i = (net.minecraft.world.item.BlockItem) g.getInventory().getItem(slot).getItem(); return new Place(q, i, s -> true, Job.id(i), true);
     }
     /** What block let it fall. */
     private static final java.util.Map<ItemEntity, net.minecraft.world.level.block.Block> OF = new java.util.WeakHashMap<>();

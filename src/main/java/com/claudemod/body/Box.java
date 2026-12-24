@@ -36,7 +36,7 @@ final class Box implements Move {
         End e = now.tick(g, k); if (e == null) return null; now = null; boolean cut = Client.of(g).shut == Client.KEY;
         if (!open) { open = Window.up(g); if (open && !theirs && (Owners.whose(g, at) != null || !Client.of(g).told.isEmpty())) return End.cant("it's open, and you've taken nothing yet: `take` with `theirs` takes it all the same. " + e.says()); return open || cut ? null : e.ok() ? End.cant("no window opened there: " + e.says()) : e; }
         if (!e.ok() && cut) { open = false; return null; } // (his hands were needed elsewhere, and it was shut: once more)
-        String[] says = e.says().split("\\.? ?OPEN: ", 2); (e.ok() ? did : no).add(says[0] + fire); if (says.length > 1) holds = says[1]; if (++n < kinds.length) return null;
+        String[] says = e.says().split("\\.? ?OPEN: ", 2); List<String> to = e.ok() ? did : no; if (!to.contains(says[0] + fire)) to.add(says[0] + fire); if (says.length > 1) holds = says[1]; if (++n < kinds.length) return null;
         Client.of(g).close(); String out = String.join("; ", did) + (did.isEmpty() || no.isEmpty() ? "" : "; but ") + String.join("; ", no) + (down == null ? "" : ". Your chest stands at " + Job.xyz(at)) + (holds.isEmpty() ? "" : ". You shut it again: " + holds); return new End(!did.isEmpty(), out);
     }
     /** What he wants is still in the fire, and done within a minute: he stands by for it. (12-23 16:54:25: `take` right behind `smelt` with `leave`: "there's no iron_ingot in it" at 23 %, and the four calls behind it fell away, twice.) */

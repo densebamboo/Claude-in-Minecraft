@@ -4,8 +4,10 @@ import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.life.FarSight;
 import com.claudemod.mind.Job;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Predicate;
@@ -14,9 +16,9 @@ import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.item.ItemEntity;
 
-/** The blocks he set only to get somewhere, taken back: from ground that's none of them, from the top down and the far end first, so he never cuts off his own way. */
+/** The blocks he set only to get somewhere, taken back: from ground that's none of them, and what's furthest along them first, so he never cuts off his own way. */
 final class Tidy implements Move {
-    static final Act ACT = new Act("tidy", "Take back the blocks you set only to get somewhere, bridges and towers: from the top down, the end far from you first, so you stay on the side you're on; from a bridge you go to its nearest solid side first.",
+    static final Act ACT = new Act("tidy", "Take back the blocks you set only to get somewhere, bridges and towers: one after the other, each from the end far from you, so you stay on the side you're on; from a bridge you go to its nearest solid side first.",
         "{\"type\":\"object\",\"properties\":{\"within\":{\"type\":\"integer\",\"description\":\"blocks from you; left out: 32\"}}}",
         (m, in) -> { double r = in.has("within") ? in.get("within").getAsDouble() : 32; return new Tidy(p -> p.closerToCenterThan(m.g.position(), r)); });
 
@@ -34,7 +36,7 @@ final class Tidy implements Move {
             if (todo.stream().anyMatch(p -> Collect.on(g, p))) off = new Walk(() -> at, 64, v -> todo.stream().noneMatch(p -> Collect.on(v, p)), true, false).known(true); // (death 39: at the open end of his bridge he took it from the solid side to his own feet, 12 down)
         }
         if (off != null) { if (off.tick(g, k) == null) return null; off = null; }
-        if (!sorted) { sorted = true; todo.sort(Comparator.<BlockPos>comparingInt(p -> -p.getY()).thenComparingDouble(p -> -p.distToCenterSqr(g.position()))); }
+        if (!sorted) { sorted = true; todo = along(g, todo); }
         for (long since = System.nanoTime(); ; ) { if (late(since)) return null; // (the next one begins in the tick the last one ended)
             if (now != null) {
                 End e = now.tick(g, k); if (e == null) return null;
@@ -50,6 +52,18 @@ final class Tidy implements Move {
             if (!fell.isEmpty()) { now = new PickUp(fell.remove(0), false, true); continue; }
             String no = Collect.stays(g, left, s -> !s.isAir()); return no.isEmpty() ? End.done("you took back " + back) : End.cant("you took back " + back + no);
         }
+    }
+    /** One bridge or tower after the other, the far ones first, and in each the column that's most steps along it from him, from its top down; on it still, with no way off, all of it from the top down. (By the crow a bend was further off than the open end: he took it first, out on that end, and stood on one block 39 over the ground; dragon run 12-24, 03:13:55, stage 3213) */
+    private static List<BlockPos> along(ClaudeEntity g, List<BlockPos> all) {
+        var rest = new LinkedHashSet<>(all.stream().sorted(Comparator.comparingDouble(p -> p.distToCenterSqr(g.position()))).toList()); var out = new ArrayList<BlockPos>();
+        while (!rest.isEmpty()) {
+            var one = new ArrayList<>(List.of(rest.iterator().next())); rest.remove(one.get(0));
+            for (int i = 0; i < one.size(); i++) for (BlockPos q : BlockPos.betweenClosed(one.get(i).offset(-1, -1, -1), one.get(i).offset(1, 1, 1))) if (rest.remove(q)) one.add(q.immutable());
+            var steps = new HashMap<BlockPos, Integer>(); for (BlockPos p : one) steps.putIfAbsent(p.atY(0), steps.size());
+            var end = Comparator.<BlockPos>comparingInt(p -> -steps.get(p.atY(0))); var top = Comparator.<BlockPos>comparingInt(p -> -p.getY());
+            one.sort(one.stream().anyMatch(p -> Collect.on(g, p)) ? top.thenComparing(end) : end.thenComparing(top)); out.addAll(0, one);
+        }
+        return out;
     }
     /** What lies under it, for all he has seen. */
     static String deep(ClaudeEntity g, BlockPos at) { int n = 1; while (Way.seen(g, at.below(n)) && g.level().getBlockState(at.below(n)).isAir()) n++; return Way.seen(g, at.below(n)) ? n + " deep, onto " + Way.name(g.level().getBlockState(at.below(n))) : "farther than you've seen"; }

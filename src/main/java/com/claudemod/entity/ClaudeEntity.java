@@ -402,8 +402,8 @@ public class ClaudeEntity extends ServerPlayer {
         if (arrived || (arrived = com.claudemod.entity.life.FarSight.there(l, at.offset(-16, 0, -16), at.offset(16, 0, 16)) && l.isPositionEntityTicking(at))) { landless = 0; return false; }
         l.getChunkSource().move(this); if (++landless % 200 == 0) ClaudeMod.LOGGER.warn("[Claude] {} s and the land at {} still isn't all there: he waits for it (ClaudeEntity.loading)", landless / 20, at.toShortString()); return true;
     }
-    @Override
-    public void tick() {
+    @Override public void tick() { if (unheard != Vec3.ZERO) fade(); own = true; try { ticks(); } finally { own = false; } }
+    private void ticks() {
         if (pushed != null) { setDeltaMovement(pushed); pushed = null; }
         if (!level().isClientSide && loading()) return;
         if (!level().isClientSide && tickCount > ClaudeSpawner.clock) ClaudeSpawner.clock = tickCount;
@@ -603,6 +603,20 @@ public class ClaudeEntity extends ServerPlayer {
     public int spared() { return lastHurt > 0 ? invulnerableTime - 10 : 0; }
     /** The push of a player's blow, which the server leaves to his client: from his next tick on. */
     public Vec3 pushed;
+    /**
+     * Pushes the server has given him and his own game hasn't heard of: a player's client gets them only with the packet behind a hit that got through, or one marked by who threw him (hurtMarked); they gather and wear off on the server meanwhile. The dragon's wings
+     * push whoever is near each tick, and in the pause after a hit each of them made him faster still, twice out over the void (deaths 5 and 7, the dragon run of 12-24, stage 3447). What he does himself, and what runs into him, his client reckons out on its own.
+     */
+    private Vec3 unheard = Vec3.ZERO; private boolean own;
+    @Override public void push(double x, double y, double z) { if (own || level().isClientSide) super.push(x, y, z); else unheard = unheard.add(x, y, z); }
+    @Override public void push(net.minecraft.world.entity.Entity e) { boolean was = own; own = true; try { super.push(e); } finally { own = was; } }
+    /** The packet is there. */
+    public void moved() { Vec3 v = getDeltaMovement().add(unheard); unheard = Vec3.ZERO; setDeltaMovement(net.minecraft.util.Mth.clamp(v.x, -3.9, 3.9), net.minecraft.util.Mth.clamp(v.y, -3.9, 3.9), net.minecraft.util.Mth.clamp(v.z, -3.9, 3.9)); } // (no more than that goes into the packet)
+    /** As the server's own copy of a player is slowed each tick, from where he stands (LivingEntity.travel, stage 3448 beside a real one). shortcut: not as in water or on ice, if he's ever thrown wrong there */
+    private void fade() {
+        Vec3 v = unheard, in = collideBoundingBox(this, v, getBoundingBox(), level(), java.util.List.of()); double f = onGround() ? 0.546 : 0.91;
+        unheard = new Vec3(in.x == v.x ? v.x * f : 0, onGround() ? Math.max(0, (v.y - 0.08) * 0.98) : v.y * 0.98, in.z == v.z ? v.z * f : 0); if (unheard.lengthSqr() < 1e-6) unheard = Vec3.ZERO;
+    }
     /** A push reaches a player's own game only along with a hit that got through: a blocked one leaves him where he is. */
     @Override public void knockback(double strength, double x, double z) { if (hurtMarked) super.knockback(strength, x, z); }
     @Override

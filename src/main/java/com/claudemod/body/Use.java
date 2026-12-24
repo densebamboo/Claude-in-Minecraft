@@ -43,6 +43,7 @@ final class Use implements Move {
         else if (holds && g.isUsingItem() && !Window.up(g)) { ItemStack s = g.getUseItem(); mine = null; if (s.getUseDuration(g) < 72000 ? !s.useOnRelease() || g.getUseItemRemainingTicks() > 0 : held < hold) { k.use = g.getUsedItemHand(); held++; mine = k; } since = 0; return null; } // (let go by leaving the key alone; a shield a reflex put up isn't this; nor is a key held down once a window is up: it was the smith's trades that opened, his shield went up with the same click, and holding it shut them again five times over, main 12-23 12:48)
         else { mine = null; holds = false; }
         if (since < 0) {
+            if (block != null && !block.equals(cell)) { BlockPos by = com.claudemod.entity.life.FarSight.drives(g, g.serverLevel(), block, cell); if (by != null) cell = by; } // (a ship may drive off while he walks up to it: after it)
             if (with != null) { int slot = slot(g); if (slot < 0 && block == null && who == null && g.getInventory().armor.stream().anyMatch(s -> Stacks.is(s, with))) return End.done("you wear your " + with + " already"); if (slot < 0) return End.cant(with.isEmpty() ? "both your hands and your pack are full: no empty hand" : "there's no " + with + " on you"); if (slot != g.getInventory().selected) { k.slot = slot; k.exact = true; return null; } }
             if (who != null && !who.isAlive()) return End.cant(what + " is gone"); Vec3 eye = eye(g, g.position()); BlockHitResult hit = block == null ? null : hit(g, eye); if (block != null && g.level().getBlockState(block).isAir() && Keys.open(g, g.getEyePosition(), Vec3.atCenterOf(cell))) return End.cant("there's nothing at " + cell.toShortString());
             if (way != null || (who != null || block != null) && !from(g, eye)) {
@@ -59,7 +60,7 @@ final class Use implements Move {
     /** With his eyes there, he can click it. */
     private boolean from(ClaudeEntity g, Vec3 eye) { if (block != null) { Vec3 d = eye.subtract(eye(g, Vec3.atBottomCenterOf(cell))); return hit(g, eye) != null && (!g.level().getBlockState(block).isBed(g.level(), block, g) || Math.abs(d.x) <= 3 && Math.abs(d.y) <= 2 && Math.abs(d.z) <= 3); /* (a bed takes nobody from further off: ServerPlayer.bedInRange) */ } Vec3 at = Keys.near(eye, who); return eye.distanceTo(at) <= g.entityInteractionRange() && Keys.open(g, eye, at); }
 
-    /** Where the crosshair goes for it. On a ship the block lies elsewhere, and the click with it; he looks to where he sees it. shortcut: one that drives off while he walks up to it is gone for him; follow it when that's in his way. */
+    /** Where the crosshair goes for it. On a ship the block lies elsewhere, and the click with it; he looks to where he sees it. */
     private BlockHitResult hit(ClaudeEntity g, Vec3 eye) {
         if (cell.equals(block)) { BlockHitResult h = sight(g, eye, block); if (h != null) spot = h.getLocation(); return h; }
         for (double x : new double[] {0.5, 0, 1}) for (double y : new double[] {0.5, 0, 1}) for (double z : new double[] {0.5, 0, 1}) { Vec3 d = new Vec3(cell.getX() + x, cell.getY() + y, cell.getZ() + z).subtract(eye).normalize(); BlockHitResult h = com.claudemod.entity.life.FarSight.elsewhere(g, g.serverLevel(), eye, d, g.blockInteractionRange()); if (h != null && h.getBlockPos().equals(block)) { spot = eye.add(d.scale(4)); return h; } }

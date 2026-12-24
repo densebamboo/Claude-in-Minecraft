@@ -410,6 +410,12 @@ public final class FarSight {
             BlockPos p = all.stream().filter(q -> ClaudeEntity.usableBlock(level, q)).findFirst().orElse(all.get(0)); if (by == told) now.putIfAbsent(p, cell); return Map.entry(p, now.get(p)); }
         return null;
     }
+    /** Where he sees that block of a ship by now, that he saw in `cell` a moment ago: it may drive. null: out of his sight. */
+    public static BlockPos drives(ClaudeEntity g, ServerLevel level, BlockPos block, BlockPos cell) {
+        Vec3 eye = g.getEyePosition();
+        for (BlockPos q : BlockPos.withinManhattan(cell, 2, 2, 2)) { Vec3 d = Vec3.atCenterOf(q).subtract(eye); double far = d.length() + 3; d = d.normalize(); BlockHitResult h = elsewhere(g, level, eye, d, far); if (h != null && h.getBlockPos().equals(block)) return BlockPos.containing(eye.add(d.scale(drawn(g, level, eye, d, far) + 0.05))); }
+        if (g.tickCount % 20 != 0) return null; View v = view(g); var told = v.aboard; BlockPos now = aboard(g, level).get(block); v.aboard = told; return now; // (lost behind a tree: a look all over it once a second)
+    }
     /** Those of them, by kind, nearest first. "": none. */
     public static String aboard(ClaudeEntity g, ServerLevel level, java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> of) {
         Map<String, List<BlockPos>> by = new java.util.LinkedHashMap<>(); BlockPos me = g.blockPosition(); aboard(g, level).entrySet().stream().filter(e -> of.test(level.getBlockState(e.getKey()))).sorted(java.util.Comparator.comparingDouble(e -> e.getValue().distSqr(me))).forEach(e -> by.computeIfAbsent(com.claudemod.director.Knowledge.id(level.getBlockState(e.getKey()).getBlock()), k -> new ArrayList<>()).add(e.getValue()));

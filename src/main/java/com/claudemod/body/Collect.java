@@ -54,6 +54,8 @@ final class Collect implements Move {
     private final Set<ItemEntity> lie = new HashSet<>();
     /** What stays, and why. */
     private final Map<BlockPos, String> left = new LinkedHashMap<>(); private final Map<ItemEntity, String> lost = new LinkedHashMap<>();
+    /** The cells he can get to, all of them, and what that says of any block out of their reach. (On an islet in lava he asked for the way to each of 1,000 netherracks, 31 s.) */
+    private List<BlockPos> all; private String none;
     private Collect(String what, Predicate<BlockState> is, int count, String item, boolean theirs) { this.what = what; this.is = is; this.count = count; this.item = item; this.theirs = theirs; }
 
     /** As the game's own commands read it. */
@@ -78,9 +80,9 @@ final class Collect implements Move {
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (had == null) { had = Stacks.on(g); began = g.tickCount; }
-        while (true) { // (the next thing begins in the tick the last one ended)
+        for (long t = System.nanoTime(); ; ) { // (the next thing begins in the tick the last one ended)
             int got = got(g); if (got >= count) return End.done("");
-            if (now != null) { End e = now.tick(g, k); if (e == null) return null; over(g, e); now = null; continue; }
+            if (now != null) { End e = now.tick(g, k); if (e == null) return null; over(g, e); now = null; if (System.nanoTime() - t > 15_000_000) return null; continue; } // (1,586 of them in one tick, each with its look for a way: the server stood for 27 s)
             lie.addAll(Perception.known(g, ItemEntity.class, i -> counts(i.getItem().getItem()))); lie.removeIf(i -> !i.isAlive() || lost.containsKey(i));
             if (poor == null) {
                 boolean enough = got + lie.stream().mapToInt(i -> i.getItem().getCount()).sum() >= count; if (look == null) look = near(g, false); if (!look.run(g, 10_000_000)) return null; BlockPos p = look.best;
@@ -101,9 +103,9 @@ final class Collect implements Move {
     private void over(ClaudeEntity g, End e) {
         if (!e.ok()) Body.why(g, now instanceof PickUp ? e.says() : Job.xyz(at) + ": " + e.says(), "collect {}: {} at {} not done: {} (Collect.over)", what, now.getClass().getSimpleName(), Job.xyz(now instanceof PickUp ? thing.blockPosition() : at), e.says());
         if (now instanceof PickUp) { if (!e.ok()) lost.put(thing, e.says()); return; }
-        if (!e.ok()) { left.put(at, e.says()); return; }
+        if (!e.ok()) { left.put(at, e.says()); if (now instanceof Dig d) { all = d.all; none = e.says(); } return; }
         if (now instanceof Walk) return;
-        dug = true; List<ItemEntity> out = Dig.drops(g, at); out.forEach(i -> gives.add(i.getItem().getItem())); out.stream().filter(i -> counts(i.getItem().getItem())).forEach(lie::add);
+        dug = true; all = null; List<ItemEntity> out = Dig.drops(g, at); out.forEach(i -> gives.add(i.getItem().getItem())); out.stream().filter(i -> counts(i.getItem().getItem())).forEach(lie::add);
         if (gives.isEmpty() && !told) { told = true; Body.tell(g, "The " + what + " at " + Job.xyz(at) + " gave nothing. You go on.", true); }
     }
     private boolean full(ClaudeEntity g) { var inv = g.getInventory(); return inv.getFreeSlot() < 0 && !gives.isEmpty() && gives.stream().filter(this::counts).noneMatch(i -> inv.getSlotWithRemainingSpace(new ItemStack(i)) >= 0); }
@@ -120,7 +122,7 @@ final class Collect implements Move {
     private Look near(ClaudeEntity g, boolean bare) {
         Way w = new Way(g); if (!bare) under = null;
         return new Look(s -> is.test(s) && Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null))) != bare, p -> {
-            if (left.containsKey(p)) return false; String no = bare ? "with what's on you it gives nothing" : stands(g, w, p, theirs); if (no != null) { left.put(p, no); return bare; } if (on(g.position(), p)) { under = p; return false; } return true; });
+            if (left.containsKey(p)) return false; String no = bare ? "with what's on you it gives nothing" : all != null && all.stream().noneMatch(c -> p.distSqr(c) <= 36) ? none : stands(g, w, p, theirs); if (no != null) { left.put(p, no); return bare; } if (on(g.position(), p)) { under = p; return false; } return true; });
     }
     private record Part(LevelChunkSection cells, BlockPos at, double off) { }
     /** The look for the nearest of a kind he has seen, of those that are `ok`: `best`, null for none, once `run` says it's over. Ring by ring of chunks out from him, over as many ticks as it takes.

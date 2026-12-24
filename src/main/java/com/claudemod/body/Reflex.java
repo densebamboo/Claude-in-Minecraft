@@ -145,7 +145,7 @@ public final class Reflex {
     boolean dares(Move m) { return m != null && Body.of(p).asked > (m instanceof Fight ? well : clear); }
     private int well, clear;
     /** His feet are this one's now, not his move's: what doesn't get on meanwhile isn't blocked. */
-    boolean holds() { return up || stuck > 0 || keeps; }
+    boolean holds() { return up || stuck > 0 || keeps || waits; }
     /** In a leap of his move's, and nothing has thrown him out of it. */
     private boolean leaps() { return flung == null && Body.of(p).leaps(); }
     /** Something is on him and his feet are at that: what he was doing waits. */
@@ -424,6 +424,11 @@ public final class Reflex {
         if (!hot && !comes && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) && comes(next) != null) { go(k, Vec3.atBottomCenterOf(at)); k.sprint = k.jump = false; return "you keep off till the lava there has stopped running"; } // (a cell back from it, and his job walked him right into it as it came)
         buried = p.isInWall() || buried && p.level().getBlockCollisions(p, p.getBoundingBox().deflate(0.01)).iterator().hasNext(); if (buried && !hot && !comes) return free(k, at); // (till no block is in him any more: his eyes bobbing in and out of it, this pulled him one way and his job the other, each tick; death 40)
         if ((hot || comes) && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) || cold) { Vec3 to = way(at, 10, c -> !solid(c) && !solid(c.above()), c -> stands(c) && comes(c) == null); if (hot && stands(at)) to = Vec3.atBottomCenterOf(at); if (comes && stops(k, hole)) return "you close the hole that the lava comes through"; if (to == null && !hot) return null; if (p.isInLava() && step(k, at, to == null ? null : end)) return "you set a block in the lava to climb out by"; go(k, to); if (comes) { bolts = true; k.sprint = false; k.jump = to.y > p.getY() + p.maxUpStep(); return "you get out of the way of the lava"; } k.sprint = k.jump = bath || cold; /* (beside a fire: a step, no leap) */ return hot ? "you get out of the " + (bath ? "lava" : "fire") : "you get out of the powder snow"; }
+        if (!hot && falls(p, at)) { // (a column of sand over the shaft he went up in: head in it with each one he dug away, 5 health to 0.3)
+            Vec3 to = way(at, 10, c -> !solid(c) && !solid(c.above()), c -> stands(c) && !falls(p, c)); if (to != null) { go(k, to); k.sprint = k.jump = false; return "you get out from under what's coming down"; }
+            if (stops(k, at.above(2))) return "you hold up with a block what would come down on you";
+        }
+        waits = !next.equals(at) && falls(p, next); if (waits) { k.walk = Vec3.ZERO; k.jump = false; because("you let what's falling there come down first"); } // (nor in under it from beside: he lets it come down first)
         if (k.top && p.getAirSupply() > 60) up = false; // (he gets the rest of it on his way)
         if (!p.isUnderWater() || p.hasEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING)) { trail.clear(); trail.add(BlockPos.containing(p.getEyePosition())); said = Integer.MAX_VALUE;
             if (!up || p.getAirSupply() >= p.getMaxAirSupply() || p.onGround() && !p.isInWater()) { up = false; return null; }
@@ -446,7 +451,7 @@ public final class Reflex {
         back = null;
         if (!up && !k.gasp && p.getAirSupply() > airS * each + 30) return null; up = true; go(k, air); if (k.walk.length() < 0.1) k.walk = Vec3.ZERO; Walk.dive(p, k, air.y + (flat ? 0.2 : -0.92) /* (that cell is for his eyes: upright his feet are one lower. Death 65: his head against the ice, 13 s) */ - p.getY() - 3.2 * p.getDeltaMovement().y); k.sneak &= !p.onGround(); /* (or it keeps him from stepping off the rim of the hole he's to go down) */ return "you swim for air, at " + Fight.at(Vec3.atLowerCornerOf(airAt)) + (airAt.getY() > eye.getY() ? ", " + (airAt.getY() - eye.getY()) + " up" : "");
     }
-    /** A block of his in there, where the lava has just come in beside him. False: none on him, or he can't click it. */
+    /** A block of his in there, where lava or sand would come in on him. False: none on him, or he can't click it. */
     private boolean stops(Keys k, BlockPos hole) {
         int slot = Walk.block(p); var h = slot < 0 || Place.in(p, hole) != null ? null : Place.click(p, p.getEyePosition(), hole, p.getInventory().getItem(slot), s -> true); if (h == null) return false;
         go(k, null); k.walk = Vec3.ZERO; k.jump = false; Place.set(p, k, h, slot, u -> { }); return true;
@@ -461,6 +466,11 @@ public final class Reflex {
     }
     /** Fire, a lit campfire or lava in there: his box has to touch it, not his middle, and as exactly as the game has it: half a centimetre in it burns him. */
     static boolean burns(net.minecraft.world.level.Level l, AABB b) { return l.getBlockStates(b.deflate(1e-5)).anyMatch(s -> s.is(net.minecraft.tags.BlockTags.FIRE) || net.minecraft.world.level.block.CampfireBlock.isLitCampfire(s) || s.getFluidState().is(FluidTags.LAVA)); }
+    /** Sand, gravel, an anvil on its way down to that cell, or about to be: there's nothing under it any more. */
+    static boolean falls(ClaudeEntity p, BlockPos c) {
+        var l = p.serverLevel(); BlockPos q = c; while (q.getY() - c.getY() < 64 && l.getBlockState(q).getCollisionShape(l, q).isEmpty()) q = q.above(); var b = l.getBlockState(q).getBlock();
+        return q.getY() > c.getY() && b instanceof net.minecraft.world.level.block.Fallable && l.getBlockTicks().hasScheduledTick(q, b) || !l.getEntitiesOfClass(net.minecraft.world.entity.item.FallingBlockEntity.class, new AABB(c).expandTowards(0, Math.max(0, q.getY() - c.getY() - 1), 0)).isEmpty();
+    }
     /** Where lava comes from into that cell: beside or over it, enough of it to go on, and still running (settled, it has no tick waiting). null: from nowhere. */
     private BlockPos comes(BlockPos c) {
         if (solid(c)) return null; var l = p.serverLevel(); int less = l.dimensionType().ultraWarm() ? 1 : 2; for (Direction d : Direction.values()) { BlockPos n = c.relative(d); var f = l.getFluidState(n); if (d != Direction.DOWN && f.is(FluidTags.LAVA) && (d == Direction.UP || f.getAmount() > less) && l.getFluidTicks().hasScheduledTick(n, f.getType())) return n; } return null;
@@ -469,7 +479,7 @@ public final class Reflex {
     boolean breathes() { return !p.isUnderWater() || air != null; }
     /** The cells his eyes have come through since his last breath, that one first. */
     private final java.util.List<BlockPos> trail = new java.util.ArrayList<>();
-    private int said = Integer.MAX_VALUE; private boolean up, bath; private Vec3 air; private int airS, steps; private BlockPos end, airAt;
+    private boolean waits; private int said = Integer.MAX_VALUE; private boolean up, bath; private Vec3 air; private int airS, steps; private BlockPos end, airAt;
     /** By the keys of a way of his own. */
     private void by(Keys k, Keys to) { keeps = true; go(k, null); k.walk = to.walk; k.jump = to.jump; k.sprint = to.sprint; k.sneak = to.sneak; k.look = to.look; k.work = to.work; k.floor = to.floor; k.on = to.on; }
     private void go(Keys k, Vec3 to) { k.work = k.floor = null; k.use = null; k.hit = null; k.look = null; k.sprint = true; k.sneak = false; if (to != null) k.walk = to.subtract(p.position()).multiply(1, 0, 1); }

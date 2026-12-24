@@ -39,7 +39,7 @@ public final class Walk implements Move {
             Tools.Aim a = Tools.aim(m, in); if (a.no() != null) return a.no(); String out = com.claudemod.entity.life.FarSight.there(m.g.level(), a.at(), a.at()) ? com.claudemod.mind.Question.leaving(m.g, m.g.level().getBlockState(a.at()).getBlock()) : ""; if (!out.isEmpty()) m.event("[body] That's a portal, out of this world." + out, true);
             boolean foot = in.has("on_foot") && in.get("on_foot").getAsBoolean(); if (m.g.isPassenger() && !foot) return new Ride(a.who() == null ? a::at : () -> a.who().blockPosition(), a.within());
             if (in.has("fly") && in.get("fly").getAsBoolean()) return new Fly(a.who() == null ? a::at : () -> a.who().blockPosition(), a.within());
-            return new Walk(a.who() == null ? a::at : () -> { BlockPos q = ClaudeLife.groundUnder(m.g, a.who()); return q == null ? a.at() : q; }, a.within(), null, foot, Body.theirs(in));
+            Walk w = new Walk(a.who() == null ? a::at : () -> { BlockPos q = ClaudeLife.groundUnder(m.g, a.who()); return q == null ? a.at() : q; }, a.within(), null, foot, Body.theirs(in)); w.lands = true; return w;
         });
 
     private final Supplier<BlockPos> to; private final double within; private final Predicate<Vec3> ok; private final boolean foot, theirs;
@@ -59,10 +59,12 @@ public final class Walk implements Move {
     public Walk(Supplier<BlockPos> to, double within) { this(to, within, null, true, false); }
     /** ok: what else has to hold where he stands at the end of it. foot: with nothing broken and nothing set down. theirs: what is somebody's may be broken too. */
     Walk(Supplier<BlockPos> to, double within, Predicate<Vec3> ok, boolean foot, boolean theirs) { this.to = to; this.within = within; this.ok = ok; this.foot = foot; this.theirs = theirs; }
-    /** For work beside him: only over what he has seen. (On foot, with no spot to do it from, he ran round all he hadn't seen yet for one: 53 s for a coal.) */
+    /** A height is a guess, mostly: where there's nothing to stand on and no way up to it he goes to the spot straight under it, so far down. */
+    private boolean lands; private int under;
+    /** For work beside him: only over what he has seen, and down nothing that hurts. (On foot, with no spot to do it from, he ran round all he hadn't seen yet for one: 53 s for a coal.) */
     private boolean known; Walk known(boolean only) { known = only; return this; }
 
-    @Override public String now() { return "walking to " + Job.xyz(goal == null ? to.get() : goal) + (path == null ? ", finding the way" : "") + (by.isEmpty() ? "" : " (" + by.substring(2) + ")"); }
+    @Override public String now() { return "walking to " + Job.xyz(goal == null ? to.get() : goal) + (me == null || goal == null ? "" : " (" + Math.round(Math.sqrt(goal.distSqr(me.blockPosition()))) + " off)") + (under > 0 ? ", straight under " + Job.xyz(to.get()) : "") + (path == null ? ", finding the way" : "") + (by.isEmpty() ? "" : " (" + by.substring(2) + ")"); }
     @Override public End soon(ClaudeEntity g) { return path == null || !last ? null : End.done("you'll be at " + Job.xyz(path.get(path.size() - 1).cell())); }
     /** At the pace he has had: a way is reckoned at a sprint, and over open ground he jumps along, a fifth quicker. */
     @Override public double left(ClaudeEntity g) { if (path == null || !last) return -1; double n = Way.time(g, path, i); return n * Math.max(0.8, Math.min(1, (g.tickCount - began) / Math.max(1, told - n))); }
@@ -72,15 +74,15 @@ public final class Walk implements Move {
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (g.isPassenger()) { String on = Ride.name(g.getVehicle()); if (sat++ == 0) Body.tell(g, "You get off the " + on + " to walk.", false); k.off = true; return sat > 40 ? End.cant("you can't get off the " + on) : null; }
-        Fall f = Body.of(g).fall; f.way = this; f.walked = g.tickCount; BlockPos was = goal; goal = to.get(); me = g; if (from == null) from = g.blockPosition(); double d = Math.sqrt(goal.distSqr(g.blockPosition())); if (was == null || was.distSqr(goal) > 2) { last = false; began = g.tickCount; far = near = d; nearAt = g.tickCount; } // (they've moved on)
+        Fall f = Body.of(g).fall; f.way = this; f.walked = g.tickCount; BlockPos was = goal; goal = to.get().below(under); me = g; if (from == null) from = g.blockPosition(); double d = Math.sqrt(goal.distSqr(g.blockPosition())); if (was == null || was.distSqr(goal) > 2) { last = false; began = g.tickCount; far = near = d; nearAt = g.tickCount; } // (they've moved on)
         if (d < near - 1) { near = d; nearAt = g.tickCount; } else if (g.tickCount - nearAt >= 1200) { nearAt = g.tickCount; Body.tell(g, "A minute on the way to " + Job.xyz(goal) + ", and no nearer to it: you're " + Math.round(d) + " blocks off, " + Math.round(near) + " at best. You go on.", true); } // (death 38: four minutes about the surface, over his things in the cave, and not a word)
         if (trod != null) went += Math.min(5, trod.distanceTo(g.position())); trod = g.position(); if (top == null || g.getBlockY() > top.getY()) top = g.blockPosition(); // (5: no step is, a pearl or a portal)
-        boolean stands = g.onGround() || g.isInWater() || g.onClimbable();
-        if (stands && d <= within && (ok == null || ok.test(g.position()))) return End.done(java.util.stream.Stream.of(led(g), below(g)).filter(x -> !x.isEmpty()).collect(java.util.stream.Collectors.joining("; ")));
+        boolean stands = g.onGround() || g.isInWater() || g.onClimbable() || Ghost.webbed(g.level(), g.getBoundingBox()); // (hanging in a web he can go on as well: he waited till it let him down, 12 s a block)
+        if (stands && d <= within && (ok == null || ok.test(g.position()) && (!g.onGround() || ok.test(g.position().add(g.getDeltaMovement().multiply(2.2, 0, 2.2)))))) /* (and from where he comes to rest: 0.546 of his pace is left each tick) */ return End.done(java.util.stream.Stream.of(led(g), below(g)).filter(x -> !x.isEmpty()).collect(java.util.stream.Collectors.joining("; ")));
         if (!named && within < 1 && d < 8) for (Mob m : g.level().getEntitiesOfClass(Mob.class, new AABB(goal), m -> m.isAlive() && m.isPushable() && Perception.aware(g, m))) { inWay(g, m, goal, "right where you want to stand"); break; }
         undone(); End e = plan(g, stands); if (e != null) return e;
         if (path == null) { k.gasp = gasp; return null; }
-        undone(); if (g.isInWater()) swim(g, k); else walk(g, k);
+        gasp = false; undone(); if (g.isInWater()) swim(g, k); else walk(g, k);
         if (k.work == null) doors(g, k);
         return null;
     }
@@ -109,6 +111,7 @@ public final class Walk implements Move {
             Along at = along(g.position()); if ((i = at.step) > 0) came = path.get(i - 1); Vec3 left = path.get(path.size() - 1).at().subtract(g.position());
             if (stands && at.off > 1.3) { if (g.isInWater() || !rejoin(g)) { path = null; next = null; } } // (knocked off it. A swim drifts: from where it has taken him)
             else if (stands && i >= path.size() - 2 && left.horizontalDistance() < 0.4 && Math.abs(left.y) < 0.6) { if (no != null) return End.cant(no); bestAt = g.tickCount; if (next == null) path = null; } // (at the end of it: on from here, or as soon as he's found the rest)
+            if (path != null && stands && path.get(path.size() - 1).hurt > step(i).hurt && path.get(path.size() - 1).hurt - step(i).hurt >= Way.spare(g)) { path = null; next = null; } // (hit since he worked it out: that fall is more than he can spare now)
             if (path != null && stands && g.tickCount % 4 == 0 && !kill(g).isEmpty()) { path = null; next = null; } // (he hadn't known of it, or it has come nearer)
             if (path != null && stands && g.tickCount % 4 == 0) for (int n = i + 1; n < path.size() && n <= stop && n < i + 7; n++) if (Way.pressed(g, shy(g), path.get(n - 1), path.get(n)) || Way.hollow(g, path.get(n - 1), path.get(n)) || (n < stop ? !path.get(n).c.door && !Way.now(g, path.get(n)).same(path.get(n).c) : !path.get(n).c.dug && !Way.inWay(g, path.get(n - 1), path.get(n)).isEmpty())) { path = null; next = null; break; } // (it isn't as it was. In a leap he steers by it all the same: without one he pressed nothing, and fell short)
         }
@@ -123,10 +126,11 @@ public final class Walk implements Move {
         if (w.end == null || known && w.unseen() || w.unseen() && w.cloud != null && Cloud.has(w.cloud, Vec3.atBottomCenterOf(goal), Cloud.BY - within)) { // (or right where he's to go: 94 blocks about the island, looking for another way there)
             if (since < 0) {
                 if (w.cloud != null) { String on = Cloud.name(g, w.cloud) + " lies on your way, at " + Job.xyz(w.cloud.blockPosition()); Body.why(g, on + ": you wait till it's gone", "{}: he waits (Walk.plan)", on); again = g.tickCount + 20; return null; } // (half a minute at most)
-                if (gasp = g.getAirSupply() < g.getMaxAirSupply() && Body.of(g).reflex.breathes()) return null; // (short of breath nothing is in his reach: he comes up first and looks again. "No way there", 47 under it with a pickaxe in his hand)
+                boolean had = gasp; if (gasp = g.getAirSupply() < g.getMaxAirSupply() && Body.of(g).reflex.breathes()) { if (!had) Body.why(g, "short of breath down there you find no way to " + Job.xyz(goal) + ": you come up first and look again", "short of breath, no way to {} from {}: up first (Walk.plan)", Job.xyz(goal), g.position()); return null; } // (short of breath nothing is in his reach: he comes up first and looks again. "No way there", 47 under it with a pickaxe in his hand)
+                if (lands && under == 0 && (under = w.under()) > 0) { Body.tell(g, "There's nothing to stand on at " + Job.xyz(goal) + ", and no way up to it: you go to " + Job.xyz(goal.below(under)) + ", straight under it.", false); return null; }
                 Way more = foot || known ? null : way(g, Way.here(g), goal, within, ok, 0, 9999); String need = ""; int has = more == null ? 0 : count(g, Walk::builds), falls = more == null ? 0 : count(g, Walk::falls); // (would it do with blocks enough? shortcut: a tick's look, no word of it when that's too short)
-                if (more != null && more.run(15_000_000) && more.end != null) need = ". You'd need " + (more.unseen() ? "at least " : "") + (more.end.put + more.end.fell) + " blocks to set for it, there are " + (has + falls) + " on you" + (falls > 0 ? ", " + falls + " of a kind that falls: good straight up, not over a gap" : "");
-                return End.cant("no way there " + (foot ? "on foot " : "") + "over what you've seen: " + w.none() + need + by);
+                if (more != null && more.run(15_000_000) && more.end != null && more.end.put + more.end.fell > 0) need = ". You'd need " + (more.unseen() ? "at least " : "") + (more.end.put + more.end.fell) + " blocks to set for it, there are " + (has + falls) + " on you" + (falls > 0 ? ", " + falls + " of a kind that falls: good straight up, not over a gap" : "");
+                all = w.all(); return End.cant("no way there " + (foot ? "on foot " : "") + "over what you've seen: " + w.none() + need + by);
             }
             last = true; path = new ArrayList<>(path.subList(0, Math.min(path.size(), Math.max(since, i + 1) + 1))); return null; // (the rest was no way: from the end of this one, or the step he's on, he looks once more)
         }
@@ -137,8 +141,8 @@ public final class Walk implements Move {
         com.claudemod.ClaudeMod.LOGGER.info("[Claude body] way {}: {} steps, {} {} ({} s in all), at {}; {}", since < 0 ? "from here" : "on from " + Job.xyz(on.get(0).cell()), on.size(), w.unseen() ? "to where he can't see yet," : "there,", Job.xyz(w.end.cell()), Math.round(all / 20), g.position(), w.cost());
         bestStep -= i; if (since < 0) { bestStep = -1; bestAt = g.tickCount; } path = on; i = 0; last = !w.unseen(); /* (going on, he's no nearer than he was) */ stops(g);
         if (told == 0) { told = all; ahead(g, all); } else if (all > 2 * told + 200) { told = all; Body.tell(g, "The way to " + Job.xyz(goal) + " is longer than it looked: about " + Math.round(all / 20) + " s from here, by " + Job.xyz(path.get(path.size() - 1).cell()) + ". You go on.", true); }
-        if (!over) { long n = path.stream().filter(s -> s.c.set && deadly(g, s.under().below())).count(); if (over = n > 2) { Mob foe = foe(g); Body.tell(g, "Your way to " + Job.xyz(goal) + " goes " + n + " blocks on a bridge of yours over what would kill you" + (foe == null ? "." : "; the nearest " + foe.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " you know of is " + Math.round(foe.distanceTo(g)) + " off."), true); } }
-        if (!spent && !foot) { Way.Step a = path.get(0), z = path.get(path.size() - 1); int n = z.put + z.fell - a.put - a.fell, has = count(g, Walk::whole); if (n > 0) n += (int) path.stream().filter(s -> s.c.set && deadly(g, s.under().below())).count(); /* (the row beside: aside) */ int wood = count(g, t -> whole(t) && worth(t) == 0), of = Math.min(n, has) - has + wood; if (spent = n > 0 && (n >= has || of > 2)) Body.tell(g, "Your way to " + Job.xyz(goal) + " takes " + (n >= has ? "your last " + has : n) + " blocks to set" + (of > 0 ? ", " + of + " of them your wood: there's " + (has == wood ? "nothing" : "only " + (has - wood) + " of anything") + " else on you for it" : "") + ". You go on.", true); } // (the last 18 went on a bridge, and not a word)
+        if (!over) { long n = path.stream().filter(s -> s.c.set && w.deadly(s.under())).count(); if (over = n > 2) { Mob foe = foe(g); Body.tell(g, "Your way to " + Job.xyz(goal) + " goes " + n + " blocks on a bridge of yours over what would kill you" + (foe == null ? "." : "; the nearest " + foe.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " you know of is " + Math.round(foe.distanceTo(g)) + " off.") + (w.sure() ? " Round it or through the rock it's at least " + Math.round(n * w.fall() / 20) + " s longer, for all you've seen." : "") + (g.getInventory().hasAnyMatching(t -> builds(t) && !burns(t)) ? "" : " All you have to build it of burns."), true); } }
+        if (!spent && !foot) { Way.Step a = path.get(0), z = path.get(path.size() - 1); int n = z.put + z.fell - a.put - a.fell, has = count(g, Walk::whole), easy = count(g, t -> whole(t) && worth(t) > 0); if (n > 0) n += (int) Math.min(path.stream().filter(s -> s.c.set && w.deadly(s.under())).count(), Math.max(0, easy - n)); /* (the row beside: wide) */ List<ItemStack> dear = g.getInventory().items.stream().filter(Walk::whole).sorted(java.util.Comparator.<ItemStack>comparingInt(Walk::worth).reversed()).flatMap(t -> java.util.Collections.nCopies(t.getCount(), t).stream()).limit(Math.max(0, n)).filter(t -> worth(t) <= 0).toList(); int of = dear.size(); if (spent = n > 0 && (n >= has || of > 2 || dear.stream().anyMatch(t -> worth(t) < 0))) Body.tell(g, "Your way to " + Job.xyz(goal) + " takes " + (n >= has ? "your last " + has : n) + " blocks to set" + (of > 0 ? ", " + of + " of them your " + dear.stream().map(t -> Job.id(t.getItem())).distinct().collect(java.util.stream.Collectors.joining(" and ")) + ": of what's easier come by there's " + (easy == 0 ? "nothing" : "only " + easy) + " on you" : "") + ". You go on.", true); } // (the last 18 went on a bridge, and not a word)
         if (path.size() < 2 && !last) path = null;
         return null;
     }
@@ -155,11 +159,12 @@ public final class Walk implements Move {
     }
     /** The step he came by to the one he's on. */
     private Way.Step came;
+    private Way.Back rear;
     private void seek(ClaudeEntity g, Way.Step s, int n) {
         double lost = known ? Double.POSITIVE_INFINITY : Math.max(0, g.tickCount - began - (far - Math.sqrt(goal.distSqr(g.blockPosition()))) * Way.RUN);
-        next = way(g, s, goal, within, ok, lost, 0); if (n > 0) next.behind(path.get(n - 1)); else if (came != null) next.behind(came); since = n; soughtAt = g.tickCount;
+        next = way(g, s, goal, within, ok, lost, 0); if (!known) { if (rear == null || !rear.goal.equals(goal) || g.tickCount - rear.since > 600) rear = new Way.Back(goal, g.tickCount); next.back = rear; } if (n > 0) next.behind(path.get(n - 1)); else if (came != null) next.behind(came); since = n; soughtAt = g.tickCount;
     }
-    private Way way(ClaudeEntity g, Way.Step s, BlockPos to, double within, Predicate<Vec3> ok, double lost, int spare) { boolean foot = this.foot || kept > 1; Way.Step on = s.put + s.fell == 0 ? s : step(i); /* (what he has set by now has left his pack) */ return new Way(g, s, to, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : on.put + spare + count(g, Walk::builds), foot ? 0 : on.fell + count(g, Walk::falls), lost, bold || !full.isEmpty() ? shy(g) : Body.of(g).reflex.shy())); }
+    private Way way(ClaudeEntity g, Way.Step s, BlockPos to, double within, Predicate<Vec3> ok, double lost, int spare) { boolean foot = this.foot || kept > 1; Way.Step on = s.put + s.fell == 0 ? s : step(i); /* (what he has set by now has left his pack) */ Way w = new Way(g, s, to, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : on.put + spare + count(g, Walk::builds), foot ? 0 : on.fell + count(g, Walk::falls), lost, lost < 1e9 ? lost / (Way.RUN * Math.max(1, far)) : 0, bold || !full.isEmpty() ? shy(g) : Body.of(g).reflex.shy())); if (known) w.spare = 0; /* (off his bridge he went 12 down for one block of it) */ return w; }
     /** He has said so himself (a fight): what a hit would cost doesn't count. */
     boolean bold; private String no;
     private List<Mob> kill(ClaudeEntity g) { return bold || !full.isEmpty() ? List.of() : Body.of(g).reflex.kill(path.subList(i, path.size()), last ? null : Vec3.atBottomCenterOf(goal)); }
@@ -180,7 +185,10 @@ public final class Walk implements Move {
     static boolean builds(ItemStack t) { return whole(t) && !falls(t); }
     /** The slot of what his body sets by itself: rubble, then anything but wood, and wood when there's nothing else (six logs went into cover, and none were left for his shield: death 1 of the fresh world, 12-23); -1: no block on him. */
     static int block(ClaudeEntity g) { var inv = g.getInventory(); return java.util.stream.IntStream.range(0, 36).filter(i -> builds(inv.getItem(i))).boxed().max(java.util.Comparator.<Integer>comparingInt(i -> worth(inv.getItem(i))).thenComparing(i -> i == inv.selected).thenComparing(i -> -i)).orElse(-1); }
-    private static int worth(ItemStack t) { return Tunnel.rubble(t) ? 2 : t.is(net.minecraft.tags.ItemTags.LOGS) || t.is(net.minecraft.tags.ItemTags.PLANKS) ? 0 : 1; }
+    private static int worth(ItemStack t) { return Tunnel.rubble(t) ? 2 : t.is(net.minecraft.tags.ItemTags.LOGS) || t.is(net.minecraft.tags.ItemTags.PLANKS) || hot(t) ? 0 : ((BlockItem) t.getItem()).getBlock().defaultDestroyTime() >= 3 ? -1 /* (obsidian, a block of iron: hard come by. Three on him, one went as a step) */ : 1; }
+    /** Magma: whoever steps on it burns, not whoever crouches. */
+    private static boolean hot(ItemStack t) { return net.minecraft.world.level.pathfinder.WalkNodeEvaluator.isBurningBlock(((BlockItem) t.getItem()).getBlock().defaultBlockState()); }
+    static boolean burns(ItemStack t) { return ((BlockItem) t.getItem()).getBlock().defaultBlockState().ignitedByLava(); }
     /** Gravel, sand: straight up it's as good. */
     static boolean falls(ItemStack t) { return whole(t) && ((BlockItem) t.getItem()).getBlock() instanceof Fallable; }
     private static boolean whole(ItemStack t) { return t.getItem() instanceof BlockItem b && !(b.getBlock() instanceof net.minecraft.world.level.block.CraftingTableBlock) && !b.getBlock().defaultBlockState().hasBlockEntity() && Block.isShapeFullBlock(b.getBlock().defaultBlockState().getCollisionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO)); }
@@ -206,7 +214,7 @@ public final class Walk implements Move {
         }
         return path.get(stop - 1).at();
     }
-    /** A drop that's only good into water: he has to come down right on it. */
+    /** A drop that's only good into water, or right where he has reckoned what it takes from him. */
     private boolean deep(Way.Step a, Way.Step b) { return a.c.floor - b.c.floor > me.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); }
     /** To the middle of it, less what he still glides at that speed (0.91 of it is left each tick in the air, 0.55 on the ground). */
     private static Vec3 onto(Way.Step b, Vec3 at, Vec3 v, boolean ground) { return b.at().subtract(at).subtract(v.scale(ground ? 1.2 : 10)); }
@@ -219,7 +227,10 @@ public final class Walk implements Move {
     private static final double BRAKE = 0;
     /** At a walk, and off an edge right down onto the next step. (At a ledge a block wide, three down, every try flew on past it: he stood there a second and called it no way.) */
     private static final double SLOW = 0.6;
+    /** As SLOW, and to the next step's middle already while he stands on the edge: where his way goes back in under it, any spot further on lies under his own feet, and he stood there. */
+    private static final double OFF = 0.61;
     private boolean fell, low; private Vec3 way; private boolean press; // (low: a roof he only fits under crouched, here or at the next step; way, press: what the last try pressed first)
+    private List<net.minecraft.world.entity.LivingEntity> bodies = List.of(); // (whom he might run into)
     private Float held; // (the way he faces and has to, his eyes on a dig: his keys take him eight ways round it and no other)
 
     private void walk(ClaudeEntity g, Keys k) {
@@ -232,45 +243,51 @@ public final class Walk implements Move {
         }
         if (stuck(g, at, 20)) { held(g, a, b); return; }
 
+        bodies = Perception.known(g, net.minecraft.world.entity.LivingEntity.class, g.getBoundingBox().inflate(5), e -> e != g && e.isPushable());
         held = k.exact && k.look != null ? Keys.yaw(g, k.look) : null; boolean runs = !low && Keys.canSprint(g); double most = -1e9; Vec3 dir = null; boolean jump = false, fast = runs;
         for (double ahead : new double[] {4, 2, 1}) { // (no jump for pace while he digs: off the ground a dig takes five times as long)
             for (int how = g.onGround() ? NEVER : EDGE; how <= EDGE; how++) { if (how == NOW && (low || k.work != null)) continue; double s = attempt(g, ahead, how, runs); if (s > most + 0.1) { most = s; dir = way; jump = press; fast = runs; } }
             if (most > at.on + 4) break; // (as fast as he runs)
         }
-        if (most < at.on + 0.5) for (double ahead : new double[] {SLOW, BRAKE}) for (int how = g.onGround() ? NEVER : EDGE; how <= EDGE; how++) { if (how == NOW && (low || k.work != null)) continue; double s = attempt(g, ahead, how, false); if (s > most + 0.1) { most = s; dir = way; jump = press; fast = false; } }
+        if (most < at.on + 0.5) for (double ahead : new double[] {SLOW, OFF, BRAKE}) for (int how = g.onGround() ? NEVER : EDGE; how <= EDGE; how++) { if (how == NOW && (low || k.work != null)) continue; double s = attempt(g, ahead, how, false); if (s > most + 0.1) { most = s; dir = way; jump = press; fast = false; } }
         if (most < -1e6) { // nothing he can press takes him on from here
             Body.why(g, "no step or jump of yours takes you on from there towards " + Job.xyz(goal), "no key takes him on at {} from {} to {} (Walk.walk)", g.position(), Job.xyz(a.cell()), Job.xyz(b.cell()));
             if (!g.onGround()) { Vec3 to = onto(b, g.position(), g.getDeltaMovement(), false); k.walk = new Vec3(to.x, 0, to.z); return; } // (falling: as near to it as he can still steer)
-            k.sneak = true; if (runUp(g, a, b)) return;
+            k.sneak = true; if (!bodies.isEmpty()) { bodies = List.of(); if (attempt(g, 1, NEVER, false) > -1e6) { if (g.getDeltaMovement().horizontalDistance() < 0.03) held(g, a, b); return; } } // (only who stands there keeps him from it)
+            if (runUp(g, a, b)) return;
             if (g.getDeltaMovement().horizontalDistance() < 0.03 && ++lost > 3) { lost = 0; bad.add(Way.key(a, b)); if (a != b) for (int n = at.step + 1; n < path.size() && n < at.step + 3; n++) bad.add(Way.key(a, step(n))); path = null; next = null; }
             return;
         }
         lost = 0; k.walk = dir == null ? Vec3.ZERO : dir; k.coast = dir == null; k.jump = jump; k.sprint = fast;
     }
 
+    /** Way.all of the search that found none. */
+    List<BlockPos> all;
     /** The first step his hands aren't done with: that far his feet may go. */
     private int stop;
-    private void undone() { stop = path == null ? 0 : path.size(); for (int n = i + 1; n < stop && n < i + 8; n++) if (Way.bare(me, path.get(n)) || !Way.inWay(me, path.get(n - 1), path.get(n)).isEmpty() || Way.hollow(me, path.get(n - 1), path.get(n))) stop = n; }
+    private void undone() { stop = path == null ? 0 : path.size(); for (int n = i + 1; n < stop && n < i + 8; n++) if (Way.bare(me, path.get(n)) || path.get(n).c.dug && Reflex.falls(me, path.get(n).cell()) || !Way.inWay(me, path.get(n - 1), path.get(n)).isEmpty() || Way.hollow(me, path.get(n - 1), path.get(n))) stop = n; }
     /** What that step needs of them: digs ahead of him as he comes, sets the block he steps on as his eyes get past the edge. True: his feet go with it. */
     private boolean work(ClaudeEntity g, Keys k, int s) {
         if (stop >= path.size() || stop > s + 5) return false;
         Way.Step a = path.get(stop - 1), b = path.get(stop); List<BlockPos> solid = Way.inWay(g, a, b);
+        Vec3 by = solid.stream().noneMatch(p -> p.getX() == a.x && p.getZ() == a.z && p.getY() > a.y + 1 && Way.seen(g, p.above()) && g.level().getBlockState(p.above()).getBlock() instanceof net.minecraft.world.level.block.Fallable) ? null : new Way(g).beside(a), off = g.position().subtract(a.at()); // (sand over the block over his head: that one he takes out from beside it)
+        if (by != null && Math.max(Math.abs(off.x), Math.abs(off.z)) < 0.85) { k.walk = by.subtract(g.position()).multiply(1, 0, 1); k.sprint = false; return true; }
         for (BlockPos p : solid) { BlockHitResult h = Dig.sight(g, g.getEyePosition(), p); if (h == null) h = Dig.through(g, g.getEyePosition(), p, theirs); if (h == null) continue; bestAt = g.tickCount; if (Harm.on(g, h.getBlockPos()) != null) { out(a, b); return false; }
-            BlockPos on = h.getBlockPos(); Dig.hold(g, k, h, Dig.tool(g, g.level().getBlockState(h.getBlockPos()), null), r -> { if (r > 0) { kept = 0; soughtAt = -100; } else if (r < 0) { kept(g, "The " + Way.name(g.level().getBlockState(on)) + " at " + Job.xyz(on) + " is still there after you dug right through it"); out(a, b); } }); return false; }
+            BlockPos on = h.getBlockPos(); Dig.hold(g, k, h, Dig.tool(g, g.level().getBlockState(h.getBlockPos()), null), r -> { if (r > 0) { kept = 0; soughtAt = -100; } else if (r < 0) { kept(g, "The " + Way.name(g.level().getBlockState(on)) + " at " + Job.xyz(on) + " is still there after you dug right through it"); out(a, b); } }); if (by != null) k.walk = Vec3.ZERO; return by != null; }
         if (!solid.isEmpty() || !Way.bare(g, b) || stop > s + 1 && (stop > s + 2 || a.x - step(s).x != b.x - a.x || a.z - step(s).z != b.z - a.z || a.y != step(s).y)) return false; // (straight on from here a bridge goes at a run)
         BlockPos p = b.under(); boolean up = a.x == b.x && a.z == b.z; var inv = g.getInventory(); // (what falls first, where it does; then rock and dirt, what's in his hand before what he has to fetch; then of the kind he has most of: his wood went into bridges with stone on him)
-        int slot = inv.items.stream().filter(t -> builds(t) || up && falls(t)).max(java.util.Comparator.comparing(Walk::falls).thenComparing(Walk::worth).thenComparing(t -> Tunnel.rubble(t) && t == inv.getSelected()).thenComparing(t -> inv.countItem(t.getItem()))).map(ItemStack::getItem).map(x -> Place.slot(g, t -> t.is(x))).orElse(-1); if (slot < 0) { out(a, b); return true; }
+        int slot = inv.items.stream().filter(t -> builds(t) || up && falls(t)).max(java.util.Comparator.comparing(Walk::falls).thenComparing(Walk::worth).thenComparing(t -> !burns(t)).thenComparing(t -> Tunnel.rubble(t) && t == inv.getSelected()).thenComparing(t -> inv.countItem(t.getItem()))).map(ItemStack::getItem).map(x -> Place.slot(g, t -> t.is(x))).orElse(-1); if (slot < 0) { out(a, b); return true; }
         BlockHitResult h = Place.in(g, p) != null ? null : Place.click(g, g.getEyePosition(), p, inv.getItem(slot), x -> true); Vec3 d = (up ? a : b).at().subtract(g.position());
         if (h != null && !up && wide(g, k, a, b, slot)) h = null; // (this tick's click isn't his floor)
-        String what = Job.id(inv.getItem(slot).getItem()); if (h != null) Place.set(g, k, h, slot, r -> { if (r > 0 && !g.level().getBlockState(p).canBeReplaced()) { kept = 0; Body.of(g).set.put(p, g.level().getBlockState(p).getBlock()); soughtAt = -100; } else { kept(g, "The " + what + " you set at " + Job.xyz(p) + " didn't stay"); out(a, b); } }); k.floor = k.work;
+        String what = Job.id(inv.getItem(slot).getItem()); if (h != null) Place.set(g, k, h, slot, r -> { if (r > 0 && !g.level().getBlockState(p).canBeReplaced()) { kept = 0; Body.of(g).set.put(p, g.level().getBlockState(p).getBlock()); soughtAt = -100; } else { kept(g, "The " + what + " you set at " + Job.xyz(p) + " didn't stay"); out(a, b); } }); k.floor = k.work; k.sneak |= hot(inv.getItem(slot)); // (it's there only once his feet are on it: his reflex would see it a tick too late)
         if (!up && !g.onGround()) return false; // (his feet stay with the leap: with W held toward that block nothing braked him, and he shot past the corner where his bridge began)
         if (up) Place.up(g, k, p);
         else { k.walk = new Vec3(d.x, 0, d.z); k.sprint = Keys.canSprint(g); Ghost z = new Ghost(g); for (int n = 0; n < 2; n++) z.tick(k.walk.normalize(), false, k.sprint && h == null); if (h == null && !z.ground) k.sneak = true; } // (over the edge next tick, and no block there yet: held on it. Two ticks on paper: the one that takes him over it still finds ground)
         if (stuck(g, along(g.position()), 40)) held(g, a, b); return true;
     }
-    /** Over what would kill him, one beside it first while he has more than the way takes, on the side away from the nearest that's after him: a knock from there lands him on it. (Death 37: a fireball, on a bridge one wide over lava.) */
+    /** Over what would kill him, one beside it first while he has more that's easily come by than the way takes, on the side away from the nearest that's after him: a knock from there lands him on it. (Death 37: a fireball, on a bridge one wide over lava.) */
     private boolean wide(ClaudeEntity g, Keys k, Way.Step a, Way.Step b, int slot) {
-        BlockPos p = b.under(); if (count(g, Walk::builds) <= path.stream().skip(stop).filter(n -> Way.bare(g, n)).count() || !deadly(g, p.below())) return false;
+        BlockPos p = b.under(); if (count(g, t -> builds(t) && worth(t) > 0) <= path.stream().skip(stop).filter(n -> Way.bare(g, n)).count() || !new Way(g).deadly(p)) return false;
         Mob foe = foe(g);
         Direction on = Direction.getNearest(b.x - a.x, 0, b.z - a.z), side = on.getClockWise(); if (foe != null && foe.position().subtract(g.position()).dot(Vec3.atLowerCornerOf(side.getNormal())) > 0) side = side.getOpposite();
         BlockPos q = p.relative(side), o = p.relative(side.getOpposite()); if (!g.level().getBlockState(q).canBeReplaced() || !g.level().getBlockState(o).canBeReplaced() || beside.contains(q.asLong()) || Place.in(g, q) != null) return false;
@@ -279,21 +296,16 @@ public final class Walk implements Move {
     }
     private final LongOpenHashSet beside = new LongOpenHashSet(); private boolean over, spent;
     private static Mob foe(ClaudeEntity g) { return Perception.known(g, Mob.class, m -> m instanceof Enemy).stream().findFirst().orElse(null); }
-    /** Down from there it's lava, or too deep for his health, or nothing at all, for all he has seen. */
-    private static boolean deadly(ClaudeEntity g, BlockPos p) {
-        Way w = new Way(g); for (BlockPos q = p; q.getY() >= g.level().getMinBuildHeight(); q = q.below()) { if (!w.seen(q.getX(), q.getY(), q.getZ())) return false; BlockState s = g.level().getBlockState(q); if (s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA)) return true; if (!s.getFluidState().isEmpty()) return false; if (!s.getCollisionShape(g.level(), q).isEmpty()) return p.getY() - q.getY() - 3 >= g.getHealth(); }
-        return true;
-    }
     /** The world didn't take what his hands did, though the game's own rules let them: said once, and after two on end his feet go alone. */
     private void kept(ClaudeEntity g, String how) { kept++; if (!warned) Body.tell(g, how + ": something here keeps its blocks as they are.", true); warned = true; }
     private int kept; private boolean warned;
     private void out(Way.Step a, Way.Step b) { bad.add(Way.key(a, b)); path = null; next = null; }
 
-    /** Those keys on paper till he stands again: how far along that gets him, a tick lost counted as the blocks it's worth, and how far off it he comes down from a leap. No good at all: off the way and down, into lava or a fire's corner, or a fall that hurts. */
+    /** Those keys on paper till he stands again: how far along that gets him, a tick lost counted as the blocks it's worth, and how far off it he comes down from a leap. No good at all: off the way and down, into lava or a fire's corner, or a fall that hurts more than his way has reckoned with. */
     private double attempt(ClaudeEntity g, double ahead, int how, boolean sprint) {
-        Ghost z = new Ghost(g); if (low) z.crouch(); z.slow = g.isUsingItem() ? g.getUseItemRemainingTicks() : 0; double safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); int n = 0, down = 0; Along a = along(z.at); double corner = 0;
+        Ghost z = new Ghost(g); z.near = bodies; if (low) z.crouch(); z.slow = g.isUsingItem() ? g.getUseItemRemainingTicks() : 0; double safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); int n = 0, down = 0; Along a = along(z.at); double corner = 0;
         for (; n < 40 || !z.ground && !z.water && !z.climbs && n < 120; n++) { // (a fall to its end)
-            Way.Step on = step(a.step), then = step(a.step + 1); Vec3 to = ahead == BRAKE && z.v.horizontalDistance() > 0.03 ? z.v.scale(-1) : deep(on, then) || ahead == SLOW && !z.ground && then.c.floor < on.c.floor - 1 ? onto(then, z.at, z.v, z.ground) : spot(a.on + ahead).subtract(z.at); Vec3 dir = to.horizontalDistanceSqr() < 0.0025 ? null : held != null ? Keys.eighth(to, held) : new Vec3(to.x, 0, to.z).normalize();
+            Way.Step on = step(a.step), then = step(a.step + 1); if (then.c.kind == Way.Kind.STAND && !then.c.wet) safe = Math.max(safe, on.c.floor - then.c.floor + 0.1); /* (into water it is the water or nothing) */ Vec3 to = ahead == BRAKE && z.v.horizontalDistance() > 0.03 ? z.v.scale(-1) : deep(on, then) || (ahead == OFF || ahead == SLOW && !z.ground) && then.c.floor < on.c.floor - 1 ? onto(then, z.at, z.v, z.ground) : spot(a.on + ahead).subtract(z.at); Vec3 dir = to.horizontalDistanceSqr() < 0.0025 ? null : held != null ? Keys.eighth(to, held) : new Vec3(to.x, 0, to.z).normalize();
             if (!z.ground && deep(on, then)) down++; // (the fall itself is no time lost: he wants down)
             boolean jump = z.ground && (how == NOW && n == 0 || how != NEVER && must(z, a, dir, sprint)); if (n == 0) { way = dir; press = jump; }
             z.tick(dir, jump, sprint); a = along(z.at); if (z.landed > 0) corner = Math.max(corner, a.off); // (on a block's last 0.02 he came down and back to its middle, on paper; in the world he slid off, 30 over lava)
@@ -323,7 +335,7 @@ public final class Walk implements Move {
     }
     /** A second on the ground and no nearer: something the way didn't count on. That step is out for this walk. */
     private void held(ClaudeEntity g, Way.Step a, Way.Step b) {
-        Entity by = null; String what = "something"; this.by = ""; for (Entity e : g.level().getEntities(g, g.getBoundingBox().inflate(0.6), Entity::isPushable)) by = e;
+        Entity by = null; String what = "something"; this.by = ""; for (Entity e : g.level().getEntities(g, g.getBoundingBox().inflate(0.6).expandTowards(b.at().subtract(a.at()).multiply(2, 0, 2)), Entity::isPushable)) if (by == null || e.distanceToSqr(g) < by.distanceToSqr(g)) by = e;
         if (by != null) { String who = by.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT); what = "a " + who; this.by = ". A " + who + " stood in the way at " + Job.xyz(b.cell()); if (!named) inWay(g, by, b.cell(), "in your way, and you look for one past it"); }
         else for (var v : g.level().getBlockCollisions(g, g.getBoundingBox().move(b.at().subtract(g.position()).normalize().scale(0.1)).deflate(0.01))) { BlockPos p = BlockPos.containing(v.bounds().getCenter()); what = "the " + Way.name(g.level().getBlockState(p)) + " at " + Job.xyz(p); this.by = ". T" + what.substring(1) + " stopped you on the way to " + Job.xyz(b.cell()); }
         Body.why(g, what + " holds you up on your way to " + Job.xyz(goal) + ", and you look for another", "held at {} on the way from {} to {}{} (Walk.held)", g.position(), Job.xyz(a.cell()), Job.xyz(b.cell()), this.by);

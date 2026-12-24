@@ -58,8 +58,9 @@ public final class PlaceAim {
         return true;
     }
 
-    /** A bottom slab where a double one is planned: a second click on it finishes it. */
+    /** Fewer of them in the cell than planned, candles, snow layers, a slab for a double one: another click on it adds one. */
     public static boolean growsInto(BlockState now, BlockState want) {
+        if (now.getBlock() == want.getBlock()) for (var p : now.getProperties()) if (p instanceof net.minecraft.world.level.block.state.properties.IntegerProperty n && now.getValue(n) < want.getValue(n) && same(now.setValue(n, want.getValue(n)), want)) return true;
         return want.hasProperty(BlockStateProperties.SLAB_TYPE) && want.getValue(BlockStateProperties.SLAB_TYPE) == net.minecraft.world.level.block.state.properties.SlabType.DOUBLE
                 && now.getBlock() == want.getBlock() && now.getValue(BlockStateProperties.SLAB_TYPE) != net.minecraft.world.level.block.state.properties.SlabType.DOUBLE;
     }

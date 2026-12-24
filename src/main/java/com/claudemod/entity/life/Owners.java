@@ -177,8 +177,11 @@ public final class Owners {
     public static String stays(ClaudeEntity g, BlockPos p) {
         String who = whose(g, p); if (who != null) return who + "'s"; ServerLevel l = (ServerLevel) g.level(); BlockState s = l.getBlockState(p);
         if (built(g, l, p, s)) return "part of a building that isn't yours";
+        BlockPos up = p.above(); if (light(l, up, l.getBlockState(up))) { String on = stays(g, up); if (on != null) return on; } // (what grows on it goes with it)
         return s.is(BlockTags.LOGS_THAT_BURN) /* (a huge fungus has no leaves) */ && !grew(l, p) && !his(g, l, p) ? "no tree's, so maybe somebody's (`theirs` takes it all the same)" : null;
     }
+    /** Gone at a touch, and nothing to bump into: a plant, a torch. */
+    public static boolean light(net.minecraft.world.level.BlockGetter l, BlockPos p, BlockState s) { return !s.isAir() && s.getDestroySpeed(l, p) == 0 && s.getCollisionShape(l, p).isEmpty(); }
     /** Logs of trees somebody began to fell: the last of one has no leaves near it any more. */
     private static final Set<GlobalPos> FELLED = new HashSet<>(); // shortcut: not saved, after a restart such a last log is "no tree's"; save it with the ledger if a log ever shows one
     /** A tree's: leaves that grew touch it, or a log it hangs together with. */

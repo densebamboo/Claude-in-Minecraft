@@ -25,18 +25,18 @@ import net.minecraft.world.phys.Vec3;
 /** Setting a block down: the click that makes it stand as he was told, from where his crosshair can be on what it's set against. */
 final class Place implements Move {
     static final Act ACT = new Act("place", "Set a block from your pack down. Your body goes to where it can reach the spot. Into the cell you stand in: you jump and set it under you, if there's room over you.",
-        "{\"type\":\"object\",\"properties\":{\"item\":{\"type\":\"string\",\"description\":\"the block; to have it stand a certain way, as in /setblock: oak_stairs[facing=east,half=top]\"},\"at\":{\"type\":\"string\",\"description\":\"x y z; left out: beside you, wherever there's room\"}},\"required\":[\"item\"]}",
+        "{\"type\":\"object\",\"properties\":{\"item\":{\"type\":\"string\",\"description\":\"the block; to have it stand a certain way, as in /setblock: oak_stairs[facing=east,half=top], candle[candles=3]\"},\"at\":{\"type\":\"string\",\"description\":\"x y z; left out: beside you, wherever there's room\"}},\"required\":[\"item\"]}",
         (m, in) -> {
             BlockPos q = Tools.xyz(Tools.str(in, "at")); if (q == null && in.has("at")) return "failed: `at` is a spot, like 12 64 -30.";
             String[] w = Tools.str(in, "item").split("(?=\\[)", 2); ResourceLocation id = ResourceLocation.tryParse(w[0].trim().toLowerCase(java.util.Locale.ROOT).replace(' ', '_'));
             if (id == null || !(BuiltInRegistries.ITEM.get(id) instanceof BlockItem b)) return "failed: " + w[0] + " isn't a block. What isn't one, `use` is for.";
             BlockPos p = q != null ? q : Station.room(m.g, new ItemStack(b)); if (p == null) return "failed: there's no room beside you to set " + w[0] + " down.";
             if (w.length == 1) return new Place(p, b, s -> true, w[0]);
-            try { var r = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), BuiltInRegistries.BLOCK.getKey(b.getBlock()) + w[1], false); return new Place(p, b, s -> r.properties().entrySet().stream().allMatch(e -> s.hasProperty(e.getKey()) && s.getValue(e.getKey()).equals(e.getValue())), w[0] + w[1]); }
+            try { var r = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), BuiltInRegistries.BLOCK.getKey(b.getBlock()) + w[1], false); Predicate<BlockState> is = s -> r.properties().entrySet().stream().allMatch(e -> s.hasProperty(e.getKey()) && s.getValue(e.getKey()).equals(e.getValue())); Place put = new Place(p, b, s -> is.test(s) || PlaceAim.growsInto(s, r.blockState()), w[0] + w[1]); put.all = is; return put; }
             catch (CommandSyntaxException e) { return "failed: " + e.getMessage(); }
         });
 
-    private final BlockPos at; private final BlockItem item; private final Predicate<BlockState> ok; private final String what; private final boolean foot; private Walk walk; private int how, jumps; private BlockPos cell;
+    private final BlockPos at; private final BlockItem item; private final Predicate<BlockState> ok; private final String what; private final boolean foot; private Predicate<BlockState> all = s -> true; private Walk walk; private int how, jumps, leans; private BlockPos cell;
     Place(BlockPos at, BlockItem item, Predicate<BlockState> ok, String what) { this(at, item, ok, what, false); }
     /** ok: how it's to stand. foot: he gets to it with nothing broken and nothing else set down. */
     Place(BlockPos at, BlockItem item, Predicate<BlockState> ok, String what, boolean foot) { this.foot = foot; this.at = at; this.item = item; this.ok = ok; this.what = what; }
@@ -51,6 +51,7 @@ final class Place implements Move {
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         BlockState s = g.level().getBlockState(at); String spot = Job.xyz(at);
+        if (how > 0 && !all.test(s)) how = 0; // (one of three candles)
         if (how > 0) return End.done(s.getBlock().getName().getString().toLowerCase(java.util.Locale.ROOT) + " stands at " + spot);
         if (how < 0) return End.cant("the game doesn't let you set " + what + " down at " + spot);
         End there = Way.seen(g, at) && s.getBlock().asItem() == item && ok.test(s) ? End.done(Way.name(s) + " stands at " + spot + " already") : null; // (what's already so is done: what he ordered behind it goes on)
@@ -58,15 +59,19 @@ final class Place implements Move {
         ItemStack t = g.getInventory().getItem(slot); Entity by = in(g, at);
         BlockHitResult h = by == g || !only.test(g.position()) ? null : click(g, g.getEyePosition(), at, t, ok);
         if (cell != null) { Vec3 v = stretch(g, cell, at, t, ok); boolean out = v != null && v.y == cell.getY(); k.sneak |= out; if (h == null) { if (v == null || jumps++ > 60) return End.cant("there's nothing in your reach to set a block against there"); if (out) k.walk = v.subtract(g.position()).multiply(1, 0, 1); else up(g, k, cell); return null; } }
-        if (h != null) { walk = null; if (by != null && !by.isAlive()) return null; /* (what he just killed is in the way for a second more) */ if (by != null) return End.cant("the " + by.getName().getString() + " is standing in " + spot); set(g, k, h, slot, r -> how = r); return null; }
+        if (h != null) { walk = null; if (by != null && (!by.isAlive() || by instanceof net.minecraft.world.entity.item.FallingBlockEntity)) return null; /* (what he just killed is in the way for a second more; gravel on its way down, less) */ if (by != null) return End.cant("the " + by.getName().getString() + " is standing in " + spot); set(g, k, h, slot, r -> how = r); return null; }
         if (jumps < 40 && by == g && at.equals(g.blockPosition()) && s.canBeReplaced() && g.level().noCollision(g, g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(Vec3.atBottomCenterOf(at.above())))) { jumps++; walk = null; up(g, k, at); return null; } // (two seconds of it: on honey he doesn't get that high, and steps aside)
+        Vec3 over = g.onGround() && leans < 40 ? edge(g, g.position(), t) : null; if (over != null) { leans++; walk = null; if (over.y > g.getY() + 0.6) up(g, k, g.blockPosition()); else { k.walk = over.subtract(g.position()).multiply(1, 0, 1); k.sneak = true; } return null; }
         if (Way.seen(g, at)) {
             if (!s.canBeReplaced() && Direction.stream().allMatch(f -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at).relative(f, 2), at, t, at, f, Vec3.atCenterOf(at).relative(f, 0.5)) == null)) { BlockPos free = there != null ? null : Station.room(g, t); return there != null ? there : End.cant(Way.name(s) + " stands at " + spot + (free == null ? "" : "; free beside you is " + Job.xyz(free))); }
             if (Direction.stream().allMatch(d -> g.level().getBlockState(at.relative(d)).getShape(g.level(), at.relative(d)).isEmpty())) return End.cant("there's nothing beside " + spot + " to set it against");
         }
-        if (walk == null) walk = new Walk(() -> at, 6, v -> only.test(v) && !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && click(g, Dig.eye(g, v), Dig.eye(g, v).y - v.y, at, t, ok) != null, foot, false).known(foot);
+        if (walk == null) walk = new Walk(() -> at, 6, v -> only.test(v) && !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && (click(g, Dig.eye(g, v), Dig.eye(g, v).y - v.y, at, t, ok) != null || leans < 40 && edge(g, v, t) != null), foot, false).known(foot);
         End e = walk.tick(g, k); return e == null || e.ok() ? null : End.cant("you find no spot round " + spot + " to stand on from where a click sets " + what + " down there: " + e.says());
     }
+
+    /** Beside the block he's on, as a bridge goes on: from where on it he gets at that; null: from nowhere there. */
+    private Vec3 edge(ClaudeEntity g, Vec3 v, ItemStack t) { BlockPos on = BlockPos.containing(v.x, v.y - 0.5, v.z); return on.getY() == at.getY() && on.distManhattan(at) == 1 ? stretch(g, on.above(), at, t, ok) : null; }
 
     // ------------------------------------------------------------------ for every move that sets blocks
 

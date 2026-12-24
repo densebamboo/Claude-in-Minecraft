@@ -11,29 +11,34 @@ import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** His own physics on paper: where these keys would take him, tick by tick, by the game's numbers (LivingEntity.aiStep and travel, Entity.move). Nothing in the world is touched; creatures in the way aren't in it. */
+/** His own physics on paper: where these keys would take him, tick by tick, by the game's numbers (LivingEntity.aiStep and travel, Entity.move). Nothing in the world is touched. */
 final class Ghost {
     private final ServerPlayer p; private final Level l; private final double pace, jump, step; private EntityDimensions size; private double keys = 1;
-    Vec3 at, v; boolean ground, water, climbs, bumped;
+    Vec3 at, v; boolean ground, water, climbs, bumped, web;
     /** How far he has come down since he last stood, swam or climbed; and how far that was, the tick he lands. */
     double fell, landed;
     /** That many ticks more he goes at a fifth of his pace and doesn't sprint: a meal, a bow, a shield in use. */
     int slow;
+    /** Creatures round him: what he runs into pushes him off (Entity.push). A leap for pace into a hoglin on a ledge ended beside the ledge, in lava (death 67). shortcut: they stay where they stand now; one that comes at him is the reflex's. */
+    List<? extends Entity> near = List.of();
 
     Ghost(ServerPlayer p) {
         this.p = p; l = p.level(); at = p.position(); v = p.getDeltaMovement(); ground = p.onGround(); fell = p.fallDistance;
         pace = p.getAttributeValue(Attributes.MOVEMENT_SPEED) / (p.isSprinting() ? 1.3 : 1); jump = p.getAttributeValue(Attributes.JUMP_STRENGTH) + p.getJumpBoostPower(); step = p.maxUpStep(); size = p.getDimensions(Pose.STANDING); look();
     }
-    Ghost(Ghost o) { p = o.p; l = o.l; pace = o.pace; jump = o.jump; step = o.step; size = o.size; keys = o.keys; at = o.at; v = o.v; ground = o.ground; water = o.water; climbs = o.climbs; bumped = o.bumped; fell = o.fell; slow = o.slow; }
+    Ghost(Ghost o) { p = o.p; l = o.l; pace = o.pace; jump = o.jump; step = o.step; size = o.size; keys = o.keys; at = o.at; v = o.v; ground = o.ground; water = o.water; climbs = o.climbs; bumped = o.bumped; web = o.web; fell = o.fell; slow = o.slow; near = o.near; }
 
     /** Crouched from here on. */
     void crouch() { size = p.getDimensions(Pose.CROUCHING); keys = p.getAttributeValue(Attributes.SNEAKING_SPEED); }
     private BlockState below(double d) { return l.getBlockState(BlockPos.containing(at.x, at.y - d, at.z)); }
-    private void look() { BlockState s = below(0); water = s.getFluidState().is(FluidTags.WATER); climbs = s.is(BlockTags.CLIMBABLE); if (water || climbs) fell = 0; }
+    private void look() { BlockState s = below(0); water = s.getFluidState().is(FluidTags.WATER); climbs = s.is(BlockTags.CLIMBABLE); web = webbed(l, size.makeBoundingBox(at)); if (water || climbs || web) fell = 0; }
+    /** A cobweb touches him, be it by a corner: he hangs in it. shortcut: a berry bush and powder snow hold him less, and aren't in it. */
+    static boolean webbed(Level l, AABB box) { for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(box.minX + 0.001, box.minY + 0.001, box.minZ + 0.001), BlockPos.containing(box.maxX - 0.001, box.maxY - 0.001, box.maxZ - 0.001))) if (l.getBlockState(p).is(Blocks.COBWEB)) return true; return false; }
 
     /** One tick with W held toward `dir` (a unit vector; null: no key), him looking that way. */
     void tick(Vec3 dir, boolean press, boolean sprint) {
@@ -46,14 +51,16 @@ final class Ghost {
         if (dir != null) { x += dir.x * push; z += dir.z * push; }
         if (climbs) { x = Mth.clamp(x, -0.15, 0.15); z = Mth.clamp(z, -0.15, 0.15); y = Math.max(y, -0.15); }
 
+        if (web) { x *= 0.25; y *= 0.05; z *= 0.25; }
         Vec3 want = new Vec3(x, y, z), got = move(want);
         at = at.add(got); boolean bx = Math.abs(got.x - x) > 1e-7, bz = Math.abs(got.z - z) > 1e-7;
         ground = y < 0 && got.y != y; bumped = (bx || bz) && !minor(got, dir);
         double hold = factor(false);
-        x = bx ? 0 : x * hold; z = bz ? 0 : z * hold; if (got.y != y) y = 0;
+        x = bx ? 0 : x * hold; z = bz ? 0 : z * hold; if (got.y != y) y = 0; if (web) x = y = z = 0; // (Entity.move: what a web lets through is all, nothing is left of his speed)
         if (climbs && (bx || bz || press)) y = 0.2;
         landed = ground ? fell : 0; fell = ground ? 0 : fell - Math.min(0, got.y);
         v = water ? new Vec3(x * keep, bx || bz ? 0.3 : y * 0.8 - 0.005, z * keep) : new Vec3(x * keep, (y - 0.08) * 0.98, z * keep);
+        for (Entity e : near) if (e.getBoundingBox().intersects(size.makeBoundingBox(at))) { double dx = at.x - e.getX(), dz = at.z - e.getZ(), far = Mth.absMax(dx, dz); if (far >= 0.01) v = v.add(new Vec3(dx, 0, dz).scale(0.05 * Math.min(1, 1 / Math.sqrt(far)) / Math.sqrt(far))); }
         look();
     }
     private double factor(boolean up) { BlockState in = below(0), on = below(0.500001); float a = up ? in.getBlock().getJumpFactor() : in.getBlock().getSpeedFactor(); return a != 1 ? a : up ? on.getBlock().getJumpFactor() : on.getBlock().getSpeedFactor(); }

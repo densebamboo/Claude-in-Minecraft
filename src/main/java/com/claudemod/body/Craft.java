@@ -34,12 +34,13 @@ import net.minecraft.world.level.block.state.BlockState;
 /** A thing made in a crafting grid out of what's on him, and all that goes into it made first: any mod's, by the game's own recipes. What's missing it says, and gets nothing. */
 public final class Craft implements Move {
     private final String name, fuel; private final int count;
-    private List<Go> plan; private Item what; private int at, had, wait; private Move sub; private boolean opened;
+    private List<Go> plan; private Item what; private int at, had, wait, out; private Move sub; private boolean opened;
     /** One filling of the grid, done that many times: the thing in each cell (null: none), row by row, that wide; 0: no grid, its one thing goes through the furnace. */
     private record Go(Item makes, int per, int wide, Item[] cells, int times) { boolean big() { return wide > 2 || cells.length > wide * 2; } }
     Craft(String name, int count, String fuel) { this.name = name; this.count = Math.max(1, count); this.fuel = fuel == null ? "" : fuel; }
     @Override public String now() { return "crafting " + count + " " + name + (sub instanceof Smelt ? ", " + sub.now() : station.now()); }
 
+    @Override public int got() { return out + (sub == null ? 0 : sub.got()); }
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (how == null) { End e = craft(g, k); if (e == null) return null; if (station.stands()) Client.of(g).close(); how = e; } return station.back(g, k, how);
     }
@@ -48,7 +49,7 @@ public final class Craft implements Move {
         if (plan == null) { Object p = plan(g); if (p instanceof String no) return End.cant(no); had = Stacks.on(g).getOrDefault(what, 0); }
         if (at >= plan.size()) { if (opened) Client.of(g).close(); int made = Stacks.on(g).getOrDefault(what, 0) - had; String out = "made " + made + " " + Stacks.id(what) + (plan.size() > 1 ? ", by way of " + plan.stream().limit(plan.size() - 1).map(x -> x.times * x.per + " " + Stacks.id(x.makes)).collect(Collectors.joining(", then ")) : ""); String on = made > 0 ? com.claudemod.entity.life.OwnEvents.wear(g, new ItemStack(what)) : null; if (on != null) out += ", and it's " + on; ClaudeMod.LOGGER.info("[Claude craft] {} (Craft.tick)", out); return End.done(out); }
         Go go = plan.get(at); AbstractContainerMenu m = g.containerMenu;
-        if (go.wide == 0) { if (sub == null) { if (m != g.inventoryMenu) Client.of(g).close(); sub = new Smelt(Stacks.id(go.cells[0]), go.times, fuel, false); } End e = sub.tick(g, k); if (e == null) return null; sub = null; at++; return e.ok() ? null : End.cant("the " + Stacks.id(go.makes) + " for it: " + e.says()); }
+        if (go.wide == 0) { if (sub == null) { if (m != g.inventoryMenu) Client.of(g).close(); sub = new Smelt(Stacks.id(go.cells[0]), go.times, fuel, false); } End e = sub.tick(g, k); if (e == null) return null; out += sub.got(); sub = null; at++; return e.ok() ? null : End.cant("the " + Stacks.id(go.makes) + " for it: " + e.says()); }
         int[] grid = grid(m, go);
         if (sub != null && grid != null) { sub = null; opened = true; } // (at once: whatever comes at him in between would have his hands, and the window be shut)
         if (sub != null) { End e = sub.tick(g, k); if (e == null) return null; sub = null; return Client.of(g).shut == Client.KEY ? null : End.cant("the crafting table opened no 3x3 grid: " + e.says()); }

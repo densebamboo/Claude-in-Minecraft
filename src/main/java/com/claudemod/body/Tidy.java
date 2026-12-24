@@ -51,9 +51,9 @@ final class Tidy implements Move {
             String no = Collect.stays(g, left, s -> !s.isAir()); return no.isEmpty() ? End.done("you took back " + back) : End.cant("you took back " + back + no);
         }
     }
-    /** Ground right under that block, or water: down with it he comes to no harm. (A tower: the next of its own.) */
-    private static boolean shallow(ClaudeEntity g, BlockPos at) {
-        for (int n = 1; n <= g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); n++) { var s = g.level().getBlockState(at.below(n)); if (!s.getFluidState().isEmpty()) return s.getFluidState().is(FluidTags.WATER); if (!s.getCollisionShape(g.level(), at.below(n)).isEmpty()) return true; }
+    /** Ground right under that block, or water, and he has seen it: down with it he comes to no harm. (A tower: the next of its own.) */
+    static boolean shallow(ClaudeEntity g, BlockPos at) {
+        for (int n = 1; n <= g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); n++) { if (!Way.seen(g, at.below(n))) return false; var s = g.level().getBlockState(at.below(n)); if (!s.getFluidState().isEmpty()) return s.getFluidState().is(FluidTags.WATER); if (!s.getCollisionShape(g.level(), at.below(n)).isEmpty()) return true; }
         return false;
     }
 }

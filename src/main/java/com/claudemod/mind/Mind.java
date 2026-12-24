@@ -513,7 +513,7 @@ public final class Mind {
         boolean gain = ground.add(BlockPos.asLong(g.getBlockX() >> 2, g.getBlockY() >> 2, g.getBlockZ() >> 2)) | j.fresh();
         for (var e : Job.pack(g).entrySet()) if (e.getValue() > most.getOrDefault(e.getKey(), 0)) { gain |= t > j.began + 10; most.put(e.getKey(), e.getValue()); }
         if (g.currentTask instanceof Task.Attack a && ((ServerLevel) g.level()).getEntity(a.target()) instanceof net.minecraft.world.entity.LivingEntity e && e.getHealth() < foe) { foe = e.getHealth(); gain = true; }
-        if (com.claudemod.body.Body.on()) { int now = com.claudemod.body.Body.of(g).got(); gain |= now > got; got = Math.max(got, now); }
+        if (com.claudemod.body.Body.on()) { int now = com.claudemod.body.Body.of(g).got(); gain |= now > got || j.world.size() > changed; got = Math.max(got, now); }
         gain |= (com.claudemod.body.Body.on() || g.currentTask instanceof Task.Pocket) && g.getLastHurtMobTimestamp() > lastGain; // (the time alone: the game forgets the mob itself once it's dead, and the hit that killed was the one that didn't count, stage 3036; each hit from his pocket by a spawner: one after another in, a blaze dead, and he heard twice that nothing was gained; stage 3042)
         if (gain || g.currentTask instanceof Task.FurnaceTake || g.isSleeping() || g.holdingCover() && g.getHealth() <= 8 && dry() == null) { lastGain = t; nextSay = 600; j.lines.clear(); }
         if (com.claudemod.body.Body.on() && (gain || j.world.size() != changed)) { changed = j.world.size(); com.claudemod.body.Body.of(g).gets(); } // (a block gone or set: that reason is done with, if no headway yet)

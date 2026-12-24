@@ -109,8 +109,9 @@ final class Collect implements Move {
     private boolean full(ClaudeEntity g) { var inv = g.getInventory(); return inv.getFreeSlot() < 0 && !gives.isEmpty() && gives.stream().filter(this::counts).noneMatch(i -> inv.getSlotWithRemainingSpace(new ItemStack(i)) >= 0); }
     /** What of that still stands, by the reason. */
     static String stays(ClaudeEntity g, Map<BlockPos, String> left, Predicate<BlockState> is) {
-        var why = left.entrySet().stream().filter(e -> is.test(g.level().getBlockState(e.getKey()))).collect(Collectors.groupingBy(Map.Entry::getValue, LinkedHashMap::new, Collectors.mapping(Map.Entry::getKey, Collectors.toList())));
-        return why.isEmpty() ? "" : ". Still standing: " + why.entrySet().stream().limit(3).map(e -> (e.getValue().size() > 1 ? e.getValue().size() + ", the nearest" : "one") + " at " + Job.xyz(e.getValue().stream().min(Comparator.comparingDouble(p -> p.distToCenterSqr(g.position()))).orElseThrow()) + ": " + e.getKey()).collect(Collectors.joining("; ")) + (why.size() > 3 ? "; and " + why.values().stream().skip(3).mapToInt(List::size).sum() + " more" : "");
+        var all = left.entrySet().stream().filter(e -> is.test(g.level().getBlockState(e.getKey()))).collect(Collectors.groupingBy(Map.Entry::getValue, LinkedHashMap::new, Collectors.mapping(Map.Entry::getKey, Collectors.toList())));
+        Comparator<BlockPos> near = Comparator.comparingDouble(p -> p.distToCenterSqr(g.position())); all.values().forEach(l -> l.sort(near)); var why = all.entrySet().stream().sorted(Map.Entry.comparingByValue(Comparator.comparing(l -> l.get(0), near))).toList(); // (the nearest first: the one under his own feet was "and 1 more")
+        return why.isEmpty() ? "" : ". Still standing: " + why.stream().limit(3).map(e -> (e.getValue().size() > 1 ? e.getValue().size() + ", the nearest" : "one") + " at " + Job.xyz(e.getValue().get(0)) + ": " + e.getKey()).collect(Collectors.joining("; ")) + (why.size() > 3 ? "; and " + why.stream().skip(3).mapToInt(e -> e.getValue().size()).sum() + " more" : "");
     }
 
     // ------------------------------------------------------------------ which one next

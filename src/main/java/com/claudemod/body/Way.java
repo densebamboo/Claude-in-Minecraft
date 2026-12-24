@@ -365,7 +365,7 @@ final class Way {
         if (swims || climbs) {
             Cell u = cell(x, y + 1, z), d = cell(x, y - 1, z);
             int pull = pull(x, y, z); if (u.kind == Kind.SWIM && (flat || !u.lying) || u.kind == Kind.CLIMB) add(s, x, y + 1, z, u, u.kind == Kind.SWIM ? pull < 0 ? 12 : swim : 8.5); // (0.2 up a tick on a ladder, less the fall: 0.1176)
-            if (pull <= 0 && (d.kind == Kind.SWIM || d.kind == Kind.CLIMB || climbs && d.kind == Kind.STAND)) add(s, x, y - 1, z, d, d.kind == Kind.SWIM ? swim : 6.7);
+            if (pull <= 0 && (d.kind == Kind.SWIM || d.kind == Kind.CLIMB || climbs && d.kind == Kind.STAND || d.kind == Kind.UNSEEN /* (down a shaft of water he saw two deep: "no way there") */)) add(s, x, y - 1, z, d, d.kind == Kind.SWIM ? swim : 6.7);
         }
         for (int i = 0; i < 8; i++) {
             int dx = DX[i], dz = DZ[i], tx = x + dx, tz = z + dz; boolean diagonal = i > 3; double len = diagonal ? 1.4142 : 1;

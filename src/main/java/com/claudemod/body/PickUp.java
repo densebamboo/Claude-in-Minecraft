@@ -41,7 +41,7 @@ final class PickUp implements Move {
         if (now == null) { want.removeIf(i -> !i.isAlive()); now = want.stream().min(Comparator.<ItemEntity, Boolean>comparing(i -> !own.contains(i)).thenComparingDouble(g::distanceToSqr)).orElse(null); walk = null; by = air = 0; got |= now != null; }
         if (now == null) return left.isEmpty() ? End.done(got ? "" : "you see no " + (what.isEmpty() ? "things" : what) + " lying about") : new End(!failed, "left lying: " + String.join("; ", left));
         String who = theirs ? null : Owners.whose(g, now); if (who != null) return leave(g, who + "'s");
-        var inv = g.getInventory(); if (inv.getFreeSlot() < 0 && inv.getSlotWithRemainingSpace(now.getItem()) < 0) return leave(g, "no room for it in your pack");
+        var inv = g.getInventory(); if (inv.getFreeSlot() < 0 && inv.getSlotWithRemainingSpace(now.getItem()) < 0) { if (one && !Tunnel.rubble(now.getItem())) Job.lies(g, now); return leave(g, "no room for it in your pack"); }
         ItemEntity i = now; if (g.getBoundingBox().inflate(1, 0.5, 1).intersects(i.getBoundingBox())) return ++by > 100 ? leave(g, "you stand by it and it doesn't come to you") : null; // (one just thrown takes two seconds: ItemEntity.pickupDelay)
         if (!i.onGround() && !i.isInWater() && !i.isInLava() && !i.isNoGravity() && ++air < 40) { walk = null; return null; } // (still in the air: he lets it come down, if it does: in a web, or at the edge of a block set on it, it hangs there)
         by = 0; if (walk == null) walk = new Walk(i::blockPosition, 3, v -> g.getDimensions(Pose.STANDING).makeBoundingBox(v).inflate(0.9, 0.4, 0.9).intersects(i.getBoundingBox()), foot || loose(now), theirs).known(foot);

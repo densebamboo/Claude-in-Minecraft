@@ -32,6 +32,7 @@ final class WalkStages {
     private WalkStages() {}
     /** most: ticks it may take. cant: he's to say it can't be done, naming that. */
     record Leg(String name, BlockPos start, BlockPos to, int most, String cant, Runnable set, String calls, java.util.function.BooleanSupplier did) { }
+    static String words() { return words; }
     private static List<Leg> legs; private static List<String> table; private static int at, t0, began, bad; private static BlockPos o; private static long nextTick, lastTick, lag; private static int heard, ended, still, worst, idle; private static net.minecraft.world.phys.Vec3 stood = net.minecraft.world.phys.Vec3.ZERO; private static String words = ""; private static boolean hung, swapped, longer, kept, minute, warned, gasped, spent; private static double corner;
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

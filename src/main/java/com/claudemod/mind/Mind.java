@@ -123,7 +123,7 @@ public final class Mind {
         given.forEach((who, what) -> event("[body] You picked up what " + who + " threw: " + String.join(", ", what.entrySet().stream().map(e -> e.getValue() + " " + com.claudemod.director.Knowledge.id(e.getKey())).toList()) + ". You have it on you.", true)); given.clear();
     }
     /** What takes more than one slot of his pack, the most first. */
-    private static String slots(ClaudeEntity g) {
+    static String slots(ClaudeEntity g) {
         Map<Item, int[]> n = new LinkedHashMap<>(); for (var s : g.getInventory().items) if (!s.isEmpty()) { int[] v = n.computeIfAbsent(s.getItem(), k -> new int[2]); v[0]++; v[1] += s.getCount(); }
         var l = n.entrySet().stream().filter(e -> e.getValue()[0] > 1).sorted((x, y) -> y.getValue()[0] - x.getValue()[0]).limit(4).map(e -> e.getValue()[0] + " slots of " + com.claudemod.director.Knowledge.id(e.getKey()) + " (" + e.getValue()[1] + ")").toList();
         return l.isEmpty() ? "" : ": " + String.join(", ", l);

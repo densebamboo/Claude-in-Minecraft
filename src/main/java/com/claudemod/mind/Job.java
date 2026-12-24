@@ -55,6 +55,17 @@ public final class Job {
         g.jobs.addLast(j); while (g.jobs.size() > 24) g.jobs.removeFirst();
         return j;
     }
+    /** What stays lying for want of room in his pack (8 raw iron and 22 lapis in one flight of stairs, and it was "done: 61 rows": 12-23 16:49). */
+    private final java.util.Set<net.minecraft.world.entity.item.ItemEntity> lies = new java.util.LinkedHashSet<>();
+    /** The first of a kind he hears at once: there's still something to be done about it then. */
+    public static void lies(ClaudeEntity g, net.minecraft.world.entity.item.ItemEntity i) {
+        Job j = on(g); if (j == null) return; String what = id(i.getItem().getItem()); boolean first = j.lies.stream().noneMatch(x -> id(x.getItem().getItem()).equals(what));
+        if (j.lies.add(i) && first) Mind.of(g).event("[body] " + i.getItem().getCount() + " " + what + " stays lying at " + xyz(i.blockPosition()) + ": no room for it in your pack" + Mind.slots(g) + ". You go on.", true);
+    }
+    private String lying() {
+        Map<String, Integer> n = new LinkedHashMap<>(); String at = ""; for (var i : lies) if (i.getRemovalReason() == null || i.getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK) { n.merge(id(i.getItem().getItem()), i.getItem().getCount(), Integer::sum); at = xyz(i.blockPosition()); }
+        return n.isEmpty() ? "" : " Left lying, no room for it in your pack: " + String.join(", ", n.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).toList()) + ", the last at " + at + ".";
+    }
     /** A step of it was called and said this. From here a wipe of his queue is a wipe of the job (a step clearing the way for its own work isn't). */
     public static void said(ClaudeEntity g, String line) { Job j = on(g); if (j == null) return; j.starting = false; if (j.said.isEmpty() || !j.said.get(j.said.size() - 1).equals(line)) j.said.add(line); if (j.said.size() > 8) j.said.remove(0);
         if (j.lines.merge(line, 1, Integer::sum) == 3) j.twice = "a step of it has said the same three times over, with nothing gained in between: \"" + line + "\""; }
@@ -198,7 +209,7 @@ public final class Job {
         if (!unsaid.isEmpty() && !Boolean.TRUE.equals(so)) b.append(" ").append(some(unsaid)).append(": over, with nothing to show for it and no word why.");
         kills.forEach((k, n) -> feats.merge("killed the " + k, n, Math::max));
         if (!feats.isEmpty()) b.append(" You ").append(some(feats)).append(".");
-        String left = Broken.left(g, true); return b.append(Broken.world(g, this)).append(left.isEmpty() ? "" : " " + left).append(" ").append(gained(g)).toString();
+        String left = Broken.left(g, true); return b.append(Broken.world(g, this)).append(left.isEmpty() ? "" : " " + left).append(lying()).append(" ").append(gained(g)).toString();
     }
     private static String some(Map<String, Integer> m) { return String.join("; ", m.entrySet().stream().limit(4).map(e -> e.getKey() + (e.getValue() > 1 ? " (" + e.getValue() + " times)" : "")).toList()) + (m.size() > 4 ? "; and " + (m.size() - 4) + " more" : ""); }
     /** What his pack gained and lost since it began. */

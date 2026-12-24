@@ -225,7 +225,7 @@ public final class Walk implements Move {
         Along at = along(g.position()); Way.Step a = step(at.step), b = step(at.step + 1);
         if (g.onGround()) fell = false; else if (!fell && g.getY() < at.low - 0.7) { fell = true; if (g.hurtTime == 0) bad.add(Way.key(a, b)); /* (nobody knocked him off it: it doesn't hold him) */ Body.why(g, "you come down off your way to " + Job.xyz(goal), "off his way at {} going {}, step {} of {}: {} (Walk.walk)", g.position(), g.getDeltaMovement(), at.step, stop, path.stream().skip(at.step).limit(5).map(s -> Job.xyz(s.cell()) + " " + s.c.kind + (s.c.dug ? " dug" : "") + (s.c.set ? " set" : "")).toList()); }
         low = a.c.low || b.c.low; k.sneak = low; if (work(g, k, at.step)) return;
-        if (g.onClimbable() && a.x == b.x && a.z == b.z || g.onClimbable() && (b.c.floor > g.getY() + 0.1 || b.c.kind == Way.Kind.CLIMB)) { climb(g, k, a, b); return; }
+        if (g.onClimbable() && a.x == b.x && a.z == b.z || g.onClimbable() && (b.c.floor > g.getY() - 0.6 || b.c.kind == Way.Kind.CLIMB)) { if (stuck(g, at, 20)) held(g, a, b); else climb(g, k, a, b); return; }
         if (back != null) { // (first the run-up)
             Vec3 d = back.subtract(g.position()); bestAt = g.tickCount; if (d.horizontalDistance() < 0.3 || !g.onGround()) back = null; else { k.walk = new Vec3(d.x, 0, d.z); return; }
         }
@@ -330,8 +330,9 @@ public final class Walk implements Move {
     }
 
     private void climb(ClaudeEntity g, Keys k, Way.Step a, Way.Step b) {
-        boolean side = a.x != b.x || a.z != b.z, up = b.c.floor + (side && b.c.kind == Way.Kind.CLIMB ? 0.5 : 0) /* (across in the middle of it: he sinks as he goes, and under its end there's nothing) */ > (side ? g.getY() : a.c.floor); k.jump = up;
-        Vec3 to = side ? b.at() : a.at(), d = to.subtract(g.position()); if (side ? !up || g.getY() > b.c.floor - 0.3 : d.horizontalDistance() > 0.15) k.walk = new Vec3(d.x, 0, d.z);
+        boolean side = a.x != b.x || a.z != b.z, tight = side && !g.level().noCollision(g, g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(b.at().add(0, 0.7, 0))), up = b.c.floor + (side && !tight && a.c.floor <= b.c.floor ? 0.5 : 0) /* (across it or off it half a block high: he sinks as he goes, and beside it there may be nothing. Onto it from above he only sinks) */ > (side ? g.getY() : a.c.floor); k.jump = up;
+        if (tight && !up) k.sneak = g.getY() <= b.c.floor + 0.4; // (no room for that: crouched he fits, and doesn't sink)
+        Vec3 to = !side ? a.at() : g.getY() < b.c.floor - 0.05 ? a.at().lerp(b.at(), 0.3) /* (up to it first, close by the edge: out of the vine any sooner, he falls) */ : b.at(), d = to.subtract(g.position()); if (d.horizontalDistance() > (side ? 0.05 : 0.15)) k.walk = new Vec3(d.x, 0, d.z); k.coast = !up; // (down it he lets go)
     }
 
     // ------------------------------------------------------------------ in water

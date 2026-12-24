@@ -270,4 +270,13 @@ final class Told {
             String in = all.stream().filter(s -> s.contains(w[0])).findFirst().orElse(""); if (!java.util.regex.Pattern.compile("\\[clock] " + w[1]).matcher(in).find()) no.add("with " + w[0] + " he read: " + in); else if (in.split("time 1\\d{4}", -1).length != 2) no.add("told twice with " + w[0] + ": " + in); }
         ClaudeBodyTest.check(no.isEmpty(), String.join("; ", no)); MindStages.done(stage, t, c, level, o, "the clock with all that reaches him, once, by day, at night and in the Nether"); return true;
     }
+    /** Stage 3146 (main, 12-23, 23:26:03: 48 jungle logs with bare hands, 3.3 s each, 12 logs on him and no axe; he never heard what one takes): what's slow by hand he hears as he sets out for it, once; with an axe on him nothing. */
+    static boolean st3146(int[] stage, int[] t, ClaudeEntity c, net.minecraft.gametest.framework.GameTestHelper h, net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer[] mock) {
+        if (t[0] == 1) { Body.test = true; leg = 0; since = 40; } BlockPos o = MindStages.scene(t, 57100, c, h, level, mock); if (t[0] < 20) return true; int s = t[0] - since; Job j = c.jobs.peekLast(); String slow = "oak_log takes you 3 s a block by hand";
+        if (t[0] == 20) MindStages.lead(said -> said.contains("some logs") ? MindStages.call("a" + c.jobs.size(), "collect", "\"what\":\"oak_log\",\"count\":2,\"theirs\":true") : "{\"type\":\"text\",\"text\":\"Well.\"}");
+        if (s == 0) { c.getInventory().clearContent(); if (leg == 0) c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.STONE_AXE)); for (int z = 0; z < 2; z++) level.setBlock(o.offset(12, 0, z), net.minecraft.world.level.block.Blocks.OAK_LOG.defaultBlockState(), 2); com.claudemod.llm.ChatListener.respond(mock[0], "some logs", false); }
+        ClaudeBodyTest.check(s < 20 * 30, "leg " + leg + " never ended: " + MindStages.api.all()); if (s < 10 || j == null || j.id <= leg || j.ended < 0) return true; if (j.ended > c.tickCount - 10) return true; String all = MindStages.api.all(); int told = all.split(slow, -1).length - 1; ClaudeBodyTest.check(j.end.ok(), "setup: the two logs: " + j.result);
+        ClaudeBodyTest.check(told == leg, (leg == 0 ? "with an axe" : "with bare hands") + " he heard " + told + " times what a log takes by hand: " + all); if (leg++ == 0) { since = t[0] + 20; c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90f, 0f); return true; }
+        Body.test = false; MindStages.rules(); MindStages.done(stage, t, c, level, o, "what a log takes by hand, once, and not with an axe on him"); return true;
+    }
 }

@@ -138,7 +138,7 @@ public final class Mind {
     }
     /** A line about the world or his body. wakes: he hears it now; else it rides along with the next thing sent. */
     public void event(String text, boolean wakes) {
-        text = com.claudemod.body.Mods.icons(text); news.add(text); wake |= wakes;
+        text = com.claudemod.body.Mods.icons(text); news.add(text); wake |= wakes; if (text.startsWith("[body] ")) placed(text.toLowerCase(java.util.Locale.ROOT));
         if (news.size() > 30) { int old = 0; while (old < news.size() && !news.get(old).startsWith("[game]")) old++; news.remove(old < news.size() ? old : 0); } // (the game's chatter goes before anyone's words)
         ClaudeMod.LOGGER.info("[Claude mind] event{}: {}", wakes ? "" : " (rides along)", text);
     }
@@ -295,11 +295,23 @@ public final class Mind {
             for (var x : c.getList("places", 10)) { var o = (net.minecraft.nbt.CompoundTag) x; places.computeIfAbsent(world(k), w -> new ArrayList<>()).add(new Place(o.getString("what"), BlockPos.of(o.getLong("at")), o.getBoolean("his"))); } }
     }
     private static net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> world(String id) { return net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(id)); }
-    /** What his senses caught and he knows of: its name, where, how far round that counts as the same one, and when. What moves is another one after ten minutes; foe: how far off a hostile one was, at half of that it's news again. */
+    /** What his senses caught and he knows of: its name, where, how far round that counts as the same one, and when. What moves is another one after ten minutes; foe: how far off a hostile one was; come at him to half of that, it's news again. */
     private record Caught(String name, net.minecraft.core.GlobalPos at, double r, int tick, boolean moves, double foe) {}
     private final List<Caught> caught = new ArrayList<>();
     /** He has that there: told, or by his own eyes. */
-    public boolean knows(String name, BlockPos at) { return caught.stream().anyMatch(c -> same(c, name, at) && Math.sqrt(at.distSqr(g.blockPosition())) * 2 >= c.foe); }
+    public boolean knows(String name, BlockPos at) { BlockPos me = g.blockPosition(); double d = Math.sqrt(at.distSqr(me)) * 2; return caught.stream().anyMatch(c -> same(c, name, at) && (d >= c.foe || d >= Math.sqrt(c.at.pos().distSqr(me)) /* (he went to it, not it to him) */)); }
+    /** Whoever wrote that line: a creature it names, and how far off it is, is no news to his eyes any more, before them already or not yet (a zombie on its way to him, told by his reflex, was "new to your eyes" 2 s later; stage 2005). Not by the name alone: the cow he hunts would come into his sight without a word. */
+    private void placed(String line) {
+        if (!line.matches("(?s).*\\d (off|blocks from you).*")) return;
+        for (var m : g.level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(64), m -> m.isAlive())) { String id = com.claudemod.director.Knowledge.id(m.getType()), called = m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT); if (knows(id, m.blockPosition())) continue;
+            var said = java.util.regex.Pattern.compile("(?<![\\w])(?:" + java.util.regex.Pattern.quote(id) + "|" + java.util.regex.Pattern.quote(called) + ")(?![\\w])[^.:;()]{0,60}?(\\d{1,3}) (?:off|blocks from you)").matcher(line);
+            while (said.find()) if (Math.abs(Integer.parseInt(said.group(1)) - m.distanceTo(g)) <= 2) { catches(m.getType(), id, m.blockPosition(), 64); break; } /* (that one, and no other behind a wall nearer by) */ }
+    }
+    /** That's his from now on. True: he had it, twice as far off. */
+    private boolean catches(Object what, String name, BlockPos at, double r) {
+        double foe = what instanceof net.minecraft.world.entity.EntityType<?> k && !k.getCategory().isFriendly() ? Math.sqrt(at.distSqr(g.blockPosition())) : 0; boolean nearer = foe > 0 && caught.removeIf(c -> c.foe > 0 && same(c, name, at));
+        caught.add(new Caught(name, here(at), r, g.tickCount, !(what instanceof net.minecraft.world.level.block.Block), foe)); return nearer;
+    }
     private boolean same(Caught c, String name, BlockPos at) { return c.name.equals(name) && c.at.dimension() == g.level().dimension() && c.at.pos().closerThan(at, c.r); }
     /** It's before his eyes: no news. */
     public void has(String name, BlockPos at) { caught.add(new Caught(name, here(at), 16, g.tickCount, false, 0)); }
@@ -309,8 +321,7 @@ public final class Mind {
      */
     public void sensed(Object what, String name, BlockPos at, double r, String head, String one, boolean wakes) {
         int t = g.tickCount; caught.removeIf(c -> c.moves && (t - c.tick > 20 * 600 || c.tick > t)); if (knows(name, at)) return;
-        double foe = what instanceof net.minecraft.world.entity.EntityType<?> k && !k.getCategory().isFriendly() ? Math.sqrt(at.distSqr(g.blockPosition())) : 0; if (foe > 0 && caught.removeIf(c -> c.foe > 0 && same(c, name, at))) one += ", nearer than before";
-        caught.add(new Caught(name, here(at), r, t, !(what instanceof net.minecraft.world.level.block.Block), foe)); wakes |= lookout.wants(what) || com.claudemod.body.Body.after(g, what);
+        if (catches(what, name, at, r)) one += ", nearer than before"; wakes |= lookout.wants(what) || com.claudemod.body.Body.after(g, what);
         for (int i = 0; !wakes && i < news.size(); i++) if (news.get(i).startsWith(head)) { List<String> all = new ArrayList<>(List.of(news.get(i).substring(head.length(), news.get(i).length() - 1).split("; "))); all.removeIf(x -> x.startsWith(name + ",") || x.startsWith(name + " at ")); all.add(one); news.set(i, head + String.join("; ", all) + "."); ClaudeMod.LOGGER.info("[Claude mind] event (rides along): {}{}", head, one); return; }
         event(head + one + ".", wakes);
     }

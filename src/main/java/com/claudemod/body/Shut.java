@@ -22,7 +22,7 @@ final class Shut implements Move {
     static final Act ACT = new Act("shut_in", "Close yourself in right where you are, at once, whatever your hands are on: blocks round you, or a hole with a lid, from what's on you and what you dig up. If something would be at you, or shoot you dead, before it's closed, your body gets away from it first. By hand in stone it takes 8 s a block: when it's long, you hear at once how long. You stay in there till you do something else.",
         "{\"type\":\"object\",\"properties\":{}}", (m, in) -> new Shut());
 
-    private BlockPos in, at; private Move now; private Walk off, shore; private int ran, waits, swam, since = -1; private double takes, said; private String no, why, none; private Mob first, near, bow; private boolean dug, hides, tight, told;
+    private BlockPos in, at; private Move now; private Walk off, shore; private int ran, waits, swam, since = -1; private double takes, said; private String no, why, none; private Mob first, near, bow; private boolean dug, hides, tight, told, dares;
 
     @Override public boolean stays() { return true; }
     @Override public String now() { return off != null ? "getting away from what's after you, to shut yourself in" : "shutting yourself in" + (now == null ? "" : ", " + now.now()); }
@@ -31,7 +31,7 @@ final class Shut implements Move {
         if (since < 0) since = g.tickCount; Reflex r = Body.of(g).reflex;
         if (g.tickCount - since > (in == null ? 400 : takes * 1.5 + 200)) return End.cant("you're not shut in, and you came no nearer to it: " + (no != null ? no : g.onGround() ? "it takes longer than it looked" : "you have no ground under you")); // (first of all: afloat he got no further than the ground he hadn't, 55 s without a word, 12-23 09:06)
         if (in != null && off == null) { Vec3 d = Vec3.atBottomCenterOf(in).subtract(g.position()).subtract(g.getDeltaMovement().scale(1.2)); if (d.horizontalDistance() > 0.1) k.walk = new Vec3(d.x, 0, d.z); } // (at the edge of his cell he hung on the next block over the hole he had dug, or slid on and began again)
-        List<Mob> bows = in == null ? List.of() : bows(g); if (!bows.isEmpty() && now instanceof Dig) now = null; // (not only between two blocks: one of stone is 8 s by hand)
+        List<Mob> bows = in == null ? List.of() : bows(g); if (!bows.isEmpty() && !dares && now instanceof Dig) now = null; // (not only between two blocks: one of stone is 8 s by hand)
         if (now != null) { End e = now.tick(g, k); if (e == null) return null; dug |= e.ok() && now instanceof Dig; if (!e.ok()) no = e.says(); else if (now instanceof Place) Body.of(g).set.put(at, g.level().getBlockState(at).getBlock()); now = null; }
         if (shore != null || !g.onGround() && off == null && (g.isInWater() || g.onClimbable())) return afloat(g, k);
         if (!g.onGround()) return off != null ? away(g, k) : null;
@@ -44,7 +44,7 @@ final class Shut implements Move {
             if (!bows.isEmpty() && !told) { told = true; Body.tell(g, "Shutting yourself in takes " + cost + ". You'd be shot dead before that (" + eyes + "), so you get out of their sight first.", true); }
             if (off == null || !bows.isEmpty() && !hides) { hides = !bows.isEmpty(); com.claudemod.ClaudeMod.LOGGER.info("[Claude body] shut in, first away from here: {} ({}), {} health, {} of {} ticks left (Shut.tick)", hides ? eyes : near == null ? "none" : near.getType().toShortString() + " " + Math.round(near.distanceTo(g)), bows.stream().map(m -> r.arrows(m, left(g, m)) + " x " + r.hurts(m)).collect(Collectors.joining(", ")), g.getHealth(), Math.round(takes - (g.tickCount - since)), Math.round(takes)); boolean close = tight; List<Mob> shoot = hides ? all.stream().filter(r::shoots).toList() : List.of(); double clear = Math.max(8, need + 1); off = new Walk(first::blockPosition, (hides ? 24 : clear) + 5, v -> on.stream().allMatch(m -> !m.isAlive() || v.distanceTo(m.position()) > clear) && r.safe(v, shoot, 24, true) && (close || shoot.stream().allMatch(m -> v.distanceTo(m.position()) > 13)), true, false); off.full = hides ? all : on; }
             in = null; return away(g, k); }
-        if (fresh && in != null && bows.isEmpty()) slow(g); off = null; if (bows.stream().anyMatch(m -> left(g, m) > 60) /* (closed within one round of theirs: nothing else is quicker, then) */) return End.cant("you're not shut in: it takes " + cost + ". You'd be shot dead before that (" + eyes + "), and you found no way out of their sight");
+        if (fresh && in != null && bows.isEmpty()) slow(g); off = null; if (bows.stream().anyMatch(m -> left(g, m) > 60) /* (closed within one round of theirs: nothing else is quicker, then) */ && !dares) { dares = true; Body.tell(g, "You found no way out of their sight (" + eyes + "). You're shutting yourself in all the same: " + cost + ", and at the rate they hit you'd be dead before that.", true); }
         if (in == null) return End.cant("you're not shut in: " + none);
         List<BlockPos> sides = new ArrayList<>(); for (Direction d : ways(g)) { BlockPos p = in.relative(d); if (bare(g, p)) sides.add(p.below()); sides.add(p); sides.add(p.above()); } BlockPos lid = in.above(2);
         if (open(g, lid) && !hangs(g, lid)) for (int y = feet.getY(); y <= lid.getY(); y++) sides.add(in.relative(ways(g).get(0)).atY(y));

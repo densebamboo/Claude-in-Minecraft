@@ -151,7 +151,7 @@ final class Way {
     /** Where he'd go to look on; and the cells round a way that he knows, when that one looks less than 2.5 times as long: then he looks for his steps only there. (Of what he can't see he only knows the least it takes: under 40 s it was 2.7 times that in the dragon run, 258 ways; a known one takes what it says, 1.0 to 1.1 on his Nether land.) */
     private Step best; private LongOpenHashSet along; Back back;
     private boolean along() {
-        Step b = back.met; if (b == null || b.mine + b.cost > 2.5 * (best.cost + best.left + best.more)) return false; along = new LongOpenHashSet(); int n = 0;
+        Step b = back.met; if (b == null) back.lost(this); if (b == null || b.mine + b.cost > 2.5 * (best.cost + best.left + best.more)) return false; along = new LongOpenHashSet(); int n = 0;
         for (Step half : new Step[] {steps.get(b.cell().asLong()), b}) for (Step s = half; s != null; s = s.from, n++) for (BlockPos p : BlockPos.betweenClosed(s.x - 2, s.y - 2, s.z - 2, s.x + 2, s.y + 2, s.z + 2)) along.add(p.asLong());
         com.claudemod.ClaudeMod.LOGGER.info("[Claude body] he knows a way to {}: {} cells, {} s; the nearest he can't see looks like {} s; {} cells looked at from there, {} ms (Way.along)", com.claudemod.mind.Job.xyz(goal), n, Math.round((b.mine + b.cost) / 20), Math.round((best.cost + best.left + best.more) / 20), back.to.size(), back.took / 1000000);
         Step a = steps.get(first.asLong()); steps.clear(); open.clear(); keen = 1; a.done = false; steps.put(first.asLong(), a); open.add(a); return true;
@@ -165,16 +165,23 @@ final class Way {
     static final class Back {
         final BlockPos goal; final int since; private final Long2ObjectOpenHashMap<Step> to = new Long2ObjectOpenHashMap<>(); private final PriorityQueue<Step> open = new PriorityQueue<>(Comparator.comparingDouble(s -> s.cost)); private Step met; private long took;
         Back(BlockPos goal, int since) { this.goal = goal; this.since = since; }
+        /** What so deep a drop costs him: the health it takes, or 25 ticks a block down it by blocks of his. (12-24 03:22: he had come up out of a shaft 16 deep, on it he knew no way back, and went west into a cave instead, 1 health.) */
+        private static double deep(Way w, int fell) { double hurt = w.harm(Math.max(0, fell - w.safe)); return w.hands.blocks > 0 ? Math.min(hurt, 25 * Math.max(0, fell)) : hurt; }
+        /** He knows no way from there: as near as what he knows of it comes to him, for the log. */
+        private void lost(Way w) {
+            Step on = to.values().stream().filter(s -> s.done && firm(s.c)).min(Comparator.comparingDouble(s -> s.cell().distSqr(w.me))).orElse(null);
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude body] he knows no way from {} to him at {}: {} cells looked at from there, {} open; the nearest to him {} (Way.along)", com.claudemod.mind.Job.xyz(goal), com.claudemod.mind.Job.xyz(w.me), to.size(), open.size(), on == null ? "none" : java.util.stream.Stream.iterate(on, java.util.Objects::nonNull, s -> s.from).limit(12).map(s -> s.x + " " + s.y + " " + s.z + " " + s.c.kind).toList());
+        }
         private static boolean firm(Cell c) { return c.open() && c.kind != Kind.AIR; }
         /** Till it comes to a cell he gets to: `met`, null if to none. True: over. */
         private boolean meets(Way w, long till) {
             long t = System.nanoTime(); met = null; for (Step s : w.steps.values()) meets(s, to.get(s.cell().asLong()));
-            if (to.isEmpty()) { int r = (int) Math.ceil(w.within); for (BlockPos p : BlockPos.betweenClosed(goal.offset(-r, -r, -r), goal.offset(r, r, r))) { Step s = new Step(p.getX(), p.getY(), p.getZ(), w.cell(p.getX(), p.getY(), p.getZ())); if (firm(s.c) && w.there(s)) { to.put(p.asLong(), s); open.add(s); } } }
+            if (to.isEmpty()) { int r = (int) Math.ceil(w.within); for (BlockPos p : BlockPos.betweenClosed(goal.offset(-r, -r, -r), goal.offset(r, r, r))) { Step s = new Step(p.getX(), p.getY(), p.getZ(), w.cell(p.getX(), p.getY(), p.getZ())); boolean hung = s.c.kind == Kind.AIR && w.ok == null && w.hands.blocks > 0; if ((hung || firm(s.c)) && w.there(s)) { s.cost = hung ? 7 + NEAT : 0; to.put(p.asLong(), s); open.add(s); } } } // (hung: on a block of his. 12-24 03:43: beside his own pillar in the shaft there was no ground within two of where he wanted to, so he knew no way there, and died looking for one)
             for (int n = 1; met == null && to.size() < 400_000; n++) {
                 Step b = open.poll(); if (b == null) break; if (b.done) continue; b.done = true; meets(w.steps.get(b.cell().asLong()), b);
                 boolean air = b.c.kind == Kind.AIR; double pace = RUN * b.c.slow;
-                for (int i = 0; i < 4; i++) for (int up = air ? 0 : -1; up <= (air ? 0 : 1); up++) { Cell c = w.cell(b.x + DX[i], b.y + up, b.z + DZ[i]); if (firm(c)) add(b, b.x + DX[i], b.y + up, b.z + DZ[i], c, (b.c.wet || b.c.kind == Kind.SWIM && c.kind != Kind.SWIM ? 2.5 : 1) * pace + (up < 0 ? 3 : 0) + w.harm(Math.max(0, b.fell - w.safe))); }
-                Cell c = w.cell(b.x, b.y + 1, b.z); if (c.kind == Kind.AIR) { if (b.fell + 1 < w.safe + w.spare()) add(b, b.x, b.y + 1, b.z, c, 1); } else if (!air && (c.kind == Kind.SWIM || c.kind == Kind.CLIMB)) add(b, b.x, b.y + 1, b.z, c, RUN);
+                for (int i = 0; i < 4; i++) for (int up = air ? 0 : -1; up <= (air ? 0 : 1); up++) { Cell c = w.cell(b.x + DX[i], b.y + up, b.z + DZ[i]); if (firm(c)) add(b, b.x + DX[i], b.y + up, b.z + DZ[i], c, (b.c.wet || b.c.kind == Kind.SWIM && c.kind != Kind.SWIM ? 2.5 : 1) * pace + (up < 0 ? 3 : 0)); }
+                Cell c = w.cell(b.x, b.y + 1, b.z); if (c.kind == Kind.AIR) { if (w.hands.blocks > 0 || b.fell + 1 < w.safe + w.spare()) add(b, b.x, b.y + 1, b.z, c, 1 + deep(w, b.fell + 1) - deep(w, b.fell)); } else if (!air && (c.kind == Kind.SWIM || c.kind == Kind.CLIMB)) add(b, b.x, b.y + 1, b.z, c, RUN);
                 if ((c = w.cell(b.x, b.y - 1, b.z)).kind == b.c.kind && (c.kind == Kind.SWIM || c.kind == Kind.CLIMB)) add(b, b.x, b.y - 1, b.z, c, c.kind == Kind.SWIM ? RUN : 8.5);
                 if (n % 16 == 0 && System.nanoTime() > till) { took += System.nanoTime() - t; return false; }
             }

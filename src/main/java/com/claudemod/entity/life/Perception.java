@@ -380,6 +380,8 @@ public final class Perception {
     public static Vec3 lastSeen(ClaudeEntity g, Entity e) { Contact s = mind(g).seen.get(e.getUUID()); return s != null && g.tickCount - s.tick <= 1200 ? s.at : null; }
     /** In his view this moment (or a tick or two ago): for aiming, chasing, judging exactly where it is. */
     public static boolean seesNow(ClaudeEntity g, Entity e) { Contact s = mind(g).seen.get(e.getUUID()); return s != null && g.tickCount - s.tick <= 8; }
+    /** His eyes haven't had it in the last 10 s: what he knows of it is a sound, or a blow. */
+    public static boolean unseen(ClaudeEntity g, Entity e) { Contact s = mind(g).seen.get(e.getUUID()); return e.distanceTo(g) > TOUCH && (s == null || g.tickCount - s.tick > SEEN_MEMORY); }
     /** Where he believes it is: where he sees it, where he last saw it, or where he heard it. Null: he doesn't know of it. */
     public static Vec3 believedAt(ClaudeEntity g, Entity e) {
         if (seesNow(g, e) || e.distanceTo(g) <= TOUCH) return e.position();

@@ -543,7 +543,7 @@ public final class Tools {
     /** What he wears and what's in his other hand, with its wear: no part of his pack, or it reads like a spare (stage 3032). */
     private static List<String> worn(ClaudeEntity g) {
         List<String> out = new ArrayList<>();
-        for (EquipmentSlot e : EquipmentSlot.values()) { ItemStack s = g.getItemBySlot(e); if (e != EquipmentSlot.MAINHAND && !s.isEmpty()) out.add(stack(s) + (s.isDamaged() ? " (" + (s.getMaxDamage() - s.getDamageValue()) + " of " + s.getMaxDamage() + " uses left)" : "")); }
+        for (EquipmentSlot e : EquipmentSlot.values()) { ItemStack s = g.getItemBySlot(e); if (e != EquipmentSlot.MAINHAND && !s.isEmpty()) out.add(stack(s) + (s.isDamaged() ? " (" + (s.getMaxDamage() - s.getDamageValue()) + " of " + s.getMaxDamage() + " uses left" + (Mind.on(g) ? Mind.of(g).rate(s) : "") + ")" : "")); }
         return out;
     }
     static String stack(ItemStack s) { return s.getCount() + " " + Knowledge.id(s.getItem()); }

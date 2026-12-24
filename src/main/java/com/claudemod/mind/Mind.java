@@ -177,7 +177,7 @@ public final class Mind {
     // ------------------------------------------------------------------ each tick
 
     public void tick(ServerPlayer them) {
-        if (!begun) { begun = true; ClaudeLife.interrupt(g, "your new head takes over", false); g.playerGoal = ""; g.commandActive = false; g.staying = false;
+        if (!begun) { begun = true; deaf = g.tickCount; ClaudeLife.interrupt(g, "your new head takes over", false); g.playerGoal = ""; g.commandActive = false; g.staying = false;
             event(Tools.arrival(g, them), false); } // (how things stand is no reason to speak: every restart had him greet and ask what's up)
         talk(); ClaudeLife.mindTick(g, them);
         body(them); begins(); untold(); wear(); given(); watch(); gazing = gaze(them);
@@ -327,8 +327,9 @@ public final class Mind {
         sensed(kind != null ? kind : b, name, at, 16, "[world] By ear" + (com.claudemod.entity.life.Perception.before(g, est) ? "" : ", out of your sight") + ": ", (key.getNamespace().equals("minecraft") ? "" : key.getNamespace() + ":") + name + ", about " + Math.round(d) + " " + com.claudemod.entity.life.Perception.compassOf(est.subtract(g.position())) + ", near " + Job.xyz(at) + ", up to " + Math.max(1, Math.round(com.claudemod.entity.life.Perception.EAR_V * (d - 2))) + " out"
             + (of.isEmpty() ? "" : kind == null ? " (found in: " + of + ")" : " (this land brings none forth, they live in: " + of + ")"), (kind != null && !of.isEmpty() || solid && !com.claudemod.director.Knowledge.crafted(level, b) && (!of.isEmpty() || !com.claudemod.director.PlaceCard.grows(level, level.getBiome(at), b))) && caught.stream().noneMatch(c -> c.name.equals(name) && c.at.dimension() == level.dimension() && c.at.pos().closerThan(at, 96))); // (a fortress wakes him once, not each blaze in it)
     }
+    private int deaf; // (till when nobody listened: what he heard before that is no hole)
     /** What his ears wrote down and he has no word of a second later: a hole between the two, for the log, and red in the scenes (Told), as Body.own is for what his body does. */
-    private void untold() { if (com.claudemod.body.Body.on() && g.tickCount % 20 == 0) for (var c : com.claudemod.entity.life.Perception.lately(g)) if (caught.stream().noneMatch(k -> same(k, com.claudemod.entity.life.Perception.name(c.sound()), BlockPos.containing(c.at())))) ClaudeMod.LOGGER.info("[Claude mind] untold: {} at {}, {} off (Mind.untold)", c.sound(), Job.xyz(BlockPos.containing(c.at())), (int) c.at().distanceTo(g.position())); }
+    private void untold() { if (!com.claudemod.body.Body.on()) deaf = g.tickCount; else if (g.tickCount % 20 == 0) for (var c : com.claudemod.entity.life.Perception.lately(g)) if (c.tick() > deaf && caught.stream().noneMatch(k -> same(k, com.claudemod.entity.life.Perception.name(c.sound()), BlockPos.containing(c.at())))) ClaudeMod.LOGGER.info("[Claude mind] untold: {} at {}, {} off (Mind.untold)", c.sound(), Job.xyz(BlockPos.containing(c.at())), (int) c.at().distanceTo(g.position())); }
     /** What stands in his line about himself and is danger: he hears of it as it begins, once it has lasted a second, unless an answer has just said so (Tools.you). A good effect, as it's about to end. */
     private final Map<String, Integer> lasts = new HashMap<>();
     private void begins() {
@@ -479,14 +480,22 @@ public final class Mind {
     /** He said to come out: that stands a minute or till something hurts him (5 blocks on his body walled him in again for the same zombie; stage 3030). */
     public static boolean saidOut(ClaudeEntity g) { return on(g) && g.mind != null && g.tickCount - g.mind.outAt < 20 * 60; }
     private int reflexAt = -999, coverSaid, inSaid; // (the cover he was told is going up; the one he was told he's in)
-    private final Set<Item> low = new HashSet<>(); // (told of as nearly worn out)
-    /** The bar under what he holds and wears, once it's nearly down and he has no other: two shields went among the blazes with no word of it (the dragon run of 12-22, stage 3032). */
+    private final Set<Item> low = new HashSet<>(), fast = new HashSet<>(); // (told of as nearly worn out; as going fast)
+    /** What the last minute took of what he holds and wears, each time it did. */
+    private record Spent(int tick, Item item, int uses) {} private record Held(net.minecraft.world.item.ItemStack s, int left) {}
+    private final List<Spent> spent = new ArrayList<>(); private final Map<net.minecraft.world.entity.EquipmentSlot, Held> held = new HashMap<>();
+    /** For how many seconds it lasts at the rate of the last minute; 999: nothing does, or one blow only, and that's no rate. */
+    private int lasts(net.minecraft.world.item.ItemStack i) { var l = spent.stream().filter(x -> x.item == i.getItem()).toList(); return l.size() < 2 ? 999 : Math.min(999, (i.getMaxDamage() - i.getDamageValue()) * Math.max(100, g.tickCount - l.get(0).tick) / l.stream().mapToInt(Spent::uses).sum() / 20); }
+    /** The same for his line about himself; "": it lasts. */
+    String rate(net.minecraft.world.item.ItemStack i) { return lasts(i) > 120 ? "" : ", " + Math.round(spent.stream().filter(x -> x.item == i.getItem()).mapToInt(Spent::uses).average().orElse(0)) + " each time, gone in about " + lasts(i) + " s at this rate"; }
+    /** The bar under what he holds and wears, once it's nearly down or won't last another minute of this, and he has no other: two shields went among the blazes with no word of it (the dragon run of 12-22, stage 3032), and "27 of 336 uses left" was five fireballs, gone 11.5 s later (12-23, 17:54:29, stage 3141). */
     private void wear() {
-        if (g.tickCount % 10 != 6) return;
+        spent.removeIf(x -> g.tickCount - x.tick > 1200 || x.tick > g.tickCount);
         for (var s : net.minecraft.world.entity.EquipmentSlot.values()) {
-            var i = g.getItemBySlot(s); if (!i.isDamageableItem()) continue; int left = i.getMaxDamage() - i.getDamageValue();
-            if (left * 10 > i.getMaxDamage()) low.remove(i.getItem());
-            else if (Job.pack(g).getOrDefault(i.getItem(), 0) < 2 && low.add(i.getItem())) event("[body] Your " + Job.id(i.getItem()) + " is nearly worn out: " + left + " of " + i.getMaxDamage() + " uses left, and you have no other on you.", s != net.minecraft.world.entity.EquipmentSlot.MAINHAND); // (a tool's next is his body's to make: he hears of it with the next thing)
+            var i = g.getItemBySlot(s); if (!i.isDamageableItem()) continue; int left = i.getMaxDamage() - i.getDamageValue(); Held was = held.put(s, new Held(i, left)); if (was != null && was.s == i && was.left > left) spent.add(new Spent(g.tickCount, i.getItem(), was.left - left));
+            if (g.tickCount % 10 != 6) continue; boolean tool = s == net.minecraft.world.entity.EquipmentSlot.MAINHAND, down = left * 10 <= i.getMaxDamage(); int lasts = tool ? 999 : lasts(i);
+            if (!down) low.remove(i.getItem()); if (lasts > 120) fast.remove(i.getItem()); if (!down && lasts > 60) continue;
+            if (Job.pack(g).getOrDefault(i.getItem(), 0) < 2 && (down ? low : fast).add(i.getItem())) event("[body] Your " + Job.id(i.getItem()) + (down ? " is nearly worn out: " : " is going fast: ") + left + " of " + i.getMaxDamage() + " uses left" + rate(i) + ", and you have no other on you.", !tool); // (a tool's next is his body's to make: he hears of it with the next thing)
         }
     }
     /** Something he wore or held is used up. A tool with a spare is no news. */

@@ -175,7 +175,7 @@ final class MindStages {
         if (t[0] < 170) return true; boolean gone = !level.isLoaded(bed) && !level.isLoaded(oven); ClaudeBodyTest.check(gone || t[0] < 170 + 20 * 60, "setup: the land out there is still loaded");
         if (mark < 0) { if (gone) { mark = t[0]; ChatListener.respond(mock[0], "how are you", false); } return true; }
         String all = api.all(); if (all.contains("{a1}")) { rules(); var nether = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
-            ClaudeBodyTest.check(all.contains("a bed you know of at " + xyz(bed)), "a bed he set and left: " + all); ClaudeBodyTest.check(!all.contains(xyz(oven)), "his furnace, told as a bed: " + all);
+            ClaudeBodyTest.check(all.contains("a bed at " + xyz(bed)), "a bed he set and left: " + all); ClaudeBodyTest.check(!all.contains(xyz(oven)), "his furnace, told as a bed: " + all);
             ClaudeBodyTest.check(com.claudemod.director.ClaudeLife.knownBeds(c, nether).isEmpty(), "beds of his in the Nether: " + com.claudemod.director.ClaudeLife.knownBeds(c, nether));
             c.myStations.remove(bed); c.myStations.remove(oven); done(stage, t, c, level, o, "a bed left behind is a bed, a furnace is none, and there are none in the Nether"); return true; }
         ClaudeBodyTest.check(t[0] < mark + 20 * 15, "not through; told: " + all);

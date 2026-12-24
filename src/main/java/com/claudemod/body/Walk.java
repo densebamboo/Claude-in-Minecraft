@@ -274,18 +274,18 @@ public final class Walk implements Move {
     private int kept; private boolean warned;
     private void out(Way.Step a, Way.Step b) { bad.add(Way.key(a, b)); path = null; next = null; }
 
-    /** Those keys on paper till he stands again: how far along that gets him, a tick lost counted as the blocks it's worth. No good at all: off the way and down, into lava or a fire's corner, or a fall that hurts. */
+    /** Those keys on paper till he stands again: how far along that gets him, a tick lost counted as the blocks it's worth, and how far off it he comes down from a leap. No good at all: off the way and down, into lava or a fire's corner, or a fall that hurts. */
     private double attempt(ClaudeEntity g, double ahead, int how, boolean sprint) {
-        Ghost z = new Ghost(g); if (low) z.crouch(); z.slow = g.isUsingItem() ? g.getUseItemRemainingTicks() : 0; double safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); int n = 0, down = 0; Along a = along(z.at);
+        Ghost z = new Ghost(g); if (low) z.crouch(); z.slow = g.isUsingItem() ? g.getUseItemRemainingTicks() : 0; double safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); int n = 0, down = 0; Along a = along(z.at); double corner = 0;
         for (; n < 40 || !z.ground && !z.water && !z.climbs && n < 120; n++) { // (a fall to its end)
             Way.Step on = step(a.step), then = step(a.step + 1); Vec3 to = ahead == BRAKE && z.v.horizontalDistance() > 0.03 ? z.v.scale(-1) : deep(on, then) || ahead == SLOW && !z.ground && then.c.floor < on.c.floor - 1 ? onto(then, z.at, z.v, z.ground) : spot(a.on + ahead).subtract(z.at); Vec3 dir = to.horizontalDistanceSqr() < 0.0025 ? null : held != null ? Keys.eighth(to, held) : new Vec3(to.x, 0, to.z).normalize();
             if (!z.ground && deep(on, then)) down++; // (the fall itself is no time lost: he wants down)
             boolean jump = z.ground && (how == NOW && n == 0 || how != NEVER && must(z, a, dir, sprint)); if (n == 0) { way = dir; press = jump; }
-            z.tick(dir, jump, sprint); a = along(z.at);
+            z.tick(dir, jump, sprint); a = along(z.at); if (z.landed > 0) corner = Math.max(corner, a.off); // (on a block's last 0.02 he came down and back to its middle, on paper; in the world he slid off, 30 over lava)
             if (z.at.y < a.low - 0.7 && !z.water || z.landed > safe && !z.water || Reflex.burns(g.level(), g.getBoundingBox().move(z.at.subtract(g.position()))) && !Reflex.burns(g.level(), g.getBoundingBox())) return -1e9;
             if (n >= 17 && (z.ground || z.water || z.climbs && z.v.horizontalDistance() < 0.05)) break;
         }
-        return a.on - 0.28 * Math.max(0, n - down - 17) - 4 * Math.max(0, a.off - 0.5);
+        return a.on - 0.28 * Math.max(0, n - down - 17) - 4 * Math.max(0, Math.max(corner, a.off) - 0.5);
     }
     /** A tick later and he's off the edge he has to leap from, or against what he has to jump up. */
     private boolean must(Ghost z, Along a, Vec3 dir, boolean sprint) {

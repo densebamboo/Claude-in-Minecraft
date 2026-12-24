@@ -54,6 +54,7 @@ final class WalkStages {
         }
         if (leg.name.endsWith("a jump at tick " + in)) c.setDeltaMovement(c.getDeltaMovement().add(0, 0.42, 0)); // (off the ground a block takes five times as long, and the game goes by the pace of the moment)
         if (leg.name.startsWith("shut out") && in >= 14 && in < 30) { BodyJobStages.swept(c, level, o, in - 14, leg.name.endsWith("told to dig") ? 10 : 200); return true; }
+        if (in == 20 && leg.name.startsWith("a flooded tunnel")) { c.body = null; for (BlockPos p : BlockPos.betweenClosed(o.offset(-7, 0, -1), o.offset(26, 3, 1))) Body.of(c).seen.add(p); } // (he came in by it; set down in here he had his head out for his first tick)
         strayed = in >= 30 && (strayed || c.getX() < o.getX());
         BlockPos s = leg.start; if (in < 30) { c.teleportTo(land, s.getX() + 0.5, s.getY(), s.getZ() + 0.5, -90f, 0f); c.setDeltaMovement(0, 0, 0); c.setHealth(20); c.setAirSupply(300); mock[0].teleportTo(level, s.getX() - 1.5, s.getY(), s.getZ() + 0.5, -90f, 0f); Whereabouts.toldQuiet(c, mock[0], mock[0].position()); return true; }
         if (in == 30 && t[0] < 3000 && (leg.name.startsWith("collect") || leg.name.startsWith("real")) && net.minecraft.world.level.ChunkPos.rangeClosed(c.chunkPosition(), 8).anyMatch(q -> land.getChunkSource().getChunkNow(q.x, q.z) == null)) { t0++; try { Thread.sleep(20); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } return true; } // (the land has to be there first)

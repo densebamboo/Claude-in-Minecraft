@@ -62,7 +62,7 @@ final class Fall {
 
     /** He's down. Where his walk led him, or no more than a block lower, there's nothing to say. */
     private void down(Vec3 p, boolean lava, boolean burns) {
-        double deep = at.y - p.y; boolean water = !lava && g.isInWater(), meant = own && !burns && way != null && g.tickCount - walked < 3 && way.leads(p); if (told || why == null || deep <= 1.01 && !burns && !(water && !own)) return;
+        double deep = at.y - p.y; boolean water = !lava && g.isInWater(), meant = own && !burns && way != null && g.tickCount - walked < 3 && way.leads(p); if (told || why == null || deep <= 1.01 && !burns && !(water && !own && !under.getCollisionShape(g.level(), on).isEmpty() /* (up from the water and back in as he treads it: 97 times on 12-23 he "fell 0 down") */)) return;
         String where = Math.max(0, Math.round(deep)) + " down " + (lava ? "into lava " : burns ? "into fire " : water ? "into water " : "") + "at " + Job.xyz(BlockPos.containing(p)); ClaudeMod.LOGGER.info("[Claude body] off his footing, {}: {}{} (Fall.down)", where, why, meant ? "; his way led there" : "");
         if (meant) return; told = true; Body.tell(g, "You fell " + where + ": " + why + ".", burns || deep > 3.5);
     }

@@ -146,7 +146,7 @@ public final class Reflex {
     }
     /** He ordered that under his mark and with one on him already (a fight: under his mark): the later word counts, and the more exact one. What was in line before counts for nothing here. */
     /** What he has ordered since he heard of it goes ahead of his body, in lava, in fire and out of breath as with what's after him. (The user, 12-23: "the body needs to let him save himself from drowning lol") */
-    private boolean knew(int heard) { return heard > 0 && Body.of(p).move != null && Body.of(p).asked > heard; }
+    private boolean knew(int heard) { return heard > 0 && Body.of(p).move != null && Body.of(p).asked > heard && Body.of(p).read >= heard /* (said while the word on it was still on its way to him, it's no answer to it) */; }
     /** Since when he has heard of what he's in (0: nothing), and when he last was in it. */
     private int heard, calm;
     private boolean peril(Keys k) { BlockPos at = p.blockPosition(); return p.isInLava() || p.isInPowderSnow || p.isInWall() || burns(p.level(), p.getBoundingBox()) || comes(at) != null || comes(at.above()) != null || k.walk != null && comes(BlockPos.containing(p.position().add(k.walk.multiply(1, 0, 1).normalize()))) != null || Cloud.bad(p).stream().anyMatch(c -> Cloud.has(c, p.position(), 0.2)); }
@@ -424,7 +424,7 @@ public final class Reflex {
         return "you get out of the block you're in";
     }
     /** The breath: since when he knows it's running out (0: he doesn't), till when his job has its turn all the same; how near the air he was at best, and when. */
-    private int since, free, best, nearer;
+    private int since, free, best, nearer, late;
     private boolean buried;
     private Walk aside; private int noWay, noAir; private Dig back; private BlockPos shuts;
     /** Lava, fire, powder snow, a block he's in: the way out, till he's out. Null: none of it. */
@@ -470,6 +470,7 @@ public final class Reflex {
         if (since == 0 && (k.gasp || has <= need + 100)) { // (5 s before it's just enough: he takes 3 to 5 to answer)
             since = p.tickCount; double left = Body.of(p).left(); if (!k.gasp) Body.tell(p, "You're under water with breath for " + has / 20 + " s. The nearest air you know of is at " + there + ", about " + Math.max(1, airS * each / 20) + " s from here." + (j == null ? "" : " Job " + j.id + " (" + j.what + ") doesn't get you to any in time, as far as your body can tell" + (left < 0 ? "" : ", and takes about " + Math.round(left / 20) + " s more") + ".") + (has > need ? " Once it's just enough your body swims there by itself" : " Your body swims there now, by itself") + ". What you order from here on goes first.", true);
         }
+        if (knew(since) && k.airs == 0 && has <= need && late != since) { late = since; Body.tell(p, "Your breath only just lasts back to the nearest air you know of, at " + there + ": about " + Math.max(1, airS * each / 20) + " s from here, breath for " + has / 20 + " s. Your order goes first, so your body doesn't turn back by itself.", true); } // (where it would have turned, had he said nothing)
         if (obeys || !up && !k.gasp && has > need) { up = false; return null; }
         if (!up || airS < best) { up = true; best = airS; nearer = p.tickCount; }
         if (p.tickCount - nearer > 40) { nearer = p.tickCount; if (j != null) free = p.tickCount + 40; Body.tell(p, "Your body swims for the air at " + there + " and has got no nearer to it for 2 s, " + airS + " blocks off. Breath for " + Math.max(0, has / 20) + " s." + (j == null ? "" : " Job " + j.id + " has its turn for 2 s.") + " What you order goes first.", true); } // (death 6: 17 s against a ledge, and nothing noticed)

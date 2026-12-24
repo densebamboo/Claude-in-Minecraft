@@ -24,6 +24,8 @@ final class Ghost {
     double fell, landed;
     /** That many ticks more he goes at a fifth of his pace and doesn't sprint: a meal, a bow, a shield in use. */
     int slow;
+    /** He comes down this tick, but only just on the edge. */
+    boolean hair;
     /** Creatures round him: what he runs into pushes him off (Entity.push). A leap for pace into a hoglin on a ledge ended beside the ledge, in lava (death 67). shortcut: they stay where they stand now; one that comes at him is the reflex's. */
     List<? extends Entity> near = List.of();
 
@@ -53,6 +55,7 @@ final class Ghost {
 
         if (web) { x *= 0.25; y *= 0.05; z *= 0.25; }
         Vec3 want = new Vec3(x, y, z), got = move(want);
+        hair = fell > 0 && y < 0 && got.y != y && Entity.collideBoundingBox(p, new Vec3(0, y, 0), size.makeBoundingBox(at).deflate(0.15, 0, 0.15), l, List.of()).y == y;
         at = at.add(got); boolean bx = Math.abs(got.x - x) > 1e-7, bz = Math.abs(got.z - z) > 1e-7;
         ground = y < 0 && got.y != y; bumped = (bx || bz) && !minor(got, dir);
         double hold = factor(false);

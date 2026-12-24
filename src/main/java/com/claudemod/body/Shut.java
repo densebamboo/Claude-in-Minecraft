@@ -29,7 +29,7 @@ final class Shut implements Move {
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (since < 0) since = g.tickCount; Reflex r = Body.of(g).reflex;
-        if (g.tickCount - since > (in == null ? 400 : takes * 1.5 + 200)) return End.cant("you're not shut in, and you came no nearer to it: " + (no != null ? no : g.onGround() ? "it takes longer than it looked" : "you have no ground under you")); // (first of all: afloat he got no further than the ground he hadn't, 55 s without a word, 12-23 09:06)
+        if (g.tickCount - since > (in == null ? 400 : takes * 1.5 + 200)) { since = g.tickCount; Body.tell(g, "You're not shut in yet, it takes longer than it looked: " + (no != null ? no : g.onGround() ? now() : "you have no ground under you") + ". You go on.", true); } // (first of all: afloat he got no further than the ground he hadn't, 55 s without a word, 12-23 09:06)
         if (in != null && off == null) { Vec3 d = Vec3.atBottomCenterOf(in).subtract(g.position()).subtract(g.getDeltaMovement().scale(1.2)); if (d.horizontalDistance() > 0.1) k.walk = new Vec3(d.x, 0, d.z); } // (at the edge of his cell he hung on the next block over the hole he had dug, or slid on and began again)
         List<Mob> bows = in == null ? List.of() : bows(g); if (!bows.isEmpty() && !dares && now instanceof Dig) now = null; // (not only between two blocks: one of stone is 8 s by hand)
         if (now != null) { End e = now.tick(g, k); if (e == null) return null; dug |= e.ok() && now instanceof Dig; if (!e.ok()) no = e.says(); else if (now instanceof Place) Body.of(g).set.put(at, g.level().getBlockState(at).getBlock()); now = null; }
@@ -63,7 +63,7 @@ final class Shut implements Move {
      *  shortcut: no niche dug into the wall of a shaft from the water, no way of his digs from there; when he is found dead in one. */
     private End afloat(ClaudeEntity g, Keys k) {
         if (shore == null) {
-            if (swam > 1) return End.cant("you're not shut in: you're " + (g.isInWater() ? "afloat" : "on a ladder") + " at " + Job.xyz(g.blockPosition()) + ", and there's nowhere near to stand"); if (swam == 0) since = g.tickCount; in = null; now = null;
+            if (swam > 1) return End.cant("you're not shut in: you're " + (g.isInWater() ? "afloat" : "on a ladder") + " at " + Job.xyz(g.blockPosition()) + ", and within 12 blocks there's no ground you know of"); if (swam == 0) since = g.tickCount; in = null; now = null;
             BlockPos from = g.blockPosition(); int wide = swam++ == 0 ? 1 : 0; shore = new Walk(() -> from, 12, v -> { BlockPos p = BlockPos.containing(v.x, v.y + 0.1, v.z); return BlockPos.betweenClosedStream(p.offset(-wide, -wide, -wide), p.offset(wide, 1, wide)).allMatch(q -> g.level().getFluidState(q).isEmpty()) && !g.level().getBlockState(p.below()).getCollisionShape(g.level(), p.below()).isEmpty(); }, true, false).known(true);
         }
         End e = shore.tick(g, k); if (e != null) shore = null; return null;

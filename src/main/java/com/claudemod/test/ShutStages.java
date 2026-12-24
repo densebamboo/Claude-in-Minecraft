@@ -24,6 +24,9 @@ import net.minecraft.world.phys.Vec3;
 /** Stage 3178, `shut_in`: deaths 27, 28, 30, 31 and 33 (12-23), he tried it by hand in three to nine calls and was dead before the lid. One call, closed in time, alive ten seconds later and still in there; or a word on why not. */
 final class ShutStages {
     /** cant: what he hears where it can't be done, or, with "no way out", what it may cost him: at it he is all the same; null: it can. most: in seconds; cost: in health. */
+    /** From then on his hands are five times as slow, as some mod would have it. */
+    private static int slow = Integer.MAX_VALUE;
+    static { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.BreakSpeed e) -> { if (e.getEntity().tickCount > slow) e.setNewSpeed(e.getNewSpeed() * 0.2f); }); }
     private record Scene(String name, double most, float cost, String cant, Runnable set) { }
     private static List<Scene> scenes; private static List<String> table; private static int at, from, calls; private static float was, lost, full; private static int hits; private static boolean bad; private static String next = "";
 
@@ -34,7 +37,7 @@ final class ShutStages {
         if (t[0] < 40) return true;
         Scene s = scenes.get(at); if (from < 0) {
             MindStages.foes.forEach(net.minecraft.world.entity.Entity::discard); MindStages.foes.clear(); level.getEntitiesOfClass(net.minecraft.world.entity.projectile.AbstractArrow.class, new net.minecraft.world.phys.AABB(o).inflate(64)).forEach(net.minecraft.world.entity.Entity::discard); ground(level, o, Blocks.DIRT); c.getInventory().clearContent(); c.removeAllEffects(); for (var e : EquipmentSlot.values()) c.setItemSlot(e, ItemStack.EMPTY); level.setDayTime(1000); c.body = null; c.jobs.clear(); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0, 0); c.setDeltaMovement(Vec3.ZERO); c.getFoodData().setFoodLevel(16); c.getFoodData().setSaturation(0); c.setHealth(7);
-            mock[0].teleportTo(level, o.getX() - 12.5, o.getY(), o.getZ() - 12.5, 0, 0); s.set.run(); full = c.getHealth(); from = t[0]; lost = hits = 0; was = c.getHealth() + c.getAbsorptionAmount(); MindStages.foes.forEach(e -> ((Mob) e).setTarget(c)); return true; }
+            mock[0].teleportTo(level, o.getX() - 12.5, o.getY(), o.getZ() - 12.5, 0, 0); slow = Integer.MAX_VALUE; s.set.run(); full = c.getHealth(); from = t[0]; lost = hits = 0; was = c.getHealth() + c.getAbsorptionAmount(); MindStages.foes.forEach(e -> ((Mob) e).setTarget(c)); return true; }
         boolean bows = s.name.contains("bows"); int n = t[0] - from; float has = c.getHealth() + c.getAbsorptionAmount(); if (has < was) { lost += was - has; hits++; if (bows && has > 0) c.setHealth(has = full); /* (he reckons with what he has, and goes on: the sum is what counts) */ } was = has; for (var e : MindStages.foes) if (e instanceof Mob m && m.isAlive()) { if (!bows && m.getTarget() != c) m.setTarget(c); if (bows && m.getTarget() == c && m.distanceTo(c) > 16) m.setTarget(null); } // (TargetGoal: beyond 16 they give up, but only on whom they picked themselves)
         if (n == 14 && s.name.contains("comes")) mob(level, EntityType.SKELETON, o.offset(14, 0, 0));
         if (n == 10 && s.name.contains("walk")) say(mock[0], MindStages.call("w" + calls++, "go", "\"to\":\"" + MindStages.xyz(o.offset(14, 0, 0)) + "\""));
@@ -83,9 +86,9 @@ final class ShutStages {
             new Scene("a wooden pickaxe, one of the bows, 5 off, 8 health", 30, 5, null, () -> { ground(l, o, Blocks.COBBLESTONE); has.accept(Items.WOODEN_PICKAXE, 1); c.setHealth(8); mob(l, EntityType.SKELETON, o.offset(5, 0, 0)); }),
             new Scene("by hand, 2 blocks, nobody there", 18, 0, null, () -> { ground(l, o, Blocks.STONE); has.accept(Items.COBBLESTONE, 2); }),
             // (12-23 09:06, twice, 55 s and no word: he never had ground under him)
-            new Scene("afloat in a shaft, a wooden pickaxe, a bow 12 below", 2, 6, "nowhere near to stand", () -> { WalkStages.fill(l, o.offset(-3, -17, -3), o.offset(3, 4, 3), Blocks.STONE.defaultBlockState()); WalkStages.fill(l, o.offset(0, -14, 0), o.offset(0, -2, 0), Blocks.WATER.defaultBlockState()); WalkStages.fill(l, o.offset(0, -1, 0), o.offset(0, 1, 0), Blocks.AIR.defaultBlockState()); has.accept(Items.WOODEN_PICKAXE, 1); c.teleportTo(l, o.getX() + 0.5, o.getY() - 2, o.getZ() + 0.5, 0, 0); mob(l, EntityType.SKELETON, o.offset(0, -14, 0)); }),
+            new Scene("afloat in a shaft, a wooden pickaxe, a bow 12 below", 2, 6, "there's no ground you know of", () -> { WalkStages.fill(l, o.offset(-3, -17, -3), o.offset(3, 4, 3), Blocks.STONE.defaultBlockState()); WalkStages.fill(l, o.offset(0, -14, 0), o.offset(0, -2, 0), Blocks.WATER.defaultBlockState()); WalkStages.fill(l, o.offset(0, -1, 0), o.offset(0, 1, 0), Blocks.AIR.defaultBlockState()); has.accept(Items.WOODEN_PICKAXE, 1); c.teleportTo(l, o.getX() + 0.5, o.getY() - 2, o.getZ() + 0.5, 0, 0); mob(l, EntityType.SKELETON, o.offset(0, -14, 0)); }),
             new Scene("afloat in a pond, a shore 5 off", 8, 0, null, () -> { WalkStages.fill(l, o.offset(-5, -4, -5), o.offset(5, -1, 5), Blocks.WATER.defaultBlockState()); has.accept(Items.DIRT, 2); }),
-            new Scene("afloat, no shore", 5 /* (the search takes half a second by the clock, and here the ticks run faster than that) */, 0, "nowhere near to stand", () -> { WalkStages.fill(l, o.offset(-20, -6, -20), o.offset(20, -1, 20), Blocks.WATER.defaultBlockState()); has.accept(Items.DIRT, 2); }),
+            new Scene("afloat, no shore", 5 /* (the search takes half a second by the clock, and here the ticks run faster than that) */, 0, "there's no ground you know of", () -> { WalkStages.fill(l, o.offset(-20, -6, -20), o.offset(20, -1, 20), Blocks.WATER.defaultBlockState()); has.accept(Items.DIRT, 2); }),
             // (death 72, 12-23 15:10: 20 health and 111 cobblestone on him, two calls, "it takes more blocks than you have", shot dead 16 s later. A block of ground one thick, a drop on three sides, nothing over him)
             new Scene("a ledge, 64 blocks, nobody there", 12, 0, null, () -> { ledge.run(); has.accept(Items.COBBLESTONE, 64); }),
             new Scene("a ledge, at its very rim, 64 blocks", 12, 0, null, () -> { ledge.run(); has.accept(Items.COBBLESTONE, 64); c.teleportTo(l, o.getX() + 1.2, o.getY(), o.getZ() + 0.5, 0, 0); }),
@@ -93,6 +96,7 @@ final class ShutStages {
             new Scene("a ledge, 5 blocks", 2, 0, "it takes 13 blocks here and you have 5, and the ground under you is one block thick", () -> { ledge.run(); has.accept(Items.COBBLESTONE, 5); }),
             new Scene("open stone, 12 blocks, by hand", 6, 0, null, () -> { ground(l, o, Blocks.STONE); has.accept(Items.COBBLESTONE, 12); }),
             new Scene("stone, a pickaxe, nothing else", 5, 0, null, () -> { ground(l, o, Blocks.STONE); has.accept(Items.STONE_PICKAXE, 1); }),
+            new Scene("by hand, something slows him half way", 70 /* (two stones, 7.5 s each, five times that from the third second on) */, 0, null, () -> { ground(l, o, Blocks.STONE); has.accept(Items.COBBLESTONE, 2); slow = c.tickCount + 60; }),
             new Scene("stone, bare hands", 2, 0, "it takes 1 block here and you have none", () -> ground(l, o, Blocks.STONE)),
             new Scene("sand, nothing else", 5, 0, "you're not shut in", () -> ground(l, o, Blocks.SAND)));
     }

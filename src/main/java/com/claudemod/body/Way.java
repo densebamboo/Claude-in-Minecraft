@@ -126,7 +126,7 @@ final class Way {
     }
     Way(ClaudeEntity g) { this.g = g; l = g.serverLevel(); body = Body.of(g); goal = me = g.blockPosition(); flat = Keys.fit(g); swim = flat ? RUN : 2.8 * RUN; within = safe = 0; bad = null; eyes.add(g.getEyePosition()); }
     /** He sees by now that there's nothing there for him to go on by: rock, air, or no room over it. */
-    static boolean nothing(ClaudeEntity g, Step s) { Way w = new Way(g); Kind k = w.cell(s.x, s.y, s.z).kind; return k == Kind.SHUT || k == Kind.AIR || k == Kind.UNSEEN && w.roofed(s.x, s.y, s.z); }
+    static boolean nothing(ClaudeEntity g, Step s) { Way w = new Way(g); Kind k = w.cell(s.x, s.y, s.z).kind; return k == Kind.SHUT || k == Kind.AIR || k == Kind.UNSEEN && w.roofed(s.from, s.x, s.y, s.z); }
     /** A cell as it is now. */
     static Cell now(ClaudeEntity g, Step s) { return new Way(g).cell(s.x, s.y, s.z); }
 
@@ -264,7 +264,7 @@ final class Way {
                 for (int up = 1; up <= safe + spare() && cell(into.getX(), into.getY() + up, into.getZ()).kind == Kind.AIR; up++) for (int i = 0; i < 8 && up > 3; i++) round.add(into.offset(DX[i], up, DZ[i])); // (and what he'd drop from)
                 for (BlockPos p : round) { int dx = Math.abs(p.getX() - into.getX()), dz = Math.abs(p.getZ() - into.getZ()); if (dx > 1 && dz != 0 || dz > 1 && dx != 0 || in.contains(p.asLong())) continue; // (as far as a leap reaches)
                     Cell c = cell(p.getX(), p.getY(), p.getZ()); boolean stand = c.open() && c.kind != Kind.AIR;
-                    if (c.kind == Kind.UNSEEN ? under(p) || roofed(p.getX(), p.getY(), p.getZ()) : !stand && !could(p)) continue;
+                    if (c.kind == Kind.UNSEEN ? under(p) || roofed(null, p.getX(), p.getY(), p.getZ()) : !stand && !could(p)) continue;
                     leads = (c.kind == Kind.UNSEEN || at == Kind.UNSEEN) && dx <= 1 && dz <= 1 && Math.abs(p.getY() - into.getY()) <= 1; // (what he can't see lets him through, for all he knows, and there may be ground in it to come from)
                     if (!leads) next(new Step(p.getX(), p.getY(), p.getZ(), stand ? c : made(p.getY(), 0, true, false)));
                     if (leads) { in.add(p.asLong()); todo.add(p.immutable()); } }
@@ -274,8 +274,8 @@ final class Way {
     }
     /** Below the spot, unseen: with his hands he'd get at anything from below, but he doesn't dig up through a floor to see whose it is. */
     private boolean under(BlockPos p) { return !hands.foot && p.getY() < goal.getY(); }
-    /** No room over that cell: rock, or the floor somebody would stand on. */
-    private boolean roofed(int x, int y, int z) { Kind o = cell(x, y + 1, z).kind; return o == Kind.SHUT || o == Kind.STAND; }
+    /** No room over that cell: rock, or the floor somebody would stand on. (From a block of his down a wall, up to the floor he hangs it from: three down the edge of a gap he took the wall for open, 8 s, against 56 s straight over, laid his block there and pillared back up.) */
+    private boolean roofed(Step from, int x, int y, int z) { while (from != null && from.c.set && y + 1 < me.getY() && cell(x, y + 1, z).kind == Kind.UNSEEN) y++; Kind o = cell(x, y + 1, z).kind; return o == Kind.SHUT || o == Kind.STAND; }
     private boolean could(BlockPos p) { return could(p.getX(), p.getY(), p.getZ()); }
     /** While `sealed` looks: the cell it asks about, and whether a step leads into it. */
     private BlockPos into, first; private boolean leads;
@@ -295,7 +295,7 @@ final class Way {
         if (along != null && (c.kind == Kind.UNSEEN || !along.contains(BlockPos.asLong(x, y, z)))) return;
         if (into != null) { leads |= x == into.getX() && y == into.getY() && z == into.getZ(); return; }
         boolean beside = x != from.x || z != from.z;
-        if (c.kind == Kind.UNSEEN && (from.c.dug || beside && !from.c.wet && roofed(x, y, z))) { // (what he can't see past rock is rock, for all he knows; and so is what's roofed. Beside a step up of soul sand he went from one such cell to the next, 60 s on end)
+        if (c.kind == Kind.UNSEEN && (from.c.dug || beside && !from.c.wet && roofed(from, x, y, z))) { // (what he can't see past rock is rock, for all he knows; and so is what's roofed. Beside a step up of soul sand he went from one such cell to the next, 60 s on end)
             if (hands.foot || x != from.x && z != from.z) return; c = new Cell(); c.kind = Kind.UNSEEN; c.dug = true; ticks = 2 * rock(from) + RUN;
         }
         if (clouds == null) clouds = Cloud.bad(g); var in = clouds.isEmpty() ? null : Cloud.shuts(clouds, from.at(), new Vec3(x + 0.5, c.floor, z + 0.5)); if (in != null) { cloud = in; return; }
@@ -389,7 +389,7 @@ final class Way {
             }
             else if ((over.kind == Kind.UNSEEN || over.kind == Kind.SWIM && !over.lying && !swims) && t.kind == Kind.SHUT && up1) add(s, tx, y + 1, tz, over, pace * len + 3); // (the top of a ladder, a bank)
             switch (t.kind) {
-                case UNSEEN -> { if (feet(s) == y || !roofed(tx, y, tz)) add(s, tx, y, tz, t, pace * len); } // (beside the soul sand he stands on, under a floor or in a wall: he never sees that from there, and stood a second at each block of a wart field)
+                case UNSEEN -> { if (feet(s) == y || !roofed(s, tx, y, tz)) add(s, tx, y, tz, t, pace * len); } // (beside the soul sand he stands on, under a floor or in a wall: he never sees that from there, and stood a second at each block of a wart field)
                 case STAND, SWIM, CLIMB -> { double rise = t.floor - h; if (t.lying && !(swims && (flat || c.lying))) { if (swims) tight = new BlockPos(tx, y, tz); continue; } if (rise <= (c.low ? 0.01 : Math.min(0.6, head)) || rise <= 1.25 && up1 && !t.low) add(s, tx, y, tz, t, (t.wet || t.kind == Kind.SWIM && !swims ? 2.5 * RUN : pace) * len + (rise > 0.6 ? 3 : 0)); }
                 case AIR -> {
                     if (!c.low && !(diagonal && (web(tx, y - 1, z) || web(x, y - 1, tz))) /* (he brushes both corners on his way down) */) down(s, tx, tz, swims ? h + 1 : h /* (he floats at the top of it: 19.72, not 19, and half a heart was all he had) */, pace * len); // shortcut: crouched he holds on to an edge, so no way leads from under a low roof straight off one; worth it if such a place ever turns up

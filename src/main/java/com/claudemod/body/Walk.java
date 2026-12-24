@@ -102,6 +102,8 @@ public final class Walk implements Move {
         if (!foot || from.getY() - g.getBlockY() < 2) return ""; Way back = way(g, Way.here(g), from, 1, null, Double.POSITIVE_INFINITY, 0); // shortcut: a tick's look, no word of it when that's too short
         return back.run(15_000_000) && (back.end == null || back.unseen()) ? "you're " + (from.getY() - g.getBlockY()) + " lower than where you set out, and over what you've seen there's no way back up on foot" : "";
     }
+    /** The way he has leads only to where he can look on. */
+    boolean looks() { return path != null && !last; }
     /** Where the way he has ends; null: he has none that leads there. */
     Vec3 end() { return path == null || !last ? null : path.get(path.size() - 1).at(); }
     private int airs;

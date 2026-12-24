@@ -253,4 +253,31 @@ final class PlaceStages {
         if (at[0] == 0) wrong.add("never in the bed"); if (at[1] == 0 || j.result.isEmpty()) wrong.add("on the pillar no word after 110 ticks, he's at " + c.position().subtract(high.getX(), high.getY(), high.getZ()));
         ClaudeBodyTest.check(wrong.isEmpty(), String.join(" ## ", wrong) + " ## He heard: " + all); MindStages.done(stage, t, c, level, o, "in the bed after " + (at[0] - 40) + " ticks; on the pillar after " + (at[1] - 140) + ": " + j.result); return true;
     }
+    /** An empty bucket on what he took for water: it's gravel with snow on it. He hears so while he's still by it, and doesn't look for a side of it 36 blocks off down in a cave (dragon run, 12-24 02:04). */
+    static boolean st3432(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { com.claudemod.body.Body.test = true; java.util.Arrays.fill(at, 0); } BlockPos o = MindStages.scene(t, 56025, c, h, level, mock), gravel = o.offset(4, -1, 0);
+        if (t[0] == 15) { cellar(level, o); level.setBlock(gravel, Blocks.GRAVEL.defaultBlockState(), 2); for (BlockPos p : BlockPos.betweenClosed(gravel.offset(-2, 1, -2), gravel.offset(2, 1, 2))) level.setBlock(p, Blocks.SNOW.defaultBlockState(), 2); }
+        if (t[0] == 20) { c.mind = null; c.getInventory().clearContent(); c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BUCKET)); MindStages.lead(said -> said.contains("water") ? MindStages.call("a1", "use", "\"on\":\"" + MindStages.xyz(gravel) + "\",\"with\":\"bucket\"") : ""); }
+        if (t[0] == 30) c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90, 30); if (t[0] == 40) com.claudemod.llm.ChatListener.respond(mock[0], "water", false);
+        if (t[0] > 40 && at[0] == 0 && MindStages.api.all().contains("snow on top of it")) at[0] = t[0];
+        if (t[0] < 200) return true; String all = MindStages.api.all(), says = c.jobs.isEmpty() ? "no job" : c.jobs.peekLast().what + ": " + c.jobs.peekLast().result; com.claudemod.body.Body.test = false; MindStages.rules(); var wrong = new java.util.ArrayList<String>();
+        if (at[0] == 0 || at[0] > 90) wrong.add("no word on the snow within 50 ticks (" + at[0] + "), he's at " + c.position().subtract(o.getX(), o.getY(), o.getZ()) + ", " + says);
+        ClaudeBodyTest.check(wrong.isEmpty(), String.join(" ## ", wrong) + " ## He heard: " + all); MindStages.done(stage, t, c, level, o, "told after " + (at[0] - 40) + " ticks; " + says); return true;
+    }
+    /** Nine thick under the floor, and stairs down into a passage nobody has seen yet. */
+    private static void cellar(ServerLevel level, BlockPos o) { for (BlockPos p : BlockPos.betweenClosed(o.offset(-9, -9, -9), o.offset(9, -1, 9))) level.setBlock(p, Blocks.STONE.defaultBlockState(), 2); for (int i = 0; i < 8; i++) for (int y = 0; y < 3; y++) level.removeBlock(o.offset(-1 - i, y - 1 - i, 7), false); for (int i = 0; i < 14; i++) for (int y = -8; y < -6; y++) level.removeBlock(o.offset(-8 + i, y, 6), false); }
+
+    /** `use` on a spot with nothing in it: he hears that, also with a chest between it and his eyes, and where he has yet to go and look ("no way there: the nearest you'd get is 0 blocks from it", main 12-24 02:52). */
+    static boolean st3433(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { com.claudemod.body.Body.test = true; java.util.Arrays.fill(at, 0); } BlockPos o = MindStages.scene(t, 56025, c, h, level, mock), corner = o.offset(5, 0, 1), below = o.offset(0, -8, 6);
+        if (t[0] == 15 || t[0] == 70) for (BlockPos p : BlockPos.betweenClosed(o.offset(-8, 0, -8), o.offset(8, 2, 8))) if (Math.max(Math.abs(p.getX() - o.getX()), Math.abs(p.getZ() - o.getZ())) == 8) level.setBlock(p, (t[0] == 15 ? Blocks.STONE : Blocks.AIR).defaultBlockState(), 2); // (a yard: he has seen all of it, and there's nowhere to look on)
+        if (t[0] == 70) { cellar(level, o); c.teleportTo(level, o.getX() + 1.5, o.getY(), o.getZ() + 7.5, 90, 45); } if (t[0] == 36) for (BlockPos p : BlockPos.betweenClosed(o.offset(-9, -2, -9), o.offset(9, 9, 9))) com.claudemod.body.Body.saw(c, p.immutable()); // (it's his own yard)
+        if (t[0] == 28) for (BlockPos p : java.util.List.of(corner.west(), corner.south(), corner.east(), corner.south().above(), corner.east().above())) level.setBlock(p, Blocks.CHEST.defaultBlockState(), 2);
+        if (t[0] == 20) { c.mind = null; c.getInventory().clearContent(); MindStages.lead(said -> said.contains("the corner") ? MindStages.call("a1", "use", "\"on\":\"" + MindStages.xyz(corner) + "\",\"with\":\"\"") : said.contains("the cellar") ? MindStages.call("b1", "use", "\"on\":\"" + MindStages.xyz(below) + "\",\"with\":\"\"") : ""); }
+        if (t[0] == 30) c.teleportTo(level, corner.getX() - 1.5, o.getY(), corner.getZ() + 0.5, -90, 0); if (t[0] == 40) com.claudemod.llm.ChatListener.respond(mock[0], "the corner", false); if (t[0] == 90) com.claudemod.llm.ChatListener.respond(mock[0], "the cellar", false);
+        var ends = c.jobs.stream().filter(j -> j.ended >= 0).map(j -> j.what + ": " + j.result).toList(); if (at[0] == 0 && !ends.isEmpty()) at[0] = t[0]; if (at[1] == 0 && ends.size() > 1) at[1] = t[0];
+        if (t[0] < 400 && at[1] == 0) return true; com.claudemod.body.Body.test = false; MindStages.rules(); var wrong = new java.util.ArrayList<String>();
+        for (BlockPos p : java.util.List.of(corner, below)) if (ends.stream().noneMatch(e -> e.contains(MindStages.xyz(p)) && e.contains("there's nothing at"))) wrong.add("not told that there's nothing at " + MindStages.xyz(p));
+        ClaudeBodyTest.check(wrong.isEmpty(), String.join(" ## ", wrong) + " ## " + ends + ", he's at " + c.position()); MindStages.done(stage, t, c, level, o, "after " + (at[0] - 40) + " and " + (at[1] - 90) + " ticks: " + ends); return true;
+    }
 }

@@ -29,6 +29,8 @@ public final class Keys {
     /** His eyes have to be on it exactly (a hit, a shot): his way gives, up to 22.5 degrees. Else his eyes do. */
     public boolean exact;
     public boolean jump, sprint, sneak;
+    /** He's to rest right there in the water: he doesn't tread it. */
+    boolean rest;
     /** Off what carries him. That's the crouch key too: a reflex that crouches would throw him off his horse. */
     boolean off;
     /** No key to walk with, and on purpose: his way needs the slide. */

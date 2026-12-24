@@ -2,6 +2,7 @@ package com.claudemod.body;
 
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.life.Perception;
+import com.claudemod.mind.Job;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -131,7 +132,7 @@ public final class Reflex {
         bolts = keeps = false; acts(k); if (!bolts) floor(k); if (!keeps) run = null; else lost();
         if (k.hit != null && !p.onGround() && p.isSprinting() && lands(k.walk, false, k.sprint, 1) && !lands(k.walk, false, false, 0.6)) k.hit = null; // (a blow at a sprint takes four tenths of his pace, Player.attack: in the middle of a leap he fell short by it)
         if (p.tickCount % 5 == 0 && !(Body.of(p).move instanceof Fight)) { warns(); crowd(); }
-        if (p.isInWater() && (p.isUnderWater() || !p.onGround()) && k.walk.lengthSqr() < 1e-6 && !k.jump && !k.sneak && k.work == null && !Window.up(p)) { k.jump = true; because("you tread water, your head over it"); } // (nothing to do, or he's still finding the way: his head stays over the water)
+        if (p.isInWater() && (p.isUnderWater() || !p.onGround()) && k.walk.lengthSqr() < 1e-6 && !k.jump && !k.sneak && k.work == null && !k.rest && !Window.up(p)) { k.jump = true; because("you tread water, your head over it"); } // (nothing to do, or he's still finding the way: his head stays over the water)
     }
     /** What his order has lost to that: ticks without a turn, and where he was at the first of them. He hears it after 8 s, and each time it has doubled (death 28, the dragon run of 12-23: 95 s and 110 blocks away from the hole he was digging, and no word of it; stage 3120). */
     private Move order; private int lost; private Vec3 left;
@@ -142,6 +143,11 @@ public final class Reflex {
         Body.tell(p, "Job " + j.id + " (" + j.what + ") got no turn for " + lost / 20 + " of its " + (p.tickCount - j.began) / 20 + " s: " + does + ". You're " + Math.round(p.position().distanceTo(left)) + " blocks from where that began, " + Fight.at(left) + "." + (on.isEmpty() ? "" : " On you: " + on + ".") + " It goes on when that's over, unless you stop it." + (dies || flees ? " Ordered again, it goes on at once." : ""), true);
     }
     /** He ordered that under his mark and with one on him already (a fight: under his mark): the later word counts, and the more exact one. What was in line before counts for nothing here. */
+    /** What he has ordered since he heard of it goes ahead of his body, in lava, in fire and out of breath as with what's after him. (The user, 12-23: "the body needs to let him save himself from drowning lol") */
+    private boolean knew(int heard) { return heard > 0 && Body.of(p).move != null && Body.of(p).asked > heard; }
+    /** Since when he has heard of what he's in (0: nothing), and when he last was in it. */
+    private int heard, calm;
+    private boolean peril(Keys k) { BlockPos at = p.blockPosition(); return p.isInLava() || p.isInPowderSnow || p.isInWall() || burns(p.level(), p.getBoundingBox()) || comes(at) != null || comes(at.above()) != null || k.walk != null && comes(BlockPos.containing(p.position().add(k.walk.multiply(1, 0, 1).normalize()))) != null || Cloud.bad(p).stream().anyMatch(c -> Cloud.has(c, p.position(), 0.2)); }
     boolean dares(Move m) { return m != null && Body.of(p).asked > (m instanceof Fight ? well : clear); }
     private int well, clear;
     /** His feet are this one's now, not his move's: what doesn't get on meanwhile isn't blocked. */
@@ -159,7 +165,7 @@ public final class Reflex {
     boolean shoots(Mob m) { return bow(m) || m instanceof net.minecraft.world.entity.monster.RangedAttackMob && m.getMainHandItem().getItem() instanceof TridentItem || p.tickCount - fired.getOrDefault(m.getUUID(), -999) < 200; }
     private void acts(Keys k) {
         coming = null; does = null; backs = false; eyes.clear();
-        String feet = fall(k); if (feet == null) feet = out(k); /* (the fall first: a cloud under him took the bucket out of his hand 1.5 above the ground, 14 health) */ if (feet != null) { does = feet; if (!up) note(null, k); /* (a breath is no news) */ if (++stuck % 100 == 0) Body.tell(p, "Still at it after " + stuck / 20 + " s: " + feet + ". You're at " + Fight.at(p.position()) + ", " + Math.round(p.getHealth()) + " health.", true); return; } stuck = 0;
+        String feet = fall(k); if (peril(k)) calm = p.tickCount; else if (p.tickCount - calm > 20) heard = 0; if (feet == null && (p.isInLava() /* (no key of his way's takes him on in there: he burned 4 s, and it ended. Out first, then it goes on) */ || !knew(heard))) { feet = out(k); if (feet != null && heard == 0) heard = calm = p.tickCount; } if (feet == null) feet = breath(k); /* (the fall first: a cloud under him took the bucket out of his hand 1.5 above the ground, 14 health) */ if (feet != null) { does = feet; if (!up) note(null, k); /* (a breath is no news) */ if (++stuck % 100 == 0) Body.tell(p, "Still at it after " + stuck / 20 + " s: " + feet + ". You're at " + Fight.at(p.position()) + ", " + Math.round(p.getHealth()) + " health.", true); return; } stuck = 0;
         if (k.jump && p.onGround() && bare(p.position())) return; // (his step is over the edge already: whatever is coming, now he has to leap; death 71's scene: he stepped aside from the shot, and down he went)
         Move his = Body.of(p).move; if (brink(k, his)) return; boolean walks = his instanceof Walk; if (p.getHealth() >= low()) well = p.tickCount; if (well == p.tickCount || nearest(20, m -> true) == null) clear = p.tickCount;
         boolean dares = dares(his), closes = his != null && (his.stays() || dares && !walks && his.left(p) >= 0 && his.left(p) / 20 < killing()), stays = closes || dares && !walks && !(his instanceof Fight); /* (his feet: an order under his mark keeps those. His hands only when it's done before the ones on him are dead: a way out dug with bare hands, not six deepslate with a sword on him) */ dies = p.getHealth() < low() && (below >= 0 || !walks) && !dares && !stays; Mob on = onHimInReach(), hits = hitBack ? nearest(5, m -> Keys.hostile(m) && Keys.reaches(p, m)) : null, archer = nearest(flees ? 20 : 16, this::shoots), close = hitBack && !p.isPassenger() ? nearest(4.5, m -> Keys.hostile(m) && !(m instanceof Creeper) && !(walks && shoots(m)) /* (he runs past a bow) */ && m.getAttribute(Attributes.ATTACK_DAMAGE) != null && p.hasLineOfSight(m) && (Keys.reaches(p, m) || Math.abs(m.getY() - p.getY()) < 1.5)) : null;
@@ -414,9 +420,11 @@ public final class Reflex {
         if (to == null) { k.walk = Vec3.ZERO; var h = k.jump ? null : Dig.sight(p, p.getEyePosition(), eye); if (h != null) { Dig.hold(p, k, h, Dig.tool(p, p.level().getBlockState(eye), null), n -> { }); return "you dig your head free"; } }
         return "you get out of the block you're in";
     }
+    /** The breath: since when he knows it's running out (0: he doesn't), till when his job has its turn all the same; how near the air he was at best, and when. */
+    private int since, free, best, nearer;
     private boolean buried;
     private Walk aside; private int noWay, noAir; private Dig back; private BlockPos shuts;
-    /** Lava, fire, powder snow, a block he's in, no air: the way out, till he's out. Null: none of it. */
+    /** Lava, fire, powder snow, a block he's in: the way out, till he's out. Null: none of it. */
     private String out(Keys k) {
         BlockPos at = p.blockPosition(); var clouds = Cloud.bad(p); var in = clouds.stream().filter(c -> Cloud.has(c, p.position().subtract(0, p.onGround() ? 0 : Math.clamp(p.getY() - c.getY(), 0, 0.8), 0), 0.2)).findFirst().orElse(null); if (in != null && !p.isInLava()) { /* (in a jump out of it too: over it he let go of the keys, and hopped at a step one high for 8 s) */ Vec3 to = way(at, 14, c -> !solid(c) && !solid(c.above()) && (solid(c.below()) || solid(c.below(2))), c -> stands(c) && clouds.stream().noneMatch(x -> Cloud.has(x, Vec3.atBottomCenterOf(c), 0.8))); String of = "the " + Cloud.name(p, in); if (to != null) { go(k, to); k.jump = to.y > p.getY() + p.maxUpStep(); return "you get out of " + of; }
             if (p.tickCount >= noWay) { if (aside == null) aside = new Walk(in::blockPosition, in.getRadius() + 6, v -> clouds.stream().noneMatch(x -> Cloud.has(x, v, 0.8)), false, false).known(true); go(k, null); End e = aside.tick(p, k); if (e == null) return "you get out of " + of + ", over blocks of yours or through some"; /* (no ground out of it in reach: up on his own tower he stood in it till he was dead, 24 hits) */
@@ -430,13 +438,18 @@ public final class Reflex {
             if (stops(k, at.above(2))) return "you hold up with a block what would come down on you";
         }
         waits = !next.equals(at) && falls(p, next); if (waits) { k.walk = Vec3.ZERO; k.jump = false; because("you let what's falling there come down first"); } // (nor in under it from beside: he lets it come down first)
+        return null;
+    }
+    /** No air: the way to it, when it's just enough. What he orders once he knows how it stands with this breath goes, and after a `stop` he has 5 s to say what instead. (Death 6, 12-23 23:02: the way out, the ice over him, a column up to it, all three right, and this took him off each) */
+    private String breath(Keys k) {
+        Job j = Job.on(p), was = Job.last(p); boolean obeys = !k.gasp /* (his way asks for the breath itself) */ && (p.tickCount < free || knew(since) || since > 0 && j == null && was != null && was.end == null && was.ended >= since && p.tickCount - was.ended < 100);
         if (k.top && p.getAirSupply() > 60) up = false; // (he gets the rest of it on his way)
         if (!p.isUnderWater() || p.hasEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING)) { trail.clear(); trail.add(BlockPos.containing(p.getEyePosition())); said = Integer.MAX_VALUE;
-            if (!up || p.getAirSupply() >= p.getMaxAirSupply() || p.onGround() && !p.isInWater()) { up = false; return null; }
+            if (p.getAirSupply() >= p.getMaxAirSupply()) since = 0; if (obeys || !up || since == 0 || p.onGround()) { up = false; return null; }
             k.jump = true; k.sneak = false; if (k.look != null && k.look.y < p.getEyeY()) k.look = null; because("you stay at the top till your breath is full"); return null; // (his way goes on, along the top, till his breath is full; a tick out of the water as he bobs isn't the end of it)
         }
         BlockPos eye = BlockPos.containing(p.getEyePosition()); int been = trail.indexOf(eye); if (been >= 0) trail.subList(been + 1, trail.size()).clear(); else if (!trail.isEmpty()) trail.add(eye);
-        if (!up && !k.gasp && k.airs > 0 && p.getAirSupply() > k.airs + 30) return null; // (his way ahead gets him to air in time. By the air behind him alone he was turned round half a breath out, three times: the river's bank 6 s ahead, 8 s of breath, and back down into the flooded shaft)
+        if (!k.gasp && k.airs > 0 && p.getAirSupply() > k.airs + 30) { up = false; return null; } // (his way ahead gets him to air in time. By the air behind him alone he was turned round half a breath out, three times: the river's bank 6 s ahead, 8 s of breath, and back down into the flooded shaft)
         boolean flat = Keys.fit(p); int each = flat ? 6 : 10; // (ticks for a block: lying flat at a sprint, or upright)
         if (p.tickCount % 5 == 0 || air == null) { // (straight up first: he sees that far through water, and nothing is surer; death 41: the nearest air was a cave under the lake's bed)
             BlockPos top = eye; while (!solid(top) && top.getY() - eye.getY() < 64 && !p.level().getFluidState(top).isEmpty()) top = top.above(); boolean clear = !solid(top) && p.level().getFluidState(top).isEmpty(); air = clear ? Vec3.atBottomCenterOf(top) : null; airS = top.getY() - eye.getY(); airAt = top;
@@ -446,12 +459,18 @@ public final class Reflex {
         if (air == null) {
             if (p.getAirSupply() <= said) { said = p.getAirSupply() > 100 ? 100 : -100; Body.tell(p, "You're under water, and there's no air you could get to that you know of. Your breath lasts " + Math.max(0, p.getAirSupply() / 20) + " s more." + (last == null ? "" : " The last you had was at " + Fight.at(Vec3.atLowerCornerOf(last)) + ", " + Math.round(Math.sqrt(last.distSqr(eye))) + " off: the way back to it is shut."), true); }
             // a block stands where his eyes came through: he breaks it, the one nearest to him first
-            BlockPos shut = null; for (BlockPos c : trail) if (solid(c)) shut = c; if (shut == null || p.tickCount < noAir) return null; if (back == null || !shut.equals(shuts)) { back = new Dig(shuts = shut, null, true); }
+            if (obeys) return null; BlockPos shut = null; for (BlockPos c : trail) if (solid(c)) shut = c; if (shut == null || p.tickCount < noAir) return null; if (back == null || !shut.equals(shuts)) { back = new Dig(shuts = shut, null, true); }
             String it = "the " + Way.name(p.level().getBlockState(shut)) + " at " + Fight.at(Vec3.atLowerCornerOf(shut)); go(k, null); End e = back.tick(p, k); if (e == null || e.ok()) return "you break " + it + ", which shuts you off from the air";
             back = null; noAir = p.tickCount + 40; Body.why(p, it + " shuts you off from the air, and you can't get it out of the way: " + e.says(), "{} shuts him off from the air: {} (Reflex.out)", it, e.says()); return null;
         }
-        back = null;
-        if (!up && !k.gasp && p.getAirSupply() > airS * each + 30) return null; up = true; go(k, air); if (k.walk.length() < 0.1) k.walk = Vec3.ZERO; Walk.dive(p, k, air.y + (flat ? 0.2 : -0.92) /* (that cell is for his eyes: upright his feet are one lower. Death 65: his head against the ice, 13 s) */ - p.getY() - 3.2 * p.getDeltaMovement().y); k.sneak &= !p.onGround(); /* (or it keeps him from stepping off the rim of the hole he's to go down) */ return "you swim for air, at " + Fight.at(Vec3.atLowerCornerOf(airAt)) + (airAt.getY() > eye.getY() ? ", " + (airAt.getY() - eye.getY()) + " up" : "");
+        back = null; int has = p.getAirSupply(), need = airS * each + 30; String there = Fight.at(Vec3.atLowerCornerOf(airAt)); if (!up && has > need && j != null && p.tickCount - j.began < 10) return null; // (his way is still being looked for)
+        if (since == 0 && (k.gasp || has <= need + 100)) { // (5 s before it's just enough: he takes 3 to 5 to answer)
+            since = p.tickCount; double left = Body.of(p).left(); if (!k.gasp) Body.tell(p, "You're under water with breath for " + has / 20 + " s. The nearest air you know of is at " + there + ", about " + Math.max(1, airS * each / 20) + " s from here." + (j == null ? "" : " Job " + j.id + " (" + j.what + ") doesn't get you to any in time, as far as your body can tell" + (left < 0 ? "" : ", and takes about " + Math.round(left / 20) + " s more") + ".") + (has > need ? " Once it's just enough your body swims there by itself" : " Your body swims there now, by itself") + ". What you order from here on goes first.", true);
+        }
+        if (obeys || !up && !k.gasp && has > need) { up = false; return null; }
+        if (!up || airS < best) { up = true; best = airS; nearer = p.tickCount; }
+        if (p.tickCount - nearer > 40) { nearer = p.tickCount; if (j != null) free = p.tickCount + 40; Body.tell(p, "Your body swims for the air at " + there + " and has got no nearer to it for 2 s, " + airS + " blocks off. Breath for " + Math.max(0, has / 20) + " s." + (j == null ? "" : " Job " + j.id + " has its turn for 2 s.") + " What you order goes first.", true); } // (death 6: 17 s against a ledge, and nothing noticed)
+        if (p.tickCount < free) return null; go(k, air); if (k.walk.length() < 0.1) k.walk = Vec3.ZERO; Walk.dive(p, k, air.y + (p.getEyeHeight() < 1 ? 0.2 : -0.92) /* (that cell is for his eyes: upright his feet are one lower. Death 65: his head against the ice, 13 s. Straight down he presses no W and comes upright, however fit) */ - p.getY() - 3.2 * p.getDeltaMovement().y); k.sneak &= !p.onGround(); /* (or it keeps him from stepping off the rim of the hole he's to go down) */ return "you swim for air, at " + Fight.at(Vec3.atLowerCornerOf(airAt)) + (airAt.getY() > eye.getY() ? ", " + (airAt.getY() - eye.getY()) + " up" : "");
     }
     /** A block of his in there, where lava or sand would come in on him. False: none on him, or he can't click it. */
     private boolean stops(Keys k, BlockPos hole) {
@@ -491,7 +510,7 @@ public final class Reflex {
     private Vec3 way(BlockPos a, int max, Predicate<BlockPos> through, Predicate<BlockPos> goal) {
         Way known = new Way(p); Map<BlockPos, BlockPos> back = new HashMap<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>(); back.put(a, a); q.add(a);
         while (!q.isEmpty() && back.size() < 6000) { BlockPos c = q.poll();
-            if (!c.equals(a) && goal.test(c)) { end = c; steps = 0; BlockPos s = c, side = null; for (BlockPos u = c; !u.equals(a); u = back.get(u)) { s = u; steps++; if (u.getX() != a.getX() || u.getZ() != a.getZ()) side = u; } return new Vec3((side == null ? s : side).getX() + 0.5, s.getY(), (side == null ? s : side).getZ() + 0.5); } // (up and across at once: both are slow in there)
+            if (!c.equals(a) && goal.test(c)) { end = c; steps = 0; BlockPos s = c, side = null; for (BlockPos u = c; !u.equals(a); u = back.get(u)) { s = u; steps++; if (u.getX() != a.getX() || u.getZ() != a.getZ()) side = u; } if (side != null && !through.test(new BlockPos(side.getX(), s.getY(), side.getZ()))) side = null; /* (still rock there: he lay on its edge and pushed, over a shaft one wide, till he drowned. Death 6) */ return new Vec3((side == null ? s : side).getX() + 0.5, s.getY(), (side == null ? s : side).getZ() + 0.5); } // (up and across at once: both are slow in there)
             for (Direction d : Direction.values()) { BlockPos n = c.relative(d); if (back.containsKey(n) || n.distManhattan(a) > max || !through.test(n) && !goal.test(n) || known.cell(n.getX(), n.getY(), n.getZ()).kind == Way.Kind.UNSEEN) continue; back.put(n, c); q.add(n); } }
         return null;
     }

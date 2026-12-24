@@ -37,6 +37,8 @@ final class BodyJobStages {
         if (stage == 3183) return once(l, c, level, o);
         if (stage == 3184) return modded(l, c, level, o);
         if (stage == 3187) return drowns(l, c, level, o);
+        if (stage == 3188) return river(l, c, level, o);
+        if (stage == 3189) return knows(l, c, level, o);
         if (stage == 3176) return kept(l, c, level, o, () -> tree.accept(TreeFeatures.OAK, 2));
         l.add(new WalkStages.Leg("three logs", o.offset(-3, 0, 0), p, WalkStages.run(8) + 3 * 16 + 40, null, () -> { kit.run(); tree.accept(TreeFeatures.OAK, 2); }, collect("#logs", 3), () -> pack.countItem(Items.OAK_LOG) == 3));
         for (var k : Map.of("a whole oak", TreeFeatures.OAK, "a whole birch", TreeFeatures.BIRCH, "a whole spruce", TreeFeatures.SPRUCE, "a big oak", TreeFeatures.FANCY_OAK, "an acacia", TreeFeatures.ACACIA, "a cherry", TreeFeatures.CHERRY).entrySet())
@@ -146,6 +148,37 @@ final class BodyJobStages {
         l.add(new WalkStages.Leg("afloat, seven down, nothing to stand on", o.offset(-2, 15, 0), o, 400, null, () -> { kit.run(); pool.accept(Blocks.SANDSTONE); }, MindStages.call("a1", "dig", "\"at\":\"" + MindStages.xyz(o.offset(2, 8, 0)) + "\""), () -> level.getBlockState(o.offset(2, 8, 0)).liquid()));
         l.add(new WalkStages.Leg("afloat, longer than a breath", o.offset(-2, 15, 0), o, 400, "one breath lasts 15", () -> { pack.add(new ItemStack(Items.STONE_PICKAXE)); pool.accept(Blocks.DEEPSLATE); }, MindStages.call("a1", "dig", "\"at\":\"" + MindStages.xyz(o.offset(2, 8, 0)) + "\""), () -> c.getHealth() >= 20));
         return l;
+    }
+    /** The frozen river he died under (12-23, 22:56 to 23:02, death 6): its ice, the bank, the shaft one wide to the air under it. */
+    private static BlockPos river(BlockPos o, int x, int y, int z) { return o.offset(x - 790, y - 43, z + 920); }
+    /** In a passage three wide, seven cells of fire or of lava one deep: the near end is two cells west, and he orders the far one, over blocks of his. */
+    private static List<WalkStages.Leg> knows(List<WalkStages.Leg> l, ClaudeEntity c, ServerLevel level, BlockPos o) {
+        for (BlockState in : new BlockState[] {Blocks.FIRE.defaultBlockState(), Blocks.LAVA.defaultBlockState()}) { boolean lava = in.is(Blocks.LAVA); BlockPos to = o.offset(8, 0, 0);
+            l.add(new WalkStages.Leg("in " + (lava ? "lava" : "fire") + ", and he orders the far end", lava ? o.below() : o, to, lava ? 150 : 45, null, () -> {
+                WalkStages.fill(level, o.offset(-6, -2, -2), o.offset(12, 3, 2), Blocks.NETHERRACK.defaultBlockState()); WalkStages.fill(level, o.offset(-5, 0, -1), o.offset(11, 2, 1), Blocks.AIR.defaultBlockState()); WalkStages.fill(level, o.offset(-2, lava ? -1 : 0, -1), o.offset(4, lava ? -1 : 0, 1), in);
+                c.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 600, 3)); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16)); }, MindStages.call("a1", "go", "\"to\":\"" + MindStages.xyz(to) + "\",\"within\":1"), () -> c.isAlive() && c.getX() > o.getX() + 6)); }
+        return l;
+    }
+    private static List<WalkStages.Leg> river(List<WalkStages.Leg> l, ClaudeEntity c, ServerLevel level, BlockPos o) {
+        var pack = c.getInventory(); var w = ClaudeBodyTest.w15(level, "w21_river6"); BlockPos lo = river(o, w.x0(), w.y0(), w.z0()), hi = river(o, w.x1(), w.y1(), w.z1());
+        Runnable land = () -> { for (BlockPos p : BlockPos.betweenClosed(lo.offset(-1, -1, -1), hi.offset(1, 0, 1))) { BlockPos q = p.subtract(lo); boolean in = q.getX() >= 0 && q.getY() >= 0 && q.getZ() >= 0 && p.getX() <= hi.getX() && p.getZ() <= hi.getZ(); level.setBlock(p, in ? w.at(w.x0() + q.getX(), w.y0() + q.getY(), w.z0() + q.getZ()) : Blocks.BEDROCK.defaultBlockState(), 2 | 16); }
+            pack.add(new ItemStack(Items.COBBLESTONE, 64)); pack.add(new ItemStack(Items.COBBLESTONE, 32)); pack.add(new ItemStack(Items.DIRT, 9)); pack.add(new ItemStack(Items.COOKED_BEEF, 7)); };
+        java.util.function.BooleanSupplier out = () -> c.isAlive() && !WalkStages.words().contains("You died") && !c.isUnderWater(), up = () -> out.getAsBoolean() && c.getY() > river(o, 0, 60, 0).getY();
+        String over = MindStages.xyz(river(o, 795, 62, -914)); BlockPos bank = river(o, 780, 72, -935), pocket = river(o, 796, 49, -917);
+        for (int n = 0; n < 5; n++) l.add(new WalkStages.Leg("under the ice, no order, beat " + n, river(o, 796, 55, -916), pocket, 200, null, land, "", () -> out.getAsBoolean() && c.getHealth() >= 20));
+        l.add(new WalkStages.Leg("under the ice, he says where the air is", river(o, 796, 55, -916), pocket, 200, null, land, MindStages.call("a1", "go", "\"to\":\"" + MindStages.xyz(pocket) + "\",\"within\":0"), () -> out.getAsBoolean() && c.getHealth() >= 20));
+        l.add(new WalkStages.Leg("under the ice, he digs through it", river(o, 795, 60, -914), river(o, 795, 63, -914), 400, null, land, MindStages.call("a1", "dig", "\"at\":\"" + over + "\"") + "," + MindStages.call("a2", "go", "\"to\":\"" + MindStages.xyz(river(o, 795, 63, -914)) + "\",\"within\":2"), up));
+        l.add(new WalkStages.Leg("under the ice, a column up to it", river(o, 796, 48, -917), river(o, 795, 61, -914), 1200, null, land, MindStages.call("a1", "build", "\"blocks\":[\"" + MindStages.xyz(river(o, 795, 51, -914)) + " " + MindStages.xyz(river(o, 795, 60, -914)) + " cobblestone\",\"" + MindStages.xyz(river(o, 795, 61, -914)) + " air\",\"" + over + " air\"]") + "," + MindStages.call("a2", "go", "\"to\":\"" + MindStages.xyz(river(o, 795, 63, -914)) + "\",\"within\":1"), up));
+        l.add(new WalkStages.Leg("under the ice, the sand over him in the shaft", river(o, 797, 47, -916), river(o, 795, 51, -914), 300, null, land, MindStages.call("a1", "dig", "\"at\":\"" + MindStages.xyz(river(o, 795, 51, -914)) + "\""), () -> level.getBlockState(river(o, 795, 51, -914)).getCollisionShape(level, o).isEmpty()));
+        l.add(new WalkStages.Leg("under the ice, on to the bank", river(o, 790, 59, -921), bank, 500, null, land, MindStages.call("a1", "go", "\"to\":\"" + MindStages.xyz(bank) + "\",\"within\":4"), () -> out.getAsBoolean() && c.getHealth() >= 20 && c.blockPosition().closerThan(bank, 5.5)));
+        l.add(new WalkStages.Leg("under the ice, no order, and the shaft throws him back up", river(o, 796, 55, -916), pocket, 60, null, () -> { land.run(); for (int y = 48; y <= 54; y++) level.setBlock(river(o, 796, y, -915), Blocks.BUBBLE_COLUMN.defaultBlockState().setValue(net.minecraft.world.level.block.BubbleColumnBlock.DRAG_DOWN, false), 2 | 16); level.setBlock(river(o, 796, 47, -915), Blocks.SOUL_SAND.defaultBlockState(), 2 | 16); c.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE, 900, 4)); /* (dead, he'd spoil the next one) */ }, "", () -> WalkStages.heard("got no nearer to it for 2 s")));
+        return l;
+    }
+    /** Where and with how much breath he was in truth, and what he knew: all of it, he had been through it. */
+    static void under(ClaudeEntity c, String leg, BlockPos o) {
+        double[] v = leg.endsWith("through it") ? new double[] {795.374, 60.2, -913.3, 233} : leg.endsWith("up to it") ? new double[] {796.7, 48.2, -916.7, 300} : leg.endsWith("in the shaft") ? new double[] {797.54, 47.3, -915.5, 300} : leg.endsWith("the bank") ? new double[] {790.179, 59.552, -920.797, 152} : leg.endsWith("the air is") ? new double[] {796.441, 56.04, -914.97, 86} : new double[] {796.472, 55, -915.22, 60};
+        for (BlockPos p : BlockPos.betweenClosed(river(o, 778, 44, -938), river(o, 802, 72, -908))) com.claudemod.body.Body.of(c).seen.add(p); c.setPos(o.getX() - 790 + v[0], o.getY() - 43 + v[1], o.getZ() + 920 + v[2]); c.setAirSupply((int) v[3]);
+        if (v[3] == 60) { c.setDeltaMovement(0.001, 0, -0.085); c.setSprinting(true); c.setSwimming(true); c.setPose(net.minecraft.world.entity.Pose.SWIMMING); }
     }
     /** Stairs and level tunnels, two wide to the east, and what they leave behind them. */
     private static List<WalkStages.Leg> mines(List<WalkStages.Leg> l, ClaudeEntity c, ServerLevel level, BlockPos o) {

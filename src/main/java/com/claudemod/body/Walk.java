@@ -57,8 +57,10 @@ public final class Walk implements Move {
 
     /** On foot: nothing broken, nothing set down. */
     public Walk(Supplier<BlockPos> to, double within) { this(to, within, null, true, false); }
+    /** Spots he has been at, and it wasn't so from there after all: the way tries a cell's middle, he comes to rest a few hundredths off it. */
+    private final java.util.Set<BlockPos> blind = new java.util.HashSet<>();
     /** ok: what else has to hold where he stands at the end of it. foot: with nothing broken and nothing set down. theirs: what is somebody's may be broken too. */
-    Walk(Supplier<BlockPos> to, double within, Predicate<Vec3> ok, boolean foot, boolean theirs) { this.to = to; this.within = within; this.ok = ok; this.foot = foot; this.theirs = theirs; }
+    Walk(Supplier<BlockPos> to, double within, Predicate<Vec3> ok, boolean foot, boolean theirs) { this.to = to; this.within = within; this.ok = ok == null ? null : v -> !blind.contains(BlockPos.containing(v)) && ok.test(v); this.foot = foot; this.theirs = theirs; }
     /** A height is a guess, mostly: where there's nothing to stand on and no way up to it he goes to the spot straight under it, so far down. */
     private boolean lands; private int under;
     /** For work beside him: only over what he has seen, and down nothing that hurts. (On foot, with no spot to do it from, he ran round all he hadn't seen yet for one: 53 s for a coal.) */
@@ -76,7 +78,7 @@ public final class Walk implements Move {
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (g.isPassenger()) { String on = Ride.name(g.getVehicle()); if (sat++ == 0) Body.tell(g, "You get off the " + on + " to walk.", false); k.off = true; return sat > 40 ? End.cant("you can't get off the " + on) : null; }
-        Fall f = Body.of(g).fall; f.way = this; f.walked = g.tickCount; BlockPos was = goal; goal = to.get().below(under); me = g; if (from == null) from = g.blockPosition(); double d = Math.sqrt(goal.distSqr(g.blockPosition())); if (was == null || was.distSqr(goal) > 2) { last = false; began = g.tickCount; far = near = d; nearAt = g.tickCount; } // (they've moved on)
+        Fall f = Body.of(g).fall; f.way = this; f.walked = g.tickCount; BlockPos was = goal; goal = to.get().below(under); me = g; if (from == null) from = g.blockPosition(); double d = Math.sqrt(goal.distSqr(g.blockPosition())); if (was == null || was.distSqr(goal) > 2) { last = false; blind.clear(); began = g.tickCount; far = near = d; nearAt = g.tickCount; } // (they've moved on)
         if (d < near - 1) { near = d; nearAt = g.tickCount; } else if (g.tickCount - nearAt >= 1200) { nearAt = g.tickCount; Body.tell(g, "A minute on the way to " + Job.xyz(goal) + ", and no nearer to it: you're " + Math.round(d) + " blocks off, " + Math.round(near) + " at best. You go on.", true); } // (death 38: four minutes about the surface, over his things in the cave, and not a word)
         if (trod != null) went += Math.min(5, trod.distanceTo(g.position())); trod = g.position(); if (top == null || g.getBlockY() > top.getY()) top = g.blockPosition(); // (5: no step is, a pearl or a portal)
         boolean stands = g.onGround() || g.isInWater() || g.onClimbable() || Ghost.webbed(g.level(), g.getBoundingBox()); // (hanging in a web he can go on as well: he waited till it let him down, 12 s a block)
@@ -114,7 +116,7 @@ public final class Walk implements Move {
         if (path != null) {
             Along at = along(g.position()); if ((i = at.step) > 0) came = path.get(i - 1); Vec3 left = path.get(path.size() - 1).at().subtract(g.position());
             if (stands && at.off > 1.3) { if (g.isInWater() || !rejoin(g)) { path = null; next = null; } } // (knocked off it. A swim drifts: from where it has taken him)
-            else if (stands && i >= path.size() - 2 && left.horizontalDistance() < 0.4 && Math.abs(left.y) < 0.6) { if (no != null) return End.cant(no); bestAt = g.tickCount; if (next == null) path = null; } // (at the end of it: on from here, or as soon as he's found the rest)
+            else if (stands && i >= path.size() - 2 && (ok != null && last && g.isInWater() ? left.length() < 0.1 /* (what he sees from there he doesn't 0.3 over it: there and at once off again, 200 s) */ : left.horizontalDistance() < 0.4 && Math.abs(left.y) < 0.6)) { if (ok != null && last && left.length() < 0.1 && !ok.test(g.position())) blind.add(BlockPos.containing(path.get(path.size() - 1).at())); if (no != null) return End.cant(no); bestAt = g.tickCount; if (next == null) path = null; } // (at the end of it: on from here, or as soon as he's found the rest)
             if (path != null && stands && path.get(path.size() - 1).hurt > step(i).hurt && path.get(path.size() - 1).hurt - step(i).hurt >= Way.spare(g)) { path = null; next = null; } // (hit since he worked it out: that fall is more than he can spare now)
             if (path != null && stands && g.tickCount % 4 == 0 && !kill(g).isEmpty()) { path = null; next = null; } // (he hadn't known of it, or it has come nearer)
             if (path != null && stands && g.tickCount % 4 == 0) for (int n = i + 1; n < path.size() && n <= stop && n < i + 7; n++) if (Way.pressed(g, shy(g), path.get(n - 1), path.get(n)) || Way.hollow(g, path.get(n - 1), path.get(n)) || (n < stop ? !path.get(n).c.door && !Way.now(g, path.get(n)).same(path.get(n).c) : !path.get(n).c.dug && !Way.inWay(g, path.get(n - 1), path.get(n)).isEmpty())) { path = null; next = null; break; } // (it isn't as it was. In a leap he steers by it all the same: without one he pressed nothing, and fell short)
@@ -369,7 +371,7 @@ public final class Walk implements Move {
     }
 
     /** In the water upright and still at that spot, against a current too, as a player does with jump and sneak: his work goes on from there. */
-    static void hold(ClaudeEntity g, Keys k, Vec3 at) { Vec3 d = at.subtract(g.position()).subtract(g.getDeltaMovement().scale(4)); k.walk = d.horizontalDistance() < 0.06 ? Vec3.ZERO : d.multiply(1, 0, 1); k.jump = d.y > 0.05; k.sneak = d.y < -0.3; k.sprint = false; }
+    static void hold(ClaudeEntity g, Keys k, Vec3 at) { Vec3 d = at.subtract(g.position()).subtract(g.getDeltaMovement().scale(4)); k.rest = true; k.walk = d.horizontalDistance() < 0.06 ? Vec3.ZERO : d.multiply(1, 0, 1); k.jump = d.y > 0.05; k.sneak = d.y < -0.3; k.sprint = false; }
     /** Under water he goes where he looks: that much higher or lower, and where he walks to. */
     static void dive(ClaudeEntity g, Keys k, double dy) {
         if (!Keys.fit(g)) { k.jump = dy > 0.05; k.sneak = dy < -0.3; return; } // (no sprint, no lying flat: where he looks takes him nowhere)

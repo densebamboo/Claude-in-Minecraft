@@ -41,6 +41,8 @@ import net.minecraft.world.phys.Vec3;
 public final class Mind {
     /** Stages: stands in for the API; takes the request body, gives a response body. Set, it also turns the mind on. */
     public static Function<JsonObject, JsonObject> testHead;
+    /** Stages: his answer comes when this is done (null: at once). */
+    public static java.util.concurrent.CompletableFuture<Void> testLate;
     static final int WAIT_MAX = 600;
 
     /** One tool call of his. */
@@ -381,7 +383,7 @@ public final class Mind {
 
     private int spoke = -1; // (the server's tick of his last call that wasn't a wait)
     /** A call of his has come in. */
-    void came(Call c) { c.at = g.tickCount; if (com.claudemod.body.Body.on() && (Tools.hands(c.name) || c.name.equals("stop") || c.name.equals("stance"))) com.claudemod.body.Body.of(g).word = c.at; if (!c.name.equals("wait")) { spoke = g.getServer().getTickCount(); ownFrom = -1; ownSaid = false; } }
+    void came(Call c) { c.at = g.tickCount; if (com.claudemod.body.Body.on() && (Tools.hands(c.name) || c.name.equals("stop"))) { var b = com.claudemod.body.Body.of(g); b.word = c.at; b.read = talk.read(c); } if (!c.name.equals("wait")) { spoke = g.getServer().getTickCount(); ownFrom = -1; ownSaid = false; } }
     private int ownFrom = -1, ownLast; private boolean ownSaid; // (a fight of his body's own: since when, counted from his last call; last seen on; told)
     /**
      * His things lie where he died and their clock runs (DeathLog.tick, every 5 s). He hears it once, whatever he's at, and going back is his call. Not a word or a call from him in the 20 s
@@ -610,6 +612,8 @@ public final class Mind {
         void tick();
         /** What came of a call; status "running", "failed" or null. */
         void answer(Call c, String text, String status);
+        /** The tick up to which he had read what he was told when he made that call: what came while he was writing it he didn't know yet. */
+        int read(Call c);
         /** What wakes him now reaches him now: he isn't in the middle of an answer. */
         boolean hears();
         /** He's at it: thinking, or a call of his still open that isn't just waiting. */

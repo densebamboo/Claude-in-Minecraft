@@ -68,7 +68,11 @@ final class Session implements Mind.Talk {
         c.open.reply(all, failed);
     }
     private String news() { return String.join("\n", m.news); }
-    private void said(String by) { if (m.wake) { toldAt = m.g.tickCount; toldBy = by; diedTold = m.died; m.died = false; } unsure.addAll(m.news); m.news.clear(); m.wake = false; m.late = false; m.person = false; m.unheard = false; }
+    private int read, older; private String readBy;
+    @Override public int read(Call c) { return one(readBy, c.id) ? older : read; }
+    /** Both of the same answer of his. */
+    private static boolean one(String a, String b) { var with = a == null || b == null ? null : Door.with(a); return with != null && with.containsKey(b); }
+    private void said(String by) { if (!one(readBy, by)) older = read; read = m.g.tickCount; readBy = by; if (m.wake) { toldAt = m.g.tickCount; toldBy = by; diedTold = m.died; m.died = false; } unsure.addAll(m.news); m.news.clear(); m.wake = false; m.late = false; m.person = false; m.unheard = false; }
 
     @Override public boolean hears() { return m.owed.isEmpty() ? Door.waiting() : m.owed.keySet().stream().anyMatch(i -> Door.with(i) != null); }
     @Override public boolean busy() { return !quiet(); }

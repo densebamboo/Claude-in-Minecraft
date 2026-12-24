@@ -34,6 +34,8 @@ final class Api implements Mind.Talk {
         JsonObject b = new JsonObject(); b.addProperty("type", "tool_result"); b.addProperty("tool_use_id", c.id); b.addProperty("content", Mind.esc(text)); if (status != null) b.addProperty("status", status);
         results.put(c.id, b); if (c.told && !"running".equals(status) && !m.rides(c)) { m.wake = true; m.late = true; }
     }
+    private int read;
+    @Override public int read(Call c) { return read; }
     @Override public boolean hears() { return !asking; }
     @Override public boolean busy() { return asking || !m.owed.isEmpty(); }
     @Override public boolean quiet() { return !asking && retryAt < 0 && m.owed.isEmpty() && (results.isEmpty() || spoke); }
@@ -61,7 +63,7 @@ final class Api implements Mind.Talk {
             else m.running(c);
         }
         JsonArray add = new JsonArray(); results.values().forEach(add::add); results.clear(); m.late = false; m.unheard = false;
-        if (!alone) { for (String n : m.news) { JsonObject b = new JsonObject(); b.addProperty("type", "text"); b.addProperty("text", n); add.add(b); } m.news.clear(); m.person = false; m.died = false; }
+        if (!alone) { for (String n : m.news) { JsonObject b = new JsonObject(); b.addProperty("type", "text"); b.addProperty("text", n); add.add(b); } m.news.clear(); m.person = false; m.died = false; read = m.g.tickCount; }
         m.wake = alone; if (!add.isEmpty()) { JsonObject b = new JsonObject(); b.addProperty("type", "text"); b.addProperty("text", Tools.clock(m.g)); add.add(b); }
         merge(add);
         if (messages.isEmpty()) return;
@@ -94,7 +96,7 @@ final class Api implements Mind.Talk {
     }
 
     private static CompletableFuture<JsonObject> ask(JsonObject body) {
-        if (Mind.testHead != null) try { JsonObject r = Mind.testHead.apply(body); if (r.has("refused")) throw new Refused(r.get("refused").getAsInt(), "a stage's", ""); return CompletableFuture.completedFuture(r); } catch (RuntimeException e) { return CompletableFuture.failedFuture(e); }
+        if (Mind.testHead != null) try { JsonObject r = Mind.testHead.apply(body); if (r.has("refused")) throw new Refused(r.get("refused").getAsInt(), "a stage's", ""); return Mind.testLate == null ? CompletableFuture.completedFuture(r) : Mind.testLate.thenApply(v -> r); } catch (RuntimeException e) { return CompletableFuture.failedFuture(e); }
         HttpRequest rq = HttpRequest.newBuilder(URI.create("https://api.anthropic.com/v1/messages")).timeout(Duration.ofSeconds(120)).header("x-api-key", Config.ANTHROPIC_API_KEY.get())
                 .header("anthropic-version", "2026-10-21").header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(body.toString(), StandardCharsets.UTF_8)).build();
         return HTTP.sendAsync(rq, HttpResponse.BodyHandlers.ofString()).thenApply(r -> {

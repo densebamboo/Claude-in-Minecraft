@@ -136,8 +136,8 @@ public final class Body {
     /** at: the tick he said so; it may have waited in line. */
     public void take(Move m, int at) { move = m; asked = at; stood = g.position(); whys.clear(); }
     int asked;
-    /** When he last said anything about his hands, his feet or how he holds himself: an order, begun or still in line, `stop`, `stance`. */
-    public int word;
+    /** When he last gave an order, begun or still in line, or said `stop`; and up to when he had read what he was told as he said it. */
+    public int word, read;
     /** Where he was when he was told, and what he had in his reach there: a fight may have taken him off before his hands got to it. */
     net.minecraft.world.phys.Vec3 stood;
     /** Whose his feet were when he last stood: in the air they stay with that one, or he comes down short of where he leapt to. Stopped, sent elsewhere or set upon, he does the next thing from there; his hands, his eyes and his shield don't wait. */

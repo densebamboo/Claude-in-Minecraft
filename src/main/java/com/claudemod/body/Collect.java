@@ -79,7 +79,7 @@ final class Collect implements Move {
     }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (had == null) { had = Stacks.on(g); began = g.tickCount; }
+        if (had == null) { had = Stacks.on(g); began = g.tickCount; stood = Set.copyOf(Body.of(g).set.keySet()); }
         for (long t = System.nanoTime(); ; ) { // (the next thing begins in the tick the last one ended)
             lie.removeIf(i -> { if (i.isAlive()) return false; handed += Job.took(g, i); return true; });
             int got = got(g); if (got >= count) return End.done("");
@@ -89,7 +89,7 @@ final class Collect implements Move {
                 boolean enough = got + lie.stream().mapToInt(i -> i.getItem().getCount()).sum() >= count; if (look == null) look = near(g, false); if (!look.run(g, 10_000_000)) return null; BlockPos p = look.best;
                 ClaudeMod.LOGGER.info("[Claude body] collect {}: next {} (Collect.tick)", what, p == null ? "none" : Job.xyz(p)); look = null; thing = lie.stream().min(Comparator.comparingDouble(g::distanceToSqr)).orElse(null);
                 if (thing != null && (p == null || (enough || Dig.sight(g, g.getEyePosition(), p) == null) && thing.distanceTo(g) * Way.RUN <= Math.sqrt(p.distToCenterSqr(g.position())) * Way.RUN + ticks(g, p))) { now = new PickUp(thing, theirs, false); continue; } // (all in his reach first; then whichever is sooner his, what lies there or the next)
-                if (p != null) { if (full(g)) return End.cant("your pack is full, with " + got + " of the " + count); at = p; now = Dig.dam(g, p, closed); if (now == null) now = new Dig(p, null, theirs); continue; }
+                if (p != null) { if (full(g)) return End.cant("your pack is full, with " + got + " of the " + count); at = p; now = Dig.dam(g, p, closed); if (now == null) now = new Dig(p, null, theirs).careful(); continue; }
                 if (under != null) { BlockPos u = at = under; now = new Walk(() -> u, 3, v -> !on(v, u), false, theirs); continue; }
                 poor = near(g, true);
             }
@@ -122,10 +122,12 @@ final class Collect implements Move {
     // ------------------------------------------------------------------ which one next
 
     /** For the nearest he has seen and may break: the one he stands on is kept for last (`under`), and what has to stay goes to `left`. bare: for the nearest his tools get nothing from. (He asked each of 755,570 stones he saw, without a pickaxe.) */
+    /** What he had set to get on before this. (12-24: two of his own netherrack out over lava for a look at the next, and the nearest was the one under him, 30 deep) */
+    private Set<BlockPos> stood;
     private Look near(ClaudeEntity g, boolean bare) {
         if (!bare) under = null;
         return new Look(s -> is.test(s) && Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null))) != bare, p -> {
-            if (left.containsKey(p)) return false; String no = bare ? "with what's on you it gives nothing" : all != null && all.stream().noneMatch(c -> p.distSqr(c) <= 36) ? none : stands(g, p, theirs, hot); if (no == null && hot && Place.slot(g, Tunnel::rubble) < 0 && Dig.lava(g, p, closed) != null) no = "lava is against it, and there's no stone or dirt on you to close that with: it runs in as the block breaks, and what falls out burns"; if (no != null) { left.put(p, no); return bare; } if (on(g, p)) { under = p; return false; } return true; });
+            if (left.containsKey(p)) return false; String no = bare ? "with what's on you it gives nothing" : all != null && all.stream().noneMatch(c -> p.distSqr(c) <= 36) ? none : Body.sets(g, p) && !stood.contains(p) ? "you set that one yourself to get on, after you had begun this" : stands(g, p, theirs, hot); if (no == null && hot && Place.slot(g, Tunnel::rubble) < 0 && Dig.lava(g, p, closed) != null) no = "lava is against it, and there's no stone or dirt on you to close that with: it runs in as the block breaks, and what falls out burns"; if (no != null) { left.put(p, no); return bare; } if (on(g, p)) { under = p; return false; } return true; });
     }
     private record Part(LevelChunkSection cells, BlockPos at, double off) { }
     /** The look for the nearest of a kind he has seen, of those that are `ok`: `best`, null for none, once `run` says it's over. Ring by ring of chunks out from him, over as many ticks as it takes.

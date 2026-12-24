@@ -222,7 +222,7 @@ final class Way {
     static String name(BlockState s) { return com.claudemod.director.Knowledge.looks(s.getBlock()).getName().getString().toLowerCase(java.util.Locale.ROOT); }
 
     /** How many ticks from there, as far as he can tell: a run and a climb or a fall, and the rock he has seen lies between (`rock`), dug the straightest way. A little less than that rock, by a fifth or five seconds of it:
-     *  that much he looks about for a better way than digging from where he stands, and no more. Where he can't see (`c`): all rock when he has dug up to it; in the open (`add`) also what he has lost looking already. */
+     *  that much he looks about for a better way than digging from where he stands, and no more. Where he can't see (`c`): all rock when he has dug up to it, and this world's own, whatever he digs there (behind tuff the whole rest was tuff to him, and he dug the blob out from end to end before he went into the deepslate round it: run 6, 12-24 13:13, seven minutes and no nearer); in the open (`add`) also what he has lost looking already. */
     private double left(int x, int y, int z, Cell c, double stone) { return left(x, y, z, c, stone, rock); }
     /** What it takes at least to get from there as high as the goal: through rock, unless he sees that it's open up to there; then a climb. (On his way over the snow he went down eight caves in a night: what's behind their next corner looked no farther than the open land beside them, and it was 50 up again, by stairs of his own.) */
     private double over(BlockPos p) {
@@ -238,7 +238,7 @@ final class Way {
     }
     /** The ticks it'll take him in all, as far as he can tell (NEAT is a price, not time). */
     double time() {
-        double t = end.cost - end.risk + left(end.x, end.y, end.z, unseen() ? end.c : null, (unseen() && end.c.dug && end.from != null ? rock(end.from) : stone) - NEAT, lid && unseen() && !end.c.dug && end.from != null ? over(end.from.cell()) : rock);
+        double t = end.cost - end.risk + left(end.x, end.y, end.z, unseen() ? end.c : null, stone - NEAT, lid && unseen() && !end.c.dug && end.from != null ? over(end.from.cell()) : rock);
         for (Step s = end; s.from != null; s = s.from) t -= neat(g, s); return t;
     }
     /** The same for the rest of a way, from that step on. */
@@ -309,7 +309,7 @@ final class Way {
         s = new Step(x, y, z, c); s.from = from; boolean falls = c.set && x == from.x && z == from.z && from.fell < hands.falls; s.put = from.put + (c.set && !falls ? 1 : 0); s.fell = from.fell + (falls ? 1 : 0); if (!bad.isEmpty() && bad.contains(key(from, s)) || pressed(g, hands.full, from, s)) return;
         c.blind = beside && c.set && (cell(x, y - 1, z).kind == Kind.UNSEEN || cell(x, y - 2, z).kind == Kind.UNSEEN || cell(x, y - 3, z).kind == Kind.UNSEEN);
         s.hurt = from.hurt + hurts; double risk = past(hands.full, from.at(), s.at()) + (beside && (c.set && deadly(new BlockPos(x, y - 1, z)) /* (into the lava itself too: ten blocks he laid through it, and what's under those he can't see) */ || c.loose && deadly(new BlockPos(x, y - 2, z))) ? fall() : 0) + harm(s.hurt) - harm(from.hurt); Step had = steps.get(k); if (risk == Double.POSITIVE_INFINITY || had != null && had.cost <= cost + risk) return;
-        s.risk = from.risk + risk; s.cost = cost + risk; s.air = air; s.left = left(x, y, z, null, stone); if (c.kind == Kind.UNSEEN) { double on = past(hands.full, s.at(), goal.getCenter()); s.more = left(x, y, z, c, c.dug ? rock(from) : stone, lid && !c.dug ? over(from.cell()) : rock) - s.left + (c.dug ? 0 : hands.lost + hands.vain * s.left /* (that much farther than it looks it has been so far: he looks round it, not on and on away from it) */) + (on < 1e9 ? on : 0); /* (round that corner stand two he has heard) */ } steps.put(k, s); open.add(s);
+        s.risk = from.risk + risk; s.cost = cost + risk; s.air = air; s.left = left(x, y, z, null, stone); if (c.kind == Kind.UNSEEN) { double on = past(hands.full, s.at(), goal.getCenter()); s.more = left(x, y, z, c, stone, lid && !c.dug ? over(from.cell()) : rock) - s.left + (c.dug ? 0 : hands.lost + hands.vain * s.left /* (that much farther than it looks it has been so far: he looks round it, not on and on away from it) */) + (on < 1e9 ? on : 0); /* (round that corner stand two he has heard) */ } steps.put(k, s); open.add(s);
     }
 
     // ------------------------------------------------------------------ with his hands

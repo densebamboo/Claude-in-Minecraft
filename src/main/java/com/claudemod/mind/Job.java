@@ -28,7 +28,7 @@ public final class Job {
     public String cut = ""; public int ended = -1; public String result = ""; /** How it ended by his new body's word (com.claudemod.body); null: he stopped it, or his old body had it. */ public com.claudemod.body.End end;
     /** What it looked like taking when it began, in seconds (0: nobody priced it); the mind's own notes on it. */
     public double price; boolean lateSaid; private boolean fresh; /** A walk's end, and what stands in it when it isn't a spot to stand on. */
-    BlockPos to; String beside = ""; double within = 0.8;
+    BlockPos to; String beside = ""; double within = 0.8; /** The block his new body is at because the call wants that one gone (Dig). */ public BlockPos after;
     private String twice; /** What its steps said since it last got anywhere, and how often. */ final Map<String, Integer> lines = new java.util.HashMap<>(); private final Map<String, Integer> fails = new java.util.HashMap<>(); private final java.util.Set<String> did = new java.util.HashSet<>();
 
     /** What of somebody's his body broke in it (Broken). */ final Map<net.minecraft.core.GlobalPos, Broken.Hole> broke = new LinkedHashMap<>(); private ClaudeEntity me;

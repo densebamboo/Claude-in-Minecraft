@@ -120,7 +120,7 @@ final class Tunnel implements Move {
         Comparator<BlockPos> nearest = Comparator.comparingDouble(p -> p.distToCenterSqr(eye));
         if (runs(g)) return true;
         for (BlockPos p : cells) { BlockState s = l.getBlockState(p); if (s.is(Tags.Blocks.ORES) && !Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null)))) { stops = End.cant("row " + rows.size() + " at " + Job.xyz(feet) + ": " + Way.name(s) + " is in the way at " + Job.xyz(p) + ", and nothing on you gets what it gives"); return true; } }
-        for (BlockPos r : near) if (cells(r).anyMatch(p -> solid(g, p))) { if (digs < 0) digs = rows.size() - 1; now = new DigOut(r, r.relative(right(), width - 1).above(height - 1), null, theirs, rows.size() > 1); return true; }
+        for (BlockPos r : near) if (cells(r).anyMatch(p -> solid(g, p))) { if (digs < 0) digs = rows.size() - 1; now = new DigOut(r, r.relative(right(), width - 1).above(height - 1), null, theirs, rows.size() > 1).way(); return true; }
         if (digs < 0) return walk(g); // (nothing dug yet: it's open ground he goes over)
         for (int x = 0; x < width; x++) { BlockPos f = feet.relative(right(), x).below(); if (open(g, f) && (fill(g, f, true) || fill(g, f.below(), true))) return true; } // (out in the open a step up hangs on the block under it)
         if (walk(g)) return true;

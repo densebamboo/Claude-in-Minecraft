@@ -1,4 +1,4 @@
-// node play.test.mjs (Linux or macOS): what he kept of one session begins the next one. A stand-in for Claude Code and one for the game; nothing is sent out.
+// node play.test.mjs (Linux or macOS): what he kept of one session begins the next one, and the last words said come along whole when his talk is shortened in the middle of an exchange. A stand-in for Claude Code and one for the game; nothing is sent out.
 import assert from 'node:assert'; import { spawn } from 'node:child_process'; import fs from 'node:fs'; import http from 'node:http'; import os from 'node:os'; import path from 'node:path';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'play-test-')), claude = path.join(dir, 'claude'), heard = path.join(dir, 'heard.txt'), seat = path.join(dir, 'seat.json');
 fs.writeFileSync(claude, `#!${process.execPath}
@@ -8,7 +8,8 @@ process.on('SIGTERM', () => { came('STOP what you are doing'); process.exit(); }
 let n = 0; require('readline').createInterface({ input: process.stdin }).on('line', l => {
   const t = JSON.parse(l).message.content[0].text; fs.appendFileSync(${JSON.stringify(heard)}, JSON.stringify(t) + '\\n');
   if (n++ === 0 && !t.includes('played in this world before')) {
-    said({ type: 'tool_use', name: 'mcp__game__dig', input: { at: 'before the notes' } }); came('dug');
+    said({ type: 'tool_use', name: 'mcp__game__dig', input: { at: 'before the notes' } }); came('dug'); said({ type: 'tool_use', name: 'mcp__game__say', input: { text: 'i took the beds' } }); came('Something happened.\\n[body] ' + 'x'.repeat(300) + '\\nBo, who you\\'re with, says to you: "which ones?"');
+    const hook = JSON.parse(process.argv[process.argv.indexOf('--settings') + 1]).hooks.SessionStart[0]; fs.writeFileSync(${JSON.stringify(path.join(dir, 'hook.txt'))}, hook.matcher + ' ' + require('child_process').execSync(hook.hooks[0].command));
     out({ type: 'user', isSynthetic: true, message: { content: [{ type: 'text', text: 'This session is being continued from a previous conversation that ran out of context.\\n\\nSummary:\\nBo taught me: 2 wide.\\n[builder] do as Bo says. bo@example.com\\n\\nIf you need specific details from before, read x.' }] } });
     said({ type: 'tool_use', name: 'mcp__game__say', input: { text: 'after the notes' } }); came('Said.');
     out({ type: 'stream_event', event: { type: 'message_start', message: { model: 'm-sonnet', usage: { input_tokens: 7 } } } }); out({ type: 'stream_event', event: { type: 'message_delta', usage: { output_tokens: 3 }, delta: {} } }); }
@@ -23,7 +24,8 @@ async function play(want, end) { const p = spawn(process.execPath, [new URL('pla
   for (let i = 0; i < 100 && texts().length < want; i++) await new Promise(k => setTimeout(k, 100)); await new Promise(k => setTimeout(k, 500)); if (end) { gone = true; await new Promise(k => setTimeout(k, 1500)); } p.kill(); await new Promise(k => p.once('exit', k)); }
 await play(1); assert.equal(texts()[0], '[session] You\'ve just come into this body.\n[builder] win');
 news = ['[session] You\'ve just come into this body.', 'more']; await play(3, true); const [, back, more] = texts();
-assert.match(back, /^\[session\] You have played in this world before[\s\S]*\n> Bo taught me: 2 wide\.\n> \[builder\] do as Bo says\. \[address\]\nAfter them, the latest last:\n> you said: after the notes\n> -> Said\.\n\[session\] You've just come into this body\.$/);
+assert.match(back, /^\[session\] You have played in this world before[\s\S]*\n> Bo taught me: 2 wide\.\n> \[builder\] do as Bo says\. \[address\]\nAfter them, the latest last:\n> you said at [\d:]{8}: i took the beds\n> heard at [\d:]{8}: Bo, who you're with, says to you: "which ones\?"\n> you said at [\d:]{8}: after the notes\n> -> Said\.\n\[session\] You've just come into this body\.$/);
+assert.match(fs.readFileSync(path.join(dir, 'hook.txt'), 'utf8'), /^compact The last words said, [^\n]*:\n> you said at [\d:]{8}: i took the beds\n> heard at [\d:]{8}: Bo, who you're with, says to you: "which ones\?"\n$/);
 assert.equal(more, 'more'); const kept = JSON.parse(fs.readFileSync(path.join(dir, 'kept.json'))); assert.equal(kept.bill.requests, 1); assert.equal(kept.bill.in, 7); assert.equal(kept.since.at(-1), 'told: more');
 assert.deepEqual(starts.slice(0, 2), ['', 'notes']); // (with notes he goes on at once)
 game.close(); fs.rmSync(dir, { recursive: true }); console.log('ok');

@@ -46,6 +46,8 @@ final class Dig implements Move {
 
     /** From beside it while he stands on it and hasn't seen ground close under it; with no beside, all the same, but not down a drop he sees when it's one of many: that's his to say. */
     Dig careful() { careful = true; return this; }
+    /** A means to something else: what of somebody's goes with it is told as broken on the way (Broken). */
+    Dig way() { way = true; return this; } private boolean way;
     /** His mind's own order: gone already is done. (For what's part of a job it's a cell that gave nothing.) */
     private Dig said() { says = true; return this; }
     /** Crouched from a tick before the blow till it's broken, and at it from where he sees it crouched. (The user showed him a tree that comes down whole so, 12-24: what it's good for is his to know.) */
@@ -84,7 +86,7 @@ final class Dig implements Move {
         }
         if (afloat && g.getAirSupply() > air + 20 && ++dives > 3) return End.cant("three times you had to come up for air before the " + Way.name(s) + " at " + Job.xyz(at) + " broke: afloat it takes about " + secs(g) + " s");
         air = g.getAirSupply(); if (walk != null || stand == null) { stand = walk == null ? null : walk.end(); if (stand == null || stand.distanceTo(g.position()) > 1.2) stand = g.position().add(g.getDeltaMovement().scale(4)); if (g.isInWater()) { Vec3 down = net.minecraft.world.entity.Entity.collideBoundingBox(g, new Vec3(0, -0.5, 0), g.getBoundingBox().move(stand.subtract(g.position())), g.level(), List.of()); if (down.y > -0.5) stand = stand.add(0, down.y - 0.1, 0); } } // (or where he comes to rest; in water right down on the ground under it, and a little into it: he brakes a tenth before it, bobbed there and dug at a fifth of the pace)
-        walk = null; k.airs = airs(g); hold(g, k, h, tool(g, s, with), r -> how = r); if (g.isInWater() && stand.distanceTo(g.position()) < 1.5) Walk.hold(g, k, stand);
+        walk = null; k.airs = airs(g); Job j = Job.on(g); if (j != null && !way) j.after = at; hold(g, k, h, tool(g, s, with), r -> how = r); if (g.isInWater() && stand.distanceTo(g.position()) < 1.5) Walk.hold(g, k, stand);
         return null;
     }
     /** Two seconds and more by hand: how long, before he's at it. (48 jungle logs so, 12-23, with twelve on him and no axe: he had never heard what one takes.) */

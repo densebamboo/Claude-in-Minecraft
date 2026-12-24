@@ -20,6 +20,9 @@ final class DigOut implements Move {
     private final Map<BlockPos, String> left = new LinkedHashMap<>();
     /** foot: he has begun on it, and the rest he gets to on foot: no hole beside it to come round to the other end. */
     DigOut(BlockPos a, BlockPos b, String with, boolean theirs, boolean foot) { this.a = a; this.b = b; this.with = with; this.theirs = theirs; this.foot = foot; }
+    /** A means to something else (Dig.way). */
+    DigOut way() { way = true; return this; } private boolean way;
+    private Dig dig() { Dig d = new Dig(at, with, theirs, foot).careful().low(low); return way ? d.way() : d; }
 
     private boolean low;
     /** Each of them crouched (Dig.low). */
@@ -34,10 +37,10 @@ final class DigOut implements Move {
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         while (true) { // (the next one begins in the tick the last one ended)
-            if (now != null && g.tickCount % 5 == 0 && Dig.sight(g, g.getEyePosition(), at) == null) { BlockPos p = next(g); if (p != null && !p.equals(at) && Dig.sight(g, g.getEyePosition(), p) != null) { at = p; now = new Dig(at, with, theirs, foot).careful().low(low); } } // (gravel that came down in front of the next one)
+            if (now != null && g.tickCount % 5 == 0 && Dig.sight(g, g.getEyePosition(), at) == null) { BlockPos p = next(g); if (p != null && !p.equals(at) && Dig.sight(g, g.getEyePosition(), p) != null) { at = p; now = dig(); } } // (gravel that came down in front of the next one)
             if (now != null) { End e = now.tick(g, k); if (e == null) return null; if (e.ok()) dug = foot = true; else if (!g.level().getBlockState(at).isAir()) { left.put(at, e.says()); Body.why(g, Job.xyz(at) + ": " + e.says(), "digging out {} to {}: {} not done: {} (DigOut.tick)", Job.xyz(a), Job.xyz(b), Job.xyz(at), e.says()); } now = null; }
             if (at != null && Reflex.falls(g, at) || !g.level().getEntitiesOfClass(FallingBlockEntity.class, AABB.encapsulatingFullBlocks(a, b)).isEmpty()) return null; // (gravel on its way down into it)
-            at = next(g); if (at != null) { now = new Dig(at, with, theirs, foot).careful().low(low); continue; }
+            at = next(g); if (at != null) { now = dig(); continue; }
             if (dug && !left.isEmpty()) { dug = false; left.clear(); continue; } // (what's gone since may have been in the way)
             String stays = Collect.stays(g, left, s -> !s.isAir()); return stays.isEmpty() ? End.done("") : End.cant("it's dug out but for what you couldn't" + stays);
         }

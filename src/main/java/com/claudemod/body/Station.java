@@ -37,7 +37,7 @@ final class Station {
         if (stands) return End.cant("; the one you set down at " + Job.xyz(at) + " is out of your reach");
         if (sets == null) {
             if (hole == null) { int slot = Place.slot(g, s -> s.getItem() instanceof BlockItem b && kind.test(b.getBlock().defaultBlockState())); if (slot < 0 || way != null) return go(g, k, kind); it = g.getInventory().getItem(slot).copy(); at = room(g, it);
-            if (at == null) { at = wall(g); if (at == null) return End.cant("; there's one on you, and no room for it round you"); hole = new Dig(at, null, false, true); } }
+            if (at == null) { at = wall(g); if (at == null) return End.cant("; there's one on you, and no room for it round you"); hole = new Dig(at, null, false, true).way(); } }
             if (hole != null) { End e = hole.tick(g, k); if (e == null) return null; if (!e.ok()) return End.cant("; there's one on you, and no room for it round you: " + e.says()); }
             sets = new Place(at, (BlockItem) it.getItem(), s -> true, Job.id(it.getItem()), true);
         }

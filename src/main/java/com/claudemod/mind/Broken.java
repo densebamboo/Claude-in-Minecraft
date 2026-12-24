@@ -49,7 +49,7 @@ public final class Broken {
 
     /** One block of it: what stood there, whose ("": a building nobody is on record for), why it didn't go back in with the piece on him, and whether he has heard of it. */
     public static final class Hole {
-        final BlockState was; final String whose; String why = ""; boolean told;
+        final BlockState was; final String whose; String why = ""; boolean told; /** Till then only (game time; 0: till it's closed): noted before 12-24, when what an order was after counted too, and nothing tells which it is. */ long till;
         Hole(BlockState was, String whose) { this.was = was; this.whose = whose; }
         String id() { return Job.id(was.getBlock().asItem()); }
         String theirs() { return whose.isEmpty() ? "a building that isn't yours" : "blocks that are " + whose + "'s"; }
@@ -74,7 +74,7 @@ public final class Broken {
     public static boolean back(ClaudeEntity g, BlockPos p, BlockState placed) { Hole h = g.holes.get(GlobalPos.of(g.level().dimension(), p)); return h != null && placed.is(h.was.getBlock()); }
     /** Whose that is, "" for a building nobody is on record for; null: his own, nobody's, or just what his call named. The Nether's and the End's own structures are nobody's; so is a mineshaft (Structures knows it, and doesn't count it as kept). */
     static String theirs(ClaudeEntity g, Job j, ServerLevel level, GlobalPos at, BlockState s) {
-        BlockPos p = at.pos(); var st = j == null ? null : j.step;
+        BlockPos p = at.pos(); var st = j == null ? null : j.step; if (j != null && j.after != null && (p.equals(j.after) || p.distManhattan(j.after) == 1 && (s.hasProperty(BlockStateProperties.BED_PART) || s.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)))) return null; // (or its other half)
         if (st != null && (st.skill().equals("dig_at") && (st.target() + " ").startsWith(Job.xyz(p) + " ") || st.skill().equals("collect") && s.getBlock().asItem() == ClaudeLife.collectItem(st.target()))) return null;
         String who = Tools.whose(g, p); if (who != null) return who;
         return Owners.built(g, level, p, s) ? "" : null;
@@ -140,7 +140,7 @@ public final class Broken {
     /** What he sees closed again, by whoever and with whatever (a block he put there for now aside), is closed. */
     private static void look(ClaudeEntity g) {
         ServerLevel level = (ServerLevel) g.level();
-        g.holes.entrySet().removeIf(e -> { BlockPos p = e.getKey().pos(); if (e.getKey().dimension() != level.dimension() || !level.isLoaded(p)) return false; BlockState s = level.getBlockState(p);
+        g.holes.entrySet().removeIf(e -> { if (e.getValue().till > 0 && level.getGameTime() > e.getValue().till) return true; BlockPos p = e.getKey().pos(); if (e.getKey().dimension() != level.dimension() || !level.isLoaded(p)) return false; BlockState s = level.getBlockState(p);
             return (s.is(e.getValue().was.getBlock()) || !s.canBeReplaced() && !passing(g, p)) && ClaudeLife.canSee(g, level, p); });
     }
     private static int onHim(ClaudeEntity g, Hole h) { return Job.pack(g).getOrDefault(h.was.getBlock().asItem(), 0); }
@@ -156,10 +156,10 @@ public final class Broken {
     static String some(List<String> l, String sep, int max) { return String.join(sep, l.subList(0, Math.min(max, l.size()))) + (l.size() > max ? sep + "and " + (l.size() - max) + " more" : ""); }
 
     public static ListTag save(ClaudeEntity g) {
-        ListTag l = new ListTag(); g.holes.forEach((k, h) -> { CompoundTag t = new CompoundTag(); t.putString("dim", k.dimension().location().toString()); t.putLong("at", k.pos().asLong()); t.put("was", NbtUtils.writeBlockState(h.was)); t.putString("whose", h.whose); t.putBoolean("told", h.told); l.add(t); }); return l;
+        ListTag l = new ListTag(); g.holes.forEach((k, h) -> { CompoundTag t = new CompoundTag(); t.putString("dim", k.dimension().location().toString()); t.putLong("at", k.pos().asLong()); t.put("was", NbtUtils.writeBlockState(h.was)); t.putString("whose", h.whose); t.putBoolean("told", h.told); t.putLong("till", h.till); l.add(t); }); return l;
     }
     public static void load(ClaudeEntity g, ListTag l) {
-        for (int i = 0; i < l.size(); i++) { CompoundTag t = l.getCompound(i); Hole h = new Hole(NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), t.getCompound("was")), t.getString("whose")); h.told = t.getBoolean("told");
+        for (int i = 0; i < l.size(); i++) { CompoundTag t = l.getCompound(i); Hole h = new Hole(NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(), t.getCompound("was")), t.getString("whose")); h.told = t.getBoolean("told"); h.till = t.contains("till") ? t.getLong("till") : g.level().getGameTime() + 24000;
             if (!h.was.isAir()) g.holes.put(GlobalPos.of(ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(t.getString("dim"))), BlockPos.of(t.getLong("at"))), h); }
     }
 }

@@ -181,7 +181,7 @@ final class Door {
     /** The API's tools as MCP lists them. All of them may run side by side: what has to wait for his hands is Session's to know. The API's own `wait` becomes one of ours. */
     private static JsonArray tools() {
         JsonArray a = new JsonArray();
-        for (JsonElement e : Tools.schemas()) { JsonObject t = e.getAsJsonObject(); if (!t.has("input_schema")) t = JsonParser.parseString("{\"name\":\"wait\",\"description\":\"Let time pass. It comes back as soon as something happens that you should hear, and after four minutes at the latest.\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"timeout_seconds\":{\"type\":\"integer\",\"description\":\"come back after this long even if nothing has happened\"}}}}").getAsJsonObject();
+        for (JsonElement e : Tools.schemas()) { JsonObject t = e.getAsJsonObject(); if (!t.has("input_schema")) t = JsonParser.parseString("{\"name\":\"wait\",\"description\":\"Let time pass. It comes back as soon as something happens that you should hear, and after four minutes at the latest. What you call behind it in the same answer begins when its time is up; if it comes back before that, it isn't begun.\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"timeout_seconds\":{\"type\":\"integer\",\"description\":\"come back after this long even if nothing has happened\"}}}}").getAsJsonObject();
             t.add("inputSchema", t.remove("input_schema")); JsonObject n = new JsonObject(); n.addProperty("readOnlyHint", true); t.add("annotations", n); a.add(t); }
         return a;
     }

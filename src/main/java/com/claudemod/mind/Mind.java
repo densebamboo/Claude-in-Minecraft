@@ -47,7 +47,7 @@ public final class Mind {
 
     /** One tool call of his. */
     static final class Call {
-        final String id, name; final JsonObject in; Job job; boolean told, /* the conversation that made it is over: its end comes as a line */ loose; int at, /* he has heard that its end is near, and till this tick that counts */ near; Door.In open;
+        final String id, name; final JsonObject in; Job job; boolean told, /* the conversation that made it is over: its end comes as a line */ loose; int at, /* he has heard that its end is near, and till this tick that counts */ near; Door.In open; /** The `wait` it was called behind, in one answer: while that one is open its turn hasn't come. */ Call behind;
         Call(String id, String name, JsonObject in) { this.id = id; this.name = name; this.in = in; }
         String says() { return name + (in.size() == 0 ? "" : " " + ADDRESS.matcher(in.toString()).replaceAll("[address]")); }
     }
@@ -59,6 +59,8 @@ public final class Mind {
     Call hands;                                                              // the call his hands are on
     boolean wake, late, person; private Talk talk;                           // (talk: the API, or a session)
     public UUID follow;
+    /** The mods' mobs he has been told of in this conversation, word for word: once is enough. (Main, 12-24: a fourteenth of all he was told in four hours he had had before, from these) */
+    public final Set<String> cards = new HashSet<>();
     private boolean packFull, sheltered;
     /** The spots his looks named: seen. */
     public final it.unimi.dsi.fastutil.longs.LongOpenHashSet shown = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(); String window = "";
@@ -195,11 +197,11 @@ public final class Mind {
         talk(); ClaudeLife.mindTick(g, them);
         body(them); begins(); untold(); wear(); given(); watch(); dusk(); gazing = gaze(them);
         if (hands != null && hands.job.ended < 0 && !ClaudeLife.handsFree(g) && onlyCover()) { Job.said(g, "you're shut in, " + (gap(g).isEmpty() ? "safe" : "but" + gap(g)) + (g.coverStays() ? ". You stay in there till you say otherwise: go anywhere, or `stop` with only \"cover\"" : ". Your body climbs out by itself " + (g.reflexCover() != 0 ? "once what's about has gone" : "when it's light"))); Job.close(g); } // (a night in cover is no job for a pair of hands)
+        for (Call c : List.copyOf(owed.values())) if (c.name.equals("wait") && g.tickCount - c.at >= 20 * Math.min(WAIT_MAX, Tools.num(c.in, "timeout_seconds", WAIT_MAX)))
+            answer(c, "No news. The wait ended after " + (g.tickCount - c.at) / 20 + " seconds.", null);
         next();
         if (hands != null) { headway(); ending(); overdue(); } else { along(); safe(); }
         eyes();
-        for (Call c : List.copyOf(owed.values())) if (c.name.equals("wait") && g.tickCount - c.at >= 20 * Math.min(WAIT_MAX, Tools.num(c.in, "timeout_seconds", WAIT_MAX)))
-            answer(c, "No news. The wait ended after " + (g.tickCount - c.at) / 20 + " seconds.", null);
         if (bad != null && hands != null && g.tickCount - badAt >= 10 && hands.at - badAt < 40 && owed.containsKey(hands.id)) { wake = true; badAt = Integer.MAX_VALUE; } // (what failed is back, and he reads it once nothing of that answer is open any more; its next call may come a second behind)
         if (unheard && hands == null && line.isEmpty() && talk.hears()) wake = true; // (he put nothing after it: then the end itself is what he hears next)
         talk.tick();
@@ -209,7 +211,7 @@ public final class Mind {
     public void next() {
         if (hands != null && hands.job.ended < 0 && ClaudeLife.handsFree(g)) Job.close(g);
         if (hands != null && hands.job.ended >= 0) end();
-        while (hands == null && !line.isEmpty()) { Call c = line.poll(); if (!begin(c)) fall(c); }
+        while (hands == null && !line.isEmpty() && (line.peek().behind == null || !owed.containsKey(line.peek().behind.id))) { Call c = line.poll(); if (!begin(c)) fall(c); }
     }
 
     /** An end he hasn't been told yet, that goes along with the next thing. */
@@ -423,7 +425,7 @@ public final class Mind {
         Call c = hands; hands = null; Job j = c.job; g.commandActive = false; Job was = null;
         for (Job o : g.jobs) if (o != j && o.what.equals(j.what) && o.ended >= 0 && g.tickCount - o.ended < 20 * 600) was = o;
         String again = was != null && was.trouble() && j.trouble() ? " This is the same as last time, " + (g.tickCount - was.ended) / 20 + " s ago." : "";
-        answer(c, "Job " + j.id + " " + String.join("; ", j.said.subList(Math.max(0, j.said.size() - 4), j.said.size())) + (j.said.isEmpty() ? "" : ". ") + "It is " + j.result + again + " " + Tools.you(g), null);
+        answer(c, "Job " + j.id + " " + String.join("; ", j.said.subList(Math.max(0, j.said.size() - 4), j.said.size())) + (j.said.isEmpty() ? "" : ". ") + "It is " + j.result + again + (talk() instanceof Session s ? s.where() : " " + Tools.you(g)), null);
         if (j.trouble()) fall(c);
         freeSince = g.tickCount; freeSaid = false;
     }
@@ -638,7 +640,7 @@ public final class Mind {
         return talk = session() ? new Session(this) : new Api(this);
     }
     /** A new conversation in the middle of his day: how things stand, and what his hands are on. */
-    void anew(String why) {
+    void anew(String why) { cards.clear();
         for (Call c : owed.values()) c.loose = true; for (Call c : line) c.loose = true; if (hands != null) hands.loose = true; owed.values().removeIf(c -> true);
         news.removeIf(n -> n.startsWith("[session] ") && n.contains("You're in the game.")); news.add(0, "[session] " + why + " " + Tools.arrival(g, g.owner()).substring(10) + (hands == null ? "" : " Your hands are on job " + hands.job.id + " (" + hands.job.what + "), " + (g.tickCount - hands.job.began) / 20 + " s so far: it goes on unless you stop it."));
     }

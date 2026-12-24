@@ -100,6 +100,8 @@ public final class Reflex {
     boolean sees(Mob m, Vec3 v) { return Keys.open(p, eye(m), v.add(0, 1.62, 0)); }
     /** He's told of them now; false: he was already, of all of them. */
     boolean news(java.util.List<Mob> by) { boolean is = by.stream().anyMatch(m -> !deadly.containsKey(m) || p.tickCount - deadly.get(m) > 1200); for (Mob m : by) if (is) deadly.put(m, p.tickCount); return is; }
+    /** When he last heard it of one of them. */
+    int told(java.util.List<Mob> by) { return by.stream().mapToInt(deadly::get).max().orElseThrow(); }
     private final Map<Mob, Integer> deadly = new java.util.WeakHashMap<>();
     /** Where it stands, as far as he knows. */
     Vec3 at(Mob m) { return eye(m).subtract(0, m.getEyeHeight(), 0); }

@@ -94,7 +94,7 @@ public final class Body {
         own(k.use == null ? "you let go of what you used" : "you use " + Stacks.id(g.getItemInHand(k.use).getItem()), k.use != his.use); own(k.hit == null ? "you hold back a blow" : "you strike", k.hit != his.hit);
         own("you have another thing in your hand", k.slot >= 0 && k.slot != his.slot); own("your hands leave off their work", his.work != null && k.work == null);
         boolean low = Keys.low(g); if (low) reflex.because("there's no room to stand up here"); own("you're crouched", (low || k.sneak && k.floor == null) && !his.sneak);
-        own.entrySet().removeIf(e -> { Own o = e.getValue(); if (g.tickCount - o.last <= 5) return false; if (o.ticks >= 20) com.claudemod.ClaudeMod.LOGGER.info("[Claude body] by himself: {} {} ticks, {} of them untold (Body.own)", e.getKey(), o.ticks, o.untold); return true; });
+        own.entrySet().removeIf(e -> { Own o = e.getValue(); if (g.tickCount - o.last <= 5) return false; if (o.ticks >= 20) com.claudemod.ClaudeMod.LOGGER.info("[Claude body] by himself: {} {} ticks, {} of them untold{} (Body.own)", e.getKey(), o.ticks, o.untold, o.why == null ? "" : ": " + o.why); return true; });
         var news = own.entrySet().stream().filter(e -> e.getValue().ticks > 40 && !e.getValue().said).toList(); if (news.isEmpty()) return; news.forEach(e -> e.getValue().said = true);
         if (!reflex.heard()) tell(g, "Your body does this by itself, for 2 s now: " + own(news) + ".", false);
     }

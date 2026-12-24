@@ -218,6 +218,9 @@ final class Way {
     /** Not back through there: this way goes on from the end of one that came by it. (In his own tunnel he looked through all the caves behind him again for each block, 270 ms.) */
     void behind(Step b) { Step d = new Step(b.x, b.y, b.z, b.c); d.cost = -1; d.done = true; steps.put(BlockPos.asLong(b.x, b.y, b.z), d); }
 
+    /** The clouds he keeps out of, and one that shut him off from somewhere. */
+    private List<net.minecraft.world.entity.AreaEffectCloud> clouds; net.minecraft.world.entity.AreaEffectCloud cloud;
+
     static long key(Step a, Step b) { return a.cell().asLong() * 31 + b.cell().asLong(); }
     private void add(Step from, int x, int y, int z, Cell c, double ticks) {
         if (into != null) { leads |= x == into.getX() && y == into.getY() && z == into.getZ(); return; }
@@ -225,6 +228,7 @@ final class Way {
         if (c.kind == Kind.UNSEEN && (from.c.dug || beside && !from.c.wet && roofed(x, y, z))) { // (what he can't see past rock is rock, for all he knows; and so is what's roofed. Beside a step up of soul sand he went from one such cell to the next, 60 s on end)
             if (hands.foot || x != from.x && z != from.z) return; c = new Cell(); c.kind = Kind.UNSEEN; c.dug = true; ticks = 2 * stone + RUN;
         }
+        if (clouds == null) clouds = Cloud.bad(g); var in = clouds.isEmpty() ? null : Cloud.shuts(clouds, from.at(), new Vec3(x + 0.5, c.floor, z + 0.5)); if (in != null) { cloud = in; return; }
         double cost = from.cost + ticks * c.slow + (c.door ? 6 : 0); long k = BlockPos.asLong(x, y, z); Step s = steps.get(k); if (s != null && s.cost <= cost) return;
         double air = c.kind == Kind.SWIM && cell(x, y + 1, z).kind != Kind.AIR ? from.air - ticks : 300; if (air < 20 || c.kind == Kind.UNSEEN && from.air < 180 /* (there and back on one breath: Reflex turns him round then) */) { breath = true; return; }
         s = new Step(x, y, z, c); s.from = from; boolean falls = c.set && x == from.x && z == from.z && from.fell < hands.falls; s.put = from.put + (c.set && !falls ? 1 : 0); s.fell = from.fell + (falls ? 1 : 0); if (!bad.isEmpty() && bad.contains(key(from, s)) || pressed(g, hands.full, from, s)) return;

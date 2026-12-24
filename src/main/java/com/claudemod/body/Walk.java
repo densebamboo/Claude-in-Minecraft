@@ -99,6 +99,8 @@ public final class Walk implements Move {
 
     // ------------------------------------------------------------------ the way
 
+    /** No look for a way before then. */
+    private int again;
     /** How long he looks for a way in one tick, in ns. (A scene makes him slow: in a wide cave a look takes ten ticks and more.) */
     public static long slice = 15_000_000;
     private End plan(ClaudeEntity g, boolean stands) {
@@ -109,15 +111,17 @@ public final class Walk implements Move {
             if (path != null && stands && g.tickCount % 4 == 0 && !kill(g).isEmpty()) { path = null; next = null; } // (he hadn't known of it, or it has come nearer)
             if (path != null && stands && g.tickCount % 4 == 0) for (int n = i + 1; n < path.size() && n <= stop && n < i + 7; n++) if (Way.pressed(g, shy(g), path.get(n - 1), path.get(n)) || Way.hollow(g, path.get(n - 1), path.get(n)) || (n < stop ? !path.get(n).c.door && !Way.now(g, path.get(n)).same(path.get(n).c) : !path.get(n).c.dug && !Way.inWay(g, path.get(n - 1), path.get(n)).isEmpty())) { path = null; next = null; break; } // (it isn't as it was. In a leap he steers by it all the same: without one he pressed nothing, and fell short)
         }
-        if (path == null && !stands) return null;
+        if (path != null && stands && g.tickCount % 4 == 0) { var all = Cloud.bad(g); for (int n = i + 1; !all.isEmpty() && n < path.size() && n < i + 7; n++) if (Cloud.shuts(all, path.get(n - 1).at(), path.get(n).at()) != null) { path = null; next = null; break; } }
+        if (path == null && (!stands || g.tickCount < again)) return null;
         if (next == null) {
             if (path == null) { came = null; seek(g, Way.here(g), -1); }
             else if (!last && g.tickCount - soughtAt >= (i + 8 >= path.size() - 1 ? 5 : 30)) { int n = soughtAt < 0 && step(i + 1).c.dug ? i : Math.min(path.size() - 1, i + 6); seek(g, path.get(n), n); } // (i: he has just dug something out of the next step's way, and sees from here what's under it. Looking on from that step, the way down led back under his feet: 60 ticks for each step of a stair, not 45)
         }
         if (next == null || !next.run(path == null || i + 8 >= path.size() - 1 ? slice : 2_000_000) || !stands) return null; // (his keys in the air belong to the leap: new steps that led back turned him round over the gap, death 23)
         Way w = next; next = null;
-        if (w.end == null || known && w.unseen()) {
+        if (w.end == null || known && w.unseen() || w.unseen() && w.cloud != null && Cloud.has(w.cloud, Vec3.atBottomCenterOf(goal), Cloud.BY - within)) { // (or right where he's to go: 94 blocks about the island, looking for another way there)
             if (since < 0) {
+                if (w.cloud != null) { String on = Cloud.name(g, w.cloud) + " lies on your way, at " + Job.xyz(w.cloud.blockPosition()); Body.why(g, on + ": you wait till it's gone", "{}: he waits (Walk.plan)", on); again = g.tickCount + 20; return null; } // (half a minute at most)
                 if (gasp = g.getAirSupply() < g.getMaxAirSupply() && Body.of(g).reflex.breathes()) return null; // (short of breath nothing is in his reach: he comes up first and looks again. "No way there", 47 under it with a pickaxe in his hand)
                 Way more = foot || known ? null : way(g, Way.here(g), goal, within, ok, 0, 9999); String need = ""; int has = more == null ? 0 : count(g, Walk::builds), falls = more == null ? 0 : count(g, Walk::falls); // (would it do with blocks enough? shortcut: a tick's look, no word of it when that's too short)
                 if (more != null && more.run(15_000_000) && more.end != null) need = ". You'd need " + (more.unseen() ? "at least " : "") + (more.end.put + more.end.fell) + " blocks to set for it, there are " + (has + falls) + " on you" + (falls > 0 ? ", " + falls + " of a kind that falls: good straight up, not over a gap" : "");

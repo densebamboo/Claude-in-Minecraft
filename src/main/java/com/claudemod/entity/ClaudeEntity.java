@@ -395,7 +395,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (e.level() != level() || e.distanceToSqr(this) > 128 * 128 || !(level() instanceof net.minecraft.server.level.ServerLevel sl)) return super.hasLineOfSight(e);
         return com.claudemod.entity.life.Perception.clear(sl, getEyePosition(), e.getEyePosition());
     }
-    private net.minecraft.world.phys.Vec3 last; private net.minecraft.world.level.Level lastIn; private boolean arrived; private int landless;
+    private net.minecraft.world.phys.Vec3 last; private net.minecraft.world.level.Level lastIn; private boolean arrived; private int landless; public boolean landed() { return arrived; }
     /** Just come through a portal or a teleport, and the land round him is still coming: a player looks at "Loading terrain" then, sees nothing and presses nothing. Whoever of us reads a block there makes the server fetch it, or build it, on the spot, and the game finds no creature there yet: he'd pour his lava on a villager or a pet (12-23, 14:03:33, on a person). Stage 3138. Only on arrival: asked all the way, he stood still in the middle of a flight (stage 3120). */
     private boolean loading() {
         var l = serverLevel(); BlockPos at = blockPosition(); if (last == null || lastIn != l || position().distanceToSqr(last) > 256 || !com.claudemod.entity.life.FarSight.there(l, at, at)) arrived = false; last = position(); lastIn = l;

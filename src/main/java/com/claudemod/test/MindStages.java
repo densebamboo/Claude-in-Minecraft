@@ -515,7 +515,7 @@ final class MindStages {
         var m = foes.get(foes.size() - 1); boolean second = foes.size() > 1; String kind = second ? "husk" : "zombie"; int from = second ? mark : 70;
         if (!spots.contains("on")) { spots.add(xyz(c.blockPosition())); if (c.currentTask instanceof Task.Attack a && a.target().equals(m.getUUID())) { spots.add("on"); hitAt = t[0]; } }
         if (second && !m.isRemoved()) { m.setHealth(m.getMaxHealth()); if (spots.contains("on") && t[0] - hitAt >= 10) m.discard(); }
-        var told = api.all().lines().filter(x -> x.contains("[body]") && x.toLowerCase(java.util.Locale.ROOT).contains(kind)).distinct().toList(); // (a turn asked again with his job still running carries the same line again)
+        var told = api.all().lines().filter(x -> x.contains("[body]") && x.toLowerCase(java.util.Locale.ROOT).contains(kind)).distinct().dropWhile(x -> x.contains("New to your eyes")).toList(); // (a turn asked again with his job still running carries the same line again; seen before it struck, it was new to his eyes, after that it isn't)
         if ((m.isAlive() || told.size() < 2 || !com.claudemod.director.ClaudeLife.handsFree(c)) && t[0] < from + 20 * 25) return true;
         if (!spots.contains("on")) off.add("a " + kind + " has hit them, and he never went for it"); else if (told.size() != 2) off.add("he went for the " + kind + " and is at " + xyz(c.blockPosition()) + ", was at " + spots.get(0) + ", and his mind was told of it " + told.size() + " times, not as it began and once it was over");
         else { String a = told.get(0), b = told.get(1); if (!a.contains(who) || spots.stream().noneMatch(a::contains)) off.add("as it begins he doesn't hear for whom and from where: " + a);
@@ -763,7 +763,7 @@ final class MindStages {
             ClaudeBodyTest.check(c.containerMenu == c.inventoryMenu && all.contains("closed the window"), "the window is still open: " + all);
             int put = 0; for (BlockPos q : BlockPos.betweenClosed(anvil.offset(-1, -1, -1), anvil.offset(1, 1, 1))) if (level.getBlockState(q).is(Blocks.COBBLESTONE)) put++;
             ClaudeBodyTest.check(put == 1, "a crouched click with cobblestone put " + put + " of it by the anvil: " + all);
-            for (var e : com.claudemod.mind.Mind.of(c).toolList()) { var x = e.getAsJsonObject(); boolean hands = x.has("input_schema") && !java.util.List.of("look", "know", "say", "stop").contains(x.get("name").getAsString()); ClaudeBodyTest.check(hands == (x.has("input_schema") && x.getAsJsonObject("input_schema").getAsJsonObject("properties").has("why")), "why, on " + x.get("name")); }
+            for (var e : com.claudemod.mind.Mind.of(c).toolList()) { var x = e.getAsJsonObject(); boolean hands = x.has("input_schema") && !java.util.List.of("look", "know", "note", "say", "stop").contains(x.get("name").getAsString()); ClaudeBodyTest.check(hands == (x.has("input_schema") && x.getAsJsonObject("input_schema").getAsJsonObject("properties").has("why")), "why, on " + x.get("name")); }
             done(stage, t, c, level, o, "a sword named in the anvil's window by his own calls, and a crouched click"); return true;
         }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 40, "not through in 40 s; " + c.currentTask + "; told: " + all);

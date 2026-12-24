@@ -466,13 +466,14 @@ public final class Tools {
     }
     /**
      * What lies lower than all the ground about it, up to 12 cells wide, within 16 of him and in his sight: which cells, and how deep if he sees the bottom. (`lay` follows eight lines: of the holes he was to fill in flat sand he
-     * found none, and the one he's with showed him one after another, main 12-24 02:56.) As if water rose in it: the last level that stays in there is its rim.
+     * found none, and the one he's with showed him one after another, main 12-24 02:56.) As if water rose in it: the last level that stays in there is its rim. What would hold it higher than the ground he's on is no hole but a room, its doorway shut by what's over it: there only what lies lower than its floor is one.
      */
     private static String holes(ClaudeEntity g, ServerLevel level) {
         int r = 16, n = 2 * r + 1; BlockPos me = g.blockPosition(); int[] h = new int[n * n]; for (int i = 0; i < h.length; i++) h[i] = floor(level, me.offset(i % n - r, 2, i / n - r));
         var out = new java.util.TreeMap<Double, String>(); boolean[] been = new boolean[h.length];
         for (int s = 0; s < h.length; s++) { if (been[s] || h[s] == Integer.MIN_VALUE) continue;
             List<Integer> all = List.of(); int top = h[s] - 1; for (; top < me.getY(); top++) { var in = under(h, n, s, top + 2); if (in == null) break; all = in; } // (the cell under the rim)
+            if (top == me.getY() && under(h, n, s, top + 2) != null) all = h[s] < top-- ? under(h, n, s, top + 1) : List.of();
             int deep = 0; boolean bottom = false; List<BlockPos> cells = new ArrayList<>();
             for (int i : all) { been[i] = true; BlockPos q = new BlockPos(me.getX() + i % n - r, top, me.getZ() + i / n - r); if (!into(g, level, q, 0.9)) continue; cells.add(q); shown(g, level, q); int d = 1; while (d < top + 1 - h[i] && into(g, level, q.below(d), 0.9)) d++; if (d > deep) { deep = d; bottom = d == top + 1 - h[i] && into(g, level, q.below(d - 1), 0.05); } }
             if (cells.isEmpty()) continue; cells.sort(Comparator.comparingDouble(q -> q.distSqr(me)));

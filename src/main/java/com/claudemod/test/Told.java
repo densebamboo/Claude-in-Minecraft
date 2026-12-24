@@ -129,6 +129,16 @@ final class Told {
         boolean his = com.claudemod.entity.life.DeathLog.itemsOf(c, level, log.get(0)).contains(fell); fell.discard(); log.clear(); ClaudeBodyTest.check(his, "he died again with nothing on him, nearer to his things, and they were no longer his pile's"); MindStages.done(stage, t, c, level, o, "his own list: told by the spot, at a portal, after a death, and still there after a restart"); return true;
     }
 
+    private static int early, there;
+    /** Stage 3138: set down on land nobody has been to, a move of his at the ready. Till that land is let go, and its creatures can be found, he presses nothing; then he goes on with it. */
+    static boolean st3138(int[] stage, int[] t, ClaudeEntity c, net.minecraft.gametest.framework.GameTestHelper h, net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer[] mock) {
+        if (t[0] == 1) { Body.test = true; early = there = 0; } BlockPos o = MindStages.scene(t, 54750, c, h, level, mock), far = o.offset(7000 + c.getRandom().nextInt(200) * 32, 0, 0);
+        if (t[0] == 12) MindStages.lead(said -> ""); if (t[0] == 40) { level.setBlock(far.below(), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 2); c.teleportTo(far.getX() + 0.5, far.getY(), far.getZ() + 0.5);
+            Body.of(c).take(new com.claudemod.body.Move() { @Override public com.claudemod.body.End tick(ClaudeEntity g, com.claudemod.body.Keys k) { if (level.isPositionEntityTicking(g.blockPosition())) there++; else early++; return null; } @Override public String now() { return "a scene"; } }); }
+        if (t[0] < 41 || there < 20 && t[0] < 600) return true; Body.of(c).stop(); Body.test = false; MindStages.rules();
+        ClaudeBodyTest.check(early == 0, "a hand at work for " + early + " ticks on land the game finds no creature in yet"); ClaudeBodyTest.check(there >= 20, "and then he never went on: " + there + " ticks"); MindStages.done(stage, t, c, level, o, "no key on land that isn't let go yet, and then on with it"); return true;
+    }
+
     private static final String WHY = "isn't getting on: you don't get a blow at the zombie"; private static int times;
     /** Stage 3132 (the dragon run of 12-23, 12:09:19: 62 s before two hoglins without a blow, and all he heard after 30 s was "nothing gained"): one hangs in the air over his reach. He hears why within 8 s, once, and the failed end names it. */
     static boolean st3132(int[] stage, int[] t, ClaudeEntity c, net.minecraft.gametest.framework.GameTestHelper h, net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer[] mock) {

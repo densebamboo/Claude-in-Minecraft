@@ -395,9 +395,17 @@ public class ClaudeEntity extends ServerPlayer {
         if (e.level() != level() || e.distanceToSqr(this) > 128 * 128 || !(level() instanceof net.minecraft.server.level.ServerLevel sl)) return super.hasLineOfSight(e);
         return com.claudemod.entity.life.Perception.clear(sl, getEyePosition(), e.getEyePosition());
     }
+    private net.minecraft.world.phys.Vec3 last; private net.minecraft.world.level.Level lastIn; private boolean arrived; private int landless;
+    /** Just come through a portal or a teleport, and the land round him is still coming: a player looks at "Loading terrain" then, sees nothing and presses nothing. Whoever of us reads a block there makes the server fetch it, or build it, on the spot, and the game finds no creature there yet: he'd pour his lava on a villager or a pet (12-23, 14:03:33, on a person). Stage 3138. Only on arrival: asked all the way, he stood still in the middle of a flight (stage 3120). */
+    private boolean loading() {
+        var l = serverLevel(); BlockPos at = blockPosition(); if (last == null || lastIn != l || position().distanceToSqr(last) > 256 || !com.claudemod.entity.life.FarSight.there(l, at, at)) arrived = false; last = position(); lastIn = l;
+        if (arrived || (arrived = com.claudemod.entity.life.FarSight.there(l, at.offset(-16, 0, -16), at.offset(16, 0, 16)) && l.isPositionEntityTicking(at))) { landless = 0; return false; }
+        l.getChunkSource().move(this); if (++landless % 200 == 0) ClaudeMod.LOGGER.warn("[Claude] {} s and the land at {} still isn't all there: he waits for it (ClaudeEntity.loading)", landless / 20, at.toShortString()); return true;
+    }
     @Override
     public void tick() {
         if (pushed != null) { setDeltaMovement(pushed); pushed = null; }
+        if (!level().isClientSide && loading()) return;
         if (!level().isClientSide && tickCount > ClaudeSpawner.clock) ClaudeSpawner.clock = tickCount;
         if (!level().isClientSide) com.claudemod.entity.life.CombatLog.tick(this);
         if (!level().isClientSide && tickCount % 100 == 37) com.claudemod.director.ClaudeLife.noteMyBeds(this);

@@ -512,12 +512,14 @@ public final class Perception {
         if (m.lava.size() > 4096) { m.lava.keySet().removeIf(q -> q.distSqr(me) > 64 * 64); if (m.lava.size() > 4096) m.lava.clear(); }
         if (m.water.size() > 8192) { m.water.keySet().removeIf(q -> q.distSqr(me) > 64 * 64); if (m.water.size() > 8192) m.water.clear(); }
     }
+    /** The cells from there to there, only in land that's there: land just ordered the server waits for at each read (right after a teleport; stages 3176, 3214). */
+    private static Iterable<BlockPos> there(ServerLevel level, BlockPos a, BlockPos b) { return com.google.common.collect.Iterables.filter(BlockPos.betweenClosed(a, b), q -> FarSight.there(level, q.getX() >> 4, q.getZ() >> 4)); }
     /** Each second: the fluid cells within 10 in his view with nothing opaque between (and the known ones there checked again). */
     static void scanFluids(ClaudeEntity g, ServerLevel level) {
         Vec3 eye = g.getEyePosition(), f = g.getViewVector(1f);
         Vec3 r = f.cross(new Vec3(0, 1, 0)); r = r.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : r.normalize(); Vec3 u = r.cross(f).normalize();
         BlockPos c = g.blockPosition(); Fluids m = fl(g);
-        for (BlockPos q : BlockPos.betweenClosed(c.offset(-10, -6, -10), c.offset(10, 6, 10))) {
+        for (BlockPos q : there(level, c.offset(-10, -6, -10), c.offset(10, 6, 10))) {
             boolean fluid = !level.getFluidState(q).isEmpty();
             if (!fluid && !m.lava.containsKey(q) && !m.water.containsKey(q)) continue;
             Vec3 cc = Vec3.atCenterOf(q);
@@ -570,7 +572,7 @@ public final class Perception {
         Vec3 r = f.cross(new Vec3(0, 1, 0)); r = r.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : r.normalize(); Vec3 u = r.cross(f).normalize();
         BlockPos feet = g.blockPosition(), c = BlockPos.containing(eye); var rnd = g.getRandom();
         com.claudemod.director.ClaudeLife.dripCheck(g, level); // (drip lava on his list he hasn't seen yet: checked by sight)
-        for (BlockPos q : BlockPos.betweenClosed(c.offset(-16, 0, -16), c.offset(16, 17, 16))) {
+        for (BlockPos q : there(level, c.offset(-16, 0, -16), c.offset(16, 17, 16))) {
             if (level.getFluidState(q).isEmpty()) continue;
             double y = dripY(level, q); if (Double.isNaN(y) || y <= eye.y) continue; // (none hangs there, or it's under a face he's above)
             Vec3 pt = new Vec3(q.getX() + 0.5, y, q.getZ() + 0.5);
@@ -712,7 +714,7 @@ public final class Perception {
     /** Each second: the hazard blocks within 10 (6 up and down) in his line of sight go on record; a known one seen gone comes off. */
     public static void scanSigns(ClaudeEntity g, ServerLevel level) {
         BlockPos c = g.blockPosition(); Map<BlockPos, String> m = seenSigns(g);
-        for (BlockPos q : BlockPos.betweenClosed(c.offset(-10, -6, -10), c.offset(10, 6, 10))) {
+        for (BlockPos q : there(level, c.offset(-10, -6, -10), c.offset(10, 6, 10))) {
             String hz = com.claudemod.director.ClaudeLife.hazardAt(level, q, level.getBlockState(q));
             if (hz == null && !m.containsKey(q)) continue;
             if (!seesBlock(g, level, q)) continue;

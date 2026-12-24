@@ -140,10 +140,10 @@ public final class Reflex {
         bolts = keeps = false; acts(k); if (!bolts) floor(k); if (!keeps) run = null; else lost();
         if (k.hit != null && !p.onGround() && p.isSprinting() && lands(k.walk, false, k.sprint, 1) && !lands(k.walk, false, false, 0.6)) k.hit = null; // (a blow at a sprint takes four tenths of his pace, Player.attack: in the middle of a leap he fell short by it)
         if (p.tickCount % 5 == 0 && !(Body.of(p).move instanceof Fight)) { warns(); crowd(); }
-        if (p.isInWater() && (p.isUnderWater() || !p.onGround()) && k.walk.lengthSqr() < 1e-6 && !k.jump && !k.sneak && k.work == null && !k.rest && !Window.up(p)) { k.jump = true; because("you tread water, your head over it"); } // (nothing to do, or he's still finding the way: his head stays over the water)
+        if (p.isInWater() && (p.isUnderWater() || !p.onGround()) && k.walk.lengthSqr() < 1e-6 && !k.jump && !k.sneak && k.work == null && !k.rest && !Window.up(p)) { if (here == null) here = p.blockPosition(); if (p.isUnderWater()) Walk.hold(p, k, Vec3.atBottomCenterOf(here)); /* (where he let go, not where he glides to: up through a hole one wide, instead of against the ice beside it) */ k.jump = true; k.sneak = false; because("you tread water, your head over it"); } else here = null; // (nothing to do, or he's still finding the way: his head stays over the water)
     }
     /** What his order has lost to that: ticks without a turn, and where he was at the first of them. He hears it after 8 s, and each time it has doubled (death 28, the dragon run of 12-23: 95 s and 110 blocks away from the hole he was digging, and no word of it; stage 3120). */
-    private Move order; private int lost; private Vec3 left;
+    private Move order; private int lost; private Vec3 left; /** The cell he treads water in. */ private BlockPos here;
     private void lost() {
         Move his = Body.of(p).move; if (his != order) { order = his; lost = 0; } if (his == null) return; if (lost++ == 0) left = p.position();
         var j = com.claudemod.mind.Job.on(p); if (j == null || lost % 160 != 0 || Integer.bitCount(lost / 160) != 1) return;
@@ -488,7 +488,7 @@ public final class Reflex {
         BlockPos eye = BlockPos.containing(p.getEyePosition()); int been = trail.indexOf(eye); if (been >= 0) trail.subList(been + 1, trail.size()).clear(); else if (!trail.isEmpty()) trail.add(eye);
         if (!k.gasp && k.airs > 0 && p.getAirSupply() > k.airs + 30) { up = false; return null; } // (his way ahead gets him to air in time. By the air behind him alone he was turned round half a breath out, three times: the river's bank 6 s ahead, 8 s of breath, and back down into the flooded shaft)
         boolean flat = Keys.fit(p); int each = flat ? 6 : 10; // (ticks for a block: lying flat at a sprint, or upright)
-        if (air == null || p.tickCount - looked > 4) { looked = p.tickCount; // (straight up first: he sees that far through water, and nothing is surer; death 41: the nearest air was a cave under the lake's bed)
+        if (air == null || p.tickCount - looked > 4 || airS > 1 && air.subtract(p.position()).horizontalDistance() < 0.4 && !Vec3.atBottomCenterOf(airAt).multiply(1, 0, 1).equals(air.multiply(1, 0, 1)) /* (over the next cell and not there yet: with no key held for a tick he came upright, and it took him ten to be as fast again) */) { looked = p.tickCount; // (straight up first: he sees that far through water, and nothing is surer; death 41: the nearest air was a cave under the lake's bed)
             BlockPos top = eye; while (!solid(top) && top.getY() - eye.getY() < 64 && !p.level().getFluidState(top).isEmpty()) top = top.above(); boolean clear = !solid(top) && p.level().getFluidState(top).isEmpty(); air = clear ? Vec3.atBottomCenterOf(top) : null; airS = top.getY() - eye.getY(); airAt = top;
             if (!clear || airS * each > p.getAirSupply()) { Vec3 by = way(eye, 40, c -> !solid(c) && (flat || !solid(c.below())), c -> !solid(c) && p.level().getFluidState(c).isEmpty()); if (by != null && (!clear || steps < airS)) { air = by; airS = steps; airAt = end; } }
         }

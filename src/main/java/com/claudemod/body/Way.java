@@ -98,7 +98,7 @@ final class Way {
 
     /** bad: steps his body has found it can't take from where it stood (Walk). */
     Way(ClaudeEntity g, Step from, BlockPos goal, double within, Predicate<Vec3> ok, LongSet bad, Hands hands) {
-        this.hands = hands; this.ok = ok; this.g = g; l = g.serverLevel(); flat = Keys.fit(g); swim = flat ? RUN : 2.8 * RUN;
+        this.hands = hands; this.ok = ok; this.g = g; l = g.serverLevel(); flat = Keys.fit(g); swim = (flat ? 1.43 : 2.8) * RUN;
         BlockState most = l.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator n ? n.generatorSettings().value().defaultBlock() : Blocks.STONE.defaultBlockState(); // (what this world is made of)
         stone = Dig.ticks(g, most, most.getDestroySpeed(l, goal), g.getInventory().getItem(Dig.tool(g, most, null))) + NEAT;
         body = Body.of(g); this.goal = goal; this.within = within; this.bad = bad; me = g.blockPosition(); safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE);
@@ -124,7 +124,7 @@ final class Way {
         if (best != null) return best;
         Cell c = new Cell(); c.kind = Kind.STAND; c.floor = g.getY(); return new Step(b.getX(), b.getY(), b.getZ(), c); // (pressed into something odd: from where he is)
     }
-    Way(ClaudeEntity g) { this.g = g; l = g.serverLevel(); body = Body.of(g); goal = me = g.blockPosition(); flat = Keys.fit(g); swim = flat ? RUN : 2.8 * RUN; within = safe = 0; bad = null; eyes.add(g.getEyePosition()); }
+    Way(ClaudeEntity g) { this.g = g; l = g.serverLevel(); body = Body.of(g); goal = me = g.blockPosition(); flat = Keys.fit(g); swim = (flat ? 1.43 : 2.8) * RUN; within = safe = 0; bad = null; eyes.add(g.getEyePosition()); }
     /** He sees by now that there's nothing there for him to go on by: rock, air, or no room over it. */
     static boolean nothing(ClaudeEntity g, Step s) { Way w = new Way(g); Kind k = w.cell(s.x, s.y, s.z).kind; return k == Kind.SHUT || k == Kind.AIR || k == Kind.UNSEEN && w.roofed(s.from, s.x, s.y, s.z); }
     /** A cell as it is now. */
@@ -403,6 +403,7 @@ final class Way {
                 if (rise <= 1.25 && (walk && !c.low && Math.min(rise, 0.5) <= head || up1 && !over.low) && (!diagonal || cell(tx, y + 1, z).open() && cell(x, y + 1, tz).open())) add(s, tx, y + 1, tz, over, pace * len + (walk ? 0 : 3));
             }
             else if ((over.kind == Kind.UNSEEN || over.kind == Kind.SWIM && !over.lying && !swims) && t.kind == Kind.SHUT && up1) add(s, tx, y + 1, tz, over, pace * len + 3); // (the top of a ladder, a bank)
+            if (swims && flat && t.kind == Kind.SWIM && pull(x, y, z) == 0) for (int up = -1; up < 2; up += 2) { Cell v = cell(tx, y + up, tz); if (v.kind == Kind.SWIM && cell(x, y + up, z).kind == Kind.SWIM && (!diagonal || roomy(tx, y + up, z) && roomy(x, y + up, tz))) add(s, tx, y + up, tz, v, swim * len); } // (up or down as he goes along costs him nothing: like on stairs, a stop at each, it was 12 s for 24 blocks, and he had breath for 7)
             switch (t.kind) {
                 case UNSEEN -> { if (feet(s) == y || !roofed(s, tx, y, tz)) add(s, tx, y, tz, t, pace * len); } // (beside the soul sand he stands on, under a floor or in a wall: he never sees that from there, and stood a second at each block of a wart field)
                 case STAND, SWIM, CLIMB -> { double rise = t.floor - h; if (t.lying && !(swims && (flat || c.lying))) { if (swims) tight = new BlockPos(tx, y, tz); continue; } if (rise <= (c.low ? 0.01 : Math.min(0.6, head)) || rise <= 1.25 && up1 && !t.low) add(s, tx, y, tz, t, (t.wet || t.kind == Kind.SWIM && !swims ? 2.5 * RUN : pace) * len + (rise > 0.6 ? 3 : 0)); }

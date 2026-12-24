@@ -6,6 +6,7 @@ import com.claudemod.entity.life.Owners;
 import com.claudemod.entity.life.Perception;
 import com.claudemod.mind.Job;
 import com.claudemod.mind.Tools;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
@@ -62,6 +63,7 @@ final class Tunnel implements Move {
     @Override public String now() { return "digging " + (toY == null ? "a tunnel " : "stairs ") + way.getName() + ", row " + rows.size() + " at " + Job.xyz(last()) + (now == null ? "" : ", " + now.now()); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
+        if (home == null) home = g.blockPosition();
         if (!open) { var in = Shut.closed(g); String no = in == null ? null : out(g, in); open = in == null; if (no != null) return stops = End.cant(no); } // (till it is open: the skeleton behind it he heard 0.3 s after he had begun, death 1 of 12-23 16:01)
         while (stops == null) { // (the next piece begins in the tick the last one ended)
             if (now instanceof DigOut && runs(g)) continue; // (what a block he broke let in, before the next one)
@@ -162,11 +164,21 @@ final class Tunnel implements Move {
     /** Rubble into that cell; false: nothing it would hold to, or it has been tried. */
     private boolean fill(ClaudeEntity g, BlockPos p) {
         if (left.containsKey(p) || !Way.seen(g, p) || Stream.of(Direction.values()).noneMatch(d -> solid(g, p.relative(d)))) return false;
+        var in = inside(g); if (in.isEmpty()) { BlockPos b = rows.size() > 1 ? rows.get(rows.size() - 2) : home; now = new Walk(() -> b, 0, null, false, theirs); return true; } // (washed out of it: back in first)
+        if (!in.contains(p) && Stream.of(Direction.values()).noneMatch(d -> in.contains(p.relative(d)))) return false; // (shut off from him already)
         var inv = g.getInventory(); var item = inv.items.stream().filter(Tunnel::rubble).map(ItemStack::getItem).max(Comparator.comparingInt(inv::countItem)).orElse(null);
         if (item == null) { stops = End.cant("row " + rows.size() + ": there's no stone or dirt on you to close " + Job.xyz(p) + " with"); return true; }
         ClaudeMod.LOGGER.info("[Claude body] tunnel row {} at {}: {} at {} gets {} (Tunnel.fill)", rows.size(), Job.xyz(last()), Way.name(g.level().getBlockState(p)), Job.xyz(p), Job.id(item));
-        at = p.immutable(); now = new Place(at, (BlockItem) item, s -> true, Job.id(item), !path.contains(at.above())); return true; // (a floor he sets from its edge, as a bridge)
+        at = p.immutable(); now = new Place(at, (BlockItem) item, s -> true, Job.id(item), !path.contains(at.above())).only(v -> in.contains(BlockPos.containing(v.x, v.y + 0.2, v.z))); return true; // (a floor he sets from its edge, as a bridge)
     }
+    /** The open cells of his tunnel that hang together with the one he's in: he closes it from in there. (Death 5 of 12-23 20:58: to a hole his own stone had shut off already he went out through it, into a flooded shaft, and set the next one between himself and his stairs.) */
+    private Set<BlockPos> inside(ClaudeEntity g) {
+        Set<BlockPos> in = new HashSet<>(); var todo = new ArrayDeque<BlockPos>(); for (BlockPos p : List.of(g.blockPosition(), g.blockPosition().above())) if ((path.contains(p) || holes.contains(p) || p.equals(home)) && in.add(p)) todo.add(p);
+        for (BlockPos p; (p = todo.poll()) != null; ) for (Direction d : Direction.values()) { BlockPos q = p.relative(d); if ((path.contains(q) || holes.contains(q) || q.equals(home)) && !solid(g, q) && in.add(q)) todo.add(q); }
+        return in;
+    }
+    /** Where he stood as he began. */
+    private BlockPos home;
     static boolean rubble(ItemStack t) {
         if (!(t.getItem() instanceof BlockItem i) || i.getBlock() instanceof FallingBlock) return false; BlockState s = i.getBlock().defaultBlockState();
         return s.is(Tags.Blocks.COBBLESTONES) || s.is(Tags.Blocks.STONES) || s.is(Tags.Blocks.NETHERRACKS) || s.is(Tags.Blocks.END_STONES) || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(BlockTags.BASE_STONE_NETHER) || s.is(BlockTags.DIRT);

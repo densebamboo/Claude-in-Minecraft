@@ -36,6 +36,7 @@ final class BodyJobStages {
         if (stage == 3182) return falls(l, c, level, o);
         if (stage == 3183) return once(l, c, level, o);
         if (stage == 3184) return modded(l, c, level, o);
+        if (stage == 3187) return drowns(l, c, level, o);
         if (stage == 3176) return kept(l, c, level, o, () -> tree.accept(TreeFeatures.OAK, 2));
         l.add(new WalkStages.Leg("three logs", o.offset(-3, 0, 0), p, WalkStages.run(8) + 3 * 16 + 40, null, () -> { kit.run(); tree.accept(TreeFeatures.OAK, 2); }, collect("#logs", 3), () -> pack.countItem(Items.OAK_LOG) == 3));
         for (var k : Map.of("a whole oak", TreeFeatures.OAK, "a whole birch", TreeFeatures.BIRCH, "a whole spruce", TreeFeatures.SPRUCE, "a big oak", TreeFeatures.FANCY_OAK, "an acacia", TreeFeatures.ACACIA, "a cherry", TreeFeatures.CHERRY).entrySet())
@@ -118,6 +119,33 @@ final class BodyJobStages {
         c.teleportTo(level, far.getX() + 0.5, far.getY(), far.getZ() + 0.5, -90f, 28.4f); her.teleportTo(level, far.getX() + 4.5, far.getY(), far.getZ() + 0.5, 0f, 0f);
         boolean found = level.getEntitiesOfClass(net.minecraft.world.entity.player.Player.class, her.getBoundingBox().inflate(1)).contains(her); var e = com.claudemod.entity.life.Harm.click(c, new ItemStack(Items.LAVA_BUCKET), null);
         com.claudemod.ClaudeMod.LOGGER.info("[walk] just arrived: the game's search finds them {}, the guard {}", found, e == null ? "nobody" : e.getName().getString()); return e == her;
+    }
+    /** Death 5 of the run (12-23 20:58): his stairs to the stronghold came out in a flooded shaft. His land, from the save: x from 656, y from 30, z from -1880. */
+    private static BlockPos his(BlockPos o, int x, int y, int z) { return o.offset(x - 656, y - 30, z + 1880); }
+    /** shut: down to row 30, closed as he had closed it; else to row 28, and what's before him he hasn't dug yet. */
+    private static void shaft(ServerLevel level, BlockPos o, boolean shut) {
+        BlockState water = Blocks.WATER.defaultBlockState(), air = Blocks.AIR.defaultBlockState(), rubble = Blocks.COBBLESTONE.defaultBlockState(); WalkStages.fill(level, o.offset(-9, 0, -12), o.offset(10, 20, 14), Blocks.STONE.defaultBlockState());
+        for (int n = 18; n <= (shut ? 30 : 28); n++) WalkStages.fill(level, his(o, 656, 70 - n, -1850 - n), his(o, 657, 73 - n, -1850 - n), air);
+        for (int[] b : new int[][] {{657, 39, -1884, 657, 39, -1879}, {655, 40, -1884, 657, 40, -1881}, {656, 40, -1885, 657, 41, -1884}, {655, 41, -1883, 657, 42, -1881}, {656, 42, -1885, 657, 43, -1882}, {656, 43, -1881, 656, 43, -1881}, {656, 44, -1886, 657, 44, -1882}, {656, 45, -1886, 657, 45, -1883}, {656, 46, -1886, 657, 46, -1886}}) WalkStages.fill(level, his(o, b[0], b[1], b[2]), his(o, b[3], b[4], b[5]), water);
+        level.setBlock(his(o, 657, 38, -1884), Blocks.MAGMA_BLOCK.defaultBlockState(), 3); if (!shut) return;
+        for (int[] b : new int[][] {{656, 43, -1881}, {656, 42, -1881}, {657, 42, -1881}, {655, 41, -1881}, {657, 41, -1881}, {656, 40, -1881}, {657, 40, -1881}, {657, 39, -1881}, {657, 39, -1880}, {657, 40, -1879}, {656, 41, -1880}, {656, 41, -1879}}) level.setBlock(his(o, b[0], b[1], b[2]), rubble, 3);
+    }
+    /** Out of his stairs into the shaft, and what he had set behind him. */
+    static void swept(ClaudeEntity c, ServerLevel level, BlockPos o, int n, int air) {
+        BlockPos up = his(o, 656, 43, -1881), to = his(o, 656, 42, n < 4 ? -1880 : n < 9 ? -1881 : -1882); if (n == 3) for (BlockPos q : List.of(up, up.below())) level.setBlock(q, Blocks.WATER.defaultBlockState(), 3);
+        c.teleportTo(level, to.getX() + 0.5, to.getY(), to.getZ() + 0.5, 180f, 0f); if (n < 9) c.setAirSupply(300); if (n == 14) { for (BlockPos q : List.of(up, up.below())) level.setBlock(q, Blocks.COBBLESTONE.defaultBlockState(), 3); c.setAirSupply(air); }
+    }
+    private static List<WalkStages.Leg> drowns(List<WalkStages.Leg> l, ClaudeEntity c, ServerLevel level, BlockPos o) {
+        var pack = c.getInventory(); Runnable kit = () -> { pack.add(new ItemStack(Items.IRON_PICKAXE)); pack.add(new ItemStack(Items.COBBLESTONE, 64)); pack.add(new ItemStack(Items.DIRT, 27)); pack.add(new ItemStack(Items.TORCH, 7)); };
+        java.util.function.BooleanSupplier dry = () -> c.isAlive() && c.getHealth() >= 20 && !c.isUnderWater() && !WalkStages.words().contains("by drown") && !WalkStages.words().contains("You died");
+        BlockPos in = his(o, 656, 42, -1880), from = his(o, 656, 42, -1878);
+        l.add(new WalkStages.Leg("his stairs into a flooded shaft", from, from, 2400, null, () -> { kit.run(); shaft(level, o, false); }, tunnel("north", "\"to_y\":" + (o.getY() + 6) + ",\"from\":\"" + MindStages.xyz(his(o, 656, 41, -1879)) + "\""), () -> dry.getAsBoolean() && !WalkStages.strayed && !WalkStages.words().contains("no air you could get to")));
+        l.add(new WalkStages.Leg("shut out in a flooded shaft, no order", in, in, 400, null, () -> { kit.run(); shaft(level, o, true); }, "", dry));
+        l.add(new WalkStages.Leg("shut out in a flooded shaft, told to dig", in, in, 400, null, () -> { kit.run(); shaft(level, o, true); }, MindStages.call("a1", "dig", "\"at\":\"" + MindStages.xyz(his(o, 656, 43, -1881)) + "\""), () -> c.isAlive() && !c.isUnderWater() && !WalkStages.words().contains("You died") && c.jobs.peekLast().result.startsWith("done")));
+        java.util.function.Consumer<net.minecraft.world.level.block.Block> pool = b -> { WalkStages.fill(level, o.offset(-9, 0, -12), o.offset(10, 24, 14), Blocks.AIR.defaultBlockState()); WalkStages.fill(level, o.offset(-4, 0, -4), o.offset(5, 14, 4), Blocks.BEDROCK.defaultBlockState()); WalkStages.fill(level, o.offset(0, 1, 0), o.offset(1, 14, 0), Blocks.WATER.defaultBlockState()); level.setBlock(o.offset(2, 8, 0), b.defaultBlockState(), 3); };
+        l.add(new WalkStages.Leg("afloat, seven down, nothing to stand on", o.offset(-2, 15, 0), o, 400, null, () -> { kit.run(); pool.accept(Blocks.SANDSTONE); }, MindStages.call("a1", "dig", "\"at\":\"" + MindStages.xyz(o.offset(2, 8, 0)) + "\""), () -> level.getBlockState(o.offset(2, 8, 0)).liquid()));
+        l.add(new WalkStages.Leg("afloat, longer than a breath", o.offset(-2, 15, 0), o, 400, "one breath lasts 15", () -> { pack.add(new ItemStack(Items.STONE_PICKAXE)); pool.accept(Blocks.DEEPSLATE); }, MindStages.call("a1", "dig", "\"at\":\"" + MindStages.xyz(o.offset(2, 8, 0)) + "\""), () -> c.getHealth() >= 20));
+        return l;
     }
     /** Stairs and level tunnels, two wide to the east, and what they leave behind them. */
     private static List<WalkStages.Leg> mines(List<WalkStages.Leg> l, ClaudeEntity c, ServerLevel level, BlockPos o) {

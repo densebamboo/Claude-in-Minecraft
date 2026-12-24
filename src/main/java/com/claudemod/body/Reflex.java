@@ -414,7 +414,7 @@ public final class Reflex {
         return "you get out of the block you're in";
     }
     private boolean buried;
-    private Walk aside; private int noWay;
+    private Walk aside; private int noWay, noAir; private Dig back; private BlockPos shuts;
     /** Lava, fire, powder snow, a block he's in, no air: the way out, till he's out. Null: none of it. */
     private String out(Keys k) {
         BlockPos at = p.blockPosition(); var clouds = Cloud.bad(p); var in = clouds.stream().filter(c -> Cloud.has(c, p.position().subtract(0, p.onGround() ? 0 : Math.clamp(p.getY() - c.getY(), 0, 0.8), 0), 0.2)).findFirst().orElse(null); if (in != null && !p.isInLava()) { /* (in a jump out of it too: over it he let go of the keys, and hopped at a step one high for 8 s) */ Vec3 to = way(at, 14, c -> !solid(c) && !solid(c.above()) && (solid(c.below()) || solid(c.below(2))), c -> stands(c) && clouds.stream().noneMatch(x -> Cloud.has(x, Vec3.atBottomCenterOf(c), 0.8))); String of = "the " + Cloud.name(p, in); if (to != null) { go(k, to); k.jump = to.y > p.getY() + p.maxUpStep(); return "you get out of " + of; }
@@ -438,8 +438,12 @@ public final class Reflex {
         BlockPos last = trail.isEmpty() ? null : trail.get(0); if (air == null && last != null && !solid(last) && p.level().getFluidState(last).getHeight(p.level(), last) < 0.9 /* (its top, or thin water: his head was out of that) */ && trail.stream().noneMatch(this::solid)) { air = Vec3.atBottomCenterOf(trail.get(Math.max(0, trail.size() - 3))); airS = trail.size(); airAt = last; } // (the way he came, however far: in a wide lake the look round him ends after 6000 cells, some 12 blocks)
         if (air == null) {
             if (p.getAirSupply() <= said) { said = p.getAirSupply() > 100 ? 100 : -100; Body.tell(p, "You're under water, and there's no air you could get to that you know of. Your breath lasts " + Math.max(0, p.getAirSupply() / 20) + " s more." + (last == null ? "" : " The last you had was at " + Fight.at(Vec3.atLowerCornerOf(last)) + ", " + Math.round(Math.sqrt(last.distSqr(eye))) + " off: the way back to it is shut."), true); }
-            return null;
+            // a block stands where his eyes came through: he breaks it, the one nearest to him first
+            BlockPos shut = null; for (BlockPos c : trail) if (solid(c)) shut = c; if (shut == null || p.tickCount < noAir) return null; if (back == null || !shut.equals(shuts)) { back = new Dig(shuts = shut, null, true); }
+            String it = "the " + Way.name(p.level().getBlockState(shut)) + " at " + Fight.at(Vec3.atLowerCornerOf(shut)); go(k, null); End e = back.tick(p, k); if (e == null || e.ok()) return "you break " + it + ", which shuts you off from the air";
+            back = null; noAir = p.tickCount + 40; Body.why(p, it + " shuts you off from the air, and you can't get it out of the way: " + e.says(), "{} shuts him off from the air: {} (Reflex.out)", it, e.says()); return null;
         }
+        back = null;
         if (!up && !k.gasp && p.getAirSupply() > airS * each + 30) return null; up = true; go(k, air); if (k.walk.length() < 0.1) k.walk = Vec3.ZERO; Walk.dive(p, k, air.y + (flat ? 0.2 : -0.92) /* (that cell is for his eyes: upright his feet are one lower. Death 65: his head against the ice, 13 s) */ - p.getY() - 3.2 * p.getDeltaMovement().y); k.sneak &= !p.onGround(); /* (or it keeps him from stepping off the rim of the hole he's to go down) */ return "you swim for air, at " + Fight.at(Vec3.atLowerCornerOf(airAt)) + (airAt.getY() > eye.getY() ? ", " + (airAt.getY() - eye.getY()) + " up" : "");
     }
     /** A block of his in there, where the lava has just come in beside him. False: none on him, or he can't click it. */

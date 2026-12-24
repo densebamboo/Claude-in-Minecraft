@@ -41,6 +41,9 @@ final class Place implements Move {
     /** ok: how it's to stand. foot: he gets to it with nothing broken and nothing else set down. */
     Place(BlockPos at, BlockItem item, Predicate<BlockState> ok, String what, boolean foot) { this.foot = foot; this.at = at; this.item = item; this.ok = ok; this.what = what; }
 
+    /** Only from where that holds. */
+    Place only(Predicate<Vec3> from) { only = from; return this; }
+    private Predicate<Vec3> only = v -> true;
     /** From that cell and no other: with a jump, or out over its edge. */
     Place from(BlockPos cell) { this.cell = cell; return this; }
 
@@ -53,7 +56,7 @@ final class Place implements Move {
         End there = Way.seen(g, at) && s.getBlock().asItem() == item && ok.test(s) ? End.done(Way.name(s) + " stands at " + spot + " already") : null; // (what's already so is done: what he ordered behind it goes on)
         int slot = slot(g, t -> t.is(item)); if (slot < 0) return there != null ? there : End.cant("there's no " + Job.id(item) + " on you");
         ItemStack t = g.getInventory().getItem(slot); Entity by = in(g, at);
-        BlockHitResult h = by == g ? null : click(g, g.getEyePosition(), at, t, ok);
+        BlockHitResult h = by == g || !only.test(g.position()) ? null : click(g, g.getEyePosition(), at, t, ok);
         if (cell != null) { Vec3 v = stretch(g, cell, at, t, ok); boolean out = v != null && v.y == cell.getY(); k.sneak |= out; if (h == null) { if (v == null || jumps++ > 60) return End.cant("there's nothing in your reach to set a block against there"); if (out) k.walk = v.subtract(g.position()).multiply(1, 0, 1); else up(g, k, cell); return null; } }
         if (h != null) { walk = null; if (by != null && !by.isAlive()) return null; /* (what he just killed is in the way for a second more) */ if (by != null) return End.cant("the " + by.getName().getString() + " is standing in " + spot); set(g, k, h, slot, r -> how = r); return null; }
         if (jumps < 40 && by == g && at.equals(g.blockPosition()) && s.canBeReplaced() && g.level().noCollision(g, g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(Vec3.atBottomCenterOf(at.above())))) { jumps++; walk = null; up(g, k, at); return null; } // (two seconds of it: on honey he doesn't get that high, and steps aside)
@@ -61,7 +64,7 @@ final class Place implements Move {
             if (!s.canBeReplaced() && Direction.stream().allMatch(f -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at).relative(f, 2), at, t, at, f, Vec3.atCenterOf(at).relative(f, 0.5)) == null)) { BlockPos free = there != null ? null : Station.room(g, t); return there != null ? there : End.cant(Way.name(s) + " stands at " + spot + (free == null ? "" : "; free beside you is " + Job.xyz(free))); }
             if (Direction.stream().allMatch(d -> g.level().getBlockState(at.relative(d)).getShape(g.level(), at.relative(d)).isEmpty())) return End.cant("there's nothing beside " + spot + " to set it against");
         }
-        if (walk == null) walk = new Walk(() -> at, 6, v -> !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && click(g, Dig.eye(g, v), Dig.eye(g, v).y - v.y, at, t, ok) != null, foot, false).known(foot);
+        if (walk == null) walk = new Walk(() -> at, 6, v -> only.test(v) && !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && click(g, Dig.eye(g, v), Dig.eye(g, v).y - v.y, at, t, ok) != null, foot, false).known(foot);
         End e = walk.tick(g, k); return e == null || e.ok() ? null : End.cant("you find no spot round " + spot + " to stand on from where a click sets " + what + " down there: " + e.says());
     }
 

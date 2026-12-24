@@ -94,7 +94,8 @@ public final class DeathLog {
         StringBuilder sb = new StringBuilder(whatOf(fell));
         List<Death> l = of(g);
         boolean burnt = level.getFluidState(at).is(net.minecraft.tags.FluidTags.LAVA) || level.getFluidState(at.above()).is(net.minecraft.tags.FluidTags.LAVA); // items in lava burn at once (Day to Day 11-05: after his 13:28 death in a lava sea he planned a trip back for a pile that was ash)
-        Death nd = new Death(level.dimension().location().getPath(), at.immutable(), level.getGameTime(), sb.toString(), fell.isEmpty() ? "nothing fell" : burnt ? "gone (burnt: he died in lava)" : "pending", 0); if (g.mind != null) nd.how = g.mind.diedOf;
+        long time = level.getGameTime(); for (Death d : l) if (d.time == time) time++; // (its things say by it which death they fell at)
+        Death nd = new Death(level.dimension().location().getPath(), at.immutable(), time, sb.toString(), fell.isEmpty() ? "nothing fell" : burnt ? "gone (burnt: he died in lava)" : "pending", 0); if (g.mind != null) nd.how = g.mind.diedOf;
         nd.biome = level.getBiome(at).unwrapKey().map(k -> k.location().getPath()).orElse(""); // (his F3 where he fell)
         int[] th = threatsAt(g, at, true); nd.threat = th[0]; nd.creepers = th[1]; nd.dayGone = th[2]; nd.kinds = kindsAt(g, at, true); nd.hit = hitAt(g, at, true); nd.checked = true; l.add(nd); nd.marked = true; for (ItemEntity i : fell) i.getPersistentData().putLong(FELL, nd.time);
         while (l.size() > 20) l.remove(0); // ponytail: the last 20 deaths

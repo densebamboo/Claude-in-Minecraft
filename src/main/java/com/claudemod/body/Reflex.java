@@ -77,12 +77,12 @@ public final class Reflex {
     java.util.List<Way.Shy> shy() { return foes().stream().limit(8) /* shortcut: the nearest eight; at night on open ground he knows of thirty, and each step he looks at adds them up */.map(m -> { double d = hurts(m); return new Way.Shy(net.minecraft.world.phys.AABB.ofSize(at(m), 0, 0, 0), shoots(m) ? 16 : 2, 80 * d * d / has()); }).toList(); }
     private java.util.List<Mob> foes() { return Perception.known(p, Mob.class, m -> m.getTarget() == p || com.claudemod.director.MobCard.threat(m, p)); }
     float has() { return p.getHealth() + p.getAbsorptionAmount(); }
-    /** Those on that way, when a hit of each together kills him, or one's throws him down there. on: where he goes on from the end of it, as far as he knows. Not one he was told of before he gave the order he's at. */
+    /** Those on that way, when a hit of each together kills him, or one's throws him down there. on: where he goes on from the end of it, as far as he knows. */
     java.util.List<Mob> kill(java.util.List<Way.Step> way, Vec3 on) {
-        var by = foes().stream().filter(m -> !braves(m)).filter(m -> {
+        var by = foes().stream().filter(m -> {
             if (on != null) { Vec3 end = way.get(way.size() - 1).at(), go = on.subtract(end).normalize(); for (int n = 1; n <= Math.min(8, on.distanceTo(end)); n++) if (near(m, end.add(go.scale(n)))) return true; }
-            return way.stream().anyMatch(s -> hits(java.util.List.of(m), s.at())); }).toList();
-        if (by.stream().mapToDouble(this::hurts).sum() >= has()) return by; return by.stream().filter(m -> { double far = at(m).distanceTo(p.position()) - (!shoots(m) && tosses(m, p.position()) ? 2 : 0); /* (it could throw him down where he stands as it is: a step along that edge is no worse, and he set no block at a deck's end any more; a shot reaches all of that edge) */ return way.stream().anyMatch(s -> s.at().distanceTo(at(m)) < far && tosses(m, s.at()) && hits(java.util.List.of(m), s.at())); }).toList();
+            return way.stream().anyMatch(s -> hits(m, s.at())); }).toList();
+        if (by.stream().mapToDouble(this::hurts).sum() >= has()) return by; return by.stream().filter(m -> { double far = at(m).distanceTo(p.position()) - (!shoots(m) && tosses(m, p.position()) ? 2 : 0); /* (it could throw him down where he stands as it is: a step along that edge is no worse, and he set no block at a deck's end any more; a shot reaches all of that edge) */ return way.stream().anyMatch(s -> s.at().distanceTo(at(m)) < far && tosses(m, s.at()) && hits(m, s.at())); }).toList();
     }
     /** He was told of that one, and has given his word since: what he says then counts, for as long as he's at it, and five seconds more for the next. */
     private boolean braves(Mob m) { Body b = Body.of(p); if (b.move == null && p.tickCount - b.word > 100) return false; Integer told = deadly.get(m); int[] on = known.get(m); return told != null && b.read > told && b.read - told < 1200 || on != null && b.read > on[0] && b.read - on[1] < 100; }
@@ -90,8 +90,7 @@ public final class Reflex {
     private final Map<Mob, int[]> known = new java.util.WeakHashMap<>();
     /** Nearer than he is now, and as near as it shoots, or as it comes up while he sees it, stops and turns. */
     private boolean near(Mob m, Vec3 v) { return v.distanceTo(at(m)) < Math.min(at(m).distanceTo(p.position()), shoots(m) ? 16 : 2 + 30 * Math.pow(m.getAttributeValue(Attributes.MOVEMENT_SPEED), 2) * 2.16); }
-    boolean hits(java.util.List<Mob> by, Vec3 v) { return by.stream().anyMatch(m -> near(m, v) && seen(java.util.List.of(m), v)); }
-    boolean seen(java.util.List<Mob> by, Vec3 at) { return by.stream().anyMatch(m -> Keys.open(p, eye(m), at.add(0, 1.62, 0))); }
+    private boolean hits(Mob m, Vec3 v) { return near(m, v) && Keys.open(p, eye(m), v.add(0, 1.62, 0)); }
     /** He's told of them now; false: he was already, of all of them. */
     boolean news(java.util.List<Mob> by) { boolean is = by.stream().anyMatch(m -> !deadly.containsKey(m) || p.tickCount - deadly.get(m) > 1200); for (Mob m : by) if (is) deadly.put(m, p.tickCount); return is; }
     private final Map<Mob, Integer> deadly = new java.util.WeakHashMap<>();

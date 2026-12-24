@@ -521,7 +521,7 @@ public final class Tools {
     static String boxes(ClaudeEntity g) { String s = com.claudemod.entity.life.ChestLedger.describe(g, (ServerLevel) g.level(), 6); return s.isEmpty() ? "" : " Lying in what you've opened: " + s + "."; }
     static String back(ClaudeEntity g) {
         BlockPos q = g.getRespawnPosition(); var dim = q == null ? net.minecraft.world.level.Level.OVERWORLD : g.getRespawnDimension(); String how = q == null ? "where the world begins, " : "by the bed or anchor you last used, "; if (q == null) q = g.getServer().overworld().getSharedSpawnPos();
-        return " If you die you come back " + how + (dim == g.level().dimension() ? spot(g, q) : Job.xyz(q) + " in the " + dim.location().getPath()) + ".";
+        return " If you die you come back " + how + (dim == g.level().dimension() ? spot(g, q) : Job.xyz(q) + " in " + Job.the(dim)) + ".";
     }
     private static String spot(ClaudeEntity g, BlockPos q) { return Job.xyz(q) + ", " + (int) Math.sqrt(q.distToCenterSqr(g.position())) + " off"; }
 
@@ -553,7 +553,7 @@ public final class Tools {
     static String stack(ItemStack s) { return s.getCount() + " " + Knowledge.id(s.getItem()); }
     /** Where he stands and how he is, in a line. */
     public static String you(ClaudeEntity g) {
-        String in = com.claudemod.entity.life.FarSight.in(g, g.blockPosition()); return "You're at " + Job.xyz(g.blockPosition()) + " in the " + g.level().dimension().location().getPath() + ", " + com.claudemod.director.PlaceCard.biomeAt((ServerLevel) g.level(), g.blockPosition()) + (in.isEmpty() ? "" : ", in what looks like " + in) + ", health " + (int) Math.ceil(g.getHealth()) + ", food " + g.getFoodData().getFoodLevel() + (g.isSleeping() ? ", asleep in bed" : "") + sky(g) + (Hands.windowOpen(g) ? ", a window open" : "") + "." + com.claudemod.body.Body.feels(g) + now(g, true)
+        String in = com.claudemod.entity.life.FarSight.in(g, g.blockPosition()); return "You're at " + Job.xyz(g.blockPosition()) + " in " + Job.the(g.level().dimension()) + ", " + com.claudemod.director.PlaceCard.biomeAt((ServerLevel) g.level(), g.blockPosition()) + (in.isEmpty() ? "" : ", in what looks like " + in) + ", health " + (int) Math.ceil(g.getHealth()) + ", food " + g.getFoodData().getFoodLevel() + (g.isSleeping() ? ", asleep in bed" : "") + sky(g) + (Hands.windowOpen(g) ? ", a window open" : "") + "." + com.claudemod.body.Body.feels(g) + now(g, true)
                 + (g.getInventory().armor.stream().allMatch(ItemStack::isEmpty) ? " No armor on." : "") + (g.getInventory().contains(s -> s.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SHIELD_BLOCK)) ? "" : " No shield.") + arm(g) + eat(g) + (worn(g).isEmpty() ? "" : " Worn and in your other hand: " + String.join(", ", worn(g)) + ".") + " In hand: " + (g.getMainHandItem().isEmpty() ? "nothing" : Knowledge.id(g.getMainHandItem().getItem())) + "."
                 + (com.claudemod.body.Fight.drops(g).isEmpty() ? "" : " A drop right beside you: " + com.claudemod.body.Fight.drops(g) + ".") + (after(g).isEmpty() ? "" : " Near you:" + after(g).substring(5) + ".");
     }
@@ -589,7 +589,7 @@ public final class Tools {
         var falls = Math.abs(top.getY() - g.getBlockY()) > 10 ? net.minecraft.world.level.biome.Biome.Precipitation.NONE : level.getBiome(top).value().getPrecipitationAt(top);
         return switch (falls) { case RAIN -> ", raining"; case SNOW -> ", snowing"; case NONE -> ""; } + (level.isThundering() ? ", a thunderstorm" : "");
     }
-    static String death(ClaudeEntity g) { var at = g.getLastDeathLocation().orElse(null); return at == null ? "" : " at " + Job.xyz(at.pos()) + " in the " + at.dimension().location().getPath(); }
+    static String death(ClaudeEntity g) { var at = g.getLastDeathLocation().orElse(null); return at == null ? "" : " at " + Job.xyz(at.pos()) + " in " + Job.the(at.dimension()); }
     /** All he carries; what he wears and holds is in his line about himself. */
     static String has(ClaudeEntity g) { return " On you: " + (pack(g).isEmpty() ? "nothing" : String.join(", ", pack(g))) + "."; }
     /** How things stand as his conversation begins. */

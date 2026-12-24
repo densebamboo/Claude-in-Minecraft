@@ -234,6 +234,8 @@ public final class Job {
     }
     public static String id(Item i) { var k = BuiltInRegistries.ITEM.getKey(i); return k.getNamespace().equals("minecraft") ? k.getPath() : k.toString(); }
     static String secs(int ticks) { return ticks < 200 ? String.format(java.util.Locale.ROOT, "%.1f s", ticks / 20.0) : ticks / 20 + " s"; }
+    /** "the nether", "the overworld". */
+    public static String the(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> world) { return "the " + world.location().getPath().replaceFirst("^the_", ""); }
     public static String xyz(BlockPos p) { return p.getX() + " " + p.getY() + " " + p.getZ(); }
     /** A part of his work in words. */
     public static String say(ClaudeEntity g, Task t) {

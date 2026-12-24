@@ -54,7 +54,7 @@ final class Way {
     static final class Cell {
         Kind kind = Kind.AIR; double floor, slow = 1; boolean stair, door, wet, low, lying; BlockState why; BlockPos at;
         /** His hands' doing: something had to go to stand there, a block of his had to go under it. */
-        boolean dug, set, /** Sand or gravel with nothing to hold it: whatever moves beside it, down it goes. */ loose;
+        boolean dug, set, /** Sand or gravel with nothing to hold it: whatever moves beside it, down it goes. */ loose, /** He comes down there into his own bucket of water. */ poured;
         boolean open() { return kind != Kind.SHUT && kind != Kind.UNSEEN; }
         boolean same(Cell o) { return kind == o.kind && door == o.door && low == o.low && Math.abs(floor - o.floor) < 0.01; }
     }
@@ -219,7 +219,7 @@ final class Way {
     }
     /** The ticks it'll take him in all, as far as he can tell (NEAT is a price, not time). */
     double time() {
-        double t = end.cost - end.risk + left(end.x, end.y, end.z, unseen() ? end.c : null, stone - NEAT);
+        double t = end.cost - end.risk + left(end.x, end.y, end.z, unseen() ? end.c : null, (unseen() && end.c.dug && end.from != null ? rock(end.from) : stone) - NEAT);
         for (Step s = end; s.from != null; s = s.from) t -= neat(g, s); return t;
     }
     /** The same for the rest of a way, from that step on. */
@@ -279,19 +279,21 @@ final class Way {
         if (into != null) { leads |= x == into.getX() && y == into.getY() && z == into.getZ(); return; }
         boolean beside = x != from.x || z != from.z;
         if (c.kind == Kind.UNSEEN && (from.c.dug || beside && !from.c.wet && roofed(x, y, z))) { // (what he can't see past rock is rock, for all he knows; and so is what's roofed. Beside a step up of soul sand he went from one such cell to the next, 60 s on end)
-            if (hands.foot || x != from.x && z != from.z) return; c = new Cell(); c.kind = Kind.UNSEEN; c.dug = true; ticks = 2 * stone + RUN;
+            if (hands.foot || x != from.x && z != from.z) return; c = new Cell(); c.kind = Kind.UNSEEN; c.dug = true; ticks = 2 * rock(from) + RUN;
         }
         if (clouds == null) clouds = Cloud.bad(g); var in = clouds.isEmpty() ? null : Cloud.shuts(clouds, from.at(), new Vec3(x + 0.5, c.floor, z + 0.5)); if (in != null) { cloud = in; return; }
         double cost = from.cost + ticks * c.slow + (c.door ? 6 : 0); long k = BlockPos.asLong(x, y, z); Step s = steps.get(k); if (s != null && s.cost <= cost) return;
         double air = c.kind == Kind.SWIM && cell(x, y + 1, z).kind != Kind.AIR ? from.air - ticks : 300; if ((air < 20 || c.kind == Kind.UNSEEN && from.air < 180 /* (there and back on one breath: Reflex turns him round then) */) && body.reflex.breathes() /* (else there's none to turn round to: held where he was, he drowned three blocks from ground he could have dug his way out from, death 5 of 12-23) */) { breath = true; return; }
         s = new Step(x, y, z, c); s.from = from; boolean falls = c.set && x == from.x && z == from.z && from.fell < hands.falls; s.put = from.put + (c.set && !falls ? 1 : 0); s.fell = from.fell + (falls ? 1 : 0); if (!bad.isEmpty() && bad.contains(key(from, s)) || pressed(g, hands.full, from, s)) return;
         s.hurt = from.hurt + hurts; double risk = past(hands.full, from.at(), s.at()) + (beside && (c.set && deadly(new BlockPos(x, y - 1, z)) /* (into the lava itself too: ten blocks he laid through it, and what's under those he can't see) */ || c.loose && deadly(new BlockPos(x, y - 2, z))) ? fall() : 0) + harm(s.hurt) - harm(from.hurt); Step had = steps.get(k); if (risk == Double.POSITIVE_INFINITY || had != null && had.cost <= cost + risk) return;
-        s.risk = from.risk + risk; s.cost = cost + risk; s.air = air; s.left = left(x, y, z, null, stone); if (c.kind == Kind.UNSEEN) { double on = past(hands.full, s.at(), goal.getCenter()); s.more = left(x, y, z, c, stone) - s.left + (c.dug ? 0 : hands.lost + hands.vain * s.left /* (that much farther than it looks it has been so far: he looks round it, not on and on away from it) */) + (on < 1e9 ? on : 0); /* (round that corner stand two he has heard) */ } steps.put(k, s); open.add(s);
+        s.risk = from.risk + risk; s.cost = cost + risk; s.air = air; s.left = left(x, y, z, null, stone); if (c.kind == Kind.UNSEEN) { double on = past(hands.full, s.at(), goal.getCenter()); s.more = left(x, y, z, c, c.dug ? rock(from) : stone) - s.left + (c.dug ? 0 : hands.lost + hands.vain * s.left /* (that much farther than it looks it has been so far: he looks round it, not on and on away from it) */) + (on < 1e9 ? on : 0); /* (round that corner stand two he has heard) */ } steps.put(k, s); open.add(s);
     }
 
     // ------------------------------------------------------------------ with his hands
 
     private final Long2DoubleOpenHashMap prices = new Long2DoubleOpenHashMap();
+    /** Ticks for a block he can't see, coming from there: as for the one he digs out there. (An obsidian tower was common stone to him from the next block on, 42 s each; behind the grass at his bare hands too.) */
+    private double rock(Step from) { double t = from.c.dug ? Math.max(price(from.x, from.y, from.z), price(from.x, from.y + 1, from.z)) : 0; return t > 0 && t < 1e6 ? t : stone; }
     /** What stands there; nothing, where the land has gone since he looked (a search goes on over many ticks, and the server waits for each block it has to fetch land for). */
     private BlockState state(BlockPos p) { var c = l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4); return c == null ? Blocks.VOID_AIR.defaultBlockState() : c.getBlockState(p); }
     /** Ticks to have that block out of his way: 0 when nothing's there; no end to it when it won't break, is somebody's, has something in it (a chest, a spawner), or holds lava back. */
@@ -329,6 +331,7 @@ final class Way {
             if (cell(tx, ty, tz).lying) { Cell w = new Cell(); w.kind = Kind.SWIM; w.floor = ty; w.dug = true; if (up == 0) add(s, tx, ty, tz, w, dig + 2.5 * RUN); } // (upright he only gets into it with the block over it gone)
             else if (set || dig > 0 && under != 0) add(s, tx, ty, tz, made(ty, under, dig > 0, set), dig + (set ? 7 + NEAT : up > 0 ? RUN + 3 : RUN));
         }
+        if (has && s.c.floor == y) for (int i = 0; i < 4; i++) for (int n = 3; n > 1; n--) if (ledge(x + DX[i], y - n, z + DZ[i], n)) { add(s, x + DX[i], y - n, z + DZ[i], made(y - n, 0, false, true), 2 * RUN + 7 + NEAT + 3 * Math.sqrt(n)); break; }
         double over = price(x, y + 2, z) + (s.c.low ? price(x, y + 1, z) : 0), below = price(x, y - 1, z), deep = floor(x, y - 1, z); if (over > 0) over = buries(s) ? Double.POSITIVE_INFINITY : over + falls(x, y + 3, z); if ((has || flat && s.fell < hands.falls) && over < 1e6 && state(q.set(x, y, z)).canBeReplaced()) add(s, x, y + 1, z, made(y + 1, 0, over > 0, true), over + 9 + NEAT);
         // shortcut: not straight down through such a low block (it'd be the cell he's in already), but down beside it; worth a cell of its own if he ever has to in a shaft
         if (!s.c.wet && y == s.y && below > 0 && below < 1e6 && deep > 0) add(s, x, y - 1, z, made(y - 1, deep, true, false), below + 5);
@@ -395,11 +398,24 @@ final class Way {
             Cell d = cell(x, y, z); if (d.kind == Kind.AIR) continue;
             if (d.kind == Kind.UNSEEN && !hands.foot && h - y > safe) { d = new Cell(); d.kind = Kind.UNSEEN; d.dug = true; } // (that deep only water would do: no better to him than rock. His own bridge hid the next such spot from him with each block, 60 s out over the abyss)
             double hurts = d.kind == Kind.STAND && !d.wet ? Math.max(0, Math.ceil(h - d.floor - safe - 0.001)) : 0, all = s.hurt + hurts; // (LivingEntity.calculateFallDamage)
+            if (hurts > 1 && (all >= spare() || harm(all) - harm(s.hurt) > POUR) && pours(x, y, z, h - d.floor)) { d = made(y, 0, false, false); d.poured = true; hurts = 0; ticks += POUR; }
             if (hurts > 0 && all >= spare()) { if (all < least && into == null) { least = all; steep = ". From " + Job.xyz(s.cell()) + " it's " + Math.round(h - d.floor) + " down to " + x + " " + y + " " + z + ", and that fall takes " + Math.round(all) + " of your " + Math.round(body.reflex.has()) + " health"; } }
             else if (d.kind == Kind.UNSEEN ? !by || s.y - y < 3 : d.kind != Kind.SHUT) add(s, x, y, z, d, ticks + 3 * Math.sqrt(h - y), hurts);
             return;
         }
     }
+    /** Down a wall: his own block against it, so far below the edge he leans over, and he drops onto it. (From one tower to the next he bridged at height 102, 354 s: no way down.) */
+    private boolean ledge(int x, int y, int z, int n) {
+        for (int i = 0; i <= n; i++) if (cell(x, y + i, z).kind != Kind.AIR) return false;
+        if (cell(x, y - 1, z).kind != Kind.AIR || price(x, y + n + 1, z) > 0) return false;
+        for (int i = 0; i < 4; i++) if (cell(x + DX[i], y - 1, z + DZ[i]).kind == Kind.SHUT && state(q.set(x + DX[i], y - 1, z + DZ[i])).isCollisionShapeFullBlock(l, q)) return true;
+        return false;
+    }
+    /** What it costs him to pour his water under a fall and take it up again: 10 ticks, and that a blow on the way down may spoil it. */
+    private static final double POUR = 40;
+    /** Nobody's whole block down there, air over it, and a bucket of water on him: `Reflex.fall` pours it. shortcut: 80 down at most, past 100 he comes too fast to reach the ground with it in time. */
+    private boolean pours(int x, int y, int z, double deep) { BlockPos on = new BlockPos(x, y - 1, z); return !hands.foot && deep < 80 && bucket(g) && !l.dimensionType().ultraWarm() && state(on.above()).isAir() && state(on).isCollisionShapeFullBlock(l, on) && state(on).getMenuProvider(l, on) == null && (hands.theirs || Owners.stays(g, on) == null); }
+    static boolean bucket(ClaudeEntity g) { return g.getInventory().contains(t -> t.is(net.minecraft.world.item.Items.WATER_BUCKET)); }
     /** The blocks he has behind him to run up on, two at most. */
     private int behind(Step s, int dx, int dz) { int n = 0; for (; n < 2; n++) { Cell c = cell(s.x - dx * (n + 1), s.y, s.z - dz * (n + 1)); if (c.kind != Kind.STAND || c.wet || Math.abs(c.floor - s.c.floor) > 0.1) break; } return n; }
     static int behind(ClaudeEntity g, Step s, int dx, int dz) { return new Way(g).behind(s, dx, dz); }

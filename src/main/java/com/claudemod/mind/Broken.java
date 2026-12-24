@@ -146,7 +146,7 @@ public final class Broken {
     private static int onHim(ClaudeEntity g, Hole h) { return Job.pack(g).getOrDefault(h.was.getBlock().asItem(), 0); }
     /** What stands between it and being put back, as he knows it. */
     private static String how(ClaudeEntity g, GlobalPos at, Hole h) {
-        if (at.dimension() != g.level().dimension()) return "in the " + at.dimension().location().getPath();
+        if (at.dimension() != g.level().dimension()) return "in " + Job.the(at.dimension());
         if (Job.on(g) != null && java.util.stream.Stream.concat(java.util.stream.Stream.ofNullable(g.currentTask), g.tasks.stream()).anyMatch(t -> t instanceof Task.Place p && p.pos().equals(at.pos()))) return "your hands still have it to do";
         int n = onHim(g, h); if (n > 0) return "you have " + n + " on you" + (h.why.isEmpty() ? "" : "; it didn't go in: " + h.why);
         ItemEntity i = Perception.known(g, ItemEntity.class, x -> x.getItem().is(h.was.getBlock().asItem()) && Tools.lies(g, x) != null).stream().findFirst().orElse(null);

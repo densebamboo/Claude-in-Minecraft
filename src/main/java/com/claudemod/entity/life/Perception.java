@@ -269,6 +269,16 @@ public final class Perception {
         SoundEvent s = switch (id) { case 1015 -> SoundEvents.GHAST_WARN; case 1016 -> SoundEvents.GHAST_SHOOT; case 1017 -> SoundEvents.ENDER_DRAGON_SHOOT; case 1018 -> SoundEvents.BLAZE_SHOOT; case 1019 -> SoundEvents.ZOMBIE_ATTACK_WOODEN_DOOR; case 1020 -> SoundEvents.ZOMBIE_ATTACK_IRON_DOOR; case 1021 -> SoundEvents.ZOMBIE_BREAK_WOODEN_DOOR; case 1024 -> SoundEvents.WITHER_SHOOT; default -> null; };
         if (s != null) heard(g, g.level(), Vec3.atCenterOf(pos), null, net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(s), SoundSource.HOSTILE, id <= 1017 ? 10 : 2);
     }
+    /** A blast: its packet goes to all within 64, and only their own game makes the sound of it (ClientLevel.explode by ClientPacketListener). */
+    public static void heardBlast(ClaudeEntity g, net.minecraft.network.protocol.game.ClientboundExplodePacket x) { heard(g, g.level(), new Vec3(x.getX(), x.getY(), x.getZ()), null, x.getExplosionSound(), SoundSource.BLOCKS, 4); }
+    /** What a sound is to his ear, by its own name: what lives or stands there where it's their everyday voice ("zombie", "lava"), else what it does too ("chest open", "zombie attack_wooden_door"). */
+    public static String name(String sound) { return sound.startsWith("block.") && sound.endsWith(".step") ? "steps" : sound.replaceFirst("^(entity|block)\\.(generic\\.)?", "").replaceFirst("(?<=.)\\.(ambient|step|hurt|death|pop)(_[a-z_]+)?$", "").replace('.', ' '); }
+    /** What his ears wrote down out of his sight a second ago, for the check that his mind has it (Mind.untold). */
+    public static List<Contact> lately(ClaudeEntity g) { return mind(g).sounds.stream().filter(c -> c.how == How.HEARD && c.type != EntityType.PLAYER && g.tickCount - c.tick >= 20 && g.tickCount - c.tick < 40).toList(); }
+    /** That spot is before his eyes now, nothing in between. */
+    public static boolean before(ClaudeEntity g, Vec3 at) { Vec3 f = g.getViewVector(1f), r = f.cross(new Vec3(0, 1, 0)); r = r.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : r.normalize(); return inView(g.getEyePosition(), f, r, r.cross(f).normalize(), at) && clear((ServerLevel) g.level(), g.getEyePosition(), at); }
+    /** The creatures before his eyes this moment. */
+    public static List<net.minecraft.world.entity.Mob> inSight(ClaudeEntity g) { return mind(g).seen.values().stream().filter(c -> g.tickCount - c.tick <= 8).map(c -> ((ServerLevel) g.level()).getEntity(c.id)).filter(e -> e instanceof net.minecraft.world.entity.Mob && e.isAlive()).map(e -> (net.minecraft.world.entity.Mob) e).toList(); }
     /** He has heard it since that many ticks ago: its shot, as it went off. */
     public static boolean heardSince(ClaudeEntity g, Entity e, int ticks) { Contact h = mind(g).heard.get(e.getUUID()); return h != null && g.tickCount - h.tick <= ticks; }
 
@@ -289,18 +299,18 @@ public final class Perception {
             }
             if (src0 == g) continue;
             Vec3 est = estimate(g, at, d);
-            String id = sound.unwrapKey().map(k -> k.location().getPath()).orElse("sound");
+            String id = sound.value().getLocation().getPath();
             if (src0 == null && id.startsWith("block.lava")) { heardLava(g, at, d, id); continue; } // lava popping, a lava bucket, lava hissing: a spot by ear
             Mind m = mind(g); int now = g.tickCount;
             Contact c = new Contact(src0 == null ? null : src0.getUUID(), src0 == null ? null : src0.getType(), est, now, How.HEARD, id);
             if (src0 != null) m.heard.put(src0.getUUID(), c);
             if (src0 instanceof net.minecraft.world.entity.npc.Villager) FarSight.villager(g, (ServerLevel) lv, est);
             if (src0 != null) FortressScout.heard(g, est, src0.getType(), d); // (a blaze or wither skeleton: a fortress by ear)
-            m.sounds.addFirst(c); while (m.sounds.size() > 24) m.sounds.removeLast();
+            boolean inView = src0 != null && m.seen.containsKey(src0.getUUID()) && now - m.seen.get(src0.getUUID()).tick <= 8; m.sounds.addFirst(inView ? new Contact(c.id, c.type, c.at, now, How.SEEN, id) : c); while (m.sounds.size() > 24) m.sounds.removeLast();
             heardSign(g, lv, est, d, src0, id); // (a sculk sensor's clicks, a spawner's mobs: a hazard known by ear)
             boolean hostile = com.claudemod.director.MobCard.threat(src0, g); // (zombified piglins, endermen, a mod's that starts nothing, a piglin with gold on him: no threat till after someone)
-            boolean seenNow = src0 != null && m.seen.containsKey(src0.getUUID()) && now - m.seen.get(src0.getUUID()).tick <= 8;
-            if (!seenNow && g.mind != null && com.claudemod.body.Body.on()) g.mind.heard(sound, src0, est);
+            boolean seenNow = inView;
+            if (!seenNow && !(src0 instanceof net.minecraft.world.entity.player.Player) && tells(g)) g.mind.heard(sound, src0, est); // (where people are is Whereabouts' to say)
             if (src0 != null && seenNow) m.lookedFor.remove(src0.getUUID()); // (seen: the next time it's out of sight is news again)
             double[] lf = src0 == null ? null : m.lookedFor.get(src0.getUUID());
             if (hostile && !seenNow && d <= 24 && lf != null && est.distanceTo(new Vec3(lf[0], lf[1], lf[2])) <= 4 && d > lf[3] - 3) { if (now % 200 < 2) com.claudemod.ClaudeMod.LOGGER.info("[Claude sense] heard the {} again {} blocks off, where he looked for it already (not closer): not turning (Perception.heard)", src0.getType().getDescription().getString(), (int) d); continue; } // a groan through rock he's placed: no new look
@@ -483,7 +493,7 @@ public final class Perception {
         boolean keepOld = near != null && !news && near.dist() < d;
         ear.addFirst(new HeardLava(keepOld ? near.at() : est, now, keepOld ? near.dist() : d, id)); while (ear.size() > 16) ear.removeLast();
         if (news) com.claudemod.ClaudeMod.LOGGER.info("[Claude sense] heard lava ({}) about {}, {} blocks off, {} (Perception.heardLava)", id, BlockPos.containing(est).toShortString(), (int) d, rough(g, est));
-        if (news && tells(g) && knownLava(g).stream().noneMatch(q -> q.closerThan(BlockPos.containing(est), 8))) g.mind.byEar(net.minecraft.world.level.block.Blocks.LAVA, "lava", est); // (not the lake before his eyes)
+        BlockPos by = BlockPos.containing(est); if (!tells(g) || g.mind.knows("lava", by)) return; if (knownLava(g).stream().anyMatch(q -> q.closerThan(by, 8))) g.mind.has("lava", by); /* (the lake before his eyes) */ else g.mind.heard(net.minecraft.core.registries.BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.LAVA_POP), null, est);
     }
     /** What his senses catch goes to his head, not only on a record. (The dragon run of 12-23, 16:55 to 17:08: 378 rows dug `until lava`, lava popped 9 to 16 beside him 17 times, only the log had it, and he gave the search up. Stage 3140.) */
     private static boolean tells(ClaudeEntity g) { return g.mind != null && com.claudemod.body.Body.on(); }
@@ -599,7 +609,7 @@ public final class Perception {
         if (!news) return;
         BlockPos from = BlockPos.containing(at.x, at.y + 0.1, at.z);
         com.claudemod.ClaudeMod.LOGGER.info("[Claude sense] {} dripping from the ceiling at {} ({}): {} above at {} (Perception.drips)", lava ? "lava" : "water", from.toShortString(), level.getBlockState(from).getBlock().getName().getString(), lava ? "lava" : "water", k.toShortString());
-        if (!knew && tells(g)) g.mind.sensed(lava ? net.minecraft.world.level.block.Blocks.LAVA : net.minecraft.world.level.block.Blocks.WATER, (lava ? "Lava" : "Water") + " drips from the ceiling", from, " at " + com.claudemod.mind.Job.xyz(from) + ", " + Math.round(at.distanceTo(g.position())) + " " + compass(g.position(), at) + ", out of " + com.claudemod.mind.Job.xyz(k) + " right above it");
+        if (!knew && tells(g)) g.mind.sensed(lava ? net.minecraft.world.level.block.Blocks.LAVA : net.minecraft.world.level.block.Blocks.WATER, (lava ? "lava" : "water") + " drips", from, 16, "[world] " + (lava ? "Lava" : "Water") + " drips from the ceiling at ",  com.claudemod.mind.Job.xyz(from) + ", " + Math.round(at.distanceTo(g.position())) + " " + compass(g.position(), at) + ", out of " + com.claudemod.mind.Job.xyz(k) + " right above it", false);
         if (lava) com.claudemod.director.ClaudeLife.lavaByDrip(g, level, k);
     }
 

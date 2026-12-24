@@ -550,10 +550,9 @@ public final class Tools {
     /** Where he stands and how he is, in a line. */
     public static String you(ClaudeEntity g) {
         long t = g.level().getDayTime() % 24000;
-        String in = com.claudemod.entity.life.FarSight.in(g, g.blockPosition()); return "You're at " + Job.xyz(g.blockPosition()) + " in the " + g.level().dimension().location().getPath() + ", " + com.claudemod.director.PlaceCard.biomeAt((ServerLevel) g.level(), g.blockPosition()) + (in.isEmpty() ? "" : ", in what looks like " + in) + ", health " + (int) Math.ceil(g.getHealth()) + ", food " + g.getFoodData().getFoodLevel() + (g.isSleeping() ? ", asleep in bed" : "") + (g.level().dimensionType().hasFixedTime() ? "" : t < 12542 ? ", daytime" : ", night" + dawn(g)) + (Hands.windowOpen(g) ? ", a window open" : "") + "." + com.claudemod.body.Body.feels(g) + screen(g)
+        String in = com.claudemod.entity.life.FarSight.in(g, g.blockPosition()); return "You're at " + Job.xyz(g.blockPosition()) + " in the " + g.level().dimension().location().getPath() + ", " + com.claudemod.director.PlaceCard.biomeAt((ServerLevel) g.level(), g.blockPosition()) + (in.isEmpty() ? "" : ", in what looks like " + in) + ", health " + (int) Math.ceil(g.getHealth()) + ", food " + g.getFoodData().getFoodLevel() + (g.isSleeping() ? ", asleep in bed" : "") + (g.level().dimensionType().hasFixedTime() ? "" : t < 12542 ? ", daytime" : ", night" + dawn(g)) + sky(g) + (Hands.windowOpen(g) ? ", a window open" : "") + "." + com.claudemod.body.Body.feels(g) + now(g, true)
                 + (g.getInventory().armor.stream().allMatch(ItemStack::isEmpty) ? " No armor on." : "") + (g.getInventory().contains(s -> s.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SHIELD_BLOCK)) ? "" : " No shield.") + arm(g) + eat(g) + (worn(g).isEmpty() ? "" : " Worn and in your other hand: " + String.join(", ", worn(g)) + ".") + " In hand: " + (g.getMainHandItem().isEmpty() ? "nothing" : Knowledge.id(g.getMainHandItem().getItem())) + "."
-                + g.getActiveEffects().stream().map(e -> " On you: " + e.getEffect().value().getDisplayName().getString() + (e.getAmplifier() > 0 ? " " + (e.getAmplifier() + 1) : "") + (e.isInfiniteDuration() ? "." : ", " + e.getDuration() / 20 + " s.")).collect(java.util.stream.Collectors.joining())
-                + (dark(g, BlockPos.containing(g.getEyePosition())) ? " It's pitch dark here." : "") + (com.claudemod.body.Fight.drops(g).isEmpty() ? "" : " A drop right beside you: " + com.claudemod.body.Fight.drops(g) + ".") + (after(g).isEmpty() ? "" : " Near you:" + after(g).substring(5) + ".");
+                + (com.claudemod.body.Fight.drops(g).isEmpty() ? "" : " A drop right beside you: " + com.claudemod.body.Fight.drops(g) + ".") + (after(g).isEmpty() ? "" : " Near you:" + after(g).substring(5) + ".");
     }
     /** Nothing on him hits like even a wooden sword, and what he has makes one or doesn't. */
     private static String arm(ClaudeEntity g) {
@@ -566,11 +565,23 @@ public final class Tools {
         Map<net.minecraft.world.item.Item, Integer> of = new java.util.LinkedHashMap<>(); int all = 0; for (int i = 0; i < g.getInventory().getContainerSize(); i++) { ItemStack s = g.getInventory().getItem(i); var f = s.getFoodProperties(g); if (f == null) continue; of.merge(s.getItem(), s.getCount(), Integer::sum); all += f.nutrition() * s.getCount(); }
         return all >= 20 ? "" : (of.isEmpty() ? " Nothing to eat on you" : " To eat on you: " + String.join(", ", of.entrySet().stream().map(e -> e.getValue() + " " + Knowledge.id(e.getKey())).toList()) + ", " + all + " food in all") + ". Under 18 food you don't heal.";
     }
-    /** What else a player has on his screen, each only while it's there. */
-    private static String screen(ClaudeEntity g) {
-        var in = g.getEyeInFluidType(); int air = g.getAirSupply(), all = g.getMaxAirSupply();
-        return (in.isAir() ? "" : " Your head is under " + in.getDescription().getString().toLowerCase(java.util.Locale.ROOT) + ".") + (air < all ? " Breath: " + Math.max(0, air) / 20 + " of " + all / 20 + " s left." : "") + (g.isOnFire() ? " You're on fire." : "") + (g.getTicksFrozen() > 0 ? " You're freezing" + (g.isFullyFrozen() ? ", and it hurts by now." : ".") : "")
-                + (g.getAbsorptionAmount() > 0 ? " " + (int) Math.ceil(g.getAbsorptionAmount()) + " more health in golden hearts." : "") + (g.getArmorValue() > 0 ? " Armor points: " + g.getArmorValue() + "." : "") + (g.experienceLevel > 0 ? " XP level " + g.experienceLevel + "." : "");
+    private static String now(ClaudeEntity g, boolean told) { var now = now(g); if (told && Mind.on(g)) now.keySet().forEach(k -> Mind.of(g).warned("now " + k)); return String.join("", now.values()); }
+    /** What else a player has on his screen or feels, each only while it's there, by name. "!": it hurts him or is about to; "~": a good effect that blinks on the screen, it's about to end (Gui.renderEffects). He hears of both as they begin (Mind.begins). */
+    static Map<String, String> now(ClaudeEntity g) {
+        var in = g.getEyeInFluidType(); int air = g.getAirSupply(), all = g.getMaxAirSupply(); Map<String, String> now = new LinkedHashMap<>();
+        if (!in.isAir()) now.put("under", " Your head is under " + in.getDescription().getString().toLowerCase(java.util.Locale.ROOT) + ".");
+        if (air < all) now.put(air * 3 < all ? "!breath" : "breath", " Breath: " + Math.max(0, air) / 20 + " of " + all / 20 + " s left.");
+        if (g.isOnFire()) now.put("!fire", " You're on fire."); if (g.getTicksFrozen() > 0) now.put("!frost", " You're freezing" + (g.isFullyFrozen() ? ", and it hurts by now." : "."));
+        if (g.getAbsorptionAmount() > 0) now.put("gold", " " + (int) Math.ceil(g.getAbsorptionAmount()) + " more health in golden hearts."); if (g.getArmorValue() > 0) now.put("armor", " Armor points: " + g.getArmorValue() + "."); if (g.experienceLevel > 0) now.put("level", " XP level " + g.experienceLevel + ".");
+        for (var e : g.getActiveEffects()) { boolean bad = e.getEffect().value().getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL; String name = e.getEffect().value().getDisplayName().getString();
+            now.put((bad ? "!" : !e.isAmbient() && e.endsWithin(200) ? "~" : "") + name, " On you: " + name + (e.getAmplifier() > 0 ? " " + (e.getAmplifier() + 1) : "") + (e.isInfiniteDuration() ? "." : ", " + e.getDuration() / 20 + " s.")); }
+        if (dark(g, BlockPos.containing(g.getEyePosition()))) now.put("!dark", " It's pitch dark here."); return now;
+    }
+    /** Rain, snow and thunder as his game would draw and play them: within 10 of his height, by the land's own climate (LevelRenderer.tickRain); thunder carries everywhere. */
+    private static String sky(ClaudeEntity g) {
+        var level = g.level(); BlockPos top = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, g.blockPosition()); if (!level.isRaining()) return "";
+        var falls = Math.abs(top.getY() - g.getBlockY()) > 10 ? net.minecraft.world.level.biome.Biome.Precipitation.NONE : level.getBiome(top).value().getPrecipitationAt(top);
+        return switch (falls) { case RAIN -> ", raining"; case SNOW -> ", snowing"; case NONE -> ""; } + (level.isThundering() ? ", a thunderstorm" : "");
     }
     static String death(ClaudeEntity g) { var at = g.getLastDeathLocation().orElse(null); return at == null ? "" : " at " + Job.xyz(at.pos()) + " in the " + at.dimension().location().getPath(); }
     /** All he carries; what he wears and holds is in his line about himself. */

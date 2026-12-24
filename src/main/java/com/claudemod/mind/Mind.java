@@ -180,7 +180,7 @@ public final class Mind {
         if (!begun) { begun = true; ClaudeLife.interrupt(g, "your new head takes over", false); g.playerGoal = ""; g.commandActive = false; g.staying = false;
             event(Tools.arrival(g, them), false); } // (how things stand is no reason to speak: every restart had him greet and ask what's up)
         talk(); ClaudeLife.mindTick(g, them);
-        body(them); wear(); given(); watch(); gazing = gaze(them);
+        body(them); begins(); untold(); wear(); given(); watch(); gazing = gaze(them);
         if (hands != null && hands.job.ended < 0) { if (ClaudeLife.handsFree(g)) Job.close(g); else if (onlyCover()) { Job.said(g, "you're shut in, " + (gap(g).isEmpty() ? "safe" : "but" + gap(g)) + Tools.dawn(g) + (g.coverStays() ? ". You stay in there till you say otherwise: go anywhere, or `stop` with only \"cover\"" : ". Your body climbs out by itself " + (g.reflexCover() != 0 ? "once what's about has gone" : "when it's light"))); Job.close(g); } } // (a night in cover is no job for a pair of hands)
         if (hands != null && hands.job.ended >= 0) end();
         while (hands == null && !line.isEmpty()) { Call c = line.poll(); if (!begin(c)) fall(c); }
@@ -242,6 +242,7 @@ public final class Mind {
     /** What his eyes pass while his hands are on something: a kind that's new to them he hears of once, with his next news. */
     private void eyes() {
         var level = (net.minecraft.server.level.ServerLevel) g.level(); if (eyes != null && eyes.level != level) eyes = null;
+        if (g.tickCount % 60 == 30) for (var m : com.claudemod.entity.life.Perception.inSight(g)) if (!lookout.wants(m.getType())) sensed(m.getType(), com.claudemod.director.Knowledge.id(m.getType()), m.blockPosition(), 64, "[body] New to your eyes: ", com.claudemod.director.Knowledge.id(m.getType()) + " at " + Job.xyz(m.blockPosition()) + " (" + (int) m.distanceTo(g) + " off)", false); // (what he watches for has its own word: watch)
         if (g.tickCount % 60 == 30 && !far.isEmpty()) { if (eyed != null && g.tickCount > 300) event("[body] New to your eyes: " + String.join(", ", far.entrySet().stream().map(e -> com.claudemod.director.Knowledge.id(e.getKey()) + " at " + Job.xyz(e.getValue()) + " (" + (int) Math.sqrt(e.getValue().distSqr(g.blockPosition())) + " off)").toList()) + ".", far.keySet().stream().anyMatch(this::nobodys)); far.clear(); } // (his first looks round a place aren't news: all of it would be)
         if (eyes == null) { if (g.tickCount % 40 != 23) return; BlockPos me = g.blockPosition(); boolean still = me.equals(stood) && !me.equals(eyed); stood = me; if (!still && eyed != null && eyed.closerThan(me, 4)) return; /* (once more where he stops: a look begun two steps short of a doorway saw its wall, and in the doorway he never looked; stage 2962) */ eyes = new Tools.Eyes(level, g.blockPosition()); }
         if (!eyes.on(g, 1_000_000)) return;
@@ -294,26 +295,45 @@ public final class Mind {
             for (var x : c.getList("places", 10)) { var o = (net.minecraft.nbt.CompoundTag) x; places.computeIfAbsent(world(k), w -> new ArrayList<>()).add(new Place(o.getString("what"), BlockPos.of(o.getLong("at")), o.getBoolean("his"))); } }
     }
     private static net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> world(String id) { return net.minecraft.resources.ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(id)); }
-    private final Map<Object, BlockPos> ears = new java.util.HashMap<>();
-    /** A sound that says what's there out of his sight: a block's own voice (not one any block of its stuff makes), a creature this land doesn't bring forth. Told once round a spot, with the kinds of structure that have it; what nobody crafts, and a creature like that, wakes him. */
-    public void heard(net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> sound, net.minecraft.world.entity.Entity by, net.minecraft.world.phys.Vec3 est) {
-        var level = (net.minecraft.server.level.ServerLevel) g.level(); BlockPos at = BlockPos.containing(est); String[] id = sound.unwrapKey().map(k -> k.location().getPath()).orElse("").split("\\."); net.minecraft.world.level.block.Block b = null;
-        if (by == null) { b = id.length < 3 || !id[0].equals("block") ? null : net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(sound.unwrapKey().orElseThrow().location().withPath(id[1])).orElse(null); if (b == null || b.defaultBlockState().getCollisionShape(level, at).isEmpty()) return; /* (water, lava, fire, a berry bush: the land's own noise) */ var s = b.defaultBlockState().getSoundType(); var one = sound.value(); if (one == s.getBreakSound() || one == s.getStepSound() || one == s.getPlaceSound() || one == s.getHitSound() || one == s.getFallSound()) return; }
-        else if (!(by instanceof net.minecraft.world.entity.Mob)) return;
-        Object what = by == null ? b : by.getType(); if (after(what)) { byEar(what, by == null ? com.claudemod.director.Knowledge.id(b) : com.claudemod.director.Knowledge.id(by.getType()), est); return; }
-        BlockPos was = ears.get(what); ears.put(what, at); if (was != null && was.closerThan(at, 96)) return; BlockPos eye = b == null ? null : kinds.getOrDefault(level.dimension(), Map.of()).get(b); /* (a creature, before he has seen any block there: a fixed map breaks on null, and the server with it, 14:46 12-23) */ if (eye != null && eye.closerThan(at, 32)) return;
-        String of = com.claudemod.director.PlaceCard.of(level, b, by == null ? null : by.getType(), at); if (by != null && of.isEmpty()) return;
-        event("[world] By ear, out of your sight: " + (by == null ? com.claudemod.director.Knowledge.id(b) : com.claudemod.director.Knowledge.id(by.getType())) + ", about " + Math.round(est.distanceTo(g.position())) + " " + com.claudemod.entity.life.Perception.compassOf(est.subtract(g.position())) + (of.isEmpty() ? "" : by == null ? "; found in: " + of : "; this land brings none forth, they live in: " + of) + ".", by != null || !com.claudemod.director.Knowledge.crafted(level, b) && (!of.isEmpty() || !com.claudemod.director.PlaceCard.grows(level, level.getBiome(at), b)));
+    /** What his senses caught and he knows of: its name, where, how far round that counts as the same one, and when. What moves is another one after ten minutes; foe: how far off a hostile one was, at half of that it's news again. */
+    private record Caught(String name, net.minecraft.core.GlobalPos at, double r, int tick, boolean moves, double foe) {}
+    private final List<Caught> caught = new ArrayList<>();
+    /** He has that there: told, or by his own eyes. */
+    public boolean knows(String name, BlockPos at) { return caught.stream().anyMatch(c -> same(c, name, at) && Math.sqrt(at.distSqr(g.blockPosition())) * 2 >= c.foe); }
+    private boolean same(Caught c, String name, BlockPos at) { return c.name.equals(name) && c.at.dimension() == g.level().dimension() && c.at.pos().closerThan(at, c.r); }
+    /** It's before his eyes: no news. */
+    public void has(String name, BlockPos at) { caught.add(new Caught(name, here(at), 16, g.tickCount, false, 0)); }
+    /**
+     * The one way from a sense to his head: each thing once a place. It wakes him if it's worth that or he's looking for one; else it goes along with the next thing sent, all of one sense in one line, of each thing the latest (in the Nether he hears lava five times a minute). What he does about it is his.
+     * (The dragon run of 12-23, 16:55 to 17:08: 378 rows dug `until lava`, lava popped 9 to 16 beside him 17 times, only the log had it, and he gave the search up. Stages 3140, 3141.)
+     */
+    public void sensed(Object what, String name, BlockPos at, double r, String head, String one, boolean wakes) {
+        int t = g.tickCount; caught.removeIf(c -> c.moves && (t - c.tick > 20 * 600 || c.tick > t)); if (knows(name, at)) return;
+        double foe = what instanceof net.minecraft.world.entity.EntityType<?> k && !k.getCategory().isFriendly() ? Math.sqrt(at.distSqr(g.blockPosition())) : 0; if (foe > 0 && caught.removeIf(c -> c.foe > 0 && same(c, name, at))) one += ", nearer than before";
+        caught.add(new Caught(name, here(at), r, t, !(what instanceof net.minecraft.world.level.block.Block), foe)); wakes |= lookout.wants(what) || com.claudemod.body.Body.after(g, what);
+        for (int i = 0; !wakes && i < news.size(); i++) if (news.get(i).startsWith(head)) { List<String> all = new ArrayList<>(List.of(news.get(i).substring(head.length(), news.get(i).length() - 1).split("; "))); all.removeIf(x -> x.startsWith(name + ",") || x.startsWith(name + " at ")); all.add(one); news.set(i, head + String.join("; ", all) + "."); ClaudeMod.LOGGER.info("[Claude mind] event (rides along): {}{}", head, one); return; }
+        event(head + one + ".", wakes);
     }
-    /** He's looking for it: his job goes on `until` one is in sight, or he watches for it. */
-    private boolean after(Object what) { return lookout.wants(what) || com.claudemod.body.Body.after(g, what); }
-    private final Map<String, BlockPos> sensed = new java.util.HashMap<>();
-    /** What a sense tells him of a thing he doesn't see: once within 16 blocks, and it wakes him if he's looking for one. What he does about it is his. */
-    public void sensed(Object what, String news, BlockPos at, String where) { BlockPos was = sensed.get(news); if (was != null && was.closerThan(at, 16)) return; sensed.put(news, at); event("[world] " + news + where + ".", after(what)); }
-    /** The same by ear: which way, how far, and how far out that may be. */
-    public void byEar(Object what, String name, net.minecraft.world.phys.Vec3 est) {
-        double d = est.distanceTo(g.getEyePosition()); BlockPos at = BlockPos.containing(est);
-        sensed(what, "By ear, out of your sight: " + name, at, ", about " + Math.round(d) + " " + com.claudemod.entity.life.Perception.compassOf(est.subtract(g.position())) + ", near " + Job.xyz(at) + ", up to " + Math.max(1, Math.round(com.claudemod.entity.life.Perception.EAR_V * (d - 2))) + " out");
+    /** A sound out of his sight: which way, how far, how far out that may be, and the kinds of structure that have it. What nobody crafts, and a creature this land doesn't bring forth, wakes him. */
+    public void heard(net.minecraft.core.Holder<net.minecraft.sounds.SoundEvent> sound, net.minecraft.world.entity.Entity by, net.minecraft.world.phys.Vec3 est) {
+        var key = sound.value().getLocation(); var level = (net.minecraft.server.level.ServerLevel) g.level(); BlockPos at = BlockPos.containing(est); String name = com.claudemod.entity.life.Perception.name(key.getPath());
+        net.minecraft.world.entity.EntityType<?> kind = null; net.minecraft.world.level.block.Block b = null; // (whose it is by the sound alone: a cave spider's is a spider's)
+        for (String s : key.getPath().split("\\.")) if (kind == null && b == null) { kind = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getOptional(key.withPath(s)).orElse(null); if (kind == null) b = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(key.withPath(s)).orElse(null); }
+        String of = ""; if (b != null && !b.defaultBlockState().getCollisionShape(level, at).isEmpty()) { // (not water, lava, fire, a berry bush: the land's own noise)
+            var s = b.defaultBlockState().getSoundType(); var one = sound.value(); if (one == s.getBreakSound() || one == s.getStepSound() || one == s.getPlaceSound() || one == s.getHitSound() || one == s.getFallSound()) b = null; // (any block of its stuff makes it)
+            else { BlockPos eye = kinds.getOrDefault(level.dimension(), Map.of()).get(b); if (eye != null && eye.closerThan(at, 32)) { if (!knows(name, at)) has(name, at); return; } of = com.claudemod.director.PlaceCard.of(level, b, null, at); } }
+        else if (kind != null && by instanceof net.minecraft.world.entity.Mob) of = com.claudemod.director.PlaceCard.of(level, null, kind, at);
+        boolean solid = b != null && !b.defaultBlockState().getCollisionShape(level, at).isEmpty(); double d = est.distanceTo(g.getEyePosition());
+        sensed(kind != null ? kind : b, name, at, 16, "[world] By ear" + (com.claudemod.entity.life.Perception.before(g, est) ? "" : ", out of your sight") + ": ", (key.getNamespace().equals("minecraft") ? "" : key.getNamespace() + ":") + name + ", about " + Math.round(d) + " " + com.claudemod.entity.life.Perception.compassOf(est.subtract(g.position())) + ", near " + Job.xyz(at) + ", up to " + Math.max(1, Math.round(com.claudemod.entity.life.Perception.EAR_V * (d - 2))) + " out"
+            + (of.isEmpty() ? "" : kind == null ? " (found in: " + of + ")" : " (this land brings none forth, they live in: " + of + ")"), (kind != null && !of.isEmpty() || solid && !com.claudemod.director.Knowledge.crafted(level, b) && (!of.isEmpty() || !com.claudemod.director.PlaceCard.grows(level, level.getBiome(at), b))) && caught.stream().noneMatch(c -> c.name.equals(name) && c.at.dimension() == level.dimension() && c.at.pos().closerThan(at, 96))); // (a fortress wakes him once, not each blaze in it)
+    }
+    /** What his ears wrote down and he has no word of a second later: a hole between the two, for the log, and red in the scenes (Told), as Body.own is for what his body does. */
+    private void untold() { if (com.claudemod.body.Body.on() && g.tickCount % 20 == 0) for (var c : com.claudemod.entity.life.Perception.lately(g)) if (caught.stream().noneMatch(k -> same(k, com.claudemod.entity.life.Perception.name(c.sound()), BlockPos.containing(c.at())))) ClaudeMod.LOGGER.info("[Claude mind] untold: {} at {}, {} off (Mind.untold)", c.sound(), Job.xyz(BlockPos.containing(c.at())), (int) c.at().distanceTo(g.position())); }
+    /** What stands in his line about himself and is danger: he hears of it as it begins, once it has lasted a second, unless an answer has just said so (Tools.you). A good effect, as it's about to end. */
+    private final Map<String, Integer> lasts = new HashMap<>();
+    private void begins() {
+        if (!com.claudemod.body.Body.on() || g.tickCount % 5 != 0 || g.isDeadOrDying()) return; var now = Tools.now(g);
+        now.forEach((k, s) -> { int n = lasts.merge(k, 1, Integer::sum); if ((k.startsWith("~") ? lasts.containsKey(k.substring(1)) : k.startsWith("!") && n >= 4) && !warned("now " + k)) event("[body]" + s, true); }); lasts.keySet().retainAll(now.keySet());
     }
     /** He has seen that block there and was told. */
     public void saw(net.minecraft.world.level.block.Block k, BlockPos q) { kinds.computeIfAbsent(g.level().dimension(), w -> new java.util.HashMap<>()).put(k, q); shown.add(q.asLong()); com.claudemod.body.Body.saw(g, q); }

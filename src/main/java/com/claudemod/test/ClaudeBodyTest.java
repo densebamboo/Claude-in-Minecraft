@@ -11515,7 +11515,7 @@ public final class ClaudeBodyTest {
             case 2026, 3044, 3045: return WorkStages.run(stage, t, c, h, level, mock); // (his mine past what somebody built; his crafts)
             case 3131: return Cross.run(stage, t, c, h, level, mock); // (two things at once: never in the gate either)
             case 3130: return Course.run(stage, t, c, h, level, mock); // (the course against the clock: never in the gate)
-            case 3210, 3211, 3212, 3213, 3214, 3215, 3216: return WalkStages.run(stage, t, c, h, level, mock); // (the new body, com.claudemod.body)
+            case 3210, 3211, 3212, 3213, 3214, 3215, 3216, 3218: return WalkStages.run(stage, t, c, h, level, mock); // (the new body, com.claudemod.body)
             case 2034, 2036, 2037, 2038, 2040, 3374: return EyesStages.run(stage, t, c, h, level, mock); // (his eyes, and what he is told of what is round him)
             case 3178: return ShutStages.run(stage, t, c, h, level, mock);
             case 3185: return CoverStages.run(stage, t, c, h, level, mock);

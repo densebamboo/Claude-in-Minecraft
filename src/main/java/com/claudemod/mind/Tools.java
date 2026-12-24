@@ -265,7 +265,7 @@ public final class Tools {
         if (over && w.matches("(my |your )?(chests?|storage)") && g.nook != null) { var n = ClaudeLife.nearestNook(g, g.blockPosition(), x -> true); return n == null ? null : n.mouth(); }
         if (over && w.matches("(my |your )?mine") && g.blueprint != null && !g.blueprint.isEmpty()) return g.blueprint.outside();
         if (w.contains("portal")) { // (by a block's own name it's that block, and "portal" is the nearest he knows of: right by the End's, both took him off to his own one to the Nether, 140 blocks over the snow, 12-24 03:41)
-            var pp = PortalMap.resolve(g, w); BlockPos at = pp != null && pp.dim.equals(PortalMap.dim((ServerLevel) g.level())) ? pp.at : null; var b = Knowledge.block(w);
+            w = w.replaceFirst("^the ", ""); var pp = PortalMap.resolve(g, w); BlockPos at = pp != null && pp.dim.equals(PortalMap.dim((ServerLevel) g.level())) ? pp.at : null; var b = Knowledge.block(w);
             var s = b == null && !w.equals("portal") ? List.<BlockPos>of() : Hands.seen(g, (ServerLevel) g.level(), x -> b != null ? x.is(b) : x.getBlock() instanceof net.minecraft.world.level.block.Portal, 1);
             if (!s.isEmpty() && (b != null || at == null || s.get(0).distSqr(g.blockPosition()) < at.distSqr(g.blockPosition()))) return s.get(0); if (at != null && (b == null || b == net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) return at;
         }

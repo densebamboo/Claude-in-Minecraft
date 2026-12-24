@@ -447,11 +447,11 @@ final class Way {
     // ------------------------------------------------------------------ what's in a cell
 
     private record Shape(double low, double high, boolean stair) { }
-    private static final Shape NOTHING = new Shape(9, 0, false);
+    private static final Shape NOTHING = new Shape(9, 0, false), WHOLE = new Shape(0, 1, false);
     /** Over the 0.6 in the middle of the cell, where his body is. shortcut: one shape for a state wherever it stands; a mod's block that takes its shape from its own data reads as its plain one. */
     private static final Map<BlockState, Shape> SHAPES = new IdentityHashMap<>();
     private Shape shape(BlockState s, BlockPos p) {
-        if (s.isAir() || opens(s)) return NOTHING;
+        if (s.isAir() || opens(s)) return NOTHING; if (s.getBlock() instanceof DoorBlock && !s.getValue(BlockStateProperties.OPEN)) return WHOLE; // (an iron one: it stands at the edge, not in the middle, and he ran against it, 12-24 04:10)
         return SHAPES.computeIfAbsent(s, k -> { double low = 9, high = 0; boolean stair = false;
             for (AABB b : s.getCollisionShape(l, p).toAabbs()) { stair |= b.maxY <= 0.6; if (b.maxX > 0.2 && b.minX < 0.8 && b.maxZ > 0.2 && b.minZ < 0.8) { low = Math.min(low, b.minY); high = Math.max(high, b.maxY); } }
             return new Shape(low, high, stair && high > 0.6); });

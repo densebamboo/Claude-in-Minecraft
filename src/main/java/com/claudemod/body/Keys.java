@@ -75,10 +75,12 @@ public final class Keys {
         p.setYRot(yaw); p.setYHeadRot(yaw); p.setXRot(Mth.clamp(pitch, -90, 90)); if (look == null || !exact) offEndermen(p);
         if (hit != null && !using && !swapped) { // (vanilla: a click while the right button is down is lost, so a hit comes the tick after it's let go; a new item's damage counts from the next tick)
             if (hit instanceof Player) hit = null; else if (sweeps(p, hit) != null) { jump = true; hit = null; kept = SWEEPS; } // (off the ground no sword sweeps)
-            if (hit != null && (reaches(p, hit) || Held.aimed(p, p.getEyePosition().add(p.getLookAngle())) instanceof net.minecraft.world.phys.EntityHitResult h && h.getEntity() == hit) /* (what his crosshair is on he hits, also when the spot of it nearest his eyes lies behind something: death 8, the crystal through a gap in its cage, stage 3449) */) { p.attack(part(p.getEyePosition(), hit)); p.swing(InteractionHand.MAIN_HAND); }
-            else if (hit != null) { hit = null; kept = "something is in between, or it's farther than your arm"; } }
+            Vec3 eye = p.getEyePosition(), at = eye.add(p.getLookAngle()); Entity on = hit == null ? null : on(p, eye, at, hit); var plant = hit == null || on != null ? null : plant(p, eye, at);
+            if (on != null) { p.attack(on); p.swing(InteractionHand.MAIN_HAND); } // (what his crosshair is on he hits, and nothing else: death 8, the crystal through a gap in its cage, stage 3449; a pig through a cow and through tall grass, 3450)
+            else if (plant != null) { String what = Way.name(p.level().getBlockState(plant.getBlockPos())); p.gameMode.handleBlockBreakAction(plant.getBlockPos(), net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, plant.getDirection(), p.level().getMaxBuildHeight(), 0); p.swing(InteractionHand.MAIN_HAND); hit = null; kept = "your click went into the " + what + " in between, and that's gone now"; }
+            else if (hit != null) { kept = reaches(p, hit) ? "your eyes were on something else just then" : "something is in between, or it's farther than your arm"; hit = null; } }
         if (using && use != p.getUsedItemHand() && (someone(p) == null || foe == null)) { if (someone(p) == null) p.releaseUsingItem(); else p.stopUsingItem(); dropped = true; } // (a shot let go at a person: never. In a fight he holds it till the line is clear; else he lets the string down, or it went off later, wherever he looked)
-        else if (use != null && !using && !(p instanceof com.claudemod.entity.ClaudeEntity g && Body.of(g).left.digs())) swung(p, use, p.gameMode.useItem(p, p.level(), p.getItemInHand(use), use)); // (Minecraft.startUseItem: not in the tick he lets go of a dig)
+        else if (use != null && !using && !(p instanceof com.claudemod.entity.ClaudeEntity g && Body.of(g).left.digs())) for (InteractionHand h : InteractionHand.values()) { if (h == InteractionHand.OFF_HAND && use != h) break; var r = p.gameMode.useItem(p, p.level(), p.getItemInHand(h), h); swung(p, h, r); if (r.consumesAction()) break; } // (Minecraft.startUseItem: what's in his right hand first, his left gets what that leaves; and not in the tick he lets go of a dig)
         if (work != null && !p.isUsingItem()) work.run();
         if (floor != null && (work != floor || p.isUsingItem())) sneak = true;
         feet(p, go ? walk : Vec3.ZERO, yaw, p.isUsingItem());
@@ -92,12 +94,20 @@ public final class Keys {
 
     /** Crouched with no key held, or flat: the game does that where there's no room to stand. */
     static boolean low(ServerPlayer p) { return p.isVisuallyCrawling() || p.isCrouching() && !p.level().noCollision(p, p.getDimensions(Pose.STANDING).makeBoundingBox(p.position())); }
+    /** Out of a block that came down in his side, towards the nearest free one beside it (LocalPlayer.moveTowardsClosestSpace). shortcut: not on paper (Ghost). */
+    private static void out(ServerPlayer p, double x, double z) {
+        var at = net.minecraft.core.BlockPos.containing(x, p.getY(), z); if (!chokes(p, at)) return; net.minecraft.core.Direction to = null; double least = 9;
+        for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { double in = d.getAxis().choose(x - at.getX(), 0, z - at.getZ()), far = d.getAxisDirection() == net.minecraft.core.Direction.AxisDirection.POSITIVE ? 1 - in : in; if (far < least && !chokes(p, at.relative(d))) { least = far; to = d; } }
+        if (to != null) p.setDeltaMovement(p.getDeltaMovement().with(to.getAxis(), 0.1 * to.getAxisDirection().getStep()));
+    }
+    private static boolean chokes(ServerPlayer p, net.minecraft.core.BlockPos at) { var b = p.getBoundingBox(); return p.level().collidesWithSuffocatingBlock(p, new net.minecraft.world.phys.AABB(at.getX(), b.minY, at.getZ(), at.getX() + 1, b.maxY, at.getZ() + 1).deflate(1e-7)); }
     private void feet(ServerPlayer p, Vec3 dir, float yaw, boolean using) {
+        double r = p.getBbWidth() * 0.35; out(p, p.getX() - r, p.getZ() + r); out(p, p.getX() - r, p.getZ() - r); out(p, p.getX() + r, p.getZ() - r); out(p, p.getX() + r, p.getZ() + r);
         boolean go = dir != Vec3.ZERO; int turn = go ? Math.round(Mth.wrapDegrees(yaw(dir) - yaw) / 45) : 0; // (eighths of a turn from the way he faces)
         float ahead = !go ? 0 : Math.signum(Math.round(Mth.cos(turn * Mth.PI / 4) * 10)), left = !go ? 0 : -Math.signum(Math.round(Mth.sin(turn * Mth.PI / 4) * 10)), pace = (using && !p.isPassenger() ? 0.2f : 1) * ((sneak || low(p)) && !p.isSwimming() ? (float) p.getAttributeValue(Attributes.SNEAKING_SPEED) : 1);
         if (p.isSprinting() && !sprint && ahead > 0) ahead = 0; // (a sprint that's on ends with W, not with its own key: a tick without. S ends it as it's pressed)
         p.zza = ahead * pace; p.xxa = left * pace; p.setShiftKeyDown(p.isPassenger() ? off : sneak); p.setJumping(jump); if (p.getControlledVehicle() instanceof net.minecraft.world.entity.vehicle.Boat b) b.setInput(left > 0, left < 0, ahead > 0, ahead < 0); // (LocalPlayer.rideTick)
-        boolean run = ahead > 0 && canSprint(p) && (p.isSprinting() || (ahead * pace >= 0.8f || p.isUnderWater()) && !p.isFallFlying() && (!p.isPassenger() || p.getVehicle().canSprint())) && (p.isSwimming() ? p.isInWater() : !(p.horizontalCollision && !p.minorHorizontalCollision) && (!p.isInWater() || p.isUnderWater())); if (run != p.isSprinting()) p.setSprinting(run); // (LocalPlayer.aiStep)
+        boolean run = ahead > 0 && canSprint(p) && (p.isSprinting() || sprint && (ahead * pace >= 0.8f || p.isUnderWater()) && !p.isFallFlying() && (!p.isPassenger() || p.getVehicle().canSprint())) && (p.isSwimming() ? p.isInWater() : !(p.horizontalCollision && !p.minorHorizontalCollision) && (!p.isInWater() || p.isUnderWater())); if (run != p.isSprinting()) p.setSprinting(run); // (LocalPlayer.aiStep)
         if (sneak && p.isInWater()) p.setDeltaMovement(p.getDeltaMovement().add(0, -0.04, 0)); // (the client sinks him: LivingEntity.goDownInWater)
     }
     /** What's left of that way in the tick W is let go of to end a sprint: sideways and back he goes on. */
@@ -116,16 +126,24 @@ public final class Keys {
     static Entity part(Vec3 eye, Entity e) { var all = e.getParts(); return all == null || all.length == 0 ? e : e instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon d ? d.head : java.util.Arrays.stream(all).min(java.util.Comparator.comparingDouble(x -> x.distanceToSqr(eye))).get(); }
     /** The point of its box nearest his eyes: how far his hand has to get. */
     static Vec3 near(ServerPlayer p, Entity e) { return near(p.getEyePosition(), e); }
-    static Vec3 near(Vec3 eye, Entity e) { var b = part(eye, e).getBoundingBox().deflate(0.02); return new Vec3(Mth.clamp(eye.x, b.minX, b.maxX), Mth.clamp(eye.y, b.minY, b.maxY), Mth.clamp(eye.z, b.minZ, b.maxZ)); }
-    /** Where his crosshair goes for a hit: that point; on an enderman its legs, as low as his hand gets: one looked in the eyes from under 4 blocks is gone (EndermanLookForPlayerGoal). */
-    public static Vec3 aim(ServerPlayer p, Entity e) {
-        Vec3 at = near(p, e), eye = p.getEyePosition(); if (!(e instanceof net.minecraft.world.entity.monster.EnderMan)) return at;
-        double r = p.entityInteractionRange() - 0.05, flat = at.subtract(eye).horizontalDistance(); return new Vec3(at.x, flat >= r ? e.getY() : Mth.clamp(eye.y - Math.sqrt(r * r - flat * flat), e.getY(), at.y), at.z);
+    static Vec3 near(Vec3 eye, Entity e) { var b = part(eye, e).getBoundingBox().inflate(e.getPickRadius() - 0.02); return new Vec3(Mth.clamp(eye.x, b.minX, b.maxX), Mth.clamp(eye.y, b.minY, b.maxY), Mth.clamp(eye.z, b.minZ, b.maxZ)); }
+    /** Where his crosshair goes for a click: that point; on an enderman its legs, as low as his hand gets: one looked in the eyes from under 4 blocks is gone (EndermanLookForPlayerGoal). With something else before it: the nearest other point of it that's free, over a block or past a cow. */
+    public static Vec3 aim(ServerPlayer p, Entity e) { return aim(p, p.getEyePosition(), e); }
+    static Vec3 aim(ServerPlayer p, Vec3 eye, Entity e) {
+        Entity part = part(eye, e); var b = part.getBoundingBox(); Vec3 at = near(eye, e); boolean legs = e instanceof net.minecraft.world.entity.monster.EnderMan; if (at.distanceToSqr(eye) < 1e-6) return b.getCenter(); // (he stands in it)
+        double r = p.entityInteractionRange() - 0.05, flat = at.subtract(eye).horizontalDistance(), least = r * r; if (legs) at = new Vec3(at.x, flat >= r ? e.getY() : Mth.clamp(eye.y - Math.sqrt(r * r - flat * flat), e.getY(), at.y), at.z);
+        if (at.distanceToSqr(eye) > least || on(p, eye, at, e) == part) return at; Vec3 c = b.getCenter(), side = new Vec3(eye.z - c.z, 0, c.x - eye.x).normalize().scale(b.getXsize() * 0.45), best = at;
+        for (int up = 0; up < 5; up++) for (int s = -1; s < 2; s++) { Vec3 q = new Vec3(c.x + side.x * s, b.minY + 0.05 + (legs ? 1.8 : b.getYsize() - 0.1) * up / 4, c.z + side.z * s); double d = q.distanceToSqr(eye); if ((best == at || d < least) && on(p, eye, q, e) == part) { best = q; least = d; } }
+        return best;
     }
+    /** That one, or the part of it, that a click on that point lands on; null: on something else, or on nothing. */
+    static Entity on(ServerPlayer p, Vec3 eye, Vec3 at, Entity e) { return com.claudemod.entity.life.FarSight.there(p.level(), net.minecraft.core.BlockPos.containing(eye), net.minecraft.core.BlockPos.containing(at)) && Held.aimed(p, eye, at) instanceof net.minecraft.world.phys.EntityHitResult h && (h.getEntity() == e || h.getEntity() instanceof net.neoforged.neoforge.entity.PartEntity<?> q && q.getParent() == e) ? h.getEntity() : null; }
+    /** Grass and the like in the way of that click, gone at a touch and nobody's: the click before the blow takes it. */
+    private static net.minecraft.world.phys.BlockHitResult plant(ServerPlayer p, Vec3 eye, Vec3 at) { return Held.aimed(p, eye, at) instanceof net.minecraft.world.phys.BlockHitResult b && b.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && p.level().getBlockState(b.getBlockPos()) instanceof net.minecraft.world.level.block.state.BlockState s && s.canBeReplaced() && s.getDestroySpeed(p.level(), b.getBlockPos()) == 0 && !(p instanceof com.claudemod.entity.ClaudeEntity g && com.claudemod.entity.life.Owners.stays(g, b.getBlockPos()) != null) ? b : null; }
     /** How far what's in his hand is charged. (A sword's 12.5 ticks come out as 0.99999994 on the twelfth: each blow waited a tick for nothing.) */
     static float charge(ServerPlayer p) { float c = p.getAttackStrengthScale(0.5f); return c > 0.999f ? 1 : c; }
-    /** In reach of a click, nothing solid between: the client's own rule. */
-    public static boolean reaches(ServerPlayer p, Entity e) { Vec3 at = near(p, e); double r = p.entityInteractionRange(); return p.getEyePosition().distanceToSqr(at) <= r * r && open(p, p.getEyePosition(), at); }
+    /** A click gets to it, the client's own rule; or gets the grass out of the way first. */
+    public static boolean reaches(ServerPlayer p, Entity e) { Vec3 eye = p.getEyePosition(), at = aim(p, eye, e); return eye.closerThan(near(eye, e), p.entityInteractionRange()) && (on(p, eye, at, e) != null || open(p, eye, at) && plant(p, eye, at) != null); }
     static boolean open(Entity p, Vec3 from, Vec3 to) { return com.claudemod.entity.life.FarSight.there(p.level(), net.minecraft.core.BlockPos.containing(from), net.minecraft.core.BlockPos.containing(to)) && p.level().clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS; }
 
     /** Whom a hit on that one would sweep that he isn't fighting (a person, a pet, a villager, a calm enderman); null: nobody. The game's own conditions for a sweep (Player.attack). */

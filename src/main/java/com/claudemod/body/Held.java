@@ -128,11 +128,13 @@ public final class Held implements Move {
 
     // ------------------------------------------------------------------ where he looks
 
-    /** What his crosshair is on, as the game's client picks it: the nearer of a creature and a block, each in its own reach. shortcut: a block on something that drives or sails isn't found, `use` does that. */
-    static HitResult aimed(net.minecraft.server.level.ServerPlayer g, Vec3 look) {
-        Vec3 eye = g.getEyePosition(), d = look.subtract(eye).normalize(), far = d.scale(g.entityInteractionRange()); BlockHitResult b = g.level().clip(new ClipContext(eye, eye.add(d.scale(g.blockInteractionRange())), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, g));
-        EntityHitResult e = ProjectileUtil.getEntityHitResult(g, eye, eye.add(far), g.getBoundingBox().expandTowards(far).inflate(1), x -> !x.isSpectator() && x.isPickable(), far.lengthSqr()); return e != null && (b.getType() == HitResult.Type.MISS || e.getLocation().distanceToSqr(eye) < b.getLocation().distanceToSqr(eye)) ? e : b;
+    /** What his crosshair is on with his eyes there, as the game's client picks it (GameRenderer.pick): the nearer of a creature and a block, and nothing if that one is past its own reach. shortcut: a block on something that drives or sails isn't found, `use` does that. */
+    static HitResult aimed(net.minecraft.server.level.ServerPlayer g, Vec3 eye, Vec3 look) {
+        double arm = g.entityInteractionRange(), reach = g.blockInteractionRange(); Vec3 way = look.subtract(eye).normalize(), end = eye.add(way.scale(Math.max(arm, reach))); BlockHitResult b = g.level().clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, g)); if (b.getType() != HitResult.Type.MISS) end = b.getLocation();
+        EntityHitResult e = ProjectileUtil.getEntityHitResult(g, eye, end, new net.minecraft.world.phys.AABB(eye, end).inflate(1), x -> !x.isSpectator() && x.isPickable(), eye.distanceToSqr(end)); HitResult on = e != null ? e : b;
+        return on.getLocation().closerThan(eye, e != null ? arm : reach) ? on : BlockHitResult.miss(on.getLocation(), Direction.getNearest(way.x, way.y, way.z), BlockPos.containing(on.getLocation()));
     }
+    private static HitResult aimed(ClaudeEntity g, Vec3 look) { return aimed(g, g.getEyePosition(), look); }
     private Vec3 aim(ClaudeEntity g) {
         Vec3 eye = g.getEyePosition(), to; if (who == null && at == null) return eye.add(Vec3.directionFromRotation(pitch, yaw).scale(8));
         if (who != null) { if (Keys.reaches(g, who)) return Keys.aim(g, who); to = who.getBoundingBox().getCenter(); } else { BlockHitResult b = com.claudemod.entity.life.FarSight.there(g.level(), at, at) ? Use.sight(g, eye, at) : null; if (b != null) return b.getLocation(); to = Vec3.atCenterOf(at); }

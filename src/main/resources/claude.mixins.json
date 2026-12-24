@@ -9,6 +9,7 @@
     "BreaksMixin",
     "HisBlowMixin",
     "HisHurtMixin",
+    "HisLaunchMixin",
     "HisTickMixin",
     "MapSearchMixin",
     "SetDownMixin",

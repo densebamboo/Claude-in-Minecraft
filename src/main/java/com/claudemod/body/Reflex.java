@@ -305,7 +305,7 @@ public final class Reflex {
     boolean shield() { ItemStack s = p.getOffhandItem(); return blocks && s.canPerformAction(ItemAbilities.SHIELD_BLOCK) && !p.getCooldowns().isOnCooldown(s.getItem()); }
     private boolean wet(Vec3 at) { return p.level().getFluidState(BlockPos.containing(at)).is(net.minecraft.tags.FluidTags.WATER); }
     private void guard(Keys k, Vec3 from) {
-        k.use = InteractionHand.OFF_HAND; k.hit = null; k.work = null; k.look = from; k.exact = false; int w = weapon(p, null); if (w < 9) k.slot = w; // (a block or a meal in his right hand would be used first)
+        k.use = InteractionHand.OFF_HAND; k.hit = null; k.work = null; k.look = from; k.exact = false; var inv = p.getInventory(); int w = -1; double most = 0; for (int i = 0; i < 9; i++) if (passes(inv.getItem(i))) { double d = dps(p, inv.getItem(i), null) + (i == inv.selected ? 0.01 : 0); if (d > most) { most = d; w = i; } } if (w >= 0) k.slot = w; // (the button asks his right hand first: a meal, a pearl or a trident there would go off instead)
     }
     /** All he can see coming: shots in the air, a bow drawn, a blaze lit, a creeper's fuse, a swing due from one beside him. The first to land. */
     Blow blow(Vec3 mine) {
@@ -634,6 +634,8 @@ public final class Reflex {
     // ---- his pack ----
     private int find(Predicate<ItemStack> which) { for (int i = 0; i < 36; i++) if (which.test(p.getInventory().getItem(i))) return i; return -1; }
     /** The slot of what hits that one hardest a second (null: anyone); what's in his hand if nothing beats it. */
+    /** With that in his right hand the button goes on to what's in his left: it does nothing of its own in the air (Minecraft.startUseItem). */
+    private static boolean passes(ItemStack s) { try { return s.isEmpty() || s.getFoodProperties(null) == null && s.getItem().getClass().getMethod("use", net.minecraft.world.level.Level.class, net.minecraft.world.entity.player.Player.class, InteractionHand.class).getDeclaringClass() == net.minecraft.world.item.Item.class; } catch (NoSuchMethodException e) { throw new IllegalStateException(e); } }
     static int weapon(ServerPlayer p, Entity at) {
         int best = p.getInventory().selected; double most = dps(p, p.getMainHandItem(), at) + 0.01; for (int i = 0; i < 36; i++) { double d = dps(p, p.getInventory().getItem(i), at); if (d > most) { most = d; best = i; } }
         return best;

@@ -217,11 +217,11 @@ public final class Mind {
     /** An end he hasn't been told yet, that goes along with the next thing. */
     boolean unheard;
     /**
-     * Nothing comes after his job, or only what's done in a moment ("collect, craft, look": stage 3121), and its end is about an answer of his away (9 of 10 took under 5.7 s): he hears it now, thinks while his body is still at it, and what he calls waits behind it.
+     * Nothing comes after his job, or only what's done in a moment ("collect, craft, look": stage 3121), and its end is about an answer of his away (9 of 10 took under 5.7 s on 12-22, under 11.1 on 12-24): he hears it now, thinks while his body is still at it, and what he calls waits behind it.
      * Before, his hands had nothing for 19 of 148 minutes of the dragon run (12-22) while he thought. Under a second it isn't worth it: he'd choose without knowing how it went. (stage 3117)
      */
     private void ending() {
-        if (hands.near > 0 || !line.stream().allMatch(c -> Tools.brief(c.name)) || resting() || g.tickCount % 5 != 0 || !talk.hears()) return; double n = com.claudemod.body.Body.of(g).left(); if (n < 20 || n > 120) return;
+        if (hands.near > 0 || !line.stream().allMatch(c -> Tools.brief(c.name)) || resting() || g.tickCount % 5 != 0 || !talk.hears()) return; double n = com.claudemod.body.Body.of(g).left(); if (n < 20 || n > 240) return;
         int till = g.tickCount + (int) n + 20; hands.near = till; line.forEach(c -> c.near = till); /* (it's right to within a second) */ var how = com.claudemod.body.Body.of(g).soon(); // (told only that it was ending, he waited to see how: 7 times out of 7, the dragon run of 12-22)
         event("[body] About " + Math.round(n / 20) + " s left on job " + hands.job.id + (line.isEmpty() ? ", nothing after it." : ", and after it only " + String.join(", ", line.stream().map(c -> "`" + c.says() + "`").toList()) + ".") + (how == null ? "" : (how.ok() ? " On track: " : " So far: ") + how.says() + ".") + " If you know what comes next, call it now instead of `wait`: it begins the moment this is over.", true);
     }

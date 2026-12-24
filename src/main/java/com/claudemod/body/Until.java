@@ -23,7 +23,7 @@ final class Until implements Move {
     @Override public double left(ClaudeEntity g) { return move.left(g); }
     @Override public int got() { return move.got(); }
     @Override public boolean stays() { return move.stays(); }
-    @Override public End soon(ClaudeEntity g) { return move.soon(g); }
+    @Override public End soon(ClaudeEntity g) { End e = move.soon(g); return e == null || !e.ok() ? e : End.done(e.says() + ". Nothing new in sight of what you look out for"); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (who != null) {

@@ -60,10 +60,18 @@ final class Tunnel implements Move {
     private final Set<BlockPos> holes = new HashSet<>(); private final Map<BlockPos, String> left = new LinkedHashMap<>(); private final Set<ItemEntity> had = new HashSet<>();
     private Tunnel(BlockPos from, Direction way, Integer toY, int length, int width, int height, boolean theirs, boolean told, boolean open) { this.open = open; digs = told ? 0 : -1; this.way = way; this.toY = toY; this.length = length; this.width = Math.max(1, width); this.height = Math.max(toY == null ? 2 : 3 /* (his head has to get over the edge of each step) */, height); this.theirs = theirs; row(from); }
 
+    /** When he began each row. */
+    private final List<Integer> times = new ArrayList<>();
+    /** By the pace of the last rows he dug, once there are two. (shortcut: stairs that go level over a cave take longer than it says) */
+    @Override public double left(ClaudeEntity g) {
+        int n = times.size() - 1, k = Math.max(digs, n - 6); if (digs < 0 || n - k < 2) return -1; double each = (times.get(n) - times.get(k)) / (double) (n - k);
+        return each * (toY == null ? length - rows.size() : Math.abs(toY - last().getY())) + Math.max(0, each - (g.tickCount - times.get(n)));
+    }
+    @Override public End soon(ClaudeEntity g) { return End.done(says(g)); }
     @Override public String now() { return "digging " + (toY == null ? "a tunnel " : "stairs ") + way.getName() + ", row " + rows.size() + " at " + Job.xyz(last()) + (now == null ? "" : ", " + now.now()); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (home == null) home = g.blockPosition();
+        if (home == null) home = g.blockPosition(); while (times.size() < rows.size()) times.add(g.tickCount);
         if (!open) { var in = Shut.closed(g); String no = in == null ? null : out(g, in); open = in == null; if (no != null) return stops = End.cant(no); } // (till it is open: the skeleton behind it he heard 0.3 s after he had begun, death 1 of 12-23 16:01)
         for (long since = System.nanoTime(); stops == null; ) { if (late(since)) return null; // (the next piece begins in the tick the last one ended)
             if (!back && (now instanceof DigOut || now instanceof Walk) && runs(g)) continue; // (what a block he broke let in, before the next one, and before he steps in there)

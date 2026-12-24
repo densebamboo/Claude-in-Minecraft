@@ -306,10 +306,11 @@ public final class Mind {
     private String lately() { if (since.stream().allMatch(s -> s.startsWith(YOU))) return ""; String s = LATELY + "\n" + String.join("\n", since) + list() + "\nWhat of it do you want to hold on to, in this world or `everywhere`? `note` it in your own words, or leave it."; since.clear(); return s; }
     /** For the log: without that talk (it has it), and without what he keeps for every world. */
     private String hush(String s) { int i = s.indexOf(LATELY); if (i >= 0) s = s.substring(0, i) + " (what was said lately, and his list)"; for (Note n : notes) if (n.everywhere) s = s.replace(n.text, "..."); return s; }
-    /** What it says of that way: the lines about a spot by it, and at a portal those about the other worlds. */
+    /** What it says of that way: the lines about a spot by it, and at a portal those about the world it leads to. (At the End portal he heard of the Nether each time, run 6; a mod's may lead to any.) */
     public String noted(List<BlockPos> way) {
-        var l = (net.minecraft.server.level.ServerLevel) g.level(); BlockPos end = way.get(way.size() - 1); boolean out = com.claudemod.entity.life.FarSight.there(l, end.offset(-2, 0, -2), end.offset(2, 0, 2)) && BlockPos.betweenClosedStream(end.offset(-2, -1, -2), end.offset(2, 2, 2)).anyMatch(p -> l.getBlockState(p).getBlock() instanceof net.minecraft.world.level.block.Portal);
-        var by = notes.stream().filter(n -> n.at != null && (n.at.dimension() == l.dimension() ? way.stream().anyMatch(p -> p.closerThan(n.at.pos(), 24)) : out)).map(Note::toString).toList(); return by.isEmpty() ? "" : " On your list about it: " + String.join("; ", by) + ".";
+        var l = (net.minecraft.server.level.ServerLevel) g.level(); BlockPos end = way.get(way.size() - 1); var gate = !com.claudemod.entity.life.FarSight.there(l, end.offset(-2, 0, -2), end.offset(2, 0, 2)) ? null : BlockPos.betweenClosedStream(end.offset(-2, -1, -2), end.offset(2, 2, 2)).map(p -> l.getBlockState(p).getBlock()).filter(b -> b instanceof net.minecraft.world.level.block.Portal).findFirst().orElse(null);
+        var to = gate == net.minecraft.world.level.block.Blocks.NETHER_PORTAL ? net.minecraft.world.level.Level.NETHER : gate == net.minecraft.world.level.block.Blocks.END_PORTAL ? net.minecraft.world.level.Level.END : null; if (to == l.dimension()) to = net.minecraft.world.level.Level.OVERWORLD; var leads = to;
+        var by = notes.stream().filter(n -> n.at != null && (n.at.dimension() == l.dimension() ? way.stream().anyMatch(p -> p.closerThan(n.at.pos(), 24)) : gate != null && (leads == null || leads == n.at.dimension()))).map(Note::toString).toList(); return by.isEmpty() ? "" : " On your list about it: " + String.join("; ", by) + ".";
     }
     /** What of the land stays with him over a restart: the last spot of each kind of block he saw, the places, what he left cooking. */
     public net.minecraft.nbt.CompoundTag keep() {

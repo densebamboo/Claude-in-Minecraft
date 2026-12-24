@@ -1,5 +1,6 @@
 package com.claudemod.body;
 
+import com.claudemod.ClaudeMod;
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.life.PlaceAim;
 import com.claudemod.mind.Job;
@@ -15,6 +16,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import net.minecraft.commands.arguments.blocks.BlockInput;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
@@ -56,22 +58,43 @@ final class Build implements Move {
     @Override public End tick(ClaudeEntity g, Keys k) {
         ServerLevel l = g.serverLevel(); Body.of(g).set.keySet().removeAll(cells.keySet()); // (a bridge that's part of it stays)
         while (true) { // (the next one begins in the tick the last one ended)
-            if (now != null) { End e = now.tick(g, k); if (e == null) return null; if (now instanceof Tidy) tidied = true; else if (e.ok()) { did = true; if (now instanceof Place) times.merge(at, 1, Integer::sum); } else left.put(at, e.says()); now = null; }
+            if (dark && Way.seen(g, at)) { did = true; dark = false; now = null; }
+            if (now != null) {
+                End e = now.tick(g, k); if (e == null) return null; if (dark && now instanceof Walk) { now = new Dig(at, null, theirs, foot); continue; } // (not to be seen from beside it either: under snow, or in rock)
+                if (now instanceof Tidy) tidied = true; else if (e.ok()) { did = true; if (prop != null) Body.of(g).set.put(prop, l.getBlockState(prop).getBlock()); else if (now instanceof Place) times.merge(at, 1, Integer::sum); } else { left.put(at, e.says()); if (dark && foot) cells.keySet().stream().filter(p -> !Way.seen(g, p)).forEach(p -> left.putIfAbsent(p, e.says())); /* (on foot the others neither: a look for a way each, that's the server standing still) */ } dark = false; prop = null; now = null;
+            }
             at = cells.keySet().stream().filter(p -> !left.containsKey(p) && inTheWay(g, p, cells.get(p))).min(Comparator.<BlockPos>comparingInt(p -> -p.getY()).thenComparingDouble(p -> p.distToCenterSqr(g.getEyePosition()))).orElse(null);
             if (at != null) { now = new Dig(at, null, theirs, foot); continue; }
-            at = next(g, cells, left.keySet());
+            at = next(g, cells, left.keySet(), false);
             if (at != null) {
                 BlockState want = cells.get(at).getState(); if (times.getOrDefault(at, 0) > 2) { left.put(at, "it's your only way to another of its cells, and went each time"); continue; }
                 now = new Place(at, (BlockItem) want.getBlock().asItem(), s -> PlaceAim.same(s, want) || PlaceAim.growsInto(s, want), Job.id(want.getBlock().asItem()), foot); continue;
             }
             if (!left.isEmpty() && (did || foot)) { if (!did) foot = false; did = false; left.clear(); continue; } // (what's there now may be what it lacked; and when nothing on foot is left, with his hands)
+            BlockPos unseen = cells.keySet().stream().filter(p -> !left.containsKey(p) && !Way.seen(g, p)).min(Comparator.<BlockPos>comparingInt(BlockPos::getY).thenComparingDouble(p -> p.distToCenterSqr(g.getEyePosition()))).orElse(null);
+            if (unseen != null) { // (he goes and looks what's there. His portal, 12-23 17:19 and 17:37: "2 you haven't seen", over in 0.1 s, five times)
+                ClaudeMod.LOGGER.info("[Claude body] building: {} he hasn't seen, he goes and looks, {} (Build.tick)", Job.xyz(unseen), foot ? "on foot" : "with his hands"); at = unseen; dark = true; now = new Walk(() -> unseen, 2, null, foot, theirs).known(foot); return null; }
+            if ((at = next(g, cells, left.keySet(), true)) != null) { // (it hangs free: a block of his beside it to set it against, and `tidy` takes that one back)
+                prop = prop(g, at); var need = takes(g, cells); var inv = g.getInventory(); Item with = inv.items.stream().filter(t -> Tunnel.rubble(t) && inv.countItem(t.getItem()) > need.getOrDefault(t.getItem(), 0)).map(ItemStack::getItem).findFirst().orElse(null);
+                if (prop == null || with == null) { prop = null; left.put(at, "there's nothing beside it to set it against" + (with == null ? ", and no stone or dirt to spare on you for a block that would" : "")); continue; }
+                ClaudeMod.LOGGER.info("[Claude body] building: {} hangs free, {} at {} to set it against (Build.tick)", Job.xyz(at), Job.id(with), Job.xyz(prop)); now = new Place(prop, (BlockItem) with, s -> true, Job.id(with), foot); continue;
+            }
             if (!tidied) { now = new Tidy(p -> !before.contains(p)); continue; }
             var off = cells.keySet().stream().filter(p -> !right(g, p, cells.get(p))).toList(); if (off.isEmpty()) return End.done("all " + cells.size() + " cells as drawn");
-            var seen = off.stream().filter(p -> Way.seen(g, p)).toList(); String says = cells.size() - off.size() + " of " + cells.size() + " cells as drawn" + lacks() + (seen.size() < off.size() ? ", " + (off.size() - seen.size()) + " you haven't seen" : ""); if (seen.isEmpty()) return End.cant(says);
-            BlockPos p = seen.stream().filter(left::containsKey).findFirst().orElse(seen.get(0));
-            return End.cant(says + ". Not at " + Job.xyz(p) + ": " + left.getOrDefault(p, "there's " + Way.name(l.getBlockState(p))));
+            var seen = off.stream().filter(p -> Way.seen(g, p)).toList(); String says = cells.size() - off.size() + " of " + cells.size() + " cells as drawn" + lacks() + (seen.size() < off.size() ? ", " + (off.size() - seen.size()) + " you haven't seen" : ""); BlockPos p = Stream.concat(seen.stream(), off.stream()).filter(left::containsKey).findFirst().orElse(seen.isEmpty() ? null : seen.get(0)); if (p == null) return End.cant(says);
+            return End.cant(says + ". Not at " + Job.xyz(p) + ": " + left.getOrDefault(p, cells.get(p).getState().isAir() || g.getInventory().contains(t -> t.is(cells.get(p).getState().getBlock().asItem())) ? "there's " + Way.name(l.getBlockState(p)) : "there's no " + Job.id(cells.get(p).getState().getBlock().asItem()) + " left on you for it"));
         }
     }
+
+    /** dark: he's on his way to look at a cell he hasn't seen. prop: the block he sets to hold another. */
+    private boolean dark; private BlockPos prop;
+    /** The free cell nearest to that one, by way of others, with something beside it; none of the design's. */
+    private BlockPos prop(ClaudeEntity g, BlockPos p) {
+        Set<BlockPos> been = new java.util.HashSet<>(Set.of(p)); var todo = new java.util.ArrayDeque<>(List.of(p));
+        for (BlockPos q; (q = todo.poll()) != null && been.size() < 2000; ) for (Direction d : Direction.values()) { BlockPos n = q.relative(d); if (cells.containsKey(n) || !been.add(n) || !g.level().getBlockState(n).canBeReplaced() || !Way.seen(g, n)) continue; if (beside(g.serverLevel(), n)) return n; todo.add(n); }
+        return null;
+    }
+    private static boolean beside(ServerLevel l, BlockPos p) { return Direction.stream().anyMatch(d -> !l.getBlockState(p.relative(d)).canBeReplaced()); }
 
     // ------------------------------------------------------------------ the design
 
@@ -114,12 +137,12 @@ final class Build implements Move {
         return n;
     }
 
-    /** The cell to set next: the lowest course with one he has the block for and something to set it against; in it the furthest a click reaches from here, so none ends up behind another, else the nearest. Null: none. */
-    private static BlockPos next(ClaudeEntity g, Map<BlockPos, BlockInput> cells, Set<BlockPos> not) {
+    /** The cell to set next: the lowest course with one he has the block for and something to set it against; in it the furthest a click reaches from here, so none ends up behind another, else the nearest. Null: none. free: of those with nothing beside them. */
+    private static BlockPos next(ClaudeEntity g, Map<BlockPos, BlockInput> cells, Set<BlockPos> not, boolean free) {
         ServerLevel level = g.serverLevel(); Vec3 eye = g.getEyePosition();
         List<BlockPos> can = cells.keySet().stream().filter(p -> { BlockState s = cells.get(p).getState(), now = level.getBlockState(p); Item it = s.getBlock().asItem();
             return !not.contains(p) && !s.isAir() && !otherHalf(s) && !PlaceAim.same(now, s) && !inTheWay(g, p, cells.get(p)) && g.getInventory().contains(i -> i.is(it))
-                    && (PlaceAim.growsInto(now, s) || Direction.stream().anyMatch(d -> !level.getBlockState(p.relative(d)).canBeReplaced())) && Way.seen(g, p); }).toList();
+                    && (PlaceAim.growsInto(now, s) || beside(level, p)) != free && Way.seen(g, p); }).toList();
         int y = can.stream().mapToInt(BlockPos::getY).min().orElse(0);
         List<BlockPos> course = can.stream().filter(p -> p.getY() == y).sorted(Comparator.comparingDouble((BlockPos p) -> p.distToCenterSqr(eye)).reversed()).toList();
         for (BlockPos p : course) { BlockState s = cells.get(p).getState(); if (!g.getBoundingBox().intersects(new AABB(p)) && PlaceAim.from(g, level, eye, p, new ItemStack(s.getBlock()), s) != null) return p; }

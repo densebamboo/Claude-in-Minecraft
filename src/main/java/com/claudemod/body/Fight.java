@@ -31,7 +31,7 @@ public final class Fight implements Move {
         });
 
     private final ClaudeEntity p; private final Predicate<LivingEntity> who; private final String what; private final int count; private final Boolean bow;
-    LivingEntity foe; private Vec3 seen; private int killed, from = -1, gone, waited, apart, idle; private double nearest = 99, was; private float health, lost; private boolean shoots; private Walk walk; private BlockPos goal; private double within;
+    LivingEntity foe; private Vec3 seen; private int killed, from = -1, gone, waited, apart, idle, stares; private Walk back; private double nearest = 99, was; private float health, lost; private boolean shoots; private Walk walk; private BlockPos goal; private double within;
 
     /** @param bow true: from afar only; false: by hand only; null: by hand, and with the bow at what his hand can't get to */
     public Fight(ClaudeEntity p, String what, Predicate<LivingEntity> who, int count, Boolean bow) { this.p = p; this.what = what; this.who = who; this.count = count; this.bow = bow; }
@@ -44,20 +44,28 @@ public final class Fight implements Move {
         if (foe == null) { var all = Perception.known(p, LivingEntity.class, m -> !(m instanceof Player || m instanceof OwnableEntity o && o.getOwnerUUID() != null) && who.test(m)); foe = all.stream().filter(p::hasLineOfSight).findFirst().orElse(killed > 0 || all.isEmpty() ? null : all.getFirst()); // (none in sight: the nearest he knows of, he goes and looks)
             if (foe == null) return killed > 0 ? End.done("killed " + tally() + "; no other " + what + " in sight") : End.cant("you neither see nor hear a " + what); nearest = was = 99; apart = waited = 0; shoots = Boolean.TRUE.equals(bow); seen = Perception.believedAt(p, foe); }
         boolean sees = foe.level() == p.level() && r.sees(foe) && Perception.aware(p, foe); Vec3 now = sees ? foe.position() : Perception.believedAt(p, foe); if (now != null) { if (now.distanceTo(seen) > 1) gone = 0; seen = now; } // (or where he hears it)
-        if (!sees) return search(k); gone = 0; k.foe = foe;
+        if (walk != null && walked == p.tickCount - 1 && !p.onGround() && !p.isInWater()) { walked++; if (walk.tick(p, k) == null) return null; walk = null; } // (leapt, he comes down where that way meant to: his feet's next idea halfway over took him into the lava)
+        if (!sees) return search(k); gone = 0; blind = false; k.foe = foe;
         double off = p.getEyePosition().distanceTo(Keys.near(p, foe)); idle = shoots || off < nearest - 0.5 || Keys.reaches(p, foe) ? 0 : idle + 1; if (idle > 0 && idle % 20 == 0) Body.why(p, noBlow(), "no blow at the {} at {} from {}, {} off (Fight.tick)", name(), foe.position(), p.position(), off); if (off < nearest - 0.5) { nearest = off; apart = 0; } else if (off > reach()) apart++; else apart = 0;
         boolean hand = foe.getY() - p.getEyeY() - 1.25 < reach() - 0.1; if (shoots && bow == null && hand && off <= reach() + 0.5) shoots = false; // (it has come to his sword; 1.25: a jump)
         if (shoots) return shoot(k);
         k.slot = Reflex.weapon(p, foe); double up = 1.62 + 1.25 + reach() - 0.3; int wait = 400; // (what a jump and his arm get to from the ground; a phantom comes down every 5 to 15 s)
         if (bow == null && arrows()) { wait = 40; if (foe.getY() - p.getY() > up || !hand && under(foe.position(), up) == null) { shoots = true; return shoot(k); } } // (over all his hand gets to from here, and he has a bow: that, at once)
+        if (foe instanceof EnderMan e && off > reach() + 1) { // (he calls it to him: met in the eyes for five ticks it's after him; from then on he looks at its feet, or it stands still)
+            k.look = e.isCreepy() ? e.position() : e.getEyePosition(); k.exact = true; if (!e.isCreepy() && stares++ < 40) return null;
+            if (e.isCreepy() && back == null && apart < 40) { stares = 0; feet(k, 0); return null; }
+            if (e.isCreepy() && back == null) (back = new Walk(e::blockPosition, 24, v -> v.distanceTo(e.position()) > 17 && r.open(BlockPos.containing(v)) == 0, true, false)).bold = true; // (no way for it: it only jumps over to one who's more than 16 off)
+            if (back != null) { End b = back.tick(p, k); if (b != null) { back = b.ok() ? back : null; k.look = e.position(); k.exact = true; } if (b == null || b.ok() && apart <= wait) return null; }
+        } else back = null;
         if (foe.isInWater() && p.isInWater() && !p.onGround()) { // (swimming: at it, up and down too)
-            End no = toward(foe.position(), 4, k); if (no != null && !no.ok() || apart > wait) return cant(no);
+            End no = toward(foe.position(), 4, null, k); if (no != null && !no.ok() || apart > wait) return cant(no);
             if (no != null) { k.walk = foe.position().subtract(p.position()).multiply(1, 0, 1); k.look = foe.getBoundingBox().getCenter(); k.sprint = true; k.sneak = !p.isSwimming() && foe.getY() < p.getY(); }
             if (Keys.reaches(p, foe)) { k.look = Keys.aim(p, foe); k.exact = true; if (Keys.charge(p) >= 1) k.hit = foe; } return null;
         }
-        if (off > 6 || !hand || waited > 10 && off > reach()) { // (or half a second and his feet found no way in: fire, a fence)
+        boolean above = foe instanceof Mob m && m.getTarget() == p && apart < 60 && !gets(p, p.position(), m); // (it's after him and can't get at him up here: he lets it come under his hand, he doesn't go down to it)
+        if (off > 6 || !hand || waited > 10 && off > reach() && !above) { // (or half a second and his feet found no way in: fire, a fence)
             Vec3 to = under(foe.position(), up); if (to == null) { feet(k, 0); k.look = foe.getEyePosition(); return apart > wait ? cant(null) : null; } // (up in the air, over his hand's reach from the ground there)
-            End no = toward(to, 2.5, k); if (no != null) { k.look = foe.getEyePosition(); if (no.ok()) feet(k, 0); } return no != null && !no.ok() || apart > wait ? cant(no) : null;
+            End no = toward(to, 2.5, null, k); if (no != null) { k.look = foe.getEyePosition(); if (no.ok()) feet(k, 0); } return no != null && !no.ok() || apart > wait ? cant(no) : null;
         }
         walk = null; if (apart > wait) return cant(null);
         k.look = Keys.aim(p, foe); k.exact = true; double closing = Math.max(0, Math.min(0.5, was - off)); was = off; float charge = Keys.charge(p); double delay = p.getCurrentItemAttackStrengthDelay(); int left = (int) Math.ceil((1 - charge) * delay);
@@ -65,22 +73,25 @@ public final class Fight implements Move {
         if (reaches && charge >= 1 && (!rising || foe instanceof Mob m && m.isWithinMeleeAttackRange(p))) k.hit = foe; // (no waiting for a critical one where it can hit him)
         waited = charge >= 1 && !reaches ? waited + 1 : 0;
         feet(k, left);
-        if (!archer() && p.onGround() && !p.isInWater() && left <= 6 && (off - 6 * closing <= reach() - 0.1 || p.getEyePosition().add(0, 1.2, 0).distanceTo(Keys.near(p, foe)) <= reach() - 0.1) && p.level().noCollision(p, p.getBoundingBox().move(0, 1.1, 0)) && !(foe instanceof Creeper c && c.getSwellDir() > 0) && !(foe instanceof EnderMan) && !(reaches && foe.getY() > p.getY() + 1) && Body.of(p).reflex.lands(k.walk, true, false) && after().stream().allMatch(m -> over(p, p.position(), m) > 2)) { k.jump = true; k.hit = null; } // (in a jump his eyes are level with an enderman's, and it's gone, and to one that stands higher he only comes nearer; else up now, charged and falling when it's there: half as much again)
+        if (!archer() && p.onGround() && !p.isInWater() && left <= 6 && (off - 6 * closing <= reach() - 0.1 || p.getEyePosition().add(0, 1.2, 0).distanceTo(Keys.near(p, foe)) <= reach() - 0.1) && p.level().noCollision(p, p.getBoundingBox().move(0, 1.1, 0)) && !(foe instanceof Creeper c && c.getSwellDir() > 0) && !(foe instanceof EnderMan) && !(reaches ? foe.getY() > p.getY() + 1 : foe.getY() < p.getY() - 1) && Body.of(p).reflex.lands(k.walk, true, false) && after().stream().allMatch(m -> over(p, p.position(), m) > 2)) { k.jump = true; k.hit = null; } // (in a jump his eyes are level with an enderman's, and it's gone, to one that stands higher he only comes nearer, and off one lower that he can't reach yet only farther; else up now, charged and falling when it's there: half as much again)
         k.sprint = off > reach() + (archer() ? 0 : 0.8); // (up to it at a run; let go of before the hit, or it isn't a critical one)
         return null;
     }
 
     /** That spot itself in water, he swims there; else the ground under it, no more than that far down (his eyes 1.62 up, 1.25 more in a jump, and his reach); else null. */
     private Vec3 under(Vec3 at, double most) { BlockPos b = BlockPos.containing(at); if (p.level().getFluidState(b).is(FluidTags.WATER)) return at; int deep = 0; while (deep < most && deep < 64 && p.level().getBlockState(b.below(deep + 1)).getCollisionShape(p.level(), b.below(deep + 1)).isEmpty()) deep++; return at.y - b.getY() + deep > most ? null : new Vec3(at.x, b.getY() - deep, at.z); }
-    /** Out of his sight: to where he last knew it, and a look all round from there. */
+    /** Out of his sight: to where he sees the spot he last knew it at (right under the rim he stands on, that's a step), then to that spot, and a look all round from there. */
     private End search(Keys k) {
         k.slot = shoots ? bowSlot() : Reflex.weapon(p, foe); // (in his hand on the way already: a weapon taken up has to charge first)
-        End no = gone > 0 ? End.done("") : toward(under(seen, 99), 1, k); if (no == null) return null;
+        if (gone == 0 && walk != null && within < 3) { if (walk.tick(p, k) == null) return null; walk = null; } // (the way he's on first: turning round each time a rim hides it, he went to and fro)
+        if (gone == 0 && !blind && !spots(p.position())) { End e = toward(seen, 16, this::spots, k); blind = e != null && !e.ok(); return null; }
+        End no = gone > 0 ? End.done("") : toward(under(seen, 99), 1, null, k); if (no == null) return null;
         if (no.ok() && gone++ < 24) { k.look = p.getEyePosition().add(Vec3.directionFromRotation(0, p.getYRot() + 40)); return null; }
         return End.cant("the " + name() + " is out of sight, last seen at " + at(seen) + (no.ok() ? "" : "; on the way: " + no.says()) + (killed > 0 ? "; killed " + tally() : ""));
     }
     /** On foot to the ground there, the core's walk; it follows as the mob moves. Null: on his way. */
-    private End toward(Vec3 to, double near, Keys k) { goal = BlockPos.containing(to); if (walk == null || within != near) { within = near; walk = new Walk(() -> goal, near); walk.bold = true; } End e = walk.tick(p, k); if (e != null) walk = null; return e; }
+    private End toward(Vec3 to, double near, Predicate<Vec3> ok, Keys k) { goal = BlockPos.containing(to); if (walk == null || within != near) { within = near; walk = new Walk(() -> goal, near, ok, true, false); walk.bold = true; } walked = p.tickCount; End e = walk.tick(p, k); if (e != null) walk = null; return e; }
+    private int walked; private boolean blind; private boolean spots(Vec3 v) { return Keys.open(p, v.add(0, 1.62, 0), seen.add(0, 0.5, 0)); }
     private double reach() { return p.entityInteractionRange(); }
     private String name() { return foe.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT); }
     private String tally() { return killed + " " + what + " in " + (p.tickCount - from) / 20 + " s, " + Math.round(lost) + " health lost"; }
@@ -106,7 +117,8 @@ public final class Fight implements Move {
         for (int i = -1; i < 8; i++) {
             Vec3 dir = i < 0 ? Vec3.ZERO : face.yRot((float) (i * Math.PI / 4)); Ghost z = new Ghost(p); boolean hot = false; for (int n = 0; n < ahead; n++) { z.tick(i < 0 ? null : dir, false, false); hot |= Reflex.burns(p.level(), p.getBoundingBox().move(z.at.subtract(me))); } Vec3 to = z.at; double cost = i < 0 ? 0.05 : 0; if (hot || !floor(p, to)) { if (i >= 0) continue; cost = 20; }
             for (Mob m : all) { int n = over(p, to, m); cost += n == 1 ? 12 : n < 99 ? 6.0 / n : 0; }
-            for (int n = 0; n < due.length; n++) { Mob m = all.get(n); Vec3 v = new Vec3(m.getX() - m.xo, 0, m.getZ() - m.zo); double d = m.position().add(v.scale(ahead)).subtract(to).horizontalDistance(), its = theirs(m); int next = due[n];
+            if (dy > 0) { Vec3 eye = to.add(0, p.getEyeHeight(), 0); if (!Keys.open(p, eye, Keys.near(eye, foe))) cost += 2; } // (one lower or higher than he is: the edge he stands on hides it)
+            for (int n = 0; n < due.length; n++) { Mob m = all.get(n); Vec3 v = new Vec3(m.getX() - m.xo, 0, m.getZ() - m.zo); double d = m.position().add(v.scale(ahead)).subtract(to).horizontalDistance(), its = gets(p, to, m) ? theirs(m) : 0; int next = due[n];
                 if (d < its + 0.2 && !(m == foe && archer())) cost += (its + 0.2 - d) * (next <= ahead + 3 || next == 99 && !(m instanceof Creeper) ? 8 : m instanceof Creeper ? 30 : 1) * Math.max(0, 1 - waited / 40.0); // (one whose reach is longer than his: he goes in when standing out here gets him nothing)
                 if (m == foe) cost += Math.abs(d - (archer() ? 1.2 : left <= ahead ? mine - 0.25 : mine + 0.35)); }
             if (cost < least) { least = cost; best = dir; } }
@@ -117,10 +129,14 @@ public final class Fight implements Move {
     /** The one he fights and whoever else is after him, near enough to matter. */
     private java.util.List<Mob> after() { return Perception.known(p, Mob.class, p.getBoundingBox().inflate(10), m -> m.isAlive() && (m == foe || m.getTarget() == p)); }
     /** How many blocks a blow or a shot of that one throws him from there before he's over a drop; 99: not in six. (1.2 is the least: blocked, and steering against it.) */
-    static int over(ClaudeEntity p, Vec3 from, Mob m) {
-        if (m instanceof net.minecraft.world.entity.monster.Blaze b && Body.of(p).reflex.calm(b)) return 99; // (between its bursts he can step up to the edge)
-        Vec3 away = from.subtract(m.position()).multiply(1, 0, 1).normalize(); int least = 99; for (int i = 0; i < (m instanceof net.minecraft.world.entity.monster.hoglin.HoglinBase ? 8 : 1); i++) for (int n : new int[] {1, 2, 4, 6}) { Vec3 there = from.add(away.yRot(i * (float) Math.PI / 4).scale(n)); if (!p.level().noCollision(p, p.getBoundingBox().move(there.subtract(p.position())))) break; if (!ground(p, there)) { least = Math.min(least, n); break; } } return least; // (a hoglin throws any way at all, through a shield too: throwTarget turns it by up to 10 radians)
+    static int over(ClaudeEntity p, Vec3 from, Mob m) { return over(p, from, m, 3); }
+    /** deep: how far down he may fall. */
+    static int over(ClaudeEntity p, Vec3 from, Mob m, int deep) {
+        if (!gets(p, from, m) || m instanceof net.minecraft.world.entity.monster.Blaze b && Body.of(p).reflex.calm(b)) return 99; // (between its bursts he can step up to the edge)
+        Vec3 away = from.subtract(m.position()).multiply(1, 0, 1).normalize(); int least = 99; for (int i = 0; i < (m instanceof net.minecraft.world.entity.monster.hoglin.HoglinBase ? 8 : 1); i++) for (int n : new int[] {1, 2, 4, 6}) { Vec3 there = from.add(away.yRot(i * (float) Math.PI / 4).scale(n)); if (!p.level().noCollision(p, p.getBoundingBox().move(there.subtract(p.position())))) break; if (!ground(p, there, deep)) { least = Math.min(least, n); break; } } return least; // (a hoglin throws any way at all, through a shield too: throwTarget turns it by up to 10 radians)
     }
+    /** Its blow or shot can get to him there: its hands reach what's level with its body, so nothing right over it. (Death 62: two hoglins two under his ledge, 62 s, and he kept back from the edge he could have struck them from.) */
+    static boolean gets(ClaudeEntity p, Vec3 there, Mob m) { return m.getBoundingBox().maxY > there.y || !m.onGround() || Body.of(p).reflex.shoots(m); }
     /** How near his middle may come to its middle before it can hit him: a mob's hands reach 0.83 past its box; a creeper lights at 3, and lit it has to be 7 off. */
     private double theirs(Mob m) { return m instanceof Creeper c ? c.getSwellDir() > 0 ? 7 : 3 : m instanceof net.minecraft.world.entity.monster.Blaze ? 2 : m.getBbWidth() / 2 + 0.83 + p.getBbWidth() / 2; }
     /** He can stand there or step up to it, and nothing burns, bites or drops away under him. */
@@ -129,9 +145,10 @@ public final class Fight implements Move {
         return !Reflex.burns(l, b) && ground(p, to);
     }
     /** Something to stand on there, three blocks down at most, and it doesn't burn him. */
-    static boolean ground(ClaudeEntity p, Vec3 to) {
+    static boolean ground(ClaudeEntity p, Vec3 to) { return ground(p, to, 3); }
+    static boolean ground(ClaudeEntity p, Vec3 to, int deep) {
         BlockPos c = BlockPos.containing(to.x, to.y + 0.1, to.z); var l = p.level();
-        for (int d = 1; d <= 3; d++) { BlockPos u = c.below(d); if (l.getFluidState(u).is(FluidTags.LAVA) || l.getBlockState(u).is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK)) return false; if (!l.getBlockState(u).getCollisionShape(l, u).isEmpty()) return true; }
+        for (int d = 1; d <= deep; d++) { BlockPos u = c.below(d); if (l.getFluidState(u).is(FluidTags.LAVA) || l.getBlockState(u).is(net.minecraft.world.level.block.Blocks.MAGMA_BLOCK)) return false; if (!l.getBlockState(u).getCollisionShape(l, u).isEmpty()) return true; }
         return false;
     }
     /** What drops away right beside him and would hurt him, how deep and onto what; "": nothing. (It's open down there: a look over the rim shows it, unless it's dark.) */
@@ -151,7 +168,7 @@ public final class Fight implements Move {
     private boolean arrows() { int s = bowSlot(); return s >= 0 && !p.getProjectile(p.getInventory().getItem(s)).isEmpty(); }
     private End shoot(Keys k) {
         if (!arrows()) { if (bow == null) { shoots = false; apart = 0; return null; } return End.cant((bowSlot() < 0 ? "you have no bow" : "you're out of arrows") + "; the " + name() + " is at " + at(foe.position()) + (killed > 0 ? "; killed " + tally() : "")); }
-        k.slot = bowSlot(); Vec3 v = lead(); if (v == null) { End no = toward(under(seen, 99), 2.5, k); return no == null || no.ok() ? null : End.cant("the " + name() + " at " + at(foe.position()) + " is farther than an arrow flies; on the way: " + no.says()); }
+        k.slot = bowSlot(); Vec3 v = lead(); if (v == null) { End no = toward(under(seen, 99), 2.5, null, k); return no == null || no.ok() ? null : End.cant("the " + name() + " at " + at(foe.position()) + " is farther than an arrow flies; on the way: " + no.says()); }
         k.look = p.getEyePosition().add(v.scale(8)); k.exact = true; boolean drawn = p.isUsingItem() && p.getUseItem().getItem() instanceof BowItem && p.getTicksUsingItem() >= 20;
         k.use = drawn && free(v) ? null : InteractionHand.MAIN_HAND; // (let go: the shot, with this tick's aim)
         return null;

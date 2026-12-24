@@ -71,13 +71,15 @@ public final class Reflex {
     java.util.List<Way.Shy> shy() { return foes().stream().limit(8) /* shortcut: the nearest eight; at night on open ground he knows of thirty, and each step he looks at adds them up */.map(m -> { double d = hurts(m); return new Way.Shy(net.minecraft.world.phys.AABB.ofSize(at(m), 0, 0, 0), shoots(m) ? 16 : 2, 80 * d * d / has()); }).toList(); }
     private java.util.List<Mob> foes() { return Perception.known(p, Mob.class, m -> m.getTarget() == p || com.claudemod.director.MobCard.threat(m, p)); }
     float has() { return p.getHealth() + p.getAbsorptionAmount(); }
-    /** Those on that way, when a hit of each together kills him. on: where he goes on from the end of it, as far as he knows. Not one he was told of before he gave the order he's at. */
+    /** Those on that way, when a hit of each together kills him, or one's throws him down there. on: where he goes on from the end of it, as far as he knows. Not one he was told of before he gave the order he's at. */
     java.util.List<Mob> kill(java.util.List<Way.Step> way, Vec3 on) {
-        int asked = Body.of(p).asked; var by = foes().stream().filter(m -> !(deadly.containsKey(m) && asked > deadly.get(m) && asked - deadly.get(m) < 1200)).filter(m -> {
+        var by = foes().stream().filter(m -> !braves(m)).filter(m -> {
             if (on != null) { Vec3 end = way.get(way.size() - 1).at(), go = on.subtract(end).normalize(); for (int n = 1; n <= Math.min(8, on.distanceTo(end)); n++) if (near(m, end.add(go.scale(n)))) return true; }
             return way.stream().anyMatch(s -> hits(java.util.List.of(m), s.at())); }).toList();
-        return by.stream().mapToDouble(this::hurts).sum() >= has() ? by : java.util.List.of();
+        if (by.stream().mapToDouble(this::hurts).sum() >= has()) return by; return by.stream().filter(m -> way.stream().anyMatch(s -> tosses(m, s.at()) && hits(java.util.List.of(m), s.at()))).toList();
     }
+    /** He was told of that one, and ordered it all the same. */
+    private boolean braves(Mob m) { int asked = Body.of(p).asked; return deadly.containsKey(m) && asked > deadly.get(m) && asked - deadly.get(m) < 1200; }
     /** Nearer than he is now, and as near as it shoots, or as it comes up while he sees it, stops and turns. */
     private boolean near(Mob m, Vec3 v) { return v.distanceTo(at(m)) < Math.min(at(m).distanceTo(p.position()), shoots(m) ? 16 : 2 + 30 * Math.pow(m.getAttributeValue(Attributes.MOVEMENT_SPEED), 2) * 2.16); }
     boolean hits(java.util.List<Mob> by, Vec3 v) { return by.stream().anyMatch(m -> near(m, v) && seen(java.util.List.of(m), v)); }
@@ -153,7 +155,8 @@ public final class Reflex {
     private void acts(Keys k) {
         coming = null; does = null; backs = false; eyes.clear();
         String feet = out(k); if (feet == null) feet = fall(k); if (feet != null) { does = feet; if (!up) note(null, k); /* (a breath is no news) */ if (++stuck % 100 == 0) Body.tell(p, "Still at it after " + stuck / 20 + " s: " + feet + ". You're at " + Fight.at(p.position()) + ", " + Math.round(p.getHealth()) + " health.", true); return; } stuck = 0;
-        Move his = Body.of(p).move; boolean walks = his instanceof Walk; if (p.getHealth() >= low()) well = p.tickCount; if (well == p.tickCount || nearest(20, m -> true) == null) clear = p.tickCount;
+        if (k.jump && p.onGround() && bare(p.position())) return; // (his step is over the edge already: whatever is coming, now he has to leap; death 71's scene: he stepped aside from the shot, and down he went)
+        Move his = Body.of(p).move; if (brink(k, his)) return; boolean walks = his instanceof Walk; if (p.getHealth() >= low()) well = p.tickCount; if (well == p.tickCount || nearest(20, m -> true) == null) clear = p.tickCount;
         boolean dares = dares(his), stays = his != null && (his.stays() || dares && !walks && !(his instanceof Fight)); dies = p.getHealth() < low() && (below >= 0 || !walks) && !dares && !stays; Mob on = onHimInReach(), archer = nearest(flees ? 20 : 16, this::shoots), close = hitBack && !p.isPassenger() ? nearest(4.5, m -> !(m instanceof Creeper) && !(walks && shoots(m)) /* (he runs past a bow) */ && m.getAttribute(Attributes.ATTACK_DAMAGE) != null && p.hasLineOfSight(m) && (Keys.reaches(p, m) || Math.abs(m.getY() - p.getY()) < 1.5)) : null;
         boolean digs = k.work != null && k.on != null && k.on.equals(piece), clicks = k.work != null && !digs, bites = p.isUsingItem() && p.getUseItem().getFoodProperties(p) != null && p.getUseItemRemainingTicks() < 10; piece = k.on;
         boolean fire = archer != null && !shield() && (digs || !walks && k.walk.lengthSqr() < 1e-6 && !k.jump && k.use == null) && p.hasLineOfSight(archer); // (he'd stand there and be shot at)
@@ -161,9 +164,7 @@ public final class Reflex {
         if (flees) { if (p.tickCount - hidAt > 600) hides = p.tickCount; hidAt = p.tickCount; if (his != null && Body.of(p).asked > hides) { bold = his; flees = false; } } // (he was told of it, and orders that all the same: it goes on under fire)
         tight &= dies || flees; boolean hid = (dies || flees) && safe(p.position(), after(), 20, tight); if (!hid) held = 0;
         beset = duel == null && close != null && close.isWithinMeleeAttackRange(p) ? beset + 1 : 0; boolean leaves = walks && !digs && beset < 20, off = (dies || flees) && !hid && p.tickCount >= shut; // (a way of his goes on, past them too, as long as it does get him off)
-        boolean rim = archer != null && !shield() && !(his != null && his.stays()) && !(his instanceof Fight) && p.onGround() && (lean > 0 || !walks && (digs || clicks || k.walk.horizontalDistanceSqr() < 1e-6) && p.hasLineOfSight(archer) && Fight.over(p, p.position(), archer) <= 2); if (!rim) lean = 0; // (he stands where a hit of its throws him over a drop: death 55, the second arrow, eight down from his own pillar)
-        if (((dies || flees) && p.tickCount < shut || rim) && archer != null && !shield() && p.hasLineOfSight(archer) && shuts(k, archer) || rim && leans(k, archer)) { if (rim) does = "a hit of its would throw you down from there: you set a block between it and you"; duel = null; note(archer, k); return; } // (no way out of its sight: a block between them, and what's behind it goes on)
-        if (rim && Place.slot(p, Walk::builds) < 0) { does = "a hit of its would throw you down from there, and you have no block to set between you"; note(archer, k); does = null; }
+        if ((dies || flees) && p.tickCount < shut && archer != null && !shield() && p.hasLineOfSight(archer) && shuts(k, archer)) { duel = null; note(archer, k); return; } // (no way out of its sight: a block between them, and what's behind it goes on)
         if (duel != null) idle = Keys.reaches(p, rival) ? 0 : idle + 1;
         if (duel != null && (!rival.isAlive() || stays || his instanceof Fight || leaves && his != job /* (sent off in the middle of it) */ || rival.distanceTo(p) > 6 && (shield() || !shoots(rival)) || idle > 60 && !shoots(rival))) { duel = null; if (idle > 60) tired = p.tickCount + 100; }
         if (duel == null && hitBack && !off && !stays && !(his instanceof Fight) && !clicks && !bites) { Mob one = close != null && !leaves ? close : fire && !flees ? archer : null; if (one != null && (p.tickCount >= tired || on == one)) { rival = one; job = his; idle = 0; duel = new Fight(p, "one", m -> m == rival, 1, null); } }
@@ -179,7 +180,7 @@ public final class Reflex {
         boolean stands = p.tickCount < shut; Projectile back = sentBack();
         if (back != null) { k.hit = back; k.look = sendTo(back); k.exact = true; k.use = null; k.work = null; does = "you hit its shot back"; note(back.getOwner() instanceof Mob m ? m : null, k); return; }
         if (!drawn.isEmpty() && k.jump && !shield() && !stays && level(k)) k.jump = false; // (no leap for pace then: there's no step aside in the air, and each first arrow hit him in one)
-        boolean gap = leaps() && java.util.Arrays.stream(path).anyMatch(x -> !Fight.ground(p, p.position().add(x)));
+        boolean gap = (leaps() || !p.onGround()) /* (thrown a moment ago, it's no leap of his, and the next jump over the lava went with his shield up: death 67) */ && java.util.Arrays.stream(path).anyMatch(x -> !Fight.ground(p, p.position().add(x)));
         if (blow != null && p.onGround() && falls(k, blow)) { keeps = true; k.walk = Vec3.ZERO; k.jump = false; k.sneak = true; does = "you wait at the edge with that leap: what's coming would hit you in the air and throw you down"; note(blow.by, k); }
         if (blow != null && !(flying.isEmpty() && drawn.isEmpty()) && (!shield() || p.getTicksUsingItem() + blow.in < 5 /* (up too late) */) && !stays) dodge(k, blow.in);
         if (backs && (!shot || !shield())) { if (hitBack && on != null && !(on instanceof Creeper) && k.work == null) { k.slot = weapon(p, on); if (Keys.charge(p) >= 1) { k.look = Keys.aim(p, on); k.exact = true; k.hit = on; } } note(dies ? after : archer != null ? archer : after, k); return; } // (a blow throws it back: that's getting off too) // (his shield is for what lands on his way too)
@@ -200,13 +201,33 @@ public final class Reflex {
         if (k.hit == null && k.use == null && hitBack && on != null && on != k.foe && !under(on) && !(stays && k.slot >= 0)) { k.slot = weapon(p, on); k.look = Keys.aim(p, on); k.exact = true; if (Keys.charge(p) >= 1) k.hit = on; }
         if (k.hit == null && k.use == null && guarded && on != null && shield()) guard(k, on.getEyePosition());
     }
+    /** How open it is round there: two for each of eight ways with a drop right beside it, one for a drop a block on; 0: no blow throws him down. */
+    int open(BlockPos c) { int all = 0; for (int dx = -1; dx < 2; dx++) for (int dz = -1; dz < 2; dz++) for (int n = 1; n < 3; n++) { BlockPos q = c.offset(dx * n, 0, dz * n); if (solid(q.above())) break; if (!solid(q) && !Fight.ground(p, Vec3.atBottomCenterOf(q))) { all += 3 - n; break; } } return all; }
+    private Walk firm; private int sought;
+    /** A hit of that one would throw him down from there, and it's his death: that hit, the fall, and what it lands on him down there before he's up again (fresh world, death 3: 17 health, 11 down among them, and he'd have lived through the fall). (A shield takes what it throws him with, a hoglin's not.) */
+    boolean tosses(Mob m, Vec3 from) { return tosses(m, from, (int) Math.clamp(3 + has() - hurts(m) * (shoots(m) && !shield() ? 3 : 2), 3, 20)); }
+    private boolean tosses(Mob m, Vec3 from, int deep) { return !(m instanceof Creeper) && (!shield() || m instanceof net.minecraft.world.entity.monster.hoglin.HoglinBase) && Fight.over(p, from, m, deep) <= 2; }
+    /** One is near whose hit would throw him down from where he stands (deaths 55, 60, 62, 63, 67, 68 and 71): on his way he gets to where it's half as open, or sets a block between them; at some work of his the block comes first. False: nothing like that, or neither can be had, or he was told and ordered it all the same. */
+    private boolean brink(Keys k, Move his) {
+        boolean goes = his instanceof Walk || k.work == null && k.walk.horizontalDistanceSqr() > 1e-6;
+        Mob m = his instanceof Fight || his != null && his.stays() || leaps() || p.isInWater() || p.isPassenger() ? null : nearest(16, x -> (shoots(x) || x.distanceTo(p) < 8) && !braves(x) && p.hasLineOfSight(x) && (lean > 0 || (goes || !shoots(x) ? tosses(x, p.position()) : tosses(x, p.position(), 3) /* (standing there, no fall is worth it) */)));
+        if (m == null) { firm = null; lean = 0; return false; } BlockPos at = p.blockPosition(); int half = open(at) / 2;
+        if (!goes && covers(k, m, true)) return true;
+        if (firm == null && p.onGround() && p.tickCount >= sought) { sought = p.tickCount + 10; if (way(at, 8, c -> !solid(c) && !solid(c.above()) && Fight.ground(p, Vec3.atBottomCenterOf(c)) && m.distanceToSqr(Vec3.atBottomCenterOf(c)) > 4, c -> stands(c) && open(c) <= half && m.distanceToSqr(Vec3.atBottomCenterOf(c)) > 6) != null) { BlockPos to = end; firm = new Walk(() -> to, 0.5); firm.full = java.util.List.of(m); } }
+        if (firm != null) { Keys to = new Keys(); End e = firm.tick(p, to); if (e == null) { by(k, to); does = "a hit of its would throw you down from here: you get to firmer ground first"; note(m, k); return true; } firm = null; }
+        return goes && covers(k, m, false);
+    }
+    private boolean covers(Keys k, Mob m, boolean leans) {
+        if (!p.onGround()) return false; boolean none = Place.slot(p, Walk::builds) < 0; if (none || !shuts(k, m) && !(leans && leans(k, m))) { if (none) { does = "a hit of its would throw you down from here, and you have no block to set between you"; note(m, k); does = null; } return false; }
+        keeps = true; does = "a hit of its would throw you down from here: you set a block between it and you"; note(m, k); return true;
+    }
     /** Something is on him: a fact for his mind, each kind of it once; not what he's fighting because he said so. */
     /** He leaves the ground now, that lands before he's down again, and there's a drop on his way or where it throws him: deaths 45, 47 and 51, never the damage, always the fall. He takes it standing, his shield up, and goes right after it. */
     private boolean falls(Keys k, Blow blow) {
         if (blow.by instanceof Creeper) return false; // (from that one he's better off anywhere else)
-        Vec3 way = k.walk.horizontalDistanceSqr() < 1e-6 ? null : k.walk.multiply(1, 0, 1).normalize(); Ghost z = new Ghost(p); boolean drop = false, up = false; Vec3 hit = z.at; int t = 0; if (bare(hit)) return false; // (his step is over the edge already: now he has to leap)
-        do { z.tick(way, t == 0 ? k.jump : z.ground && bare(z.at), k.sprint); up |= !z.ground; if (t++ == 0 && !up && !bare(z.at)) return false; if (t <= blow.in) hit = z.at; drop |= !Fight.ground(p, z.at); } while (!(up && z.ground) && t < 22);
-        return blow.in <= t + WARM + 1 && (drop || blow.by != null && Fight.over(p, hit, blow.by) <= 2); // (down again, and his shield up)
+        Vec3 way = k.walk.horizontalDistanceSqr() < 1e-6 ? null : k.walk.multiply(1, 0, 1).normalize(); Ghost z = new Ghost(p); boolean drop = false, up = false, high = false; Vec3 hit = z.at; int t = 0;
+        do { z.tick(way, t == 0 ? k.jump : z.ground && bare(z.at), k.sprint); up |= !z.ground; if (t++ == 0 && !up && !bare(z.at)) return false; if (t <= blow.in) { hit = z.at; high = !z.ground; } drop |= !Fight.ground(p, z.at); } while (!(up && z.ground) && t < 22);
+        return blow.in <= t + WARM + 1 && (drop || blow.by != null && Fight.over(p, hit, blow.by) <= (high ? 4 : 2)); // (down again, and his shield up; nothing brakes him in the air: a blow there throws him twice as far)
     }
     /** Nothing under his feet there. */
     private boolean bare(Vec3 at) { return p.level().noCollision(p, p.getBoundingBox().move(at.subtract(p.position())).move(0, -0.1, 0)); }
@@ -280,14 +301,14 @@ public final class Reflex {
         if (t > WARM + 2 || since < each || !m.onGround() || !at && p.position().subtract(m.position()).dot(new Vec3(m.getX() - m.xo, 0, m.getZ() - m.zo)) > 0.02 /* (on its way) */) near.remove(id); if (t > WARM + 2) return 99; if (each == 10 && since < 5) return Math.max(t, 1); /* (begun anew right after a blow, it strikes again 1 to 4 ticks later, 5 in 100: just as he let go of the shield to answer the first) */ if (since < each) return Math.max(t, each - since);
         return p.tickCount - near.computeIfAbsent(id, u -> p.tickCount) < Math.max(24, each) ? t : 99; // (a swing each 20 ticks, a hoglin's each 40, the first the moment it's there, or up to 21 after that: MeleeAttackGoal looks again each 20 when its way has ended. One that stands there for that long and didn't isn't about to, unless something throws it up at him, his own swing from a ledge too)
     }
-    /** His hit throws it up by 1.25: from under him, where it can't reach him, to where it can. */
-    private boolean under(Mob m) { double top = m.getBoundingBox().maxY; return top <= p.getY() && top + 1.25 > p.getY() + path[5].y; }
+    /** His hit throws it up by 1.25: from under him, where it can't reach him, to where it can. (Not when he's coming down to it anyway: then his hit has to be the first.) */
+    private boolean under(Mob m) { double top = m.getBoundingBox().maxY, low = p.getY() + Math.min(0, path[5].y); return top <= low && top + 1.25 > low; }
     /** In how many ticks it can have him in its reach at the earliest: through the air as it flies, on the ground at its steady pace right at him, whatever it's doing now, if its kind strikes; else as it goes. (Its speed squared times 2.16. By its last step he learned of it 1 to 4 ticks too late for his shield: a dozen blows a day, deaths 60 and 61.) */
     private int soonest(Mob m, double arm) { int t = soonest(m, arm, path); return t < 99 && shield() ? Math.min(t, soonest(m, arm, laden)) : t; } // (raising it slows him to a fifth: one that catches up with him in 8 ticks is there in 4 then. One that doesn't, he just walks off from: a ravager)
     private int soonest(Mob m, double arm, Vec3[] path) {
-        AABB b = m.getBoundingBox().inflate(arm, !p.onGround() || path[3].y > 0.1 ? 1.25 : 0, arm); /* (he's in a jump or about to be: it may jump up at him or drop down on him) */ Vec3 at = Vec3.ZERO, v = new Vec3(m.getX() - m.xo, m.getY() - m.yo, m.getZ() - m.zo); double pace = strikes(m) ? Math.pow(m.getAttributeValue(Attributes.MOVEMENT_SPEED), 2) * 2.16 : 0; boolean air = !m.onGround();
+        AABB b = m.getBoundingBox().inflate(arm, 0, arm); Vec3 at = Vec3.ZERO, v = new Vec3(m.getX() - m.xo, m.getY() - m.yo, m.getZ() - m.zo); double pace = strikes(m) ? Math.pow(m.getAttributeValue(Attributes.MOVEMENT_SPEED), 2) * 2.16 : 0; boolean air = !m.onGround();
         for (int t = 1; t <= WARM + 2; t++) {
-            if (air) { at = at.add(v); v = new Vec3(v.x * 0.91, (v.y - 0.08) * 0.98, v.z * 0.91); air = p.level().noCollision(m, m.getBoundingBox().move(at).expandTowards(0, -0.1, 0)); } else if (pace == 0) at = at.add(v.x, 0, v.z); else at = at.add(p.position().add(path[t]).subtract(m.position().add(at)).multiply(1, 0, 1).normalize().scale(pace));
+            if (air) { at = at.add(v); v = new Vec3(v.x * 0.91, (v.y - 0.08) * 0.98, v.z * 0.91); air = p.level().noCollision(m, m.getBoundingBox().move(at).expandTowards(0, -0.1, 0)); } else { Vec3 s = pace == 0 ? v.multiply(1, 0, 1) : p.position().add(path[t]).subtract(m.position().add(at)).multiply(1, 0, 1).normalize().scale(pace); at = at.add(s); if (m.getY() > p.getY() + 1 && p.level().noCollision(m, m.getBoundingBox().move(at).expandTowards(0, -0.1, 0))) { air = true; v = s; } } // (one over him comes off its edge; one under his feet can't have him: its hands reach what's level with it)
             if (b.move(at).intersects(p.getBoundingBox().move(path[t]))) return t;
         }
         return 99;
@@ -425,6 +446,8 @@ public final class Reflex {
     /** The cells his eyes have come through since his last breath, that one first. */
     private final java.util.List<BlockPos> trail = new java.util.ArrayList<>();
     private int said = Integer.MAX_VALUE; private boolean up, bath; private Vec3 air; private int airS, steps; private BlockPos end, airAt;
+    /** By the keys of a way of his own. */
+    private void by(Keys k, Keys to) { keeps = true; go(k, null); k.walk = to.walk; k.jump = to.jump; k.sprint = to.sprint; k.sneak = to.sneak; k.look = to.look; k.work = to.work; k.floor = to.floor; k.on = to.on; }
     private void go(Keys k, Vec3 to) { k.work = k.floor = null; k.use = null; k.hit = null; k.look = null; k.sprint = true; k.sneak = false; if (to != null) k.walk = to.subtract(p.position()).multiply(1, 0, 1); }
     private boolean solid(BlockPos c) { return !p.level().getBlockState(c).getCollisionShape(p.level(), c).isEmpty(); }
     private boolean stands(BlockPos c) { var s = p.level().getBlockState(c); return !solid(c) && !solid(c.above()) && solid(c.below()) && p.level().getFluidState(c).isEmpty() && !s.is(net.minecraft.tags.BlockTags.FIRE) && !s.is(Blocks.POWDER_SNOW) && !p.level().getBlockState(c.below()).is(Blocks.MAGMA_BLOCK); }
@@ -454,7 +477,7 @@ public final class Reflex {
         Keys to = new Keys(); End end = run.tick(p, to); if (end == null && !round && ahead(to, r)) { round = true; run = off(e, r, 0); end = run.tick(p, to = new Keys()); } while (end != null && !end.ok() && how < 2) { run = off(e, r, how + 1); end = run.tick(p, to); } if (end != null) run = null; if (r > 7) tight = how > 0; // (only off from it first: the shortest way to 20 off led him back into an archer's sight, death 27)
         if (end != null && !end.ok() || ahead(to, r)) { shut = p.tickCount + 20; run = null; return false; } // (past a lit creeper is right: it stands still, and burns on whether he goes or not)
         if (duel != null && to.walk.lengthSqr() < 1e-6 && !to.jump && to.work == null) return false; // (still looking for it: he fights on)
-        keeps = true; go(k, null); k.walk = to.walk; k.jump = to.jump; k.sprint = to.sprint; k.sneak = to.sneak; k.look = to.look; k.work = to.work; k.floor = to.floor; k.on = to.on; return true;
+        by(k, to); return true;
     }
 
     /** To where all that are after him now are that far off. 0: ten farther, or they've come after him by the time he's there, and he stands and looks for the next bit; 1: just that; 2: no such way, so past them, and off from that one and all that can go off (from one creeper he ran right up to the next, it lit, and back: death 46). */

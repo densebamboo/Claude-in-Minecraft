@@ -459,6 +459,7 @@ public final class Mind {
         hands = c; watched = null; return true;
     }
     void answer(Call c, String text, String status) {
+        if (c.name.equals("wait") && !text.startsWith("No call")) text += hands != null && hands.job != null ? " Job " + hands.job.id + " (" + hands.job.what + ") goes on." : line.isEmpty() ? " No call of yours is running." : ""; // (12-24, 14:00:32: his fight in the End was over, he waited on for it, and three minutes later she sat 14 off with nobody at her. Stages 2958, 3149)
         text = com.claudemod.body.Mods.icons(text); owed.remove(c.id); ClaudeMod.LOGGER.info("[Claude mind] {} -> {}{}", c.says(), status == null ? "" : "(" + status + ") ", hush(text).replace("\n", " // "));
         if (c.loose) event("[body] " + text, true); else talk.answer(c, text, status);
     }

@@ -1,0 +1,130 @@
+package com.claudemod.body;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+import com.claudemod.director.ClientEcho;
+import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.body.FakeGameListener;
+import com.claudemod.entity.life.Perception;
+import com.claudemod.mind.Mind;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.ChatType;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.network.chat.numbers.StyledFormat;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket;
+import net.minecraft.network.protocol.game.*;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.MapItem;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+import net.minecraft.world.scores.DisplaySlot;
+import net.minecraft.world.scores.PlayerScoreEntry;
+import net.minecraft.world.scores.PlayerTeam;
+
+/**
+ * All the server sends him, in the one place where it comes in, as a player's game shows it: a line he hears at once, what stands there he's told when he looks, a sign he writes on. Of the game's 130 kinds the rest he has from the world itself
+ * (blocks, creatures, sounds, his own health and pack), or a screen isn't told by it.
+ */
+public final class Hud {
+    private Hud() {}
+    public record Bar(Component name, float full) {}
+
+    public static void heard(ServerPlayer p, Packet<?> m) {
+        ClaudeEntity c = p instanceof ClaudeEntity x ? x : null;
+        switch (m) {
+            case ClientboundBundlePacket b -> b.subPackets().forEach(s -> heard(p, s));
+            case ClientboundCustomPayloadPacket b -> { Client.heard(p, b.payload()); ClientEcho.heard(p, b.payload()); } // (kept with the old body too: much is sent only once, when he joins)
+            case ClientboundLevelEventPacket e when c != null -> Perception.heardEvent(c, e.getType(), e.getPos());
+            case net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket v when c != null && v.getId() == p.getId() && p.hurtMarked -> c.pushed = p.getDeltaMovement(); // (a player's blow on a player: Player.attack leaves the push to his client and puts his old speed back; a mob's stays on the server, its packet comes later)
+            case ClientboundSystemChatPacket s -> line(p, s.content(), s.overlay());
+            case ClientboundSetActionBarTextPacket s -> line(p, s.text(), true);
+            case ClientboundSetTitleTextPacket s -> line(p, big("in big letters across your screen: ", s.text()), false);
+            case ClientboundSetSubtitleTextPacket s -> line(p, big("and under the big letters: ", s.text()), false);
+            case ClientboundDisguisedChatPacket s -> line(p, s.chatType().decorate(s.message()), false);
+            case ClientboundPlayerChatPacket s when c != null -> chat(c, s);
+            case ClientboundGameEventPacket e when e.getEvent() == ClientboundGameEventPacket.NO_RESPAWN_BLOCK_AVAILABLE -> line(p, Component.translatable("block.minecraft.spawn.not_valid"), false); // (the game's client writes this one itself)
+            case ClientboundOpenScreenPacket o -> Client.of(p).title = o.getTitle();
+            case ClientboundHorseScreenOpenPacket h -> { var e = p.level().getEntity(h.getEntityId()); Client.of(p).title = e == null ? null : e.getDisplayName(); }
+            case ClientboundOpenBookPacket b -> { if (Body.on()) Client.of(p).told.add(book(p.getItemInHand(b.getHand()))); }
+            case ClientboundOpenSignEditorPacket s -> { if (Body.on()) { Client.of(p).sign = s.getPos(); Client.of(p).face = s.isFrontText(); if (c != null && Mind.on(c)) Mind.of(c).event("[game] " + sign(p) + ".", false); } }
+            case ClientboundBossEventPacket b -> b.dispatch(new ClientboundBossEventPacket.Handler() {
+                final java.util.Map<UUID, Bar> bars = bars(p);
+                @Override public void add(UUID id, Component name, float full, net.minecraft.world.BossEvent.BossBarColor color, net.minecraft.world.BossEvent.BossBarOverlay overlay, boolean dark, boolean music, boolean fog) { bars.put(id, new Bar(name, full)); up(name); }
+                @Override public void remove(UUID id) { bars.remove(id); }
+                @Override public void updateProgress(UUID id, float full) { bars.computeIfPresent(id, (k, b) -> new Bar(b.name, full)); }
+                @Override public void updateName(UUID id, Component name) { bars.computeIfPresent(id, (k, b) -> new Bar(name, b.full)); up(name); }
+                private void up(Component name) { if (c != null && Mind.on(c)) Mind.of(c).game(big("a bar on top of your screen: ", name), true); }
+            });
+            default -> { }
+        }
+    }
+    private static java.util.Map<UUID, Bar> bars(ServerPlayer p) { return p.connection instanceof FakeGameListener l ? l.bars : new java.util.HashMap<>(); }
+    private static Component big(String where, Component said) { return said.getString().isBlank() ? said : Component.literal(where).append(said); }
+    /** What he reads as it comes; over: over his hotbar. */
+    private static void line(ServerPlayer p, Component said, boolean over) { if (said.getString().isBlank()) return; if (Body.on() && !news(said)) { var told = Client.of(p).told; told.add(said.getString()); if (told.size() > 99) told.remove(0); } if (p instanceof ClaudeEntity c) c.heard(said, over); }
+    /** People's talk, and what the game tells everybody (who came, who died, an advancement, his own too): that isn't what a chest or a button said to his click. (Rehearsal 12-23: his own "Hardware" kept him from a chest's loot.) */
+    private static boolean news(Component said) { return said.getContents() instanceof TranslatableContents t && java.util.stream.Stream.of("chat.type.", "commands.message.", "multiplayer.player.", "death.").anyMatch(t.getKey()::startsWith); }
+    /** Plain chat he has already, each word of it (ServerChatEvent); this is /msg, /say, /me, a team's. */
+    private static void chat(ClaudeEntity c, ClientboundPlayerChatPacket s) {
+        if (s.chatType().chatType().is(ChatType.CHAT) || s.sender().equals(c.getUUID())) return; ServerPlayer by = c.server.getPlayerList().getPlayer(s.sender()); boolean me = s.chatType().chatType().is(ChatType.MSG_COMMAND_INCOMING);
+        if (by == null || !Mind.on(c) || !me && !s.chatType().chatType().is(ChatType.SAY_COMMAND)) line(c, s.chatType().decorate(s.unsignedContent() != null ? s.unsignedContent() : Component.literal(s.body().content())), false); else Mind.of(c).says(by, s.body().content(), me);
+    }
+
+    /** What stands on his screen beside the windows. "": nothing. */
+    public static String now(ServerPlayer p) {
+        List<String> all = new ArrayList<>(); var bars = bars(p).values(); if (!bars.isEmpty()) all.add("Bars on top of your screen: " + bars.stream().map(b -> "\"" + b.name.getString() + "\" " + Math.round(b.full * 100) + "% full").collect(Collectors.joining(", ")));
+        var board = p.getScoreboard(); PlayerTeam team = board.getPlayersTeam(p.getScoreboardName()); var slot = team == null ? null : DisplaySlot.teamColorToSlot(team.getColor()); var of = slot == null ? null : board.getDisplayObjective(slot); if (of == null) of = board.getDisplayObjective(DisplaySlot.SIDEBAR);
+        if (of != null) { var numbers = of.numberFormatOrDefault(StyledFormat.SIDEBAR_DEFAULT); all.add("The list at the side of your screen, \"" + of.getDisplayName().getString() + "\": " + board.listPlayerScores(of).stream().filter(e -> !e.isHidden()).sorted(Comparator.comparingInt(PlayerScoreEntry::value).reversed().thenComparing(PlayerScoreEntry::owner, String.CASE_INSENSITIVE_ORDER)).limit(15)
+            .map(e -> (PlayerTeam.formatNameForTeam(board.getPlayersTeam(e.owner()), e.ownerName()).getString() + " " + e.formatValue(numbers).getString()).strip()).collect(Collectors.joining(" | "))); } // shortcut: the server's own list; one a mod sends only to him isn't in it, keep the packets of it when one does
+        for (ItemStack s : List.of(p.getMainHandItem(), p.getOffhandItem())) if (MapItem.getSavedData(s, p.level()) instanceof MapItemSavedData m) all.add(map(p, m));
+        return String.join("\n", all);
+    }
+    /** What land a map covers, and the marks on it, as near as its dots tell. shortcut: not the land drawn on it; read its colours when he has a coast to find by one. */
+    private static String map(ServerPlayer p, MapItemSavedData m) {
+        int dot = 1 << m.scale, half = 64 * dot; List<String> marks = new ArrayList<>(); for (var d : m.getDecorations()) { String of = d.type().unwrapKey().map(k -> k.location().getPath().replace('_', ' ')).orElse("a mark"); if (!of.startsWith("player")) marks.add(of + d.name().map(n -> " \"" + n.getString() + "\"").orElse("") + " at about x " + (m.centerX + d.x() * dot / 2) + ", z " + (m.centerZ + d.y() * dot / 2)); }
+        return "The map in your hand: x " + (m.centerX - half) + " to " + (m.centerX + half) + ", z " + (m.centerZ - half) + " to " + (m.centerZ + half) + (m.dimension == p.level().dimension() ? "" : ", of another world than this") + (marks.isEmpty() ? ", no marks on it" : ". On it: " + String.join(", ", marks));
+    }
+    /** A book's pages, written or still being written. "": it's none. */
+    static String book(ItemStack s) {
+        var done = s.get(DataComponents.WRITTEN_BOOK_CONTENT); var open = s.get(DataComponents.WRITABLE_BOOK_CONTENT); if (done == null && open == null) return "";
+        List<String> pages = done != null ? done.getPages(false).stream().map(Component::getString).toList() : open.getPages(false).toList(); StringBuilder b = new StringBuilder(done == null ? "a book to write in" : "the book \"" + done.title().raw() + "\" by " + done.author()).append(", ").append(pages.size()).append(" page(s)");
+        for (int i = 0; i < pages.size(); i++) b.append(i == 0 ? ": " : " | ").append("page ").append(i + 1).append(": \"").append(pages.get(i).replace('\n', ' ').strip()).append("\""); return b.toString();
+    }
+
+    // ------------------------------------------------------------------ writing
+
+    /** The sign that's open for him to write on, and what it says. "": none. */
+    static String sign(ServerPlayer p) {
+        Client c = Client.of(p); if (c.sign == null) return ""; if (!(p.level().getBlockEntity(c.sign) instanceof SignBlockEntity s) || !p.getUUID().equals(s.getPlayerWhoMayEdit())) { c.sign = null; return ""; } // (gone, or he's too far off: the game takes it from him)
+        return "a sign to write on is open, the " + (c.face ? "front" : "back") + " of the one at " + c.sign.toShortString() + ", four lines of about " + s.getMaxTextLineWidth() / 6 + " letters: " + java.util.Arrays.stream(s.getText(c.face).getMessages(false)).map(l -> "\"" + l.getString() + "\"").collect(Collectors.joining(" | "));
+    }
+    /** null: as it stands, his hands off it. */
+    static End write(ServerPlayer p, String text) {
+        Client c = Client.of(p); var s = (SignBlockEntity) p.level().getBlockEntity(c.sign); List<String> l = text == null ? new ArrayList<>(java.util.Arrays.stream(s.getText(c.face).getMessages(false)).map(Component::getString).toList()) : lines(text, s.getMaxTextLineWidth() / 6);
+        if (l.size() > 4) return End.cant("that's " + l.size() + " lines, and a sign has four of about " + s.getMaxTextLineWidth() / 6 + " letters: " + String.join(" | ", l)); while (l.size() < 4) l.add("");
+        p.connection.handleSignUpdate(new net.minecraft.network.protocol.game.ServerboundSignUpdatePacket(c.sign, c.face, l.get(0), l.get(1), l.get(2), l.get(3))); c.sign = null; return End.done("wrote on the sign: " + String.join(" | ", l));
+    }
+    /** Into the book and quill in his hand: a page (the first empty one, or a new one), or its title, and with that it's signed for good. */
+    static End write(ServerPlayer p, String text, String into) {
+        ItemStack s = p.getMainHandItem(); var is = s.get(DataComponents.WRITABLE_BOOK_CONTENT); if (is == null) return End.cant("nothing to type in is open"); List<String> pages = new ArrayList<>(is.getPages(false).toList()); String w = into == null ? "" : into.strip().toLowerCase(java.util.Locale.ROOT); boolean title = w.equals("title");
+        if (title) { if (text.isBlank() || text.length() > 15) return End.cant("a title has 1 to 15 letters"); } else {
+            var n = java.util.regex.Pattern.compile("(?:page )?(\\d+)").matcher(w); if (!w.isEmpty() && !n.matches()) return End.cant("in a book you type into `page 1`, `page 2` and so on, or `title`, which signs it"); while (!pages.isEmpty() && pages.get(pages.size() - 1).isBlank()) pages.remove(pages.size() - 1); int at = w.isEmpty() ? pages.size() : Integer.parseInt(n.group(1)) - 1;
+            List<String> l = lines(text, 19); int more = Math.max(1, (l.size() + 13) / 14); if (at < 0 || at + more > 100) return End.cant("a book has pages 1 to 100"); while (pages.size() < at + more) pages.add(""); for (int i = 0; i < more; i++) pages.set(at + i, String.join("\n", l.subList(Math.min(l.size(), i * 14), Math.min(l.size(), i * 14 + 14)))); w = more == 1 ? "page " + (at + 1) : "pages " + (at + 1) + " to " + (at + more); } // (14 lines to a page, as in a player's)
+        p.connection.handleEditBook(new ServerboundEditBookPacket(p.getInventory().selected, pages, title ? Optional.of(text.strip()) : Optional.empty())); return End.done(title ? "signed the book \"" + text.strip() + "\"" : "wrote on " + w);
+    }
+    /** Broken where a line is full, between words. shortcut: counted in letters, six dots each; measured as the game's font does when a line of narrow ones comes out too short. */
+    private static List<String> lines(String text, int wide) {
+        List<String> out = new ArrayList<>(); for (String row : text.split("\\R", -1)) { StringBuilder b = new StringBuilder(); for (String w : row.strip().split(" +")) { while (w.length() > wide) { if (!b.isEmpty()) { out.add(b.toString()); b.setLength(0); } out.add(w.substring(0, wide)); w = w.substring(wide); } if (!b.isEmpty() && b.length() + 1 + w.length() > wide) { out.add(b.toString()); b.setLength(0); } b.append(b.isEmpty() ? "" : " ").append(w); } out.add(b.toString()); }
+        return out;
+    }
+}

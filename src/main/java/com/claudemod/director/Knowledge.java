@@ -104,7 +104,7 @@ public final class Knowledge {
         return w.length() < 3 ? List.of() : reg.getTagNames().filter(k -> { String p = k.location().getPath(); return p.equals(w) || p.equals(w + "s") || p.equals(w + "es"); }).toList();
     }
     /** What a word names: the one thing of that name, else everything in the tags of that name; null: neither (rr-audit 18:13:44 12-21: "find bed -> nothing called that in this game"). */
-    static java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> blocks(String name) { var b = blocksNamed(name); return b.isEmpty() ? kind(name) : s -> b.contains(s.getBlock()); }
+    public static java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> blocks(String name) { var b = blocksNamed(name); return b.isEmpty() ? kind(name) : s -> b.contains(s.getBlock()); }
     /** The kind of that name alone, every mod's in it, for when the very thing isn't there: another mod's loot chest is a chest to a player; null: no such kind. */
     public static java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> kind(String name) { var k = tags(BuiltInRegistries.BLOCK, name); return k.isEmpty() ? null : s -> k.stream().anyMatch(s::is); }
     static java.util.function.Predicate<net.minecraft.world.item.ItemStack> items(String name) { var all = itemsNamed(name); if (all.size() > 1) return s -> all.contains(s.getItem()); Item i = ClaudeLife.item(name); if (i != null) return s -> s.is(i); var k = tags(BuiltInRegistries.ITEM, name); return k.isEmpty() ? null : s -> k.stream().anyMatch(s::is); }

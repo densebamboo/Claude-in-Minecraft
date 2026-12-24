@@ -33,11 +33,12 @@ import net.minecraft.world.phys.Vec3;
  * where to take off, all in one. The next stretch is found while he walks this one. What the way needs of his hands (a block gone, one set down) they do as he comes up to it.
  */
 public final class Walk implements Move {
-    static final Act GO = new Act("go", "Go somewhere. Your body takes the quickest way over what you've seen, and goes by what it sees on the way: it runs, climbs, swims, jumps gaps and opens doors, and digs through, bridges or towers up on blocks of yours where that's quicker.",
-        "{\"type\":\"object\",\"properties\":{\"to\":{\"type\":\"string\",\"description\":\"x y z, a person's name, a thing you see by its name, or a place of yours: home, farm, chests, mine, portal\"},\"within\":{\"type\":\"number\",\"description\":\"how close, in blocks; left out, close enough to use what is there\"},\"follow\":{\"type\":\"boolean\",\"description\":\"a person: go along with them from now on, whenever your hands are free\"},\"on_foot\":{\"type\":\"boolean\",\"description\":\"true: break nothing and set nothing down\"}," + Until.SAYS + "," + Body.THEIRS + "},\"required\":[\"to\"]}",
+    static final Act GO = new Act("go", "Go somewhere. Your body takes the quickest way over what you've seen, and goes by what it sees on the way: it runs, climbs, swims, jumps gaps and opens doors, and digs through, bridges or towers up on blocks of yours where that's quicker. In a boat, on a horse or in any other seat you drive there, straight, as far as it goes.",
+        "{\"type\":\"object\",\"properties\":{\"to\":{\"type\":\"string\",\"description\":\"x y z, a person's name, a thing you see by its name, or a place of yours: home, farm, chests, mine, portal\"},\"within\":{\"type\":\"number\",\"description\":\"how close, in blocks; left out, close enough to use what is there\"},\"follow\":{\"type\":\"boolean\",\"description\":\"a person: go along with them from now on, whenever your hands are free\"},\"on_foot\":{\"type\":\"boolean\",\"description\":\"true: break nothing and set nothing down, and get off what you ride\"}," + Until.SAYS + "," + Body.THEIRS + "},\"required\":[\"to\"]}",
         (m, in) -> {
             Tools.Aim a = Tools.aim(m, in); if (a.no() != null) return a.no(); String out = com.claudemod.entity.life.FarSight.there(m.g.level(), a.at(), a.at()) ? com.claudemod.mind.Question.leaving(m.g, m.g.level().getBlockState(a.at()).getBlock()) : ""; if (!out.isEmpty()) m.event("[body] That's a portal, out of this world." + out, true);
-            return new Walk(a.who() == null ? a::at : () -> { BlockPos q = ClaudeLife.groundUnder(m.g, a.who()); return q == null ? a.at() : q; }, a.within(), null, in.has("on_foot") && in.get("on_foot").getAsBoolean(), Body.theirs(in));
+            boolean foot = in.has("on_foot") && in.get("on_foot").getAsBoolean(); if (m.g.isPassenger() && !foot) return new Ride(a.who() == null ? a::at : () -> a.who().blockPosition(), a.within());
+            return new Walk(a.who() == null ? a::at : () -> { BlockPos q = ClaudeLife.groundUnder(m.g, a.who()); return q == null ? a.at() : q; }, a.within(), null, foot, Body.theirs(in));
         });
 
     private final Supplier<BlockPos> to; private final double within; private final Predicate<Vec3> ok; private final boolean foot, theirs;
@@ -69,6 +70,7 @@ public final class Walk implements Move {
     boolean leads(Vec3 p) { return path != null && along(p).off <= 1.3; }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
+        if (g.isPassenger()) { String on = Ride.name(g.getVehicle()); if (sat++ == 0) Body.tell(g, "You get off the " + on + " to walk.", false); k.off = true; return sat > 40 ? End.cant("you can't get off the " + on) : null; }
         Fall f = Body.of(g).fall; f.way = this; f.walked = g.tickCount; BlockPos was = goal; goal = to.get(); me = g; if (from == null) from = g.blockPosition(); double d = Math.sqrt(goal.distSqr(g.blockPosition())); if (was == null || was.distSqr(goal) > 2) { last = false; began = g.tickCount; far = near = d; nearAt = g.tickCount; } // (they've moved on)
         if (d < near - 1) { near = d; nearAt = g.tickCount; } else if (g.tickCount - nearAt >= 1200) { nearAt = g.tickCount; Body.tell(g, "A minute on the way to " + Job.xyz(goal) + ", and no nearer to it: you're " + Math.round(d) + " blocks off, " + Math.round(near) + " at best. You go on.", true); } // (death 38: four minutes about the surface, over his things in the cave, and not a word)
         if (trod != null) went += Math.min(5, trod.distanceTo(g.position())); trod = g.position(); if (top == null || g.getBlockY() > top.getY()) top = g.blockPosition(); // (5: no step is, a pearl or a portal)
@@ -81,7 +83,7 @@ public final class Walk implements Move {
         if (k.work == null) doors(g, k);
         return null;
     }
-    private double went; private Vec3 trod; private BlockPos top;
+    private int sat; private double went; private Vec3 trod; private BlockPos top;
     /** A way that went far round, or up and over: he was there, so he knows where it led. (Main, 12-23: over the guild's roof, and he said "nope".) */
     private String led(ClaudeEntity g) {
         double line = Math.sqrt(from.distSqr(g.blockPosition())); int up = top.getY() - Math.max(from.getY(), g.getBlockY()); boolean over = up > 6; return !over && (went < 2 * line || went - line < 16) ? "" : "the way led " + (over ? "over " + Job.xyz(top) + ", " + up + " up and down again, " : "") + Math.round(went) + " blocks for " + Math.round(line);

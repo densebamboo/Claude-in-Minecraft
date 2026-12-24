@@ -60,7 +60,7 @@ final class Client implements Paper.World {
     /** Stands in a text for what nobody here knows. */
     static final String DARK = "\uE0FF";
 
-    ServerPlayer p; Paper paper = new Paper(this); private Object home; private final Map<Object, Paper> papers = new HashMap<>(); Thing screen; AbstractContainerMenu menu; private BlockPos at; /** His window from a click on a block, and that block. */ AbstractContainerMenu boxed; BlockPos box;
+    ServerPlayer p; /** The sign that's open for him to write on, and which side of it. */ BlockPos sign; boolean face; Paper paper = new Paper(this); private Object home; private final Map<Object, Paper> papers = new HashMap<>(); Thing screen; AbstractContainerMenu menu; private BlockPos at; /** His window from a click on a block, and that block. */ AbstractContainerMenu boxed; BlockPos box;
     private final Thing mc = new Thing("net/minecraft/client/Minecraft"), link = new Thing("net/minecraft/client/multiplayer/ClientPacketListener"), hands = new Thing("net/minecraft/client/multiplayer/MultiPlayerGameMode"), font = new Thing("net/minecraft/client/gui/Font");
     /** Held or pressed while the code runs. */
     private boolean shift, took; private String key; private final Set<Thing> clicked = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -201,7 +201,7 @@ final class Client implements Paper.World {
     /** Typed into a box, all that stood there replaced. */
     void type(Spot s, String text) { Object max = s.it.has.get("maxLength"); String t = max instanceof Integer n && text.length() > n ? text.substring(0, n) : text; run("typing", () -> { s.it.has.put("value", t); if (s.it.has.get("responder") instanceof Fn f) paper.apply(f, new Object[] {t}, Type.VOID_TYPE); }); flush(); }
     /** Esc. */
-    void close() { shut = ""; if (screen != null) at(screen.cls); if (screen != null) run("closing", () -> virtual(screen, "onClose", "()V")); then(() -> { if (p.containerMenu != p.inventoryMenu) p.closeContainer(); }); flush(); screen = null; menu = null; copies.clear(); }
+    void close() { shut = ""; if (!Hud.sign(p).isEmpty()) Hud.write(p, null); if (screen != null) at(screen.cls); if (screen != null) run("closing", () -> virtual(screen, "onClose", "()V")); then(() -> { if (p.containerMenu != p.inventoryMenu) p.closeContainer(); }); flush(); screen = null; menu = null; copies.clear(); }
 
     /** The mods' keys by their id, as a player's list of controls has them. */
     final Map<String, net.neoforged.neoforgespi.locating.IModFile> keys = new java.util.TreeMap<>(); private final java.util.ArrayDeque<Map.Entry<net.neoforged.neoforgespi.locating.IModFile, List<String>>> unread = new java.util.ArrayDeque<>(); private boolean listed;

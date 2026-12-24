@@ -25,8 +25,8 @@ import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
  * The new body's right button and windows, line by line and with no model: what he does and what he must be told of it. A line is "/command" (the server's, where he stands; ~ is his place), "wait ticks", "ran name" (the stand-in mod's
- * server got that one; "ran" alone: nothing), "saved text" (it's in what is saved of him, his pack left out), "sight" (what stands far off, as a look round tells it), or a move: "use [crouched] [mob type | block x y z | item] [with thing]", "look", "press x", "shift x", "type text", "key name", "take what [xN]", "put item [in slot] [xN]".
- * " => pattern" after it: what he's told must have that in it ("!" first: must not). Stages 3112-3115 try the stand-in mod and the game's own windows. 3129 (-Dclaude.try=file) is for a copy of a pack: as a stage, or on a dedicated server, where he's
+ * server got that one; "ran" alone: nothing), "saved text" (it's in what is saved of him, his pack left out), "sight" (what stands far off, as a look round tells it), a tool of his with what goes into it, as he'd call it ("go {"to":"~5 ~ ~"}"), or a move: "use [crouched] [mob type | block x y z | item] [with thing]", "look", "press x", "shift x", "type text", "key name", "take what [xN]", "put item [in slot] [xN]".
+ * " => pattern" after it: what he's told must have that in it ("!" first: must not). Stages 3112-3115 try the stand-in mod and the game's own windows, 3378 what carries him, 3379 what the game puts on his screen beside the windows. 3129 (-Dclaude.try=file) is for a copy of a pack: as a stage, or on a dedicated server, where he's
  * let in alone at the world's spawn and the server stops after the last line; there a line that fails is logged and the next one tried.
  */
 final class PackTry {
@@ -203,7 +203,7 @@ final class PackTry {
             /give @s elytra
             use with iron_chestplate => you wear.*iron_chestplate
             use with diamond_chestplate => you wear.*diamond_chestplate now; in your hand now: 1 iron_chestplate
-            use with diamond_chestplate => there's no diamond_chestplate
+            use with diamond_chestplate => you wear your diamond_chestplate already
             use with elytra => you wear.*elytra
             take elytra => took your elytra off
             take elytra => you wear no elytra
@@ -246,9 +246,8 @@ final class PackTry {
             /give @s cooked_salmon 2
             hungry 16
             use with cooked_salmon x2 => -1 cooked_salmon; food 16 -> 20.*1 of 2 clicks did nothing: you're not hungry
-            use with cooked_salmon => ^CAN'T: you're not hungry$
+            use with cooked_salmon => ^you're full already: food 20$
             /item replace entity @s weapon.offhand with shield => .
-            craft iron_pickaxe => no crafting table is in your reach
             /setblock ~-2 ~ ~ crafting_table
             craft iron_pickaxe => made 1 iron_pickaxe
             /give @s oak_log 8
@@ -292,7 +291,121 @@ final class PackTry {
             craft cake => made 1 cake
             /clear @s iron_ingot
             /give @s oak_planks[custom_name='"Mine"'] 8
-            craft oak_button x400 => short of""");
+            craft oak_button x400 => short of""",
+        // On a boat, a horse, a seat on something bigger, a cart without a rail: he drives it with a player's keys, says where it stopped and why, and walks only once he's off it. (Before: `go` stood there on a seat without a word.)
+        3378, """
+            /fill ~-34 ~38 ~-12 ~34 ~39 ~12 stone
+            /fill ~2 ~39 ~-4 ~30 ~39 ~4 water
+            /tp @s ~ ~40 ~
+            wait 10
+            /summon boat ~4 ~ ~
+            wait 10
+            use mob boat => you're in the
+            go {"to":"~20 ~ ~"} => ^you're at.*still on the oak boat
+            go {"to":"~ ~ ~7","on_foot":true} => ^(?!CAN'T)
+            /kill @e[type=boat]
+            /fill ~-30 ~-1 ~-20 ~30 ~-1 ~5 stone
+            /summon horse ~2 ~ ~ {Tame:1b,SaddleItem:{id:"minecraft:saddle",count:1}}
+            wait 10
+            use mob horse => you're in the
+            go {"to":"~-24 ~ ~-6"} => ^you're at.*still on the horse
+            go {"to":"~-60 ~ ~"} => ^CAN'T: you stopped: at .* it goes down.*still on the horse
+            go {"to":"~8 ~ ~","on_foot":true} => ^(?!CAN'T)
+            /kill @e[type=horse]
+            /summon othermod:wagon_seat ~1 ~ ~2
+            wait 5
+            use mob othermod:wagon_seat => you're in the
+            go {"to":"~18 ~ ~-6"} => ^you're at.*still on the
+            go {"to":"~-16 ~ ~2"} => ^you're at.*still on the
+            go {"to":"~ ~ ~5","on_foot":true} => ^(?!CAN'T)
+            /kill @e[type=othermod:wagon_seat]
+            /summon minecart ~2 ~ ~
+            wait 5
+            use mob minecart => you're in the
+            go {"to":"~9 ~ ~"} => ^CAN'T: the minecart doesn't go by your keys
+            go {"to":"~ ~ ~4","on_foot":true} => ^(?!CAN'T)""",
+        // What the server sends a player's game to show, and a player reads: the big letters, the bars on top, the list at the side, /say and /msg, a book, a horse's pack by its own name. A sign and a book and quill he writes on. A map's marks, a loom's patterns, a crafter's slots and a beacon's powers. (Before: none of it reached him.)
+        3379, """
+            /title @s subtitle "and take the horses"
+            /title @s title "Run north"
+            hears => in big letters across your screen: Run north
+            /bossbar add othermod:one "Old Raid"
+            /bossbar set othermod:one players @s
+            /bossbar set othermod:one value 40
+            hears => a bar on top of your screen: Old Raid
+            looks around => Bars on top of your screen: "Old Raid" 40% full
+            /bossbar remove othermod:one
+            looks around => !Bars on top
+            /scoreboard objectives add othermod_kills dummy "Kills"
+            /scoreboard players set Steve othermod_kills 7
+            /scoreboard objectives setdisplay sidebar othermod_kills
+            looks around => The list at the side of your screen, "Kills": Steve 7
+            /scoreboard objectives remove othermod_kills
+            looks around => !The list at the side
+            /say supper is ready
+            hears => supper is ready
+            msg meet me at the gate
+            hears => says to you: "meet me at the gate"
+            /item replace entity @s hotbar.0 with written_book[written_book_content={title:"Log",author:"Steve",pages:['"first page"','"second"']}]
+            use with written_book => the book "Log" by Steve, 2 page\\(s\\): page 1: "first page" \\| page 2: "second"
+            /setblock ~2 ~ ~ lectern[facing=west,has_book=true]{Book:{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{title:"Rules",author:"Steve",pages:['"no griefing"']}}}}
+            use block ~2 ~ ~ => On it lies the book "Rules" by Steve, 1 page\\(s\\): page 1: "no griefing". button 3
+            press button 3 => written_book
+            press close
+            /setblock ~2 ~ ~ oak_sign
+            use block ~2 ~ ~ => OPEN: a sign to write on is open
+            type The gate is west of the old mill => wrote on the sign: The gate is \\| west of the old \\| mill
+            wait 3
+            /data get block ~2 ~ ~ front_text => The gate is.*west of the old.*mill
+            type more => nothing to type in is open
+            use block ~2 ~ ~ => "The gate is" \\| "west of the old" \\| "mill"
+            type one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen => ^CAN'T: that's \\d+ lines
+            press close => No window is open
+            wait 3
+            /data get block ~2 ~ ~ front_text => The gate is.*west of the old.*mill
+            /item replace entity @s hotbar.0 with writable_book
+            use with writable_book => a book to write in, 0 page
+            type Day one: wood and a house => wrote on page 1
+            use with writable_book => page 1: "Day one: wood and a house"
+            type My days into title => signed the book "My days".*written_book
+            /summon horse ~-2 ~ ~ {Tame:1b,CustomName:'"Bella"'}
+            wait 5
+            use crouched mob horse => OPEN: Bella
+            press close
+            /item replace entity @s hotbar.0 with map
+            use with map => filled_map
+            /setblock ~2 ~ ~ white_banner{CustomName:'"Home"'}
+            use block ~2 ~ ~ with filled_map
+            looks around => The map in your hand: x -?\\d+ to -?\\d+, z .*On it: banner white "Home" at about x
+            /clear @s filled_map
+            /setblock ~2 ~ ~ loom
+            /give @s white_banner
+            /give @s red_dye
+            use block ~2 ~ ~ => Loom
+            put white_banner in 0
+            put red_dye in 1 => PATTERNS: button 0: .*creeper|PATTERNS: button 0
+            press button 3 => pressed button 3
+            take 3 => your pack: .*white_banner
+            press close
+            /setblock ~2 ~ ~ crafter
+            use block ~2 ~ ~ => A press on an empty one
+            press slot 4 => closed off slot 4.*Closed off: slot 4
+            press slot 5 => Closed off: slot 4, 5
+            press slot 4 => opened slot 4.*Closed off: slot 5
+            press close
+            /fill ~1 ~-1 ~-1 ~3 ~-1 ~1 iron_block
+            /fill ~2 ~1 ~ ~2 ~90 ~ air
+            /setblock ~2 ~ ~ beacon
+            wait 100
+            /give @s iron_ingot
+            use block ~2 ~ ~ => TO PRESS, .*: speed \\| haste
+            press haste => ^CAN'T|nothing in slot 0
+            put iron_ingot in 0 => put 1
+            press strength => nothing here is called
+            press haste => pressed haste
+            wait 5
+            /data get block ~2 ~ ~ primary_effect => haste
+            signed 5000 => still on""");
 
     private static List<String> steps; private static int at, since; private static Move move; private static ClaudeEntity him; private static boolean strict; private static long began; private static final List<String> wrong = new ArrayList<>();
 
@@ -333,6 +446,12 @@ final class PackTry {
         if (s.startsWith("wait ")) return since < Integer.parseInt(s.substring(5).strip()) || next(l, "over");
         if (s.startsWith("hungry ")) { c.getFoodData().setFoodLevel(Integer.parseInt(s.substring(7).strip())); return next(l, "so he is"); }
         if (s.equals("unread") || s.equals("read")) try { var f = Class.forName("com.claudemod.body.Mods").getDeclaredField("read"); f.setAccessible(true); @SuppressWarnings("unchecked") var all = (java.util.Map<Object, Object>) f.get(null); if (s.equals("read")) all.putAll(codes); else { codes = new java.util.HashMap<>(all); all.clear(); } return next(l, codes.size() + " mod files"); } catch (ReflectiveOperationException x) { throw new IllegalStateException(x); } // (as when the reading of them tripped: asked for once, and never there)
+        if (s.startsWith("looks ")) return next(l, ShownStages.look(c, s.substring(6)));
+        if (s.equals("hears")) try { var f = com.claudemod.mind.Mind.class.getDeclaredField("news"); f.setAccessible(true); var all = new ArrayList<String>(SessionStages.told("")); all = new ArrayList<>(all.subList(Math.max(0, all.size() - 12), all.size())); for (Object o : (List<?>) f.get(com.claudemod.mind.Mind.of(c))) all.add(o.toString()); return next(l, String.join(" || ", all)); } catch (ReflectiveOperationException x) { throw new IllegalStateException(x); }
+        if (s.startsWith("msg ") || s.startsWith("signed ")) { // (a player's /msg to him; or so many signed lines of chat, as a server with accounts has them)
+            var by = c.getServer().getPlayerList().getPlayers().stream().filter(p -> p != c).findFirst().orElseThrow(); boolean one = s.startsWith("msg "); String words = s.substring(s.indexOf(' ') + 1); var how = net.minecraft.network.chat.ChatType.bind(one ? net.minecraft.network.chat.ChatType.MSG_COMMAND_INCOMING : net.minecraft.network.chat.ChatType.CHAT, c.registryAccess(), by.getDisplayName());
+            for (int i = one ? 0 : Integer.parseInt(words); i >= 0; i--) { byte[] own = new byte[256]; own[0] = (byte) i; own[1] = (byte) (i >> 8); own[2] = 1; c.connection.sendPlayerChatMessage(new net.minecraft.network.chat.PlayerChatMessage(net.minecraft.network.chat.SignedMessageLink.unsigned(by.getUUID()), one ? null : new net.minecraft.network.chat.MessageSignature(own), net.minecraft.network.chat.SignedMessageBody.unsigned(words), null, net.minecraft.network.chat.FilterMask.PASS_THROUGH), how); }
+            return next(l, c.getServer().getPlayerList().getPlayers().contains(c) && c.connection.getConnection().isConnected() ? "still on" : "thrown out"); }
         if (s.equals("sight")) return next(l, com.claudemod.entity.life.FarSight.standing(c, (ServerLevel) c.level()));
         if (s.startsWith("ran")) { String want = s.substring(3).strip(), all = String.join(", ", OtherModSends.RAN) + (OtherModSends.kept().equals("{charm=4} 3 minecraft:diamond [5, 6] [tnt] [b, a] [7, 8] [[wood]] 3") ? "" : " his client changed the server's own: " + OtherModSends.kept()); boolean ok = want.isEmpty() ? all.isEmpty() : all.contains(want); if (!ok && since < 10) return true; OtherModSends.RAN.clear(); if (!ok) wrong.add("the mod's server got \"" + all + "\", not \"" + want + "\""); return next(new String[] {s}, all); }
         if (s.startsWith("saved ")) { var all = c.saveWithoutId(new net.minecraft.nbt.CompoundTag()); all.remove("Inventory"); all.remove("SelectedItem"); String t = all.toString(); int i = t.indexOf(s.substring(6).strip()); return next(l, i < 0 ? "no" : "yes: " + t.substring(Math.max(0, i - 160), Math.min(t.length(), i + 80))); }
@@ -352,14 +471,16 @@ final class PackTry {
     private static Move move(ClaudeEntity c, String line) {
         var n = java.util.regex.Pattern.compile("^(.*?) x(\\d+)$").matcher(line); int times = n.matches() ? Integer.parseInt(n.group(2)) : 0; String s = times > 0 ? n.group(1) : line; String[] w = s.split(" ", 2); String rest = w.length > 1 ? w[1] : "";
         switch (w[0]) {
-            case "look": return Window.look(); case "press": return Window.press(rest, false, times); case "shift": return Window.press(rest, true, times); case "type": return Window.type(rest, null); case "key": return Window.key(rest); case "take": return Window.take(rest, times);
+            case "look": return Window.look(); case "press": return Window.press(rest, false, times); case "shift": return Window.press(rest, true, times); case "type": { String[] p = rest.split(" into ", 2); return Window.type(p[0], p.length > 1 ? p[1] : null); } case "key": return Window.key(rest); case "take": return Window.take(rest, times);
             case "put": { String[] p = rest.split(" in ", 2); return Window.put(p[0], p.length > 1 ? p[1] : null, times); }
             case "craft": return Window.craft(rest, times, null); case "smelt": { String[] p = rest.split(" over ", 2); return Window.smelt(p[0], times, p.length > 1 ? p[1] : null); }
             case "use": { boolean crouch = rest.startsWith("crouched"); rest = rest.replaceFirst("^crouched ?", ""); String[] p = (" " + rest).split(" with ", 2); String on = p[0].strip(), with = p.length > 1 ? p[1].strip() : on.startsWith("item") ? null : "";
                 if (on.startsWith("mob ")) { Entity e = c.level().getEntities(c, c.getBoundingBox().inflate(16), x -> x.isAlive() && (BuiltInRegistries.ENTITY_TYPE.getKey(x.getType()).toString().equals(on.substring(4)) || BuiltInRegistries.ENTITY_TYPE.getKey(x.getType()).getPath().equals(on.substring(4)))).stream().min(java.util.Comparator.comparingDouble(c::distanceToSqr)).orElse(null); return e == null ? null : Window.use(null, e, with, crouch, times, 0); }
                 if (on.startsWith("block ")) { String[] x = on.substring(6).split(" "); int[] at = new int[3]; for (int i = 0; i < 3; i++) at[i] = (x[i].startsWith("~") ? c.blockPosition().get(net.minecraft.core.Direction.Axis.values()[i]) : 0) + (x[i].equals("~") ? 0 : Integer.parseInt(x[i].replace("~", ""))); return Window.use(new BlockPos(at[0], at[1], at[2]), null, with, crouch, times, 0); }
                 return Window.use(null, null, with, crouch, times, 0); }
-            default: throw new IllegalArgumentException("no such line: " + line);
+            default: { if (!rest.startsWith("{")) throw new IllegalArgumentException("no such line: " + line); int[] at = {c.getBlockX(), c.getBlockY(), c.getBlockZ()}, i = {0}; // (one spot at most: its three ~ in order)
+                Object o = Body.make(com.claudemod.mind.Mind.of(c), w[0], com.google.gson.JsonParser.parseString(java.util.regex.Pattern.compile("~(-?\\d*)").matcher(line.substring(w[0].length() + 1)).replaceAll(m -> "" + (at[i[0]++] + (m.group(1).isEmpty() ? 0 : Integer.parseInt(m.group(1)))))).getAsJsonObject()); if (o instanceof Move m) return m;
+                return new Move() { @Override public End tick(ClaudeEntity g, Keys k) { return End.cant(o.toString()); } @Override public String now() { return line; } }; }
         }
     }
 }

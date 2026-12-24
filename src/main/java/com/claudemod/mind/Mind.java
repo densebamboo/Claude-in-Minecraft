@@ -91,13 +91,15 @@ public final class Mind {
 
     /** Someone said something in chat. Who and what, never what it means: that, and whether to answer, is his. */
     public static void heard(ServerPlayer from, String words, boolean directed) {
-        for (ServerPlayer p : from.server.getPlayerList().getPlayers()) if (p instanceof ClaudeEntity c && c != from) {
-            Mind m = of(c); String who = from.getGameProfile().getName();
-            m.heard.add(new Line(who, words, c.tickCount)); if (m.heard.size() > 200) m.heard.remove(0);
-            com.claudemod.entity.life.Perception.glance(c); String at = Tools.gaze(c, from); // (he turns to whoever speaks)
-            m.turn(from.getUUID(), null); m.person = true; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + " says" + (directed ? " to you" : "") + ": \"" + esc(words) + "\"", wakes(from));
-            String no = m.talk().gone(); if (no != null) from.sendSystemMessage(Component.literal(g(c) + " can't think or answer " + no + ".").withStyle(net.minecraft.ChatFormatting.GRAY));
-        }
+        for (ServerPlayer p : from.server.getPlayerList().getPlayers()) if (p instanceof ClaudeEntity c && c != from) of(c).says(from, words, directed);
+    }
+    /** Somebody said that, to all or to him alone. */
+    public void says(ServerPlayer from, String words, boolean directed) {
+        Mind m = this; ClaudeEntity c = g; String who = from.getGameProfile().getName();
+        m.heard.add(new Line(who, words, c.tickCount)); if (m.heard.size() > 200) m.heard.remove(0);
+        com.claudemod.entity.life.Perception.glance(c); String at = Tools.gaze(c, from); // (he turns to whoever speaks)
+        m.turn(from.getUUID(), null); m.person = true; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + " says" + (directed ? " to you" : "") + ": \"" + esc(words) + "\"", wakes(from));
+        String no = m.talk().gone(); if (no != null) from.sendSystemMessage(Component.literal(g(c) + " can't think or answer " + no + ".").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
     /** That player is one he wakes for and has as company (the setting mindWakes). */
     private static boolean wakes(ServerPlayer p) { String who = Config.MIND_WAKES.get(); return who.isBlank() || java.util.Arrays.stream(who.split(",")).anyMatch(n -> n.trim().equalsIgnoreCase(p.getGameProfile().getName())); }

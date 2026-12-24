@@ -248,8 +248,9 @@ public final class ClaudeSpawner {
     private static void enter(MinecraftServer server, ClaudeEntity c) {
         PlayerList list = server.getPlayerList();
         com.claudemod.director.PlaceCard.ready(list.getServer()); // (the structures' cards read in the background while he settles in)
-        try { list.placeNewPlayer(new FakeConnection(), c, CommonListenerCookie.createInitial(c.getGameProfile(), false)); }
-        catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude] a mod's part of his login failed: in by hand from there (ClaudeSpawner.enter)", e); }
+        server.doRunTask(new net.minecraft.server.TickTask(server.getTickCount(), () -> { // (a real player comes in by a task of the server's, and what a mod hands to the server meanwhile waits till he's in; from the middle of a tick it ran at once, before he had a connection: the guild's greeting, 12-23)
+            try { list.placeNewPlayer(new FakeConnection(), c, CommonListenerCookie.createInitial(c.getGameProfile(), false)); }
+            catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude] a mod's part of his login failed: in by hand from there (ClaudeSpawner.enter)", e); } }));
         if (!list.getPlayers().contains(c) || c.serverLevel().getEntity(c.getUUID()) != c) byHand(list, c, c.serverLevel()::addNewPlayer);
     }
     /** Into the player list and the world, no more. */

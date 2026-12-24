@@ -367,7 +367,7 @@ public final class FarSight {
 
     // ---- the scans ----
     /** His last look: when, how many rays, what the rays met (for "what do you see"), its cost. */
-    static final class View { List<Named> named = List.of(); final int[] scans = new int[4]; int tick = -100000, rays; long lastNs, maxNs, denseNs; String facing = "", summary = "nothing yet"; double reach; int unloaded; double unloadedAt; Map<Block, Integer>[] land, fresh; double[] to, till; Vec3 from; final List<Vec3> ways = new ArrayList<>(); final List<Double> far = new ArrayList<>(); }
+    static final class View { List<Named> named = List.of(); final int[] scans = new int[4]; int tick = -100000, rays; long lastNs, maxNs, denseNs; String facing = "", summary = "nothing yet"; double reach; int unloaded; double unloadedAt; Map<Block, Integer>[] land, fresh; double[] to, till; Vec3 from; final List<Vec3> ways = new ArrayList<>(); final List<Double> far = new ArrayList<>(); Map<BlockPos, BlockPos> aboard = Map.of(); }
     private static Map<UUID, View> views;
     /** One block he has seen standing that isn't plain land, and when. off: how far from its own cell it's drawn (a ship; null: it's where it is), go: how it moved, blocks a second (null: not known yet). */
     record Stood(BlockPos at, Block of, long when, Vec3 off, Vec3 go) { boolean aboard(Vec3 cell) { return off != null && Vec3.atCenterOf(at).subtract(off).closerThan(cell, 128); } /* (one ship: its blocks lie by each other, wherever it's drawn) */ }
@@ -384,8 +384,7 @@ public final class FarSight {
     static void ships(ClaudeEntity g, ServerLevel level) {
         View v = view(g); long now = level.getGameTime();
         for (int n = 0; n < 12 && !v.ways.isEmpty(); n++) {
-            Vec3 d = v.ways.remove(v.ways.size() - 1), go = null; double lo = 0, hi = v.far.remove(v.far.size() - 1); BlockHitResult h = elsewhere(g, level, v.from, d, hi); if (h == null) continue;
-            while (hi - lo > 0.1) { double mid = (lo + hi) / 2; if (elsewhere(g, level, v.from, d, mid) == null) lo = mid; else hi = mid; } // (how far off it's drawn, only the ray's own length tells)
+            Vec3 d = v.ways.remove(v.ways.size() - 1), go = null; double hi = v.far.remove(v.far.size() - 1); BlockHitResult h = elsewhere(g, level, v.from, d, hi); if (h == null) continue; hi = drawn(g, level, v.from, d, hi);
             BlockPos p = h.getBlockPos(); Vec3 cell = Vec3.atCenterOf(p), at = v.from.add(d.scale(hi)), off = at.subtract(h.getLocation().closerThan(cell, 2) ? h.getLocation() : cell); boolean news = true; long most = 0;
             for (var it = stood(g).values().iterator(); it.hasNext(); ) { Stood s = it.next(); if (!s.aboard(cell)) continue; news = false; long dt = now - s.when; // (the same ship: its blocks lie by these)
                 if (dt >= 20 && dt > most) { most = dt; go = off.subtract(s.off).scale(20.0 / dt); } else if (go == null) go = s.go; if (dt >= 100) it.remove(); } // (further back than his last look all round: it's not there any more)
@@ -393,9 +392,32 @@ public final class FarSight {
             if (news) { String s = where(g, BlockPos.containing(at)) + ", of " + com.claudemod.director.Knowledge.id(of); ClaudeMod.LOGGER.info("[Claude sense] a ship, its blocks at {}: {} (FarSight.ships)", p.toShortString(), s); if (g.mind != null) g.mind.event("[world] In your sight now, built of blocks but no part of the land, so it can move: " + s + ".", true); }
         }
     }
+    /** How far off it's drawn: only the ray's own length tells. */
+    private static double drawn(ClaudeEntity g, ServerLevel level, Vec3 from, Vec3 d, double hi) { double lo = 0; while (hi - lo > 0.1) { double mid = (lo + hi) / 2; if (elsewhere(g, level, from, d, mid) == null) lo = mid; else hi = mid; } return hi; }
+    /** What he sees on the ships within 16 of him: where each block lies, as a click on it goes, and the cell he sees it in, by which it's told and named. */
+    public static Map<BlockPos, BlockPos> aboard(ClaudeEntity g, ServerLevel level) {
+        View v = view(g); long now = level.getGameTime(), t0 = System.nanoTime(); Vec3 eye = g.getEyePosition(); Map<BlockPos, BlockPos> out = new java.util.LinkedHashMap<>(); v.aboard = out;
+        var some = stood(g).values().stream().filter(s -> s.off != null && now - s.when < 200 && s.at.closerThan(g.blockPosition(), 16)).map(Stood::at).toList(); if (some.isEmpty()) return out;
+        var box = net.minecraft.world.phys.AABB.of(net.minecraft.world.level.levelgen.structure.BoundingBox.encapsulatingPositions(some).orElseThrow()).inflate(4); boolean in = box.contains(eye); double wide = Math.PI, high = Math.PI / 2, step = Math.min(0.1, 0.5 / Math.max(1, Math.sqrt(box.distanceToSqr(eye)))); // (of each four blocks one is kept: the rest of it lies round these)
+        Vec3 f = in ? new Vec3(1, 0, 0) : box.getCenter().subtract(eye).normalize(), r = f.cross(Math.abs(f.y) > 0.99 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize(), u = r.cross(f);
+        if (!in) { wide = 0; for (int i = 0; i < 8; i++) wide = Math.max(wide, Math.acos(Math.min(1, new Vec3((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY, (i & 4) == 0 ? box.minZ : box.maxZ).subtract(eye).normalize().dot(f)))); high = wide = Math.min(wide, Math.PI / 2); }
+        for (double a = -wide; a <= wide; a += step) for (double b = -high; b <= high; b += step) { Vec3 d = dirOf(f, r, u, a, b); BlockHitResult h = elsewhere(g, level, eye, d, 24); if (h != null && !out.containsKey(h.getBlockPos())) out.put(h.getBlockPos().immutable(), BlockPos.containing(eye.add(d.scale(drawn(g, level, eye, d, 24) + 0.05)))); }
+        ClaudeMod.LOGGER.info("[Claude sense] what's on the ships by him: {} blocks, {} ms (FarSight.aboard)", out.size(), (System.nanoTime() - t0) / 1_000_000); return out;
+    }
+    /** That cell is one he was told a ship's block in, or sees one in now: where that block lies, and the cell it's in by now. null: no ship's. */
+    public static Map.Entry<BlockPos, BlockPos> on(ClaudeEntity g, ServerLevel level, BlockPos cell) {
+        View v = view(g); var told = v.aboard; var now = aboard(g, level); if (!told.isEmpty()) v.aboard = told; /* (what he was told stands till he looks again) */ for (var by : List.of(told, now)) { var all = by.entrySet().stream().filter(e -> e.getValue().equals(cell)).map(Map.Entry::getKey).toList(); if (all.isEmpty()) continue;
+            BlockPos p = all.stream().filter(q -> ClaudeEntity.usableBlock(level, q)).findFirst().orElse(all.get(0)); if (by == told) now.putIfAbsent(p, cell); return Map.entry(p, now.get(p)); }
+        return null;
+    }
+    /** Those of them, by kind, nearest first. "": none. */
+    public static String aboard(ClaudeEntity g, ServerLevel level, java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> of) {
+        Map<String, List<BlockPos>> by = new java.util.LinkedHashMap<>(); BlockPos me = g.blockPosition(); aboard(g, level).entrySet().stream().filter(e -> of.test(level.getBlockState(e.getKey()))).sorted(java.util.Comparator.comparingDouble(e -> e.getValue().distSqr(me))).forEach(e -> by.computeIfAbsent(com.claudemod.director.Knowledge.id(level.getBlockState(e.getKey()).getBlock()), k -> new ArrayList<>()).add(e.getValue()));
+        return String.join("; ", by.entrySet().stream().map(e -> e.getKey() + " " + String.join(", ", e.getValue().stream().distinct().limit(4).map(p -> p.getX() + " " + p.getY() + " " + p.getZ()).toList())).toList());
+    }
     /** (tests) those rays now, and how many of them. */
     public static int shipsForTest(ClaudeEntity g, ServerLevel level) { int n = view(g).ways.size(); ships(g, level); return n - view(g).ways.size(); }
-    private static BlockHitResult elsewhere(ClaudeEntity g, ServerLevel level, Vec3 from, Vec3 d, double far) {
+    public static BlockHitResult elsewhere(ClaudeEntity g, ServerLevel level, Vec3 from, Vec3 d, double far) {
         Vec3 to = from.add(d.scale(far)); if (net.minecraft.world.level.BlockGetter.traverseBlocks(from.scale(1 / 16.0), to.scale(1 / 16.0), level, (l, c) -> there(l, c.getX(), c.getZ()) ? null : c, l -> null) != null) return null; // (the game's ray gets what land it lacks: chunk by chunk first)
         BlockHitResult h = level.clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.OUTLINE, net.minecraft.world.level.ClipContext.Fluid.NONE, g)); if (h.getType() == net.minecraft.world.phys.HitResult.Type.MISS) return null;
         Vec3 off = Vec3.atCenterOf(h.getBlockPos()).subtract(from); double along = off.dot(d); return along > -2 && along < far + 2 && off.subtract(d.scale(along)).lengthSqr() < 4 ? null : h;

@@ -29,6 +29,8 @@ public final class Keys {
     /** His eyes have to be on it exactly (a hit, a shot): his way gives, up to 22.5 degrees. Else his eyes do. */
     public boolean exact;
     public boolean jump, sprint, sneak;
+    /** Off what carries him. That's the crouch key too: a reflex that crouches would throw him off his horse. */
+    boolean off;
     /** No key to walk with, and on purpose: his way needs the slide. */
     boolean coast;
     /** His way is along the top of the water: he breathes on it. */
@@ -79,7 +81,7 @@ public final class Keys {
     private void feet(ServerPlayer p, Vec3 dir, float yaw, boolean using) {
         boolean go = dir != Vec3.ZERO; int turn = go ? Math.round(Mth.wrapDegrees(yaw(dir) - yaw) / 45) : 0; // (eighths of a turn from the way he faces)
         float ahead = !go ? 0 : Math.signum(Math.round(Mth.cos(turn * Mth.PI / 4) * 10)), left = !go ? 0 : -Math.signum(Math.round(Mth.sin(turn * Mth.PI / 4) * 10)), pace = (using && !p.isPassenger() ? 0.2f : 1) * ((sneak || low(p)) && !p.isSwimming() ? (float) p.getAttributeValue(Attributes.SNEAKING_SPEED) : 1);
-        p.zza = ahead * pace; p.xxa = left * pace; p.setShiftKeyDown(sneak); p.setJumping(jump);
+        p.zza = ahead * pace; p.xxa = left * pace; p.setShiftKeyDown(p.isPassenger() ? off : sneak); p.setJumping(jump); if (p.getControlledVehicle() instanceof net.minecraft.world.entity.vehicle.Boat b) b.setInput(left > 0, left < 0, ahead > 0, ahead < 0); // (LocalPlayer.rideTick)
         boolean run = sprint && ahead > 0 && canSprint(p) && (p.isSwimming() || p.isUnderWater() || !sneak && !(p.horizontalCollision && !p.minorHorizontalCollision) && !p.isInWater()); if (run != p.isSprinting()) p.setSprinting(run);
         if (sneak && p.isInWater()) p.setDeltaMovement(p.getDeltaMovement().add(0, -0.04, 0)); // (the client sinks him: LivingEntity.goDownInWater)
     }

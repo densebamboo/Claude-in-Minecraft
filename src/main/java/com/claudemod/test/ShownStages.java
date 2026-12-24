@@ -20,7 +20,7 @@ public final class ShownStages {
         return switch (stage[0]) { case 2887 -> st2887(stage, t, c, h, level, mock); case 2888 -> st2888(stage, t, c, h, level, mock); case 2936 -> st2936(stage, t, c, h, level, mock); default -> throw new IllegalStateException("no stage " + stage[0]); };
     }
 
-    private static String look(ClaudeEntity c, String at) {
+    static String look(ClaudeEntity c, String at) {
         try { var m = Class.forName("com.claudemod.mind.Tools").getDeclaredMethod("look", com.claudemod.mind.Mind.class, String.class); m.setAccessible(true); return (String) m.invoke(null, com.claudemod.mind.Mind.of(c), at); }
         catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }

@@ -24,6 +24,7 @@ public final class FakeGameListener extends ServerGamePacketListenerImpl {
     @Override
     public void send(Packet<?> packet, @Nullable PacketSendListener listener) { // (dropped, but a mod's message is read for what it tells his client: ClientEcho)
         com.claudemod.body.Window.heard(player, packet);
+        if (packet instanceof net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket m && m.getId() == player.getId() && player.hurtMarked && player instanceof com.claudemod.entity.ClaudeEntity c) c.pushed = player.getDeltaMovement(); // (a player's blow on a player: Player.attack leaves the push to his client and puts his old speed back; a mob's stays on the server, its packet comes later)
         if (packet instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket cp) com.claudemod.director.ClientEcho.heard(player, cp.payload());
         else if (packet instanceof net.minecraft.network.protocol.game.ClientboundBundlePacket bp) { for (var sub : bp.subPackets()) if (sub instanceof net.minecraft.network.protocol.common.ClientboundCustomPayloadPacket cp) com.claudemod.director.ClientEcho.heard(player, cp.payload()); }
         else if (packet instanceof net.minecraft.network.protocol.game.ClientboundSystemChatPacket sc && player instanceof com.claudemod.entity.ClaudeEntity c) c.heard(sc.content(), sc.overlay()); // (what a player reads: chat, and the action bar's line; rr-audit 12-20: the guild's spot from a mod, a bed's refusal, both dropped)

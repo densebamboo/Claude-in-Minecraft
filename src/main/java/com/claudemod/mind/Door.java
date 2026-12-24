@@ -105,7 +105,7 @@ final class Door {
         if (!a.isLoopbackAddress() && !a.isSiteLocalAddress()) throw new IOException(host + " isn't this machine alone or a private network");
         HttpServer s = HttpServer.create(new InetSocketAddress(a, port), 0); s.setExecutor(Executors.newVirtualThreadPerTaskExecutor()); s.createContext("/", Door::handle);
         JsonObject o = new JsonObject(); o.addProperty("url", "http://" + (a.getHostAddress().contains(":") ? "[" + a.getHostAddress() + "]" : a.getHostAddress()) + ":" + s.getAddress().getPort()); o.addProperty("token", TOKEN);
-        Files.deleteIfExists(file()); Files.createFile(file()); try { Files.setPosixFilePermissions(file(), java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")); } catch (UnsupportedOperationException e) { /* Windows: the folder's own rights */ }
+        com.claudemod.entity.life.LearnedStore.own(file());
         Files.writeString(file(), o.toString()); s.start(); http = s;
         ClaudeMod.LOGGER.info("[Claude mind] a session can come in at {} (the token is in {})", o.get("url").getAsString(), file().getFileName());
         Thread w = new Thread(() -> { while (http == s) { if (server.isStopped()) { shut(); return; } // (its own thread would keep the game from closing)

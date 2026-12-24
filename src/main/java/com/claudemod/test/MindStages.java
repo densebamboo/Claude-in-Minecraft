@@ -1011,9 +1011,11 @@ final class MindStages {
         if (t[0] == 460) { if (api.heard.size() == mark || api.heard.get(mark).split("players sleeping", -1).length < 3) missed.add("up and down again: " + String.join(" | ", api.heard.subList(mark, api.heard.size())));
             try { var up = ServerLevel.class.getDeclaredMethod("wakeUpAllPlayers"); up.setAccessible(true); up.invoke(level); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); } level.setDayTime(24000 + 13000); mark = api.heard.size(); lies.run(); }
         if (t[0] == 500) { if (api.heard.size() == mark) missed.add("the next night's didn't wake him"); mock[0].stopSleepInBed(true, true); }
-        if (t[0] == 540) { mark = api.heard.size(); c.startSleeping(bed); level.updateSleepingPlayerList(); }
-        if (t[0] == 580) { if (api.heard.size() != mark) missed.add("his own lying down woke him"); c.stopSleepInBed(true, true); ClaudeBodyTest.check(missed.isEmpty(), String.join("; ", missed) + ". He heard: " + api.all()); }
-        if (t[0] < 590) return true;
+        if (t[0] == 540) c.startSleeping(bed); // (the first time he's asked what he keeps of what they said, stage 3219; the second there's nothing new)
+        if (t[0] == 580) c.stopSleepInBed(true, true);
+        if (t[0] == 590) { mark = api.heard.size(); c.startSleeping(bed); level.updateSleepingPlayerList(); }
+        if (t[0] == 630) { if (api.heard.size() != mark) missed.add("his own lying down woke him"); c.stopSleepInBed(true, true); ClaudeBodyTest.check(missed.isEmpty(), String.join("; ", missed) + ". He heard: " + api.all()); }
+        if (t[0] < 640) return true;
         done(stage, t, c, level, o, "the one named wakes him, the other's words ride along, and alone with the other he has nobody; somebody lying down wakes him, and he sees them in it"); return true;
     }
     /** Stage 3180 (death 48, 12-23): his food falls while he walks, with nothing to eat on him. He hears it at 17, once, as he stops healing (33 of 53 deaths since 12-22 came under that), and at 10, once, before he can't sprint any more; not while he has something to eat. */

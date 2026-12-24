@@ -202,7 +202,7 @@ public final class CombatLog {
     public static boolean ownRecordForTest;
     public static java.nio.file.Path botLogForTest(ClaudeEntity g) { return botLog(g); }
     /** His fight record kept per bot outside the world (config/claude/learned/<bot>/records/combat.jsonl), as what he learns is, so a new world starts on what his fights have taught him (D2D 12-17: a new world started his creepers back on the 11-05 weights); null under the game-test server, where the run's own world keeps it, so each run starts clean. */
-    static java.nio.file.Path botLog(ClaudeEntity g) { return g.getServer() == null || g.getServer() instanceof net.minecraft.gametest.framework.GameTestServer && !ownRecordForTest ? null : LearnedStore.dir(g.getGameProfile().getName(), LearnedStore.Kind.RECORD).resolve("combat.jsonl"); }
+    public static java.nio.file.Path botLog(ClaudeEntity g) { return g.getServer() == null || g.getServer() instanceof net.minecraft.gametest.framework.GameTestServer && !ownRecordForTest ? null : LearnedStore.dir(g.getGameProfile().getName(), LearnedStore.Kind.RECORD).resolve("combat.jsonl"); }
     /** His recorded fights, oldest first: his own record once he has one, else this world's (combat.jsonl). */
     static List<String> recordLines(ClaudeEntity g) throws java.io.IOException {
         for (var p : new java.nio.file.Path[] {botLog(g), g.getServer() == null ? null : g.getServer().getWorldPath(LevelResource.ROOT).resolve("claude").resolve("combat.jsonl")}) if (p != null && java.nio.file.Files.exists(p)) return java.nio.file.Files.readAllLines(p);

@@ -52,6 +52,9 @@ public final class LearnedStore {
         return s.isEmpty() ? "unnamed" : s;
     }
 
+    /** A new, empty file there, for its owner's eyes only. */
+    public static void own(Path f) throws IOException { Files.deleteIfExists(f); Files.createFile(f); try { Files.setPosixFilePermissions(f, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------")); } catch (UnsupportedOperationException e) { /* Windows: the folder's own rights */ } }
+
     /** Saves (replacing any of that name). The body's own fields go in beside kind/name/bot/saved/version. True when it's on disk. */
     public static boolean save(String bot, Kind kind, String name, JsonObject body) {
         JsonObject o = body.deepCopy();
@@ -61,7 +64,7 @@ public final class LearnedStore {
         try {
             Files.createDirectories(f.getParent());
             Path tmp = f.resolveSibling(f.getFileName() + ".tmp");
-            Files.writeString(tmp, GSON.toJson(o), StandardCharsets.UTF_8);
+            own(tmp); Files.writeString(tmp, GSON.toJson(o), StandardCharsets.UTF_8); // (his notes hold what people said to him)
             Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             ClaudeMod.LOGGER.info("[Claude learned] saved {} \"{}\" for {} to {} (LearnedStore.save)", kind.dir, name, bot, f);
             return true;
@@ -109,6 +112,7 @@ public final class LearnedStore {
     private static JsonObject read(Path f) {
         if (!Files.isRegularFile(f)) return null;
         try { return JsonParser.parseString(Files.readString(f, StandardCharsets.UTF_8)).getAsJsonObject(); }
-        catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude learned] couldn't read {}: {} (LearnedStore.read)", f, e.toString()); return null; }
+        catch (IOException e) { ClaudeMod.LOGGER.warn("[Claude learned] couldn't read {}: {} (LearnedStore.read)", f, e.toString()); return null; }
+        catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude learned] {} isn't what he saved any more ({}): set aside as .broken, or his next line would wipe it (LearnedStore.read)", f, e.getClass().getSimpleName()); try { Files.move(f, f.resolveSibling(f.getFileName() + ".broken"), java.nio.file.StandardCopyOption.REPLACE_EXISTING); } catch (IOException x) { /* it stays, and is read again next time */ } return null; }
     }
 }

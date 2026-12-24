@@ -590,7 +590,7 @@ final class SessionStages {
     /**
      * Stage 3480 (the user, 12-24, watching him build: "I think he should have the ability to see pictures tho"): asked for with `picture`, a look brings what a player's screen would show, and without it nothing of the kind.
      * At known spots of it: a stair's step and the riser behind it, a slab's half and nothing over it, two woods side by side, a mod's block by the mod's own texture, under and between a fence's posts, someone in gold and diamond, glass seen through and
-     * a wall not. Then shut in without a light: dark. Then blind: what's five blocks off is gone.
+     * a wall not. Then shut in without a light: dark. Then night: a torch shines, and the ground by it is lit. Then blind: what's five blocks off is gone.
      */
     private static boolean st3480(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         try { Thread.sleep(Math.max(0, 48 - (System.nanoTime() - last) / 1_000_000)); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } last = System.nanoTime();
@@ -620,10 +620,15 @@ final class SessionStages {
                 ClaudeBodyTest.check(off.isEmpty(), String.join("; ", off));
                 WalkStages.fill(level, o.offset(-3, -1, -3), o.offset(3, 4, 3), Blocks.STONE.defaultBlockState()); WalkStages.fill(level, o.offset(-2, 0, -2), o.offset(2, 3, 2), none); step(3); }
             case 3 -> { if (at < 60) return true; if (at == 60) { api.setLength(0); api.append(bright()); call = one.tool("look", "{\"at\":\"east\",\"picture\":true}"); one.ends(); } if (!call.isDone()) return true; picture = picture(call.join()); double day = Double.parseDouble(api.toString()), dark = bright(); ClaudeBodyTest.check(day > 80 && dark < 25, "by day it's " + day + " bright, shut in without a light " + dark);
-                WalkStages.fill(level, o.offset(-3, 0, -3), o.offset(3, 4, 3), none); c.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS, 2000)); step(4); }
+                WalkStages.fill(level, o.offset(-3, 0, -3), o.offset(3, 4, 3), none); WalkStages.fill(level, o.offset(8, 0, -15), o.offset(11, 6, 15), none); level.setDayTime(18000); step(5); }
+            case 5, 6 -> { if (at < 60) return true; if (at == 60) { call = one.tool("look", "{\"at\":\"east\",\"picture\":true}"); one.ends(); } if (!call.isDone()) return true; picture = picture(call.join()); double f = eyes.y - o.getY(); int[] by = at(6, 1, -f);
+                if (step == 5) { mark = by[0] + by[1] + by[2]; level.setBlock(o.offset(6, 0, 0), Blocks.TORCH.defaultBlockState(), 2 | 16); step(6); return true; }
+                int[] torch = at(5.95, 0, 0.3 - f); try { javax.imageio.ImageIO.write(picture, "png", new java.io.File("picture-3480-night.png")); } catch (java.io.IOException e) { throw new AssertionError(e); }
+                ClaudeBodyTest.check(torch[0] > 220 && torch[0] > 1.3 * torch[2] && by[0] + by[1] + by[2] > 2.5 * mark, "at night a torch is " + java.util.Arrays.toString(torch) + ", the ground by it " + java.util.Arrays.toString(by) + ", without it " + mark + " in all");
+                level.setBlock(o.offset(6, 0, 0), none, 2 | 16); level.setDayTime(6000); c.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.BLINDNESS, 2000)); step(4); }
             case 4 -> { if (at < 60) return true; if (at == 60) { call = one.tool("look", "{\"at\":\"east\",\"picture\":true}"); one.ends(); } if (!call.isDone()) return true; picture = picture(call.join()); c.removeAllEffects(); int[] wall = at(11.5, 0, 1), near = at(3, 0, -1.62);
                 ClaudeBodyTest.check(wall[0] + wall[1] + wall[2] < 30 && near[1] > 25, "blind, the wall ten blocks off is " + java.util.Arrays.toString(wall) + ", the grass three off " + java.util.Arrays.toString(near)); mock[0].getInventory().clearContent();
-                WalkStages.fill(level, o.offset(8, 0, -15), o.offset(12, 6, 15), none); end(c); ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.pass(stage, t, "a look brought a picture: a stair's step, a slab's half, two woods, a mod's own colours, a fence, someone's armor, nothing through a wall; dark without a light, five blocks when blind"); }
+                WalkStages.fill(level, o.offset(8, 0, -15), o.offset(12, 6, 15), none); end(c); ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.pass(stage, t, "a look brought a picture: a stair's step, a slab's half, two woods, a mod's own colours, a fence, someone's armor, nothing through a wall; dark without a light, a torch that shines, five blocks when blind"); }
             default -> { }
         }
         return true;

@@ -544,7 +544,7 @@ public final class Mind {
     /** Something he wore or held is used up. A tool with a spare is no news. */
     public void broke(Item i, net.minecraft.world.entity.EquipmentSlot s) {
         int more = Job.pack(g).getOrDefault(i, 0); boolean tool = s == net.minecraft.world.entity.EquipmentSlot.MAINHAND; if (tool && more > 0) return;
-        event("[body] Your " + Job.id(i) + " wore out" + (more > 0 ? "; " + more + " more on you." : ", and you have no other on you."), !tool && more == 0);
+        event("[body] Your " + Job.id(i) + " wore out" + (more > 0 ? "; " + more + " more on you." : ", and you have no other on you."), more == 0);
     }
     private void body(ServerPlayer them) {
         float now = g.getHealth(); int t = g.tickCount;

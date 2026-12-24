@@ -84,7 +84,7 @@ public final class Held implements Move {
             from = g.position(); yaw = g.getYRot(); pitch = g.getXRot(); lead = mods.isEmpty() && Stream.of("attack", "use", "drop", "swapOffhand").noneMatch(keys::contains) ? 0 : 1; note(g, c); // (his eyes, his crouch and what's in his hand are there a tick before a button goes down)
         }
         boolean down = since < 0 && !off && n < lead + hold && !(n > lead && Window.up(g)); /* (a window that opens takes every key off him) */ Vec3 look = aim(g);
-        if (!down && since < 0 && missed() && air++ < 20 && aimed(g, look) instanceof EntityHitResult h && h.getEntity() == foe) { k.look = look; k.exact = true; left(g, k, h, false); return null; } // (one press, and his sword would have swept somebody beside it: his body jumps first, then the blow goes out)
+        if (!down && since < 0 && missed() && mine.kept == Keys.SWEEPS && air++ < 20 && aimed(g, look) instanceof EntityHitResult h && h.getEntity() == foe) { k.look = look; k.exact = true; left(g, k, h, false); return null; } // (one press, and his sword would have swept somebody beside it: his body jumps first, then the blow goes out)
         if (down) press(g, k, c, look); else if (since < 0) { since = 0; if (keys.contains("jump") && g.getControlledVehicle() instanceof PlayerRideableJumping j && j.canJump() && j.getJumpCooldown() == 0) { int t = n - lead - 1, up = (int) ((t < 10 ? t * 0.1 : 0.8 + 0.2 / (t - 9)) * 100); k.work = () -> { j.onPlayerJump(up); j.handleStartJump(up); }; } } // (LocalPlayer.aiStep: as high as the key was held)
         if (click != null) { Runnable first = k.work; k.work = null; End e = click.tick(g, k); if (first != null) { Runnable then = k.work; k.work = first; if (then != null) also(k, then); } if (down || k.look == null) k.look = look; if (e != null) { click = null; if (said.size() < 6 && !said.contains(e.says())) said.add(e.says()); note(g, c); } }
         if (down) { n++; return null; }
@@ -129,7 +129,7 @@ public final class Held implements Move {
     // ------------------------------------------------------------------ where he looks
 
     /** What his crosshair is on, as the game's client picks it: the nearer of a creature and a block, each in its own reach. shortcut: a block on something that drives or sails isn't found, `use` does that. */
-    private static HitResult aimed(ClaudeEntity g, Vec3 look) {
+    static HitResult aimed(net.minecraft.server.level.ServerPlayer g, Vec3 look) {
         Vec3 eye = g.getEyePosition(), d = look.subtract(eye).normalize(), far = d.scale(g.entityInteractionRange()); BlockHitResult b = g.level().clip(new ClipContext(eye, eye.add(d.scale(g.blockInteractionRange())), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, g));
         EntityHitResult e = ProjectileUtil.getEntityHitResult(g, eye, eye.add(far), g.getBoundingBox().expandTowards(far).inflate(1), x -> !x.isSpectator() && x.isPickable(), far.lengthSqr()); return e != null && (b.getType() == HitResult.Type.MISS || e.getLocation().distanceToSqr(eye) < b.getLocation().distanceToSqr(eye)) ? e : b;
     }
@@ -153,7 +153,7 @@ public final class Held implements Move {
     // ------------------------------------------------------------------ what came of it
 
     private End over(ClaudeEntity g, Client c) {
-        if (missed()) no.add("your blow at the " + foe.getName().getString().toLowerCase(Locale.ROOT) + " didn't go out: your sword would have swept somebody beside it"); List<String> all = new ArrayList<>(no); all.addAll(said); if (mine != null && !missed()) all.add("you struck the " + foe.getName().getString().toLowerCase(Locale.ROOT) + (foe.isAlive() ? "" : ", and that was the end of it")); if (mark != null) all.add(it() + (gone(g) ? " is gone" : " still stands"));
+        if (missed()) no.add("your blow at the " + foe.getName().getString().toLowerCase(Locale.ROOT) + " didn't go out" + (mine.kept == null ? "" : ": " + mine.kept)); List<String> all = new ArrayList<>(no); all.addAll(said); if (mine != null && !missed()) all.add("you struck the " + foe.getName().getString().toLowerCase(Locale.ROOT) + (foe.isAlive() ? "" : ", and that was the end of it")); if (mark != null) all.add(it() + (gone(g) ? " is gone" : " still stands"));
         if (keys.contains("swapOffhand")) all.add("in your hand now: " + Stacks.say(g.getMainHandItem()) + ", in your other hand: " + Stacks.say(g.getOffhandItem())); all.addAll(Window.came(g, c, had, levels)); all.addAll(Window.missed(c)); if (Math.abs(g.getHealth() - health) > 0.01) all.add(String.format(Locale.ROOT, "health %.1f -> %.1f", health, g.getHealth()));
         double far = g.position().distanceTo(from); if (far > 0.1) all.add(String.format(Locale.ROOT, "you're at %.1f %.1f %.1f now, %.1f from where you were", g.getX(), g.getY(), g.getZ(), far)); String up = said.stream().anyMatch(s -> s.contains("OPEN: ")) ? "" : Window.see(g);
         if (all.isEmpty() && up.isEmpty() && lead > 0 && c.sent.isEmpty()) all.add("nothing came of it that can be shown to you");

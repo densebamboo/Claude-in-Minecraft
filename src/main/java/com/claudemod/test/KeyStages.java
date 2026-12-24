@@ -29,7 +29,7 @@ final class KeyStages {
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { com.claudemod.body.Body.test = true; at = -1; since = 0; wrong.clear(); out.clear(); } BlockPos o = MindStages.scene(t, 56050, c, h, level, mock);
-        if (t[0] == 20) { c.mind = null; c.getInventory().clearContent(); c.setHealth(20); c.getFoodData().setFoodLevel(20); all = switch (stage[0]) { case 3434 -> keys(c, level, mock, o); case 3435 -> window(c, level, o); case 3436 -> command(c, level); case 3439 -> aimed(c, level, mock, o); default -> bed(c, level, o); };
+        if (t[0] == 20) { c.mind = null; c.getInventory().clearContent(); c.setHealth(20); c.getFoodData().setFoodLevel(20); all = switch (stage[0]) { case 3434 -> keys(c, level, mock, o); case 3435 -> window(c, level, o); case 3436 -> command(c, level); case 3439 -> aimed(c, level, mock, o); case 3449 -> caged(c, level, o); default -> bed(c, level, o); };
             MindStages.lead(said -> { for (int i = 0; i < all.size(); i++) if (said.contains("number " + i + "!")) return MindStages.call("k" + i, all.get(i).tool, all.get(i).in); return ""; }); }
         if (t[0] < 30) return true;
         if (at >= 0) { int n = t[0] - since; if (n == 10) com.claudemod.llm.ChatListener.respond(mock[0], "number " + at + "!", false); if (n == 40 && amid != null) amid.run();
@@ -43,6 +43,16 @@ final class KeyStages {
     private static String result(String id) { for (String s : MindStages.api.heard) { int i = s.indexOf("{" + id + "} "); if (i >= 0) return s.substring(i + id.length() + 3).split("\n")[0]; } return null; }
     private static Mob still(EntityType<? extends Mob> of, ServerLevel level, BlockPos p) { Mob m = of.create(level); m.setNoAi(true); m.moveTo(p.getX() + 0.5, p.getY(), p.getZ() + 0.5, 0, 0); level.addFreshEntity(m); MindStages.foes.add(m); return m; }
     private static String xyz(BlockPos p) { return "\"" + MindStages.xyz(p) + "\""; }
+
+    /** Stage 3449 (death 8, the dragon run of 12-24): the last crystal through the gap in its cage. His crosshair was on it, the spot of it nearest his eyes lay behind the bar below: his blow never went out, and he heard twice "you struck the end crystal". */
+    private static List<Try> caged(ClaudeEntity c, ServerLevel level, BlockPos o) {
+        Runnable stand = () -> { for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.boss.enderdragon.EndCrystal.class, new net.minecraft.world.phys.AABB(o).inflate(9))) e.discard(); for (BlockPos p : BlockPos.betweenClosed(o.offset(1, 0, -2), o.offset(1, 4, 2))) level.setBlockAndUpdate(p, Blocks.AIR.defaultBlockState());
+            for (int z = -1; z < 2; z++) level.setBlockAndUpdate(o.offset(1, 1, z), Blocks.IRON_BARS.defaultBlockState()); c.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(200); c.setHealth(200); c.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STONE_PICKAXE)); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.62, -90, 0);
+            var e = new net.minecraft.world.entity.boss.enderdragon.EndCrystal(level, o.getX() + 3.5, o.getY() + 2, o.getZ() + 0.5); e.setShowBottom(false); level.addFreshEntity(e); };
+        java.util.function.BooleanSupplier gone = () -> level.getEntitiesOfClass(net.minecraft.world.entity.boss.enderdragon.EndCrystal.class, new net.minecraft.world.phys.AABB(o).inflate(9)).isEmpty();
+        return List.of(new Try("a crystal whole behind bars", "key", "\"what\":\"attack\",\"at\":" + xyz(o.offset(3, 3, 0)), () -> { stand.run(); for (int z = -1; z < 2; z++) for (int y = 2; y < 4; y++) level.setBlockAndUpdate(o.offset(1, y, z), Blocks.STONE.defaultBlockState()); }, s -> gone.getAsBoolean() ? "he struck it through stone" : s.contains("you struck") ? "he hears of a blow that never was" : null),
+            new Try("a crystal through the gap over the bars", "key", "\"what\":\"attack\",\"at\":" + xyz(o.offset(3, 3, 0)), stand, s -> { boolean ok = gone.getAsBoolean(); c.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(20); c.setHealth(20); return ok ? s.contains("you struck") ? null : "it's gone and he doesn't hear it" : "the crystal stands"; }));
+    }
 
     private static List<Try> keys(ClaudeEntity c, ServerLevel level, ServerPlayer[] mock, BlockPos o) {
         BlockPos by = o.east(2), far = o.east(32); Runnable stand = () -> { level.removeBlock(by, false); level.removeBlock(by.east(), false); mock[0].teleportTo(level, o.getX() - 8, o.getY(), o.getZ() - 8, 0, 0); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90, 0); };

@@ -57,6 +57,8 @@ public final class Keys {
     Runnable floor;
 
     /** What of it Body.own holds against what's pressed in the end. */
+    /** Why his blow didn't go out, if it didn't. */
+    String kept; static final String SWEEPS = "your sword would have swept somebody beside it";
     Keys copy() { Keys k = new Keys(); k.walk = walk; k.jump = jump; k.sneak = sneak; k.use = use; k.hit = hit; k.slot = slot; k.work = work; return k; }
 
     public void press(ServerPlayer p) {
@@ -71,8 +73,9 @@ public final class Keys {
         if (go && !exact) { float rel = Mth.wrapDegrees(way - yaw); yaw += rel - Math.round(rel / 45) * 45; }
         p.setYRot(yaw); p.setYHeadRot(yaw); p.setXRot(Mth.clamp(pitch, -90, 90)); if (look == null || !exact) offEndermen(p);
         if (hit != null && !using && !swapped) { // (vanilla: a click while the right button is down is lost, so a hit comes the tick after it's let go; a new item's damage counts from the next tick)
-            if (hit instanceof Player) hit = null; else if (sweeps(p, hit) != null) { jump = true; hit = null; } // (off the ground no sword sweeps)
-            if (hit != null && reaches(p, hit)) { p.attack(part(p.getEyePosition(), hit)); p.swing(InteractionHand.MAIN_HAND); } }
+            if (hit instanceof Player) hit = null; else if (sweeps(p, hit) != null) { jump = true; hit = null; kept = SWEEPS; } // (off the ground no sword sweeps)
+            if (hit != null && (reaches(p, hit) || Held.aimed(p, p.getEyePosition().add(p.getLookAngle())) instanceof net.minecraft.world.phys.EntityHitResult h && h.getEntity() == hit) /* (what his crosshair is on he hits, also when the spot of it nearest his eyes lies behind something: death 8, the crystal through a gap in its cage, stage 3449) */) { p.attack(part(p.getEyePosition(), hit)); p.swing(InteractionHand.MAIN_HAND); }
+            else if (hit != null) { hit = null; kept = "something is in between, or it's farther than your arm"; } }
         if (using && use != p.getUsedItemHand() && (someone(p) == null || foe == null)) { if (someone(p) == null) p.releaseUsingItem(); else p.stopUsingItem(); dropped = true; } // (a shot let go at a person: never. In a fight he holds it till the line is clear; else he lets the string down, or it went off later, wherever he looked)
         else if (use != null && !using) p.gameMode.useItem(p, p.level(), p.getItemInHand(use), use);
         if (work != null && !p.isUsingItem()) work.run();

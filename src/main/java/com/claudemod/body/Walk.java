@@ -39,7 +39,7 @@ public final class Walk implements Move {
             Tools.Aim a = Tools.aim(m, in); if (a.no() != null) return a.no(); String out = com.claudemod.entity.life.FarSight.there(m.g.level(), a.at(), a.at()) ? com.claudemod.mind.Question.leaving(m.g, m.g.level().getBlockState(a.at()).getBlock()) : ""; if (!out.isEmpty()) m.event("[body] That's a portal, out of this world." + out, true);
             boolean foot = in.has("on_foot") && in.get("on_foot").getAsBoolean(); if (m.g.isPassenger() && !foot) return new Ride(a.who() == null ? a::at : () -> a.who().blockPosition(), a.within());
             if (in.has("fly") && in.get("fly").getAsBoolean()) return new Fly(a.who() == null ? a::at : () -> a.who().blockPosition(), a.within());
-            Walk w = new Walk(a.who() == null ? a::at : () -> { BlockPos q = ClaudeLife.groundUnder(m.g, a.who()); return q == null ? a.at() : q; }, a.within(), null, foot, Body.theirs(in)); w.lands = true; return w;
+            Walk w = new Walk(a.who() == null ? a::at : () -> { BlockPos q = ClaudeLife.groundUnder(m.g, a.who()); return q == null ? a.at() : q; }, a.within(), null, foot, Body.theirs(in)); w.lands = true; w.out = m.g.level().getBlockState(a.at()).getBlock() instanceof net.minecraft.world.level.block.Portal; return w;
         });
 
     private final Supplier<BlockPos> to; private final double within; private final Predicate<Vec3> ok; private final boolean foot, theirs;
@@ -52,6 +52,8 @@ public final class Walk implements Move {
     /** Ticks the whole way looked like when he was last told. */
     private double told;
 
+    /** It's a portal he goes to: in another world he's there. */
+    boolean out;
     /** When it began, and how far off it was then. */
     private int began = -1; private double far; private String by = "";
 
@@ -318,6 +320,7 @@ public final class Walk implements Move {
             if (!z.ground && deep(on, then)) down++; // (the fall itself is no time lost: he wants down)
             boolean jump = z.ground && (how == NOW && n == 0 || how != NEVER && must(z, a, dir, sprint)); if (n == 0) { way = dir; press = jump; }
             z.tick(dir, jump, sprint); a = along(z.at); if (z.landed > 0) corner = Math.max(corner, a.off); // (on a block's last 0.02 he came down and back to its middle, on paper; in the world he slid off, 30 over lava)
+            if (path.get(path.size() - 1).c.out && g.level().getBlockState(BlockPos.containing(z.at)).getBlock() instanceof net.minecraft.world.level.block.Portal) break; // (it has him: what's under it he never gets to)
             if (z.at.y < a.low - 0.7 && !z.water || z.landed > safe && !z.water || Reflex.burns(g.level(), g.getBoundingBox().move(z.at.subtract(g.position()))) && !Reflex.burns(g.level(), g.getBoundingBox())) return -1e9;
             if (n >= 17 && (z.ground || z.water || z.climbs && z.v.horizontalDistance() < 0.05)) break;
         }

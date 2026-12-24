@@ -238,6 +238,7 @@ public final class Tools {
     }
     public static Aim aim(Mind m, JsonObject in) {
         ClaudeEntity g = m.g; ServerLevel level = (ServerLevel) g.level(); String to = str(in, "to"); double within = in.has("within") ? Math.max(0.5, in.get("within").getAsDouble()) : -1; BlockPos at = xyz(to); String what = to;
+        if (at != null) for (var k : g.getServer().levelKeys()) if (k != level.dimension() && to.toLowerCase(Locale.ROOT).matches("[^a-z]*(in )?(the )?(\\w+:)?(the_)?" + Pattern.quote(k.location().getPath().replaceFirst("^the_", "")) + "\\W*")) return Aim.none("failed: that's in " + Job.the(k) + ", and you're in " + Job.the(level.dimension()) + "."); // ("100 49 0 the_end", 12-24 03:40: he set out for 100 49 0 of the world he was in, 66 s)
         ServerPlayer p = at == null ? person(g, to) : null;
         if (p != null) {
             if (in.has("follow") && in.get("follow").getAsBoolean()) { m.follow = p.getUUID(); return Aim.none("You go along with " + what + " from now on, whenever your hands are free, till you `stop` or go somewhere else. Right now " + where(g, p) + "."); }
@@ -263,7 +264,11 @@ public final class Tools {
         if (over && w.matches("(my |your )?farm") && g.farm != null) return g.farm.outside();
         if (over && w.matches("(my |your )?(chests?|storage)") && g.nook != null) { var n = ClaudeLife.nearestNook(g, g.blockPosition(), x -> true); return n == null ? null : n.mouth(); }
         if (over && w.matches("(my |your )?mine") && g.blueprint != null && !g.blueprint.isEmpty()) return g.blueprint.outside();
-        if (w.contains("portal")) { var pp = PortalMap.resolve(g, w); if (pp != null && pp.dim.equals(PortalMap.dim((ServerLevel) g.level()))) return pp.at; }
+        if (w.contains("portal")) { // (by a block's own name it's that block, and "portal" is the nearest he knows of: right by the End's, both took him off to his own one to the Nether, 140 blocks over the snow, 12-24 03:41)
+            var pp = PortalMap.resolve(g, w); BlockPos at = pp != null && pp.dim.equals(PortalMap.dim((ServerLevel) g.level())) ? pp.at : null; var b = Knowledge.block(w);
+            var s = b == null && !w.equals("portal") ? List.<BlockPos>of() : Hands.seen(g, (ServerLevel) g.level(), x -> b != null ? x.is(b) : x.getBlock() instanceof net.minecraft.world.level.block.Portal, 1);
+            if (!s.isEmpty() && (b != null || at == null || s.get(0).distSqr(g.blockPosition()) < at.distSqr(g.blockPosition()))) return s.get(0); if (at != null && (b == null || b == net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) return at;
+        }
         return FarSight.goTarget(g, w);
     }
     /** The nearest creature of that kind or name he sees or has heard. */

@@ -39,7 +39,7 @@ public final class DeathLog {
         public String biome = ""; // (where he died, as his F3 showed it: the piglin risk of the pile priced from anywhere; stage 2709)
         public String status; public int loadedTicks; public boolean wasNear; public int threat, creepers, dayGone = -1; public double hit; public boolean checked; String repriceKey; /* (checked: its threat columns came through knownAt, filed or seen since; repriceKey: the inputs an abandoned pile was last priced at, DeathLog.reprice) */ /* (hit: one of their hits before armor, on average; 0 unknown, a zombies then) */ // (the hostiles he knew of round it when he died, or saw there since: what the run back walks into; the creepers among them)
         Death(String dim, BlockPos at, long time, String what, String status, int loadedTicks) { this.dim = dim; this.at = at; this.time = time; this.what = what; this.status = status; this.loadedTicks = loadedTicks; }
-        /** What his mind was told of it: the server tick (-1: nothing yet), with its clock running or not, how many hostiles there, on which mobs his things are; and that his body went for it by itself, once (Mind.pile). */ public int told = -1, toldThreat; public boolean toldRuns, went; final java.util.Set<UUID> toldHolders = new java.util.HashSet<>();
+        /** What his mind was told of it: the server tick (-1: nothing yet), with its clock running or not, how many hostiles there, on which mobs his things are; and that his body went for it by itself, once (Mind.pile). */ public int told = -1, toldThreat; public boolean toldRuns, went; boolean marked; /* (its things say themselves that they fell there) */ final java.util.Set<UUID> toldHolders = new java.util.HashSet<>();
         /** For the stages: the same, that much longer ago. */ public Death ago(long t) { Death d = new Death(dim, at, time - t, what, status, loadedTicks); d.how = how; return d; }
         public boolean pending() { return status.equals("pending"); }
         /** Something fell there. A death with nothing on him is no pile, and what lies about it is another one's. */ public boolean pile() { return !status.equals("nothing fell"); }
@@ -96,7 +96,7 @@ public final class DeathLog {
         boolean burnt = level.getFluidState(at).is(net.minecraft.tags.FluidTags.LAVA) || level.getFluidState(at.above()).is(net.minecraft.tags.FluidTags.LAVA); // items in lava burn at once (Day to Day 11-05: after his 13:28 death in a lava sea he planned a trip back for a pile that was ash)
         Death nd = new Death(level.dimension().location().getPath(), at.immutable(), level.getGameTime(), sb.toString(), fell.isEmpty() ? "nothing fell" : burnt ? "gone (burnt: he died in lava)" : "pending", 0); if (g.mind != null) nd.how = g.mind.diedOf;
         nd.biome = level.getBiome(at).unwrapKey().map(k -> k.location().getPath()).orElse(""); // (his F3 where he fell)
-        int[] th = threatsAt(g, at, true); nd.threat = th[0]; nd.creepers = th[1]; nd.dayGone = th[2]; nd.kinds = kindsAt(g, at, true); nd.hit = hitAt(g, at, true); nd.checked = true; l.add(nd);
+        int[] th = threatsAt(g, at, true); nd.threat = th[0]; nd.creepers = th[1]; nd.dayGone = th[2]; nd.kinds = kindsAt(g, at, true); nd.hit = hitAt(g, at, true); nd.checked = true; l.add(nd); nd.marked = true; for (ItemEntity i : fell) i.getPersistentData().putLong(FELL, nd.time);
         while (l.size() > 20) l.remove(0); // ponytail: the last 20 deaths
         save(g);
         ClaudeMod.LOGGER.info("[Claude deaths] died in {} at {}: {} on his list as {} ({})", level.dimension().location().getPath(), at.toShortString(), fell.size() + " stack(s)", nd.status, sb);
@@ -108,8 +108,9 @@ public final class DeathLog {
         String dim = level.dimension().location().getPath(); boolean changed = false;
         for (Death d : new ArrayList<>(of(g))) if (d.dim.equals(dim) && reopenable(d)) reprice(g, level, d);
         for (Death d : of(g)) {
+            if (d.toldRuns && !(d.dim.equals(dim) && level.isPositionEntityTicking(d.at))) d.toldRuns = false; // (it stands still: when it runs again he hears so again. The dragon run of 12-24: told of it at 01:42, dead beside it at 01:45, and back at 01:52 not a word of its last 140 s)
             if (!(d.pending() || reopenable(d)) || !d.dim.equals(dim) || !level.isPositionEntityTicking(d.at)) continue; // (an abandoned pile's clock runs on while it's loaded: abandoned is not gone)
-            String st0 = d.status, had = d.what.equals("nothing left") ? d.lost : d.what;
+            String st0 = d.status;
             d.loadedTicks += 100;
             var lost = itemsOf(g, level, d); // (his things off it wherever they lie, by his marks or by the kinds his record has: stages 2653, 2665) // (what the death on file says fell there)
             int again = com.claudemod.director.ClaudeLife.ownAgain(g, lost);
@@ -124,13 +125,15 @@ public final class DeathLog {
             if (left == 0) d.status = !d.took.isEmpty() ? "collected" /* (he took off it what he came for, the rest gone after: every valuable of pile B picked up, then its junk despawned and it read "gone (none of it picked up)", rehearsal s1-5c1c 13:46:20; stage 2598) */ : d.what.equals("nothing left") ? "gone (none of it picked up)" /* (every stack on its list left the world unpicked, onLeave: 36 despawned 12-17 off him, then "collected (300 s loaded)" as he stood on the spot 2 s on, counted run 1 12-16 21:37:19; stage 2538) */ : near || d.wasNear ? "collected" : d.loadedTicks >= 6000 ? "gone (despawned)" : "gone (nothing left there)";
             else if (d.loadedTicks >= 6000 + 200) d.status = !d.took.isEmpty() && worthS(d.took) >= worthS(whatOf(lost)) ? "collected" : "gone (despawned)"; // (what he came for taken, the junk left lying when its clock ran out: collected, not gone; pile B's diamond set taken and its line "gone (despawned)", rehearsal s1-2812 15:47:48; stage 2607)
             d.wasNear = near;
-            if (com.claudemod.mind.Mind.on(g)) { if (d.pending() && left > 0) com.claudemod.mind.Mind.of(g).pile(d, !body && next(g, dim) == d); } // (told, his call: the job his mind gave him was dropped for the run; stage 2013)
+            if (com.claudemod.mind.Mind.on(g)) { if (d.pending() && left > 0) com.claudemod.mind.Mind.of(g).pile(d, body || next(g, dim) == d); } // (told, his call: the job his mind gave him was dropped for the run; stage 2013)
             else if (d.pending() && left > 0 && Math.sqrt(g.blockPosition().distSqr(d.at)) / 4.0 < (6000 - d.loadedTicks) / 20.0 && g.tickCount - backForTick > 20 * 30 && !(g.skillQueue.peek() != null && g.skillQueue.peek().skill().equals("recover_drops")) && !(g.lastStep != null && g.lastStep.skill().equals("recover_drops") && !(g.tasks.isEmpty() && g.currentTask == null && g.skillQueue.isEmpty() && String.valueOf(g.lastSkillLine).startsWith("recover_drops -> going"))) /* (the run set off and all its walks and pickups gone, the pile still there, is no run: a walk written off for the skeleton in the way, it killed at his corner, and he stood by with 3 min on the clock; stage 2317) */ /* (queued behind other steps counts as not going: the food a frozen pile's run had put first kept him on a beef hunt 2m18s with the clock running, rehearsal 22:16 12-09, stage 1990) */ && next(g, dim) == d && !(g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee || g.currentTask instanceof Task.Eat || g.tasks.stream().anyMatch(t -> t instanceof Task.Flee) || g.holdingCover() || g.buildingCover())) { // (deaths 25 and 26, live 21:05 and 22:05 11-10: an iron kit despawned 9 and 40 off him while he strip-mined round it; only the idle pickup read the clock)
                 backForTick = g.tickCount; com.claudemod.mind.Job.cut(g, "his things lie where he died with " + (6000 - d.loadedTicks) / 20 + " s left on them, and he's near: back for them first"); g.tasks.clear(); com.claudemod.director.ClaudeLife.dropCurrent(g); g.skillQueue.removeIf(s0 -> s0.skill().equals("recover_drops")); g.skillQueue.addFirst(new Skills.Step("recover_drops", "", 1)); // (the work round it waits: a strip-mine's 168 queued tasks ran past the clock live)
                 ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} is loaded, its clock running ({} s counted of 300), he's {} off: back for it now, before {} (DeathLog.tick)", d.at.toShortString(), d.loadedTicks / 20, (int) Math.sqrt(g.blockPosition().distSqr(d.at)), g.lastStep == null ? "anything else" : g.lastStep.skill()); }
             if (g.blockPosition().distSqr(d.at) <= 24 * 24) { int[] th = threatsAt(g, d.at, false); double hit = hitAt(g, d.at, false); if (th[0] != d.threat || th[1] != d.creepers || th[2] != d.dayGone || Math.abs(hit - d.hit) > 0.5) { d.threat = th[0]; d.creepers = th[1]; d.dayGone = th[2]; d.kinds = kindsAt(g, d.at, false); d.hit = hit; changed = true; } if (!d.checked) { d.checked = true; changed = true; } } // (seen there now: what's there now, not what was)
-            if (!d.status.equals(st0)) { changed = true; d.settledT = level.getGameTime(); ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} in {}: {} ({} s loaded{}{})", d.at.toShortString(), dim, d.status, d.loadedTicks / 20, d.took.isEmpty() ? "" : "; he took " + d.took, d.lost.isEmpty() ? "" : "; left the world unpicked: " + d.lost);
-                if (body && com.claudemod.mind.Mind.on(g)) { boolean got = d.status.equals("collected") && !d.took.isEmpty(); com.claudemod.mind.Mind.of(g).event("[body] Your things from where you died, at " + com.claudemod.mind.Job.xyz(d.at) + " (" + had + "): " + (d.status.startsWith("taken") ? com.claudemod.mind.Job.words(d.status) : got ? "you took " + d.took + (left > 0 ? "; there still: " + whatOf(lost) : d.lost.isEmpty() ? ", that's all of them" : ", nothing else of yours lies there any more") : "they're gone" + (d.loadedTicks >= 6000 ? ", their time was up" : ", nothing of yours lies there any more")) + (d.lost.isEmpty() || d.lost.equals(had) ? "" : ". Lost for good: " + d.lost) + ".", !got); } }
+            if (!d.status.equals(st0)) { changed = true; String gone = d.lost, late = d.loadedTicks >= 6000 ? "gone, their time was up: " : "not there any more: "; if (left == 0) for (var e : counts(d.what).entrySet()) gone = plus(gone, e.getKey(), e.getValue());
+                if (d.status.equals("collected") && !gone.isEmpty()) d.status = (d.took.isEmpty() ? "" : "collected: " + d.took + "; ") + late + gone; // (the dragon run of 12-24, 01:54:45: "collected", with the diamond boots, 20 gold and the blaze powder despawned)
+                d.settledT = level.getGameTime(); ClaudeMod.LOGGER.info("[Claude deaths] his pile at {} in {}: {} ({} s loaded{}{})", d.at.toShortString(), dim, d.status, d.loadedTicks / 20, d.took.isEmpty() ? "" : "; he took " + d.took, d.lost.isEmpty() ? "" : "; left the world unpicked: " + d.lost);
+                if (body && com.claudemod.mind.Mind.on(g)) { com.claudemod.mind.Mind.of(g).event("[body] Your things from where you died, at " + com.claudemod.mind.Job.xyz(d.at) + ": " + (d.status.startsWith("taken") ? com.claudemod.mind.Job.words(d.status) : (d.took.isEmpty() ? "" : "you took " + d.took + (gone.isEmpty() && left == 0 ? ", that's all of them" : "; ")) + (gone.isEmpty() ? "" : late + gone + (left > 0 ? "; " : "")) + (left > 0 ? "there still: " + whatOf(lost) : "")) + ".", d.took.isEmpty()); } }
         }
         if (changed) save(g);
         for (Death d : of(g)) { // a mob wearing his things off a settled pile: the pile stays open for its recovery, priced each time (ClaudeLife.recoverFromHolder), till they're back or left by price. C read "taken by a mob" and nothing came back for the piglin in his diamond leggings, rehearsal s1-9f30 17:51:42; stage 2689
@@ -145,16 +148,31 @@ public final class DeathLog {
     /** What he picked up off a pending pile of his (OwnEvents.onPickup), for its line: what he took, not "none of it picked up". */
     public static void tookOff(ClaudeEntity g, BlockPos p, String id, int n) { tookOff(g, p, id, n, 8); }
     /** Off the nearest pile of his, no other. (12-23: two piles 7.8 apart, and what he took off the one was on both lines.) */
-    static void tookOff(ClaudeEntity g, BlockPos p, String id, int n, int far) { String dim = g.level().dimension().location().getPath(); of(g).stream().filter(d -> d.pending() && d.dim.equals(dim) && d.at.distSqr(p) <= far * far).min(java.util.Comparator.comparingDouble(d -> d.at.distSqr(p))).ifPresent(d -> { d.took = plus(d.took, id, n); d.wasNear = true; }); }
-    static String plus(String list, String id, int n) { return (list.isEmpty() ? "" : list + ", ") + id + (n > 1 ? " " + n : ""); }
+    static void tookOff(ClaudeEntity g, BlockPos p, String id, int n, int far) { String dim = g.level().dimension().location().getPath(); of(g).stream().filter(d -> d.pending() && d.dim.equals(dim) && d.at.distSqr(p) <= far * far).min(java.util.Comparator.comparingDouble(d -> d.at.distSqr(p))).ifPresent(d -> took(d, id, n)); }
+    /** ... and off the one it fell in. */
+    static void tookOff(ClaudeEntity g, ItemEntity i, String id, int n) { String dim = g.level().dimension().location().getPath(); Death d = fell(of(g), dim, i); if (d != null && d.pending() && d.at.distSqr(i.blockPosition()) <= (com.claudemod.director.ClaudeLife.ownDrop(g, i) || d.marked ? 48 * 48 : 8 * 8)) took(d, id, n); }
+    private static void took(Death d, String id, int n) { d.took = plus(d.took, id, n); d.what = less(d.what, id, n); d.wasNear = true; }
+    static String plus(String list, String id, int n) { var m = counts(list); m.merge(id, n, Integer::sum); return list(m); }
     /** The list less n of id ("cooked_cod 16, bow" less cooked_cod 16 = "bow"); "nothing left" when empty. */
-    static String less(String what, String id, int n) {
-        StringBuilder sb = new StringBuilder();
-        if (what.equals("nothing left")) return what; // ("nothing left" read as a stack of "nothing" times "left": a NumberFormatException out of the leave event, stage 2662's cleanup)
-        for (String part : what.split(", ")) { String[] kv = part.split(" "); boolean n0 = kv.length > 1 && kv[kv.length - 1].chars().allMatch(Character::isDigit); int c = n0 ? Integer.parseInt(kv[kv.length - 1]) : 1; String k = n0 ? part.substring(0, part.lastIndexOf(' ')) : part;
-            if (k.equals(id)) { c -= n; n = 0; } if (c > 0) sb.append(sb.length() == 0 ? "" : ", ").append(k).append(c > 1 ? " " + c : ""); }
-        return sb.length() == 0 ? "nothing left" : sb.toString();
+    static String less(String what, String id, int n) { var m = counts(what); m.computeIfPresent(id, (k, v) -> v > n ? v - n : null); return m.isEmpty() ? "nothing left" : list(m); }
+    private static Map<String, Integer> counts(String list) {
+        Map<String, Integer> m = new java.util.LinkedHashMap<>(); if (list.isEmpty() || list.equals("nothing left")) return m;
+        for (String s : list.split(", ")) { int i = s.lastIndexOf(' '); boolean n = i > 0 && s.substring(i + 1).chars().allMatch(Character::isDigit); m.merge(n ? s.substring(0, i) : s, n ? Integer.parseInt(s.substring(i + 1)) : 1, Integer::sum); } return m;
     }
+    private static String list(Map<String, Integer> m) { return m.entrySet().stream().map(e -> e.getKey() + (e.getValue() > 1 ? " " + e.getValue() : "")).collect(java.util.stream.Collectors.joining(", ")); }
+    /** On each thing that falls as he dies: when that was, so it's that death's wherever it drifts. */
+    private static final String FELL = "claudeFell";
+    /** The death it fell at. One that doesn't say so (from before 12-24) counts to the nearest of those whose things don't. (The dragon run of 12-24, 01:54: two piles 7 above each other in a river, and what drifted counted to the wrong one) */
+    private static Death fell(List<Death> l, String dim, ItemEntity i) {
+        long t = i.getPersistentData().getLong(FELL); if (t != 0) for (Death d : l) if (d.time == t && d.dim.equals(dim)) { d.marked = true; return d; }
+        return l.stream().filter(d -> !d.marked && d.pile() && d.dim.equals(dim)).min(java.util.Comparator.comparingDouble(d -> d.at.distSqr(i.blockPosition()))).orElse(null);
+    }
+    /** How long most of it still lies there, in ticks. */
+    public static int left(ClaudeEntity g, ServerLevel level, Death d) {
+        int[] l = d.dim.equals(level.dimension().location().getPath()) && level.isPositionEntityTicking(d.at) ? itemsOf(g, level, d).stream().mapToInt(Clocks::left).sorted().toArray() : new int[0]; return Math.max(0, l.length == 0 ? 6000 - d.loadedTicks : l[l.length / 2]);
+    }
+    /** His other piles near that one, that he knows to lie there still. */
+    public static List<Death> beside(ClaudeEntity g, String dim, BlockPos at) { return of(g).stream().filter(d -> d.pending() && d.dim.equals(dim) && !d.what.equals("nothing left") && d.at.distSqr(at) <= 48 * 48).toList(); }
     /** Logging only (11-10: his 7 rods' pile was "gone (nothing left there)" at 290 s counted, cause unproven): why an item off a pending pile left the world. */
     public static void onLeave(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent e) {
         if (!(e.getEntity() instanceof ItemEntity it) || !(e.getLevel() instanceof ServerLevel level)) return;
@@ -164,7 +182,7 @@ public final class DeathLog {
         if (!com.claudemod.director.ClaudeLife.ownDropId(it)) return; // (only what fell there is off his pile: what he digs and picks up within 8 of it was told as the pile's, three at one block a CONFLICT; stage 1881)
         String dim = level.dimension().location().getPath(); BlockPos p = it.blockPosition();
         java.util.Map.Entry<UUID, List<Death>> near = null; Death nd = null; // (his own drop, off the nearest pile of his within 48: a pile spreads down a slope, and one 16 under its spot went into the lava with no line, rehearsal s1-1ede pile C's diamond chestplate; stage 2652)
-        if (all != null) for (var en0 : all.entrySet()) for (Death d0 : en0.getValue()) if (d0.pile() && d0.dim.equals(dim) && d0.at.distSqr(p) <= 48 * 48 && (nd == null || d0.at.distSqr(p) < nd.at.distSqr(p))) { near = en0; nd = d0; }
+        if (all != null) for (var en0 : all.entrySet()) { Death d0 = fell(en0.getValue(), dim, it); if (d0 != null && d0.at.distSqr(p) <= 48 * 48 && (nd == null || d0.at.distSqr(p) < nd.at.distSqr(p))) { near = en0; nd = d0; } }
         if (nd != null) { var en = near; Death d = nd;
             if (it.getItem().isEmpty()) { d.pickT = level.getGameTime(); d.pickAt = p; } // (picked up off it here: a mob's gear change by this spot is what it took, onEquip; pile C's leggings went to a piglin 15 off its spot and nothing said so, rehearsal s1-ffd4 10:57:46; stage 2667)
             String why = it.getItem().isEmpty() ? "picked up (or merged)" : r == net.minecraft.world.entity.Entity.RemovalReason.KILLED ? "destroyed (fire, lava, cactus, explosion)" : it.getAge() >= it.lifespan ? "despawned" : "discarded (" + r + ")"; /* (lifespan: NeoForge's, 6000 unless a mod set it) */
@@ -222,18 +240,17 @@ public final class DeathLog {
     public static net.minecraft.world.entity.Mob holderOf(ClaudeEntity g, ServerLevel level) { String dim = level.dimension().location().getPath();
         for (Death d : of(g)) if (d.holder != null && d.dim.equals(dim) && level.getEntity(d.holder) instanceof net.minecraft.world.entity.Mob m && m.isAlive()) return m; return null; }
 
-    /** His pile's things wherever they lie: his own drops within 48 of its spot that no nearer pile of his claims (a pile spreads down a slope, slides, floats; pile C's diamond chestplate came to rest 16 under its spot, rehearsal s1-1ede; stage 2653). */
+    /** His pile's things wherever they lie: his own drops within 48 of its spot that fell there (fell; a pile spreads down a slope, slides, floats; pile C's diamond chestplate came to rest 16 under its spot, rehearsal s1-1ede; stage 2653). */
     public static List<ItemEntity> itemsOf(ClaudeEntity g, ServerLevel level, Death d) {
         List<ItemEntity> out = new ArrayList<>(); String dim = level.dimension().location().getPath(); if (!d.dim.equals(dim)) return out;
         java.util.Set<String> kinds = new java.util.HashSet<>(); for (String s : (d.what + ", " + d.took).split(", ")) if (!s.isEmpty()) kinds.add(s.split(" ")[0]);
-        for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(48), i -> i.isAlive() && !g.isGift(i) && (com.claudemod.director.ClaudeLife.ownDrop(g, i) || kinds.contains(BuiltInRegistries.ITEM.getKey(i.getItem().getItem()).getPath())))) { // (his, or the kind his record has: after a restart which things were his isn't kept, and pile C's things 16 under its spot were never his again, rehearsal s1-d195 10:00:16; stage 2665)
-            Death best = null; for (Death o : of(g)) if (o.pile() && o.dim.equals(dim) && (best == null || o.at.distSqr(i.blockPosition()) < best.at.distSqr(i.blockPosition()))) best = o; // (the nearest death of his, whatever its status: pile B collected, its leftover junk was told as pile C's; pile C given up, its things read as B's, rehearsal s1-595a 09:06:13; stages 2662, 2665)
-            if (best == d) out.add(i); }
+        for (ItemEntity i : level.getEntitiesOfClass(ItemEntity.class, new AABB(d.at).inflate(48), i -> i.isAlive() && !g.isGift(i) && (com.claudemod.director.ClaudeLife.ownDrop(g, i) || i.getPersistentData().getLong(FELL) == d.time || kinds.contains(BuiltInRegistries.ITEM.getKey(i.getItem().getItem()).getPath())))) { // (his, or the kind his record has: after a restart which things were his isn't kept, and pile C's things 16 under its spot were never his again, rehearsal s1-d195 10:00:16; stage 2665)
+            if (fell(of(g), dim, i) == d) out.add(i); } // (whatever that one's status: pile B collected, its leftover junk was told as pile C's; pile C given up, its things read as B's, rehearsal s1-595a 09:06:13; stages 2662, 2665)
         return out;
     }
     /** The valuable stacks his pending piles still hold (what fell, less what he's taken off them since): the room his pack keeps for them. */
     public static int valuablesDue(ClaudeEntity g) { int n = 0;
-        for (Death d : of(g)) if (d.pending()) { for (String s : d.what.split(", ")) if (!s.isEmpty() && worthTrip(s.split(" ")[0])) n++; for (String s : d.took.split(", ")) if (!s.isEmpty() && worthTrip(s.split(" ")[0])) n--; }
+        for (Death d : of(g)) if (d.pending()) { for (String s : d.what.split(", ")) if (!s.isEmpty() && worthTrip(s.split(" ")[0])) n++; }
         return Math.max(0, n); }
 
     /** The stages' reset. */

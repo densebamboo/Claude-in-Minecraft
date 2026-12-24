@@ -398,7 +398,7 @@ public final class Mind {
      */
     public void pile(com.claudemod.entity.life.DeathLog.Death d, boolean worth) {
         Job j = Job.on(g); if (j != null && j.step != null && j.step.skill().equals("recover_drops")) return;
-        if (!d.toldRuns) { event("[body] " + Question.pile(g, d), worth); return; }
+        if (!d.toldRuns) { if (d.told < 0 || g.getServer().getTickCount() - d.told > 20 * 60) event("[body] " + Question.pile(g, d), worth); return; } // (at the edge of what runs round him, not each time he crosses it)
         if (!worth || d.went || spoke >= d.told || g.getServer().getTickCount() - d.told < 20 * 20 || hands != null || !line.isEmpty() || follow != null || g.holdingCover() || !ClaudeLife.handsFree(g) || !(quiet() || gone() != null || resting())) return;
         d.went = true; own("recover_drops", "your things lie where you died, their clock is running, and nothing else is on");
     }
@@ -425,7 +425,7 @@ public final class Mind {
         Call c = hands; hands = null; Job j = c.job; g.commandActive = false; Job was = null;
         for (Job o : g.jobs) if (o != j && o.what.equals(j.what) && o.ended >= 0 && g.tickCount - o.ended < 20 * 600) was = o;
         String again = was != null && was.trouble() && j.trouble() ? " This is the same as last time, " + (g.tickCount - was.ended) / 20 + " s ago." : "";
-        answer(c, "Job " + j.id + " " + String.join("; ", j.said.subList(Math.max(0, j.said.size() - 4), j.said.size())) + (j.said.isEmpty() ? "" : ". ") + "It is " + j.result + again + (talk() instanceof Session s ? s.where() : " " + Tools.you(g)), null);
+        answer(c, "Job " + j.id + " " + String.join("; ", j.said.subList(Math.max(0, j.said.size() - 4), j.said.size())) + (j.said.isEmpty() ? "" : ". ") + "It is " + j.result + again + (c.name.equals("pick_up") ? Question.still(g) : "") + (talk() instanceof Session s ? s.where() : " " + Tools.you(g)), null);
         if (j.trouble()) fall(c);
         freeSince = g.tickCount; freeSaid = false;
     }

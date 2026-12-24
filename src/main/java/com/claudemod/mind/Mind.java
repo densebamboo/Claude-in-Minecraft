@@ -70,7 +70,7 @@ public final class Mind {
     private int aloneAt = -1;                                                // when the last other player left (-1: somebody is on)
     private final Map<net.minecraft.core.GlobalPos, String> cooking = new LinkedHashMap<>();
     // the watch on the job in hand
-    private Job watched; private int lastGain, nextSay, got; private final Set<Long> ground = new HashSet<>(); private final Map<Item, Integer> most = new HashMap<>(); private float foe; private net.minecraft.world.phys.Vec3 setOut;
+    private Job watched; private int lastGain, nextSay, got; private final Set<Long> ground = new HashSet<>(); private final Map<Item, Integer> most = new HashMap<>(); private float foe; private net.minecraft.world.phys.Vec3 setOut, carried;
     // the body, for its events
     private float hp = -1, hpFrom, toldLoss, toldHp; private int hurtAt = -1, freeSince = -1, lostFor, goneFor; private final Map<String, Float> hurts = new LinkedHashMap<>(); private Job fullSaid; private String going = ""; private long dayTime = -1; private boolean freeSaid, begun;
 
@@ -593,9 +593,9 @@ public final class Mind {
     private int changed;
     private void headway() {
         Job j = hands.job; int t = g.tickCount;
-        if (j != watched) { watched = j; ground.clear(); most.clear(); setOut = g.position(); foe = Float.MAX_VALUE; got = 0; lastGain = t; nextSay = 600; }
+        if (j != watched) { watched = j; ground.clear(); most.clear(); setOut = g.position(); carried = com.claudemod.body.Body.on() ? com.claudemod.body.Body.of(g).carried() : setOut; foe = Float.MAX_VALUE; got = 0; lastGain = t; nextSay = 600; }
         if (t % 10 != 0) return;
-        if (com.claudemod.body.Body.on() && !com.claudemod.body.Body.of(g).goes() && g.position().distanceTo(setOut) > 30 && j.asIs.add("led away")) event("[body] Job " + j.id + " (" + j.what + ") has led you " + (int) g.position().distanceTo(setOut) + " off from where it began, " + Job.xyz(BlockPos.containing(setOut)) + ". Right now: " + com.claudemod.body.Body.of(g).now() + ". It goes on unless you stop it. " + Tools.you(g), true); // (after salmon for food, 50 off into a monument: death 36)
+        if (com.claudemod.body.Body.on() && !com.claudemod.body.Body.of(g).goes() && g.position().distanceTo(setOut) > 30 && g.position().subtract(setOut).distanceTo(com.claudemod.body.Body.of(g).carried().subtract(carried)) > 30 /* (what threw him there is no way of the job's: 39 off over the void by the dragon's wings, and he took it for his digging) */ && j.asIs.add("led away")) event("[body] Job " + j.id + " (" + j.what + ") has led you " + (int) g.position().distanceTo(setOut) + " off from where it began, " + Job.xyz(BlockPos.containing(setOut)) + ". Right now: " + com.claudemod.body.Body.of(g).now() + ". It goes on unless you stop it. " + Tools.you(g), true); // (after salmon for food, 50 off into a monument: death 36)
         boolean gain = ground.add(BlockPos.asLong(g.getBlockX() >> 2, g.getBlockY() >> 2, g.getBlockZ() >> 2)) | j.fresh();
         for (var e : Job.pack(g).entrySet()) if (e.getValue() > most.getOrDefault(e.getKey(), 0)) { gain |= t > j.began + 10; most.put(e.getKey(), e.getValue()); }
         if (g.currentTask instanceof Task.Attack a && ((ServerLevel) g.level()).getEntity(a.target()) instanceof net.minecraft.world.entity.LivingEntity e && e.getHealth() < foe) { foe = e.getHealth(); gain = true; }

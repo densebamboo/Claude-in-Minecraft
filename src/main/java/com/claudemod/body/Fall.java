@@ -28,6 +28,13 @@ final class Fall {
     /** The walk his feet were on last, and when: where that leads down he meant to go down. */
     Walk way; int walked;
 
+    /** Since that blow: from where, and whether he has heard how far. */
+    private Vec3 from; private boolean heard;
+    /** Last tick: where, and how fast. */
+    private Vec3 was, fast = Vec3.ZERO;
+    /** All the way he was ever moved with no doing of his: thrown, or carried with no key pressed (a current, a piston). No job led him there (Mind.headway). */
+    Vec3 carried = Vec3.ZERO;
+
     /** What he died of, for whoever comes back: "" when no fall led to it. */
     String word = "";
     Fall(ClaudeEntity g, Fall was) { this(g); word = was.why == null || !was.told && was.at.y - was.g.getY() <= 1.01 ? "" : "How you came to fall: " + was.why + ". "; }
@@ -35,8 +42,12 @@ final class Fall {
     /** Before his keys: what the last tick made of him. last: the keys of that tick. */
     void tick(Keys last, boolean elsewhere) {
         Vec3 p = g.position(); boolean lava = g.isInLava(), burns = lava || Reflex.burns(g.level(), g.getBoundingBox()), stands = g.onGround() || g.isInWater() || g.onClimbable() || g.isPassenger() || g.getAbilities().flying || g.isFallFlying();
-        if (elsewhere || at != null && !air && p.distanceTo(at) > 4) { at = null; why = null; air = false; } // (through a portal, or set somewhere: no step of his)
-        boolean go = last != null && Body.goes(last); hit(); if (pushed && !air && g.tickCount > struck + 1 && stands && (go || g.getDeltaMovement().horizontalDistance() < 0.05)) pushed = false;
+        Vec3 d = was == null || elsewhere ? Vec3.ZERO : p.subtract(was); boolean set = elsewhere || d.length() > 4 + 2 * Math.max(fast.length(), g.getDeltaMovement().length()), rides = g.isPassenger() || g.getAbilities().flying || g.isFallFlying() || g.isAutoSpinAttack(); // (further than he flew: through a portal, or set somewhere, no step of his. Her wings threw him at 4.2 a tick, that passed for it, and nothing was left of how he came to fall)
+        if (set) { at = null; why = null; air = pushed = false; }
+        boolean go = last != null && Body.goes(last); hit(); if (!set && !pushed && !rides && d.horizontalDistance() > 1) thrown(g.tickCount - struck < 20 ? blow : "something that didn't hurt you", was); // (faster than any feet)
+        if (set && !elsewhere || pushed) carried = carried.add(d); else if (!go && !rides && (last == null || !last.jump && !last.coast)) carried = carried.add(d.x, 0, d.z); was = p; fast = g.getDeltaMovement();
+        if (pushed && !air && g.tickCount > struck + 1 && stands && (go || g.getDeltaMovement().horizontalDistance() < 0.05)) { pushed = false; if (!heard && !told && p.subtract(from).horizontalDistance() > 4) moved(" threw you ", p, ", to " + Job.xyz(BlockPos.containing(p)) + ".", false); }
+        if (pushed && air && !heard && p.distanceTo(from) > 6) moved(" has thrown you ", p, " so far, and you're still in the air.", true);
         if (!air && !stands && at != null) leaves(p, last, go);
         if (air && (stands || lava)) { air = false; down(p, lava, burns); at = p; }
         if (g.isPassenger() || g.getAbilities().flying || g.isFallFlying()) { at = null; why = null; } else if (stands) { at = p; hung = !g.onGround() && g.onClimbable(); BlockPos q = g.onGround() ? g.getOnPos() : g.blockPosition(); BlockState s = g.level().getBlockState(q); if (!g.onGround() || !q.equals(on) || !s.getCollisionShape(g.level(), q).isEmpty()) { on = q; under = s; } /* (the block just gone from under him: he counts as standing for a tick more) */ if (!burns && !g.isOnFire()) why = null; }
@@ -45,9 +56,13 @@ final class Fall {
     /** A new blow of somebody's that throws him. */
     private void hit() {
         int was = hurt; hurt = g.hurtTime; var s = g.getLastDamageSource(); if (hurt <= was || s == null || s.getEntity() == null || s.getEntity() == g || s.is(DamageTypeTags.NO_KNOCKBACK)) return;
-        blow = "the " + s.getEntity().getName().getString().toLowerCase(Locale.ROOT) + "'s " + (s.is(DamageTypeTags.IS_EXPLOSION) ? "blast" : s.is(DamageTypeTags.IS_PROJECTILE) ? "shot" : "blow"); struck = g.tickCount; pushed = true;
+        blow = "the " + s.getEntity().getName().getString().toLowerCase(Locale.ROOT) + "'s " + (s.is(DamageTypeTags.IS_EXPLOSION) ? "blast" : s.is(DamageTypeTags.IS_PROJECTILE) ? "shot" : "blow"); struck = g.tickCount; thrown(blow, g.position());
         if (air && why != null && !why.contains(blow)) why += ", and " + blow + " caught you in the air";
     }
+
+    private void thrown(String by, Vec3 there) { if (!pushed) { from = there; heard = false; } blow = by; pushed = true; }
+    /** Whose doing that way was, and how long it is. (39 blocks out over the void, and he heard that his job had led him there: he learned from it to dig elsewhere.) */
+    private void moved(String how, Vec3 p, String on, boolean wakes) { heard = true; String s = blow + how + Math.round(p.distanceTo(from)) + " blocks from " + Job.xyz(BlockPos.containing(from)) + on; ClaudeMod.LOGGER.info("[Claude body] {} (Fall.moved)", s); Body.tell(g, Character.toUpperCase(s.charAt(0)) + s.substring(1), wakes); }
 
     private void leaves(Vec3 p, Keys last, boolean go) {
         air = true; if (why != null) return; /* (burning still from the one before) */ told = own = false; Body b = Body.of(g); String off = (b.set.containsKey(on) ? "your own " : "the ") + Way.name(under) + " at " + Job.xyz(on), does = b.reflex.does, now = b.now(); boolean jumps = last != null && last.jump;

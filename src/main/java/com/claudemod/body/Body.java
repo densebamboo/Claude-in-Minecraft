@@ -36,7 +36,7 @@ public final class Body {
 
     private final ClaudeEntity g;
     Move move;
-    public final Reflex reflex; Fall fall; /** What led to his last death, for the one who came back. */ public String fell() { return fall.word; }
+    public final Reflex reflex; Fall fall; /** What led to his last death, for the one who came back. */ public String fell() { return fall.word; } /** Fall.carried. */ public net.minecraft.world.phys.Vec3 carried() { return fall.carried; }
     /** What was pressed last. */
     public Keys keys;
     /** What his order alone pressed in that tick: what differs was his body's own (strays). */

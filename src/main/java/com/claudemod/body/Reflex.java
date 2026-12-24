@@ -465,7 +465,7 @@ public final class Reflex {
         if (air == null) {
             if (p.getAirSupply() <= said) { said = p.getAirSupply() > 100 ? 100 : -100; Body.tell(p, "You're under water, and there's no air you could get to that you know of. Your breath lasts " + Math.max(0, p.getAirSupply() / 20) + " s more." + (last == null ? "" : " The last you had was at " + Fight.at(Vec3.atLowerCornerOf(last)) + ", " + Math.round(Math.sqrt(last.distSqr(eye))) + " off: the way back to it is shut."), true); }
             // a block stands where his eyes came through: he breaks it, the one nearest to him first
-            if (obeys) return null; BlockPos shut = null; for (BlockPos c : trail) if (solid(c)) shut = c; if (shut == null || p.tickCount < noAir) return null; if (back == null || !shut.equals(shuts)) { back = new Dig(shuts = shut, null, true); }
+            if (obeys) return null; BlockPos shut = null; for (BlockPos c : trail) if (solid(c)) shut = c; if (shut == null || p.tickCount < noAir) return null; if (back == null || !shut.equals(shuts)) { back = new Dig(shuts = shut, null, true).way(); }
             String it = "the " + Way.name(p.level().getBlockState(shut)) + " at " + Fight.at(Vec3.atLowerCornerOf(shut)); go(k, null); End e = back.tick(p, k); if (e == null || e.ok()) return "you break " + it + ", which shuts you off from the air";
             back = null; noAir = p.tickCount + 40; Body.why(p, it + " shuts you off from the air, and you can't get it out of the way: " + e.says(), "{} shuts him off from the air: {} (Reflex.out)", it, e.says()); return null;
         }

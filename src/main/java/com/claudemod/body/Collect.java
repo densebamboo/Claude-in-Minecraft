@@ -65,7 +65,7 @@ final class Collect implements Move {
             t -> s -> s.is(t.tag()) && t.vagueProperties().entrySet().stream().allMatch(e -> { var p = s.getBlock().getStateDefinition().getProperty(e.getKey()); return p != null && p.getValue(e.getValue()).filter(v -> v.equals(s.getValue(p))).isPresent(); }));
     }
     private boolean counts(Item i) { return item.isEmpty() ? gives.contains(i) : Dig.named(new ItemStack(i), item); }
-    private int got(ClaudeEntity g) { return had == null ? 0 : handed + Stacks.on(g).entrySet().stream().filter(e -> counts(e.getKey())).mapToInt(e -> e.getValue() - had.getOrDefault(e.getKey(), 0)).sum(); }
+    private int got(ClaudeEntity g) { return had == null ? 0 : Math.max(0, handed + Stacks.on(g).entrySet().stream().filter(e -> counts(e.getKey())).mapToInt(e -> e.getValue() - had.getOrDefault(e.getKey(), 0)).sum()); } // (one of his own set on the way: "-1 of 10")
 
     @Override public String now() { return "collecting " + what + (now == null ? "" : ", " + now.now()); }
     @Override public End soon(ClaudeEntity g) {

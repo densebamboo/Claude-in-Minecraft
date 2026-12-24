@@ -84,6 +84,7 @@ final class Place implements Move {
     /** The right button on that this tick, crouched where it would open what it's on. then: 1 it stands, -1 the game didn't take it. */
     static void set(ClaudeEntity g, Keys k, BlockHitResult h, int slot, IntConsumer then) {
         k.slot = slot; k.look = h.getLocation(); k.exact = true; k.on = h.getBlockPos();
+        BlockPos c = h.getBlockPos().relative(h.getDirection()); Vec3 d = Vec3.atCenterOf(c).subtract(g.getEyePosition()); Direction past = d.horizontalDistance() < 0.5 ? d.y > 0 ? Direction.UP : Direction.DOWN : Direction.getNearest(d.x, 0, d.z); for (int n = 1; n < 5; n++) Way.seen(g, c.relative(past, n)); // (what it will hide he has seen: behind his own wall he knew of no cave, and dug out into it)
         if (ClaudeEntity.usableBlock(g.serverLevel(), h.getBlockPos())) { k.sneak = true; if (!g.isShiftKeyDown()) return; } // (crouched first, the click a tick later)
         k.work = () -> { boolean took = g.gameMode.useItemOn(g, g.level(), g.getMainHandItem(), InteractionHand.MAIN_HAND, h).consumesAction(); if (took) g.swing(InteractionHand.MAIN_HAND, true); then.accept(took ? 1 : -1); };
     }

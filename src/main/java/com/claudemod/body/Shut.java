@@ -99,12 +99,18 @@ final class Shut implements Move {
     }
     /** The four sides, the one they come from first; while one walks at him, those over a drop last, the one shot at before the others. */
     private List<Direction> ways(ClaudeEntity g) { return Direction.Plane.HORIZONTAL.stream().sorted(Comparator.comparing((Direction d) -> near != null && bare(g, in.relative(d))).thenComparingDouble(d -> { Mob m = near != null && bow != null && bare(g, in.relative(d)) ? bow : first; return -(m == null ? g.getLookAngle() : m.position().subtract(g.position())).dot(Vec3.atLowerCornerOf(d.getNormal())); })).toList(); }
+    /** The cells he's closed in with; null: he isn't. */
+    static java.util.Set<BlockPos> closed(ClaudeEntity g) {
+        var in = new java.util.HashSet<BlockPos>(); var next = new java.util.ArrayDeque<>(List.of(g.blockPosition()));
+        while (!next.isEmpty()) { BlockPos p = next.poll(); if (!g.level().getBlockState(p).getCollisionShape(g.level(), p).isEmpty() || !in.add(p)) continue; if (in.size() > 24) return null; for (Direction d : Direction.values()) next.add(p.relative(d)); }
+        return in;
+    }
     /** What goes through there gets at him. In rock he hasn't seen into, he takes it that nothing does. */
     private static boolean open(ClaudeEntity g, BlockPos p) { return (p.closerToCenterThan(g.position(), 3) && !g.level().getBlockState(p).isSuffocating(g.level(), p) || Way.seen(g, p)) && g.level().getBlockState(p).getCollisionShape(g.level(), p).isEmpty(); }
     private static boolean hangs(ClaudeEntity g, BlockPos lid) { return Direction.stream().anyMatch(d -> d != Direction.DOWN && !open(g, lid.relative(d))); }
     /** A block into that cell, the cheapest on him; false: not now, and why. */
     private boolean set(ClaudeEntity g, BlockPos p) {
-        int slot = Place.slot(g, Tunnel::rubble); if (slot < 0) slot = Place.slot(g, Walk::builds); if (slot < 0) { no = "there's no block on you for it"; return false; }
+        int slot = Walk.block(g); if (slot < 0) { no = "there's no block on you for it"; return false; }
         var by = Place.in(g, p); if (by != null) { no = "the " + by.getName().getString() + " is standing in it"; return false; }
         ItemStack t = g.getInventory().getItem(slot); BlockPos cell = in.atY(g.blockPosition().getY()); if (Place.click(g, g.getEyePosition(), p, t, s -> true) == null && Place.stretch(g, cell, p, t, s -> true) == null) { no = "there's nothing in your reach to set a block against there"; return false; }
         at = p; now = new Place(p, (BlockItem) t.getItem(), s -> true, Job.id(t.getItem()), true).from(cell); return true;

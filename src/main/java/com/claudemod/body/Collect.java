@@ -166,6 +166,7 @@ final class Collect implements Move {
     private static boolean open(ServerLevel l, BlockPos p, Vec3 eye) { for (Direction d : Direction.values()) if ((eye.x - p.getX() - 0.5) * d.getStepX() + (eye.y - p.getY() - 0.5) * d.getStepY() + (eye.z - p.getZ() - 0.5) * d.getStepZ() > -0.3 && !l.getBlockState(p.relative(d)).canOcclude()) return true; return false; }
     /** Why that block had better stay, or null. */
     static String stands(ClaudeEntity g, Way w, BlockPos p, boolean theirs) {
+        Integer set = Body.of(g).cover.get(p); Job j = Job.on(g); if (set != null && j != null && set > j.began) return "your body set that one there to cover you, after you had begun this";
         ServerLevel l = g.serverLevel(); for (Direction d : Direction.values()) { BlockPos q = p.relative(d); if (l.getFluidState(q).is(FluidTags.LAVA) && w.seen(q.getX(), q.getY(), q.getZ())) return "there's lava against it"; }
         return theirs ? null : Owners.stays(g, p);
     }

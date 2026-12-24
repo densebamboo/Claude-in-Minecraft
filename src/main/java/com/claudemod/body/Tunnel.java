@@ -40,15 +40,15 @@ import net.neoforged.neoforge.common.Tags;
  */
 final class Tunnel implements Move {
     static final Act ACT = new Act("tunnel", "Dig stairs, or a level tunnel, and leave it whole: floor, walls and roof closed where a cave or water opens them, the ore that shows in them taken and its hole filled, a torch every six rows if you have any. Stairs go level over a cave till there's rock to go down in again.",
-        "{\"type\":\"object\",\"properties\":{\"way\":{\"type\":\"string\",\"enum\":[\"north\",\"east\",\"south\",\"west\"]},\"to_y\":{\"type\":\"integer\",\"description\":\"stairs, down or up, till your feet are at that height\"},\"length\":{\"type\":\"integer\",\"description\":\"a level tunnel that long\"},\"from\":{\"type\":\"string\",\"description\":\"x y z: where your feet go in the first row, the left one of its cells. A stopped one goes on from the row it names. Left out: right in front of you\"},\"width\":{\"type\":\"integer\",\"description\":\"left out: 2\"},\"height\":{\"type\":\"integer\",\"description\":\"left out: 4 for stairs, 3 level\"}," + Until.SAYS + "," + Body.THEIRS + "},\"required\":[\"way\"]}",
+        "{\"type\":\"object\",\"properties\":{\"way\":{\"type\":\"string\",\"enum\":[\"north\",\"east\",\"south\",\"west\"]},\"to_y\":{\"type\":\"integer\",\"description\":\"stairs, down or up, till your feet are at that height\"},\"length\":{\"type\":\"integer\",\"description\":\"a level tunnel that long\"},\"from\":{\"type\":\"string\",\"description\":\"x y z: where your feet go in the first row, the left one of its cells. A stopped one goes on from the row it names. Left out: right in front of you\"},\"width\":{\"type\":\"integer\",\"description\":\"left out: 2\"},\"height\":{\"type\":\"integer\",\"description\":\"left out: 4 for stairs, 3 level\"},\"open\":{\"type\":\"boolean\",\"description\":\"true: also out of where you're shut in, into the open. Left out, you hear first what that way opens to\"}," + Until.SAYS + "," + Body.THEIRS + "},\"required\":[\"way\"]}",
         (m, in) -> {
             Direction way = Direction.byName(Tools.str(in, "way")); if (way == null || way.getAxis().isVertical()) return "failed: `way` is north, east, south or west."; if (in.has("to_y") == in.has("length")) return "failed: give `to_y` for stairs, or `length` for a level tunnel.";
             BlockPos from = in.has("from") ? Tools.xyz(Tools.str(in, "from")) : m.g.blockPosition().relative(way); if (from == null) return "failed: `from` is a spot, like 12 64 -30.";
             if (!in.has("from") && in.has("to_y")) { int y = in.get("to_y").getAsInt() - from.getY(); if (y < 0 && !solid(m.g, from.below())) from = from.below(); else if (y > 0 && solid(m.g, from) && !solid(m.g, from.above())) from = from.above(); } // (stairs that are there already: down or up the first step)
-            return new Tunnel(from, way, in.has("to_y") ? in.get("to_y").getAsInt() : null, in.has("length") ? in.get("length").getAsInt() : 0, in.has("width") ? in.get("width").getAsInt() : 2, in.has("height") ? in.get("height").getAsInt() : in.has("to_y") ? 4 : 3, Body.theirs(in), in.has("from"));
+            return new Tunnel(from, way, in.has("to_y") ? in.get("to_y").getAsInt() : null, in.has("length") ? in.get("length").getAsInt() : 0, in.has("width") ? in.get("width").getAsInt() : 2, in.has("height") ? in.get("height").getAsInt() : in.has("to_y") ? 4 : 3, Body.theirs(in), in.has("from"), in.has("open") && in.get("open").getAsBoolean());
         });
 
-    private final Direction way; private final Integer toY; private final int length, width, height; private final boolean theirs;
+    private final Direction way; private final Integer toY; private final int length, width, height; private final boolean theirs; private boolean open;
     /** His feet in each row, its left cell; the last is the one he's at. */
     private final List<BlockPos> rows = new ArrayList<>(); private final Set<BlockPos> path = new HashSet<>();
     /** What he's at, and the block it's about. */
@@ -57,11 +57,12 @@ final class Tunnel implements Move {
     private int digs;
     /** Where ore was that he took. */
     private final Set<BlockPos> holes = new HashSet<>(); private final Map<BlockPos, String> left = new LinkedHashMap<>(); private final Set<ItemEntity> had = new HashSet<>();
-    private Tunnel(BlockPos from, Direction way, Integer toY, int length, int width, int height, boolean theirs, boolean told) { digs = told ? 0 : -1; this.way = way; this.toY = toY; this.length = length; this.width = Math.max(1, width); this.height = Math.max(2, height); this.theirs = theirs; row(from); }
+    private Tunnel(BlockPos from, Direction way, Integer toY, int length, int width, int height, boolean theirs, boolean told, boolean open) { this.open = open; digs = told ? 0 : -1; this.way = way; this.toY = toY; this.length = length; this.width = Math.max(1, width); this.height = Math.max(2, height); this.theirs = theirs; row(from); }
 
     @Override public String now() { return "digging " + (toY == null ? "a tunnel " : "stairs ") + way.getName() + ", row " + rows.size() + " at " + Job.xyz(last()) + (now == null ? "" : ", " + now.now()); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
+        if (!open) { var in = Shut.closed(g); String no = in == null ? null : out(g, in); open = in == null; if (no != null) return stops = End.cant(no); } // (till it is open: the skeleton behind it he heard 0.3 s after he had begun, death 1 of 12-23 16:01)
         while (stops == null) { // (the next piece begins in the tick the last one ended)
             if (now instanceof DigOut && runs(g)) continue; // (what a block he broke let in, before the next one)
             if (now != null) { End e = now.tick(g, k); if (e == null) return null; over(g, e); now = null; continue; }
@@ -70,6 +71,14 @@ final class Tunnel implements Move {
             if (there) stops = End.done(says(g)); else row(on(g));
         }
         return stops;
+    }
+    /** He's shut in there, and the next three rows go out into open space he has seen, or to one that's after him: what and who is there, and to which sides he has seen no opening; null: no such thing. */
+    private String out(ClaudeEntity g, Set<BlockPos> in) {
+        int up = toY == null ? 0 : Integer.signum(toY - last().getY()); Predicate<BlockPos> cave = p -> !in.contains(p) && gone(g, p);
+        var rows = java.util.stream.IntStream.range(0, 3).boxed().flatMap(n -> cells(last().relative(way, n).above(n * up))).toList(); BlockPos at = rows.stream().filter(cave).findFirst().orElse(null); String who = Tools.after(g);
+        if (at == null && Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(8), m -> m instanceof net.minecraft.world.entity.monster.Enemy && rows.stream().anyMatch(p -> p.closerToCenterThan(java.util.Objects.requireNonNullElse(Perception.believedAt(g, m), m.position()), 2))).isEmpty()) return null;
+        String rock = Stream.of(Direction.NORTH, Direction.EAST, Direction.SOUTH, Direction.WEST, Direction.DOWN).filter(d -> d != way && java.util.stream.IntStream.range(1, 5).noneMatch(n -> { BlockPos p = g.blockPosition().relative(d, n); return cave.test(p) || d != Direction.DOWN && cave.test(p.above()); })).map(Direction::getName).collect(java.util.stream.Collectors.joining(", "));
+        return "you're shut in, and that way you'd open it: " + (at == null ? "one of them is right behind that wall" : "at " + Job.xyz(at) + " is open cave") + (who.isEmpty() ? "" : ". Outside: " + who.substring(6)) + ". It isn't open yet. " + (rock.isEmpty() ? "To no side is it all rock" : "No opening that you've seen: " + rock) + ". With `open` it goes out there all the same";
     }
     private void over(ClaudeEntity g, End e) {
         if (now instanceof PickUp) had.add(thing);

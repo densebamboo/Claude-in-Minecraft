@@ -403,12 +403,12 @@ public final class Reflex {
     }
     /** A block of his in there, where the lava has just come in beside him. False: none on him, or he can't click it. */
     private boolean stops(Keys k, BlockPos hole) {
-        int slot = Place.slot(p, Walk::builds); var h = slot < 0 || Place.in(p, hole) != null ? null : Place.click(p, p.getEyePosition(), hole, p.getInventory().getItem(slot), s -> true); if (h == null) return false;
+        int slot = Walk.block(p); var h = slot < 0 || Place.in(p, hole) != null ? null : Place.click(p, p.getEyePosition(), hole, p.getInventory().getItem(slot), s -> true); if (h == null) return false;
         go(k, null); k.walk = Vec3.ZERO; k.jump = false; Place.set(p, k, h, slot, u -> { }); return true;
     }
     /** In lava with its edge more than one over the surface: no swim lifts him that far, so a block of his goes in beside him where he gets up from it. False: he can swim out, no block, or no such spot here. */
     private boolean step(Keys k, BlockPos at, BlockPos dry) {
-        BlockPos top = at; while (p.level().getFluidState(top.above()).is(FluidTags.LAVA)) top = top.above(); int slot = Place.slot(p, Walk::builds); if (slot < 0 || dry != null && dry.getY() <= top.getY() + 1) return false; boolean mine = false;
+        BlockPos top = at; while (p.level().getFluidState(top.above()).is(FluidTags.LAVA)) top = top.above(); int slot = Walk.block(p); if (slot < 0 || dry != null && dry.getY() <= top.getY() + 1) return false; boolean mine = false;
         for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos c = top.relative(d); if (solid(c) || solid(c.above()) || solid(c.above(2)) || Direction.Plane.HORIZONTAL.stream().noneMatch(h -> stands(c.above(2).relative(h)))) continue;
             if (Place.in(p, c) != null) { if (!mine) { mine = true; go(k, null); k.walk = p.position().subtract(Vec3.atCenterOf(c)).multiply(1, 0, 1); k.jump = true; } continue; } // (he's in it himself: off it first)
             var h = Place.click(p, p.getEyePosition(), c, p.getInventory().getItem(slot), s -> true); if (h == null) continue; go(k, null); k.walk = Vec3.ZERO; k.jump = true; Place.set(p, k, h, slot, n -> { }); return true; }
@@ -472,9 +472,9 @@ public final class Reflex {
 
     /** No way off from one that's lit: a block of his into the line between them. It goes out when it can't see him, and what lies behind a block isn't hurt. False: no block on him, or no spot for one. */
     private boolean shuts(Keys k, Mob m) {
-        int slot = Place.slot(p, Walk::builds); boolean seen = false; for (Vec3 to : new Vec3[] {m.position().add(0, 0.1, 0), m.getEyePosition()}) for (double y : new double[] {p.getEyeHeight(), 0.9, 0.1}) {
+        int slot = Walk.block(p); boolean seen = false; for (Vec3 to : new Vec3[] {m.position().add(0, 0.1, 0), m.getEyePosition()}) for (double y : new double[] {p.getEyeHeight(), 0.9, 0.1}) {
             Object at = net.minecraft.world.level.BlockGetter.traverseBlocks(p.position().add(0, y, 0), to, p, (g, q) -> { BlockPos c = q.immutable(); return solid(c) ? "" : slot < 0 || Place.in(p, c) != null ? null : Place.click(p, p.getEyePosition(), c, p.getInventory().getItem(slot), s -> true); }, g -> true);
-            if (at instanceof net.minecraft.world.phys.BlockHitResult h) { go(k, null); k.walk = Vec3.ZERO; k.jump = false; Place.set(p, k, h, slot, n -> { }); does = "there's no way off from it: you set a block between it and you"; return true; } seen |= at != ""; }
+            if (at instanceof net.minecraft.world.phys.BlockHitResult h) { go(k, null); k.walk = Vec3.ZERO; k.jump = false; Place.set(p, k, h, slot, n -> { if (n > 0) Body.of(p).cover.put(h.getBlockPos().relative(h.getDirection()), p.tickCount); }); does = "there's no way off from it: you set a block between it and you"; return true; } seen |= at != ""; }
         if (seen) return false; go(k, null); k.walk = Vec3.ZERO; k.jump = false; does = "you wait behind your block till it's out"; return true;
     }
 

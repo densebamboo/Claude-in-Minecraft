@@ -44,6 +44,8 @@ public final class Body {
     public Seen seen; private final Map<String, Seen> worlds;
     /** What he set only to get somewhere, and what it was. shortcut: kept till he changes worlds, dies or the game restarts; `save` can take it along like `seen`. */
     public final java.util.Map<BlockPos, net.minecraft.world.level.block.Block> set = new java.util.LinkedHashMap<>();
+    /** What a reflex of his set between him and one that was after him, and when: a job that was on by then doesn't take it out again. */
+    final java.util.Map<BlockPos, Integer> cover = new java.util.HashMap<>();
     private ResourceKey<Level> world;
 
     private Body(ClaudeEntity g) { this(g, new HashMap<>()); }

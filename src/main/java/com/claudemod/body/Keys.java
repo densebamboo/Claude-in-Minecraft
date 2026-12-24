@@ -114,9 +114,11 @@ public final class Keys {
     /** Whom a hit on that one would sweep that he isn't fighting (a person, a pet, a villager, a calm enderman); null: nobody. The game's own conditions for a sweep (Player.attack). */
     static LivingEntity sweeps(ServerPlayer p, Entity target) {
         if (!p.getMainHandItem().canPerformAction(ItemAbilities.SWORD_SWEEP) || !p.onGround() || p.isSprinting() || p.getAttackStrengthScale(0.5f) <= 0.9f || p.walkDist - p.walkDistO >= p.getSpeed()) return null;
-        for (LivingEntity m : p.level().getEntitiesOfClass(LivingEntity.class, p.getMainHandItem().getSweepHitBox(p, target), m -> m != target && m != p && m.isAlive())) if (!foe(p, m) && p.distanceToSqr(m) < Mth.square(p.entityInteractionRange())) return m;
+        for (LivingEntity m : p.level().getEntitiesOfClass(LivingEntity.class, p.getMainHandItem().getSweepHitBox(p, target), m -> m != target && m != p && m.isAlive())) if (!(foe(p, m) && (hostile(m) || m.getType() == target.getType())) && p.distanceToSqr(m) < Mth.square(p.entityInteractionRange())) return m;
         return null;
     }
+    /** What the game itself calls hostile. All else that's after him (a town's guard, a golem, a wolf) his body strikes only at his word, `fight`: it may be somebody's, and he may have a better way out of it. */
+    static boolean hostile(Entity m) { return m instanceof Enemy || m.getType().getCategory() == net.minecraft.world.entity.MobCategory.MONSTER; }
     /** After him now, or a monster by nature: never a person, a pet, or a mob that only fights back and is calm. */
     static boolean foe(LivingEntity p, LivingEntity m) { return !(m instanceof Player) && !(m instanceof OwnableEntity o && o.getOwnerUUID() != null) && (m instanceof Mob a && a.getTarget() == p || m instanceof Enemy && !(m instanceof NeutralMob)); }
 

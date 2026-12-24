@@ -195,6 +195,8 @@ final class Dig implements Move {
     static final class Button {
         private BlockPos at; private ItemStack with; private float done; private int wait; private boolean held;
 
+        /** This tick of it would be the last. */
+        boolean breaks(ClaudeEntity g, BlockPos p) { return (p.equals(at) ? done : 0) + g.level().getBlockState(p).getDestroyProgress(g, g.level(), p) >= 1; }
         /** A tick of it: 1 broken, -1 the game doesn't give it up, 0 still at it. */
         int hold(ClaudeEntity g, BlockHitResult h) {
             ServerLevel l = g.serverLevel(); BlockPos p = h.getBlockPos(); BlockState s = l.getBlockState(p); float step = s.getDestroyProgress(g, l, p); held = true; g.swing(InteractionHand.MAIN_HAND);

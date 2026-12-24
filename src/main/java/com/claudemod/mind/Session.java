@@ -36,7 +36,7 @@ final class Session implements Mind.Talk {
             else if (c.name.equals("say")) { var with = Door.with(c.id); if (before(c.id) || t - c.at > (with == null ? WRITING : OPEN) || with != null && !with.values().stream().allMatch("say"::equals)) { if (m.line.contains(c)) m.running(c); else m.answer(c, "Said.", null); } } // (words alone are no reason to ask him again: open till there is one)
             else if (before(c.id) || t - c.at > OPEN) m.running(c);
         }
-        if (m.wake && m.owed.isEmpty() && Door.wake(news())) said(null);
+        if (m.wake && m.owed.isEmpty() && Door.wake(news() + "\n" + Tools.clock(m.g))) said(null);
     }
     /** One call of his. While one before it still has his hands and is open, it is the next line of the same answer: it waits its turn, whatever it is. */
     private void take(Door.In in) {
@@ -64,7 +64,7 @@ final class Session implements Mind.Talk {
     }
     /** It goes back, with what he hasn't heard behind the last one still open: only then does he read any of it. */
     private void reply(Call c, String text, boolean failed) {
-        if (Tools.hands(c.name)) unsure.add("[body] " + text); m.owed.remove(c.id); boolean last = m.owed.isEmpty(); String all = Mind.esc(text); if (last && !m.news.isEmpty()) { all += "\n\n" + news(); said(c.id); }
+        if (Tools.hands(c.name)) unsure.add("[body] " + text); m.owed.remove(c.id); boolean last = m.owed.isEmpty(); String all = Mind.esc(text); if (last) all += "\n\n" + Tools.clock(m.g); if (last && !m.news.isEmpty()) { all += "\n" + news(); said(c.id); }
         c.open.reply(all, failed);
     }
     private String news() { return String.join("\n", m.news); }

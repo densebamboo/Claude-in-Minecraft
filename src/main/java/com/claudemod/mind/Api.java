@@ -62,7 +62,7 @@ final class Api implements Mind.Talk {
         }
         JsonArray add = new JsonArray(); results.values().forEach(add::add); results.clear(); m.late = false; m.unheard = false;
         if (!alone) { for (String n : m.news) { JsonObject b = new JsonObject(); b.addProperty("type", "text"); b.addProperty("text", n); add.add(b); } m.news.clear(); m.person = false; m.died = false; }
-        m.wake = alone;
+        m.wake = alone; if (!add.isEmpty()) { JsonObject b = new JsonObject(); b.addProperty("type", "text"); b.addProperty("text", Tools.clock(m.g)); add.add(b); }
         merge(add);
         if (messages.isEmpty()) return;
         asks++; long t0 = System.nanoTime(); ClaudeMod.LOGGER.info("[Claude mind] ask {} ({} messages)", asks, messages.size());

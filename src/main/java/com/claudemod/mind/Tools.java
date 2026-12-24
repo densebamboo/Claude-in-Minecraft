@@ -530,8 +530,12 @@ public final class Tools {
         var on = Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), e -> e.isAlive() && e instanceof net.minecraft.world.entity.monster.Enemy); on.sort(Comparator.comparingDouble(g::distanceToSqr));
         return on.isEmpty() ? "" : " from " + String.join(" and ", on.stream().limit(3).map(e -> "a " + Knowledge.id(e.getType()) + " " + (int) g.distanceTo(e) + " off" + (seen(g, e) ? "" : " (out of your sight)")).toList());
     }
-    /** How long till it's light, for one shut in for the night. */
-    static String dawn(ClaudeEntity g) { long t = g.level().getDayTime() % 24000; return g.level().dimensionType().hasFixedTime() || t < 12542 || t > 23460 ? "" : "; it's light in " + (23460 - t) / 20 + " s"; }
+    /** The clock, with all that reaches him, in every world: the tick, and how long till the game lets anybody sleep, or till it's light. (The user, 12-23: "he should know the time of day at all times. he's an ai") */
+    static String clock(ClaudeEntity g) {
+        boolean none = g.level().dimensionType().hasFixedTime(); ServerLevel l = none ? g.getServer().overworld() : (ServerLevel) g.level(); int t = (int) (l.getDayTime() % 24000), dusk = l.isRaining() ? 12010 : 12542, dawn = l.isRaining() ? 23992 : 23460; boolean night = t >= dusk && t < dawn;
+        float pace = l.getDayTimePerTick(); String left = Clocks.fmt((int) (Math.floorMod((night ? dawn : dusk) - t, 24000) / (pace > 0 ? pace : 1)) + 19); // (a mod can stretch the day; a second begun counts whole, or he's in front of his bed too early)
+        return "[clock] " + (none ? "In the overworld day " : "Day ") + (l.getDayTime() / 24000 + 1) + ", time " + t + " of 24000: " + (night ? "night; " + (none ? "" : "beds work, ") + "light in " + left : "day; " + (none ? "night in " + left : l.isThundering() ? "beds work while it thunders" : "beds work in " + left)) + ".";
+    }
     public static boolean dark(ClaudeEntity g, BlockPos p) { return g.level().dimensionType().ambientLight() == 0 && com.claudemod.entity.life.FarSight.there(g.level(), p, p) && g.level().getMaxLocalRawBrightness(p) == 0; }
     /** What he carries, each kind once; a used tool with the wear its bar shows. */
     private static List<String> pack(ClaudeEntity g) {
@@ -549,8 +553,7 @@ public final class Tools {
     static String stack(ItemStack s) { return s.getCount() + " " + Knowledge.id(s.getItem()); }
     /** Where he stands and how he is, in a line. */
     public static String you(ClaudeEntity g) {
-        long t = g.level().getDayTime() % 24000;
-        String in = com.claudemod.entity.life.FarSight.in(g, g.blockPosition()); return "You're at " + Job.xyz(g.blockPosition()) + " in the " + g.level().dimension().location().getPath() + ", " + com.claudemod.director.PlaceCard.biomeAt((ServerLevel) g.level(), g.blockPosition()) + (in.isEmpty() ? "" : ", in what looks like " + in) + ", health " + (int) Math.ceil(g.getHealth()) + ", food " + g.getFoodData().getFoodLevel() + (g.isSleeping() ? ", asleep in bed" : "") + (g.level().dimensionType().hasFixedTime() ? "" : t < 12542 ? ", daytime" : ", night" + dawn(g)) + sky(g) + (Hands.windowOpen(g) ? ", a window open" : "") + "." + com.claudemod.body.Body.feels(g) + now(g, true)
+        String in = com.claudemod.entity.life.FarSight.in(g, g.blockPosition()); return "You're at " + Job.xyz(g.blockPosition()) + " in the " + g.level().dimension().location().getPath() + ", " + com.claudemod.director.PlaceCard.biomeAt((ServerLevel) g.level(), g.blockPosition()) + (in.isEmpty() ? "" : ", in what looks like " + in) + ", health " + (int) Math.ceil(g.getHealth()) + ", food " + g.getFoodData().getFoodLevel() + (g.isSleeping() ? ", asleep in bed" : "") + sky(g) + (Hands.windowOpen(g) ? ", a window open" : "") + "." + com.claudemod.body.Body.feels(g) + now(g, true)
                 + (g.getInventory().armor.stream().allMatch(ItemStack::isEmpty) ? " No armor on." : "") + (g.getInventory().contains(s -> s.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SHIELD_BLOCK)) ? "" : " No shield.") + arm(g) + eat(g) + (worn(g).isEmpty() ? "" : " Worn and in your other hand: " + String.join(", ", worn(g)) + ".") + " In hand: " + (g.getMainHandItem().isEmpty() ? "nothing" : Knowledge.id(g.getMainHandItem().getItem())) + "."
                 + (com.claudemod.body.Fight.drops(g).isEmpty() ? "" : " A drop right beside you: " + com.claudemod.body.Fight.drops(g) + ".") + (after(g).isEmpty() ? "" : " Near you:" + after(g).substring(5) + ".");
     }
@@ -591,7 +594,7 @@ public final class Tools {
     static String has(ClaudeEntity g) { return " On you: " + (pack(g).isEmpty() ? "nothing" : String.join(", ", pack(g))) + "."; }
     /** How things stand as his conversation begins. */
     static String arrival(ClaudeEntity g, ServerPlayer them) {
-        boolean alone = them == null || them == g; long day = g.level().getDayTime() / 24000 + 1;
-        return "[session] You're in the game" + (alone ? ", with nobody else on" : ". The person you're with is " + them.getGameProfile().getName() + ": " + where(g, them)) + ". It's day " + day + ". " + you(g) + has(g) + Mind.of(g).list();
+        boolean alone = them == null || them == g;
+        return "[session] You're in the game" + (alone ? ", with nobody else on" : ". The person you're with is " + them.getGameProfile().getName() + ": " + where(g, them)) + ". " + you(g) + has(g) + Mind.of(g).list();
     }
 }

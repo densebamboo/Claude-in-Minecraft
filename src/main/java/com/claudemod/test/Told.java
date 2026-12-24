@@ -259,4 +259,15 @@ final class Told {
     }
     /** That many of it, or each one by its place. */
     private static boolean said(String w, String id, List<BlockPos> at) { return Pattern.compile("\\b" + at.size() + " " + Pattern.quote(id) + "\\b").matcher(w).find() || at.stream().allMatch(p -> w.contains(Job.xyz(p))); }
+    /** Stage 3145 (the user, 12-23 23:46: "he should know the time of day at all times. he's an ai"; he had tried his bed 39 s before it takes anybody, and dug on past nightfall): with whatever reaches him comes the clock, once: a word of theirs, a look round, by day, at night, in the Nether. */
+    static boolean st3145(int[] stage, int[] t, ClaudeEntity c, net.minecraft.gametest.framework.GameTestHelper h, net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer[] mock) {
+        if (t[0] == 1) Body.test = true; BlockPos o = MindStages.scene(t, 56900, c, h, level, mock); if (t[0] < 20) return true; if (t[0] > 141 && c.level() != level && !c.landed()) { t[0]--; return true; } // (the land there is still coming)
+        if (t[0] == 20) { MindStages.lead(said -> said.contains("look round") ? MindStages.call("l", "look", "") : "{\"type\":\"text\",\"text\":\"Well.\"}"); level.setWeatherParameters(12000, 0, false, false); }
+        if (t[0] == 30) level.setDayTime(2 * 24000 + 12400); if (t[0] == 100) level.setDayTime(2 * 24000 + 14000); if (t[0] == 140) c.teleportTo(level.getServer().getLevel(net.minecraft.world.level.Level.NETHER), 0.5, 100, 0.5, 0f, 0f);
+        if (t[0] == 31) com.claudemod.llm.ChatListener.respond(mock[0], "hi", false); if (t[0] == 60) com.claudemod.llm.ChatListener.respond(mock[0], "look round", false); if (t[0] == 101) com.claudemod.llm.ChatListener.respond(mock[0], "hi again", false);
+        if (t[0] < 200) return true; Body.test = false; List<String> no = new ArrayList<>(), all = MindStages.api.heard; c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000);
+        for (String[] w : new String[][] {{"\"hi\"", "Day 3, time 124\\d\\d of 24000: day; beds work in \\ds\\."}, {"{l}", "Day 3, time 124\\d\\d of 24000: day; beds work in \\ds\\."}, {"\"hi again\"", "Day 3, time 140\\d\\d of 24000: night; beds work, light in 7m5\\ds\\."}, {"You've changed worlds", "In the overworld day 3, time 1\\d{4} of 24000: night; light in \\dm\\d\\ds\\."}}) {
+            String in = all.stream().filter(s -> s.contains(w[0])).findFirst().orElse(""); if (!java.util.regex.Pattern.compile("\\[clock] " + w[1]).matcher(in).find()) no.add("with " + w[0] + " he read: " + in); else if (in.split("time 1\\d{4}", -1).length != 2) no.add("told twice with " + w[0] + ": " + in); }
+        ClaudeBodyTest.check(no.isEmpty(), String.join("; ", no)); MindStages.done(stage, t, c, level, o, "the clock with all that reaches him, once, by day, at night and in the Nether"); return true;
+    }
 }

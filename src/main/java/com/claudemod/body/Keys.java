@@ -73,7 +73,7 @@ public final class Keys {
         if (hit != null && !using && !swapped) { // (vanilla: a click while the right button is down is lost, so a hit comes the tick after it's let go; a new item's damage counts from the next tick)
             if (hit instanceof Player) hit = null; else if (sweeps(p, hit) != null) { jump = true; hit = null; } // (off the ground no sword sweeps)
             if (hit != null && reaches(p, hit)) { p.attack(part(p.getEyePosition(), hit)); p.swing(InteractionHand.MAIN_HAND); } }
-        if (using && use != p.getUsedItemHand() && !((p.getUseItem().getItem() instanceof net.minecraft.world.item.ProjectileWeaponItem || p.getUseItem().getItem() instanceof net.minecraft.world.item.TridentItem) && someone(p))) { p.releaseUsingItem(); dropped = true; } // (a shot let go at a person: never, he holds it)
+        if (using && use != p.getUsedItemHand() && someone(p) == null) { p.releaseUsingItem(); dropped = true; } // (a shot let go at a person: never, he holds it)
         else if (use != null && !using) p.gameMode.useItem(p, p.level(), p.getItemInHand(use), use);
         if (work != null && !p.isUsingItem()) work.run();
         if (floor != null && (work != floor || p.isUsingItem())) sneak = true;
@@ -126,8 +126,8 @@ public final class Keys {
     /** After him now, or a monster by nature: never a person, a pet, or a mob that only fights back and is calm. */
     static boolean foe(LivingEntity p, LivingEntity m) { return !(m instanceof Player) && !(m instanceof OwnableEntity o && o.getOwnerUUID() != null) && (m instanceof Mob a && a.getTarget() == p || m instanceof Enemy && !(m instanceof NeutralMob)); }
 
-    /** A person where he looks, within a block and a half of that line. */
-    private static boolean someone(ServerPlayer p) { Vec3 a = p.getEyePosition(), b = a.add(p.getViewVector(1).scale(64)); for (Player o : p.serverLevel().players()) if (o != p && !o.isSpectator() && o.getBoundingBox().inflate(1.5).clip(a, b).isPresent()) return true; return false; }
+    /** With a shot drawn (a crossbow only loads): a person where he looks, within a block and a half of that line; or null. */
+    static Player someone(ServerPlayer p) { var i = p.getUseItem().getItem(); if (!(i instanceof net.minecraft.world.item.ProjectileWeaponItem || i instanceof net.minecraft.world.item.TridentItem) || i instanceof net.minecraft.world.item.CrossbowItem) return null; Vec3 a = p.getEyePosition(), b = a.add(p.getViewVector(1).scale(64)); for (Player o : p.serverLevel().players()) if (o != p && !o.isSpectator() && o.getBoundingBox().inflate(1.5).clip(a, b).isPresent()) return o; return null; }
     /** Meeting an enderman's eyes sets it on him (vanilla: within 0.025 / distance of them, in sight): his eyes go under it. */
     private void offEndermen(ServerPlayer p) {
         for (var e : p.level().getEntitiesOfClass(net.minecraft.world.entity.monster.EnderMan.class, p.getBoundingBox().inflate(64), Entity::isAlive)) {

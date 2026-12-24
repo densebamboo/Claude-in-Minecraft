@@ -19,7 +19,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RedStoneOreBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
-/** Stages 3434-3438 (the user, 12-24: "he should have every input a player has", "he is a player"): the game's keys by hand, a right click in a window, a line with a slash, and a click with no hand free. */
+/** Stages 3434-3439 (the user, 12-24: "he should have every input a player has", "he is a player"): the game's keys by hand, a right click in a window, a line with a slash, and a click with no hand free. */
 final class KeyStages {
     private KeyStages() {}
     /** The call he makes, what stands there before it, and what's wrong once it's answered (null: nothing). */
@@ -29,7 +29,7 @@ final class KeyStages {
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { com.claudemod.body.Body.test = true; at = -1; since = 0; wrong.clear(); out.clear(); } BlockPos o = MindStages.scene(t, 56050, c, h, level, mock);
-        if (t[0] == 20) { c.mind = null; c.getInventory().clearContent(); c.setHealth(20); c.getFoodData().setFoodLevel(20); all = switch (stage[0]) { case 3434 -> keys(c, level, mock, o); case 3435 -> window(c, level, o); case 3436 -> command(c, level); default -> bed(c, level, o); };
+        if (t[0] == 20) { c.mind = null; c.getInventory().clearContent(); c.setHealth(20); c.getFoodData().setFoodLevel(20); all = switch (stage[0]) { case 3434 -> keys(c, level, mock, o); case 3435 -> window(c, level, o); case 3436 -> command(c, level); case 3439 -> aimed(c, level, mock, o); default -> bed(c, level, o); };
             MindStages.lead(said -> { for (int i = 0; i < all.size(); i++) if (said.contains("number " + i + "!")) return MindStages.call("k" + i, all.get(i).tool, all.get(i).in); return ""; }); }
         if (t[0] < 30) return true;
         if (at >= 0) { int n = t[0] - since; if (n == 10) com.claudemod.llm.ChatListener.respond(mock[0], "number " + at + "!", false); if (n == 40 && amid != null) amid.run();
@@ -76,6 +76,18 @@ final class KeyStages {
         var clicks = java.util.Map.of(net.minecraft.world.inventory.ClickType.PICKUP, "`press`, either button", net.minecraft.world.inventory.ClickType.QUICK_MOVE, "`press` with shift", net.minecraft.world.inventory.ClickType.SWAP, "`hold`, and `take` out of a window", net.minecraft.world.inventory.ClickType.THROW, "`throw`", net.minecraft.world.inventory.ClickType.QUICK_CRAFT, "`put` over a row of slots", net.minecraft.world.inventory.ClickType.PICKUP_ALL, "`take` and `put` go by the item, all of it", net.minecraft.world.inventory.ClickType.CLONE, "creative mode's");
         var lost = keys.stream().filter(k -> !com.claudemod.body.Held.KEYS.contains(k) && !com.claudemod.body.Held.ELSE.containsKey(k)).toList(); var none = java.util.Arrays.stream(net.minecraft.world.inventory.ClickType.values()).filter(k -> !clicks.containsKey(k)).toList();
         ClaudeBodyTest.check(keys.size() > 30 && keys.contains("jump") && lost.isEmpty() && none.isEmpty(), "of " + keys.size() + " keys these he can't press, and nobody says why: " + lost + "; clicks: " + none); ClaudeBodyTest.pass(stage, t, keys.size() + " keys, " + clicks.size() + " kinds of click: " + keys); return true;
+    }
+
+    /** What he shoots or pours by the raw key never gets to who he's with, and he hears why (D2D, 12-24, 05:32). And a pearl comes down where he said, the ground named or the empty spot over it: aimed at the middle of the ground it fell two short, and the game's own scatter on top. */
+    private static List<Try> aimed(ClaudeEntity c, ServerLevel level, ServerPlayer[] mock, BlockPos o) {
+        String who = mock[0].getName().getString(); BlockPos far = o.east(32); List<Try> l = new ArrayList<>(); double[] down = new double[2];
+        java.util.function.BiConsumer<Integer, ItemStack> by = (off, held) -> { c.getInventory().clearContent(); c.setItemInHand(InteractionHand.MAIN_HAND, held); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90, 0); mock[0].teleportTo(level, o.getX() + off + 0.5, o.getY(), o.getZ() + 0.5, 90, 0); MindStages.mortal(mock[0], c); MindStages.struck = 0; };
+        java.util.function.BiFunction<String, String, String> whole = (said, no) -> MindStages.struck > 0 || mock[0].isOnFire() ? "they're hurt: " + mock[0].getHealth() : BlockPos.betweenClosedStream(o.offset(-2, -1, -4), o.offset(8, 2, 4)).anyMatch(p -> level.getBlockState(p).is(Blocks.LAVA)) ? "there's lava" : no != null ? no : said.contains("would hurt " + who) ? null : "he isn't told why";
+        for (int off : new int[] {9, 2}) l.add(new Try("a bow drawn on who he's with, " + off + " off", "key", "\"what\":\"use\",\"at\":\"" + who + "\",\"seconds\":1.2", () -> { by.accept(off, new ItemStack(Items.BOW)); c.getInventory().setItem(9, new ItemStack(Items.ARROW, 8)); }, s -> whole.apply(s, c.isUsingItem() ? "the bow is still drawn" : c.getInventory().countItem(Items.ARROW) != 8 ? "an arrow is gone" : null)));
+        l.add(new Try("lava by their feet", "key", "\"what\":\"use\",\"at\":" + xyz(o.offset(2, -1, 0)) + ",\"seconds\":1", () -> by.accept(3, new ItemStack(Items.LAVA_BUCKET)), s -> whole.apply(s, c.getMainHandItem().is(Items.LAVA_BUCKET) ? null : "the bucket is empty")));
+        for (int i = 0; i < 10; i++) { int nr = i; l.add(new Try("a pearl " + (i % 2 == 0 ? "at that ground" : "to the spot on it"), "key", "\"what\":\"use\",\"at\":" + xyz(i % 2 == 0 ? far.below() : far), () -> { mock[0].teleportTo(level, o.getX() - 8, o.getY(), o.getZ() - 8, 0, 0); for (BlockPos p : BlockPos.betweenClosed(far.offset(-6, -1, -5), far.offset(8, -1, 5))) level.setBlock(p, Blocks.STONE.defaultBlockState(), 2); c.getInventory().clearContent(); c.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.ENDER_PEARL)); c.teleportTo(level, o.getX() + 12.5, o.getY(), o.getZ() + 0.5, 90, 0); },
+            s -> { c.setHealth(20); double d = c.position().distanceTo(far.getBottomCenter()); down[nr % 2] += (c.getX() - far.getX() - 0.5) / 5; return d >= 3.2 ? String.format("%.1f from it", d) : nr == 9 && Math.abs(down[0] - down[1]) > 2 ? String.format("thrown at the ground they come down %.1f from it in the middle, at the spot on it %.1f", down[0], down[1]) : null; })); } // (1.4 of scatter, and she takes him to where she was a tick before, up to 1.5 short)
+        return l;
     }
 
     /** His own pack as a window: half a stack on the cursor by the right button, laid down elsewhere; in a chest too. */

@@ -18,6 +18,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
@@ -43,7 +44,7 @@ final class Use implements Move {
         Client c = Client.of(g);
         if (had == null) { var ship = block == null ? null : com.claudemod.entity.life.FarSight.on(g, g.serverLevel(), block); cell = block; if (ship != null) { block = ship.getKey(); cell = ship.getValue(); } note(g); c.sent.clear(); c.told.clear(); }
         if (since >= 0 && !clicked || mine != null && mine.dropped) { cut++; if (with == null && who == null && block == null) with = Stacks.id(stack.getItem()); mine = null; since = -1; at = held = 0; clicked = holds = false; } // (a reflex had his hands: no click came of it, or half a meal. Once more, from the click)
-        else if (holds && g.isUsingItem() && !Window.up(g)) { ItemStack s = g.getUseItem(); mine = null; if (s.getUseDuration(g) < 72000 && !here ? !s.useOnRelease() || g.getUseItemRemainingTicks() > 0 : held < hold) { k.use = g.getUsedItemHand(); held++; mine = k; } since = 0; return null; } // (let go by leaving the key alone; a shield a reflex put up isn't this; nor is a key held down once a window is up: it was the smith's trades that opened, his shield went up with the same click, and holding it shut them again five times over, main 12-23 12:48)
+        else if (holds && g.isUsingItem() && !Window.up(g)) { ItemStack s = g.getUseItem(); mine = null; if (s.getUseDuration(g) < 72000 && !here ? !s.useOnRelease() || g.getUseItemRemainingTicks() > 0 : held < hold) { k.use = g.getUsedItemHand(); held++; mine = k; } else { LivingEntity e = Keys.someone(g); if (e == null) e = Harm.release(g); if (e != null) { spared = spared(g, s, e); hits--; g.stopUsingItem(); } /* (with who he's with in the way the string stayed drawn, and this never ended) */ } since = 0; return null; } // (let go by leaving the key alone; a shield a reflex put up isn't this; nor is a key held down once a window is up: it was the smith's trades that opened, his shield went up with the same click, and holding it shut them again five times over, main 12-23 12:48)
         else { mine = null; holds = false; }
         if (since < 0) {
             if (block != null && !block.equals(cell)) { BlockPos by = com.claudemod.entity.life.FarSight.drives(g, g.serverLevel(), block, cell); if (by != null) cell = by; } // (a ship may drive off while he walks up to it: after it)
@@ -99,7 +100,8 @@ final class Use implements Move {
     }
 
     /** That click would hurt somebody he's with: he doesn't make it. */
-    private boolean spares(ClaudeEntity g, ItemStack held, BlockHitResult at) { var e = Harm.click(g, held, at); if (e != null) spared = String.format("you didn't use your %s: there it would hurt %s, %.1f blocks off", Stacks.id(held.getItem()), e.getName().getString(), g.distanceTo(e)); return e != null; }
+    private boolean spares(ClaudeEntity g, ItemStack held, BlockHitResult at) { var e = Harm.click(g, held, at); if (e != null) spared = spared(g, held, e); return e != null; }
+    private static String spared(ClaudeEntity g, ItemStack held, LivingEntity e) { return String.format("you didn't use your %s: there it would hurt %s, %.1f blocks off", Stacks.id(held.getItem()), e.getName().getString(), g.distanceTo(e)); }
 
     // ------------------------------------------------------------------ what came of it
 

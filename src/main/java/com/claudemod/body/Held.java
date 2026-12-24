@@ -135,9 +135,14 @@ public final class Held implements Move {
     }
     private Vec3 aim(ClaudeEntity g) {
         Vec3 eye = g.getEyePosition(), to; if (who == null && at == null) return eye.add(Vec3.directionFromRotation(pitch, yaw).scale(8));
-        if (who != null) { if (Keys.reaches(g, who)) return Keys.aim(g, who); to = who.getBoundingBox().getCenter(); } else { BlockHitResult b = Use.sight(g, eye, at); if (b != null) return b.getLocation(); to = Vec3.atCenterOf(at); }
-        double[] f = keys.contains("use") ? flies(g.getMainHandItem()) : null; Vec3 d = to.subtract(eye).add(0, 0.1, 0); double flat = d.horizontalDistance(), lo = -1.5, hi = 0.75; if (f == null || flat < 1e-4) return to;
+        if (who != null) { if (Keys.reaches(g, who)) return Keys.aim(g, who); to = who.getBoundingBox().getCenter(); } else { BlockHitResult b = com.claudemod.entity.life.FarSight.there(g.level(), at, at) ? Use.sight(g, eye, at) : null; if (b != null) return b.getLocation(); to = Vec3.atCenterOf(at); }
+        double[] f = keys.contains("use") ? flies(g.getMainHandItem()) : null; if (f != null && who == null && com.claudemod.entity.life.FarSight.there(g.level(), at, at)) to = lands(g, eye, to); Vec3 d = to.subtract(eye).add(0, 0.1, 0); double flat = d.horizontalDistance(), lo = -1.5, hi = 0.75; if (f == null || flat < 1e-4) return to;
         for (int i = 0; i < 24; i++) { double a = (lo + hi) / 2; double[] y = Fight.fly(f[0], f[1], a, flat); if (y == null || y[0] < d.y) lo = a; else hi = a; } hi += Math.toRadians(f[2]); return eye.add(new Vec3(d.x / flat * Math.cos(hi), Math.sin(hi), d.z / flat * Math.cos(hi)).scale(8)); // (too far: as far as it goes)
+    }
+    /** Where a flight to that spot ends: on the ground of it, when it's empty; on top of a block that's open above and has another before it, or that he throws himself to with a pearl. Aimed at its middle, half a block under that, a pearl over 20 came down 3 short, and 2 too far for the empty one. */
+    private Vec3 lands(ClaudeEntity g, Vec3 eye, Vec3 mid) {
+        java.util.function.Predicate<BlockPos> solid = p -> !g.level().getBlockState(p).getCollisionShape(g.level(), p).isEmpty(); if (g.level().getBlockState(at).isAir()) return solid.test(at.below()) ? Vec3.atBottomCenterOf(at) : mid;
+        return solid.test(at) && !solid.test(at.above()) && (g.getMainHandItem().getItem() instanceof EnderpearlItem || solid.test(at.relative(Direction.getNearest(eye.x - mid.x, 0, eye.z - mid.z)))) ? Vec3.atBottomCenterOf(at.above()) : mid;
     }
     /** How what's in his hand leaves it: its pace, what it falls a tick, and by how many degrees over his crosshair. null: it doesn't fly, or straight on. (The game's own numbers. shortcut: thrown from a stand; and a mod's thing goes straight on till its numbers can be read, he hears where it came down.) */
     private double[] flies(ItemStack s) {

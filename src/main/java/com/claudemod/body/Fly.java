@@ -27,12 +27,12 @@ final class Fly implements Move {
     /** What a rocket is good for, rather less: one of the shortest took him 260 from flat ground (stage 3380). */
     private static final int EACH = 200;
     private static final int[] TURNS = {0, 15, -15, 30, -30, 50, -50, 75, -75, 110, -110}, UP = {0, 20, 40};
-    private final Supplier<BlockPos> to; private final double within; private boolean flew; private int tries, downs, lit = -99, used;
+    private final Supplier<BlockPos> to; private final double within; private BlockPos named, goal; private boolean flew; private int tries, downs, lit = -99, used;
     Fly(Supplier<BlockPos> to, double within) { this.to = to; this.within = Math.max(3, within); }
 
     @Override public String now() { return "flying to " + Job.xyz(to.get()); }
     @Override public End tick(ClaudeEntity g, Keys k) {
-        BlockPos goal = ground(g, to.get()); Vec3 p = g.position(), way = Vec3.atBottomCenterOf(goal).subtract(p); double d = way.horizontalDistance(), h = Math.max(0.1, p.y - goal.getY()); float there = Ride.yaw(way); int slot = rocket(g); String on = used == 0 ? "" : ", " + used + " firework rocket(s) used";
+        BlockPos at = to.get(); if (goal == null || !at.equals(named) || g.tickCount % 10 == 0) { named = at; goal = ground(g, at); } Vec3 p = g.position(), way = Vec3.atBottomCenterOf(goal).subtract(p); double d = way.horizontalDistance(), h = Math.max(0.1, p.y - goal.getY()); float there = Ride.yaw(way); int slot = rocket(g); String on = used == 0 ? "" : ", " + used + " firework rocket(s) used";
         if (!g.isFallFlying()) {
             boolean stands = g.onGround() || g.isInWater(); double far = reach(0.28, 0, h + 1.2, 0); boolean short_ = far + within < d; if (flew && stands) { if (d <= within) return End.done("you're down at " + Job.xyz(g.blockPosition()) + on); if (++downs > 5 || short_ && (slot < 0 || d < 80)) return End.cant("you came down at " + Job.xyz(g.blockPosition()) + ", " + Math.round(d) + " short of it" + on); flew = false; tries = 0; } // (on a roof or a hilltop: off again)
             if (!g.getItemBySlot(EquipmentSlot.CHEST).canElytraFly(g)) return End.cant("you wear no elytra that still carries you"); Vec3 dir = Vec3.directionFromRotation(0, there); k.walk = dir;
@@ -52,12 +52,12 @@ final class Fly implements Move {
         k.look = g.getEyePosition().add(Vec3.directionFromRotation((float) best, there + off).scale(8)); k.exact = true; return null;
     }
 
-    /** The ground there: a height is easily named a few blocks off. Nothing under it at all: as it was named. */
+    /** The ground there, as far as he has seen it: a height is easily named a few blocks off. Not seen yet: as it was named, till he comes closer. */
     private static BlockPos ground(ClaudeEntity g, BlockPos at) {
-        if (!FarSight.there(g.level(), at, at)) return at; BlockPos q = at; while (full(g, q) && q.getY() < g.level().getMaxBuildHeight()) q = q.above();
-        while (!full(g, q.below()) && q.getY() > g.level().getMinBuildHeight()) q = q.below(); return q.getY() > g.level().getMinBuildHeight() ? q : at;
+        if (!FarSight.there(g.level(), at, at)) return at; Way w = new Way(g); BlockPos q = at; while (full(g, w, q) && q.getY() < g.level().getMaxBuildHeight()) q = q.above();
+        for (; q.getY() > g.level().getMinBuildHeight(); q = q.below()) { if (full(g, w, q.below())) return q; if (!w.seen(q.getX(), q.getY() - 1, q.getZ())) break; } return at;
     }
-    private static boolean full(ClaudeEntity g, BlockPos q) { var s = g.level().getBlockState(q); return !s.getFluidState().isEmpty() || !s.getCollisionShape(g.level(), q).isEmpty(); }
+    private static boolean full(ClaudeEntity g, Way w, BlockPos q) { var s = g.level().getBlockState(q); return (!s.getFluidState().isEmpty() || !s.getCollisionShape(g.level(), q).isEmpty()) && w.seen(q.getX(), q.getY(), q.getZ()); }
     private static final int AHEAD = 50;
     /** So many ticks nothing is in his way like that; AHEAD where it's the spot itself he comes down on. Land that isn't there yet stops nobody. */
     private int free(ClaudeEntity g, Vec3 v, double pitch, double yaw, boolean burns, BlockPos goal) {

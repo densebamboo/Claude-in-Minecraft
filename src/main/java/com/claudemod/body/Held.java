@@ -138,8 +138,10 @@ public final class Held implements Move {
     private Vec3 aim(ClaudeEntity g) {
         Vec3 eye = g.getEyePosition(), to; if (who == null && at == null) return eye.add(Vec3.directionFromRotation(pitch, yaw).scale(8));
         if (who != null) { if (Keys.reaches(g, who)) return Keys.aim(g, who); to = who.getBoundingBox().getCenter(); } else { BlockHitResult b = com.claudemod.entity.life.FarSight.there(g.level(), at, at) ? Use.sight(g, eye, at) : null; if (b != null) return b.getLocation(); to = Vec3.atCenterOf(at); }
-        double[] f = keys.contains("use") ? flies(g.getMainHandItem()) : null; if (f != null && who == null && com.claudemod.entity.life.FarSight.there(g.level(), at, at)) to = lands(g, eye, to); Vec3 d = to.subtract(eye).add(0, 0.1, 0); double flat = d.horizontalDistance(), lo = -1.5, hi = 0.75; if (f == null || flat < 1e-4) return to;
-        for (int i = 0; i < 24; i++) { double a = (lo + hi) / 2; double[] y = Fight.fly(f[0], f[1], a, flat); if (y == null || y[0] < d.y) lo = a; else hi = a; } hi += Math.toRadians(f[2]); return eye.add(new Vec3(d.x / flat * Math.cos(hi), Math.sin(hi), d.z / flat * Math.cos(hi)).scale(8)); // (too far: as far as it goes)
+        double[] f = keys.contains("use") ? flies(g.getMainHandItem()) : null; if (f != null && who == null && com.claudemod.entity.life.FarSight.there(g.level(), at, at)) to = lands(g, eye, to); if (f == null) return to; double t = 0; Vec3 look = to;
+        for (int n = 0; n < 4; n++) { Vec3 d = to.subtract(eye).add(0, 0.1, 0).subtract(g.getMainHandItem().getItem() instanceof CrossbowItem ? Vec3.ZERO : Keys.along(g, t)); double flat = d.horizontalDistance(), lo = -1.5, hi = 0.75; if (flat < 1e-4) return to;
+            for (int i = 0; i < 24; i++) { double a = (lo + hi) / 2; double[] y = Fight.fly(f[0], f[1], a, flat); if (y == null || y[0] < d.y) lo = a; else hi = a; } double[] y = Fight.fly(f[0], f[1], hi, flat); if (y != null) t = y[1]; /* (what of his own movement it takes along till then) */ hi += Math.toRadians(f[2]); look = eye.add(new Vec3(d.x / flat * Math.cos(hi), Math.sin(hi), d.z / flat * Math.cos(hi)).scale(8)); } // (too far: as far as it goes)
+        return look;
     }
     /** Where a flight to that spot ends: on the ground of it, when it's empty; on top of a block that's open above and has another before it, or that he throws himself to with a pearl. Aimed at its middle, half a block under that, a pearl over 20 came down 3 short, and 2 too far for the empty one. */
     private Vec3 lands(ClaudeEntity g, Vec3 eye, Vec3 mid) {

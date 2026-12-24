@@ -171,7 +171,7 @@ public final class Perception {
     /** In his view right now: in the screen's frustum, within its type's range, no farther than the game draws one its size, less far in the dark, nothing opaque between (any of its eye, middle, feet). */
     static boolean sees(ClaudeEntity g, ServerLevel level, Entity e, Vec3 eye, Vec3 f, Vec3 r, Vec3 u) {
         if (undrawn(g, e)) return false;
-        double range = Math.min(RENDER, Math.max(4, e.getType().clientTrackingRange()) * 16);
+        double range = Math.min(FarSight.reach(g), Math.max(4, e.getType().clientTrackingRange()) * 16);
         if (e.getBoundingBox().getCenter().distanceTo(eye) > range) return false;
         // shortcut: in the dark as far as it's drawn, times how bright the screen shows it (a zombie in pitch dark 17 blocks, on a clear night 53, by day 128): reckoned, not measured on a player; take it up when he misses what a player beside him sees
         double lit = e.isOnFire() || e.getLightLevelDependentMagicValue() >= 1 || g.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION) ? 1 : light(level, BlockPos.containing(e.getEyePosition()));
@@ -246,7 +246,7 @@ public final class Perception {
     /** A block in his view now (in the frustum, out to 20 chunks, its centre or an open face with nothing opaque before it). */
     public static boolean seesBlock(ClaudeEntity g, ServerLevel level, BlockPos b) {
         Vec3 eye = g.getEyePosition(), f = g.getViewVector(1f), c = Vec3.atCenterOf(b);
-        if (c.distanceTo(eye) > RENDER) return false;
+        if (c.distanceTo(eye) > FarSight.reach(g)) return false;
         Vec3 r = f.cross(new Vec3(0, 1, 0)); r = r.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : r.normalize(); Vec3 u = r.cross(f).normalize();
         if (!inView(eye, f, r, u, c)) return false;
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {

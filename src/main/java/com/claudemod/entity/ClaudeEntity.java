@@ -472,8 +472,12 @@ public class ClaudeEntity extends ServerPlayer {
             if (getY() > yo) resetFallDistance(); // (the rest of what it does after a move of a player's, ServerGamePacketListenerImpl.handleMovePlayer: thrown up in a fall, that one is over; back on his feet, so is a wind charge's grace)
             if (onGround() || hasLandedInLiquid() || onClimbable() || isFallFlying() || isAutoSpinAttack()) tryResetCurrentImpulseContext();
         }
+        var rides = getControlledVehicle() == null ? this : getControlledVehicle(); setKnownMovement(rides.position().subtract(rides.xo, rides.yo, rides.zo)); // (a client reports each move, his own or his boat's, and what he throws or shoots takes that along: Projectile.shootFromRotation)
+        waterSight = net.minecraft.util.Mth.clamp(waterSight + (isEyeInFluid(net.minecraft.tags.FluidTags.WATER) ? 1 : -10), 0, 600);
         traceMovement();
     }
+    /** How long his eyes have been getting used to the water (LocalPlayer.waterVisionTime). */
+    public int waterSight;
 
     // ---- movement trace (the user: see where he stalls, shuffles or spins while walking; one "[Claude move]" line per event) ----
     private net.minecraft.world.phys.Vec3 mtLastPos, mtLastDir; private float mtLastYaw; private int mtStall, mtFlips, mtFlipStart, mtSpinStart; private double mtSpin, mtSpinPath; private net.minecraft.world.phys.Vec3 mtSpinFrom; private int mtQuietUntil;

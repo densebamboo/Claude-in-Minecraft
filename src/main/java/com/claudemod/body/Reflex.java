@@ -435,17 +435,17 @@ public final class Reflex {
     private boolean toss(Keys k) {
         int e = pearl(); if (e < 0) return false; k.slot = e; var l = p.level(); Ghost z = new Ghost(p); for (int n = 0; n < 100 && !z.ground && !z.water; n++) z.tick(k.walk, false, true);
         if (z.water || z.ground && !burns(l, p.getBoundingBox().move(z.at.subtract(p.position()))) && z.landed - p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE) < p.getHealth() - 4) return false;
-        Vec3 from = p.getEyePosition().subtract(0, 0.1, 0), best = null; int soon = 60, ground = 0, near = 0, seen = 0; p.setKnownMovement(p.getDeltaMovement());
+        Vec3 from = p.getEyePosition().subtract(0, 0.1, 0), best = null; int soon = 60, ground = 0, near = 0, seen = 0;
         for (int r = 4; r <= 60; r += 4) for (int a = 0; a < 32; a++) {
             BlockPos c = top(from.x + r * Math.cos(a * Math.PI / 16), from.z + r * Math.sin(a * Math.PI / 16)); if (!solid(c.below()) || java.util.stream.Stream.of(c.offset(4, 0, 0), c.offset(-4, 0, 0), c.offset(0, 0, 4), c.offset(0, 0, -4)).anyMatch(q -> Math.abs(top(q.getX(), q.getZ()).getY() - c.getY()) > 3)) continue; ground++;
             Vec3 to = Vec3.atBottomCenterOf(c);
-            Vec3 need = flight(from, to, soon); if (need != null) { near++; if (Keys.open(p, p.getEyePosition(), to.add(0, 0.5, 0)) && seen++ >= 0 && flies(from, p.getDeltaMovement().add(need.normalize().scale(1.5)), to)) { soon = (int) Math.round(need.length()); best = need.normalize(); } }
+            Vec3 need = flight(from, to, soon); if (need != null) { near++; if (Keys.open(p, p.getEyePosition(), to.add(0, 0.5, 0)) && seen++ >= 0 && flies(from, Keys.along(p).add(need.normalize().scale(1.5)), to)) { soon = (int) Math.round(need.length()); best = need.normalize(); } }
         }
         if (p.tickCount % 10 == 0 || best != null) com.claudemod.ClaudeMod.LOGGER.info("[Claude body] falling at {}, {} a tick, a pearl on him: of {} spots of ground its flight gets to {}, {} of them in his sight, the soonest in {} ticks (Reflex.toss)", p.position(), p.getDeltaMovement(), ground, near, seen, best == null ? "-" : soon);
         if (best == null) return false; k.look = p.getEyePosition().add(best.scale(8)); k.exact = true; k.hit = null; k.work = null; k.use = p.getInventory().selected == e ? InteractionHand.MAIN_HAND : null; return true;
     }
     /** Where he has to look for a pearl to get from there to that spot soonest, as long as it's ticks on its way; null: not within that many. */
-    private Vec3 flight(Vec3 from, Vec3 to, int soon) { Vec3 at = from, v = p.getDeltaMovement(); double far = 0; for (int t = 1; t < soon; t++) { at = at.add(v); far += Math.pow(0.99, t - 1); v = v.scale(0.99).subtract(0, 0.03, 0); Vec3 need = to.subtract(at).scale(1 / far); if (need.length() <= 1.5) return need.normalize().scale(t); } return null; }
+    private Vec3 flight(Vec3 from, Vec3 to, int soon) { Vec3 at = from, v = Keys.along(p); double far = 0; for (int t = 1; t < soon; t++) { at = at.add(v); far += Math.pow(0.99, t - 1); v = v.scale(0.99).subtract(0, 0.03, 0); Vec3 need = to.subtract(at).scale(1 / far); if (need.length() <= 1.5) return need.normalize().scale(t); } return null; }
     private BlockPos top(double x, double z) { return p.level().getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, BlockPos.containing(x, 0, z)); }
     /** It comes down within three blocks of there. */
     private boolean flies(Vec3 at, Vec3 v, Vec3 to) { for (int t = 0; t < 70; t++) { Vec3 on = at.add(v); var h = p.level().clip(new net.minecraft.world.level.ClipContext(at, on, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p)); if (h.getType() != net.minecraft.world.phys.HitResult.Type.MISS) return h.getLocation().distanceTo(to) < 3; at = on; v = v.scale(0.99).subtract(0, 0.03, 0); } return false; }
@@ -564,7 +564,6 @@ public final class Reflex {
     private static final double[] FEET = {0, -0.25, 0.25};
     /** Falling farther than his legs take, a bucket of water on him: poured where he comes down as that is in reach, scooped up again. */
     private String fall(Keys k) {
-        p.setKnownMovement(Vec3.ZERO); // (a client reports its speed, and the game adds it to what a player throws. shortcut: only for the pearl below, or it falls no faster than he does; his arrows are aimed without it, for them the aim would have to reckon it in)
         if (poured != null) { int e = find(s -> s.is(Items.BUCKET)); Vec3 it = Vec3.atCenterOf(poured); if (e < 0 || !p.level().getFluidState(poured).isSource()) { poured = null; return null; } if (!p.isInWater() && !p.onGround()) return null; // (beside it too: he came down on the edge, let it lie, and it was the only water in the End; stage 3409)
             if (p.tickCount > wet + 60 || it.distanceTo(p.getEyePosition()) > p.blockInteractionRange() - 0.1 || !Keys.open(p, p.getEyePosition(), it)) { Body.tell(p, "The water you poured under your fall is still at " + com.claudemod.mind.Job.xyz(poured) + ", and your bucket is empty.", true); poured = null; return null; } k.work = null; k.hit = null; k.slot = e; k.look = it; k.exact = true; k.use = p.getInventory().selected == e ? InteractionHand.MAIN_HAND : null; return "you take your water up again"; }
         if (p.onGround() || p.isInWater() || p.getDeltaMovement().y > -0.6 && p.fallDistance < 3 /* (thrown again in mid-fall he's slow, and what he fell before counts) */ || p.onClimbable()) return null;
@@ -575,7 +574,7 @@ public final class Reflex {
         if (takes <= 1 || lava || !z.ground) return null;
         if (w < 0) { // (a pearl is down there before him and takes 5, whatever the fall would: thrown off his tower in the End, 23 down, he died with 20 health and two of them in his pack, death 11 of 12-24)
             w = pearl(); Vec3 to = w < 0 || p.getY() - z.at.y > 12 || !kills ? null : flight(p.getEyePosition().subtract(0, 0.1, 0), z.at, left); if (to == null) return null;
-            k.slot = w; k.look = p.getEyePosition().add(to); k.exact = true; k.hit = null; k.work = null; k.use = p.getInventory().selected == w ? InteractionHand.MAIN_HAND : null; p.setKnownMovement(p.getDeltaMovement()); return "you throw a pearl under your fall: that takes 5, the fall " + Math.round(takes);
+            k.slot = w; k.look = p.getEyePosition().add(to); k.exact = true; k.hit = null; k.work = null; k.use = p.getInventory().selected == w ? InteractionHand.MAIN_HAND : null; return "you throw a pearl under your fall: that takes 5, the fall " + Math.round(takes);
         }
         k.slot = w; k.look = z.at; k.exact = true; k.hit = null; k.work = null; k.use = null;
         AABB lies = p.getBoundingBox().move(z.at.subtract(p.position())); if (p.getInventory().selected == w && left <= 2 /* (a blow till then would take him elsewhere) */) for (double dx : FEET) for (double dz : FEET) {

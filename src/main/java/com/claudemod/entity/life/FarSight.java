@@ -67,8 +67,14 @@ public final class FarSight {
     static final int MERGE = 24; // a cell of the same kind within this of a sighting is more of it
     public static final long BUDGET_NS = 10_000_000L; // a scan over 10 ms is logged (2 ms printed every 3 s facing any open view: 0.05 ms a tick on average, the real spikes buried)
 
-    /** How far he sees here: 320 (20 chunks), or the Nether's fog at 96. */
-    public static double reach(ServerLevel level) { return level.dimension() == Level.NETHER ? Math.min(Perception.RENDER, 192) * 0.5 : Perception.RENDER; }
+    /** How far one sees there: 320 (20 chunks), or the Nether's fog at 96. */
+    public static double reach(ServerLevel level) { return level.dimensionType().effectsLocation().equals(net.minecraft.world.level.dimension.BuiltinDimensionTypes.NETHER_EFFECTS) ? Math.min(Perception.RENDER, 192) * 0.5 : Perception.RENDER; }
+    /** How far his eyes get now, through all the game puts before a player's (FogRenderer.setupFog): lava, powder snow, blindness, the warden's darkness, water till he's used to it, and the dragon's fog. */
+    public static double reach(ClaudeEntity g) {
+        double all = reach(g.serverLevel()); if (com.claudemod.body.Hud.fog(g)) all = Math.min(all, 96); if (g.isEyeInFluid(net.minecraft.tags.FluidTags.LAVA)) return g.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) ? 5 : 1; if (g.level().getBlockState(BlockPos.containing(g.getEyePosition())).is(net.minecraft.world.level.block.Blocks.POWDER_SNOW)) return 2;
+        var blind = g.getEffect(net.minecraft.world.effect.MobEffects.BLINDNESS); if (blind != null) return blind.isInfiniteDuration() ? 5 : net.minecraft.util.Mth.lerp(Math.min(1, blind.getDuration() / 20.0), all, 5); var dark = g.getEffect(net.minecraft.world.effect.MobEffects.DARKNESS); if (dark != null) return net.minecraft.util.Mth.lerp(dark.getBlendFactor(g, 1), all, 15);
+        if (!g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER)) return all; int t = g.waterSight; double used = Math.min(1, t / 100.0) * 0.6 + net.minecraft.util.Mth.clamp((t - 100) / 500.0, 0, 1) * 0.4; return Math.min(all, 96 * Math.max(0.25, used) * (g.level().getBiome(g.blockPosition()).is(net.minecraft.tags.BiomeTags.HAS_CLOSER_WATER_FOG) ? 0.85 : 1));
+    }
 
     /** That land is there now. `isLoaded` says yes to land still on its way in too, and the server waits for that: 3.3 s in one tick (12-23, stage 3128). */
     public static boolean there(ServerLevel level, int cx, int cz) { return level.getChunkSource().getChunkNow(cx, cz) != null; }
@@ -139,7 +145,7 @@ public final class FarSight {
 
     /** His own view of that cell now: a ray from his eye (any way he could turn his head) whose first hit is that cell, to its middle or an open face; null when something stands between, or it's past his reach. */
     public static Ray seeCell(ClaudeEntity g, ServerLevel level, BlockPos cell) {
-        Vec3 eye = g.getEyePosition(), c = Vec3.atCenterOf(cell); double reach = reach(level);
+        Vec3 eye = g.getEyePosition(), c = Vec3.atCenterOf(cell); double reach = reach(g);
         List<Vec3> pts = new ArrayList<>(); pts.add(c);
         for (Direction d : Direction.values()) { BlockPos n = cell.relative(d); if (!level.getBlockState(n).canOcclude()) pts.add(c.add(d.getStepX() * 0.45, d.getStepY() * 0.45, d.getStepZ() * 0.45)); }
         for (Vec3 pt : pts) {
@@ -440,7 +446,7 @@ public final class FarSight {
     private record Lump(List<Stood> of, net.minecraft.world.level.levelgen.structure.BoundingBox box, double off, BlockPos near) { int wide() { return Math.max(box.getXSpan(), box.getZSpan()); } }
     /** All he has seen that isn't plain land, in lumps, what fills most of his view first. By tags and by what the biomes grow, whatever mod it's from. */
     private static List<Lump> lumps(ClaudeEntity g, ServerLevel level, java.util.function.Predicate<Stood> which) {
-        Vec3 eye = g.getEyePosition(); BlockPos me = g.blockPosition(); stood(g).values().removeIf(s -> s.off == null && there(level, s.at.getX() >> 4, s.at.getZ() >> 4) && !level.getBlockState(s.at).is(s.of) && Perception.clear(level, eye, Vec3.atCenterOf(s.at))); List<Stood> left = new ArrayList<>(stood(g).values()); /* (without what he can see is gone) */ double reach = reach(level); left.removeIf(s -> !s.at.closerThan(me, reach) || !which.test(s));
+        Vec3 eye = g.getEyePosition(); BlockPos me = g.blockPosition(); stood(g).values().removeIf(s -> s.off == null && there(level, s.at.getX() >> 4, s.at.getZ() >> 4) && !level.getBlockState(s.at).is(s.of) && Perception.clear(level, eye, Vec3.atCenterOf(s.at))); List<Stood> left = new ArrayList<>(stood(g).values()); /* (without what he can see is gone) */ double reach = reach(g); left.removeIf(s -> !s.at.closerThan(me, reach) || !which.test(s));
         List<Lump> lumps = new ArrayList<>();
         while (!left.isEmpty()) {
             List<Stood> of = new ArrayList<>(List.of(left.remove(left.size() - 1)));
@@ -534,7 +540,7 @@ public final class FarSight {
     }
     /** A look all round from where he stands (a player turning on the spot before a long way): every ray's first hit on his record. */
     public static int lookAllRound(ClaudeEntity g, ServerLevel level) {
-        Vec3 eye = g.getEyePosition(); double reach = reach(level); Map<Long, LevelChunk> cache = new HashMap<>(); int hits = 0;
+        Vec3 eye = g.getEyePosition(); double reach = reach(g); Map<Long, LevelChunk> cache = new HashMap<>(); int hits = 0;
         for (int i = 0; i < 48; i++) for (int j = 0; j < 24; j++) {
             double yaw = 2 * Math.PI * (i + 0.5) / 48, pitch = Math.PI * ((j + 0.5) / 24 - 0.5);
             Ray ry = cast(level, eye, new Vec3(Math.cos(pitch) * Math.cos(yaw), Math.sin(pitch), Math.cos(pitch) * Math.sin(yaw)), reach, cache);
@@ -552,7 +558,7 @@ public final class FarSight {
         if (passed != null && g.tickCount % 1200 < SCAN_EVERY) passed(g).clear(); // (a minute on: the weak ones looked at again)
         Vec3 eye = g.getEyePosition(), f = round == 0 ? g.getViewVector(1f) : Vec3.directionFromRotation(0, g.getYHeadRot() + 90 * round); if (round == 0 || v.fresh == null) { /* (his first look after a server's start goes left, at tick 8) */ v.land = v.fresh; v.to = v.till; v.fresh = new Map[8]; v.till = new double[8]; }
         Vec3 r = f.cross(new Vec3(0, 1, 0)); r = r.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : r.normalize(); Vec3 u = r.cross(f).normalize();
-        double reach = reach(level);
+        double reach = reach(g);
         int w = dense ? DENSE_W : FAN_W, hh = dense ? DENSE_H : FAN_H;
         double ox = dense ? 0.5 : halton(v.scans[round], 2), oy = dense ? 0.5 : halton(v.scans[round], 3); v.scans[round]++;
         double sa = 2 * HALF_YAW / w, sb = 2 * HALF_PITCH / hh;
@@ -754,10 +760,10 @@ public final class FarSight {
         }
         Vec3 aim = cell != null ? Vec3.atCenterOf(cell) : te.add(td.scale(reach(level)));
         Vec3 eye = g.getEyePosition(), v = aim.subtract(eye); double len = v.length();
-        Ray b = len < 1e-3 ? null : cast(level, eye, v.scale(1 / len), Math.min(len, reach(level)));
+        Ray b = len < 1e-3 ? null : cast(level, eye, v.scale(1 / len), Math.min(len, reach(g)));
         String blocker = b != null && (b.end() == HIT || b.end() == LAVA) && (cell == null || !b.cell().equals(cell)) ? name(b.state()) + " " + where(g, b.cell()) : null;
         String line = blocker != null ? "can't see it from here, there's " + blocker + " of me in the way. is it past that, off to the " + theirDir + " of you?"
-                : cell == null ? "i'm looking " + theirDir + " too and there's nothing in sight that way" + (level.dimension() == Level.NETHER ? " (just fog past " + (int) reach(level) + ")" : "") + ". how far is it?"
+                : cell == null ? "i'm looking " + theirDir + " too and there's nothing in sight that way" + (level.dimension() == Level.NETHER ? " (just fog past " + (int) reach(g) + ")" : "") + ". how far is it?"
                 : "can't make it out from here. is it off to the " + theirDir + " of you?";
         return new Look(now, line, cell, false, null, null, theirDir, blocker);
     }
@@ -768,7 +774,7 @@ public final class FarSight {
         Perception.Sighting s = addSeen(g, level, cell, st, g.getEyePosition().distanceTo(Vec3.atCenterOf(cell)), "where they pointed");
         Vec3 eye = g.getEyePosition(), f = Vec3.atCenterOf(cell).subtract(eye).normalize();
         Vec3 r = f.cross(new Vec3(0, 1, 0)); r = r.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : r.normalize(); Vec3 u = r.cross(f).normalize();
-        for (int a = -3; a <= 3; a++) for (int b = -3; b <= 3; b++) { Ray ry = cast(level, eye, dirOf(f, r, u, a * 0.01, b * 0.01), reach(level)); if (ry.end() == HIT && isSign(ry.state())) addSeen(g, level, ry.cell(), ry.state(), ry.dist(), "where they pointed"); } // (round it: how much of it he can see)
+        for (int a = -3; a <= 3; a++) for (int b = -3; b <= 3; b++) { Ray ry = cast(level, eye, dirOf(f, r, u, a * 0.01, b * 0.01), reach(g)); if (ry.end() == HIT && isSign(ry.state())) addSeen(g, level, ry.cell(), ry.state(), ry.dist(), "where they pointed"); } // (round it: how much of it he can see)
         String nm = name(st); double d = eye.distanceTo(Vec3.atCenterOf(cell));
         String kind = s != null ? (s.sure() ? "" : "maybe ") + kindName(s.id()) : null;
         String line = lead + nm + " " + where(g, cell) + " (where you're looking)" + (kind != null ? ", " + kind + " by the look of it" : "") + (d > 16 ? ". want me to head over?" : "");

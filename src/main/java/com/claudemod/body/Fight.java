@@ -248,8 +248,8 @@ public final class Fight implements Move {
     private Vec3 shot(Vec3 eye) { Vec3 v = lead(eye, false); if (v != null && free(eye, v)) return v; v = bursts() ? lead(eye, true) : null; return v != null && free(eye, v) ? v : null; }
     /** The way to look so that a full draw's arrow meets it where it will be: 3 a tick, 0.99 of it kept, 0.05 down; his own pace goes with it. high: the steeper one of the two. Null: too far. */
     private Vec3 meets; private Vec3 lead(Vec3 eye, boolean high) {
-        Vec3 o = eye.add(0, -0.1, 0), move = new Vec3(it.getX() - it.xo, it.onGround() ? 0 : it.getY() - it.yo, it.getZ() - it.zo).subtract(p.getX() - p.xo, 0, p.getZ() - p.zo); double t = 0; Vec3 aim = null;
-        for (int n = 0; n < 4; n++) { Vec3 to = it.getBoundingBox().getCenter().add(move.scale(t)).subtract(o); meets = o.add(to); double flat = to.horizontalDistance(), lo = -1.5, hi = Math.min(1.5, Math.PI / 4 + Math.atan2(Math.max(0, to.y), flat) / 2); /* (the angle that carries farthest, that high up) */ double[] at = fly(3, 0.05, hi, flat); if (at == null || at[0] < to.y) return null;
+        Vec3 o = eye.add(0, -0.1, 0), move = new Vec3(it.getX() - it.xo, it.onGround() ? 0 : it.getY() - it.yo, it.getZ() - it.zo); double t = 0; Vec3 aim = null;
+        for (int n = 0; n < 4; n++) { Vec3 to = it.getBoundingBox().getCenter().add(move.scale(t)).subtract(o); meets = o.add(to); to = to.subtract(Keys.along(p, t)); double flat = to.horizontalDistance(), lo = -1.5, hi = Math.min(1.5, Math.PI / 4 + Math.atan2(Math.max(0, to.y), flat) / 2); /* (the angle that carries farthest, that high up) */ double[] at = fly(3, 0.05, hi, flat); if (at == null || at[0] < to.y) return null;
             if (high) lo = Math.PI / 2; for (int i = 0; i < 24; i++) { double a = (lo + hi) / 2; at = fly(3, 0.05, a, flat); if (at == null || at[0] < to.y) lo = a; else hi = a; } at = fly(3, 0.05, hi, flat); if (at == null) return null; t = at[1];
             aim = flat < 1e-4 ? new Vec3(0, Math.signum(to.y), 0) : new Vec3(to.x / flat * Math.cos(hi), Math.sin(hi), to.z / flat * Math.cos(hi)); }
         return aim;
@@ -261,7 +261,7 @@ public final class Fight implements Move {
     }
     /** Nobody it mustn't hit and no block on the arrow's way, a person or a pet behind it counted too. */
     private boolean free(Vec3 eye, Vec3 v) {
-        Vec3 at = eye.add(0, -0.1, 0), go = v.scale(3); boolean there = false; AABB box = it.getBoundingBox().move(meets.subtract(it.getBoundingBox().getCenter())).inflate(0.5); // (where it will be then: by where it is now, no shot at a fast one was ever a free one)
+        Vec3 at = eye.add(0, -0.1, 0), go = v.scale(3).add(Keys.along(p)); boolean there = false; AABB box = it.getBoundingBox().move(meets.subtract(it.getBoundingBox().getCenter())).inflate(0.5); // (where it will be then: by where it is now, no shot at a fast one was ever a free one)
         for (int t = 0; t < 100; t++) { Vec3 a = at, next = at.add(go); boolean on = Keys.open(p, a, next); Vec3 to = on ? next : between(a, next).getLocation(); /* (three blocks a tick: the bars and what's behind them are in one piece of its way) */ AABB cell = new AABB(a, to).inflate(1.5); there |= box.contains(a) || box.clip(a, to).isPresent();
             for (LivingEntity m : p.level().getEntitiesOfClass(LivingEntity.class, cell, m -> m != p && (m instanceof Player || m instanceof OwnableEntity o && o.getOwnerUUID() != null))) if (m.getBoundingBox().inflate(0.8).clip(a, to).isPresent() || m.getBoundingBox().inflate(0.8).contains(a)) return false;
             if (!on) return there; at = next; go = go.scale(0.99).add(0, -0.05, 0); }

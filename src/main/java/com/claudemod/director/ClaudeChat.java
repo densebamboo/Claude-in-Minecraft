@@ -108,7 +108,7 @@ public final class ClaudeChat {
         if (me != null) sb.append("YOUR BIOME (exact, what F3 shows you; never guess one from the ground): ").append(me.level().getBiome(me.blockPosition()).unwrapKey().map(k -> k.location().getPath().replace('_', ' ')).orElse("unknown")).append(".\n"); /* the user 00:04: "i dont think he understands biomes": "soul sand valley", then "warped forest", both wrong, guessed from the blocks */
         if (me != null) sb.append("LAVA (by ear, and the lava they pointed you to; never claim more): ").append(ClaudeLife.lavaTalk(me)).append(".\n");
         if (me != null) { // his far sight: what he has seen himself, by line of sight (FarSight)
-            int reach0 = (int) com.claudemod.entity.life.FarSight.reach(me.serverLevel());
+            int reach0 = (int) com.claudemod.entity.life.FarSight.reach(me);
             sb.append("SEEN FAR (structures and landmarks you saw yourself, by line of sight only; your eyes reach ").append(reach0).append(" blocks here").append(me.level().dimension() == net.minecraft.world.level.Level.NETHER ? ", the Nether's fog" : "").append("; never claim more): ").append(com.claudemod.entity.life.FarSight.seenLine(me)).append(".\n");
             sb.append("PORTALS (every portal you used, lit or saw yourself; where each leads, walked through or by the /8 rule; never claim one you don't list): ").append(com.claudemod.entity.life.PortalMap.truthLine(me)).append(".\n");
             sb.append("YOUR FAR VIEW (what your eyes met on your last look): ").append(com.claudemod.entity.life.FarSight.viewLine(me)).append(".\n");

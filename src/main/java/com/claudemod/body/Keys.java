@@ -140,6 +140,10 @@ public final class Keys {
     static Entity on(ServerPlayer p, Vec3 eye, Vec3 at, Entity e) { return com.claudemod.entity.life.FarSight.there(p.level(), net.minecraft.core.BlockPos.containing(eye), net.minecraft.core.BlockPos.containing(at)) && Held.aimed(p, eye, at) instanceof net.minecraft.world.phys.EntityHitResult h && (h.getEntity() == e || h.getEntity() instanceof net.neoforged.neoforge.entity.PartEntity<?> q && q.getParent() == e) ? h.getEntity() : null; }
     /** Grass and the like in the way of that click, gone at a touch and nobody's: the click before the blow takes it. */
     private static net.minecraft.world.phys.BlockHitResult plant(ServerPlayer p, Vec3 eye, Vec3 at) { return Held.aimed(p, eye, at) instanceof net.minecraft.world.phys.BlockHitResult b && b.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && p.level().getBlockState(b.getBlockPos()) instanceof net.minecraft.world.level.block.state.BlockState s && s.canBeReplaced() && s.getDestroySpeed(p.level(), b.getBlockPos()) == 0 && !(p instanceof com.claudemod.entity.ClaudeEntity g && com.claudemod.entity.life.Owners.stays(g, b.getBlockPos()) != null) ? b : null; }
+    /** What of his own movement goes along with what he throws or shoots (Projectile.shootFromRotation; a crossbow's bolt takes none). */
+    public static Vec3 along(ServerPlayer p) { return p.getKnownMovement().multiply(1, p.onGround() ? 0 : 1, 1); }
+    /** How far that has carried it after so many ticks. */
+    static Vec3 along(ServerPlayer p, double ticks) { return along(p).scale(100 * (1 - Math.pow(0.99, ticks))); }
     /** How far what's in his hand is charged. (A sword's 12.5 ticks come out as 0.99999994 on the twelfth: each blow waited a tick for nothing.) */
     static float charge(ServerPlayer p) { float c = p.getAttackStrengthScale(0.5f); return c > 0.999f ? 1 : c; }
     /** A click gets to it, the client's own rule; or gets the grass out of the way first. */
@@ -158,7 +162,7 @@ public final class Keys {
     static boolean foe(LivingEntity p, LivingEntity m) { return !(m instanceof Player) && !(m instanceof OwnableEntity o && o.getOwnerUUID() != null) && (m instanceof Mob a && a.getTarget() == p || m instanceof Enemy && !(m instanceof NeutralMob)); }
 
     /** With a shot drawn (a crossbow only loads): a person where he looks, within a block and a half of that line; or null. */
-    static Player someone(ServerPlayer p) { var i = p.getUseItem().getItem(); if (!(i instanceof net.minecraft.world.item.ProjectileWeaponItem || i instanceof net.minecraft.world.item.TridentItem) || i instanceof net.minecraft.world.item.CrossbowItem) return null; Vec3 a = p.getEyePosition(), b = a.add(p.getViewVector(1).scale(64)); for (Player o : p.serverLevel().players()) if (o != p && !o.isSpectator() && o.getBoundingBox().inflate(1.5).clip(a, b).isPresent()) return o; return null; }
+    static Player someone(ServerPlayer p) { var i = p.getUseItem().getItem(); if (!(i instanceof net.minecraft.world.item.ProjectileWeaponItem || i instanceof net.minecraft.world.item.TridentItem) || i instanceof net.minecraft.world.item.CrossbowItem) return null; Vec3 a = p.getEyePosition(), b = a.add(p.getViewVector(1).scale(3).add(along(p)).normalize().scale(64)); for (Player o : p.serverLevel().players()) if (o != p && !o.isSpectator() && o.getBoundingBox().inflate(1.5).clip(a, b).isPresent()) return o; return null; }
     /** Meeting an enderman's eyes sets it on him (vanilla: within 0.025 / distance of them, in sight): his eyes go under it. */
     private void offEndermen(ServerPlayer p) {
         for (var e : p.level().getEntitiesOfClass(net.minecraft.world.entity.monster.EnderMan.class, p.getBoundingBox().inflate(64), Entity::isAlive)) {

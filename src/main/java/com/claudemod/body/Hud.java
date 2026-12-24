@@ -37,7 +37,7 @@ import net.minecraft.world.scores.PlayerTeam;
  */
 public final class Hud {
     private Hud() {}
-    public record Bar(Component name, float full) {}
+    public record Bar(Component name, float full, boolean fog) {}
 
     public static void heard(ServerPlayer p, Packet<?> m) {
         ClaudeEntity c = p instanceof ClaudeEntity x ? x : null;
@@ -62,15 +62,18 @@ public final class Hud {
             case ClientboundOpenSignEditorPacket s -> { if (Body.on()) { Client.of(p).sign = s.getPos(); Client.of(p).face = s.isFrontText(); if (c != null && Mind.on(c)) Mind.of(c).event("[game] " + sign(p) + ".", false); } }
             case ClientboundBossEventPacket b -> b.dispatch(new ClientboundBossEventPacket.Handler() {
                 final java.util.Map<UUID, Bar> bars = bars(p);
-                @Override public void add(UUID id, Component name, float full, net.minecraft.world.BossEvent.BossBarColor color, net.minecraft.world.BossEvent.BossBarOverlay overlay, boolean dark, boolean music, boolean fog) { bars.put(id, new Bar(name, full)); up(name); }
+                @Override public void add(UUID id, Component name, float full, net.minecraft.world.BossEvent.BossBarColor color, net.minecraft.world.BossEvent.BossBarOverlay overlay, boolean dark, boolean music, boolean fog) { bars.put(id, new Bar(name, full, fog)); up(name); }
                 @Override public void remove(UUID id) { bars.remove(id); }
-                @Override public void updateProgress(UUID id, float full) { bars.computeIfPresent(id, (k, b) -> new Bar(b.name, full)); }
-                @Override public void updateName(UUID id, Component name) { bars.computeIfPresent(id, (k, b) -> new Bar(name, b.full)); up(name); }
+                @Override public void updateProgress(UUID id, float full) { bars.computeIfPresent(id, (k, b) -> new Bar(b.name, full, b.fog)); }
+                @Override public void updateName(UUID id, Component name) { bars.computeIfPresent(id, (k, b) -> new Bar(name, b.full, b.fog)); up(name); }
+                @Override public void updateProperties(UUID id, boolean dark, boolean music, boolean fog) { bars.computeIfPresent(id, (k, b) -> new Bar(b.name, b.full, fog)); }
                 private void up(Component name) { if (c != null && Mind.on(c)) Mind.of(c).game(big("a bar on top of your screen: ", name), true); }
             });
             default -> { }
         }
     }
+    /** One of the bars brings a fog over the land with it (the dragon's). */
+    public static boolean fog(ServerPlayer p) { return bars(p).values().stream().anyMatch(Bar::fog); }
     private static java.util.Map<UUID, Bar> bars(ServerPlayer p) { return p.connection instanceof FakeGameListener l ? l.bars : new java.util.HashMap<>(); }
     private static Component big(String where, Component said) { return said.getString().isBlank() ? said : Component.literal(where).append(said); }
     /** What he reads as it comes; over: over his hotbar. */

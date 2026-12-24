@@ -82,7 +82,7 @@ final class Way {
     private boolean seen;
     private Hands hands = new Hands(true, false, 0, 0, 0, 0, List.of()); private double stone; private Predicate<Vec3> ok;
 
-    private final ClaudeEntity g; private final ServerLevel l; private final Body body; private final BlockPos goal, me; private final double within, safe; private final LongSet bad; private final List<Vec3> eyes = new ArrayList<>();
+    private final ClaudeEntity g; private final ServerLevel l; /** How far his eyes get now. */ private final double far; private final Body body; private final BlockPos goal, me; private final double within, safe; private final LongSet bad; private final List<Vec3> eyes = new ArrayList<>();
     private final Long2ObjectOpenHashMap<Cell> cells = new Long2ObjectOpenHashMap<>(); private final Long2ObjectOpenHashMap<Step> steps = new Long2ObjectOpenHashMap<>();
     /** How hard he presses toward it: twice as hard each time the search has doubled. (With a whole hill he knew it went to 343,000 steps for the next three blocks: 700 of 831 s he stood.) */
     private int keen = 1;
@@ -98,7 +98,7 @@ final class Way {
 
     /** bad: steps his body has found it can't take from where it stood (Walk). */
     Way(ClaudeEntity g, Step from, BlockPos goal, double within, Predicate<Vec3> ok, LongSet bad, Hands hands) {
-        this.hands = hands; this.ok = ok; this.g = g; l = g.serverLevel(); flat = Keys.fit(g); swim = (flat ? 1.43 : 2.8) * RUN;
+        this.hands = hands; this.ok = ok; this.g = g; l = g.serverLevel(); far = sight(g); flat = Keys.fit(g); swim = (flat ? 1.43 : 2.8) * RUN;
         BlockState most = l.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator n ? n.generatorSettings().value().defaultBlock() : Blocks.STONE.defaultBlockState(); // (what this world is made of)
         stone = Dig.ticks(g, most, most.getDestroySpeed(l, goal), g.getInventory().getItem(Dig.tool(g, most, null))) + NEAT;
         body = Body.of(g); this.goal = goal; this.within = within; this.bad = bad; me = g.blockPosition(); safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE);
@@ -125,7 +125,9 @@ final class Way {
         Cell under = w.cell(b.getX(), b.getY() - 1, b.getZ()); if (under.kind == Kind.STAND && g.getY() - under.floor < 1.3) return new Step(b.getX(), b.getY() - 1, b.getZ(), under); // (in a jump: where he comes down again. In a stair of one block's width there was "no way" to the spot under his feet, and the tunnel was over)
         Cell c = new Cell(); c.kind = Kind.STAND; c.floor = g.getY(); return new Step(b.getX(), b.getY(), b.getZ(), c); // (pressed into something odd: from where he is)
     }
-    Way(ClaudeEntity g) { this.g = g; l = g.serverLevel(); body = Body.of(g); goal = me = g.blockPosition(); flat = Keys.fit(g); swim = (flat ? 1.43 : 2.8) * RUN; within = safe = 0; bad = null; eyes.add(g.getEyePosition()); }
+    /** shortcut: under water the whole 96 at once, where his eyes take half a minute to get used to it. With those, the edge of what he sees is always farther than half a breath, and he turned back 10 blocks along a way of 56 (stage 3211): first `add` has to let him swim up to that half and look again. */
+    private static double sight(ClaudeEntity g) { return g.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) ? 96 : com.claudemod.entity.life.FarSight.reach(g); }
+    Way(ClaudeEntity g) { this.g = g; l = g.serverLevel(); far = sight(g); body = Body.of(g); goal = me = g.blockPosition(); flat = Keys.fit(g); swim = (flat ? 1.43 : 2.8) * RUN; within = safe = 0; bad = null; eyes.add(g.getEyePosition()); }
     /** He sees by now that there's nothing there for him to go on by: rock, air, or no room over it. */
     static boolean nothing(ClaudeEntity g, Step s) { Way w = new Way(g); Kind k = w.cell(s.x, s.y, s.z).kind; return k == Kind.SHUT || k == Kind.AIR || k == Kind.UNSEEN && w.roofed(s.from, s.x, s.y, s.z); }
     /** A cell as it is now. */
@@ -567,8 +569,8 @@ final class Way {
         if (body.seen.has(x, y, z)) return true;
         int dx = Math.abs(x - me.getX()), dy = y - me.getY(), dz = Math.abs(z - me.getZ()); boolean by = dx == 0 && dz == 0 && dy >= 0 && dy <= 1;
         for (int i = 0; i < eyes.size() && !by && (i == 0 || dy <= 0 && dx + dz <= 12); i++) {
-            Vec3 e = eyes.get(i), at = new Vec3(x + 0.5, y + 0.5, z + 0.5), d = at.subtract(e); by = Perception.clear(l, e, at); // (its middle, or just inside one of the faces it turns to him: all there is to see of a solid one)
-            for (int f = 0; f < 3 && !by; f++) { double far = f == 0 ? d.x : f == 1 ? d.y : d.z; if (Math.abs(far) > 0.51) { double s = -0.49 * Math.signum(far); by = Perception.clear(l, e, at.add(f == 0 ? s : 0, f == 1 ? s : 0, f == 2 ? s : 0)); } }
+            Vec3 e = eyes.get(i), at = new Vec3(x + 0.5, y + 0.5, z + 0.5), d = at.subtract(e); if (d.lengthSqr() > far * far) continue; by = Perception.clear(l, e, at); // (its middle, or just inside one of the faces it turns to him: all there is to see of a solid one)
+            for (int f = 0; f < 3 && !by; f++) { double off = f == 0 ? d.x : f == 1 ? d.y : d.z; if (Math.abs(off) > 0.51) { double s = -0.49 * Math.signum(off); by = Perception.clear(l, e, at.add(f == 0 ? s : 0, f == 1 ? s : 0, f == 2 ? s : 0)); } }
         }
         if (by) body.seen.add(x, y, z); return by;
     }

@@ -84,7 +84,7 @@ public final class Harm {
      * A wild animal is no bystander to it: it's what a player hunts with a bow (shootAt has its own look at what stands before a mob).
      */
     private static Flight along(ClaudeEntity g, double speed, double fall, double drag, float up) {
-        float x = g.getXRot() + up, y = g.getYRot(); Vec3 p = g.getEyePosition().add(0, -0.1, 0), from = p, v = Vec3.directionFromRotation(x, y).scale(speed); boolean foe = false;
+        float x = g.getXRot() + up, y = g.getYRot(); Vec3 p = g.getEyePosition().add(0, -0.1, 0), from = p, v = Vec3.directionFromRotation(x, y).scale(speed).add(speed == 3.15 ? Vec3.ZERO : com.claudemod.body.Keys.along(g)); boolean foe = false;
         for (int k = 0; k < 120 && p.y > g.level().getMinBuildHeight(); k++) {
             Vec3 n = p.add(v); if (!FarSight.there(g.level(), BlockPos.containing(p), BlockPos.containing(n))) break; var wall = g.level().clip(new ClipContext(p, n, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, g)); if (wall.getType() != HitResult.Type.MISS) n = wall.getLocation();
             double wide = 0.4 + 0.01 * p.distanceTo(from); final Vec3 a = p, b = n; // (an arrow strays about a hundredth of its way, and they walk)

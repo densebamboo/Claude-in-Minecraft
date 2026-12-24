@@ -144,6 +144,8 @@ public final class Body {
     public End soon() { return move == null ? null : move.soon(g); }
 
     /** A fact for his mind. wakes: he hears it now, else with the next thing. */
+    /** The job he's on goes till one of those is in sight. */
+    public static boolean after(ClaudeEntity g, Object what) { return on() && of(g).move instanceof Until u && u.after(what); }
     public static void tell(ClaudeEntity g, String text, boolean wakes) { Mind.of(g).event("[body] " + text, wakes); }
 
     /** What stands in his way, since he last got anywhere. The same reason with other numbers (the next block, the next step) is the same. */

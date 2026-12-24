@@ -300,9 +300,20 @@ public final class Mind {
         var level = (net.minecraft.server.level.ServerLevel) g.level(); BlockPos at = BlockPos.containing(est); String[] id = sound.unwrapKey().map(k -> k.location().getPath()).orElse("").split("\\."); net.minecraft.world.level.block.Block b = null;
         if (by == null) { b = id.length < 3 || !id[0].equals("block") ? null : net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(sound.unwrapKey().orElseThrow().location().withPath(id[1])).orElse(null); if (b == null || b.defaultBlockState().getCollisionShape(level, at).isEmpty()) return; /* (water, lava, fire, a berry bush: the land's own noise) */ var s = b.defaultBlockState().getSoundType(); var one = sound.value(); if (one == s.getBreakSound() || one == s.getStepSound() || one == s.getPlaceSound() || one == s.getHitSound() || one == s.getFallSound()) return; }
         else if (!(by instanceof net.minecraft.world.entity.Mob)) return;
-        Object what = by == null ? b : by.getType(); BlockPos was = ears.get(what); ears.put(what, at); if (was != null && was.closerThan(at, 96)) return; BlockPos eye = b == null ? null : kinds.getOrDefault(level.dimension(), Map.of()).get(b); /* (a creature, before he has seen any block there: a fixed map breaks on null, and the server with it, 14:46 12-23) */ if (eye != null && eye.closerThan(at, 32)) return;
+        Object what = by == null ? b : by.getType(); if (after(what)) { byEar(what, by == null ? com.claudemod.director.Knowledge.id(b) : com.claudemod.director.Knowledge.id(by.getType()), est); return; }
+        BlockPos was = ears.get(what); ears.put(what, at); if (was != null && was.closerThan(at, 96)) return; BlockPos eye = b == null ? null : kinds.getOrDefault(level.dimension(), Map.of()).get(b); /* (a creature, before he has seen any block there: a fixed map breaks on null, and the server with it, 14:46 12-23) */ if (eye != null && eye.closerThan(at, 32)) return;
         String of = com.claudemod.director.PlaceCard.of(level, b, by == null ? null : by.getType(), at); if (by != null && of.isEmpty()) return;
         event("[world] By ear, out of your sight: " + (by == null ? com.claudemod.director.Knowledge.id(b) : com.claudemod.director.Knowledge.id(by.getType())) + ", about " + Math.round(est.distanceTo(g.position())) + " " + com.claudemod.entity.life.Perception.compassOf(est.subtract(g.position())) + (of.isEmpty() ? "" : by == null ? "; found in: " + of : "; this land brings none forth, they live in: " + of) + ".", by != null || !com.claudemod.director.Knowledge.crafted(level, b) && (!of.isEmpty() || !com.claudemod.director.PlaceCard.grows(level, level.getBiome(at), b)));
+    }
+    /** He's looking for it: his job goes on `until` one is in sight, or he watches for it. */
+    private boolean after(Object what) { return lookout.wants(what) || com.claudemod.body.Body.after(g, what); }
+    private final Map<String, BlockPos> sensed = new java.util.HashMap<>();
+    /** What a sense tells him of a thing he doesn't see: once within 16 blocks, and it wakes him if he's looking for one. What he does about it is his. */
+    public void sensed(Object what, String news, BlockPos at, String where) { BlockPos was = sensed.get(news); if (was != null && was.closerThan(at, 16)) return; sensed.put(news, at); event("[world] " + news + where + ".", after(what)); }
+    /** The same by ear: which way, how far, and how far out that may be. */
+    public void byEar(Object what, String name, net.minecraft.world.phys.Vec3 est) {
+        double d = est.distanceTo(g.getEyePosition()); BlockPos at = BlockPos.containing(est);
+        sensed(what, "By ear, out of your sight: " + name, at, ", about " + Math.round(d) + " " + com.claudemod.entity.life.Perception.compassOf(est.subtract(g.position())) + ", near " + Job.xyz(at) + ", up to " + Math.max(1, Math.round(com.claudemod.entity.life.Perception.EAR_V * (d - 2))) + " out");
     }
     /** He has seen that block there and was told. */
     public void saw(net.minecraft.world.level.block.Block k, BlockPos q) { kinds.computeIfAbsent(g.level().dimension(), w -> new java.util.HashMap<>()).put(k, q); shown.add(q.asLong()); com.claudemod.body.Body.saw(g, q); }

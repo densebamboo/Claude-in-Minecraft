@@ -311,7 +311,7 @@ public final class Perception {
     }
     public static int soundTurns(ClaudeEntity g) { return mind(g).turns; } // (tests)
     /** Where he places a sound heard from d away: exact close by, a tenth of the distance off across and a quarter up or down far off. */
-    static final double EAR_V = 0.25; // (his ear's height error a block past 2)
+    public static final double EAR_V = 0.25; // (his ear's height error a block past 2)
     static Vec3 estimate(ClaudeEntity g, Vec3 at, double d) {
         java.util.Random rnd = new java.util.Random(Double.doubleToLongBits(at.x) * 31 + Double.doubleToLongBits(at.z) * 17 + g.tickCount);
         double h = 0.1 * Math.max(0, d - 2), v = EAR_V * Math.max(0, d - 2);
@@ -483,6 +483,16 @@ public final class Perception {
         boolean keepOld = near != null && !news && near.dist() < d;
         ear.addFirst(new HeardLava(keepOld ? near.at() : est, now, keepOld ? near.dist() : d, id)); while (ear.size() > 16) ear.removeLast();
         if (news) com.claudemod.ClaudeMod.LOGGER.info("[Claude sense] heard lava ({}) about {}, {} blocks off, {} (Perception.heardLava)", id, BlockPos.containing(est).toShortString(), (int) d, rough(g, est));
+        if (news && tells(g) && knownLava(g).stream().noneMatch(q -> q.closerThan(BlockPos.containing(est), 8))) g.mind.byEar(net.minecraft.world.level.block.Blocks.LAVA, "lava", est); // (not the lake before his eyes)
+    }
+    /** What his senses catch goes to his head, not only on a record. (The dragon run of 12-23, 16:55 to 17:08: 378 rows dug `until lava`, lava popped 9 to 16 beside him 17 times, only the log had it, and he gave the search up. Stage 3140.) */
+    private static boolean tells(ClaudeEntity g) { return g.mind != null && com.claudemod.body.Body.on(); }
+    /** What his ears, or a drip, had of a thing of that name in the last ten minutes, the nearest: for when he sees none; "" for nothing. */
+    public static String sensed(ClaudeEntity g, String name) {
+        Mind m = mind(g); Vec3 me = g.position(); var blocks = com.claudemod.director.Knowledge.blocksNamed(name); var kind = com.claudemod.director.Knowledge.entity(name); Map<Vec3, Integer> by = new HashMap<>();
+        if (blocks.contains(net.minecraft.world.level.block.Blocks.LAVA)) for (HeardLava h : m.lava) by.put(h.at(), h.tick()); if (kind != null) for (Contact c : m.heard.values()) if (c.type == kind) by.put(c.at, c.tick);
+        String ear = by.entrySet().stream().filter(e -> e.getValue() <= g.tickCount && g.tickCount - e.getValue() <= 20 * 600).min(java.util.Comparator.comparingDouble(e -> e.getKey().distanceToSqr(me))).map(e -> " You heard " + name + " near " + com.claudemod.mind.Job.xyz(BlockPos.containing(e.getKey())) + ", " + Math.round(e.getKey().distanceTo(me)) + " blocks off, " + (g.tickCount - e.getValue()) / 20 + " s ago.").orElse("");
+        return ear + dripSet(g).stream().filter(q -> blocks.contains(net.minecraft.world.level.block.Blocks.LAVA) && knowsLava(g, q) || blocks.contains(net.minecraft.world.level.block.Blocks.WATER) && knowsWater(g, q)).min(java.util.Comparator.comparingDouble(q -> q.distSqr(g.blockPosition()))).map(q -> " You saw " + name + " drip through the ceiling from " + com.claudemod.mind.Job.xyz(q) + ".").orElse("");
     }
     /** The lava he heard within r of `around` in the last `ticks` (the latest), or null. */
     public static HeardLava lavaHeardNear(ClaudeEntity g, Vec3 around, double r, int ticks) { for (HeardLava h : lavaHeard(g)) if (g.tickCount - h.tick() <= ticks && h.tick() <= g.tickCount && h.at().distanceTo(around) <= r) return h; return null; }
@@ -585,10 +595,11 @@ public final class Perception {
     static void drip(ClaudeEntity g, ServerLevel level, BlockPos fluid, Vec3 at) {
         BlockPos k = fluid.immutable(); boolean lava = level.getFluidState(k).is(FluidTags.LAVA);
         var set = dripSet(g); if (set.size() > 2048) { set.removeIf(q -> q.distSqr(g.blockPosition()) > 64 * 64); if (set.size() > 2048) set.clear(); } boolean news = set.add(k); // ponytail: a cap, not an age-out
-        sawCell(g, level, k); // (knowsLava / knowsLavaBody: the dig guard and the walk planner hold the block; knowsWater: the bucket and the mine)
+        boolean knew = lava ? knowsLava(g, k) : knowsWater(g, k); sawCell(g, level, k); // (knowsLava / knowsLavaBody: the dig guard and the walk planner hold the block; knowsWater: the bucket and the mine)
         if (!news) return;
         BlockPos from = BlockPos.containing(at.x, at.y + 0.1, at.z);
         com.claudemod.ClaudeMod.LOGGER.info("[Claude sense] {} dripping from the ceiling at {} ({}): {} above at {} (Perception.drips)", lava ? "lava" : "water", from.toShortString(), level.getBlockState(from).getBlock().getName().getString(), lava ? "lava" : "water", k.toShortString());
+        if (!knew && tells(g)) g.mind.sensed(lava ? net.minecraft.world.level.block.Blocks.LAVA : net.minecraft.world.level.block.Blocks.WATER, (lava ? "Lava" : "Water") + " drips from the ceiling", from, " at " + com.claudemod.mind.Job.xyz(from) + ", " + Math.round(at.distanceTo(g.position())) + " " + compass(g.position(), at) + ", out of " + com.claudemod.mind.Job.xyz(k) + " right above it");
         if (lava) com.claudemod.director.ClaudeLife.lavaByDrip(g, level, k);
     }
 

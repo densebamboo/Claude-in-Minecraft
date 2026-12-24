@@ -9,7 +9,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Another move, till a block or a creature of a kind comes in sight that he hadn't seen when it began. */
 final class Until implements Move {
-    static final String SAYS = "\"until\":{\"type\":\"string\",\"description\":\"a block, #a tag for any of a kind, or a creature: stop when one comes in sight that you hadn't seen before (diamond_ore, #logs, lava, blaze)\"}";
+    static final String SAYS = "\"until\":{\"type\":\"string\",\"description\":\"a block, #a tag for any of a kind, or a creature: stop when one comes in sight that you hadn't seen before (diamond_ore, #logs, lava, blaze). One you only hear, or see drip, doesn't stop it: you're told, and it goes on\"}";
 
     private final Move move; private final Predicate<BlockState> is; private final LongOpenHashSet had = new LongOpenHashSet(); private Collect.Look look; private boolean began; private BlockPos found;
     private String who; private final java.util.Set<java.util.UUID> met = new java.util.HashSet<>();
@@ -17,6 +17,8 @@ final class Until implements Move {
     Until(Move move, String who) { this(move, (Predicate<BlockState>) null); this.who = who; }
     Until(Move move, Predicate<BlockState> is) { this.move = move; this.is = is; }
 
+    /** what: a block or a kind of creature. */
+    boolean after(Object what) { return what instanceof net.minecraft.world.level.block.Block b ? is != null && is.test(b.defaultBlockState()) : who != null && what instanceof net.minecraft.world.entity.EntityType<?> k && who.equals(net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(k).toString()); }
     @Override public String now() { return move.now(); }
     @Override public double left(ClaudeEntity g) { return move.left(g); }
     @Override public End soon(ClaudeEntity g) { return move.soon(g); }

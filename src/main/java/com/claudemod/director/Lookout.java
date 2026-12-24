@@ -51,7 +51,7 @@ public final class Lookout {
     /** A block his far sight met (FarSight.scan): one he watches for is news, unless it's more of what he knows of there. */
     public void glimpsed(BlockState s, BlockPos q) { if (!Hands.secondHalf(s)) for (Kind k : watched.values()) if (k.blocks.contains(s.getBlock()) && k.far.stream().noneMatch(p -> p.closerThan(q, 8))) { if (k.far.stream().noneMatch(p -> p.closerThan(q, 32))) met.add(q); k.far.add(q); } }
     private final List<BlockPos> met = new ArrayList<>();
-    public boolean wants(Block b) { return watched.values().stream().anyMatch(k -> k.blocks.contains(b)); }
+    public boolean wants(Object what) { return watched.values().stream().anyMatch(k -> k.blocks.contains(what) || k.mobs.contains(what)); }
     /** Once a second: what has come into his sight since the last one, or null. */
     public String tick(ClaudeEntity g) { return watched.isEmpty() || g.isSleeping() ? null : sighted(g, watched.values(), false); }
 

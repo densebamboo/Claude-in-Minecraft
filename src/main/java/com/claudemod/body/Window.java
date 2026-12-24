@@ -43,19 +43,19 @@ public final class Window {
 
     /** One thing done in it, and what came of that. */
     static final class Step implements Move {
-        private final String now; private final Function<Client, End> does; private int times, wait = -1; private Map<Item, Integer> had; private int levels, done; private String did = "";
+        private final String now; private final Function<Client, End> does; private int times, wait = -1; private Map<Item, Integer> had; private int levels, done, waits; private String did = "";
         /** does: null when it's not ready yet. */
         Step(String now, int times, Function<Client, End> does) { this.now = now; this.times = Math.max(1, times); this.does = does; }
         @Override public String now() { return now; }
         @Override public End tick(ClaudeEntity g, Keys k) {
             Client c = Client.of(g); if (had == null) { had = Stacks.on(g); levels = g.experienceLevel; c.sent.clear(); c.told.clear(); } if (!c.sync()) return null;
-            if (wait < 0) { End e = does.apply(c); if (e == null) return null; if (!e.ok()) return done == 0 ? End.cant(e.says() + missed(c).stream().map(s -> "; " + s).collect(java.util.stream.Collectors.joining()) + ". " + see(g)) : over(g, c, " " + done + " time(s), then: " + e.says()); did = e.says(); done++; times--; wait = 0; return null; }
+            if (wait < 0) { End e = does.apply(c); if (e == null) { c.reading(++waits); return null; } if (!e.ok()) return done == 0 ? End.cant(e.says() + missed(c).stream().map(s -> "; " + s).collect(java.util.stream.Collectors.joining()) + ". " + see(g)) : over(g, c, " " + done + " time(s), then: " + e.says()); did = e.says(); done++; times--; wait = 0; return null; }
             if (++wait < (times > 0 ? 1 : 4)) return null; if (times > 0) { wait = -1; return null; } // (what the server answers comes in the next ticks)
             return over(g, c, done > 1 ? ", " + done + " times" : "");
         }
         private End over(ClaudeEntity g, Client c, String how) {
             g.containerMenu.broadcastChanges(); List<String> all = new ArrayList<>(); String pack = Stacks.since(had, g); if (!pack.isEmpty()) all.add("your pack: " + pack); if (g.experienceLevel != levels) all.add("levels " + levels + " -> " + g.experienceLevel);
-            for (String s : new LinkedHashSet<>(c.told)) all.add("it says: " + s); all.addAll(missed(c)); String up = see(g); if (now.startsWith("the key ") && up.isEmpty() && all.isEmpty() && c.sent.isEmpty()) all.add("nothing came of it that can be shown to you");
+            for (String s : new LinkedHashSet<>(c.told)) all.add("it says: " + s); String up = see(g); all.addAll(missed(c)); if (now.startsWith("the key ") && up.isEmpty() && all.isEmpty() && c.sent.isEmpty()) all.add("nothing came of it that can be shown to you");
             String out = did + how + (all.isEmpty() ? "" : " (" + String.join("; ", all) + ")") + ". " + (up.isEmpty() ? "No window is open" : up); ClaudeMod.LOGGER.info("[Claude window] {}: {} (Window.over)", now, out); return End.done(out);
         }
     }

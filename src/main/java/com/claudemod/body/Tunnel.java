@@ -49,7 +49,7 @@ final class Tunnel implements Move {
             if (!in.has("from") && in.has("to_y")) { int y = in.get("to_y").getAsInt() - from.getY(); if (y < 0 && !solid(m.g, from.below())) from = from.below(); else if (y > 0 && solid(m.g, from) && !solid(m.g, from.above())) from = from.above(); } // (stairs that are there already: down or up the first step)
             BlockPos back = from.relative(way.getOpposite()); Tunnel was = Body.of(m.g).tunnel; boolean on = was != null && Stream.of(from, back, back.above()).anyMatch(was.path::contains);
             String side = on ? "" : Lane.side(m.g, from, way); if (!side.isEmpty()) Body.tell(m.g, side, true);
-            return new Tunnel(from, way, in.has("to_y") ? in.get("to_y").getAsInt() : null, in.has("length") ? in.get("length").getAsInt() : 0, in.has("width") ? in.get("width").getAsInt() : 2, in.has("height") ? in.get("height").getAsInt() : in.has("to_y") ? 4 : 3, Body.theirs(in), on, on && in.has("from"), in.has("open") && in.get("open").getAsBoolean());
+            return new Tunnel(m.g, from, way, in.has("to_y") ? in.get("to_y").getAsInt() : null, in.has("length") ? in.get("length").getAsInt() : 0, in.has("width") ? in.get("width").getAsInt() : 2, in.has("height") ? in.get("height").getAsInt() : in.has("to_y") ? 4 : 3, Body.theirs(in), on, on && in.has("from"), in.has("open") && in.get("open").getAsBoolean());
         });
 
     private final Direction way; private final Integer toY; private final int length, width, height; private final boolean theirs; private boolean open;
@@ -63,7 +63,10 @@ final class Tunnel implements Move {
     private final Set<BlockPos> air = new HashSet<>(); private int looked; private boolean rock;
     /** Where ore was that he took. */
     private final Set<BlockPos> holes = new HashSet<>(); private final Map<BlockPos, String> left = new LinkedHashMap<>(); private final Set<ItemEntity> had = new HashSet<>();
-    private Tunnel(BlockPos from, Direction way, Integer toY, int length, int width, int height, boolean theirs, boolean on, boolean told, boolean open) { this.open = open; rock = on; digs = told ? 0 : -1; this.way = way; this.toY = toY; this.length = length; this.width = Math.max(1, width); this.height = Math.max(toY == null ? 2 : 3 /* (his head has to get over the edge of each step) */, height); this.theirs = theirs; row(from); }
+    private Tunnel(ClaudeEntity g, BlockPos from, Direction way, Integer toY, int length, int width, int height, boolean theirs, boolean on, boolean told, boolean open) { this.open = open; rock = on; digs = told ? 0 : -1; this.way = way; this.toY = toY; this.length = length; this.width = Math.max(1, width); this.height = Math.max(toY == null ? 2 : 3 /* (his head has to get over the edge of each step) */, height); this.theirs = theirs;
+        int up = toY == null ? 0 : Integer.signum(toY - from.getY()), n = 0; for (int x = 0; x < this.width; x++) { int y = 0; while (y < this.height && !solid(g, from.relative(right(), x).above(y))) y++; n = Math.max(n, y); } first = n > (up > 0 ? 2 : 1) && solid(g, from.relative(way).above(up)) ? n : this.height; row(from); }
+    /** How high its first row is: where that's the end of a tunnel, as high as that one. (12-25 02:33:56: stairs four high out of one of three, and it lost the last of its roof) */
+    private final int first;
 
     /** When he began each row. */
     private final List<Integer> times = new ArrayList<>();
@@ -114,7 +117,7 @@ final class Tunnel implements Move {
     private BlockPos last() { return rows.get(rows.size() - 1); }
     private Direction right() { return way.getClockWise(); }
     private void row(BlockPos feet) { rows.add(feet.immutable()); cells(feet).forEach(p -> path.add(p.immutable())); }
-    private Stream<BlockPos> cells(BlockPos feet) { return BlockPos.betweenClosedStream(feet, feet.relative(right(), width - 1).above(height - 1)).map(BlockPos::immutable); }
+    private Stream<BlockPos> cells(BlockPos feet) { return BlockPos.betweenClosedStream(feet, feet.relative(right(), width - 1).above((rows.isEmpty() || feet.equals(rows.get(0)) ? first : height) - 1)).map(BlockPos::immutable); }
     /** Where the next row goes: a step on, up or down when it's stairs; level over a hole, but for one block deep that he sees the bottom of: that gets filled. */
     private BlockPos on(ClaudeEntity g) {
         BlockPos p = last().relative(way); if (toY == null || toY == p.getY()) return p; if (toY > p.getY()) return p.above();

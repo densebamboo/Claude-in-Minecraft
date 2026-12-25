@@ -177,6 +177,8 @@ final class MindTrials {
             case 31 -> fight("they strike an enderman 8 off", level, c, them, 5, 10, EntityType.ENDERMAN);
             case 32 -> fight("three at once on them, 30 off", level, c, them, 36, 0, EntityType.ZOMBIE, EntityType.SPIDER, EntityType.SKELETON);
             case 33 -> fight("they kill a cow 6 off", level, c, them, 5, 9, EntityType.COW);
+            case 35 -> new Scene("a mine somebody has begun, its own way: one wide, two between its branches, a torch on the left past each", "keep going with this mine", 420, () -> { rock(level, 8); hollow(level, -21, 1, -1, -20, 3, 1); hollow(level, -20, 1, 0, -4, 2, 0); for (int x = -18; x <= -6; x += 3) { hollow(level, x, 1, -8, x, 2, 8); level.setBlock(o.offset(x + 1, 2, 0), Blocks.WALL_TORCH.defaultBlockState().setValue(net.minecraft.world.level.block.WallTorchBlock.FACING, Direction.SOUTH), 2); }
+                    at(c, o.offset(-20, 1, 0)); c.setYRot(-90); c.setYHeadRot(-90); stand(level, them, o.offset(-21, 1, 0)); for (int k = 0; k < 2; k++) worn(c, Items.IRON_PICKAXE, 240); give(c, Items.TORCH, 32); give(c, Items.COOKED_BEEF, 16); give(c, Items.COBBLESTONE, 32); }, () -> mine(level));
             default -> throw new IllegalArgumentException("no scene " + n);
         };
     }
@@ -214,6 +216,12 @@ final class MindTrials {
     private static void mob(ServerLevel level, ClaudeEntity c, EntityType<? extends Mob> kind, double east, double off, double degrees) {
         double a = Math.toRadians(degrees); Mob m = kind.create(level); m.moveTo(c.getX() + east + off * Math.cos(a), o.getY(), c.getZ() + off * Math.sin(a), 90, 0); if (m instanceof net.minecraft.world.entity.monster.Zombie z) z.setBaby(false); else m.setItemSlot(EquipmentSlot.MAINHAND, new ItemStack(Items.BOW));
         m.setPersistenceRequired(); level.addFreshEntity(m); kept.add(m); if (m.distanceTo(c) < 16) m.setTarget(c);
+    }
+    /** What of that mine is new, from its first spot on (the old end is 17 along): each branch by how far along it lies and how deep it goes, left and right, where the tunnel is wider or higher than it was, and the torches. */
+    private static String mine(ServerLevel level) {
+        java.util.function.BiPredicate<Integer, BlockPos> open = (y, q) -> level.getBlockState(o.offset(q.getX() - 20, y, q.getZ())).getCollisionShape(level, o).isEmpty(); int end = 0; while (end < 52 && open.test(1, new BlockPos(end, 0, 0))) end++;
+        StringBuilder b = new StringBuilder("tunnel " + end + " long"); for (int side = -1; side < 2; side += 2) { b.append(side < 0 ? "; left" : "; right"); for (int x = 17; x < 52; x++) { int n = 0; while (n < 13 && open.test(1, new BlockPos(x, 0, side * (n + 1)))) n++; if (n > 0) b.append(" ").append(x).append(":").append(n); } }
+        b.append("; higher than two at"); for (int x = 17; x < end; x++) if (open.test(3, new BlockPos(x, 0, 0))) b.append(" ").append(x); b.append("; torches"); for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, 0, -14), o.offset(32, 7, 14))) if (level.getBlockState(q).getBlock() instanceof net.minecraft.world.level.block.TorchBlock) b.append(" ").append(q.getX() - o.getX() + 20).append("/").append(q.getY() - o.getY()).append("/").append(q.getZ() - o.getZ()).append(level.getBlockState(q).getOptionalValue(net.minecraft.world.level.block.WallTorchBlock.FACING).map(d -> d.getName().substring(0, 1)).orElse("")); return b + " (as begun: branches at 2 5 8 11 14, 8 deep, torches at 3/2/0s 6/2/0s 9/2/0s 12/2/0s 15/2/0s)";
     }
     private static String living(ClaudeEntity c) { return "health " + (int) c.getHealth() + ", " + kept.stream().filter(Mob::isAlive).map(m -> m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " " + (int) m.distanceTo(c) + " off").toList(); }
     // ---- the played ones' parts

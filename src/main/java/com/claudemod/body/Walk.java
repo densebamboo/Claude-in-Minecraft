@@ -92,7 +92,7 @@ public final class Walk implements Move {
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (g.isPassenger()) { String on = Ride.name(g.getVehicle()); if (sat++ == 0) Body.tell(g, "You get off the " + on + " to walk.", false); k.off = true; return sat > 40 ? End.cant("you can't get off the " + on) : null; }
-        Fall f = Body.of(g).fall; f.way = this; f.walked = g.tickCount; BlockPos was = goal; goal = to.get().below(under); me = g; if (from == null) from = g.blockPosition(); double d = Math.sqrt(goal.distSqr(g.blockPosition())); if (!goal.equals(was)) blind.clear(); if (was == null || was.distSqr(goal) > 2) { last = false; began = g.tickCount; far = near = d; nearAt = g.tickCount; } // (they've moved on)
+        Fall f = Body.of(g).fall; f.way = this; f.walked = g.tickCount; BlockPos was = goal; goal = to.get().below(under); me = g; if (from == null) from = g.blockPosition(); double d = Math.sqrt(goal.distSqr(g.blockPosition())); if (!goal.equals(was)) blind.clear(); if (was == null || was.distSqr(goal) > 2) { last = false; due = 0; began = g.tickCount; far = near = d; nearAt = g.tickCount; } // (they've moved on)
         if (d < near - 1) { near = d; nearAt = g.tickCount; } else if (g.tickCount - nearAt >= 1200) { nearAt = g.tickCount; Body.tell(g, "A minute on the way to " + Job.xyz(goal) + ", and no nearer to it: you're " + Math.round(d) + " blocks off, " + Math.round(near) + " at best. You go on.", true); } // (death 38: four minutes about the surface, over his things in the cave, and not a word)
         if (trod != null) went += Math.min(5, trod.distanceTo(g.position())); trod = g.position(); if (top == null || g.getBlockY() > top.getY()) top = g.blockPosition(); // (5: no step is, a pearl or a portal)
         boolean stands = g.onGround() || g.isInWater() || g.onClimbable() || Ghost.webbed(g.level(), g.getBoundingBox()); // (hanging in a web he can go on as well: he waited till it let him down, 12 s a block)
@@ -171,6 +171,7 @@ public final class Walk implements Move {
         List<Way.Step> on = w.steps(); double all = w.time();
         if (w.unseen() && on.size() == 1 && since < 0) Body.of(g).seen.add(w.end.cell()); // (he stands right by it)
         if (since >= 0) { List<Way.Step> p = new ArrayList<>(path.subList(i, since)); p.addAll(on); on = p; }
+        if (!w.unseen()) due = 0; else if (!w.enough()) due = g.tickCount + 1.1 * (Way.time(g, on.subList(0, Math.max(0, since - i) + 1), 0) + all) + 20;
         com.claudemod.ClaudeMod.LOGGER.info("[Claude body] way {}: {} steps, {} {} ({} s in all), at {}; {}", since < 0 ? "from here" : "on from " + Job.xyz(on.get(0).cell()), on.size(), w.unseen() ? "to where he can't see yet," : "there,", Job.xyz(w.end.cell()), Math.round(all / 20), g.position(), w.cost());
         bestStep -= i; if (since < 0) { bestStep = -1; bestAt = g.tickCount; } path = on; i = 0; last = !w.unseen(); aim = last ? null : w.end; /* (going on, he's no nearer than he was) */ leads(g);
         boolean first = told == 0; double looked = !first ? told : lands ? far * Way.RUN : 1e9; if (first) { told = all; ahead(g, all); } // (as he says it, it looks as far as it's off)
@@ -202,9 +203,12 @@ public final class Walk implements Move {
     /** Where he last looked down before he set the first block out from there. */
     private BlockPos edge;
     private Way.Back rear;
+    /** When he'd be there by his last whole look for a way, and a tenth: one after it that keeps to that is over at once. */
+    private double due;
     private void seek(ClaudeEntity g, Way.Step s, int n, Way.Step by) {
         double lost = known ? Double.POSITIVE_INFINITY : Math.max(0, g.tickCount - began - (far - Math.sqrt(goal.distSqr(g.blockPosition()))) * Way.RUN);
         next = way(g, s, goal, within, ok, lost, 0); if (!known) { if (rear == null || !rear.goal.equals(goal) || g.tickCount - rear.since > 600) rear = new Way.Back(goal, g.tickCount); next.back = rear; } if (by != null) next.behind(by); since = n; soughtAt = g.tickCount;
+        if (path == null || !last) next.hope = due - g.tickCount - (n > 0 ? Way.time(g, path.subList(0, n + 1), i) : 0);
     }
     private Way way(ClaudeEntity g, Way.Step s, BlockPos to, double within, Predicate<Vec3> ok, double lost, int spare) { boolean foot = this.foot || kept > 1; Way.Step on = s.put + s.fell == 0 ? s : step(i); /* (what he has set by now has left his pack) */ Way w = new Way(g, s, to, within, ok, bad, new Way.Hands(foot, theirs, foot ? 0 : on.put + spare + count(g, Walk::builds), foot ? 0 : on.fell + count(g, Walk::falls), lost, lost < 1e9 ? lost / (Way.RUN * Math.max(1, far)) : 0, bold || !full.isEmpty() ? shy(g) : Body.of(g).reflex.shy())); if (known) w.spare = 0; /* (off his bridge he went 12 down for one block of it) */ else if (piece) w.spare = Math.min(2, Way.spare(g)); return w; }
     /** It's for one piece of what he dug, no more: worth half a heart of a fall at most. (For one netherrack 15 down, 12 health, stage 3172.) */

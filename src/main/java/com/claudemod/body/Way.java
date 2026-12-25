@@ -145,9 +145,13 @@ final class Way {
         for (int n = 1; !over; n++) {
             if (steps.size() > 4000 * keen) {
                 if (keen > 2 && sealed == null && open.stream().anyMatch(s -> !s.done && s.c.kind == Kind.UNSEEN) && !shut(t + ns)) return false; keen *= 2; List<Step> all = new ArrayList<>(open); open.clear(); open.addAll(all);
-                if (keen > 4 && (end = all.stream().filter(s -> !s.done && s.c.kind == Kind.UNSEEN).min(Comparator.comparingDouble(s -> s.cost + s.left + s.more)).orElse(null)) != null) { if (sealed) end = null; else if (back == null || !seen) { over = true; break; } else { best = end; end = null; } } // (long enough: the best he's found so far, and he looks again from there, if there's no way he knows)
+                if (keen > 4 && (end = least()) != null) { if (sealed) end = null; else if (back == null || !seen) { over = true; break; } else { best = end; end = null; } } // (long enough: the best he's found so far, and he looks again from there, if there's no way he knows)
             }
             if (best != null && along == null) { if (!back.meets(this, t + ns)) return false; if (!along()) { end = best; over = true; break; } }
+            if (hope > 0 && steps.size() > asked) { // (as good as it looked last time is good enough. In a tunnel of his own he looked 16,000 steps far at each block, a second on the spot, and then went on as before, 12-24 19:42)
+                Step u = least(); if (u != null && sealed == null && !shut(t + ns)) return false; asked += 1000;
+                if (u != null && !sealed) { end = u; if (enough = over = time() <= hope) break; end = null; }
+            }
             Step s = open.poll(); if (s == null) { if (along != null) broke(); end = best; over = true; break; }
             if (s.done) continue; if (s.c.kind == Kind.UNSEEN && sealed == null && !shut(t + ns)) { open.add(s); return false; } s.done = true;
             if (s.c.kind != Kind.UNSEEN && s.c.kind != Kind.AIR && goal.distToLowCornerSqr(s.x, s.y, s.z) < goal.distToLowCornerSqr(near.x, near.y, near.z)) near = s;
@@ -157,6 +161,10 @@ final class Way {
         }
         return true; } finally { t = System.nanoTime() - t; took += t; longest = Math.max(longest, t); }
     }
+    /** So many ticks from here on are good enough; 0: only the best will do. */
+    double hope; private boolean enough; private int asked = 1000;
+    boolean enough() { return enough; }
+    private Step least() { return open.stream().filter(s -> !s.done && s.c.kind == Kind.UNSEEN).min(Comparator.comparingDouble(s -> s.cost + s.left + s.more)).orElse(null); }
     /** Where he'd go to look on; and the cells round a way that he knows, when that one looks less than 2.5 times as long: then he looks for his steps only there. (Of what he can't see he only knows the least it takes: under 40 s it was 2.7 times that in the dragon run, 258 ways; a known one takes what it says, 1.0 to 1.1 on his Nether land.) */
     private Step best; private LongOpenHashSet along; Back back;
     private boolean along() {
@@ -563,7 +571,7 @@ final class Way {
     /** What a step over that costs him, in ticks: a hit for all he has (Reflex.shy), and of 250 blocks he laid over lava 4 were where he died (dragon run, deaths 37, 45, 62, 63). */
     double fall() { return 80 * body.reflex.has() * 4 / 250; }
     /** That price was reckoned to the end: any other way costs more. */
-    boolean sure() { return keen == 1; }
+    boolean sure() { return keen == 1 && !enough; }
     private final Long2BooleanOpenHashMap deadly = new Long2BooleanOpenHashMap();
     /** Down from there it's lava, or too deep for his health, or nothing at all, for all he has seen. */
     boolean deadly(BlockPos p) { long k = p.asLong(); if (!deadly.containsKey(k)) deadly.put(k, kills(p)); return deadly.get(k); }

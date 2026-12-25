@@ -17,7 +17,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 @Mixin(ServerLevel.class)
 public abstract class AlongMixin {
     @Inject(method = "onBlockStateChange", at = @At("HEAD"))
-    private void claude$along(BlockPos p, BlockState was, BlockState now, CallbackInfo c) { Broken.along((ServerLevel) (Object) this, p, was); Seen.changed((ServerLevel) (Object) this, p, was, now); }
+    private void claude$along(BlockPos p, BlockState was, BlockState now, CallbackInfo c) { if (!now.is(was.getBlock())) /* (a double chest's other half, the fence beside it: another shape, not gone) */ Broken.along((ServerLevel) (Object) this, p, was); Seen.changed((ServerLevel) (Object) this, p, was, now); }
     @Inject(method = "tickChunk", at = @At("HEAD")) private void claude$grows(LevelChunk k, int n, CallbackInfo c) { Seen.grows = true; }
     @Inject(method = "tickChunk", at = @At("RETURN")) private void claude$grown(LevelChunk k, int n, CallbackInfo c) { Seen.grows = false; }
 }

@@ -141,7 +141,7 @@ public final class Owners {
     public static void onBlast(ExplosionEvent.Detonate e) { if (e.getLevel() instanceof ServerLevel level && e.getExplosion().interactsWithBlocks()) for (BlockPos p : e.getAffectedBlocks()) ledger(level).drop(p); }
     public static void onBreak(BlockEvent.BreakEvent e) {
         if (!(e.getLevel() instanceof ServerLevel level)) return;
-        Who w = ClaudeEntity.isClaude(e.getPlayer()) ? at(level, e.getPos()) : null; if (w != null) OUT.put(GlobalPos.of(level.dimension(), e.getPos()), new Out(w, e.getState().getBlock()));
+        Who w = ClaudeEntity.isClaude(e.getPlayer()) ? at(level, e.getPos()) : null; if (w != null && !(e.getPlayer() instanceof ClaudeEntity g && com.claudemod.mind.Broken.ordered(g, e.getPos(), e.getState())) /* (what he sets there later is his: 12-25 02:20) */) OUT.put(GlobalPos.of(level.dimension(), e.getPos()), new Out(w, e.getState().getBlock()));
         if (e.getState().is(BlockTags.LOGS) && grew(level, e.getPos())) for (BlockPos q : BlockPos.betweenClosed(e.getPos().offset(-1, -1, -1), e.getPos().offset(1, 1, 1))) if (level.getBlockState(q).is(e.getState().getBlock())) FELLED.add(GlobalPos.of(level.dimension(), q.immutable()));
         FELLED.remove(GlobalPos.of(level.dimension(), e.getPos())); ledger(level).drop(e.getPos());
     }

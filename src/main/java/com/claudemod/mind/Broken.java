@@ -63,7 +63,7 @@ public final class Broken {
         else if (!before.canBeReplaced()) { String whose = theirs(g, j, level, at, before); if (whose != null) {
             Hole h = open != null ? open : new Hole(before, whose); g.holes.put(at, h); if (j != null) j.broke.put(at, h);
             ClaudeMod.LOGGER.info("[Claude job] broke {} at {}: {}; {} (Broken.changed)", h.id(), Job.xyz(p), h.theirs(), g.currentTask); }
-            else if (j != null && !j.world.containsKey(at) && !named(j, p, before)) { String by = Owners.work(g, p); if (by != null) j.built.put(at, by); } }
+            else if (j != null && !j.world.containsKey(at) && !ordered(g, p, before)) { String by = Owners.work(g, p); if (by != null) j.built.put(at, by); } }
         if (j != null) { j.world.putIfAbsent(at, before); if (!goes) j.put.add(at); } com.claudemod.body.Body.own(g, p, before, goes ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : now);
     }
     /** Whose block is breaking right now, and how many deep (a mod breaks the next one from inside the first). */
@@ -77,13 +77,13 @@ public final class Broken {
     public static boolean back(ClaudeEntity g, BlockPos p, BlockState placed) { Hole h = g.holes.get(GlobalPos.of(g.level().dimension(), p)); return h != null && placed.is(h.was.getBlock()); }
     /** Whose that is, "" for a building nobody is on record for; null: his own, nobody's, or just what his call named. The Nether's and the End's own structures are nobody's; so is a mineshaft (Structures knows it, and doesn't count it as kept). */
     static String theirs(ClaudeEntity g, Job j, ServerLevel level, GlobalPos at, BlockState s) {
-        BlockPos p = at.pos(); if (j != null && named(j, p, s)) return null;
+        BlockPos p = at.pos(); if (ordered(g, p, s)) return null;
         String who = Tools.whose(g, p); if (who != null) return who;
         return Owners.built(g, level, p, s) ? "" : null;
     }
-    /** What that job was after. */
-    private static boolean named(Job j, BlockPos p, BlockState s) {
-        var st = j.step; if (j.after != null && (p.equals(j.after) || p.distManhattan(j.after) == 1 && (s.hasProperty(BlockStateProperties.BED_PART) || s.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)))) return true; // (or its other half)
+    /** Just what his call named (or its other half): neither on his way nor to be put back. */
+    public static boolean ordered(ClaudeEntity g, BlockPos p, BlockState s) {
+        Job j = Job.on(g); if (j == null) return false; var st = j.step; if (j.after != null && (p.equals(j.after) || p.distManhattan(j.after) == 1 && (s.hasProperty(BlockStateProperties.BED_PART) || s.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)))) return true; // (or its other half)
         return st != null && (st.skill().equals("dig_at") && (st.target() + " ").startsWith(Job.xyz(p) + " ") || st.skill().equals("collect") && s.getBlock().asItem() == ClaudeLife.collectItem(st.target()));
     }
     /** What his bucket is aimed at, and the cell before it: a pour or a scoop raises no event. */

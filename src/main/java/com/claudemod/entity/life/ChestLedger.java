@@ -60,6 +60,8 @@ public final class ChestLedger {
     public static void reset(ClaudeEntity g) { books.remove(g.getUUID()); furnaces.remove(g.getUUID()); gave.remove(g.getUUID()); openNow.remove(g.getUUID()); pending.remove(g.getUUID()); }
     public static boolean knows(ClaudeEntity g, BlockPos p) { return book(g).containsKey(p); }
     public static Entry entry(ClaudeEntity g, BlockPos p) { return book(g).get(p); }
+    /** What lay in it when he last saw into it; null: he never has. */
+    public static Map<Item, Integer> last(ClaudeEntity g, BlockPos p) { ServerLevel level = (ServerLevel) g.level(); Entry e = entry(g, p); if (e == null) e = entry(g, half(level, p)); return e == null || !e.dim().equals(dim(level)) ? null : e.items(); }
     static String dim(ServerLevel level) { return level.dimension().location().toString(); }
 
     /** One of his chests: his stations, his storage, his junk chests, his nook's, or one already on his ledger. */

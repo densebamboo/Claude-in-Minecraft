@@ -89,9 +89,12 @@ public final class Window {
     public static boolean at(ClaudeEntity g, net.minecraft.core.BlockPos p) { Client c = Client.of(g); return g.containerMenu != g.inventoryMenu && c.boxed == g.containerMenu && p.equals(c.box); }
     /** It's closed: what he has seen lying in that block goes into his book, any mod's. What only lay there while it was open he has back by now. */
     public static void shut(ClaudeEntity g, AbstractContainerMenu m) {
-        Client c = Client.of(g); if (m != c.boxed) return; c.boxed = null; Map<net.minecraft.world.item.Item, Integer> in = new java.util.LinkedHashMap<>();
-        for (Slot s : m.slots) if (s.container != g.getInventory() && !(s instanceof net.minecraft.world.inventory.ResultSlot) && s.hasItem()) in.merge(s.getItem().getItem(), s.getItem().getCount(), Integer::sum);
+        Client c = Client.of(g); if (m != c.boxed) return; c.boxed = null; var in = in(g, m);
         com.claudemod.entity.life.ChestLedger.saw(g, (net.minecraft.server.level.ServerLevel) g.level(), c.box, in); com.claudemod.entity.life.ChestLedger.gave(g, c.box, in, c.had, Stacks.on(g)); com.claudemod.mind.Mind.left(g, c.box);
+    }
+    /** What lies in it. */
+    static Map<net.minecraft.world.item.Item, Integer> in(ClaudeEntity g, AbstractContainerMenu m) {
+        Map<net.minecraft.world.item.Item, Integer> in = new java.util.LinkedHashMap<>(); for (Slot s : m.slots) if (s.container != g.getInventory() && !(s instanceof net.minecraft.world.inventory.ResultSlot) && s.hasItem()) in.merge(s.getItem().getItem(), s.getItem().getCount(), Integer::sum); return in;
     }
     private static String kind(AbstractContainerMenu m) { var t = Client.type(m); return t == null ? "a window" : net.minecraft.core.registries.BuiltInRegistries.MENU.getKey(t).getPath().replace('_', ' '); }
     /** Two of a name are told apart by their place in the row. */

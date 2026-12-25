@@ -41,5 +41,6 @@ final class Stacks {
     /** All he has on him, by item. */
     static Map<Item, Integer> on(Player p) { Map<Item, Integer> m = new LinkedHashMap<>(); for (int i = 0; i < p.getInventory().getContainerSize(); i++) { ItemStack s = p.getInventory().getItem(i); if (!s.isEmpty()) m.merge(s.getItem(), s.getCount(), Integer::sum); } return m; }
     /** What came and went since, by name (Job.names); "" for nothing. */
-    static String since(Map<String, Integer> before, Player p) { Map<String, Integer> now = Job.names(p); List<String> out = new ArrayList<>(); var all = new java.util.LinkedHashSet<>(before.keySet()); all.addAll(now.keySet()); for (String i : all) { int d = now.getOrDefault(i, 0) - before.getOrDefault(i, 0); if (d != 0) out.add((d > 0 ? "+" : "") + d + " " + i); } return String.join(", ", out); }
+    static String since(Map<String, Integer> before, Player p) { return since(before, Job.names(p), i -> i); }
+    static <T> String since(Map<T, Integer> before, Map<T, Integer> now, java.util.function.Function<T, String> name) { List<String> out = new ArrayList<>(); var all = new java.util.LinkedHashSet<>(before.keySet()); all.addAll(now.keySet()); for (T i : all) { int d = now.getOrDefault(i, 0) - before.getOrDefault(i, 0); if (d != 0) out.add((d > 0 ? "+" : "") + d + " " + name.apply(i)); } return String.join(", ", out); }
 }

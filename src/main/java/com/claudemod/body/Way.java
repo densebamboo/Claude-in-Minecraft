@@ -360,10 +360,15 @@ final class Way {
             else if (set || dig > 0 && under != 0) add(s, tx, ty, tz, made(ty, under, dig > 0, set), dig + (set ? 7 + NEAT : up > 0 ? RUN + 3 : RUN));
         }
         if (has && s.c.floor == y) for (int i = 0; i < 4; i++) for (int n = 3; n > 1; n--) if (ledge(x + DX[i], y - n, z + DZ[i], n)) { add(s, x + DX[i], y - n, z + DZ[i], made(y - n, 0, false, true), 2 * RUN + 7 + NEAT + 3 * Math.sqrt(n)); break; }
-        double over = price(x, y + 2, z) + (s.c.low ? price(x, y + 1, z) : 0), below = price(x, y - 1, z), deep = floor(x, y - 1, z); if (over > 0) over = buries(s) ? Double.POSITIVE_INFINITY : over + falls(x, y + 3, z); if ((has || flat && s.fell < hands.falls) && over < 1e6 && state(q.set(x, y, z)).canBeReplaced()) add(s, x, y + 1, z, made(y + 1, 0, over > 0, true), over + 9 + NEAT);
+        double over = price(x, y + 2, z) + (s.c.low ? price(x, y + 1, z) : 0), below = price(x, y - 1, z), deep = floor(x, y - 1, z); if (over > 0) over = buries(s) ? Double.POSITIVE_INFINITY : over + falls(x, y + 3, z); if ((has || flat && s.fell < hands.falls) && over < 1e6 && state(q.set(x, y, z)).canBeReplaced() && bobs(state(q).getFluidState().getAmount())) add(s, x, y + 1, z, made(y + 1, 0, over > 0, true), over + 9 + NEAT);
         // shortcut: not straight down through such a low block (it'd be the cell he's in already), but down beside it; worth a cell of its own if he ever has to in a shaft
         if (!s.c.wet && y == s.y && below > 0 && below < 1e6 && deep > 0) add(s, x, y - 1, z, made(y - 1, deep, true, false), below + 5);
     }
+    /** How many times as long a step takes him against the current: 0.02 a tick is his, 0.014 the water's (Player.travel, Entity.updateInWaterStateAndDoWaterCurrentPushing). (100 ticks for 2.5 blocks up to the source, and the bank was beside him) */
+    private static final double AGAINST = 3.5;
+    private int water(int x, int y, int z) { return state(q.set(x, y, z)).getFluidState().getAmount(); }
+    /** He gets high enough in there to set a block under himself: off the ground, or in still water, where he bobs 1.14 up. In a stream it's neither, 0.67 to 0.9. (LivingEntity.aiStep. Run 7, 12-24 15:19:35: six times, 24 s) */
+    private static boolean bobs(int water) { return water <= 3 || water == 8; }
     /** How many times as long a block takes him in the water there: his eyes under it, and nothing under his feet (Player.getDigSpeed). */
     private double wading(Step s) { return (!under(s) ? 1 : 1 / Math.max(0.01, g.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED))) * (floor(s.x, s.y, s.z) > 0 ? 1 : 5); }
     /** The water comes along into what he digs from in there: over his head for two blocks. */
@@ -397,7 +402,7 @@ final class Way {
             if (pull <= 0 && (d.kind == Kind.SWIM || d.kind == Kind.CLIMB || climbs && d.kind == Kind.STAND || d.kind == Kind.UNSEEN /* (down a shaft of water he saw two deep: "no way there") */)) add(s, x, y - 1, z, d, d.kind == Kind.SWIM ? swim : 6.7);
         }
         for (int i = 0; i < 8; i++) {
-            int dx = DX[i], dz = DZ[i], tx = x + dx, tz = z + dz; boolean diagonal = i > 3; double len = diagonal ? 1.4142 : 1;
+            int dx = DX[i], dz = DZ[i], tx = x + dx, tz = z + dz; boolean diagonal = i > 3; double len = diagonal ? 1.4142 : 1; if ((c.wet || swims) && water(tx, y, tz) > water(x, y, z) && water(x, y, z) > 0) len *= AGAINST;
             if (diagonal && (c.low || !roomy(tx, y, z) || !roomy(x, y, tz))) continue; // (no corner in the way)
             Cell t = cell(tx, y, tz), over = cell(tx, y + 1, tz);
             if (over.kind == Kind.STAND || over.kind == Kind.CLIMB) {

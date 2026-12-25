@@ -87,10 +87,15 @@ public final class Body {
             return new Seen.Kept(worlds, sets); }
         catch (IOException | RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude body] what he has seen couldn't be read: {} (Body.read)", x.toString()); return null; }
     }
-    private void in(ResourceKey<Level> world) { seen = all.worlds().computeIfAbsent(world.location(), w -> new Seen(new long[0])); set = all.sets().computeIfAbsent(world.location().toString(), w -> new java.util.LinkedHashMap<>()); }
+    private void in(ResourceKey<Level> world) { ore.clear(); seen = all.worlds().computeIfAbsent(world.location(), w -> new Seen(new long[0])); set = all.sets().computeIfAbsent(world.location().toString(), w -> new java.util.LinkedHashMap<>()); }
 
     /** Where he last looked about him: what's next to him as he goes by he has seen, asked for or not. (The roof of his own tunnel he hadn't, 12-25 00:12:24) */
     private BlockPos around;
+    /** Ore he has come to see and hasn't been told of. (Main, 12-25 03:07:13, "missed another iron": it showed behind the one he took) */
+    final java.util.Set<BlockPos> ore = new java.util.LinkedHashSet<>();
+    /** What of it still stands, for a job's end; "" for none. */
+    public static String ore(ClaudeEntity g) { if (!on()) return ""; Body b = of(g); b.look(); var l = b.ore.stream().filter(p -> g.level().isLoaded(p) && g.level().getBlockState(p).is(net.neoforged.neoforge.common.Tags.Blocks.ORES)).toList(); b.ore.clear(); return l.isEmpty() ? "" : " Ore new to your eyes: " + Way.names(g, l) + "."; }
+    private void look() { around = g.blockPosition(); Way w = new Way(g); for (BlockPos p : BlockPos.betweenClosed(around.offset(-3, -1, -3), around.offset(3, 5, 3))) w.seen(p.getX(), p.getY(), p.getZ()); if (keys != null && keys.on instanceof BlockPos p) for (var d : net.minecraft.core.Direction.values()) w.seen(p.getX() + d.getStepX(), p.getY() + d.getStepY(), p.getZ() + d.getStepZ()); }
     /** Each tick, after his mind and his senses. */
     public void tick() {
         Keys k = new Keys(); var was = world; world = g.level().dimension(); if (was != world) { in(world); jump = null; }
@@ -103,7 +108,7 @@ public final class Body {
                 if (jump == null && was == world && g.mind != null) { if (e != null) g.mind.next(); next = move != null; if (next) k = new Keys(); } } // (what he said in one go loses no tick between: stage 3430)
         } else k.look = g.getLookControl().wanted(); /* (whoever speaks to him, a sound: Mind.gaze, Perception) */ } while (next);
         his = k.copy(); boolean waits = on != null && !feet && was == world && reflex.fights();
-        if (!g.blockPosition().equals(around)) { around = g.blockPosition(); Way w = new Way(g); for (BlockPos p : BlockPos.betweenClosed(around.offset(-3, -1, -3), around.offset(3, 5, 3))) w.seen(p.getX(), p.getY(), p.getZ()); }
+        if (!g.blockPosition().equals(around) || keys != null && keys.on instanceof BlockPos p && g.level().getBlockState(p).canBeReplaced()) look(); // (and what stood behind the block he has just broken)
         reflex.tick(k); if (stands && !reflex.holds()) jump = move; if ((k.slot > 8 /* (the tick he has his pack open: no key takes him on or stops him) */ || k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) && !k.sneak) { boolean hangs = hangs(g); if (hangs || slides()) { k.sneak = true; reflex.because(hangs ? "you hold on: with no key held you'd slide down it" : "standing, you'd slide over the edge there"); } } /* (hangs: between two orders he slid off the end of a vine, 30 down into lava) */ Window.keys(g, k); keys = k; k.press(g); own(his, k, waits); left.tick(g); Client.of(g).lift(); seen.look(g);
     }
 

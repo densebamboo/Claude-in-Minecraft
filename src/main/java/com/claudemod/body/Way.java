@@ -584,7 +584,7 @@ final class Way {
     static boolean seen(ClaudeEntity g, BlockPos p) { return new Way(g).seen(p.getX(), p.getY(), p.getZ()); }
     /** He has seen that cell, or sees it from where he stands (or leaning out from there), or he's in it. */
     boolean seen(int x, int y, int z) {
-        if (body.seen.has(x, y, z)) return true; boolean by = sees(x, y, z); if (by) body.took(x, y, z); return by;
+        if (body.seen.has(x, y, z)) return true; boolean by = sees(x, y, z); if (by) { body.took(x, y, z); if (state(new BlockPos(x, y, z)).is(net.neoforged.neoforge.common.Tags.Blocks.ORES)) body.ore.add(new BlockPos(x, y, z)); } return by;
     }
     boolean sees(int x, int y, int z) {
         int dx = Math.abs(x - me.getX()), dy = y - me.getY(), dz = Math.abs(z - me.getZ()); boolean by = dx == 0 && dz == 0 && dy >= 0 && dy <= 1;

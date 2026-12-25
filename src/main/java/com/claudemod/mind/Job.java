@@ -225,7 +225,7 @@ public final class Job {
         kills.forEach((k, n) -> feats.merge("killed the " + k, n, Math::max));
         if (!feats.isEmpty()) b.append(" You ").append(some(feats)).append(".");
         loot.forEach((who, l) -> { String s = things(l); if (!s.isEmpty() && !why.contains("; there lies ") /* (a single `dig` says it itself) */) b.append(" From ").append(who).append(" there lies ").append(s).append("."); });
-        String left = Broken.left(g, true); return b.append(Broken.world(g, this)).append(left.isEmpty() ? "" : " " + left).append(lying()).append(took.isEmpty() ? "" : " " + others(took)).append(" ").append(gained(g)).toString();
+        String left = Broken.left(g, true); return b.append(Broken.world(g, this)).append(left.isEmpty() ? "" : " " + left).append(lying()).append(took.isEmpty() ? "" : " " + others(took)).append(com.claudemod.body.Body.ore(g)).append(" ").append(gained(g)).toString();
     }
     private static String some(Map<String, Integer> m) { return String.join("; ", m.entrySet().stream().limit(4).map(e -> e.getKey() + (e.getValue() > 1 ? " (" + e.getValue() + " times)" : "")).toList()) + (m.size() > 4 ? "; and " + (m.size() - 4) + " more" : ""); }
     /** What his pack gained and lost since it began. */

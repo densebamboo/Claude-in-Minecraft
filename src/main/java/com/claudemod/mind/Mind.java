@@ -101,7 +101,7 @@ public final class Mind {
     public void says(ServerPlayer from, String words, boolean directed) {
         Mind m = this; ClaudeEntity c = g; String who = from.getGameProfile().getName();
         m.heard.add(new Line(who, words, c.tickCount)); if (m.heard.size() > 200) m.heard.remove(0); talked(who + ": ", words);
-        com.claudemod.entity.life.Perception.glance(c); String at = Tools.gaze(c, from); // (he turns to whoever speaks)
+        com.claudemod.entity.life.Perception.glance(c); String at = Tools.gaze(c, from); Whereabouts.toldLook(c, from, at); // (he turns to whoever speaks)
         m.turn(from.getUUID(), null); m.person = true; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + " says" + (directed ? " to you" : "") + ": \"" + esc(words) + "\"", wakes(from));
         String no = m.talk().gone(); if (no != null) from.sendSystemMessage(Component.literal(g(c) + " can't think or answer " + no + ".").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
@@ -198,7 +198,7 @@ public final class Mind {
         if (!begun) { begun = true; deaf = g.tickCount; ClaudeLife.interrupt(g, "your new head takes over", false); g.playerGoal = ""; g.commandActive = false; g.staying = false;
             event(Tools.arrival(g, them), false); } // (how things stand is no reason to speak: every restart had him greet and ask what's up)
         talk(); ClaudeLife.mindTick(g, them);
-        body(them); begins(); untold(); wear(); given(); watch(); dusk(); gazing = gaze(them);
+        body(them); begins(); untold(); wear(); given(); watch(); dusk(); doings(); gazing = gaze(them);
         if (hands != null && hands.job.ended < 0 && !ClaudeLife.handsFree(g) && onlyCover()) { Job.said(g, "you're shut in, " + (gap(g).isEmpty() ? "safe" : "but" + gap(g)) + (g.coverStays() ? ". You stay in there till you say otherwise: go anywhere, or `stop` with only \"cover\"" : ". Your body climbs out by itself " + (g.reflexCover() != 0 ? "once what's about has gone" : "when it's light"))); Job.close(g); } // (a night in cover is no job for a pair of hands)
         for (Call c : List.copyOf(owed.values())) if (c.name.equals("wait") && g.tickCount - c.at >= 20 * Math.min(WAIT_MAX, Tools.num(c.in, "timeout_seconds", WAIT_MAX)))
             answer(c, "No news. The wait ended after " + (g.tickCount - c.at) / 20 + " seconds.", null);
@@ -235,6 +235,12 @@ public final class Mind {
     /** That end is no reason to ask him: he knew it was coming, it went well, and he has the next thing in line or is thinking of it. */
     boolean rides(Call c) { boolean r = c.near > 0 && c.job != null && !c.job.trouble() && (!line.isEmpty() || !talk.hears()); unheard |= r; return r; }
 
+    /** What somebody does before his eyes. With nothing of his running he hears it now, else with the next thing sent. */
+    private void doings() {
+        boolean waits = hands == null && line.isEmpty();
+        for (ServerPlayer p : g.getServer().getPlayerList().getPlayers()) { if (p == g || p.level() != g.level()) continue; boolean his = p == g.owner(); String did = Whereabouts.did(g, p, waits, with == null ? his : p.getUUID().equals(with)); if (did != null) event("[world] " + p.getGameProfile().getName() + (his ? ", who you're with" : "") + did, waits && wakes(p)); }
+    }
+
     private UUID with; private Vec3 spot; private int turnedAt; private boolean gazing; // (who has his eyes; the spot he looked at last, and when he turned)
     /** A look is his head turning: to that person, who keeps his eyes, or to that spot for a while. Whoever speaks gets them too. */
     void turn(UUID who, Vec3 at) { if (who != null) with = who; spot = at; turnedAt = g.tickCount; }
@@ -249,7 +255,7 @@ public final class Mind {
         int t = g.tickCount; if (!ClaudeLife.handsFree(g) || !g.getNavigation().isDone() || !g.onGround() || g.isSleeping() || g.holdingCover() || com.claudemod.director.Primitives.facedSince(g, turnedAt)) return false;
         if (spot != null && t - turnedAt < 400) { g.getLookControl().setLookAt(spot); return true; }
         ServerPlayer p = with == null ? them : g.getServer().getPlayerList().getPlayer(with); if (p == null || p == g || p.level() != g.level()) return false;
-        if (Whereabouts.seesNow(g, p)) { if (g.distanceTo(p) > 24) return false; g.getLookControl().setLookAt(p); return true; }
+        if (Whereabouts.seesNow(g, p)) { g.getLookControl().setLookAt(p); return true; }
         Vec3 at = with != null && t - turnedAt < 100 ? Whereabouts.believed(g, p) : null; if (at == null) return false; // (out of his sight: toward where he last knew them, a moment)
         g.getLookControl().setLookAt(at.x, at.y + 1.6, at.z); return true;
     }
@@ -675,7 +681,7 @@ public final class Mind {
 
     /** A line of his in chat, as a player's: everyone on the server reads it. */
     public void speak(String text) {
-        String s = text.replace('\n', ' ').trim();
+        String s = text.replace('\n', ' ').trim(); turn(with == null && g.owner() != null ? g.owner().getUUID() : null, null); Whereabouts.spoke(g); // (whom he speaks to gets his eyes, while he waits for the answer too: who spoke last, else who he's with)
         while (!s.isEmpty()) { int cut = s.length() <= 256 ? s.length() : s.lastIndexOf(' ', 256) > 0 ? s.lastIndexOf(' ', 256) : 256; String one = s.substring(0, cut); s = s.substring(cut).trim();
             g.getServer().getPlayerList().broadcastSystemMessage(Component.translatable("chat.type.text", "Claude", one), false); com.claudemod.director.ClaudeChat.lastSaid = one;
             ClaudeMod.LOGGER.info("[Claude -> all] \"{}\"  <- his mind", one); talked(YOU, one); }

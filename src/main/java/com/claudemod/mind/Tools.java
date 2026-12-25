@@ -515,13 +515,15 @@ public final class Tools {
         return Job.xyz(q) + " (" + (int) Math.sqrt(q.distSqr(g.blockPosition())) + " off): in by " + Job.xyz(a) + ", out by " + Job.xyz(b);
     }
 
+    /** A block somebody points him to with their eyes or a hand: what it is only his own eyes tell him. */
+    public static String block(ClaudeEntity g, BlockPos q) { return FarSight.seeCell(g, g.serverLevel(), q) == null ? "a block at " + Job.xyz(q) + " that you can't see from here" : "the " + Knowledge.id(g.level().getBlockState(q).getBlock()) + " at " + Job.xyz(q); }
     /** What they look at, as he can tell from their head: him, a creature or a block. Null: he can't see them, or it's the open air. */
-    static String gaze(ClaudeEntity g, ServerPlayer p) {
-        if (!Whereabouts.seesNow(g, p)) return null; var bh = ClaudeLife.lookedAt(g, p); var level = (ServerLevel) g.level(); var far = bh != null ? null : FarSight.cast(level, p.getEyePosition(), p.getViewVector(1f), FarSight.reach(level)); double end = far == null ? 20 : far.dist();
-        var look = p.getViewVector(1f).scale(end); var hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(p, p.getEyePosition(), p.getEyePosition().add(look), p.getBoundingBox().expandTowards(look).inflate(1), e -> e != p && e.isPickable() && (e.distanceTo(p) <= 20 || Perception.seesNow(g, e)), end * end);
+    public static String gaze(ClaudeEntity g, ServerPlayer p) {
+        if (!Whereabouts.seesNow(g, p)) return null; var bh = ClaudeLife.lookedAt(g, p); var level = (ServerLevel) g.level(); var far = bh != null ? null : FarSight.cast(level, p.getEyePosition(), p.getViewVector(1f), FarSight.reach(level)); double end = far == null ? Math.max(20, p.distanceTo(g) + 1) : far.dist();
+        var look = p.getViewVector(1f).scale(end); var hit = net.minecraft.world.entity.projectile.ProjectileUtil.getEntityHitResult(p, p.getEyePosition(), p.getEyePosition().add(look), p.getBoundingBox().expandTowards(look).inflate(1), e -> e != p && e.isPickable() && (e == g || e.distanceTo(p) <= 20 || Perception.seesNow(g, e)), end * end);
         if (hit != null && hit.getType() != HitResult.Type.MISS && (bh == null || hit.getLocation().distanceToSqr(p.getEyePosition()) < bh.getLocation().distanceToSqr(p.getEyePosition()))) return hit.getEntity() == g ? "you" : "a " + Knowledge.id(hit.getEntity().getType()) + " at " + Job.xyz(hit.getEntity().blockPosition());
         if (far != null && far.end() == FarSight.HIT) return FarSight.seeCell(g, level, far.cell()) == null ? "something " + Perception.compassOf(p.getViewVector(1f)) + " that you can't see from here" : "the " + Knowledge.id(far.state().getBlock()) + " at " + Job.xyz(far.cell()) + ", " + (int) far.dist() + " from them"; // (their look goes as far as anyone's; his own eyes say what's there)
-        return bh == null ? null : "the " + Knowledge.id(g.level().getBlockState(bh.getBlockPos()).getBlock()) + " at " + Job.xyz(bh.getBlockPos());
+        return bh == null ? null : block(g, bh.getBlockPos());
     }
     /** Who else is on and where, as he knows it: said with the morning (N35, "morning, where u at" with them three blocks off; stage 2929). */
     static String company(ClaudeEntity g) { Perception.lookAll(g); StringBuilder b = new StringBuilder(); for (ServerPlayer p : g.getServer().getPlayerList().getPlayers()) if (p != g) b.append(" ").append(p.getGameProfile().getName()).append(": ").append(where(g, p)).append("."); return b.toString(); }

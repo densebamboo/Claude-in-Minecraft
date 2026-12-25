@@ -2,6 +2,8 @@ package com.claudemod.entity.life;
 
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -10,6 +12,9 @@ import java.util.regex.Pattern;
 
 import com.claudemod.context.ActivityEvent;
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.mind.Job;
+import com.claudemod.mind.Mind;
+import com.claudemod.mind.Tools;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -17,8 +22,11 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -232,11 +240,13 @@ public final class Whereabouts {
     // ---- what he hears of them that the server plays as a level event, not a sound (block breaking), and placing with them named
 
     public static void onBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) {
+        works(e.getPlayer());
         if (!(e.getPlayer() instanceof ServerPlayer p) || p instanceof ClaudeEntity || !(e.getLevel() instanceof ServerLevel lv)) return;
         var snd = e.getState().getSoundType();
         Perception.heard(lv, Vec3.atCenterOf(e.getPos()), p, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(snd.getBreakSound()), SoundSource.BLOCKS, (snd.getVolume() + 1f) / 2f);
     }
     public static void onPlace(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent e) {
+        works(e.getEntity());
         if (!(e.getEntity() instanceof ServerPlayer p) || p instanceof ClaudeEntity || !(e.getLevel() instanceof ServerLevel lv)) return;
         var snd = e.getPlacedBlock().getSoundType();
         Perception.heard(lv, Vec3.atCenterOf(e.getPos()), p, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(snd.getPlaceSound()), SoundSource.BLOCKS, (snd.getVolume() + 1f) / 2f);
@@ -258,8 +268,59 @@ public final class Whereabouts {
         return e instanceof ActivityEvent.Located l ? new ActivityEvent.Located(shown, l.dimension(), l.biomeId(), l.pos()) : shown;
     }
 
+    // ---- what they do before his eyes (the user, 12-25: "i looked at it, i punched it, i crouched up and down, and he just blank stared at me until i gave him a text queue")
+
+    /** One of them, as he has watched them: what he hasn't heard of yet, and when he last heard of what. In game time. */
+    private static final class Does {
+        final Map<BlockPos, Hit> hits = new LinkedHashMap<>(); final Map<String, Long> said = new HashMap<>(); BlockPos on; Block was; boolean down, took; Item held; int crouches; String look; Vec3 at = Vec3.ZERO;
+        long first = -1, last, crouched = -100, worked = -100, eyed = -1000, since;
+        Does(ServerPlayer p) { down = p.isShiftKeyDown(); held = p.getMainHandItem().getItem(); }
+        void act(long from, long now) { if (first < 0) first = from; last = now; }
+        boolean fresh(String what, long now) { return now - said.getOrDefault(what, -1200L) >= 1200; } // (the same once a minute)
+    }
+    private record Hit(Block was, int times) {}
+    private static final Map<UUID, Map<UUID, Does>> DOES = new HashMap<>();
+    private static Does does(ClaudeEntity g, Entity e) { return e instanceof ServerPlayer p && p != g && Mind.on(g) ? DOES.computeIfAbsent(g.getUUID(), k -> new HashMap<>()).computeIfAbsent(p.getUUID(), k -> new Does(p)) : null; }
+    /** Cracks in a block, by whose hand; past 9 or below 0 they're gone: let go, or broken. */
+    public static void cracks(ClaudeEntity g, Entity by, BlockPos at, int stage) {
+        Does d = does(g, by); if (d == null) return; boolean on = stage >= 0 && stage < 10; if (on == at.equals(d.on)) return;
+        if (d.on != null && seesNow(g, (Player) by)) { Block was = d.was; d.hits.compute(d.on, (k, h) -> new Hit(was, h == null ? 1 : h.times + 1)); d.act(now(g), now(g)); }
+        d.on = on ? at.immutable() : null; d.was = g.level().getBlockState(at).getBlock();
+    }
+    /** Something that shows on them has changed: their crouch, what's in their hand. */
+    public static void shows(ClaudeEntity g, Entity e) {
+        Does d = does(g, e); if (d == null) return; ServerPlayer p = (ServerPlayer) e; long now = now(g); boolean sees = seesNow(g, p); Item held = p.getMainHandItem().getItem();
+        if (held != d.held) { d.held = held; d.took = sees && !p.getMainHandItem().isEmpty(); if (d.took) d.act(now, now); }
+        if (p.isShiftKeyDown() == d.down) return; d.down = !d.down; if (!d.down || !sees) return;
+        d.crouches = now - d.crouched <= 40 ? d.crouches + 1 : 1; d.crouched = now; if (d.crouches > 1) d.act(now, now); // (once: they stand at an edge)
+    }
+    private static void works(Entity e) { if (e != null) DOES.values().forEach(m -> { Does d = m.get(e.getUUID()); if (d != null) d.worked = e.level().getGameTime(); }); }
+    /** He has said something: what they do next is news again, though they did the same before. Not what they look at: he'd be woken by it after each word of his. */
+    public static void spoke(ClaudeEntity g) { DOES.getOrDefault(g.getUUID(), Map.of()).values().forEach(d -> d.said.keySet().removeIf(k -> !k.startsWith("look "))); }
+    /** He has heard already what they look at. */
+    public static void toldLook(ClaudeEntity g, ServerPlayer p, String at) { Does d = does(g, p); if (d != null && at != null) d.said.put("look " + at, now(g)); }
+    /**
+     * Each tick: what they did that he hasn't heard, in a line, half a second after the last of it and a second after the first at most; null: nothing. What it means is his to work out. Digging and building is no sign to him.
+     * waits: nothing of his is running. Then a look that rests on something for a second counts too, and what counts is whether it's for him (they talk with him, or have looked at him these ten seconds), not how far off they are. At work it's what somebody near him does with their hands.
+     */
+    public static String did(ClaudeEntity g, ServerPlayer p, boolean waits, boolean talks) {
+        Does d = does(g, p); if (d == null) return null; long now = now(g); boolean busy = now - d.worked < 60;
+        if (waits && now % 5 == 0) { String at = Tools.gaze(g, p); if ("you".equals(at)) d.eyed = now;
+            if (at == null || !at.equals(d.look) || d.at.distanceToSqr(p.position()) > 0.01) { d.look = at; d.at = p.position(); d.since = now; }
+            else if (now - d.since >= 20 && !busy && (talks || now - d.eyed <= 200) && !at.equals("you") /* (who talks to him does) */ && d.fresh("look " + at, now)) d.act(d.since, now); }
+        if (d.first < 0 || now - d.last < 10 && now - d.first < 20) return null;
+        Map<String, String> all = new LinkedHashMap<>(); String at = Tools.gaze(g, p), item = BuiltInRegistries.ITEM.getKey(p.getMainHandItem().getItem()).getPath();
+        d.hits.forEach((q, h) -> { if (g.level().getBlockState(q).is(h.was)) all.put("hit " + q, "hit " + Tools.block(g, q) + (h.times > 1 ? " " + h.times + " times" : "") + ", it still stands"); });
+        if (d.crouches > 1) all.put("crouch", "crouched " + d.crouches + " times"); if (d.took && "you".equals(at) && !p.getMainHandItem().isEmpty()) all.put("take " + item, "took " + item + " in hand");
+        d.hits.clear(); d.crouches = 0; d.took = false; d.first = -1; if (at != null && (waits && !busy || !all.isEmpty())) all.put("look " + at, "looking at " + at);
+        List<String> news = all.keySet().stream().filter(k -> !k.equals("look you") && d.fresh(k, now)).toList(); if (news.isEmpty()) return null;
+        String no = busy ? "they're at work" : waits ? talks || now - d.eyed <= 200 ? null : "it's not for him" : p.distanceTo(g) <= 24 ? null : "he's at work and they're far off";
+        if (no != null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude sense] {} {}: he isn't told, {} (Whereabouts.did)", p.getGameProfile().getName(), String.join("; ", all.values()), no); return null; }
+        d.said.values().removeIf(at0 -> now - at0 >= 1200); all.keySet().forEach(k -> d.said.put(k, now)); return ", " + (int) p.distanceTo(g) + " off: " + String.join("; ", all.values()) + ".";
+    }
+
     /** A test's clean slate. */
-    public static void reset(ClaudeEntity g) { BOOK.remove(g.getUUID()); ASKED_BLANK.remove(g.getUUID()); if (POINTED != null) POINTED.remove(g.getUUID()); }
+    public static void reset(ClaudeEntity g) { DOES.remove(g.getUUID()); BOOK.remove(g.getUUID()); ASKED_BLANK.remove(g.getUUID()); if (POINTED != null) POINTED.remove(g.getUUID()); }
 
     // ---- lava they point him to ("there's some lava over here. follow me", "hear this lava?", "you should know where it is") ----
     /** Lava they pointed him to: who, about where they were (as he knows it), when, their words; asked: "where exactly?" said since. */

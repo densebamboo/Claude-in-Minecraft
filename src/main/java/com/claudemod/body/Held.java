@@ -162,6 +162,7 @@ public final class Held implements Move {
         double far = g.position().distanceTo(from); if (far > 0.1) all.add(String.format(Locale.ROOT, "you're at %.1f %.1f %.1f now, %.1f from where you were", g.getX(), g.getY(), g.getZ(), far)); String up = said.stream().anyMatch(s -> s.contains("OPEN: ")) ? "" : Window.see(g);
         if (all.isEmpty() && up.isEmpty() && lead > 0 && c.sent.isEmpty()) all.add("nothing came of it that can be shown to you");
         String out = (hold > 1 ? "held " : "pressed ") + String.join(" and ", Stream.concat(keys.stream(), mods.stream().map(Held::label)).toList()) + (hold > 1 ? String.format(Locale.ROOT, " for %.1f s", (n - lead) / 20.0) : "") + (all.isEmpty() ? "" : ": " + String.join("; ", all)) + (up.isEmpty() ? "" : ". " + up);
+        if (mine == null && !gone(g) && Stream.of("sneak", "jump", "attack").anyMatch(keys::contains)) { var by = g.serverLevel().players().stream().filter(p -> p != g && com.claudemod.entity.life.Whereabouts.seesNow(g, p)).map(p -> p.getGameProfile().getName()).toList(); if (!by.isEmpty()) ClaudeMod.LOGGER.info("[Claude keys] before {}: {}, nothing broken, nobody hurt (Held.over)", by, String.join(" and ", keys)); }
         ClaudeMod.LOGGER.info("[Claude keys] {} (Held.over)", out); return no.isEmpty() ? End.done(out) : End.cant(out);
     }
 }

@@ -18,6 +18,7 @@ import com.claudemod.director.ClientEcho;
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.body.FakeGameListener;
 import com.claudemod.entity.life.Perception;
+import com.claudemod.entity.life.Whereabouts;
 import com.claudemod.mind.Mind;
 
 import net.minecraft.core.BlockPos;
@@ -56,6 +57,9 @@ public final class Hud {
             case ClientboundTakeItemEntityPacket t when c != null && t.getPlayerId() != c.getId() && c.level().getEntity(t.getItemId()) instanceof net.minecraft.world.entity.item.ItemEntity i && c.level().getEntity(t.getPlayerId()) instanceof net.minecraft.world.entity.LivingEntity by -> Perception.took(c, i, by, by instanceof net.minecraft.world.entity.player.Player ? by.getScoreboardName() : "the " + by.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT), Math.max(1, t.getAmount())); // (a fox says 0)
             case net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket v when c != null && v.getId() == p.getId() && p.hurtMarked -> c.pushed = p.getDeltaMovement(); // (a player's blow on a player: Player.attack leaves the push to his client and puts his old speed back; a mob's stays on the server, its packet comes later)
             case net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket v when c != null && v.getId() == p.getId() -> c.moved();
+            case ClientboundBlockDestructionPacket b when c != null -> Whereabouts.cracks(c, c.level().getEntity(b.getId()), b.getPos(), b.getProgress());
+            case ClientboundSetEntityDataPacket d when c != null -> Whereabouts.shows(c, c.level().getEntity(d.id()));
+            case ClientboundSetEquipmentPacket q when c != null -> Whereabouts.shows(c, c.level().getEntity(q.getEntity()));
             case ClientboundSystemChatPacket s -> { if (c != null && !s.overlay()) keep(c, s.content()); line(p, s.content(), s.overlay()); }
             case ClientboundSetActionBarTextPacket s -> line(p, s.text(), true);
             case ClientboundSetTitleTextPacket s -> line(p, big("in big letters across your screen: ", s.text()), false);

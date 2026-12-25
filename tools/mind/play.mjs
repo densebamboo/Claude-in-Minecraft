@@ -55,7 +55,9 @@ const SAID = path.join(HOME, 'said.txt'), SAYS = /^[^\s[].* says(?: to you)?: "/
 /** His list in pieces: of what one hook says over 10,000 letters he gets only the beginning, and two hundred lines are more. */
 const LISTS = [...Array(8).keys()].map(i => path.join(HOME, 'list' + i + '.txt'));
 function lists() { const l = ['']; for (const x of (kept.list ?? '').split(/(?<=; )(?=\d+\. ")/)) { if (l.at(-1).length + x.length > 9000) l.push('Your list goes on: '); l[l.length - 1] += x; } LISTS.forEach((f, i) => fs.writeFileSync(f, l[i] ? quoted([l[i]]) + '\n' : '', { mode: 0o600 })); }
-function took(how, t) { const now = /^Your list(?::| is empty).*/m.exec(t); if (now) { kept.list = clean(now[0]); lists(); } const l = t.split('\n'), rest = l.filter(x => !SAYS.test(x)).join('\n'); if (rest.trim()) hold(how + rest); for (const x of l) if (SAYS.test(x)) hold('heard at ' + clock() + ': ' + x); }
+/** (The game says it with every beat: he himself reads only what he changes on it. An older game doesn't, so what he reads counts too.) */
+function listed(t) { t = clean(t); if (t !== kept.list) { kept.list = t; lists(); } }
+function took(how, t) { const now = /^Your list(?::| is empty).*/m.exec(t); if (now) listed(now[0]); const l = t.split('\n'), rest = l.filter(x => !SAYS.test(x)).join('\n'); if (rest.trim()) hold(how + rest); for (const x of l) if (SAYS.test(x)) hold('heard at ' + clock() + ': ' + x); }
 function hold(line) {
   if (line) kept.since.push(clean(short(line, spoken(line) ? 2000 : 240))); const last = lately(); while (kept.since.length > 60) kept.since.splice(Math.max(0, kept.since.findIndex(l => !l.includes('[builder]') && !last.includes(l))), 1); // (what his builder asked for goes last, and the last words said)
   for (const k in none) kept.bill[k] = before[k] + all[k] + used[k];
@@ -108,7 +110,7 @@ async function sit() {
       say('turn over |', bill(used)); turnOver?.();
     }
   }
-  (async () => { for (let bad = 0; !over; await sleep(5000)) try { await post('/beat', state); bad = 0; } catch (e) { if (++bad >= 3 || / (401|409) /.test(e.message)) stop('the game is gone: ' + short(e.message, 120)); } })();
+  (async () => { for (let bad = 0; !over; await sleep(5000)) try { const r = await post('/beat', state); bad = 0; if (r?.list != null) listed(r.list); } catch (e) { if (++bad >= 3 || / (401|409) /.test(e.message)) stop('the game is gone: ' + short(e.message, 120)); } })();
   while (!over) {
     let n = null; try { n = await post('/next'); } catch (e) { if (/ (401|409) /.test(e.message)) stop('the game is gone: ' + e.message); await sleep(1000); continue; }
     if (!n) continue; if (tryAt > Date.now()) await sleep(tryAt - Date.now()); if (over) break;

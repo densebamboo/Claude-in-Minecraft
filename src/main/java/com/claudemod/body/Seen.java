@@ -61,7 +61,7 @@ public final class Seen {
     /** gone: he doesn't know yet. was: he has seen that it's another now, and this stood there before (the last that did: a wall put on the sand and blown up again is a wall). */
     private final Map<BlockPos, Was> gone = new LinkedHashMap<>(), was = new LinkedHashMap<>();
     /** What stood there before his own hand first changed it (nothing counts too: a table he sets and takes back was never there), till it stands there again. (12-24: he took away a thing he had built, and the channel he had dug for it stayed) */
-    private final Map<BlockPos, Was> own = new LinkedHashMap<>();
+    private final LinkedHashMap<BlockPos, Was> own = new LinkedHashMap<>();
     /** What of `gone` has come to his eyes and he hasn't been told, and the last tick some did. */
     private final Set<BlockPos> news = new LinkedHashSet<>(); private int newsAt;
     /** When he last stood in each chunk. */
@@ -82,8 +82,10 @@ public final class Seen {
     }
     private long last(BlockPos p) { long t = 0; for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) t = Math.max(t, about.get(ChunkPos.asLong((p.getX() >> 4) + x, (p.getZ() >> 4) + z))); return t; }
 
+    /** So many of them, then the oldest goes: 5 ms at each save, 390 KB in the file, 21 MB (measured 12-25), some 150 h of digging. */
+    private static final int MOST = 200_000;
     /** His own hand did that (Broken.changed). */
-    public void own(BlockPos p, BlockState before, BlockState now) { Was first = own.putIfAbsent(p.immutable(), new Was(before, 0, 0)); if (first != null && same(first.state, now)) own.remove(p); }
+    public void own(BlockPos p, BlockState before, BlockState now) { Was first = own.putIfAbsent(p.immutable(), new Was(before, 0, 0)); if (first != null && same(first.state, now)) own.remove(p); if (own.size() > MOST) own.pollFirstEntry(); }
 
     /** Twice a second: what of it he sees now. What changed within the last 2 s he saw changing; of the rest he's told, once no more of it has come to his eyes for 2 s. */
     void look(ClaudeEntity g) {
@@ -106,7 +108,7 @@ public final class Seen {
         }
     }
     private static void count(Map<String, Integer> n, BlockState s) { if (!s.canBeReplaced() && s.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF).orElse(null) != DoubleBlockHalf.UPPER && s.getOptionalValue(BlockStateProperties.BED_PART).orElse(null) != BedPart.HEAD) n.merge(Knowledge.id(s.getBlock()), 1, Integer::sum); }
-    private static String says(String how, Map<String, Integer> n) { return n.isEmpty() ? "" : how + n.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(8).map(e -> e.getValue() + " " + e.getKey()).collect(Collectors.joining(", ")) + (n.size() > 8 ? " and " + (n.size() - 8) + " more kinds" : ""); }
+    static String says(String how, Map<String, Integer> n) { return n.isEmpty() ? "" : how + n.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(8).map(e -> e.getValue() + " " + e.getKey()).collect(Collectors.joining(", ")) + (n.size() > 8 ? " and " + (n.size() - 8) + " more kinds" : ""); }
 
     /** What stood in the cells of that box (as Picture.cells has them) that are another now: those he knows of, those he doesn't, and those his own hand changed. */
     List<BlockState[]> before(BlockPos a, BlockPos b) {

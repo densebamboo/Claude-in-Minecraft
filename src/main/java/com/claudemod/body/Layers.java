@@ -4,6 +4,7 @@ import com.claudemod.director.Knowledge;
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.life.PlaceAim;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,9 +12,11 @@ import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.neoforged.neoforge.common.Tags;
 
 /**
  * What lies in a box of cells as he sees it from where he is (Picture's lines), layer by layer: what a layer mostly is and where it isn't, a really mixed one as a map. Names and places only: what's wrong with it is his to say.
@@ -36,10 +39,13 @@ public final class Layers {
         });
     }
 
+    /** Rock of more than one kind goes by one name there, its kinds in a line of their own: each vein cuts the rest in pieces (12-25: 1,900 letters for a hall of 40 x 4 x 3). A smaller box tells each by its kind. */
     private static String before(String what, BlockState[] now, java.util.function.IntFunction<BlockState> then, BlockPos a, int w, int area) {
-        List<String> out = new ArrayList<>(); for (int i = now.length - area; i >= 0; i -= area) { String[] n = new String[area]; for (int j = 0; j < area; j++) { BlockState s = now[i + j], was = then.apply(i + j); n[j] = was == null || s != null && Seen.same(was, s) ? "" : name(was); }
-            Map<String, Integer> c = count(n); c.remove(""); if (!c.isEmpty()) out.add("y " + (a.getY() + i / area) + ": " + c.keySet().stream().map(k -> k + " at " + String.join(", ", where(n, a, w, k))).collect(Collectors.joining("; "))); }
-        return out.isEmpty() ? "" : "\n" + what + ":\n" + String.join("\n", out);
+        String[] all = new String[now.length]; Map<String, Integer> rock = new LinkedHashMap<>(); List<String> out = new ArrayList<>();
+        for (int i = 0; i < all.length; i++) { BlockState s = now[i], was = then.apply(i); all[i] = was == null || s != null && Seen.same(was, s) ? "" : name(was); if (!all[i].isEmpty() && (was.is(Tags.Blocks.STONES) || was.is(Tags.Blocks.ORES) || was.is(BlockTags.BASE_STONE_OVERWORLD) || was.is(BlockTags.BASE_STONE_NETHER))) rock.merge(all[i], 1, Integer::sum); }
+        if (rock.size() > 1) for (int i = 0; i < all.length; i++) if (rock.containsKey(all[i])) all[i] = "rock";
+        for (int i = all.length - area; i >= 0; i -= area) { String[] n = Arrays.copyOfRange(all, i, i + area); Map<String, Integer> c = count(n); c.remove(""); if (!c.isEmpty()) out.add("y " + (a.getY() + i / area) + ": " + c.keySet().stream().map(k -> k + " at " + String.join(", ", where(n, a, w, k))).collect(Collectors.joining("; "))); }
+        return out.isEmpty() ? "" : "\n" + what + ":\n" + String.join("\n", out) + (rock.size() > 1 ? "\n" + Seen.says("rock = ", rock) : "");
     }
 
     /** The layer he stands on, 16 each way: what he sees of it. */

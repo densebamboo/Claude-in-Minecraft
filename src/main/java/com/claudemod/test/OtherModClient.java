@@ -19,7 +19,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 final class OtherModClient {
     private OtherModClient() {}
-    static final KeyMapping MARK = new KeyMapping("key.othermod.mark", 77, "othermod"), CHEAT = new KeyMapping("key.othermod.cheat", 78, "othermod"), BELT = new KeyMapping("key.othermod.belt", 66, "othermod"), PAGER = new KeyMapping("key.othermod.pager", 80, "othermod"), PANORAMA = new KeyMapping("key.othermod.panorama", 79, "othermod"), HOVER = new KeyMapping("key.othermod.hover", 72, "othermod");
+    static final KeyMapping MARK = new KeyMapping("key.othermod.mark", 77, "othermod"), CHEAT = new KeyMapping("key.othermod.cheat", 78, "othermod"), BELT = new KeyMapping("key.othermod.belt", 66, "othermod"), PAGER = new KeyMapping("key.othermod.pager", 80, "othermod"), PANORAMA = new KeyMapping("key.othermod.panorama", 79, "othermod"), HOVER = new KeyMapping("key.othermod.hover", 72, "othermod"), /* (on shift, as some mods lay theirs) */ TURN = new KeyMapping("key.othermod.turn", 340, "othermod");
 
     static final class VaultScreen extends AbstractContainerScreen<OtherMod.VaultMenu> {
         java.util.List<ItemStack> list = java.util.List.of(); VaultScreen(OtherMod.VaultMenu m, Inventory inv, Component title) { super(m, inv, title); }
@@ -27,7 +27,7 @@ final class OtherModClient {
         @Override public boolean mouseClicked(double x, double y, int button) { int i = (int) (x - leftPos) / 18; if (i >= 0 && i < list.size()) PacketDistributor.sendToServer(new OtherMod.Pick(i, list.get(i).copyWithCount(1))); return super.mouseClicked(x, y, button); }
     }
     static void wheel(InputEvent.MouseScrollingEvent e) {
-        var p = Minecraft.getInstance().player; if (p == null || !p.isShiftKeyDown() || !(p.getMainHandItem().getItem() instanceof OtherModSends.Wand)) return;
+        var p = Minecraft.getInstance().player; if (p == null || !(p.getMainHandItem().getItem() instanceof OtherModSends.Chart ? TURN.isDown() : p.isShiftKeyDown() && p.getMainHandItem().getItem() instanceof OtherModSends.Wand)) return;
         PacketDistributor.sendToServer(new OtherModSends.Turn((int) Math.signum(e.getScrollDeltaY()))); e.setCanceled(true);
     }
     static void key(InputEvent.Key e) {

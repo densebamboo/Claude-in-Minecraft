@@ -229,6 +229,8 @@ public final class Walk implements Move {
     List<? extends Entity> full = List.of();
     /** There's no way but past it. */
     boolean past;
+    /** Behind "no block on you": that there is one, and he said to keep his hands off it. */
+    static String but(ClaudeEntity g, Predicate<ItemStack> is) { return g.getInventory().items.stream().anyMatch(t -> is.test(t) && Body.order(g).off(t)) ? " but what you keep your hands off" : ""; }
     /** How many such blocks on him he may use up. */
     static int count(ClaudeEntity g, Predicate<ItemStack> is) { Order o = Body.order(g); return g.getInventory().items.stream().filter(t -> is.test(t) && !o.off(t)).mapToInt(ItemStack::getCount).sum(); }
     /** A whole block, plain and staying where it's put, no table to work at: what a bridge or a tower is made of. */

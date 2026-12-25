@@ -147,7 +147,7 @@ final class Dig implements Move {
     static Place dam(ClaudeEntity g, BlockPos p, java.util.Set<BlockPos> tried) {
         BlockPos q = lava(g, p, tried); if (q == null) return null; tried.add(q);
         int slot = Walk.block(g, Tunnel::rubble); String it = "lava against " + Job.xyz(p); com.claudemod.ClaudeMod.LOGGER.info("[Claude body] {}: {} (Dig.dam)", it, slot < 0 ? "nothing to close it with" : "closed first, at " + Job.xyz(q));
-        if (slot < 0) { if (tried.size() == 1) Body.tell(g, "There's " + it + ", and no stone or dirt on you to close it with: it runs in there. You go on.", true); return null; }
+        if (slot < 0) { if (tried.size() == 1) Body.tell(g, "There's " + it + ", and no stone or dirt on you" + Walk.but(g, Tunnel::rubble) + " to close it with: it runs in there. You go on.", true); return null; }
         var i = (net.minecraft.world.item.BlockItem) g.getInventory().getItem(slot).getItem(); return new Place(q, i, s -> true, Job.id(i), true);
     }
     /** What block let it fall. */

@@ -208,9 +208,9 @@ final class Tunnel implements Move {
         var in = inside(g); if (in.isEmpty()) { BlockPos b = rows.size() > 1 ? rows.get(rows.size() - 2) : home; now = new Walk(() -> b, 0, null, false); return back = true; } // (washed out of it: back in first)
         if (!in.contains(p) && Stream.of(Direction.values()).noneMatch(d -> in.contains(p.relative(d)) || !solid(g, p.above()) && in.contains(p.above().relative(d)) /* (what a step hangs on lies one deeper) */)) return false; // (shut off from him already)
         var inv = g.getInventory(); int has = Walk.count(g, Tunnel::fills), rest = toY == null ? 0 : 2 * width * Math.max(0, toY - last().getY());
-        if (!must && has <= rest) { left.put(p, has == 0 ? NONE : "you keep your last " + has + " blocks for the steps ahead"); return false; }
+        if (!must && has <= rest) { left.put(p, has == 0 ? none(g) : "you keep your last " + has + " blocks for the steps ahead"); return false; }
         int slot = Walk.block(g, Tunnel::fills); var item = slot < 0 ? null : inv.getItem(slot).getItem();
-        if (item == null) { stops = End.cant("row " + rows.size() + ": " + Job.xyz(p) + " has to be closed, and " + NONE); return true; }
+        if (item == null) { stops = End.cant("row " + rows.size() + ": " + Job.xyz(p) + " has to be closed, and " + none(g)); return true; }
         at = p.immutable(); if (hot) { // (no click on it from here: the cell it comes in by, rather than a step in under it)
             var t = new ItemStack(item); Predicate<BlockPos> clicks = q -> Place.in(g, q) == null && Place.click(g, g.getEyePosition(), q, t, s -> true) != null; if (!clicks.test(p)) at = in.stream().filter(q -> q.distManhattan(p) == 1 && q.getY() <= p.getY() /* (up it doesn't come) */ && clicks.test(q)).findFirst().orElse(at);
             BlockPos more = Stream.of(p.above(), p.relative(way), p.relative(way.getOpposite())).filter(lava::contains).findFirst().orElse(null); lava.add(p.immutable());
@@ -221,7 +221,7 @@ final class Tunnel implements Move {
     }
     /** Where he found lava; and that his way leads on into it, more than a pocket or none he could close where it lies: whether to go on is his to say. (Dragon run 12-24, 09:14, death 3) */
     private final Set<BlockPos> lava = new HashSet<>(); private String lake;
-    private static final String NONE = "there's no block on you to do it with (what burns, falls or takes long to dig again doesn't count)";
+    private static String none(ClaudeEntity g) { return "there's no block on you" + Walk.but(g, Tunnel::fills) + " to do it with (what burns, falls or takes long to dig again doesn't count)"; }
     /** Rock and dirt, and what else is soon dug again (nether bricks, not his obsidian or iron). */
     private static boolean fills(ItemStack t) { return rubble(t) || Walk.builds(t) && !Walk.burns(t) && ((BlockItem) t.getItem()).getBlock().defaultDestroyTime() < 3; }
     /** The open cells of his tunnel that hang together with the one he's in: he closes it from in there. (Death 5 of 12-23 20:58: to a hole his own stone had shut off already he went out through it, into a flooded shaft, and set the next one between himself and his stairs.) */

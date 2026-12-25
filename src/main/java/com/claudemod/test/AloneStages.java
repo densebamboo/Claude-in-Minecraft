@@ -246,8 +246,8 @@ final class AloneStages {
         ClaudeBodyTest.pass(stage, t, said); return true;
     }
     /** His log lines, as said (both stages read what he decided). */
-    private static final java.util.List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>(); private static boolean tapped;
-    private static void tapOn() { if (tapped) return; tapped = true;
+    static final java.util.List<String> said = new java.util.concurrent.CopyOnWriteArrayList<>(); private static boolean tapped;
+    static void tapOn() { if (tapped) return; tapped = true;
         var ctx = (org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false);
         var app = new org.apache.logging.log4j.core.appender.AbstractAppender("alone", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { String m = e.getMessage().getFormattedMessage(); if (m.startsWith("[Claude") && said.size() < 50000) said.add(m); } };
         app.start(); ctx.getConfiguration().addAppender(app); ctx.getConfiguration().getRootLogger().addAppender(app, null, null); ctx.updateLoggers(); }

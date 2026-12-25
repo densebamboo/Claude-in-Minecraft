@@ -601,7 +601,7 @@ public final class Tools {
         if (g.getAbsorptionAmount() > 0) now.put("gold", " " + (int) Math.ceil(g.getAbsorptionAmount()) + " more health in golden hearts."); if (g.getArmorValue() > 0) now.put("armor", " Armor points: " + g.getArmorValue() + "."); if (g.experienceLevel > 0) now.put("level", " XP level " + g.experienceLevel + ".");
         for (var e : g.getActiveEffects()) { boolean bad = e.getEffect().value().getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL; String name = e.getEffect().value().getDisplayName().getString();
             now.put((bad ? "!" : !e.isAmbient() && e.endsWithin(200) ? "~" : "") + name, " On you: " + name + (e.getAmplifier() > 0 ? " " + (e.getAmplifier() + 1) : "") + (e.isInfiniteDuration() ? "." : ", " + e.getDuration() / 20 + " s.")); }
-        if (dark(g, BlockPos.containing(g.getEyePosition()))) now.put("!dark", " It's pitch dark here."); return now;
+        if (dark(g, BlockPos.containing(g.getEyePosition()))) now.put("!dark", " It's pitch dark here."); if (com.claudemod.body.Hud.fog(g)) now.put("!fog", " Fog: you see " + (int) com.claudemod.entity.life.FarSight.reach(g) + " blocks far."); return now;
     }
     /** Rain, snow and thunder as his game would draw and play them: within 10 of his height, by the land's own climate (LevelRenderer.tickRain); thunder carries everywhere. */
     private static String sky(ClaudeEntity g) {

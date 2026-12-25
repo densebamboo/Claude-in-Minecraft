@@ -62,7 +62,8 @@ public final class Broken {
         if (!goes) { if (open != null && now.is(open.was.getBlock())) g.holes.remove(at); }
         else if (!before.canBeReplaced()) { String whose = theirs(g, j, level, at, before); if (whose != null) {
             Hole h = open != null ? open : new Hole(before, whose); g.holes.put(at, h); if (j != null) j.broke.put(at, h);
-            ClaudeMod.LOGGER.info("[Claude job] broke {} at {}: {}; {} (Broken.changed)", h.id(), Job.xyz(p), h.theirs(), g.currentTask); } }
+            ClaudeMod.LOGGER.info("[Claude job] broke {} at {}: {}; {} (Broken.changed)", h.id(), Job.xyz(p), h.theirs(), g.currentTask); }
+            else if (j != null && !j.world.containsKey(at) && !named(j, p, before)) { String by = Owners.work(g, p); if (by != null) j.built.put(at, by); } }
         if (j != null) { j.world.putIfAbsent(at, before); if (!goes) j.put.add(at); } com.claudemod.body.Body.own(g, p, before, goes ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : now);
     }
     /** Whose block is breaking right now, and how many deep (a mod breaks the next one from inside the first). */
@@ -76,10 +77,14 @@ public final class Broken {
     public static boolean back(ClaudeEntity g, BlockPos p, BlockState placed) { Hole h = g.holes.get(GlobalPos.of(g.level().dimension(), p)); return h != null && placed.is(h.was.getBlock()); }
     /** Whose that is, "" for a building nobody is on record for; null: his own, nobody's, or just what his call named. The Nether's and the End's own structures are nobody's; so is a mineshaft (Structures knows it, and doesn't count it as kept). */
     static String theirs(ClaudeEntity g, Job j, ServerLevel level, GlobalPos at, BlockState s) {
-        BlockPos p = at.pos(); var st = j == null ? null : j.step; if (j != null && j.after != null && (p.equals(j.after) || p.distManhattan(j.after) == 1 && (s.hasProperty(BlockStateProperties.BED_PART) || s.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)))) return null; // (or its other half)
-        if (st != null && (st.skill().equals("dig_at") && (st.target() + " ").startsWith(Job.xyz(p) + " ") || st.skill().equals("collect") && s.getBlock().asItem() == ClaudeLife.collectItem(st.target()))) return null;
+        BlockPos p = at.pos(); if (j != null && named(j, p, s)) return null;
         String who = Tools.whose(g, p); if (who != null) return who;
         return Owners.built(g, level, p, s) ? "" : null;
+    }
+    /** What that job was after. */
+    private static boolean named(Job j, BlockPos p, BlockState s) {
+        var st = j.step; if (j.after != null && (p.equals(j.after) || p.distManhattan(j.after) == 1 && (s.hasProperty(BlockStateProperties.BED_PART) || s.hasProperty(BlockStateProperties.DOUBLE_BLOCK_HALF)))) return true; // (or its other half)
+        return st != null && (st.skill().equals("dig_at") && (st.target() + " ").startsWith(Job.xyz(p) + " ") || st.skill().equals("collect") && s.getBlock().asItem() == ClaudeLife.collectItem(st.target()));
     }
     /** What his bucket is aimed at, and the cell before it: a pour or a scoop raises no event. */
     public static Map<BlockPos, BlockState> aim(ClaudeEntity g) {
@@ -92,13 +97,15 @@ public final class Broken {
 
     /** What is another now than before the job, by his hand: what's gone, and what stands there that didn't. A cell he can't look at any more counts as he left it. */
     static String world(ClaudeEntity g, Job j) {
-        Map<String, Integer> gone = new LinkedHashMap<>(), set = new LinkedHashMap<>(); Map<String, BlockPos> first = new HashMap<>(), dug = new HashMap<>(); Level level = g.level();
+        Map<String, Integer> gone = new LinkedHashMap<>(), set = new LinkedHashMap<>(); Map<String, BlockPos> first = new HashMap<>(), dug = new HashMap<>(); Map<Map.Entry<String, String>, List<String>> built = new LinkedHashMap<>(); Level level = g.level();
         j.world.forEach((at, was) -> { BlockState now = at.dimension() == level.dimension() && level.isLoaded(at.pos()) ? level.getBlockState(at.pos()) : null;
             if (now != null && now.is(was.getBlock()) && (!(now.getBlock() instanceof LiquidBlock) || now.getFluidState().isSource() == was.getFluidState().isSource())) return; // (a slab with water in it is still that slab)
-            if (stands(was) && !half(j, at, was)) { String k = Knowledge.id(was.getBlock()); gone.merge(k, 1, Integer::sum); dug.putIfAbsent(k, at.pos()); }
+            if (stands(was) && !half(j, at, was)) { String k = Knowledge.id(was.getBlock()), by = j.built.get(at); if (by != null) built.computeIfAbsent(Map.entry(by, k), x -> new java.util.ArrayList<>()).add(Job.xyz(at.pos())); else { gone.merge(k, 1, Integer::sum); dug.putIfAbsent(k, at.pos()); } }
             if (now != null && j.put.contains(at) /* (gravel that came down into it, water that ran in: not by his hand) */ && stands(now) && !passing(g, at.pos()) /* (left says those) */ && now.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF).orElse(null) != DoubleBlockHalf.UPPER && now.getOptionalValue(BlockStateProperties.BED_PART).orElse(null) != BedPart.HEAD) { /* (a door, a bed: one) */ String k = Knowledge.id(now.getBlock()); set.merge(k, 1, Integer::sum); first.putIfAbsent(k, at.pos()); } });
-        return gone.isEmpty() && set.isEmpty() ? "" : " Changed by your hand: " + (gone.isEmpty() ? "" : at(gone, dug) + " gone") + (gone.isEmpty() || set.isEmpty() ? "" : "; ")
-                + (set.isEmpty() ? "" : at(set, first) + " set") + ".";
+        List<String> all = new java.util.ArrayList<>(); if (!gone.isEmpty()) all.add(at(gone, dug) + " gone");
+        built.forEach((by, at) -> all.add("of what " + by.getKey() + ": " + at.size() + " " + by.getValue() + " gone, at " + some(at, ", ")));
+        if (!set.isEmpty()) all.add(at(set, first) + " set");
+        return all.isEmpty() ? "" : " Changed by your hand: " + String.join("; ", all) + ".";
     }
     private static String at(Map<String, Integer> n, Map<String, BlockPos> first) { return some(n.entrySet().stream().map(e -> e.getValue() + " " + e.getKey() + (e.getValue() > 1 ? " (the first at " : " (at ") + Job.xyz(first.get(e.getKey())) + ")").toList(), ", "); }
     /** The other half of a door or a bed that counts already. */
@@ -129,7 +136,7 @@ public final class Broken {
         var left = broke.entrySet().stream().filter(e -> g.holes.get(e.getKey()) == e.getValue()).toList(); if (running && left.isEmpty()) return "";
         if (!running) left.forEach(e -> e.getValue().told = true);
         return " On the way you broke through " + String.join(" and ", broke.values().stream().map(Hole::theirs).distinct().toList()) + ": " + some(broke.entrySet().stream().map(e -> e.getValue().id() + " at " + Job.xyz(e.getKey().pos())).toList(), ", ") + "."
-                + (left.isEmpty() ? " It's all back as it was." : " Not back: " + some(left.stream().map(e -> e.getValue().id() + " at " + Job.xyz(e.getKey().pos()) + " (" + how(g, e.getKey(), e.getValue()) + ")").toList(), "; ") + ".");
+                + (left.isEmpty() ? " Back as it was: " + some(broke.values().stream().map(Hole::id).distinct().toList(), ", ") + "." : " Not back: " + some(left.stream().map(e -> e.getValue().id() + " at " + Job.xyz(e.getKey().pos()) + " (" + how(g, e.getKey(), e.getValue()) + ")").toList(), "; ") + ".");
     }
     /** In his look at himself, till it's closed. */
     static String open(ClaudeEntity g) {

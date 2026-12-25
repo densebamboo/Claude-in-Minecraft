@@ -123,6 +123,12 @@ public final class Owners {
     /** He put the block there down himself, whenever that was. */
     public static boolean hisOwn(ServerLevel level, BlockPos p) { return ledger(level).his.contains(p.asLong()); }
 
+    /** Whose work a block is that he may take but had better go round: "you built", or "looks built" (neither ground nor growth, no part of what the game generated, and nobody is on record for it: all he built before 12-24 is that). null: none, or down only for now. */
+    public static String work(ClaudeEntity g, BlockPos p) {
+        ServerLevel l = g.serverLevel(); if (com.claudemod.body.Body.sets(g, p)) return null; if (hisOwn(l, p)) return "you built"; BlockState s = l.getBlockState(p);
+        return !s.getCollisionShape(l, p).isEmpty() && (s.is(BlockTags.LOGS_THAT_BURN) ? !grew(l, p) : !com.claudemod.director.PlaceCard.land(l, p, s)) && Structures.piecesNear(l, p, 0).stream().noneMatch(x -> x.box().isInside(p)) ? "looks built" : null;
+    }
+
     public static void onPlace(BlockEvent.EntityPlaceEvent e) {
         if (!(e.getLevel() instanceof ServerLevel level) || !(e.getEntity() instanceof ServerPlayer who) || who instanceof FakePlayer) return; // (a machine's hand: nobody's by it)
         Set<BlockPos> at = new HashSet<>(Set.of(e.getPos())); if (e instanceof BlockEvent.EntityMultiPlaceEvent m) for (var s : m.getReplacedBlockSnapshots()) at.add(s.getPos()); // (a bed or a door: both halves)

@@ -105,6 +105,7 @@ final class Way {
         Vec3 eye = g.getEyePosition(); eyes.add(eye); for (int k = 0; k < 4; k++) { Vec3 e = eye.add(k == 0 ? 0.79 : k == 1 ? -0.79 : 0, -0.35, k == 2 ? 0.79 : k == 3 ? -0.79 : 0); if (Perception.clear(l, eye, e) && !state(BlockPos.containing(e)).canOcclude()) eyes.add(e); } // (leaning over an edge, sneaking)
         Step s = new Step(from.x, from.y, from.z, from.c.dug || from.c.set ? from.c : cell(from.x, from.y, from.z)); s.put = from.put; s.fell = from.fell; sore = s.hurt = from.hurt; if (s.c.kind == Kind.UNSEEN || s.c.kind == Kind.SHUT) { s.c.kind = Kind.STAND; s.c.floor = from.c.floor; }
         leaves = cell(goal.getX(), goal.getY(), goal.getZ()).out; Kind there = cell(goal.getX(), goal.getY(), goal.getZ()).kind; seen = there != Kind.UNSEEN;
+        if (within < 1 && there == Kind.SHUT && built() != null) { sealed = true; this.hands = new Hands(true, hands.theirs, 0, 0, 0, 0, hands.full); } // (round it there's no way here, so any price was paid: he dug his own post to stand in it. `dig` is his to say)
         boolean cave = seen && there != Kind.SHUT; int y = goal.getY(), top = cave ? me.getY() : l.getMaxBuildHeight(), n = 0; double last = there == Kind.SHUT ? Math.max(price(goal.getX(), y, goal.getZ()), price(goal.getX(), y + 1, goal.getZ())) /* (too low for him: it is what is over it) */ : 0; Kind o;
         if (cave) while (y < top && cell(goal.getX(), y + 1, goal.getZ()).open()) y++;
         if (cave || !hands.foot) while (++y < top && ((o = cell(goal.getX(), y, goal.getZ()).kind) == Kind.SHUT || o == Kind.UNSEEN && (!cave || last > 0))) { n++; if (o == Kind.SHUT) { rock += n * (last = price(goal.getX(), y, goal.getZ())); n = 0; } } // (up from it to the first he knows is open; what he hasn't seen in between is like what he sees over it)
@@ -217,7 +218,7 @@ final class Way {
         if (near.cell().equals(goal)) return "you'd get right to " + Job.xyz(goal) + ", but from no spot you'd get to does it work" + steep; // (`place` right where he stands, no room beside it: "no way there: bedrock is in the way", the one over his head, "the nearest you'd get is ..., 0 blocks from it")
         int dx = Integer.signum(goal.getX() - near.x), dz = Integer.signum(goal.getZ() - near.z); String what = null;
         Cell c = cell(goal.getX(), goal.getY(), goal.getZ());
-        if (within < 1 && c.kind == Kind.SHUT) what = name(c.why) + (c.at.equals(goal) ? " fills that spot" : " is in the way at " + Job.xyz(c.at));
+        if (within < 1 && c.kind == Kind.SHUT) { BlockPos own = built(), at = own == null ? c.at : own; what = name(own == null ? c.why : state(own)) + (at.equals(goal) ? " fills that spot" : " is in the way at " + Job.xyz(at)) + (own == null ? "" : ", part of what " + Owners.work(g, own)); }
         else if (within < 1 && c.kind == Kind.AIR) what = "there's nothing to stand on at " + Job.xyz(goal);
         for (int[] d : new int[][] {{dx, 0}, {0, dz}, {dx, dz}}) for (int y = 0; y < 2 && what == null; y++) { Cell w = cell(near.x + d[0], near.y + y, near.z + d[1]); if (w.kind != Kind.SHUT || w.why == null) continue; BlockPos p = w.at; String stays = hands.theirs ? null : Owners.stays(g, p); what = name(w.why) + " is in the way at " + Job.xyz(p) + (stays != null ? ", " + stays : holds(p) ? ", and it holds lava back" : ""); }
         for (int[] d : new int[][] {{dx, 0}, {0, dz}}) if (what == null && (d[0] != 0 || d[1] != 0) && cell(near.x + d[0], near.y, near.z + d[1]).kind == Kind.AIR) what = "the ground ends there, toward " + (near.x + d[0]) + " " + near.y + " " + (near.z + d[1]);
@@ -339,8 +340,10 @@ final class Way {
             if (!lava && shape(s, p).high == 0) v = 0; else if (!lava && hard >= 0 && !s.hasBlockEntity() && (hands.theirs || Owners.stays(g, p) == null)) v = Dig.ticks(g, s, hard, g.getInventory().getItem(Dig.tool(g, s, null))) + NEAT + (kept(g, p) ? KEPT : 0); }
         prices.put(k, v); return v;
     }
-    /** He built it, and not only to get on. */
-    static boolean kept(ClaudeEntity g, BlockPos p) { return Owners.hisOwn(g.serverLevel(), p) && !Body.sets(g, p); }
+    /** What of a building stands where he's to stand; null: nothing. */
+    private BlockPos built() { return java.util.stream.Stream.of(goal, goal.above()).filter(p -> price(p.getX(), p.getY(), p.getZ()) > 0 && kept(g, p)).findFirst().orElse(null); }
+    /** Built, by him or by whomever, and not only to get on. */
+    static boolean kept(ClaudeEntity g, BlockPos p) { return Owners.work(g, p) != null; }
     /** What the hole costs him there, in ticks: to come back and close it. */
     private static final double KEPT = 200;
     /** Not for his hands after all: when he worked his way out he hadn't seen it, and took it for rock. (Bedrock: he dug at it till he was told something else.) */

@@ -202,8 +202,8 @@ publishing {
 
 // The stages and what only they use stay out of the jar people install (half its size); the test server runs from the classes, so it still finds them.
 tasks.named('jar', Jar) {
-    exclude 'com/claudemod/test/**', 'claude_testterrain/**', 'assets/othermod/**', 'data/othermod/**', 'com/claudemod/mixin/WornMixin.class', 'com/claudemod/mixin/StickMixin.class'
-    filesMatching('claude.mixins.json') { filter { it.contains('WornMixin') || it.contains('StickMixin') ? null : it } }
+    exclude 'com/claudemod/test/**', 'claude_testterrain/**', 'assets/othermod/**', 'data/othermod/**', 'com/claudemod/mixin/WornMixin.class', 'com/claudemod/mixin/StickMixin.class', 'com/claudemod/mixin/KeepsMixin.class'
+    filesMatching('claude.mixins.json') { filter { it.contains('WornMixin') || it.contains('StickMixin') || it.contains('KeepsMixin') ? null : it } }
 }
 
 tasks.withType(JavaCompile).configureEach {

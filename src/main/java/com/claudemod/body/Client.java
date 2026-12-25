@@ -14,6 +14,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 import org.objectweb.asm.Opcodes;
@@ -81,11 +83,39 @@ final class Client implements Paper.World {
     boolean listen() { return listen(null); }
     /** not: what came once that window was open waits till it is on his screen too. */
     private boolean listen(AbstractContainerMenu not) {
-        long from = System.nanoTime(); // (half a tick of the server's at most: the rest comes with the next)
-        for (var e : new ArrayList<>(heard.entrySet())) { Heard h = e.getValue(); if (h.run || not != null && h.in == not) continue; if (System.nanoTime() - from > 25_000_000) return false; var code = Mods.of(e.getKey()); if (code == null) return false; h.run = true; CustomPacketPayload m = copy(h.what); at(e.getKey()); start(code);
-            for (String[] by : code.hears().getOrDefault(e.getKey(), List.of())) { Paper.M f = paper.find(by[0], by[1], by[2]); if (f == null) continue; Object self = f.is(Opcodes.ACC_STATIC) ? null : by[0].equals(e.getKey()) ? m : self(by[0]);
-                hearing = true; String why = run(e.getKey() + " came", 1000, () -> paper.run(f, self, given(f.m().desc, m))); hearing = false; if (code.opens().contains(e.getKey())) cant(why); } if (code.opens().contains(e.getKey()) && screen == null) ClaudeMod.LOGGER.info("[Claude client] {} came, which can put a screen up: none came (window open: {}) (Client.listen)", e.getKey(), menu != null); }
-        return true;
+        long end = System.nanoTime() + HALF; if (!turn(end)) return false; List<Runnable> all = new ArrayList<>(); boolean read = true;
+        for (var e : heard.entrySet()) { Heard h = e.getValue(); if (h.run || not != null && h.in == not) continue; var code = Mods.of(e.getKey()); if (code == null) { read = false; break; } all.add(() -> hear(e.getKey(), h, code)); }
+        return (all.isEmpty() || slice(end, () -> all.forEach(Runnable::run))) && read;
+    }
+    private void hear(String cls, Heard h, Mods.Code code) {
+        h.run = true; CustomPacketPayload m = copy(h.what); at(cls); start(code); boolean opens = code.opens().contains(cls);
+        for (String[] by : code.hears().getOrDefault(cls, List.of())) { Paper.M f = paper.find(by[0], by[1], by[2]); if (f == null) continue; Object self = f.is(Opcodes.ACC_STATIC) ? null : by[0].equals(cls) ? m : self(by[0]);
+            hearing = true; String why = run(cls + " came", 1000, () -> paper.run(f, self, given(f.m().desc, m))); hearing = false; if (opens) cant(why); } if (opens && screen == null) ClaudeMod.LOGGER.info("[Claude client] {} came, which can put a screen up: none came (window open: {}) (Client.hear)", cls, menu != null);
+    }
+
+    // ------------------------------------------------------------------ a slice at a time
+
+    /** Half a tick of the server's: as much as he takes of one while he waits for it; and what he takes for what nobody waits for yet. */ private static final long HALF = 25_000_000, BIT = 5_000_000;
+    /** What may be long has a thread of its own, and the server's stands still while it runs: never both at once. At its time it pauses, and goes on from there with the next turn. */
+    private Thread aside; private final Semaphore go = new Semaphore(0), back = new Semaphore(0); private volatile long stop; private volatile boolean through = true; private long rested, took1, most; private int turns, pieces;
+    private boolean slice(long end, Runnable r) { through = false; pieces++; aside = new Thread(() -> { go.acquireUninterruptibly(); try { r.run(); } finally { through = true; back.release(); } }, "claude-client"); aside.setDaemon(true); aside.start(); return turn(end); }
+    /** true: nothing is left of it. */
+    private boolean turn(long end) {
+        if (through) return true; long from = System.nanoTime(); stop = end; go.release();
+        // (only while that thread itself waits: a piece of the world it needs is loaded here. And should it wait for anything else of the server's, that gets its turn too)
+        try { while (!back.tryAcquire(1, TimeUnit.MILLISECONDS)) if (aside.getState() == Thread.State.RUNNABLE) { /* (it works) */ } else if (System.nanoTime() - from > 500_000_000) p.server.pollTask(); else for (var l : p.server.getAllLevels()) l.getChunkSource().pollTask(); } catch (InterruptedException e) { back.acquireUninterruptibly(); Thread.currentThread().interrupt(); }
+        long ns = System.nanoTime() - from; took1 += ns; most = Math.max(most, ns); turns++; return through;
+    }
+    @Override public long pause() { long from = System.nanoTime(); if (Thread.currentThread() != aside || from < stop) return 0; back.release(); go.acquireUninterruptibly(); long ns = System.nanoTime() - from; rested += ns; return ns; }
+    /** Whoever else needs his client now lets it get done first. */
+    private void mine() { if (Thread.currentThread() != aside) while (!turn(Long.MAX_VALUE)) { } }
+    /** From his joining on, what his first window or key would wait for: the start-up of the mods that ask for his keys, and their asking, once, with none of them down (a player's game lets them ask each tick); and each of the server's messages, once. One that puts something before his eyes waits till he looks. */
+    private final Set<String> early = new HashSet<>(); private void ahead() {
+        if (through && (menu != null || screen != null || p.containerMenu != p.inventoryMenu || !down.isEmpty())) return; long end = System.nanoTime() + BIT; if (!turn(end)) return;
+        for (var e : heard.entrySet()) { String cls = e.getKey(); Heard h = e.getValue(); var code = h.run || early.contains(cls) ? null : Mods.of(cls); if (code == null) continue; early.add(cls); slice(end, () -> { if (code.opens().contains(cls)) { at(cls); start(code); } else hear(cls, h, code); }); return; }
+        for (var all : Arrays.asList(Mods.holders(), Mods.wheels())) if (all != null) for (var f : all) { var code = early.contains(f.getFileName()) ? null : Mods.of(f); if (code == null) continue; early.add(f.getFileName()); if (code.holds().isEmpty() && code.wheels().isEmpty()) continue; slice(end, () -> { at((code.holds().isEmpty() ? code.wheels() : code.holds()).get(0)[0]); start(code); key = null; phase = 1; held(code); }); return; }
+        while (!out.isEmpty() && out.peek().getAsBoolean()) out.poll(); // (what those answered the server goes out now, as a player's does)
+        if (took1 > HALF) ClaudeMod.LOGGER.info("[Claude client] ahead of his first window or key: {} piece(s) of the mods' own code run, {} ms of the server's in {} turn(s), {} ms the longest (Client.ahead)", pieces, took1 / 1_000_000, turns, most / 1_000_000); pieces = turns = 0; took1 = most = 0;
     }
     /** Nothing of a click can be before his eyes: no window, none of a mod's own code to run for it, and no message since that shows anything. The rest is run when a screen needs it. */
     boolean still(int since) {
@@ -116,10 +146,10 @@ final class Client implements Paper.World {
     /** The window that's open and the screen the mod draws for it; or the screen a message put up; or none. false: still reading that mod's code, for 30 s at most (4.4 is the longest it has taken). */
     boolean sync() { if (!synced()) { reading(++late); if (late < 600) return false; ClaudeMod.LOGGER.warn("[Claude client] not read after 30 s, he goes on without: window {}, waiting {} (Client.sync)", p.containerMenu.getClass().getName(), heard.entrySet().stream().filter(e -> !e.getValue().run).map(Map.Entry::getKey).toList()); sent.add("the mod's own code is still being read, so what it puts up there can't be shown to you yet"); } late = 0; return true; }
     private boolean synced() {
-        if (screen == null) byServer = false; copies.clear(); AbstractContainerMenu open = p.containerMenu == p.inventoryMenu ? null : p.containerMenu; if (open != null && pack) { pack = false; p.inventoryMenu.removed(p); } if (!listen(open == menu ? null : open)) return false;
+        if (!turn(System.nanoTime() + HALF)) return false; if (screen == null) byServer = false; copies.clear(); AbstractContainerMenu open = p.containerMenu == p.inventoryMenu ? null : p.containerMenu; if (open != null && pack) { pack = false; p.inventoryMenu.removed(p); } if (!listen(open == menu ? null : open)) return false;
         gone();
         if (open == null && screen != null && at != null && at.distSqr(p.blockPosition()) > 9) { at(screen.cls); run("walked off", () -> virtual(screen, "onClose", "()V")); screen = null; } // (no player walks with a screen up)
-        if (open != null && open != menu) { menu = open; screen = front = null; String cls = Type.getInternalName(open.getClass()); if (!Mods.game(cls)) { var code = Mods.of(cls); if (code == null) { menu = null; return false; }
+        if (open != null && open != menu) { menu = open; screen = front = null; String cls = Type.getInternalName(open.getClass()); if (!Mods.game(cls)) { var code = Mods.of(cls); if (code == null || code.file() != null && !started.contains(code.file()) && !slice(System.nanoTime() + HALF, () -> { at(cls); start(code); })) { menu = null; return false; }
                 at(cls); start(code); if (code.file() != null && asked.add(code.file())) for (String[] by : code.windows()) { Paper.M f = paper.find(by[0], by[1], by[2]); if (f != null) run("its windows", 1000, () -> paper.run(f, f.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(f.m().desc, null))); }
                 Fn how = windows.get(type(open)); String made = how != null ? null : paper.line(cls).stream().map(n -> code.draws().getOrDefault(n, List.of()).stream().filter(d -> paper.node(d) != null && (paper.node(d).access & Opcodes.ACC_ABSTRACT) == 0).toList()).filter(l -> !l.isEmpty()).findFirst().filter(l -> l.size() == 1).map(l -> l.get(0)).orElse(null); // (a library registers it its own way: the one screen there is that's made from this window)
                 if (made != null) run("the window", () -> show((Thing) paper.make(made, paper.node(made).methods.stream().filter(m -> m.name.equals("<init>") && Type.getArgumentTypes(m.desc).length == 3 && m.desc.endsWith("Lnet/minecraft/network/chat/Component;)V")).findFirst().orElseThrow().desc, new Object[] {open, p.getInventory(), title == null ? Component.empty() : title}, new Thing(made)))); else if (how == null) ClaudeMod.LOGGER.info("[Claude client] nothing found that draws {}: only its slots are seen (Client.sync)", cls); else run("the window", () -> { if (paper.apply(how, new Object[] {open, p.getInventory(), title == null ? Component.empty() : title}, Type.getObjectType("java/lang/Object")) instanceof Thing s) show(s); }); } front = screen; }
@@ -246,18 +276,19 @@ final class Client implements Paper.World {
     boolean key(String id) { return key(id, down.put(id, p.tickCount) == null ? 0 : 1); }
     /** Those he held no more this tick go up, whatever ended it: the mod hears that too. */
     void lift() { boolean own = false; for (String id : List.copyOf(down.keySet())) if (down.get(id) != p.tickCount) { down.remove(id); if (keys.containsKey(id)) key(id, 2); else own = true; } if (own) held(2);
-        if (down.isEmpty() && !again.isEmpty()) { again.forEach((what, n) -> { if (n > 1) ClaudeMod.LOGGER.info("[Claude client] {} more times while he held a key: {} (Client.lift)", n - 1, what); }); again.clear(); } }
+        if (down.isEmpty() && !again.isEmpty()) { again.forEach((what, n) -> { if (n > 1) ClaudeMod.LOGGER.info("[Claude client] {} more times while he held a key: {} (Client.lift)", n - 1, what); }); again.clear(); } ahead(); }
     /** What goes out and what doesn't goes into the log; the same again while he holds a key (some mods tell their server each tick) is counted there as the key goes up. */ private final Map<String, Integer> again = new LinkedHashMap<>();
     private void log(String what) { if (down.isEmpty() || again.merge(what, 1, Integer::sum) == 1) ClaudeMod.LOGGER.info("[Claude client] {} (Client.send)", what); }
     /** One of the game's own keys held this tick, by its id in the list of controls. Only those he presses himself: where his body jumps on its way no jetpack hears of it. */
     void hold(String id) { down.put("key." + id, p.tickCount); }
     /** The mods that ask the game for its own keys ask now (a jetpack, each tick: is jump down?). now: as for a mod's own. */
-    private long spent; void held(int now) {
+    private long spent, worst; void held(int now) {
         long from = System.nanoTime(); key = null; phase = now; boolean began = false; int asked = 0, late = 0; for (var f : Mods.holders()) { var code = Mods.of(f); if (code == null) late++; else if (!code.holds().isEmpty()) asked++; if (code == null || code.holds().isEmpty() || down.keySet().stream().anyMatch(id -> keys.get(id) == f) /* (it was asked for that one) */) continue;
             if (!started.contains(f)) { if (began) continue; began = true; } at(code.holds().get(0)[0]); start(code); // (one start-up a tick, the server ticks on meanwhile)
-            for (String[] by : code.holds()) { Paper.M m = now == 1 && by[2].contains("/InputEvent") ? null : paper.find(by[0], by[1], by[2]); if (m != null) run("the keys he holds, in " + by[0], 1000, () -> paper.run(m, m.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(by[2], null))); /* (what trips there goes into the log: most of them have nothing to do with what he wants) */ } } flush();
-        spent += System.nanoTime() - from; if (now == 2) { ClaudeMod.LOGGER.info("[Claude client] a key of the game's is up again: {} mod(s) asked for it, {} more were still being read and heard nothing, {} ms of the server's since the last (Client.held)", asked, late, spent / 1_000_000); spent = 0; }
+            held(code); } flush();
+        long ns = System.nanoTime() - from; spent += ns; worst = Math.max(worst, ns); if (now == 2) { ClaudeMod.LOGGER.info("[Claude client] a key of the game's is up again: {} mod(s) asked for it, {} more were still being read and heard nothing, {} ms of the server's since the last, {} ms the longest tick (Client.held)", asked, late, spent / 1_000_000, worst / 1_000_000); spent = worst = 0; }
     }
+    private void held(Mods.Code code) { for (String[] by : code.holds()) { Paper.M m = phase == 1 && by[2].contains("/InputEvent") ? null : paper.find(by[0], by[1], by[2]); if (m != null) run("the keys he holds, in " + by[0], 1000, () -> paper.run(m, m.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(by[2], null))); /* (what trips there goes into the log: most of them have nothing to do with what he wants) */ } }
     private boolean down(String id) { return down.containsKey(id) || id.equals("key.sneak") && (shift || p.isShiftKeyDown()); }
     /** What the game's code calls its keys, and what they're called in its list where that's another word. */
     private static final Map<String, String> CALLED = Map.of("keyUp", "forward", "keyDown", "back", "keyShift", "sneak", "up", "forward", "down", "back", "jumping", "jump", "shiftKeyDown", "sneak");
@@ -285,8 +316,8 @@ final class Client implements Paper.World {
     /** null: it ran through; else why not. */
     private String run(String what, int most, Runnable r) {
         String why = null;
-        long from = System.nanoTime(); paper.budget(most); try { r.run(); } catch (RuntimeException | Error e) { if (e instanceof OutOfMemoryError) throw e; dull(what, e); why = e instanceof Paper.Enough ? SLOW : e.getMessage() == null ? e.toString() : e.getMessage(); } // (a mod's code that trips here is one screen less, never the server's end)
-        long ms = (System.nanoTime() - from) / 1_000_000; if (ms > 50) ClaudeMod.LOGGER.info("[Claude client] {} took {} ms (Client.run)", what, ms); if (!paper.guessed.isEmpty() && dull.add(what + paper.guessed)) ClaudeMod.LOGGER.info("[Claude client] {}: taken as no, for want of knowing: {} (Client.run)", what, paper.guessed); return why;
+        mine(); long from = System.nanoTime() - rested; paper.budget(most); try { r.run(); } catch (RuntimeException | Error e) { if (e instanceof OutOfMemoryError) throw e; dull(what, e); why = e instanceof Paper.Enough ? SLOW : e.getMessage() == null ? e.toString() : e.getMessage(); } // (a mod's code that trips here is one screen less, never the server's end)
+        long ms = (System.nanoTime() - rested - from) / 1_000_000; if (ms > 50) ClaudeMod.LOGGER.info("[Claude client] {} took {} ms (Client.run)", what, ms); if (!paper.guessed.isEmpty() && dull.add(what + paper.guessed)) ClaudeMod.LOGGER.info("[Claude client] {}: taken as no, for want of knowing: {} (Client.run)", what, paper.guessed); return why;
     }
     private void dull(String what, Throwable e) { Throwable at = e instanceof Paper.Thrown t && t.what instanceof Throwable x ? x : e; if (dull.add(what + e.getMessage())) ClaudeMod.LOGGER.info("[Claude client] {} stopped short: {} (Client.run)", what, e instanceof Paper.Stop x ? (x instanceof Paper.Enough ? "too long" : x.getMessage()) + ", in " + String.join(" < ", x.in) : e.toString(), at instanceof Error || !(e instanceof Paper.Thrown || e instanceof Paper.Enough) ? at : null); }
     private Object virtual(Thing t, String name, String desc, Object... a) { return paper.call(Opcodes.INVOKEVIRTUAL, t.cls, name, desc, t, a); }
@@ -295,11 +326,15 @@ final class Client implements Paper.World {
     private final Set<Object> started = new HashSet<>();
     /** A mod's start-up as a player's game does it, the part no server does. */
     private void start(Mods.Code code) {
-        if (code.file() == null || !started.add(code.file())) return; paper.starting = true; paper.ease = 1; long from = System.nanoTime();
+        if (code.file() == null) return; if (started.add(code.file())) starts(code);
+        if (listed()) for (var e : unread) if (e.getKey() == code.file()) { unread.remove(e); makes(e); break; } // (its message may have started it before anyone knew which mods have keys: then it makes them now)
+    }
+    private void starts(Mods.Code code) {
+        paper.starting = true; paper.ease = 1; long from = System.nanoTime() - rested;
         for (String[] by : code.starts()) if (by.length == 1) run(by[0] + " starting up", 300, () -> paper.halves(by[0], c -> Mods.file(c) == home)); else if (by[1].equals("<init>")) run(by[0] + " starting up", 300, () -> paper.make(by[0], by[2], given(by[2], null), new Thing(by[0])));
         else { Paper.M f = paper.find(by[0], by[1], by[2]); if (f != null) run(by[0] + " setting up", 300, () -> paper.run(f, f.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(f.m().desc, null))); }
-        paper.starting = false; paper.ease = 0; if (listed()) for (var e : List.copyOf(unread)) if (e.getKey() == code.file() && unread.remove(e)) makes(e);
-        ClaudeMod.LOGGER.info("[Claude client] {} started up as a player's game does: {} piece(s) of code, {} ms (Client.start)", code.file().getFileName(), code.starts().size(), (System.nanoTime() - from) / 1_000_000);
+        paper.starting = false; paper.ease = 0;
+        ClaudeMod.LOGGER.info("[Claude client] {} started up as a player's game does: {} piece(s) of code, {} ms (Client.start)", code.file().getFileName(), code.starts().size(), (System.nanoTime() - rested - from) / 1_000_000);
     }
     /** That class's own object, if the start-up made one. */
     private Thing self(String cls) { Thing t = paper.born.get(cls); return t != null ? t : blank(cls); }
@@ -333,7 +368,7 @@ final class Client implements Paper.World {
     /** Client code of another mod that rewrites the game's own widgets: here they're as the game has them, so it can't run; it's known by its calls. */
     @Override public boolean strange(String cls) { return Mods.file(cls) != home && Mods.rewrites(Mods.file(cls)) && (paper.only(cls) || paper.drawn(cls)); }
     /** From here on it's that class's mod whose code runs, with what it kept from before. */
-    void at(String cls) { home = Mods.file(cls); paper = papers.computeIfAbsent(home == null ? "" : home, k -> new Paper(this)); }
+    void at(String cls) { mine(); home = Mods.file(cls); paper = papers.computeIfAbsent(home == null ? "" : home, k -> new Paper(this)); }
 
     @Override public boolean his(Object o) { return o instanceof Thing || his.contains(o); }
     @Override public void lent(Object o) { if (!(o == null || o instanceof String || o instanceof Number || his(o))) lent.add(o); }
@@ -354,7 +389,7 @@ final class Client implements Paper.World {
         if (e instanceof net.neoforged.neoforge.entity.IEntityWithComplexSpawn from && c instanceof net.neoforged.neoforge.entity.IEntityWithComplexSpawn to) { var buf = new RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), p.registryAccess(), ConnectionType.NEOFORGE); try { from.writeSpawnData(buf); to.readSpawnData(buf); } finally { buf.release(); } }
         return c;
     }
-    private static final java.util.regex.Pattern READS = java.util.regex.Pattern.compile("(get|is|has|can|may|should|contains|count|size|length|stream|iterator|next|list|find|test|match|equals|hashCode|compare|to[A-Z]|as[A-Z]|of|name|value|key|id|type|level|position|blockPosition|chunkPosition|distance|closer|eye|registr|holder|lookup|access|copy|entr|forEach|map|filter|or[A-Z]|if[A-Z]|apply|ordinal|empty|identity|first|last|peek|any|all|none|item|built|block|slot|stack|title|text|display|color|describe|resolve|search|calculate|compute[A-Z](?!fAbsent|fPresent)|max|min|x$|y$|z$|above|below|relative|offset|center|sub|index|char|split|format|supplier|components|dimension|rotat).*");
+    private static final java.util.regex.Pattern READS = java.util.regex.Pattern.compile("(get|is|has|can|may|should|contains|count|size|length|stream|iterator|next|list|find|test|match|equals|hashCode|compare|to[A-Z]|as[A-Z]|of|name|value|key|id|type|level|position|blockPosition|chunkPosition|distance|closer|eye|registr|holder|lookup|access|copy|entr|forEach|map|filter|or[A-Z]|if[A-Z]|apply|ordinal|empty|identity|first|last|peek|any|all|none|item|built|block|slot|stack|title|text|display|color|describe|resolve|search|calculate|compute[A-Z](?!fAbsent|fPresent)|max|min|x$|y$|z$|above|below|relative|offset|center|sub|index|char|split|format|supplier|component(s|\\d)|dimension|rotat).*");
     private static final java.util.regex.Pattern DOES = java.util.regex.Pattern.compile("(add|put|remove|clear|set|poll|push|pop|offer|retain|replace|merge|compute|sort|drain|fill|swap|append|insert|increment|decrement|getAnd[A-Z]|update|accumulate|getOr(Create|Compute|Put)|register|unregister|send|broadcast|schedule|submit|run|start|stop|load|save|write|delete|reset|init|bootstrap|post|fire|execute|enqueue|teleport|kill|drop|give|spawn|open|close).*");
     private static final java.util.regex.Pattern KEEP_OUT = java.util.regex.Pattern.compile("java/(lang/(Thread|Runtime|Process|ClassLoader|Module|System|reflect/|invoke/)|io/(File|Random)|nio/(file|channels)/|net/|util/concurrent/(CompletableFuture|Exec|Fork|Thread|Future)|util/(Timer|ServiceLoader|logging/)|sql/|awt/|rmi/).*|javax/.*|org/slf4j/.*|org/apache/.*|com/sun/.*|sun/.*|net/neoforged/fml/loading/progress/.*");
     private final Map<Object, Object> apart = new com.google.common.collect.MapMaker().weakKeys().makeMap();
@@ -364,14 +399,16 @@ final class Client implements Paper.World {
         try { var c = on.getClass().getConstructor(); mine = c.newInstance(); } catch (ReflectiveOperationException | RuntimeException e) { mine = on instanceof Map<?, ?> ? new LinkedHashMap<>() : on instanceof Set<?> ? new LinkedHashSet<>() : on instanceof List<?> ? new ArrayList<>() : on instanceof com.google.common.collect.SetMultimap<?, ?> ? com.google.common.collect.LinkedHashMultimap.create() : on instanceof com.google.common.collect.ListMultimap<?, ?> ? com.google.common.collect.ArrayListMultimap.create() : null; }
         if (mine != null) { apart.put(on, mine); his.add(mine); } return mine;
     }
-    @Override public boolean asks(String name) { return READS.matcher(name).matches() && !DOES.matcher(name).matches(); }
-    @Override public boolean may(Object on, String owner, String name) {
-        boolean ok = on == null ? name.equals("<init>") || !DOES.matcher(name).matches() || owner.startsWith("java/") || owner.startsWith("com/google/common/") || owner.startsWith("it/unimi/")
+    /** What a mod adds to the game's own classes goes by its own short name and a "$" first: what it does is said behind that. (Kotlin hangs the file's name behind one: no capital in it.) */ private static final java.util.regex.Pattern ADDED = java.util.regex.Pattern.compile("[a-z][a-z0-9_]*\\$(get|set|is|has|[a-z]+[A-Z][A-Za-z0-9]*)");
+    private static String plain(String name) { return ADDED.matcher(name).matches() ? name.substring(name.indexOf('$') + 1) : name; }
+    @Override public boolean asks(String name) { name = plain(name); return READS.matcher(name).matches() && !DOES.matcher(name).matches(); }
+    @Override public boolean may(Object on, String owner, String called) { String name = plain(called);
+        boolean ok = on == null ? name.equals("<init>") || !DOES.matcher(name).matches() || Paper.LIB.matcher(owner).matches()
                 : his.contains(on) || on instanceof Collection<?> || on instanceof Map<?, ?> ? his.contains(on) || !DOES.matcher(name).matches()
                 : on instanceof String || on instanceof java.math.BigDecimal || on instanceof java.util.stream.BaseStream<?, ?> || on instanceof FormattedText || on instanceof net.minecraft.network.chat.Style ? !name.equals("remove")
                 : on.getClass().getName().startsWith("java.") || on instanceof java.util.Iterator<?> || on instanceof java.util.function.Supplier<?> ? !DOES.matcher(name).matches()
                 : READS.matcher(name).matches() && !DOES.matcher(name).matches();
-        if (!ok && !bare(on) && dull.add(owner + "." + name)) ClaudeMod.LOGGER.info("[Claude client] not run for him: {}.{} on {}, it may change what's the server's (Client.may)", owner, name, on == null ? "nothing" : on.getClass().getSimpleName()); return ok;
+        if (!ok && !bare(on) && dull.add(owner + "." + called)) ClaudeMod.LOGGER.info("[Claude client] not run for him: {}.{} on {}, it may change what's the server's (Client.may)", owner, called, on == null ? "nothing" : on.getClass().getSimpleName()); return ok;
     }
     @Override public boolean window(Object[] a) {
         Fn how = null; for (Object o : a) if (o instanceof Fn f && f.as.getArgumentTypes().length == 3) how = f; if (how == null) return false;

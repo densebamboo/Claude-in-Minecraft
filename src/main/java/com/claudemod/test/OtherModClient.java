@@ -19,7 +19,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 final class OtherModClient {
     private OtherModClient() {}
-    static final KeyMapping MARK = new KeyMapping("key.othermod.mark", 77, "othermod"), CHEAT = new KeyMapping("key.othermod.cheat", 78, "othermod"), BELT = new KeyMapping("key.othermod.belt", 66, "othermod"), PAGER = new KeyMapping("key.othermod.pager", 80, "othermod"), PANORAMA = new KeyMapping("key.othermod.panorama", 79, "othermod"), HOVER = new KeyMapping("key.othermod.hover", 72, "othermod"), /* (on shift, as some mods lay theirs) */ TURN = new KeyMapping("key.othermod.turn", 340, "othermod");
+    static final KeyMapping MARK = new KeyMapping("key.othermod.mark", 77, "othermod"), CHEAT = new KeyMapping("key.othermod.cheat", 78, "othermod"), BELT = new KeyMapping("key.othermod.belt", 66, "othermod"), PAGER = new KeyMapping("key.othermod.pager", 80, "othermod"), PANORAMA = new KeyMapping("key.othermod.panorama", 79, "othermod"), HOVER = new KeyMapping("key.othermod.hover", 72, "othermod"), KEEP = new KeyMapping("key.othermod.keep", 75, "othermod"), /* (on shift, as some mods lay theirs) */ TURN = new KeyMapping("key.othermod.turn", 340, "othermod");
 
     static final class VaultScreen extends AbstractContainerScreen<OtherMod.VaultMenu> {
         java.util.List<ItemStack> list = java.util.List.of(); VaultScreen(OtherMod.VaultMenu m, Inventory inv, Component title) { super(m, inv, title); }
@@ -33,6 +33,7 @@ final class OtherModClient {
     static void key(InputEvent.Key e) {
         var mc = Minecraft.getInstance(); if (mc.player == null) return;
         if (MARK.consumeClick() && mc.player.getMainHandItem().getItem() instanceof OtherModSends.Chart && mc.hitResult instanceof BlockHitResult hit) PacketDistributor.sendToServer(new OtherModSends.Mark(hit.getBlockPos()));
+        if (KEEP.consumeClick() && mc.player instanceof OtherModSends.Keeps k) { boolean on = !k.othermod$isKept(); k.items$setKept(on); PacketDistributor.sendToServer(new OtherModSends.Deal(on ? "keep" : "keep no more", 1)); }
         if (BELT.consumeClick()) OtherModSends.half.sender().send(mc.player.containerMenu.getCarried());
         if (CHEAT.consumeClick()) if (mc.player.getMainHandItem().is(net.minecraft.world.item.Items.STICK)) PacketDistributor.sendToServer(new OtherModSends.Grant(mc.player.getMainHandItem())); else mc.setScreen(new Cheats());
     }
@@ -154,6 +155,7 @@ final class OtherModClient {
         var mc = Minecraft.getInstance(); if (mc.player != null && mc.player.getVehicle() instanceof OtherModSends.Craft c && mc.player.tickCount % 5 == 0) PacketDistributor.sendToServer(new OtherModSends.Drive(c.getId(), (byte) (mc.options.keyUp.isDown() ? 1 : mc.options.keyDown.isDown() ? 2 : 0)));
     }
     /** What the server's messages put up here (they'd be registered from this side). */
+    private static int leafed; static void digest(OtherModSends.Digest m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) { long from = System.nanoTime(); while (System.nanoTime() - from < 250_000_000L) leafed++; PacketDistributor.sendToServer(new OtherModSends.Deal("digest", m.pages())); }
     static void stations(OtherModSends.Stations m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) { Minecraft.getInstance().setScreen(new StationList(m)); }
     static void ledger(OtherModSends.OpenLedger m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) { Minecraft.getInstance().setScreen(new LedgerScreen(m.at())); }
     static void desk(OtherModSends.OpenDesk m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) {

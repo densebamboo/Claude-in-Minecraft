@@ -12,6 +12,7 @@
     "HisLaunchMixin",
     "HisRocketMixin",
     "HisTickMixin",
+    "KeepsMixin",
     "MapSearchMixin",
     "SetDownMixin",
     "StickMixin",

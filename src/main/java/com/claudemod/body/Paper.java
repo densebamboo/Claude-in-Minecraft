@@ -71,6 +71,8 @@ public final class Paper {
         boolean beside(Object on);
         /** An empty list of the server's that his client fills for itself: his own in its place from now on. null: it's none, or not empty. */
         Object apart(Object on);
+        /** Between two steps of what it runs: the server's thread may be wanted elsewhere by now. How long it stood still there, ns. */
+        long pause();
         /** By its name it only answers. */
         boolean asks(String name);
         /** Instead of a real call; NO to make the call. */
@@ -81,7 +83,7 @@ public final class Paper {
     static final Object NO = new Object();
 
     private final World w; private final ClassLoader loader = Paper.class.getClassLoader();
-    private final Map<String, Optional<ClassNode>> nodes = new HashMap<>(); private final Map<String, Boolean> only = new HashMap<>(), drawn = new HashMap<>(); private final Map<String, Optional<Class<?>>> real = new HashMap<>();
+    /** Only read, so one for all of them: a big class is long to parse, and large. */ private static final Map<String, Optional<ClassNode>> NODES = new java.util.concurrent.ConcurrentHashMap<>(); private final Map<String, Boolean> only = new HashMap<>(), drawn = new HashMap<>(); private final Map<String, Optional<Class<?>>> real = new HashMap<>();
     private final Map<String, Optional<M>> finds = new HashMap<>(); private final Map<String, Optional<Method>> methods = new HashMap<>(); private final Map<String, Object> statics = new HashMap<>(); private final Set<String> begun = new HashSet<>(); private final Map<String, Boolean> own = new HashMap<>();
     /** What he set on things of the server's, and what stood there then: never written there, and it counts until the server puts something else there itself. */ private final Map<Object, Map<String, Object[]>> beside = new com.google.common.collect.MapMaker().weakKeys().makeMap(); private final Set<String> asOne = new HashSet<>();
     private long left, until; private int deep; private String dark = ""; /** What it had to decide on without knowing it. */ final Set<String> guessed = new java.util.LinkedHashSet<>(); private final Set<String> heavy = new HashSet<>();
@@ -89,12 +91,13 @@ public final class Paper {
     /** It's a mod's start-up that runs: its objects are made here and not for real. */ boolean starting; /** 1: a line that trips is one line less, not the end; 2: and it's only drawn, so nothing gets its name by it. 0 for whatever a hand of his sets off: that runs as it's written or not at all. */ int ease; /** A line was left out since it was last given time: what comes after may stand on nothing. */ boolean gaps; /** What that made, by its class. */ final Map<String, Thing> born = new HashMap<>();
 
     /** From here on it may run that long, on the server's own thread. */
+    /** Above 0: called back from the server's own code, and what that holds meanwhile another may wait for: no pause in there. */ private int within; private long rest() { return within > 0 ? 0 : w.pause(); }
     void budget(int ms) { gaps = false; guessed.clear(); left = 20_000_000; until = System.nanoTime() + ms * 1_000_000L; deep = 0; }
 
     // ------------------------------------------------------------------ classes
 
     ClassNode node(String cls) {
-        return nodes.computeIfAbsent(cls, k -> { byte[] b = k.startsWith("[") ? null : w.bytes(k); if (b == null) return Optional.empty(); ClassNode c = new ClassNode(); try { new ClassReader(b).accept(c, ClassReader.SKIP_FRAMES); } catch (RuntimeException e) { return Optional.empty(); } return Optional.of(c); }).orElse(null);
+        var had = NODES.get(cls); if (had != null) return had.orElse(null); byte[] b = cls.startsWith("[") ? null : w.bytes(cls); ClassNode c = b == null ? null : new ClassNode(); if (b != null) try { new ClassReader(b).accept(c, ClassReader.SKIP_FRAMES); } catch (RuntimeException e) { c = null; } NODES.put(cls, Optional.ofNullable(c)); if (c != null) until += rest(); return c;
     }
     /** The loader's own widgets: its file has them on a server too, so they're read and run as a mod's are. */
     static final String LOADER = "net/neoforged/neoforge/client/gui/widget/";
@@ -144,7 +147,7 @@ public final class Paper {
         var had = real.get(cls); if (had != null) return had.orElse(null); Class<?> c = null;
         if (cls.startsWith("[")) { Type t = Type.getObjectType(cls), e = t.getElementType(); Class<?> k = e.getSort() == Type.OBJECT ? real(e.getInternalName()) : prim(e); if (k != null) c = Array.newInstance(k, new int[t.getDimensions()]).getClass(); }
         else if (!only(cls) && (c = loaded(cls)) == null) if (loud(cls)) return null; /* (asked anew each time: the server may load it yet) */ else try { c = Class.forName(cls.replace('/', '.'), false, loader); } catch (Exception | Error e) { if (e instanceof VirtualMachineError v) throw v; /* (none on a server; mixin answers with an Error of its own) */ }
-        real.put(cls, Optional.ofNullable(c)); return c;
+        real.put(cls, Optional.ofNullable(c)); until += rest(); return c;
     }
     private static Class<?> prim(Type t) { return switch (t.getSort()) { case Type.INT -> int.class; case Type.BOOLEAN -> boolean.class; case Type.LONG -> long.class; case Type.FLOAT -> float.class; case Type.DOUBLE -> double.class; case Type.BYTE -> byte.class; case Type.CHAR -> char.class; case Type.SHORT -> short.class; default -> void.class; }; }
     /** Its class and those it extends, as far as they can be read; the last is the game's, or one that can't be run here. */
@@ -224,13 +227,13 @@ public final class Paper {
             if (m.getDeclaringClass() == Object.class) return switch (m.getName()) { case "equals" -> self == a[0]; case "hashCode" -> System.identityHashCode(self); default -> f.itf; };
             if (!m.getName().equals(f.sam)) return m.isDefault() ? InvocationHandler.invokeDefault(self, m, a) : null;
             for (int i = 0; i < a.length; i++) if (m.getParameterTypes()[i].isPrimitive()) a[i] = whole(a[i]);
-            Object r = apply(f, a, Type.getType(m.getReturnType())); return m.getReturnType() == void.class ? null : given(r, m.getReturnType()) instanceof Object g && g != NO ? g : null; };
+            Object r; within++; try { r = apply(f, a, Type.getType(m.getReturnType())); } finally { within--; } return m.getReturnType() == void.class ? null : given(r, m.getReturnType()) instanceof Object g && g != NO ? g : null; };
         return f.proxy = Proxy.newProxyInstance(k.getClassLoader() == null ? loader : k.getClassLoader(), new Class<?>[] {k}, h);
     }
 
     /** A call into what the server has too. */
     private Object real(Object on, String owner, String name, String desc, Object[] a) { return real(on, owner, name, desc, a, on == null || w.his(on)); }
-    /** Lists and the like: his own may well hold what's the server's. */ private static final java.util.regex.Pattern LIB = java.util.regex.Pattern.compile("(java|com/google/common|it/unimi)/.*");
+    /** Lists and the like: his own may well hold what's the server's. */ static final java.util.regex.Pattern LIB = java.util.regex.Pattern.compile("(java|com/google/common|it/unimi|kotlin/collections)/.*");
     private Object real(Object on, String owner, String name, String desc, Object[] a, boolean made) { Object r = ask(on, owner, name, desc, a, made); return r == NO ? w.none(Type.getReturnType(desc)) : r; }
     /** What the server's code couldn't do, for want of what only a player's game has: a method, and whose. That's so as long as the server runs, and Java would look for the class anew each time, an ERROR in the server's log for each. */
     private static final Set<Object> LACKS = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -386,7 +389,7 @@ public final class Paper {
         for (int pc = start; ; ) try {
             while (true) {
                 if (pc >= stop) return null;
-                if (--left < 0 || (left & 1023) == 0 && System.nanoTime() > until) throw new Enough(); AbstractInsnNode x = code.get(pc++); int op = x.getOpcode(); if (op < 0) continue;
+                if (--left < 0 || (left & 1023) == 0 && System.nanoTime() > (until += rest())) throw new Enough(); AbstractInsnNode x = code.get(pc++); int op = x.getOpcode(); if (op < 0) continue;
                 switch (x.getType()) {
                     case AbstractInsnNode.INT_INSN -> { int n = ((IntInsnNode) x).operand; if (op == Opcodes.NEWARRAY) { int size = num(s.pop()); s.push(Array.newInstance(switch (n) { case Opcodes.T_BOOLEAN -> boolean.class; case Opcodes.T_CHAR -> char.class; case Opcodes.T_FLOAT -> float.class; case Opcodes.T_DOUBLE -> double.class; case Opcodes.T_BYTE -> byte.class; case Opcodes.T_SHORT -> short.class; case Opcodes.T_LONG -> long.class; default -> int.class; }, size)); w.own(s.top()); } else s.push(n); }
                     case AbstractInsnNode.VAR_INSN -> { int v = ((VarInsnNode) x).var; if (op <= Opcodes.ALOAD) s.push(l[v]); else l[v] = s.pop(); }

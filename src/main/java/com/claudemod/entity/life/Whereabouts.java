@@ -250,7 +250,7 @@ public final class Whereabouts {
         Perception.heard(lv, Vec3.atCenterOf(e.getPos()), p, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(snd.getBreakSound()), SoundSource.BLOCKS, (snd.getVolume() + 1f) / 2f);
     }
     public static void onPlace(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent e) {
-        works(e.getEntity(), e.getLevel(), e.getPos(), e.getPlacedBlock(), false); if (e.getEntity() instanceof ClaudeEntity g && e.getLevel() instanceof ServerLevel lv) hides(g, lv, e.getPos());
+        works(e.getEntity(), e.getLevel(), e.getPos(), e.getPlacedBlock(), false); if (e.getEntity() instanceof ClaudeEntity g && e.getLevel() instanceof ServerLevel lv) shuts(g, lv, e.getPos());
         if (!(e.getEntity() instanceof ServerPlayer p) || p instanceof ClaudeEntity || !(e.getLevel() instanceof ServerLevel lv)) return;
         var snd = e.getPlacedBlock().getSoundType();
         Perception.heard(lv, Vec3.atCenterOf(e.getPos()), p, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(snd.getPlaceSound()), SoundSource.BLOCKS, (snd.getVolume() + 1f) / 2f);
@@ -298,21 +298,25 @@ public final class Whereabouts {
         if (p.isShiftKeyDown() == d.down) return; d.down = !d.down; if (!d.down || !sees) return;
         d.crouches = now - d.crouched <= 40 ? d.crouches + 1 : 1; d.crouched = now; if (d.crouches > 1) d.act(now, now); // (once: they stand at an edge)
     }
-    /** A block he has just set takes somebody out of his sight: whom, and where their name tag is (stage 3388). Whether they're shut in is his to see. */
-    private static void hides(ClaudeEntity g, ServerLevel level, BlockPos at) {
-        Vec3 eye = g.getEyePosition();
+    /** A block he has just set closes the last way out for somebody he sees, or whose name tag he sees, these ten seconds (main, 12-25, 03:35; stage 3388). With him in there too it's no case. */
+    private static void shuts(ClaudeEntity g, ServerLevel level, BlockPos at) {
         for (ServerPlayer p : level.players()) {
-            Does d = does(g, p); if (d == null || g.mind == null || !Perception.seesNow(g, p) || !d.fresh("hid", now(g))) continue;
-            List<Vec3> of = java.util.stream.Stream.of(0.1, 0.9, (double) p.getEyeHeight()).map(y -> p.position().add(0, y, 0)).toList();
-            if (of.stream().noneMatch(to -> new net.minecraft.world.phys.AABB(at).clip(eye, to).isPresent()) || of.stream().anyMatch(to -> Perception.clear(level, eye, to))) continue;
-            d.said.put("hid", now(g)); d.said.remove("tag"); String tag = tag(g, p, true);
-            g.mind.event("[world] " + Tools.block(g, at) + ", which you've just set, stands between you and " + p.getGameProfile().getName() + (p == g.owner() ? ", who you're with" : "") + (tag == null ? ": you don't see them any more." : ": you see only " + tag + "."), true);
+            if (p == g || p.isSpectator() || g.mind == null || !Mind.on(g)) continue; Spot s = of(g, p); if (s == null || s.how == How.HEARD || s.dim != level.dimension() || now(g) - s.time > Perception.SEEN_MEMORY) continue;
+            Set<BlockPos> in = room(level, p.blockPosition(), null), was = in == null ? null : room(level, p.blockPosition(), at); if (in == null || in.contains(g.blockPosition()) || !in.contains(BlockPos.containing(s.at)) || was != null && !was.contains(g.blockPosition())) continue;
+            g.mind.event("[world] " + p.getGameProfile().getName() + (p == g.owner() ? ", who you're with," : "") + " is shut in behind " + Tools.block(g, at) + ", which you've just set: at " + Job.xyz(p.blockPosition()) + ".", true);
         }
     }
+    /** Where somebody can stand and walk to from there, that cell taken as open; null: more than 48 cells, no small closed space. What opens by hand is a way. */
+    private static Set<BlockPos> room(ServerLevel level, BlockPos from, BlockPos open) {
+        java.util.function.Predicate<BlockPos> free = q -> { BlockState b = level.getBlockState(q); return q.equals(open) || b.hasProperty(net.minecraft.world.level.block.state.properties.BlockStateProperties.OPEN) || b.getCollisionShape(level, q).isEmpty(); };
+        Set<BlockPos> in = new HashSet<>(Set.of(from)); var next = new java.util.ArrayDeque<>(in);
+        while (!next.isEmpty()) { BlockPos q = next.poll(); for (var d : net.minecraft.core.Direction.values()) { BlockPos n = q.relative(d); if (in.contains(n) || !free.test(n) || !free.test(n.above())) continue; if (in.size() == 48) return null; in.add(n); next.add(n); } }
+        return in;
+    }
     /** Of somebody he doesn't see: their name tag, which shows through walls, and where it is, once a minute. Null: he doesn't see it, or has it already. */
-    public static String tag(ClaudeEntity g, ServerPlayer p, boolean hidden) {
-        Does d = does(g, p); if (d == null || p.isSpectator() || !hidden && seesNow(g, p) || Perception.taggedWithin(g, p, 8) == null || !d.fresh("tag", now(g))) return null;
-        d.said.put("tag", now(g)); return "their name tag, through what's between you, " + (int) p.distanceTo(g) + " off, at " + Job.xyz(p.blockPosition());
+    public static String tag(ClaudeEntity g, ServerPlayer p) {
+        Does d = does(g, p); if (d == null || p.isSpectator() || seesNow(g, p) || Perception.taggedWithin(g, p, 8) == null || !d.fresh("tag", now(g))) return null;
+        d.said.put("tag", now(g)); return "their name tag: " + (int) p.distanceTo(g) + " " + Perception.compass(g.position(), p.position()) + ", at " + Job.xyz(p.blockPosition());
     }
     /** A stretch of somebody's work as he saw it: dug or set, how many of what, the box it's in, from when to when. */
     private static final class Work {

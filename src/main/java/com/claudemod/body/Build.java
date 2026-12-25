@@ -81,7 +81,7 @@ final class Build implements Move {
                 if (prop == null || with == null) { prop = null; left.put(at, "there's nothing beside it to set it against" + (with == null ? ", and no stone or dirt to spare on you for a block that would" : "")); continue; }
                 ClaudeMod.LOGGER.info("[Claude body] building: {} hangs free, {} at {} to set it against (Build.tick)", Job.xyz(at), Job.id(with), Job.xyz(prop)); now = new Place(prop, (BlockItem) with, s -> true, Job.id(with), foot); continue;
             }
-            if (!tidied) { now = new Tidy(p -> !before.contains(p)); continue; }
+            if (!tidied) { now = new Tidy(p -> !before.contains(p), true); continue; }
             var off = cells.keySet().stream().filter(p -> !right(g, p, cells.get(p))).toList(); if (off.isEmpty()) return End.done("all " + cells.size() + " cells as drawn");
             var seen = off.stream().filter(p -> Way.seen(g, p)).toList(); String says = cells.size() - off.size() + " of " + cells.size() + " cells as drawn" + lacks() + (seen.size() < off.size() ? ", " + (off.size() - seen.size()) + " you haven't seen" : ""); BlockPos p = Stream.concat(seen.stream(), off.stream()).filter(left::containsKey).findFirst().orElse(seen.isEmpty() ? null : seen.get(0)); if (p == null) return End.cant(says);
             return End.cant(says + ". Not at " + Job.xyz(p) + ": " + left.getOrDefault(p, cells.get(p).getState().isAir() || g.getInventory().contains(t -> t.is(cells.get(p).getState().getBlock().asItem())) ? "there's " + Way.name(l.getBlockState(p)) : "there's no " + Job.id(cells.get(p).getState().getBlock().asItem()) + " left on you for it"));

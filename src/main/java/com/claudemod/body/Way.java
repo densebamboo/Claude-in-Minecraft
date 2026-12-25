@@ -440,7 +440,7 @@ final class Way {
     private double sore; // (hurt before this way began)
     double spare = -1; private double least = 1e9; private String steep = "";
     /** A fall he leaves out, for him to hear of: of all such the one that'd bring him nearest. */
-    private void steep(Step s, double deep, int x, int y, int z, Cell d, double all) { double to = left(x, y, z, d, stone); if (to < least && into == null) { least = to; steep = ". From " + Job.xyz(s.cell()) + " it's " + Math.round(deep) + " down to " + x + " " + y + " " + z + ", and that fall takes " + Math.round(all) + " of your " + Math.round(body.reflex.has()) + " health"; } }
+    private void steep(Step s, double deep, int x, int y, int z, Cell d, double all) { double to = left(x, y, z, d, stone); if (to < least && into == null) { least = to; steep = ". Your way leaves out the drop from " + Job.xyz(s.cell()) + " to " + x + " " + y + " " + z + ", " + Math.round(deep) + " deep: it would take " + Math.round(all) + " of your " + Math.round(body.reflex.has()) + " health"; } } // ("From ... it's 13 down to ..., and that fall takes 10 of your 20 health. You go on.": ten times in dragon run 7 he read that he'd take it, and stopped twice)
     /** Off an edge, down to what's under it: water at any depth, ground as deep as he can spare the health for. */
     private void down(Step s, int x, int z, double h, double ticks) {
         boolean by = Math.abs(x - me.getX()) <= 1 && Math.abs(z - me.getZ()) <= 1;

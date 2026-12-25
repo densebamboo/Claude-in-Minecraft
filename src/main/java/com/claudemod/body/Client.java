@@ -248,6 +248,15 @@ final class Client implements Paper.World {
         took = false; key = id; phase = now; clicked.clear(); if (!code.keys().isEmpty()) at(code.keys().get(0)[0]); start(code); for (String[] by : code.keys()) { boolean up = by[2].contains("/ScreenEvent"), event = by[2].contains("/client/event/"); if (took && !event) break; if (by[2].contains("/InputEvent$Mouse") || now == 1 && by[2].contains("/InputEvent")) continue; if (up != (screen != null) && (up || !event || by[2].contains("TickEvent"))) continue; /* (with a screen up the game counts no presses, and only then does it ask the screen) */ Paper.M f = paper.find(by[0], by[1], by[2]); if (f == null) continue; String why = run("the key " + id, 1000, () -> paper.run(f, f.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(f.m().desc, null))); if (took) cant(why); } key = null; if (now == 0) ClaudeMod.LOGGER.info("[Claude client] the key {}: {} piece(s) of code listen, {} (Client.key)", id, code.keys().size(), took ? "taken" : "none took it"); return took;
     }
 
+    /** The code of every mod that listens for the wheel is read, and has started up, one a tick (the server ticks on meanwhile). */
+    boolean wheels() { var all = Mods.wheels(); if (all == null || all.stream().filter(f -> Mods.of(f) == null).count() > 0) return false; for (var f : all) { var code = Mods.of(f); if (!code.wheels().isEmpty() && !started.contains(f)) { at(code.wheels().get(0)[0]); start(code); return false; } } return true; }
+    /** A notch of the wheel with no window up, 1 up, -1 down: each mod that listens hears of it, till one takes it. false: none did, and the game has it. */
+    boolean wheel(int by) {
+        var e = new net.neoforged.neoforge.client.event.InputEvent.MouseScrollingEvent(0, by, false, false, false, 0, 0); his.add(e); int n = 0;
+        for (var f : Mods.wheels()) for (String[] on : Mods.of(f).wheels()) { if (e.isCanceled()) break; at(on[0]); n++; Paper.M m = paper.find(on[0], on[1], on[2]); Object[] a = given(on[2], e); /* (out here: a lambda of this class that takes the event would count as a listener itself) */ if (m != null) run("the wheel, in " + on[0], () -> paper.run(m, m.is(Opcodes.ACC_STATIC) ? null : self(on[0]), a)); }
+        flush(); ClaudeMod.LOGGER.info("[Claude client] the wheel {}: {} piece(s) of code heard it, {} (Client.wheel)", by > 0 ? "up" : "down", n, e.isCanceled() ? "taken" : "none took it"); return e.isCanceled();
+    }
+
     // ------------------------------------------------------------------ running it
 
     void run(String what, Runnable r) { cant(run(what, 1000, r)); }

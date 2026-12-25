@@ -41,7 +41,8 @@ import net.minecraft.world.phys.Vec3;
  */
 public final class Held implements Move {
     /** The game's own, by their ids in its list of controls (Options, without "key."). */
-    public static final Set<String> KEYS = Stream.concat(Stream.of("forward", "back", "left", "right", "jump", "sneak", "sprint", "attack", "use", "drop", "swapOffhand", "inventory"), IntStream.rangeClosed(1, 9).mapToObj(i -> "hotbar." + i)).collect(Collectors.toCollection(LinkedHashSet::new));
+    public static final Set<String> KEYS = Stream.concat(Stream.of("forward", "back", "left", "right", "jump", "sneak", "sprint", "attack", "use", "drop", "swapOffhand", "inventory", "scrollUp", "scrollDown"), IntStream.rangeClosed(1, 9).mapToObj(i -> "hotbar." + i)).collect(Collectors.toCollection(LinkedHashSet::new));
+    /** The wheel, by the notch: no key of that list, and a player's all the same. */ private static final Map<String, Integer> WHEEL = Map.of("scrollUp", 1, "scrollDown", -1);
     private static final String VIEW = "only changes what's drawn on a screen";
     /** Those he has another way, or that do nothing in the world. */
     public static final Map<String, String> ELSE = Map.ofEntries(Map.entry("chat", "is your `say`"), Map.entry("command", "is your `say` with a / in front"), Map.entry("pickItem", "is your `hold`"), Map.entry("playerlist", "shows who's online, and you're told that"), Map.entry("advancements", "shows what you hear of in chat as you get it"), Map.entry("socialInteractions", "is for muting people"),
@@ -81,7 +82,8 @@ public final class Held implements Move {
         if (from == null) {
             if ((named().isEmpty() || named().stream().anyMatch(s -> own(s) == null)) && !c.keys()) { c.reading(++waits); return null; } String none = find(c); if (none != null) return End.cant(none);
             for (String id : mods) { Mods.Code code = Mods.of(c.keys.get(id)); if (code == null) { c.reading(++waits); return null; } if (code.keys().isEmpty()) return End.cant("I found nothing in that mod that listens for " + label(id)); }
-            from = g.position(); yaw = g.getYRot(); pitch = g.getXRot(); lead = mods.isEmpty() && Stream.of("attack", "use", "drop", "swapOffhand").noneMatch(keys::contains) ? 0 : 1; note(g, c); // (his eyes, his crouch and what's in his hand are there a tick before a button goes down)
+            if (WHEEL.keySet().stream().anyMatch(keys::contains) && !c.wheels()) { c.reading(++waits); return null; }
+            from = g.position(); yaw = g.getYRot(); pitch = g.getXRot(); lead = mods.isEmpty() && Stream.of("attack", "use", "drop", "swapOffhand", "scrollUp", "scrollDown").noneMatch(keys::contains) ? 0 : 1; note(g, c); // (his eyes, his crouch and what's in his hand are there a tick before a button goes down)
         }
         boolean down = since < 0 && !off && n < lead + hold && !(n > lead && Window.up(g)); /* (a window that opens takes every key off him) */ Vec3 look = aim(g);
         if (!down && since < 0 && missed() && mine.kept == Keys.SWEEPS && air++ < 20 && aimed(g, look) instanceof EntityHitResult h && h.getEntity() == foe) { k.look = look; k.exact = true; left(g, k, h, false); return null; } // (one press, and his sword would have swept somebody beside it: his body jumps first, then the blow goes out)
@@ -103,6 +105,7 @@ public final class Held implements Move {
         if (keys.contains("attack")) left(g, k, aimed(g, look), first);
         if (keys.contains("use") && click == null && k.on == null) { /* (Minecraft.startUseItem: not while he digs) */ HitResult on = aimed(g, look); int rest = lead + hold - n; click = new Use(on instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK ? b.getBlockPos() : null, on instanceof EntityHitResult e ? e.getEntity() : null, null, k.sneak, on.getType() == HitResult.Type.MISS && g.getMainHandItem().getUseDuration(g) == 0 ? 1 + (rest - 1) / 4 : 1, rest).here(on); }
         for (String id : mods) if (!c.key(id) && first) no.add("nothing in that mod takes " + label(id) + " as things are, as far as can be told here");
+        if ((n - lead) % 4 == 0) WHEEL.forEach((w, by) -> { if (keys.contains(w) && !c.wheel(by)) k.slot = Math.floorMod(g.getInventory().selected - by, 9); }); // (kept turning: five notches a second; what no mod takes moves his hand one slot on)
         if (!first) return;
         if (keys.contains("drop")) also(k, () -> { if (g.drop(false)) g.swing(InteractionHand.MAIN_HAND); }); if (keys.contains("swapOffhand")) also(k, () -> g.connection.handlePlayerAction(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN)));
         if (keys.contains("inventory")) { if (Window.up(g)) c.close(); else if (g.getVehicle() instanceof HasCustomInventoryScreen v) v.openCustomInventoryScreen(g); else c.pack = true; }
@@ -158,7 +161,7 @@ public final class Held implements Move {
 
     private End over(ClaudeEntity g, Client c) {
         if (missed()) no.add("your blow at the " + foe.getName().getString().toLowerCase(Locale.ROOT) + " didn't go out" + (mine.kept == null ? "" : ": " + mine.kept)); List<String> all = new ArrayList<>(no); all.addAll(said); if (mine != null && !missed()) all.add("you struck the " + foe.getName().getString().toLowerCase(Locale.ROOT) + (foe.isAlive() ? "" : ", and that was the end of it")); if (mark != null) all.add(it() + (gone(g) ? " is gone" : " still stands"));
-        if (keys.contains("swapOffhand")) all.add("in your hand now: " + Stacks.say(g.getMainHandItem()) + ", in your other hand: " + Stacks.say(g.getOffhandItem())); all.addAll(Window.came(g, c, had, levels)); all.addAll(Window.missed(c)); if (Math.abs(g.getHealth() - health) > 0.01) all.add(String.format(Locale.ROOT, "health %.1f -> %.1f", health, g.getHealth()));
+        if (Stream.of("swapOffhand", "scrollUp", "scrollDown").anyMatch(keys::contains)) all.add("in your hand now: " + Stacks.say(g.getMainHandItem()) + ", in your other hand: " + Stacks.say(g.getOffhandItem())); all.addAll(Window.came(g, c, had, levels)); all.addAll(Window.missed(c)); if (Math.abs(g.getHealth() - health) > 0.01) all.add(String.format(Locale.ROOT, "health %.1f -> %.1f", health, g.getHealth()));
         double far = g.position().distanceTo(from); if (far > 0.1) all.add(String.format(Locale.ROOT, "you're at %.1f %.1f %.1f now, %.1f from where you were", g.getX(), g.getY(), g.getZ(), far)); String up = said.stream().anyMatch(s -> s.contains("OPEN: ")) ? "" : Window.see(g);
         if (all.isEmpty() && up.isEmpty() && lead > 0 && c.sent.isEmpty()) all.add("nothing came of it that can be shown to you");
         String out = (hold > 1 ? "held " : "pressed ") + String.join(" and ", Stream.concat(keys.stream(), mods.stream().map(Held::label)).toList()) + (hold > 1 ? String.format(Locale.ROOT, " for %.1f s", (n - lead) / 20.0) : "") + (all.isEmpty() ? "" : ": " + String.join("; ", all)) + (up.isEmpty() ? "" : ". " + up);

@@ -92,7 +92,7 @@ public final class Seen {
         int t = g.getServer().getTickCount(); if (t % 10 != 0) return; about.put(g.chunkPosition().toLong(), System.currentTimeMillis()); if (gone.isEmpty()) return;
         Way w = new Way(g); int part = 1 + gone.size() / 64, looks = 2000; // (so many a look at most: what's changing right now first of all, the rest in turns)
         for (var i = gone.entrySet().iterator(); i.hasNext(); ) { var e = i.next(); BlockPos p = e.getKey(); boolean fresh = t - e.getValue().at <= 40, grew = e.getValue().about < 0;
-            if ((fresh ? looks-- <= 0 : Math.floorMod(p.hashCode(), part) != t / 10 % part) || news.contains(p) || !w.sees(p.getX(), p.getY(), p.getZ())) continue; if (fresh || grew) { i.remove(); if (!grew) knows(p, e.getValue(), g.level().getBlockState(p)); } else { news.add(p); newsAt = t; } }
+            if ((fresh ? looks-- <= 0 : Math.floorMod(p.hashCode(), part) != t / 10 % part) || news.contains(p) || !w.sees(p.getX(), p.getY(), p.getZ())) continue; Body.of(g).took(p.getX(), p.getY(), p.getZ()); if (fresh || grew) { i.remove(); if (!grew) knows(p, e.getValue(), g.level().getBlockState(p)); } else { news.add(p); newsAt = t; } }
         if (!news.isEmpty() && t - newsAt >= 40) tell(g);
     }
     private void knows(BlockPos p, Was w, BlockState now) { if (!w.state.canBeReplaced()) was.put(p, w); if (was.containsKey(p) && same(was.get(p).state, now)) was.remove(p); }

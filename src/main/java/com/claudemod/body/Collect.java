@@ -133,7 +133,7 @@ final class Collect implements Move {
     /** The look for the nearest of a kind he has seen, of those that are `ok`: `best`, null for none, once `run` says it's over. Ring by ring of chunks out from him, over as many ticks as it takes.
      *  (All of it in one tick, every fifth tick of a tunnel: 300 to 9,000 ms each, 413 s of a run the whole game stood.) */
     static final class Look {
-        BlockPos best; private final Predicate<BlockState> is; private final Predicate<BlockPos> ok; private double most = Double.MAX_VALUE; private List<Part> parts = List.of(); private int r, n, looked; private long took;
+        BlockPos best; private final Predicate<BlockState> is; private final Predicate<BlockPos> ok; double most = Double.MAX_VALUE; private List<Part> parts = List.of(); private int r, n, looked; private long took;
         Look(Predicate<BlockState> is, Predicate<BlockPos> ok) { this.is = is; this.ok = ok; }
         boolean run(ClaudeEntity g, long ns) {
             long t = System.nanoTime(); ServerLevel l = g.serverLevel(); Way w = new Way(g); Vec3 eye = g.getEyePosition(); boolean over = false;

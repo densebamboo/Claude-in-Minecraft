@@ -149,7 +149,9 @@ public final class Body {
     /** He set that block only to get somewhere, and it stands. */
     public static boolean sets(ClaudeEntity g, BlockPos p) { return on() && of(g).set.containsKey(p); }
     /** A look of his named that block: he has seen it. */
-    public static void saw(ClaudeEntity g, BlockPos p) { if (on()) of(g).seen.add(p); }
+    /** A cell that comes to his eyes for the first time, or for the first time as another. */
+    void took(int x, int y, int z) { seen.add(x, y, z); if (move instanceof Until u) u.fresh.add(BlockPos.asLong(x, y, z)); }
+    public static void saw(ClaudeEntity g, BlockPos p) { if (on() && !of(g).seen.has(p)) of(g).took(p.getX(), p.getY(), p.getZ()); }
     /** What stands there now he has seen, or sees from here. */
     public static boolean knows(ClaudeEntity g, BlockPos p) { return Way.seen(g, p) && of(g).seen.knows(p); }
     /** His own hand did that: what stood there first he can say later. */

@@ -85,6 +85,7 @@ public final class Routine implements Move {
 
     @Override public String now() { return name + ", step " + (at + 1) + " of " + steps.size(); }
     boolean more() { return at < steps.size() - 1; }
+    String then() { return steps.get(at + 1).tool; }
     @Override public End tick(ClaudeEntity g, Keys k) { return begin(g); }
 
     /** The step in hand ended like that: the next one is, or how the whole row ended. */

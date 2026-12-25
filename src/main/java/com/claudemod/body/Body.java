@@ -35,7 +35,7 @@ public final class Body {
     static boolean theirs(JsonObject in) { return in.has("theirs") && in.get("theirs").getAsBoolean(); }
 
     private final ClaudeEntity g;
-    Move move; /** The row of his own calls that one is a step of. */ Routine row;
+    Move move; /** The row of his own calls that one is a step of. */ Routine row; /** The table one `craft` left standing for the next. */ Station table;
     /** With each move a call of his made: how he wants it done. A `routine`'s step has its own. */ private final Map<Move, Order> orders = new java.util.WeakHashMap<>(); private Order order = Order.NONE;
     /** What holds for whoever picks something now: the word of the call whose move has its turn. */
     static Order order(ClaudeEntity g) { return of(g).order; }
@@ -186,6 +186,8 @@ public final class Body {
     boolean leaps() { return jump != null; }
     public void stop() { End e = move == null ? null : move.soon(g); Job j = Job.on(g); if (e != null && j != null) j.far = e.says(); move = null; row = null; }
     public boolean free() { return move == null; }
+    /** The tool his hands take next, as far as he has said it: the next step of his row, else the first call that waits; "": none. */
+    String then() { return row != null && row.more() ? row.then() : g.mind == null ? "" : g.mind.then(); }
     /** What he's at, "" when his hands are free. */
     public String now() { return move == null ? "" : (row == null ? "" : row.now() + ": ") + move.now(); }
     public int got() { return move == null ? 0 : move.got(); }

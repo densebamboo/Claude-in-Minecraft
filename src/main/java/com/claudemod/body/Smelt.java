@@ -31,7 +31,7 @@ final class Smelt implements Move {
     @Override public double left(ClaudeEntity g) { return recipe == null || !(g.containerMenu instanceof AbstractFurnaceMenu m) || !m.isLit() ? -1 : (count + was - out - ready - m.getBurnProgress()) * recipe.value().getCookingTime(); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (how == null) { End e = smelt(g, k); if (e == null) return null; if (station.stands()) Client.of(g).close(); how = e; } if (leave && how.ok()) { Body.of(g).set.remove(at); return how; } return station.back(g, k, how);
+        if (how == null) { End e = smelt(g, k); if (e == null) return null; if (station.stands()) Client.of(g).close(); how = e; } if (leave && how.ok()) { Body.of(g).set.remove(at); return how; } return station.back(g, k, how, false);
     }
     private final Station station = new Station(); private End how;
     private End smelt(ClaudeEntity g, Keys k) {

@@ -54,10 +54,17 @@ final class Station {
             && Direction.stream().filter(d -> Way.seen(g, p.relative(d)) && open(g, p.relative(d))).count() < 2 && Body.stays(g, p) == null; }).min(Comparator.comparingDouble(p -> { BlockState s = g.level().getBlockState(p); return Dig.ticks(g, s, s.getDestroySpeed(g.level(), p), Dig.best(g, s)); })).orElse(null);
     }
     private static boolean open(ClaudeEntity g, BlockPos p) { return g.level().getBlockState(p).getCollisionShape(g.level(), p).isEmpty(); }
-    /** The job is over: what he set down he takes along again, and what he did for it he says behind how it ended. */
-    End back(ClaudeEntity g, Keys k, End how) {
+    /** The one the `craft` before this left standing for it, if he can still click it from here; else none yet. */
+    static Station next(ClaudeEntity g) {
+        Body b = Body.of(g); Station s = b.table; b.table = null; return s != null && g.level().getBlockState(s.at).is(b.set.get(s.at)) && Use.sight(g, Dig.eye(g, g.position()), s.at) != null ? s : new Station();
+    }
+    private boolean kept;
+    /** The job is over: what he set down he takes along again, and what he did for it he says behind how it ended. more: his next call is a `craft` too, and that one does it. */
+    End back(ClaudeEntity g, Keys k, End how, boolean more) {
         if (!stands) return there == 0 ? how : new End(how.ok(), how.says() + ". For that you went to the " + Job.id(g.level().getBlockState(far).getBlock().asItem()) + " at " + Job.xyz(far));
-        String says = how.says() + ". For that you set the " + Job.id(it.getItem()) + " on you down at " + Job.xyz(at) + (hole == null ? "" : ", in the wall"); BlockState s = g.level().getBlockState(at);
+        String says = how.says() + (kept ? ". You had the " + Job.id(it.getItem()) + " standing from before at " : ". For that you set the " + Job.id(it.getItem()) + " on you down at ") + Job.xyz(at) + (hole == null ? "" : ", in the wall"); BlockState s = g.level().getBlockState(at);
+        if (back == null && more) { kept = true; Body.of(g).table = this; return new End(how.ok(), says + ", and there it stands for your next `craft`"); }
+        if (back == null && g.getInventory().getFreeSlot() < 0 && g.getInventory().getSlotWithRemainingSpace(it) < 0) { Body.of(g).set.remove(at); return new End(how.ok(), says + ", and there it stays: no room for it in your pack" + com.claudemod.mind.Mind.slots(g)); } // (broken out it only lay there, and five minutes later it's gone)
         if (back == null && !Dig.gets(s, Dig.best(g, s))) { Body.of(g).set.remove(at); return new End(how.ok(), says + ", and there it stays: with nothing on you would it drop"); }
         if (back == null && hole != null && Direction.stream().filter(d -> open(g, at.relative(d))).count() > 1) { Body.of(g).set.remove(at); return new End(how.ok(), says + ", and there it stays: it's open behind it, and it keeps you shut in"); }
         if (back == null) back = new Tidy(at::equals); End e = back.tick(g, k); return e == null ? null : new End(how.ok(), says + (e.ok() ? " and took it along again" : ", but " + e.says()));

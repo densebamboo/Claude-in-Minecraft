@@ -149,7 +149,7 @@ public final class Mind {
         m.taken.computeIfAbsent(who, k -> new LinkedHashMap<>()).merge(item, n, Integer::sum); m.takenSaid = "[body] " + Job.others(m.taken); if (at < 0) m.event(m.takenSaid, false); else m.news.set(at, m.takenSaid);
     }
     /** What takes more than one slot of his pack, the most first. */
-    static String slots(ClaudeEntity g) {
+    public static String slots(ClaudeEntity g) {
         Map<Item, int[]> n = new LinkedHashMap<>(); for (var s : g.getInventory().items) if (!s.isEmpty()) { int[] v = n.computeIfAbsent(s.getItem(), k -> new int[2]); v[0]++; v[1] += s.getCount(); }
         var l = n.entrySet().stream().filter(e -> e.getValue()[0] > 1).sorted((x, y) -> y.getValue()[0] - x.getValue()[0]).limit(4).map(e -> e.getValue()[0] + " slots of " + com.claudemod.director.Knowledge.id(e.getKey()) + " (" + e.getValue()[1] + ")").toList();
         return l.isEmpty() ? "" : ": " + String.join(", ", l);
@@ -216,6 +216,8 @@ public final class Mind {
         talk.tick(); away();
     }
 
+    /** The first call that waits for his hands; "": none. */
+    public String then() { return line.stream().map(c -> c.name).filter(Tools::hands).findFirst().orElse(""); }
     /** Once his hands are free: how it went, and the next in his line begins. */
     public void next() {
         if (hands != null && hands.job.ended < 0 && ClaudeLife.handsFree(g)) Job.close(g);

@@ -42,13 +42,13 @@ public final class Craft implements Move {
     /** One filling of the grid, done that many times: the thing in each cell (null: none), row by row, that wide; 0: no grid, its one thing goes through the furnace. */
     private record Go(Item makes, int per, int wide, Item[] cells, int times) { boolean big() { return wide > 2 || cells.length > wide * 2; } }
     Craft(String name, int count, String fuel) { this.name = name; this.count = Math.max(1, count); this.fuel = fuel == null ? "" : fuel; }
-    @Override public String now() { return "crafting " + count + " " + name + (sub instanceof Smelt ? ", " + sub.now() : station.now()); }
+    @Override public String now() { return "crafting " + count + " " + name + (sub instanceof Smelt ? ", " + sub.now() : station == null ? "" : station.now()); }
 
     @Override public int got() { return out + (sub == null ? 0 : sub.got()); }
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (how == null) { End e = craft(g, k); if (e == null) return null; if (station.stands()) Client.of(g).close(); how = e; } return station.back(g, k, how);
+        if (station == null) station = Station.next(g); if (how == null) { End e = craft(g, k); if (e == null) return null; if (station.stands()) Client.of(g).close(); how = e; } return station.back(g, k, how, Body.of(g).then().equals("craft"));
     }
-    private Station station = new Station(); private End how; private boolean own;
+    private Station station; private End how; private boolean own;
     private End craft(ClaudeEntity g, Keys k) {
         if (plan == null) { Object p = plan(g); if (p instanceof String no) return End.cant(no); }
         if (at >= plan.size()) { if (opened) Client.of(g).close(); String out = "made " + came.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).collect(Collectors.joining(", ")) + (plan.stream().anyMatch(x -> x.makes != what) ? ", by way of " + plan.stream().filter(x -> x.makes != what).map(x -> x.times * x.per + " " + Stacks.id(x.makes)).collect(Collectors.joining(", then ")) : ""); String on = com.claudemod.entity.life.OwnEvents.wear(g, new ItemStack(what)); if (on != null) out += ", and it's " + on; out += others; ClaudeMod.LOGGER.info("[Claude craft] {} (Craft.tick)", out); return End.done(out); }

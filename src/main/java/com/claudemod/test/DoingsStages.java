@@ -1,0 +1,92 @@
+package com.claudemod.test;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
+import com.claudemod.body.Body;
+import com.claudemod.entity.ClaudeEntity;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.protocol.game.ClientboundBlockDestructionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+
+/** Stages 3384-3386 (the user, 12-25, 03:15: "i looked at it, i punched it, i crouched up and down, and he just blank stared at me until i gave him a text queue", "he should be able to actually observe player behavior"): what somebody does before his eyes reaches his mind. */
+final class DoingsStages {
+    private DoingsStages() {}
+    private static final List<String> no = new ArrayList<>(); private static ServerPlayer watcher; private static int mark, woken, dug; private static boolean crouched, swung;
+
+    static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) { Body.test = true; no.clear(); mark = woken = dug = 0; crouched = false; }
+        try { return stage[0] == 3384 ? points(stage, t, c, h, level, mock) : stage[0] == 3385 ? digs(stage, t, c, h, level, mock) : his(stage, t, c, h, level, mock); } catch (AssertionError e) { Body.test = false; mock[0].setShiftKeyDown(false); throw e; }
+    }
+    private static void put(ServerLevel level, BlockPos p, Block b) { level.setBlock(p, b.defaultBlockState(), 2); }
+    /** There, and looking at that: a player's own game sends where he stands and looks each tick. */
+    private static void stand(ServerPlayer p, ServerLevel level, BlockPos at, Vec3 to) {
+        Vec3 d = to.subtract(Vec3.atBottomCenterOf(at).add(0, p.getEyeHeight(), 0)); float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z)); p.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, yaw, (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)))); p.setYHeadRot(yaw); p.setOnGround(true);
+    }
+    private static void click(ServerPlayer p, Action a, BlockPos at) { p.swing(InteractionHand.MAIN_HAND); p.gameMode.handleBlockBreakAction(at, a, Direction.UP, p.level().getMaxBuildHeight(), 0); }
+    /** What he was woken with since the last of these: all of that in one waking. */
+    private static void hears(String what, String... in) { var l = since(); if (l.stream().noneMatch(s -> Arrays.stream(in).allMatch(s::contains))) no.add(what + ": he was woken with " + l); }
+    private static List<String> since() { var all = MindStages.api.heard; var l = List.copyOf(all.subList(Math.min(mark, all.size()), all.size())); mark = all.size(); return l; }
+
+    /**
+     * Stage 3384. He has looked at a spot behind him, asks them to show him, and waits. Not a word comes; they (1) look at a block for a second, (2) hit another three times and leave it standing, (3) crouch four times, (4) take something in hand, looking at him, (5) hit one he can't see
+     * from where he stands: that there's one, not which, (6) crouch 30 off (this test's server sends him nobody past 32). Each reaches him within a second. (7) Behind a wall they crouch once more: nothing.
+     */
+    private static boolean points(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 58100, c, h, level, mock), by = o.offset(0, 0, 4), gold = o.offset(-3, 0, 4), ore = o.offset(3, 1, 4), hid = o.offset(3, 0, 8), far = o.offset(0, 0, 30); if (t[0] < 20) return true; ServerPlayer p = mock[0]; int n = t[0]; Vec3 him = c.getEyePosition();
+        if (n == 20) {
+            MindStages.lead(said -> said.contains("the iron") ? MindStages.call("a1", "look", "\"at\":\"" + MindStages.xyz(o.offset(0, 0, -6)) + "\"") + "," + MindStages.call("a2", "say", "\"text\":\"look at it for me?\"") : said.contains("over here") ? MindStages.call("a3", "say", "\"text\":\"again?\"") : said.contains("back here") ? MindStages.call("a4", "say", "\"text\":\"and now?\"") : ""); p.getInventory().clearContent(); p.setGameMode(GameType.SURVIVAL); p.getAbilities().invulnerable = true;
+            put(level, gold, Blocks.GOLD_BLOCK); put(level, ore, Blocks.DEEPSLATE_IRON_ORE); put(level, hid, Blocks.DIAMOND_ORE); for (BlockPos q : BlockPos.betweenClosed(o.offset(2, 0, 6), o.offset(6, 3, 6))) put(level, q, Blocks.STONE); for (BlockPos q : BlockPos.betweenClosed(far.offset(-3, -1, -3), far.offset(3, -1, 3))) put(level, q, Blocks.STONE);
+        }
+        Vec3 to = n >= 120 && n < 220 ? Vec3.atCenterOf(gold) : n >= 220 && n < 290 ? Vec3.atCenterOf(ore) : n >= 480 && n < 560 ? Vec3.atCenterOf(hid) : him; stand(p, level, n >= 600 ? far : n >= 480 && n < 560 ? o.offset(0, 0, 8) : by, to);
+        if (n == 60) com.claudemod.llm.ChatListener.respond(p, "the iron, for you", false);
+        if (n == 119) since(); if (n == 160) hears("they look at a block for a second", "gold_block at " + MindStages.xyz(gold)); if (n == 219) { var l = since(); if (!l.isEmpty()) no.add("woken again for the same look: " + l); }
+        hit(p, ore, n - 224); if (n == 262) hears("they hit an ore three times", "deepslate_iron_ore at " + MindStages.xyz(ore), "3 times");
+        crouch(p, n - 300); if (n == 340) hears("they crouch", "crouched");
+        if (n == 400) { p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.RAW_IRON)); p.doTick(); /* (no game of theirs ticks them here, and their tick is what sends it) */ } if (n == 421) hears("they take something in hand, looking at him", "raw_iron", "looking at you");
+        hit(p, hid, n - 500); if (n == 538) { var l = String.join(" ", MindStages.api.heard.subList(mark, MindStages.api.heard.size())); hears("they hit one behind a wall", MindStages.xyz(hid), "can't see from here"); if (l.contains("diamond_ore")) no.add("he knows what stands behind the wall: " + l); }
+        if (n == 620) com.claudemod.llm.ChatListener.respond(p, "over here", false); if (n == 659) { since(); if (!com.claudemod.entity.life.Whereabouts.seesNow(c, p)) no.add("setup: he doesn't see them 30 off"); } crouch(p, n - 660); if (n == 700) hears("they crouch 30 off", "crouched");
+        if (n == 720) { for (BlockPos q : BlockPos.betweenClosed(far.offset(-3, 0, -2), far.offset(3, 3, -2))) put(level, q, Blocks.STONE); com.claudemod.llm.ChatListener.respond(p, "back here", false); } if (n == 759) since(); crouch(p, n - 760); if (n < 820) return true; var l = since(); if (!l.isEmpty()) no.add("behind a wall, 30 off, they crouch: " + l);
+        Body.test = false; for (BlockPos q : BlockPos.betweenClosed(far.offset(-3, -1, -3), far.offset(3, 3, 3))) put(level, q, Blocks.AIR); ClaudeBodyTest.check(no.isEmpty(), no.size() + " wrong: " + String.join(" ## ", no)); MindStages.rules();
+        MindStages.done(stage, t, c, level, o, "he asks, they say nothing: " + String.join(" // ", MindStages.api.heard).replace("\n", " | ")); return true;
+    }
+    /** Three taps, eight ticks apart, each let go after three. */
+    private static void hit(ServerPlayer p, BlockPos at, int n) { if (n >= 0 && n < 24) { if (n % 8 == 0) click(p, Action.START_DESTROY_BLOCK, at); if (n % 8 == 3) click(p, Action.ABORT_DESTROY_BLOCK, at); } }
+    private static void crouch(ServerPlayer p, int n) { if (n >= 0 && n <= 32) p.setShiftKeyDown(n < 32 && n % 8 < 4); }
+
+    /** Stage 3385: the same one digs and lights a tunnel beside him for a minute, sneaking at each torch, while he waits. That's their work, no sign to him: he isn't woken, and hears of none of it. */
+    private static boolean digs(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 58400, c, h, level, mock); if (t[0] < 20) return true; ServerPlayer p = mock[0]; int n = t[0] - 100, i = Math.floorDiv(n, 20), at = Math.floorMod(n, 20); BlockPos next = o.offset(i % 12 - 6, i / 12 % 4, 5);
+        if (t[0] == 20) { MindStages.lead(said -> ""); p.getInventory().clearContent(); p.setGameMode(GameType.SURVIVAL); p.getAbilities().invulnerable = true; p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STONE_PICKAXE)); p.setItemInHand(InteractionHand.OFF_HAND, new ItemStack(Items.TORCH, 32)); for (BlockPos q : BlockPos.betweenClosed(o.offset(-7, 0, 5), o.offset(7, 4, 6))) put(level, q, Blocks.STONE); }
+        if (n < 0) { stand(p, level, o.offset(-6, 0, 3), Vec3.atCenterOf(o.offset(-6, 0, 5))); if (n == -1) { com.claudemod.llm.ChatListener.respond(p, "i dig here a bit", false); mark = -1; } return true; } if (n == 40) { mark = MindStages.api.heard.size(); }
+        if (n < 960) { stand(p, level, new BlockPos(next.getX(), o.getY(), o.getZ() + 3), Vec3.atCenterOf(next)); if (at == 1) click(p, Action.START_DESTROY_BLOCK, next); if (at == 15) { click(p, Action.STOP_DESTROY_BLOCK, next); if (level.getBlockState(next).isAir()) dug++; }
+            if (i % 6 == 5 && at >= 16) { p.setShiftKeyDown(at % 2 == 0); if (at == 17) p.gameMode.useItemOn(p, level, p.getOffhandItem(), InteractionHand.OFF_HAND, new BlockHitResult(Vec3.atCenterOf(o.offset(i % 12 - 6, -1, 4)).add(0, 0.5, 0), Direction.UP, o.offset(i % 12 - 6, -1, 4), false)); } return true; }
+        if (n < 1000) return true; var l = since(); Body.test = false; ClaudeBodyTest.check(dug >= 40, "setup: they dug " + dug); ClaudeBodyTest.check(l.isEmpty(), "somebody at work beside him, and he was woken " + l.size() + " times: " + l); long told = MindStages.api.heard.stream().filter(s -> s.contains("still stands") || s.contains("crouched")).count(); ClaudeBodyTest.check(told == 0, "told of their work " + told + " times: " + MindStages.api.heard);
+        MindStages.done(stage, t, c, level, o, "48 s of " + dug + " blocks dug and lit beside him: not one word of it"); return true;
+    }
+
+    /** Stage 3386 (the user, 03:20: "yeah he should also be able to do the same kidn of things"): crouching twice and tapping a block with `key`: their game gets the crouch, the swing and the cracks, the block still stands, and the log has a line of it, as nothing broke and nobody was hurt. */
+    private static boolean his(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 58700, c, h, level, mock), ore = o.offset(2, 1, 2); if (t[0] < 20) return true; ServerPlayer p = mock[0]; int n = t[0]; stand(p, level, o.offset(0, 0, 4), c.getEyePosition());
+        if (n == 20) watcher = h.makeMockServerPlayerInLevel(); stand(watcher, level, o.offset(-2, 0, 4), c.getEyePosition()); // (whose game gets what the server sends: the other's drops it)
+        if (n == 20) { put(level, ore, Blocks.DEEPSLATE_IRON_ORE); AloneStages.tapOn(); AloneStages.said.clear(); String tap = "\"what\":\"sneak\""; MindStages.lead(said -> said.contains("show me") ? MindStages.call("k1", "key", tap) + "," + MindStages.call("k2", "key", tap) + "," + MindStages.call("k3", "key", "\"what\":\"attack\",\"at\":\"" + MindStages.xyz(ore) + "\"") : ""); }
+        var out = ((io.netty.channel.embedded.EmbeddedChannel) watcher.connection.getConnection().channel()).outboundMessages(); if (n == 59) { out.clear(); swung = false; } swung |= c.swinging; if (n == 60) com.claudemod.llm.ChatListener.respond(p, "show me", false); if (c.isShiftKeyDown() != crouched) { crouched = !crouched; if (crouched) woken++; }
+        if (n < 200) return true; Body.test = false; boolean swing = swung, cracks = out.stream().anyMatch(m -> m instanceof ClientboundBlockDestructionPacket b && b.getId() == c.getId() && b.getPos().equals(ore)); level.getServer().getPlayerList().remove(watcher); var log = AloneStages.said.stream().filter(x -> x.startsWith("[Claude keys] before ")).toList();
+        ClaudeBodyTest.check(woken == 2 && swing && cracks && level.getBlockState(ore).is(Blocks.DEEPSLATE_IRON_ORE), "crouched " + woken + " times; they saw his swing " + swing + ", the cracks " + cracks + "; there stands " + level.getBlockState(ore) + "; of " + out.size() + " packets; he heard " + MindStages.api.all());
+        ClaudeBodyTest.check(log.size() == 3, "in the log: " + log); MindStages.done(stage, t, c, level, o, "two crouches and a tap, seen by them: " + log); return true;
+    }
+}

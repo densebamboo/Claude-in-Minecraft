@@ -252,7 +252,8 @@ final class PackTry {
             /clear @s
             /give @s stone_sword 35
             /give @s cobblestone 40
-            take {"what":"cobblestone","from":"~2 ~ ~"} => \\+24 cobblestone
+            take {"what":"cobblestone","from":"~2 ~ ~"} => \\+24 cobblestone\\). You shut it again$
+            take {"what":"diamond","from":"~2 ~ ~"} => there's no diamond in it. You shut it again. In it: 104 cobblestone, 10 dirt$
             /execute if entity @e[type=item,distance=..9] => failed
             use block ~2 ~ ~ => \\d: \\d+ cobblestone
             take cobblestone => ^CAN'T: your pack is full, 104 cobblestone stay in it

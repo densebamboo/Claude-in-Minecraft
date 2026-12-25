@@ -168,18 +168,20 @@ final class Dig implements Move {
         return v.add(0, g.getEyeHeight(as), 0);
     }
     /** A point of that block his crosshair can be on from there, nothing between; null: none in reach. */
-    static BlockHitResult sight(ClaudeEntity g, Vec3 eye, BlockPos p) {
+    static BlockHitResult sight(ClaudeEntity g, Vec3 eye, BlockPos p) { return sight(g, eye, p, g.level().getBlockState(p).getShape(g.level(), p, CollisionContext.of(g)).toAabbs(), ClipContext.Fluid.NONE); }
+    static BlockHitResult sight(ClaudeEntity g, Vec3 eye, BlockPos p, List<AABB> of, ClipContext.Fluid through) {
         double r = g.blockInteractionRange(); BlockHitResult best = null; if (eye.distanceToSqr(Vec3.atCenterOf(p)) > (r + 1) * (r + 1)) return null;
-        for (AABB b : g.level().getBlockState(p).getShape(g.level(), p, CollisionContext.of(g)).toAabbs()) for (double x : SEES) for (double y : SEES) for (double z : SEES) {
+        for (AABB b : of) for (double x : SEES) for (double y : SEES) for (double z : SEES) {
             Vec3 to = new Vec3(p.getX() + b.minX + x * b.getXsize(), p.getY() + b.minY + y * b.getYsize(), p.getZ() + b.minZ + z * b.getZsize());
-            BlockHitResult h = clip(g, eye, to); if (h.getType() == HitResult.Type.MISS || !h.getBlockPos().equals(p) || h.getLocation().distanceToSqr(eye) > r * r || best != null && !(x == 0.5 && y == 0.5 && z == 0.5) || Keys.before(g, eye, h.getLocation()) != null) continue;
+            BlockHitResult h = clip(g, eye, to, through); if (h.getType() == HitResult.Type.MISS || !h.getBlockPos().equals(p) || h.getLocation().distanceToSqr(eye) > r * r || best != null && !(x == 0.5 && y == 0.5 && z == 0.5) || Keys.before(g, eye, h.getLocation()) != null) continue;
             if (x == 0.5 && y == 0.5 && z == 0.5) return h; best = h;
         }
         return best;
     }
     static final double[] AT = {0.5, 0.1, 0.9}; private static final double[] SEES = {0.5, 0.02, 0.98}; // (right behind its faces: along a wall he sees one at a slant)
     /** What his crosshair is on when he looks at that point. */
-    static BlockHitResult clip(ClaudeEntity g, Vec3 eye, Vec3 to) { return g.level().clip(new ClipContext(eye, to.add(to.subtract(eye).normalize()), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, g)); }
+    static BlockHitResult clip(ClaudeEntity g, Vec3 eye, Vec3 to) { return clip(g, eye, to, ClipContext.Fluid.NONE); }
+    private static BlockHitResult clip(ClaudeEntity g, Vec3 eye, Vec3 to, ClipContext.Fluid through) { return g.level().clip(new ClipContext(eye, to.add(to.subtract(eye).normalize()), ClipContext.Block.OUTLINE, through, g)); }
 
     /** The slot of what gets its drop and is quickest at it, at the same pace what's on his bar and doesn't wear down on it, his hand's before the others; what he spares (`stance`) only if nothing else gets it; `with`: only that. -1: it isn't on him. */
     static int tool(ClaudeEntity g, BlockState s, String with) {

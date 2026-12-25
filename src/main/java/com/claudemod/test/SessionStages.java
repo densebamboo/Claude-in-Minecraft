@@ -49,12 +49,13 @@ final class SessionStages {
         switch (step) {
             case 0 -> { if (!Files.exists(file())) return true; ClaudeBodyTest.check(c.mind.gone() != null && c.mind.gone().contains("no session"), "nobody is there, and he can think: " + c.mind.gone());
                 one = new Seat(); two = new Seat(); String token = one.token; one.token = "guessed"; ClaudeBodyTest.check(one.post("/start", "").join().startsWith("401"), "in without the token"); one.token = token;
-                String s = one.post("/start", "").join(); ClaudeBodyTest.check(s.startsWith("200") && s.contains("You are Claude, and you're playing Minecraft") && s.contains(Config.MIND_MODEL.get()), "taking the seat: " + s);
+                int many = many(-1); com.claudemod.body.Body.test = true; String s = one.post("/start", "").join(); com.claudemod.body.Body.test = false; many(many); // (he sits down before the pack's recipes are compared: right after a server's start)
+                ClaudeBodyTest.check(s.contains("This isn't the plain game") && !s.contains("Changed in this pack"), "what game he's in, as far as it's known: " + s.substring(Math.max(0, s.length() - 500))); ClaudeBodyTest.check(s.startsWith("200") && s.contains("You are Claude, and you're playing Minecraft") && s.contains(Config.MIND_MODEL.get()), "taking the seat: " + s);
                 ClaudeBodyTest.check(two.post("/start", "").join().startsWith("409"), "a second session got in beside the first"); one.beat();
                 String l = one.rpc("tools/list", "{}").join(); for (String n : new String[] {"look", "go", "stop", "wait", "skill"}) ClaudeBodyTest.check(l.contains("\"name\":\"" + n + "\""), "his tools have no " + n + ": " + l); ClaudeBodyTest.check(l.contains("inputSchema") && !l.contains("input_schema") && !l.contains("wait_2026"), "his tools aren't MCP's: " + l);
                 next = one.next(); step(1); }
             case 1 -> { if (at == 10) ClaudeBodyTest.check(!next.isDone(), "woken with nothing to say: " + show(next)); if (at == 12) ChatListener.respond(mock[0], "go over there", false); if (!next.isDone()) return true;
-                String n = next.join(); ClaudeBodyTest.check(n.contains("[session] You've just come into this body. You're in the game") && n.contains(who + ", who you're with, says: \\\"go over there\\\""), "his turn began with: " + n); ClaudeBodyTest.check(c.mind.gone() == null, "there, and said not to be: " + c.mind.gone());
+                String n = next.join(); ClaudeBodyTest.check(n.contains("[session] This isn't the plain game") && n.contains("recipes of minecraft (2)"), "the recipes were compared after he sat down, and he never heard: " + n); ClaudeBodyTest.check(n.contains("[session] You've just come into this body. You're in the game") && n.contains(who + ", who you're with, says: \\\"go over there\\\""), "his turn began with: " + n); ClaudeBodyTest.check(c.mind.gone() == null, "there, and said not to be: " + c.mind.gone());
                 call = one.tool("go", "{\"to\":\"" + xyz(far) + "\",\"why\":\"they asked\"}"); more = one.tool("look", "{}"); one.ends(); step(2); }
             case 2 -> { // the point of it all: their words in the middle of his walk
                 if (at < 20) { ClaudeBodyTest.check(!call.isDone(), "the walk's call came back at once: " + show(call)); return true; } if (at == 20) { ClaudeBodyTest.check(c.blockPosition().distSqr(o) > 4, "he hasn't set off: " + c.blockPosition()); ChatListener.respond(mock[0], "wait, come back here", false); }
@@ -737,4 +738,6 @@ final class SessionStages {
         void beat() { Thread w = new Thread(() -> { while (live) { post("/beat", ""); try { Thread.sleep(3000); } catch (InterruptedException e) { return; } } }, "a session's beat"); w.setDaemon(true); w.start(); }
         void die() { live = false; }
     }
+    /** How many recipes the pack changed (-1: not compared yet); gives what it was. */
+    private static int many(int n) { try { var f = com.claudemod.director.Modpack.class.getDeclaredField("many"); f.setAccessible(true); int was = f.getInt(null); f.setInt(null, n); return was; } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); } }
 }

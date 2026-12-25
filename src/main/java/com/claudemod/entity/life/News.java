@@ -72,12 +72,12 @@ public final class News {
         int t = g.tickCount; Fight f = FIGHTS.computeIfAbsent(g.getUUID(), k -> new Fight(p, t)); f.last = t; if (on) { f.hits++; f.cost += dmg; var l = HITS.computeIfAbsent(g.getUUID(), k -> new ArrayDeque<>()); l.add(new Hit(t, dmg)); l.removeIf(h -> Math.abs(t - h.tick) > 200); } else f.theirs++;
         boolean kind = foe != null && f.with.keySet().stream().noneMatch(k -> k instanceof Entity e && e.getType() == foe.getType()), more = f.with.putIfAbsent(foe != null ? foe : knows ? src.getMsgId() : UNSEEN, false) == null; int n = f.foes();
         if (foe != null && (on || foe instanceof Player || !foe.getType().getCategory().isFriendly())) f.real = true;
-        String say = taken(g) >= 10 && f.cost >= 2 * f.toldCost ? "they're being hurt badly" : foe == null ? null : f.told < (f.real ? 2 : 1) ? f.real ? "they're in a fight" : "they're striking what hasn't struck back" : f.real && more && (kind || n >= 2 * f.toldWith) ? "there's more in their fight" : null;
-        if (say == null) return; f.say = say; f.toldCost = f.cost; f.toldWith = n; if (foe != null) f.told = f.real ? 2 : 1;
+        String say = taken(g) >= 10 && f.cost >= 2 * f.toldCost ? "they're being hurt badly" : foe == null ? f.told == 0 ? "they were hurt" : null : f.told < (f.real ? 2 : 1) ? f.real ? "they're in a fight" : "they're striking what hasn't struck back" : f.real && more && (kind || n >= 2 * f.toldWith) ? "there's more in their fight" : null;
+        if (say == null) return; f.say = say; f.toldCost = f.cost; f.toldWith = n; f.told = foe == null ? Math.max(1, f.told) : f.real ? 2 : 1;
     }
     /**
      * Their fight as he has it, from the first blow to the last. He hears of it as it begins, when another kind is in it or twice as many as he knew of, when five hearts went in ten seconds and what it has cost them has doubled since he last heard, and after ten seconds without a blow: a minute of it is a handful of words, not one a blow.
-     * What strikes nobody (a cow of theirs) is no fight: it rides along. A fall or a fire is none either: from those five hearts on.
+     * What strikes nobody (a cow of theirs) is no fight: it rides along. A fall or a fire is none either: its first hurt rides along, from those five hearts on it wakes him (stage 3387).
      */
     private static final class Fight {
         final ServerPlayer who; final int from; int last, hits, theirs, told /* (1: along with other news, 2: it woke him) */, toldWith; float cost, toldCost; boolean real; String say; final Map<Object, Boolean> with = new LinkedHashMap<>(); // (each they're at it with, a creature or the name of what has none behind it; true: he knows it's dead)

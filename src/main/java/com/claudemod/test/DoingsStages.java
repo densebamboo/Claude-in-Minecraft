@@ -79,37 +79,50 @@ final class DoingsStages {
         MindStages.done(stage, t, c, level, o, "48 s of " + dug + " blocks dug and lit beside him: not one word of it"); return true;
     }
 
-    private static ServerPlayer other;
-    private static void on(ClaudeEntity c, ServerPlayer p, String when) { double off = Math.toDegrees(Math.acos(Math.min(1, c.getViewVector(1f).dot(p.getEyePosition().subtract(c.getEyePosition()).normalize())))); if (off > 8) no.add(when + ": his eyes are " + Math.round(off) + " degrees off them"); }
+    private static ServerPlayer other; private static net.minecraft.world.entity.Mob pig, cow;
+    private static void on(ClaudeEntity c, Vec3 at, String when) { double off = Math.toDegrees(Math.acos(Math.min(1, c.getViewVector(1f).dot(at.subtract(c.getEyePosition()).normalize())))); if (off > 8) no.add(when + ": his eyes are " + Math.round(off) + " degrees off"); }
     /**
      * Stage 3387 (the user, 03:20: "his attention, behavior and response to the world should be more human-like"), his hands free all along. The one he's with is behind a wall: (1) another comes into his sight, and gets his eyes. (2) He has looked at a spot, and that one crouches
-     * beside it: his eyes go there. (3) The one he's with is back, and hurts themselves in a fall: he hears of it with the next word, though it was three health.
+     * beside it: his eyes go there. (3) The one he's with is back, and hurts themselves in a fall: he hears of it with the next word, though it was three health. (4) A pig turns up before his eyes, and gets them for a moment, then the one he's with has them again. (5) He turns his head himself, and
+     * a cow that stood there all along comes into view: no reason to look at it.
      */
     private static boolean eyes(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = MindStages.scene(t, 59000, c, h, level, mock); if (t[0] < 20) return true; ServerPlayer p = mock[0]; int n = t[0]; Vec3 him = c.getEyePosition(); stand(p, level, n < 440 ? o.offset(0, 0, -9) : o.offset(-3, 0, -4), him);
         if (n == 20) { MindStages.lead(said -> ""); for (BlockPos q : BlockPos.betweenClosed(o.offset(-8, 0, -7), o.offset(8, 4, -7))) put(level, q, Blocks.STONE); }
         if (n == 60) com.claudemod.llm.ChatListener.respond(p, "wait there a bit", false); if (n == 240) other = h.makeMockServerPlayerInLevel(); if (n >= 240 && n < 440) stand(other, level, o.offset(4, 0, -4), him);
-        if (n == 300) { on(c, other, "somebody comes into sight"); com.claudemod.mind.Mind.lookedAt(c, Vec3.atCenterOf(o.offset(-1, 1, -6))); } if (n > 300) crouch(other == null ? p : other, n - 340); if (n == 400) on(c, other, "they crouch while he looks at a spot");
+        if (n == 300) { on(c, other.getEyePosition(), "somebody comes into sight"); com.claudemod.mind.Mind.lookedAt(c, Vec3.atCenterOf(o.offset(-1, 1, -6))); } if (n > 300) crouch(other == null ? p : other, n - 340); if (n == 400) on(c, other.getEyePosition(), "they crouch while he looks at a spot");
         if (n == 440) { level.getServer().getPlayerList().remove(other); other = null; p.setGameMode(GameType.SURVIVAL); p.getAbilities().invulnerable = false; p.invulnerableTime = 0; } if (n == 480) { p.hurt(level.damageSources().fall(), 3); if (p.getHealth() > p.getMaxHealth() - 2) no.add("setup: the fall didn't hurt"); }
-        if (n == 520) { p.setHealth(p.getMaxHealth()); com.claudemod.llm.ChatListener.respond(p, "ow", false); } if (n < 580) return true; String all = MindStages.api.all(); if (!all.contains("with fall")) no.add("they fell, three health, before his eyes: he heard " + all);
+        if (n == 520) { p.setHealth(p.getMaxHealth()); com.claudemod.llm.ChatListener.respond(p, "ow", false); } if (n == 600) { pig = net.minecraft.world.entity.EntityType.PIG.create(level); pig.setNoAi(true); pig.moveTo(o.getX() + 2.5, o.getY(), o.getZ() - 4.5); level.addFreshEntity(pig); MindStages.foes.add(pig); }
+        if (n == 618) on(c, pig.getEyePosition(), "a pig turns up"); if (n == 670) { on(c, p.getEyePosition(), "after the pig"); cow = net.minecraft.world.entity.EntityType.COW.create(level); cow.setNoAi(true); cow.moveTo(o.getX() - 5.5, o.getY(), o.getZ() + 4.5); level.addFreshEntity(cow); MindStages.foes.add(cow); }
+        Vec3 left = Vec3.atCenterOf(o.offset(-6, 1, 0)); if (n == 690) com.claudemod.mind.Mind.lookedAt(c, left); for (int k : new int[] {700, 708, 716}) if (n == k) on(c, left, "he turns, and there stands a cow"); if (n < 730) return true; if (!com.claudemod.entity.life.Perception.seesNow(c, cow)) no.add("setup: he never saw the cow"); pig.discard(); cow.discard();
+        String all = MindStages.api.all(); if (!all.contains("with fall")) no.add("they fell, three health, before his eyes: he heard " + all);
         Body.test = false; ClaudeBodyTest.check(no.isEmpty(), no.size() + " wrong: " + String.join(" ## ", no)); MindStages.rules(); MindStages.done(stage, t, c, level, o, "his eyes go to who comes into sight and to who does something, and he hears of a fall: " + all.replace("\n", " | ")); return true;
     }
 
     /**
-     * Stage 3388 (main, 12-25, 03:35: he filled the holes in a tunnel's wall, with the user in one of them, and heard nothing of it): they stand in a niche and ask for the hole to be filled. As his block takes them out of his sight he hears whom it hides, once, and where their name tag is.
-     * A minute later they speak from in there: with it comes where he sees the tag; not with the next thing they say.
+     * Stage 3388 (main, 12-25, 03:35: he filled an ore hole with the user standing in it, and heard nothing of it, nor where they were when they said so): (1) they stand in a niche and ask him to fill the hole. With the block that closes it he hears that they're shut in, and where. (2) They speak from in there: with
+     * it comes where he sees their name tag; not with the next thing they say, nor when they sneak, as a sneaking player's tag doesn't show through blocks. Quiet: (3) he fills another hole with them beside him; (4) he closes the last gap of a room with both in it.
      */
     private static boolean walled(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        BlockPos o = MindStages.scene(t, 59300, c, h, level, mock); if (t[0] < 20) return true; ServerPlayer p = mock[0]; int n = t[0]; BlockPos in = o.offset(0, 0, 5); stand(p, level, in, c.getEyePosition());
+        BlockPos o = MindStages.scene(t, 59300, c, h, level, mock); if (t[0] < 20) return true; ServerPlayer p = mock[0]; int n = t[0]; BlockPos in = o.offset(0, 0, 5); stand(p, level, n < 3000 ? in : o.offset(1, 0, 1), c.getEyePosition()); String who = p.getGameProfile().getName();
         if (n == 20) {
-            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, 0, 4), o.offset(4, 4, 7))) if (q.getX() != o.getX() || q.getY() > o.getY() + 1 || q.getZ() > in.getZ()) put(level, q, Blocks.STONE); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 8));
-            MindStages.lead(said -> said.contains("that hole") ? MindStages.call("b1", "build", "\"blocks\":[\"" + MindStages.xyz(o.offset(0, 0, 4)) + " cobblestone\",\"" + MindStages.xyz(o.offset(0, 1, 4)) + " cobblestone\"]") : "");
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, 0, 4), o.offset(4, 4, 7))) if (q.getX() != o.getX() && q.getX() != o.getX() + 2 || q.getY() > o.getY() + 1 || q.getZ() > in.getZ()) put(level, q, Blocks.STONE); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 16));
+            MindStages.lead(said -> said.contains("that hole") ? fill(o.offset(0, 0, 4)) : said.contains("the other one") ? fill(o.offset(2, 0, 4)) : said.contains("the last gap") ? fill(o.offset(0, 0, -3)) : "");
         }
-        if (n == 60) com.claudemod.llm.ChatListener.respond(p, "fill that hole for me", false); if (n == 400) { if (!level.getBlockState(o.offset(0, 1, 4)).is(Blocks.COBBLESTONE)) no.add("setup: the hole isn't filled"); hears("his block hides them", "stands between you and " + p.getGameProfile().getName(), "name tag", MindStages.xyz(in)); }
+        if (n == 60) com.claudemod.llm.ChatListener.respond(p, "fill that hole for me", false); if (n == 400) { filled(level, o.offset(0, 1, 4)); hears("he closes the hole they stand in", who + ", who you're with, is shut in behind the cobblestone at " + o.getX() + " ", MindStages.xyz(in)); }
         if (n == 1700) { since(); com.claudemod.llm.ChatListener.respond(p, "hello from in here", false); } if (n == 1740) { hears("they speak from behind the wall", "hello from in here", "name tag", MindStages.xyz(in)); com.claudemod.llm.ChatListener.respond(p, "did you hear me", false); }
-        if (n < 1780) return true; var l = since(); if (l.stream().anyMatch(s -> s.contains("name tag"))) no.add("the tag again, 2 s later: " + l); int told = MindStages.api.all().split("stands between you and", -1).length - 1; if (told > 1) no.add("told " + told + " times that his block hides them");
-        Body.test = false; ClaudeBodyTest.check(no.isEmpty(), no.size() + " wrong: " + String.join(" ## ", no)); MindStages.rules(); MindStages.done(stage, t, c, level, o, "he knows whom he walls in: " + String.join(" // ", MindStages.api.heard).replace("\n", " | ")); return true;
+        if (n == 1780) { if (tagWith("did you hear me")) no.add("the tag again, 2 s later"); } if (n == 2940) p.setShiftKeyDown(true); if (n == 2960) com.claudemod.llm.ChatListener.respond(p, "psst", false);
+        if (n == 2990) { if (!MindStages.api.all().contains("psst")) no.add("setup: psst never came"); if (tagWith("psst")) no.add("a sneaking player's tag through blocks"); p.setShiftKeyDown(false); }
+        if (n == 3040) com.claudemod.llm.ChatListener.respond(p, "now the other one", false); if (n == 3400) filled(level, o.offset(2, 1, 4));
+        if (n == 3410) { c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, -3), o.offset(3, 3, 3))) { int x = Math.abs(q.getX() - o.getX()), z = q.getZ() - o.getZ(), y = q.getY() - o.getY(); if ((x == 3 || Math.abs(z) == 3 || y == 3) && !(x == 0 && z == -3 && y < 2)) put(level, q, Blocks.STONE); } }
+        if (n == 3450) com.claudemod.llm.ChatListener.respond(p, "close the last gap", false); if (n < 3800) return true; filled(level, o.offset(0, 1, -3)); String all = MindStages.api.all();
+        for (BlockPos q : List.of(o.offset(2, 0, 4), o.offset(2, 1, 4), o.offset(0, 0, -3), o.offset(0, 1, -3))) if (all.contains("is shut in behind the cobblestone at " + MindStages.xyz(q))) no.add("shut in, he heard, with them beside him, at " + MindStages.xyz(q)); Body.test = false; for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, 0, -4), o.offset(4, 4, 7))) put(level, q, Blocks.AIR);
+        ClaudeBodyTest.check(no.isEmpty(), no.size() + " wrong: " + String.join(" ## ", no) + "; he heard " + all); MindStages.rules(); MindStages.done(stage, t, c, level, o, "he knows whom he shuts in: " + String.join(" // ", MindStages.api.heard).replace("\n", " | ")); return true;
     }
+    /** Whether the tag came with those words (what he hasn't answered stands before them in the same waking). */
+    private static boolean tagWith(String words) { String s = MindStages.api.all(); int i = s.lastIndexOf(words); return i >= 0 && s.substring(Math.max(0, i - 120), i).contains("name tag"); }
+    private static String fill(BlockPos q) { return MindStages.call("b" + q.getX() + q.getZ(), "build", "\"blocks\":[\"" + MindStages.xyz(q) + " cobblestone\",\"" + MindStages.xyz(q.above()) + " cobblestone\"]"); }
+    private static void filled(ServerLevel level, BlockPos q) { if (!level.getBlockState(q).is(Blocks.COBBLESTONE)) no.add("setup: the hole at " + MindStages.xyz(q) + " isn't filled"); }
 
     /** Stage 3389: they dig seven blocks and set three torches before his eyes, then five of dirt behind a wall. He hears once what they're at, with other news, and a look at them says what he saw of it: how many of what, where, when. Of the dirt nothing. After a restart he still knows, by a look at the spot, who dug there. */
     private static boolean work(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

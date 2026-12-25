@@ -244,7 +244,7 @@ final class Way {
     }
     /** The same for the rest of a way, from that step on. */
     static double time(ClaudeEntity g, List<Step> way, int i) { double t = 0; for (Step s : way.subList(i + 1, way.size())) if (s.from != null) t += s.cost - s.risk - s.from.cost + s.from.risk - neat(g, s); return t; }
-    private static double neat(ClaudeEntity g, Step s) { return NEAT * ((s.c.set ? 1 : 0) + (!s.c.dug ? 0 : s.c.kind == Kind.UNSEEN ? 2 : inWay(g, s.from, s).size())); }
+    private static double neat(ClaudeEntity g, Step s) { List<BlockPos> dug = s.c.dug && s.c.kind != Kind.UNSEEN ? inWay(g, s.from, s) : List.of(); return NEAT * ((s.c.set ? 1 : 0) + (s.c.dug && s.c.kind == Kind.UNSEEN ? 2 : dug.size())) + KEPT * dug.stream().filter(p -> kept(g, p)).count(); }
 
     // ------------------------------------------------------------------ from one cell to the next
 
@@ -325,9 +325,13 @@ final class Way {
         long k = BlockPos.asLong(x, y, z); if (prices.containsKey(k)) return prices.get(k); BlockPos p = new BlockPos(x, y, z); double v = Double.POSITIVE_INFINITY;
         if (cell(x, y, z).kind == Kind.UNSEEN) v = stone; // (rock, for all he knows)
         else if (!cell(x, y, z).deck) { BlockState s = state(p); float hard = s.getDestroySpeed(l, p); boolean lava = harms(s) || holds(p);
-            if (!lava && shape(s, p).high == 0) v = 0; else if (!lava && hard >= 0 && !s.hasBlockEntity() && (hands.theirs || Owners.stays(g, p) == null)) v = Dig.ticks(g, s, hard, g.getInventory().getItem(Dig.tool(g, s, null))) + NEAT; }
+            if (!lava && shape(s, p).high == 0) v = 0; else if (!lava && hard >= 0 && !s.hasBlockEntity() && (hands.theirs || Owners.stays(g, p) == null)) v = Dig.ticks(g, s, hard, g.getInventory().getItem(Dig.tool(g, s, null))) + NEAT + (kept(g, p) ? KEPT : 0); }
         prices.put(k, v); return v;
     }
+    /** He built it, and not only to get on. */
+    static boolean kept(ClaudeEntity g, BlockPos p) { return Owners.hisOwn(g.serverLevel(), p) && !Body.sets(g, p); }
+    /** What the hole costs him there, in ticks: to come back and close it. */
+    private static final double KEPT = 200;
     /** Not for his hands after all: when he worked his way out he hadn't seen it, and took it for rock. (Bedrock: he dug at it till he was told something else.) */
     static boolean stays(ClaudeEntity g, BlockPos p, boolean theirs) { Way w = new Way(g); w.hands = new Hands(true, theirs, 0, 0, 0, 0, List.of()); return w.price(p.getX(), p.getY(), p.getZ()) == Double.POSITIVE_INFINITY; }
     /** Lava he sees comes out where that block was. */

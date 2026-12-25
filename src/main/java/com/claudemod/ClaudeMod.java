@@ -108,6 +108,7 @@ public class ClaudeMod {
     @SubscribeEvent
     public void onServerStarting(ServerStartingEvent event) {
         com.claudemod.director.Pages.load(); // (the mods' guide books and the quest book, read off the server's thread)
+        var world = event.getServer().overworld(); java.util.concurrent.CompletableFuture.runAsync(() -> { com.claudemod.director.Lore.recipes(world); com.claudemod.body.Craft.load(world); }).exceptionally(e -> { LOGGER.warn("[Claude] the recipes couldn't be read ahead, the first one who asks reads them", e); return null; });
         LOGGER.info("[Claude] server starting.");
         com.claudemod.context.PlayerProfile.clear();
         com.claudemod.llm.ClaudeApi.forget(); // (world A's chat lines were written into world B's memory file)

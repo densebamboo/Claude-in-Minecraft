@@ -17,6 +17,7 @@ import com.claudemod.entity.ClaudeEntity;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.CraftingContainer;
@@ -84,25 +85,27 @@ public final class Craft implements Move {
     private static boolean plain(ItemStack s) { return s.getComponentsPatch().isEmpty(); }
     /** Plain, or a recipe of what he ordered hands all that's on it over to what comes out: a chest's wood, and what's in it, to the bigger one. */
     private boolean fits(ClaudeEntity g, ItemStack s) {
-        return plain(s) || (only == null ? recipes(g, false).getOrDefault(what, List.of()) : only).stream().anyMatch(r -> r.cells.stream().anyMatch(c -> c != null && c.contains(s.getItem())) && lay(g, r.by, r.wide, r.cells.stream().map(c -> c == null ? ItemStack.EMPTY : c.contains(s.getItem()) ? s.copyWithCount(1) : new ItemStack(c.iterator().next())).toList()).getComponentsPatch().entrySet().containsAll(s.getComponentsPatch().entrySet()));
+        return plain(s) || (only == null ? recipes(g.serverLevel(), false).getOrDefault(what, List.of()) : only).stream().anyMatch(r -> r.cells.stream().anyMatch(c -> c != null && c.contains(s.getItem())) && lay(g.serverLevel(), r.by, r.wide, r.cells.stream().map(c -> c == null ? ItemStack.EMPTY : c.contains(s.getItem()) ? s.copyWithCount(1) : new ItemStack(c.iterator().next())).toList()).getComponentsPatch().entrySet().containsAll(s.getComponentsPatch().entrySet()));
     }
     /** What the game makes of that in a grid that wide; EMPTY: nothing. */
-    private static ItemStack lay(ClaudeEntity g, CraftingRecipe r, int wide, List<ItemStack> in) {
+    private static ItemStack lay(ServerLevel g, CraftingRecipe r, int wide, List<ItemStack> in) {
         List<ItemStack> all = new ArrayList<>(in); while (all.size() % wide != 0) all.add(ItemStack.EMPTY); var laid = CraftingInput.of(wide, all.size() / wide, all);
-        try { return r.matches(laid, g.level()) ? r.assemble(laid, g.registryAccess()) : ItemStack.EMPTY; } catch (RuntimeException e) { return ItemStack.EMPTY; } // (a mod's own rule that trips over it: as good as none)
+        try { return r.matches(laid, g) ? r.assemble(laid, g.registryAccess()) : ItemStack.EMPTY; } catch (RuntimeException e) { return ItemStack.EMPTY; } // (a mod's own rule that trips over it: as good as none)
     }
     /** ticks: how long the furnace has one of it, 0 for the grid's. by: the grid's own recipe, null for the furnace's. */
     private record R(ItemStack makes, int wide, List<Set<Item>> cells, int ticks, CraftingRecipe by) {}
     private static Object of; private static Map<Item, List<R>> made, hot; private static final Map<Ingredient, Set<Item>> OPTIONS = new IdentityHashMap<>();
+    /** All of them once, off the server's thread as the world starts: with a big pack the first craft stood it still for a second. */
+    public static void load(ServerLevel g) { recipes(g, false); }
     /** What makes what: in the grid, or, `heat`, in the furnace too. */
-    private static Map<Item, List<R>> recipes(ClaudeEntity g, boolean heat) {
-        var rm = g.getServer().getRecipeManager(); if (of == rm.getRecipes() && made != null) return heat ? hot : made; Map<Item, List<R>> all = new LinkedHashMap<>(); OPTIONS.clear();
+    private static synchronized Map<Item, List<R>> recipes(ServerLevel g, boolean heat) {
+        var rm = g.getServer().getRecipeManager(); if (of == rm.getRecipes() && made != null) return heat ? hot : made; long t0 = System.nanoTime(); Map<Item, List<R>> all = new LinkedHashMap<>(); OPTIONS.clear();
         for (RecipeHolder<CraftingRecipe> h : rm.getAllRecipesFor(RecipeType.CRAFTING)) { CraftingRecipe r = h.value(); ItemStack out = r.getResultItem(g.registryAccess()); var in = r.getIngredients(); if (out.isEmpty() || in.isEmpty() || in.size() > 9) continue; int wide = r instanceof ShapedRecipe s ? s.getWidth() : in.size() <= 4 ? 2 : 3;
             if (r.isSpecial() && !lay(g, r, wide, in.stream().map(i -> i.getItems().length == 0 ? ItemStack.EMPTY : i.getItems()[0]).toList()).is(out.getItem())) continue; // (special is only: not in the recipe book. A mod's chest out of a smaller one is; the game's larger map too, which out of a fresh one makes none)
             List<Set<Item>> cells = in.stream().map(i -> i.isEmpty() ? null : OPTIONS.computeIfAbsent(i, x -> Arrays.stream(x.getItems()).map(ItemStack::getItem).collect(Collectors.toCollection(java.util.LinkedHashSet::new)))).toList(); if (cells.stream().anyMatch(c -> c != null && c.isEmpty())) continue; all.computeIfAbsent(out.getItem(), k -> new ArrayList<>()).add(new R(out, wide, cells, 0, r)); } // (one with an empty tag in it can't be made)
         Map<Item, List<R>> more = new LinkedHashMap<>(); all.forEach((i, l) -> more.put(i, new ArrayList<>(l)));
         for (var h : rm.getAllRecipesFor(RecipeType.SMELTING)) { var r = h.value(); ItemStack out = r.getResultItem(g.registryAccess()); Set<Item> in = r.getIngredients().stream().flatMap(i -> Arrays.stream(i.getItems())).map(ItemStack::getItem).collect(Collectors.toCollection(java.util.LinkedHashSet::new)); if (!out.isEmpty() && !in.isEmpty()) more.computeIfAbsent(out.getItem(), k -> new ArrayList<>()).add(new R(out, 0, List.of(in), Math.max(1, r.getCookingTime()), null)); }
-        of = rm.getRecipes(); made = all; hot = more; return heat ? hot : made;
+        of = rm.getRecipes(); made = all; hot = more; com.claudemod.ClaudeMod.LOGGER.info("[Claude craft] what makes what, {} things, read in {} ms (Craft.recipes)", more.size(), (System.nanoTime() - t0) / 1_000_000); return heat ? hot : made;
     }
 
     /** No table for him anywhere, and enough on him for one: that first, the rest out of what's left. (12-23: at the start of every life "no table", with three logs on him, and 17 calls behind it fell away.) */
@@ -116,10 +119,10 @@ public final class Craft implements Move {
     private static boolean tables(Item i) { return i instanceof net.minecraft.world.item.BlockItem b && table(b.getBlock().defaultBlockState()); }
     /** The recipes whose result bears the name he ordered, where no item is called that: one wood's chest of a mod's. Null: he named an item. */
     private List<R> only;
-    private Map<Item, List<R>> all(ClaudeEntity g, boolean heat) { var all = recipes(g, heat); if (only == null) return all; all = new LinkedHashMap<>(all); for (R r : only) all.put(r.makes.getItem(), only.stream().filter(x -> x.makes.is(r.makes.getItem())).toList()); return all; }
+    private Map<Item, List<R>> all(ClaudeEntity g, boolean heat) { var all = recipes(g.serverLevel(), heat); if (only == null) return all; all = new LinkedHashMap<>(all); for (R r : only) all.put(r.makes.getItem(), only.stream().filter(x -> x.makes.is(r.makes.getItem())).toList()); return all; }
     /** Fills in the plan; or a String: why there's none. */
     private Object plan(ClaudeEntity g) {
-        List<Item> named = Stacks.called(name); if (named.isEmpty()) { only = recipes(g, false).values().stream().flatMap(List::stream).filter(r -> !plain(r.makes) && Stacks.is(r.makes, name)).toList(); named = only.stream().map(r -> r.makes.getItem()).distinct().toList(); } if (named.isEmpty()) return "nothing in this game is called " + name;
+        List<Item> named = Stacks.called(name); if (named.isEmpty()) { only = recipes(g.serverLevel(), false).values().stream().flatMap(List::stream).filter(r -> !plain(r.makes) && Stacks.is(r.makes, name)).toList(); named = only.stream().map(r -> r.makes.getItem()).distinct().toList(); } if (named.isEmpty()) return "nothing in this game is called " + name;
         var all = all(g, !fuel.isBlank()); List<Item> can = named.stream().filter(all::containsKey).toList();
         if (can.isEmpty()) return Stacks.id(named.get(0)) + " isn't made in a crafting grid" + ways(g, named.get(0)); if (can.size() > 1) return "more than one is called " + name + ": " + can.stream().map(Stacks::id).collect(Collectors.joining(", "));
         what = can.get(0); Map<Item, Integer> stock = stock(g); burns = stock.keySet().stream().filter(i -> Stacks.is(new ItemStack(i), fuel)).findFirst().orElse(null); List<Go> steps = steps(all, what, count, stock); if (steps == null) { String lacks = "for " + count + " " + Stacks.id(what) + " you're short of " + short_.stream().sorted(Comparator.comparingInt(Craft::sum)).limit(3).map(l -> l.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).collect(Collectors.joining(" + "))).distinct().collect(Collectors.joining(", or ")); var names = List.of(lacks.split("[ ,]+"));
@@ -129,7 +132,7 @@ public final class Craft implements Move {
     }
     /** The first of these he could make in a grid, table and all steps between, out of what's on him; null: none. */
     public static Item could(ClaudeEntity g, List<Item> of) {
-        var all = recipes(g, false); var stock = new Craft("", 1, null).stock(g); var reach = reach(all, stock);
+        var all = recipes(g.serverLevel(), false); var stock = new Craft("", 1, null).stock(g); var reach = reach(all, stock);
         return of.stream().filter(reach::contains).filter(i -> new Craft("", 1, null).steps(all, i, 1, stock) != null).findFirst().orElse(null);
     }
     private Map<Item, Integer> stock(ClaudeEntity g) { Map<Item, Integer> stock = new LinkedHashMap<>(); for (ItemStack s : g.getInventory().items) if (!s.isEmpty() && fits(g, s)) { mixed |= !plain(s); stock.merge(s.getItem(), s.getCount(), Integer::sum); } return stock; }

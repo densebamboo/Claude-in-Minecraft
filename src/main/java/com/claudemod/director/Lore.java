@@ -75,9 +75,9 @@ public final class Lore {
     static boolean own(Recipe<?> r) { var k = BuiltInRegistries.RECIPE_TYPE.getKey(r.getType()); return k != null && !k.getNamespace().equals("minecraft"); }
 
     private static Object readFor; private static List<Made> made = List.of();
-    /** Every recipe of another mod's kind, read once per data load. */
-    static List<Made> recipes(ServerLevel level) {
-        var rm = level.getRecipeManager(); if (rm == readFor) return made;
+    /** Every recipe of another mod's kind, read once per data load: as the world starts, off the server's thread (ClaudeMod). Who needs them before that's done waits for it. */
+    public static synchronized List<Made> recipes(ServerLevel level) {
+        var rm = level.getRecipeManager(); if (rm.getRecipes() == readFor) return made;
         long t0 = System.nanoTime(); List<Made> out = new ArrayList<>(); int unread = 0;
         var ops = level.registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
         for (RecipeHolder<?> h : rm.getRecipes()) {
@@ -87,7 +87,7 @@ public final class Lore {
                 if (m != null) out.add(m); else unread++;
             } catch (RuntimeException | LinkageError e) { unread++; }
         }
-        made = out; readFor = rm;
+        made = out; readFor = rm.getRecipes();
         ClaudeMod.LOGGER.info("[Claude lore] {} recipes of other mods' kinds read off their own data in {} ms ({} with nothing readable) (Lore.recipes)", out.size(), (System.nanoTime() - t0) / 1_000_000, unread);
         return out;
     }

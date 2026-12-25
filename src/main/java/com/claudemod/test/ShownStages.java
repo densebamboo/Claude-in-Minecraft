@@ -17,7 +17,7 @@ public final class ShownStages {
     private ShownStages() {}
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        return switch (stage[0]) { case 2887 -> st2887(stage, t, c, h, level, mock); case 2888 -> st2888(stage, t, c, h, level, mock); case 2936 -> st2936(stage, t, c, h, level, mock); default -> throw new IllegalStateException("no stage " + stage[0]); };
+        return switch (stage[0]) { case 2887 -> st2887(stage, t, c, h, level, mock); case 2888 -> st2888(stage, t, c, h, level, mock); case 2936 -> st2936(stage, t, c, h, level, mock); case 3224 -> st3224(stage, t, c, h, level, mock); default -> throw new IllegalStateException("no stage " + stage[0]); };
     }
 
     static String look(ClaudeEntity c, String at) {
@@ -108,5 +108,47 @@ public final class ShownStages {
         CompanionStages.check(list.contains("First Embers") && books.contains("othermod's embers") && books.contains("othermod's emberguide"), "the lists: " + list + " | " + books);
         CompanionStages.check(!told.contains("Ash Age") && !told.contains("Flour Power") && !told.contains("Drop wheat") && !told.contains("Waking"), "his prompts tell him what he never asked: " + told);
         CompanionStages.pass(stage, t, String.join(" | ", mill, box, quest, books)); return true;
+    }
+
+    /**
+     * Stage 3224 (the user, 12-24: "not just the individual mods. the modpack bc things can change within a modpack"). A made-up pack's own scripts: what they
+     * do about a thing is there when he asks for it, as it stands in them: a lock on its recipe and on its whole mod, a list far above the line that takes its
+     * recipes away, a pattern, a tag; the stage a lock names leads him on. Settings that aren't as the mod ships them stand under the mod and under its code.
+     * No copy laid aside, no secret, nothing where nobody asked.
+     */
+    private static boolean st3224(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(51700, 140, 41000); if (t[0] == 1 || t[0] % 20 == 0) CompanionStages.hold(level, o);
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        var game = net.neoforged.fml.loading.FMLPaths.GAMEDIR.get(); var pack = game.resolve("emberpack"); var aside = game.resolve("emberpack_old"); var toml = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().resolve("emberpack-startup.toml");
+        if (t[0] == 5) { CompanionStages.pad(level, o, 9, 6); level.setDayTime(6000); mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 6.5, 0f, 0f);
+            String many = java.util.stream.IntStream.range(0, 300).mapToObj(i -> "\"othermod:relic_" + i + "\"").collect(java.util.stream.Collectors.joining(", "));
+            try { java.nio.file.Files.createDirectories(pack.resolve("day_scripts")); java.nio.file.Files.createDirectories(aside.resolve("emberpack"));
+                java.nio.file.Files.writeString(pack.resolve("day_scripts/ages.js"), String.join("\n", "// Ages of Ember: what opens when. Materials are never locked.", "Ages.lockMod(\"pack/mod/othermod\", \"age_iron\", \"othermod\").but(\"c:ores\")", "Ages.lockRecipe(\"pack/recipe/0\", \"age_iron\", \"minecraft:crafting\", " + many.replace("\"othermod:relic_150\"", "\"othermod:ruby_gear\"") + ")", "Ages.lockDimension(\"pack/dim\", \"age_ash\", \"minecraft:the_end\")", "",
+                    "const LATER = ['ruby_hammer', 'relic_1',", "  'grinder']", "Pack.recipes(event => {", "  LATER.forEach(id => event.remove({ output: 'othermod:' + id }))", "", "  // Mills grind by hand only till the iron age.", "  ['small', 'ember'].forEach(t => event.remove({ output: `othermod:${t}_mill` }))", "  event.remove({ id: /^othermod:.*_plate$/ })", "})", "Pack.tags('item', event => event.add('othermod:belt', 'minecraft:string'))",
+                    "const webhook = 'emberSecret41', reportTo = 'https://example.invalid/emberSecret42', apiKey = 'emberSecret43' // othermod:ruby_dust", ""));
+                java.nio.file.Files.writeString(pack.resolve("dust.zs"), "// Dust comes from the grinder alone.\ncraftingTable.remove(<item:othermod:ruby_dust>);\n");
+                java.nio.file.Files.writeString(aside.resolve("emberpack/ages.js"), "Ages.lockRecipe(\"x\", \"age_wrong\", \"minecraft:crafting\", \"othermod:ruby_gear\")\n");
+                java.nio.file.Files.writeString(aside.resolve("note.js"), "// what was before\n");
+                java.nio.file.Files.writeString(toml, "[kiln]\nheat = 900\nspeed = 4\nratio = 2\napiToken = \"emberSecret44\"\n");
+            } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+            if (!net.neoforged.fml.config.ModConfigs.getFileMap().containsKey("emberpack-startup.toml")) { var b = new net.neoforged.neoforge.common.ModConfigSpec.Builder().push("kiln"); b.defineInRange("heat", 1200, 0, 5000); b.defineInRange("speed", 4, 0, 9); b.defineInRange("ratio", 2.0, 0.0, 9.0); b.define("apiToken", "");
+                net.neoforged.fml.config.ConfigTracker.INSTANCE.registerConfig(net.neoforged.fml.config.ModConfig.Type.STARTUP, b.pop().build(), net.neoforged.fml.ModList.get().getModContainerById("neoforge").orElseThrow(), "emberpack-startup.toml"); }
+            try { var m = Class.forName("com.claudemod.director.Modpack").getDeclaredMethod("read"); m.setAccessible(true); m.invoke(null); } catch (ReflectiveOperationException e) { /* (code without the reader: the checks say what's missing) */ }
+            CompanionStages.start(c, level, o, -90f); return true; }
+        if (t[0] < 40) return true;
+        String told = com.claudemod.director.ClaudeChat.truthFor(mock[0]) + Hands.inSight(c) + look(c, "around");
+        java.util.Map<String, String> say = new java.util.LinkedHashMap<>(); long most = 0; for (String k : java.util.List.of("othermod:ruby_gear", "othermod:ruby_gear", "othermod:grinder", "othermod:ember_mill", "othermod:ruby_plate", "othermod:charm", "othermod:ruby_dust", "age_ash", "othermod", "bread", "neoforge")) { long from = System.nanoTime(); boolean again = say.put(k, know(c, k)) != null; if (again || say.size() > 1) most = Math.max(most, System.nanoTime() - from); }
+        String code = com.claudemod.director.Code.of(level, "net.neoforged.neoforge.common.NeoForgeMod"), all = say.values() + code; java.util.function.BiPredicate<String, String> has = (k, w) -> say.get("othermod:" + k).contains(w);
+        try { for (var d : java.util.List.of(pack, aside, toml)) try (var f = java.nio.file.Files.walk(d)) { for (var p : f.sorted(java.util.Comparator.reverseOrder()).toList()) java.nio.file.Files.delete(p); } } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+        CompanionStages.clean(c, h, level, mock, new java.util.ArrayList<>());
+        CompanionStages.check(has.test("ruby_gear", "emberpack/day_scripts/ages.js, line 3") && has.test("ruby_gear", "Ages.lockRecipe(\"pack/recipe/0\", \"age_iron\"") && has.test("ruby_gear", "\"othermod:ruby_gear\"") && has.test("ruby_gear", "Ages.lockMod(\"pack/mod/othermod\", \"age_iron\", \"othermod\")") && say.get("othermod:ruby_gear").split("Materials are never locked", -1).length == 2 && say.get("othermod:ruby_gear").length() < 3500, "the lock on the gear's recipe and on its mod, the file's own words once: " + say.get("othermod:ruby_gear"));
+        CompanionStages.check(has.test("grinder", "const LATER = ['ruby_hammer'") && has.test("grinder", "LATER.forEach(id => event.remove("), "the list the grinder stands in and what's done with it: " + say.get("othermod:grinder"));
+        CompanionStages.check(has.test("ember_mill", "`othermod:${t}_mill`") && has.test("ember_mill", "Mills grind by hand only"), "the mill, by its pattern: " + say.get("othermod:ember_mill"));
+        CompanionStages.check(has.test("ruby_plate", "/^othermod:.*_plate$/") && has.test("charm", "'othermod:belt', 'minecraft:string'") && has.test("ruby_dust", "Dust comes from the grinder alone") && has.test("ruby_dust", "emberpack/dust.zs, line 2"), "a regex, a tag, another kind of script: " + say.get("othermod:ruby_plate") + " | " + say.get("othermod:charm") + " | " + say.get("othermod:ruby_dust"));
+        CompanionStages.check(say.get("age_ash").contains("minecraft:the_end") && say.get("othermod").contains("Ages.lockMod("), "the stage by its name, the mod by its own: " + say.get("age_ash") + " | " + say.get("othermod"));
+        CompanionStages.check(!say.get("bread").contains("own scripts") && !all.contains("emberSecret") && !all.contains("age_wrong") && !told.contains("age_iron"), "a thing no script names, a secret, a copy laid aside, or told unasked: " + say.get("bread") + " | " + say.get("othermod:ruby_dust") + " | " + told);
+        CompanionStages.check(say.get("neoforge").contains("kiln.heat = 900 (the mod's own: 1200)") && code.contains("kiln.heat = 900") && !(say.get("neoforge") + code).matches("(?s).*kiln\\.(speed|ratio|apiToken).*"), "the setting that's otherwise here, under the mod and its code: " + say.get("neoforge") + " | " + code.substring(Math.max(0, code.length() - 900)));
+        CompanionStages.check(most < 50_000_000L, "a look took " + most / 1_000_000 + " ms");
+        CompanionStages.pass(stage, t, most / 1000 + " us at most | " + String.join(" | ", say.values())); return true;
     }
 }

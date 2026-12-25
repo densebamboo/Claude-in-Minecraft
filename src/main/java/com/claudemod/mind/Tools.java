@@ -530,11 +530,11 @@ public final class Tools {
     private static String person(ClaudeEntity g, ServerPlayer p) {
         Perception.lookAll(g);
         StringBuilder b = new StringBuilder(p.getGameProfile().getName() + ": " + where(g, p) + ".");
-        if (!Whereabouts.seesNow(g, p)) return b.toString();
+        if (!Whereabouts.seesNow(g, p)) return b.append(Whereabouts.worked(g, p)).toString();
         for (EquipmentSlot s : EquipmentSlot.values()) if (!p.getItemBySlot(s).isEmpty()) b.append(" ").append(s == EquipmentSlot.MAINHAND ? "In hand" : s == EquipmentSlot.OFFHAND ? "In the other hand" : "Wearing").append(": ").append(Knowledge.id(p.getItemBySlot(s).getItem())).append(".");
         if (p.isInvisibleTo(g)) b.append(" They're invisible: all there is to see of them is what they wear and hold, and a potion's swirls."); if (p.isShiftKeyDown()) b.append(" Crouching."); if (p.getVehicle() != null) b.append(" Riding a ").append(Knowledge.id(p.getVehicle().getType())).append(".");
         String at = gaze(g, p); if (at != null) b.append(" Looking at ").append(at).append(".");
-        return b.toString();
+        return b.append(Whereabouts.worked(g, p)).toString();
     }
 
     static boolean everywhere(JsonObject in) { return str(in, "everywhere").equals("true"); }

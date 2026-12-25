@@ -1,5 +1,6 @@
 package com.claudemod.entity.life;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -27,6 +28,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -240,13 +243,13 @@ public final class Whereabouts {
     // ---- what he hears of them that the server plays as a level event, not a sound (block breaking), and placing with them named
 
     public static void onBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) {
-        works(e.getPlayer());
+        works(e.getPlayer(), e.getLevel(), e.getPos(), e.getState(), true);
         if (!(e.getPlayer() instanceof ServerPlayer p) || p instanceof ClaudeEntity || !(e.getLevel() instanceof ServerLevel lv)) return;
         var snd = e.getState().getSoundType();
         Perception.heard(lv, Vec3.atCenterOf(e.getPos()), p, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(snd.getBreakSound()), SoundSource.BLOCKS, (snd.getVolume() + 1f) / 2f);
     }
     public static void onPlace(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent e) {
-        works(e.getEntity()); if (e.getEntity() instanceof ClaudeEntity g && e.getLevel() instanceof ServerLevel lv) hides(g, lv, e.getPos());
+        works(e.getEntity(), e.getLevel(), e.getPos(), e.getPlacedBlock(), false); if (e.getEntity() instanceof ClaudeEntity g && e.getLevel() instanceof ServerLevel lv) hides(g, lv, e.getPos());
         if (!(e.getEntity() instanceof ServerPlayer p) || p instanceof ClaudeEntity || !(e.getLevel() instanceof ServerLevel lv)) return;
         var snd = e.getPlacedBlock().getSoundType();
         Perception.heard(lv, Vec3.atCenterOf(e.getPos()), p, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(snd.getPlaceSound()), SoundSource.BLOCKS, (snd.getVolume() + 1f) / 2f);
@@ -273,7 +276,7 @@ public final class Whereabouts {
     /** One of them, as he has watched them: what he hasn't heard of yet, and when he last heard of what. In game time. */
     private static final class Does {
         final Map<BlockPos, Hit> hits = new LinkedHashMap<>(); final Map<String, Long> said = new HashMap<>(); BlockPos on; Block was; boolean down, took; Item held; int crouches; String look; Vec3 at = Vec3.ZERO;
-        long first = -1, last, crouched = -100, worked = -100, eyed = -1000, since;
+        long first = -1, last, crouched = -100, worked = -100, eyed = -1000, toldWork = -3600, since;
         Does(ServerPlayer p) { down = p.isShiftKeyDown(); held = p.getMainHandItem().getItem(); }
         void act(long from, long now) { if (first < 0) first = from; last = now; }
         boolean fresh(String what, long now) { return now - said.getOrDefault(what, -1200L) >= 1200; } // (the same once a minute)
@@ -310,7 +313,36 @@ public final class Whereabouts {
         Does d = does(g, p); if (d == null || p.isSpectator() || !hidden && seesNow(g, p) || Perception.taggedWithin(g, p, 8) == null || !d.fresh("tag", now(g))) return null;
         d.said.put("tag", now(g)); return "their name tag, through what's between you, " + (int) p.distanceTo(g) + " off, at " + Job.xyz(p.blockPosition());
     }
-    private static void works(Entity e) { if (e != null) DOES.values().forEach(m -> { Does d = m.get(e.getUUID()); if (d != null) d.worked = e.level().getGameTime(); }); }
+    /** A stretch of somebody's work as he saw it: dug or set, how many of what, the box it's in, from when to when. */
+    private static final class Work {
+        final UUID who; final boolean dug; final ResourceKey<Level> dim; final Map<String, Integer> of = new LinkedHashMap<>(); final BoundingBox in; final long from; long to; int n; boolean told;
+        Work(UUID who, boolean dug, ResourceKey<Level> dim, BlockPos at, long now) { this.who = who; this.dug = dug; this.dim = dim; in = new BoundingBox(at); from = now; }
+        String says(long now) {
+            var l = of.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).map(k -> k.getValue() + " " + k.getKey()).toList(); BlockPos a = new BlockPos(in.minX(), in.minY(), in.minZ()), b = new BlockPos(in.maxX(), in.maxY(), in.maxZ());
+            return (dug ? "dug " : "set ") + String.join(", ", l.subList(0, Math.min(5, l.size()))) + (l.size() > 5 ? " and " + (l.size() - 5) + " more kinds" : "") + (a.equals(b) ? " at " + Job.xyz(a) : " between " + Job.xyz(a) + " and " + Job.xyz(b)) + (to - from < 1200 ? "" : " in " + (to - from) / 1200 + " min") + ", the last " + ago(now - to);
+        }
+    }
+    private static final Map<UUID, List<Work>> WORKS = new HashMap<>();
+    /** They dug or set a block. Before his eyes it's part of the stretch it belongs to: the same kind of work, within a minute and 8 blocks of the last. */
+    private static void works(Entity e, net.minecraft.world.level.LevelAccessor in, BlockPos at, BlockState of, boolean dug) {
+        if (!(e instanceof ServerPlayer p) || !(in instanceof ServerLevel level)) return; long now = level.getGameTime();
+        for (ServerPlayer q : level.players()) {
+            if (!(q instanceof ClaudeEntity g)) continue; Does d = does(g, p); if (d == null) continue; d.worked = now; if (!seesNow(g, p) || !Perception.seesBlock(g, level, at)) continue;
+            var l = WORKS.computeIfAbsent(g.getUUID(), k -> new ArrayList<>()); Work w = l.stream().filter(x -> x.who.equals(p.getUUID()) && x.dug == dug && x.dim == level.dimension() && now - x.to <= 1200 && x.in.inflatedBy(8).isInside(at)).reduce((a, b) -> b).orElse(null);
+            if (w == null) { l.add(w = new Work(p.getUUID(), dug, level.dimension(), at, now)); if (l.size() > 60) l.remove(0); }
+            w.in.encapsulate(at); w.to = now; w.n++; w.of.merge(BuiltInRegistries.BLOCK.getKey(of.getBlock()).getPath(), 1, Integer::sum);
+        }
+    }
+    /** What they're at, once five of it are done before his eyes: each stretch once, and one in three minutes at most. Null: nothing new. */
+    public static String atWork(ClaudeEntity g, ServerPlayer p) {
+        Does d = does(g, p); long now = now(g); if (d == null || now - d.worked > 20 || now - d.toldWork < 3600) return null;
+        for (Work w : WORKS.getOrDefault(g.getUUID(), List.of())) if (w.who.equals(p.getUUID()) && !w.told && w.n >= 5 && now - w.to <= 1200) { w.told = true; d.toldWork = now; return w.says(now); }
+        return null;
+    }
+    /** The last three stretches of theirs that he saw; "" for none. */
+    public static String worked(ClaudeEntity g, ServerPlayer p) {
+        var l = WORKS.getOrDefault(g.getUUID(), List.of()).stream().filter(w -> w.who.equals(p.getUUID()) && w.dim == g.level().dimension()).sorted(java.util.Comparator.comparingLong((Work w) -> -w.to)).limit(3).map(w -> w.says(now(g))).toList(); return l.isEmpty() ? "" : " Before your eyes they " + String.join("; ", l) + ".";
+    }
     /** He has said something: what they do next is news again, though they did the same before. Not what they look at: he'd be woken by it after each word of his. */
     public static void spoke(ClaudeEntity g) { DOES.getOrDefault(g.getUUID(), Map.of()).values().forEach(d -> d.said.keySet().removeIf(k -> !k.startsWith("look ") && !k.equals("tag"))); }
     /** He has heard already what they look at. */
@@ -336,7 +368,7 @@ public final class Whereabouts {
     }
 
     /** A test's clean slate. */
-    public static void reset(ClaudeEntity g) { DOES.remove(g.getUUID()); BOOK.remove(g.getUUID()); ASKED_BLANK.remove(g.getUUID()); if (POINTED != null) POINTED.remove(g.getUUID()); }
+    public static void reset(ClaudeEntity g) { DOES.remove(g.getUUID()); WORKS.remove(g.getUUID()); BOOK.remove(g.getUUID()); ASKED_BLANK.remove(g.getUUID()); if (POINTED != null) POINTED.remove(g.getUUID()); }
 
     // ---- lava they point him to ("there's some lava over here. follow me", "hear this lava?", "you should know where it is") ----
     /** Lava they pointed him to: who, about where they were (as he knows it), when, their words; asked: "where exactly?" said since. */

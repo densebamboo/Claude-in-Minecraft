@@ -238,7 +238,8 @@ public final class Mind {
     /** What somebody does before his eyes. With nothing of his running he hears it now, else with the next thing sent. */
     private void doings() {
         boolean waits = hands == null && line.isEmpty();
-        for (ServerPlayer p : g.getServer().getPlayerList().getPlayers()) { if (p == g || p.level() != g.level()) continue; boolean his = p == g.owner(); String did = Whereabouts.did(g, p, waits, with == null ? his : p.getUUID().equals(with)); if (did != null) event("[world] " + p.getGameProfile().getName() + (his ? ", who you're with" : "") + did, waits && wakes(p)); if (did != null && waits) { with = p.getUUID(); spot = null; } } // (and his eyes go there)
+        for (ServerPlayer p : g.getServer().getPlayerList().getPlayers()) { if (p == g || p.level() != g.level()) continue; boolean his = p == g.owner(); String did = Whereabouts.did(g, p, waits, with == null ? his : p.getUUID().equals(with)); if (did != null) event("[world] " + p.getGameProfile().getName() + (his ? ", who you're with" : "") + did, waits && wakes(p)); if (did != null && waits) { with = p.getUUID(); spot = null; } /* (and his eyes go there) */
+            String at = Whereabouts.atWork(g, p); if (at != null) event("[world] " + p.getGameProfile().getName() + (his ? ", who you're with" : "") + ", " + at + ".", false); }
     }
 
     private UUID with; private Vec3 spot; private int turnedAt; private boolean gazing; // (who has his eyes; the spot he looked at last, and when he turned)

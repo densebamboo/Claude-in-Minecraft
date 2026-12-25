@@ -185,11 +185,14 @@ public final class Knowledge {
         roster = sb.toString(); ClaudeMod.LOGGER.info("[Claude mods] the roster: {} namespace(s) with things of their own, {} more loaded, {} characters (Knowledge.roster)", n.size(), rest.size(), roster.length());
         return roster;
     }
+    /** The id of the mod of that id or name; null: none. */
+    static String modNamed(String name) {
+        String want = name.trim().toLowerCase(java.util.Locale.ROOT).replace(' ', '_'); if (rosterN.containsKey(want)) return want;
+        return net.neoforged.fml.ModList.get().getMods().stream().filter(m -> m.getModId().equals(want) || m.getDisplayName().toLowerCase(java.util.Locale.ROOT).replace(' ', '_').equals(want)).map(m -> m.getModId()).findFirst().orElse(null);
+    }
     /** look_up <mod id or name>: what that mod adds, read off the game (its mobs by kind, its weapons, tools and armor, its dimensions and structures). Null: no namespace by that name. */
     static String modCard(ServerLevel level, String name) {
-        roster(level.getServer()); String want = name.trim().toLowerCase(java.util.Locale.ROOT).replace(' ', '_'), ns = null;
-        for (String k : rosterN.keySet()) { var c = net.neoforged.fml.ModList.get().getModContainerById(k); if (k.equals(want) || c.isPresent() && c.get().getModInfo().getDisplayName().toLowerCase(java.util.Locale.ROOT).replace(' ', '_').equals(want)) { ns = k; break; } }
-        if (ns == null) return null;
+        roster(level.getServer()); String ns = modNamed(name); if (ns == null || !rosterN.containsKey(ns)) return null;
         final String nsF = ns; var c = net.neoforged.fml.ModList.get().getModContainerById(ns);
         StringBuilder sb = new StringBuilder(ns); c.ifPresent(m -> sb.append(" \"").append(m.getModInfo().getDisplayName()).append("\" ").append(m.getModInfo().getVersion()).append(": ").append(blurb(m.getModInfo().getDescription(), 240)));
         sb.append(" It adds ").append(counts(rosterN.get(ns))).append(".");

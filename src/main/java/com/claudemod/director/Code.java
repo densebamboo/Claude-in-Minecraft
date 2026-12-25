@@ -54,6 +54,7 @@ public final class Code {
         }
         if (method != null && !any) return "failed: " + simple(in.get(0)) + " has no method of its own called " + method + "; ask \"code of " + simple(in.get(0)) + "\" for those it has, and whose it extends.";
         for (String t : tags) out.append(tag(level, t));
+        for (String m : ClientEcho.mods(in.get(0))) out.append(Modpack.set(m));
         if (!left.isEmpty()) out.append("Left out for length: ").append(String.join(", ", new LinkedHashSet<>(left).stream().limit(60).toList())).append(". Any of them: \"code of ").append(left.get(0)).append("\".\n");
         com.claudemod.ClaudeMod.LOGGER.info("[Claude hands] code of {}: {}, {} letters, {} left out (Code.of)", what, in, out.length(), left.size());
         return out.toString();

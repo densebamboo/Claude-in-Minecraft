@@ -20,7 +20,7 @@ import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlac
 /** Stages 2877-2879 (the user, 12-21: "he should know what biomes/structures he's in. he should know what various biomes and structures look like"): the cards of structures and biomes, read off the game's data, vanilla's and a mod's, and what the place he sees looks like by them. */
 final class PlaceStages {
     private PlaceStages() {}
-    private static long since;
+    private static long since; private static int mark;
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = new BlockPos(52000 + stage[0] * 200 % 4000, 160, 56000);
         if (t[0] == 1) { since = System.nanoTime(); ClaudeBodyTest.scenarioReset(c); Perception.reset(c); FarSight.reset(c); FarSight.forgetSurfaces(c); PlaceCard.ready(level.getServer()); }
@@ -313,5 +313,52 @@ final class PlaceStages {
         if (t[0] < 400 && at[1] == 0) return true; com.claudemod.body.Body.test = false; MindStages.rules(); var wrong = new java.util.ArrayList<String>();
         for (BlockPos p : java.util.List.of(corner, below)) if (ends.stream().noneMatch(e -> e.contains(MindStages.xyz(p)) && e.contains("there's nothing at"))) wrong.add("not told that there's nothing at " + MindStages.xyz(p));
         ClaudeBodyTest.check(wrong.isEmpty(), String.join(" ## ", wrong) + " ## " + ends + ", he's at " + c.position()); MindStages.done(stage, t, c, level, o, "after " + (at[0] - 40) + " and " + (at[1] - 90) + " ticks: " + ends); return true;
+    }
+    /** What he's told of a known place that has changed. */
+    private static java.util.List<String> changed() { return SessionStages.told("you last saw it").stream().skip(from).toList(); }
+    private static void saw(ClaudeEntity c, ServerLevel level, BlockPos a, BlockPos b) { for (BlockPos q : BlockPos.betweenClosed(a, b)) if (Perception.sees(level, c.getEyePosition(), q)) com.claudemod.body.Body.saw(c, q.immutable()); }
+    private static BlockPos known(int[] t, int z, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) com.claudemod.body.Body.test = true; BlockPos o = MindStages.scene(t, z, c, h, level, mock); if (t[0] != 20) return o;
+        MindStages.lead(said -> said.contains("dig it") ? MindStages.call("a1", "dig", "\"at\":\"" + MindStages.xyz(o.offset(6, -1, -4)) + "\",\"to\":\"" + MindStages.xyz(o.offset(7, -1, -5)) + "\"") : ""); from = 0; from = changed().size(); c.setInvulnerable(true);
+        fill(level, o.offset(-3, -2, -9), o.offset(7, -1, -4), Blocks.SAND); fill(level, o.offset(-15, 0, 8), o.offset(15, 5, 8), Blocks.BEDROCK); level.setBlock(o.offset(-7, 0, -4), Blocks.OAK_DOOR.defaultBlockState(), 2);
+        level.setBlock(o.offset(-9, -1, -6), Blocks.FARMLAND.defaultBlockState(), 2); level.setBlock(o.offset(-9, 0, -6), Blocks.WHEAT.defaultBlockState(), 2); level.setBlock(o.offset(-6, 0, -8), Blocks.OAK_SAPLING.defaultBlockState(), 2);
+        fill(level, o.offset(5, 0, -7), o.offset(5, 3, -7), Blocks.OAK_LOG); saw(c, level, o.offset(-12, -1, -12), o.offset(12, 9, -1)); return o;
+    }
+    private static void fill(ServerLevel level, BlockPos a, BlockPos b, net.minecraft.world.level.block.Block to) { for (BlockPos q : BlockPos.betweenClosed(a, b)) level.setBlock(q, to.defaultBlockState(), 2); }
+    private static String a0(BlockPos o) { return (o.getX() - 2) + " " + (o.getZ() - 8) + " to " + (o.getX() - 1) + " " + (o.getZ() - 8); }
+    private static String box(ClaudeEntity c, BlockPos o) { return com.claudemod.body.Layers.box(c, o.offset(-6, -2, -9), o.offset(5, 3, -4)).join(); }
+    /** Stage 3443 (main, 12-24, 23:37 to 23:39: "my oasis got blown up", and he stood 3 blocks from the crater: "i cant spot a crater"). A place he knows, the server starts and he isn't in yet, 25 sand and what lay under it, the foot of a trunk and a sapling go: back there he's told once, with what he knew of it and not what he had never seen;
+     *  a look at that box has it cell by cell, also after a restart; it's put back while he's away, and the server stops before he's in again: told again, and the look has nothing left. */
+    static boolean st3443(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = known(t, 62800, c, h, level, mock); int k = t[0] - 20; if (k < 0) return true; BlockPos a = o.offset(-2, -1, -8), b = o.offset(2, -1, -4);
+        if (k == 20 || k == 320) stand(level, c, o.offset(0, 0, 11)); if (k == 160 || k == 860) stand(level, c, o);
+        var data = level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.PLAYER_DATA_DIR).toFile(); String other = new java.util.UUID(0, 3443).toString(); // (his file under a name nobody in the game has)
+        if (k == 80 || k == 780) { net.neoforged.neoforge.event.EventHooks.firePlayerSavingEvent(c, data, k == 80 ? c.getStringUUID() : other); c.body = null; com.claudemod.body.Body.open(level.getServer()); } // (the server starts anew, and he isn't in yet)
+        if (k == 80) { fill(level, a.below(), b, Blocks.AIR); fill(level, o.offset(5, 0, -7), o.offset(5, 1, -7), Blocks.AIR); level.setBlock(o.offset(-6, 0, -8), Blocks.AIR.defaultBlockState(), 2); net.neoforged.neoforge.event.EventHooks.firePlayerLoadingEvent(c, data, c.getStringUUID()); }
+        if (k == 300) { made.clear(); made.addAll(changed()); made.add(box(c, o)); var dir = new java.io.File("."); com.claudemod.body.Body.keep(new net.neoforged.neoforge.event.entity.player.PlayerEvent.SaveToFile(c, dir, "kept")); com.claudemod.body.Body.back(new net.neoforged.neoforge.event.entity.player.PlayerEvent.LoadFromFile(c, dir, "kept")); made.add(box(c, o));
+            String all = String.join("\n", made); ClaudeBodyTest.check(made.size() == 3, "a known place changed while he was away, and he's told " + (made.size() - 2) + " times:\n" + all); String told = made.get(0), look = made.get(1);
+            ClaudeBodyTest.check(told.contains("25 sand") && told.contains("2 oak_log") && told.contains("1 oak_sapling") && told.contains(MindStages.xyz(o.offset(-6, -1, -8)) + " to " + MindStages.xyz(o.offset(5, 1, -4))), "what he's told isn't what he knew of it:\n" + all);
+            ClaudeBodyTest.check(look.contains("y 159: sand at " + a.getX() + " " + a.getZ() + " to " + b.getX() + " " + b.getZ()) && look.contains("oak_log at " + (o.getX() + 5) + " " + (o.getZ() - 7)) && look.contains("oak_sapling at ") && look.equals(made.get(2)), "a look doesn't have what stood there, or no longer after a restart:\n" + all); }
+        if (k == 340) fill(level, a.above(), a.offset(1, 1, 0), Blocks.OAK_PLANKS); if (k == 420) stand(level, c, o); if (k == 520) stand(level, c, o.offset(0, 0, 11)); // (a new wall on it: he sees it)
+        if (k == 540) fill(level, a.above(), a.offset(1, 1, 0), Blocks.AIR); if (k == 600) stand(level, c, o); // (and it's gone again)
+        if (k == 740) { String l = changed().getLast(), look = box(c, o); ClaudeBodyTest.check(changed().size() == 3 && l.contains("gone 2 oak_planks") && look.contains("oak_planks at " + a.getX() + " " + a.getZ()) && look.contains("sand at " + a.getX() + " " + a.getZ()), "what was built there meanwhile is gone:\n" + String.join("\n", changed()) + "\n" + look); stand(level, c, o.offset(0, 0, 11)); }
+        if (k == 780) { fill(level, a.below(), b, Blocks.SAND); fill(level, o.offset(5, 0, -7), o.offset(5, 1, -7), Blocks.OAK_LOG); level.setBlock(o.offset(-6, 0, -8), Blocks.OAK_SAPLING.defaultBlockState(), 2);
+            com.claudemod.body.Body.keep(new net.neoforged.neoforge.event.server.ServerStoppingEvent(level.getServer())); com.claudemod.body.Body.open(level.getServer()); net.neoforged.neoforge.event.EventHooks.firePlayerLoadingEvent(c, data, other); new java.io.File(data, other + ".seen").delete(); } // (it stops again before he's back)
+        if (k < 1000) return true; com.claudemod.body.Body.test = false; c.setInvulnerable(false); var l = changed(); String look = box(c, o), all = String.join("\n", l) + "\n" + look;
+        ClaudeBodyTest.check(l.size() == 4 && l.get(3).contains("new 25 sand") && look.contains("before") && !look.substring(look.indexOf("before")).replace("oak_planks at " + a0(o), "").contains(" at "), "put back while he was away:\n" + all); fill(level, o.offset(-15, 0, 8), o.offset(15, 5, 8), Blocks.AIR); MindStages.done(stage, t, c, level, o, all); return true;
+    }
+    /** Stage 3444: what he digs himself, what somebody digs before his eyes, and what grows, opens and runs while he's away is no news, nor a trunk that has grown and is felled again before he's back; nor what goes where he had never looked. */
+    static boolean st3444(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = known(t, 63000, c, h, level, mock); int k = t[0] - 20; if (k < 0) return true; BlockPos tree = o.offset(-6, 0, -8);
+        if (k == 10) com.claudemod.llm.ChatListener.respond(mock[0], "dig it", false); if (k == 60) level.destroyBlock(o.offset(0, -1, -5), false);
+        if (k == 61) mark = 0; if (k > 61 && mark == 0) { var j = c.jobs.peekLast(); if (j == null || j.ended < 0) { ClaudeBodyTest.check(k < 400, "setup: his own digging isn't done"); return true; } mark = k; stand(level, c, o.offset(0, 0, 11)); }
+        if (mark == 0 || k <= 61) return true; int n = k - mark;
+        if (n == 60) { level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_RANDOMTICKING).set(3000, level.getServer()); level.setBlock(o.offset(-7, 0, -4), Blocks.OAK_DOOR.defaultBlockState().setValue(net.minecraft.world.level.block.DoorBlock.OPEN, true), 2); level.setBlock(o.offset(9, 0, -9), Blocks.WATER.defaultBlockState(), 3); fill(level, o.offset(-3, -2, -9), o.offset(0, -2, -7), Blocks.STONE); level.setBlock(o.offset(9, -1, -2), Blocks.DIRT.defaultBlockState(), 2); }
+        if (n > 60 && n < 200) { if (level.getBlockState(tree).is(Blocks.OAK_LOG)) t[0] = 20 + mark + 199; return true; }
+        if (n == 200) { level.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_RANDOMTICKING).set(3, level.getServer()); ClaudeBodyTest.check(level.getBlockState(tree).is(Blocks.OAK_LOG), "setup: the sapling hasn't grown");
+            for (BlockPos q : BlockPos.betweenClosed(tree, tree.above(9))) if (level.getBlockState(q).is(Blocks.OAK_LOG)) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2); level.setBlock(tree, Blocks.OAK_SAPLING.defaultBlockState(), 2); } // (somebody fells it and plants anew: the trunk came and went without him)
+        if (n == 260) stand(level, c, o); if (n < 410) return true; com.claudemod.body.Body.test = false; c.setInvulnerable(false);
+        ClaudeBodyTest.check(!level.getBlockState(o.offset(6, -1, -4)).is(Blocks.SAND) && !level.getBlockState(o.offset(0, -1, -5)).is(Blocks.SAND) /* (the water ran in) */, "setup: nobody has dug anything"); String look = box(c, o); ClaudeBodyTest.check(look.contains("before") && look.substring(look.indexOf("before")).contains("sand at " + o.getX() + " " + (o.getZ() - 5)), "he watched that sand go, and a look no longer knows of it:\n" + look); ClaudeBodyTest.check(changed().isEmpty(), "nothing has changed there that he doesn't know of, and he's told:\n" + String.join("\n", changed()));
+        fill(level, o.offset(-15, 0, 8), o.offset(15, 5, 8), Blocks.AIR); fill(level, o.offset(-10, 0, -12), o.offset(-2, 9, -4), Blocks.AIR); MindStages.done(stage, t, c, level, o, "nothing told"); return true;
     }
 }

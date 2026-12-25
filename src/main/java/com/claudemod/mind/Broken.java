@@ -70,6 +70,8 @@ public final class Broken {
     public static void breaks(ClaudeEntity g, boolean begins) { deep = !begins ? deep - 1 : hand == g ? deep + 1 : 1; hand = deep > 0 ? g : null; }
     /** What went along with it, whoever took it: the rest of the tree by a mod, the torch that hung on it. (One log he hit crouched, five were gone, and he heard of one.) */
     public static void along(ServerLevel level, BlockPos p, BlockState before) { if (!level.getServer().isSameThread() /* (new land is made on a thread of its own: it would wait here for the server, and the server for it) */ || hand == null || hand.level() != level) return; Job j = Job.on(hand); if (j != null && !j.world.containsKey(GlobalPos.of(level.dimension(), p))) changed(hand, p, before, true); }
+    /** That change is his own hand's, or came along with it. */
+    public static boolean his(ServerLevel level, java.util.UUID id, BlockPos p) { return hand != null && hand.getUUID().equals(id) || level.getServer().getPlayerList().getPlayer(id) instanceof ClaudeEntity g && Job.on(g) instanceof Job j && j.world.containsKey(GlobalPos.of(level.dimension(), p)); }
     /** Their block set again where his hand broke it: theirs as before, no work of his and nothing put down for now. Asked before the place is noted: that closes the hole. */
     public static boolean back(ClaudeEntity g, BlockPos p, BlockState placed) { Hole h = g.holes.get(GlobalPos.of(g.level().dimension(), p)); return h != null && placed.is(h.was.getBlock()); }
     /** Whose that is, "" for a building nobody is on record for; null: his own, nobody's, or just what his call named. The Nether's and the End's own structures are nobody's; so is a mineshaft (Structures knows it, and doesn't count it as kept). */

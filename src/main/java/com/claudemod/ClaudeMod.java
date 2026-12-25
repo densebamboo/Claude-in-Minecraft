@@ -30,8 +30,9 @@ public class ClaudeMod {
         if (System.getProperty("claude.startStage") != null) com.claudemod.test.OtherMod.register(modEventBus); // a stand-in "other mod" for the stages (1830), test runs only
         NeoForge.EVENT_BUS.register(this);
         NeoForge.EVENT_BUS.addListener(ClaudeCommands::register);
-        NeoForge.EVENT_BUS.addListener(com.claudemod.body.Body::keep);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.SaveToFile e) -> com.claudemod.body.Body.keep(e));
         NeoForge.EVENT_BUS.addListener(com.claudemod.body.Body::back);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppingEvent e) -> com.claudemod.body.Body.keep(e));
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.CombatLog::onDamage); // fight telemetry: his hits, kills, shots at him
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.CombatLog::onDeath);
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.CombatLog::onCrit);
@@ -113,5 +114,6 @@ public class ClaudeMod {
         com.claudemod.llm.ClaudeApi.forget(); // (world A's chat lines were written into world B's memory file)
         ClaudeSpawner.clear();
         com.claudemod.entity.ForgetWorld.all(); // (last: what the world before left in his static memory)
+        com.claudemod.body.Body.open(event.getServer());
     }
 }

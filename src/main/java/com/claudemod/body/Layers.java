@@ -23,16 +23,22 @@ public final class Layers {
     public static final int MOST = 4096;
     private static final String LETTERS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ", UNSEEN = "not seen", AIR = "air";
 
-    /** From its lowest corner to its highest. Called on the server's thread; the words come later. */
+    /** From its lowest corner to its highest, and what stood there before where he knows it's another now. Called on the server's thread; the words come later. */
     public static CompletableFuture<String> box(ClaudeEntity g, BlockPos a, BlockPos b) {
-        return Picture.cells(g, a, b).thenApply(s -> {
+        BlockState[] told = Body.of(g).seen.before(a, b, true), untold = Body.of(g).seen.before(a, b, false); return Picture.cells(g, a, b).thenApply(s -> {
             int w = b.getX() - a.getX() + 1, area = w * (b.getZ() - a.getZ() + 1); Map<String, Character> letters = new LinkedHashMap<>(); List<String> out = new ArrayList<>(); String was = null; int from = 0;
             for (int y = b.getY(); y >= a.getY() - 1; y--) { // (from the top down, as a wall stands; layers all of one thing together)
                 String[] n = y < a.getY() ? new String[0] : names(s, (y - a.getY()) * area, area); String one = n.length > 0 && List.of(n).stream().allMatch(n[0]::equals) ? n[0] : null;
                 if (was != null && !was.equals(one)) { out.add("y " + (from == y + 1 ? "" : from + " to ") + (y + 1) + ": " + was); was = null; }
                 if (one != null) { if (was == null) from = y; was = one; } else if (n.length > 0) out.add("y " + y + layer(n, a, w, letters)); }
-            return String.join("\n", out) + (letters.isEmpty() ? "" : "\n" + letters.entrySet().stream().map(e -> e.getValue() + " = " + e.getKey()).collect(Collectors.joining(", ")));
+            return String.join("\n", out) + (letters.isEmpty() ? "" : "\n" + letters.entrySet().stream().map(e -> e.getValue() + " = " + e.getKey()).collect(Collectors.joining(", "))) + before(s, told, untold, a, w, area);
         });
+    }
+
+    private static String before(BlockState[] now, BlockState[] told, BlockState[] untold, BlockPos a, int w, int area) {
+        List<String> out = new ArrayList<>(); for (int i = now.length - area; i >= 0; i -= area) { String[] n = new String[area]; for (int j = 0; j < area; j++) { BlockState s = now[i + j], was = told[i + j] != null ? told[i + j] : s != null ? untold[i + j] : null; n[j] = was == null || s != null && Seen.same(was, s) ? "" : name(was); }
+            Map<String, Integer> c = count(n); c.remove(""); if (!c.isEmpty()) out.add("y " + (a.getY() + i / area) + ": " + c.keySet().stream().map(k -> k + " at " + String.join(", ", where(n, a, w, k))).collect(Collectors.joining("; "))); }
+        return out.isEmpty() ? "" : "\nWhat you saw standing there before, where it has changed since, not by your hand:\n" + String.join("\n", out);
     }
 
     /** The layer he stands on, 16 each way: what he sees of it. */

@@ -566,12 +566,14 @@ final class Way {
     static boolean seen(ClaudeEntity g, BlockPos p) { return new Way(g).seen(p.getX(), p.getY(), p.getZ()); }
     /** He has seen that cell, or sees it from where he stands (or leaning out from there), or he's in it. */
     boolean seen(int x, int y, int z) {
-        if (body.seen.has(x, y, z)) return true;
+        if (body.seen.has(x, y, z)) return true; boolean by = sees(x, y, z); if (by) body.seen.add(x, y, z); return by;
+    }
+    boolean sees(int x, int y, int z) {
         int dx = Math.abs(x - me.getX()), dy = y - me.getY(), dz = Math.abs(z - me.getZ()); boolean by = dx == 0 && dz == 0 && dy >= 0 && dy <= 1;
         for (int i = 0; i < eyes.size() && !by && (i == 0 || dy <= 0 && dx + dz <= 12); i++) {
             Vec3 e = eyes.get(i), at = new Vec3(x + 0.5, y + 0.5, z + 0.5), d = at.subtract(e); if (d.lengthSqr() > far * far) continue; by = Perception.clear(l, e, at); // (its middle, or just inside one of the faces it turns to him: all there is to see of a solid one)
             for (int f = 0; f < 3 && !by; f++) { double off = f == 0 ? d.x : f == 1 ? d.y : d.z; if (Math.abs(off) > 0.51) { double s = -0.49 * Math.signum(off); by = Perception.clear(l, e, at.add(f == 0 ? s : 0, f == 1 ? s : 0, f == 2 ? s : 0)); } }
         }
-        if (by) body.seen.add(x, y, z); return by;
+        return by;
     }
 }

@@ -45,34 +45,48 @@ public final class Body {
     /** What he has seen, in the world he's in and in each. */
     /** Where he last saw each creature he was out looking for (Until): one behind a leaf as he set off was "new" half a second later, trip after trip. */
     final Map<java.util.UUID, net.minecraft.world.phys.Vec3> met = new HashMap<>();
-    public Seen seen; private final Map<String, Seen> worlds;
+    public Seen seen; private final Seen.Kept all;
     /** What he set only to get somewhere, and what it was, in the world he's in and in each: like what he has seen it outlasts a death and a restart (dragon run 12-24, 04:11: 40 of his stood there, and `tidy` said none did). */
-    public Map<BlockPos, net.minecraft.world.level.block.Block> set; private final Map<String, Map<BlockPos, net.minecraft.world.level.block.Block>> sets;
+    public Map<BlockPos, net.minecraft.world.level.block.Block> set;
     /** What a reflex of his set between him and one that was after him, and when: a job that was on by then doesn't take it out again. */
     final java.util.Map<BlockPos, Integer> cover = new java.util.HashMap<>();
     private ResourceKey<Level> world;
 
-    private Body(ClaudeEntity g) { this(g, new HashMap<>(), new HashMap<>()); }
-    private Body(ClaudeEntity g, Map<String, Seen> worlds, Map<String, Map<BlockPos, net.minecraft.world.level.block.Block>> sets) { this.g = g; this.worlds = worlds; this.sets = sets; reflex = new Reflex(g); fall = new Fall(g); in(g.level().dimension()); Mods.ready(); }
+    private Body(ClaudeEntity g) { this(g, new Seen.Kept(new HashMap<>(), new HashMap<>())); }
+    private Body(ClaudeEntity g, Seen.Kept all) { this.g = g; this.all = all; Seen.ALL.put(g.getUUID(), all); reflex = new Reflex(g); fall = new Fall(g); in(g.level().dimension()); Mods.ready(); }
     /** The same him, after a death. */
-    public Body(ClaudeEntity g, Body was) { this(g, was.worlds, was.sets); fall = new Fall(g, was.fall); }
+    public Body(ClaudeEntity g, Body was) { this(g, was.all); fall = new Fall(g, was.fall); }
     /** What of him stays over a restart: all he has seen, in a file beside the game's own of him. (Megabytes after a long run: packed and written off the server's thread. How he stands: Reflex.word.) */
     public static void keep(PlayerEvent.SaveToFile e) {
-        if (!(e.getEntity() instanceof ClaudeEntity g) || g.body == null) return; long t = System.nanoTime(); var f = e.getPlayerFile("seen").toPath();
-        CompoundTag all = new CompoundTag(); int n = 0; for (var w : g.body.worlds.entrySet()) { long[] a = w.getValue().save(); all.putLongArray(w.getKey(), a); n += a.length / 65; }
-        for (var w : g.body.sets.entrySet()) { var by = new HashMap<net.minecraft.world.level.block.Block, List<Long>>(); w.getValue().forEach((p, b) -> by.computeIfAbsent(b, x -> new java.util.ArrayList<>()).add(p.asLong())); CompoundTag c = new CompoundTag(); by.forEach((b, at) -> c.putLongArray(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b).toString(), at)); all.put(w.getKey() + " set", c); }
+        if (e.getEntity() instanceof ClaudeEntity g && g.body != null) keep(g.body.all, e.getPlayerFile("seen").toPath());
+    }
+    /** The server stops, and one of his kind isn't in: what has changed since stands nowhere else. shortcut: a crash loses it, write it along with the world once that happens. */
+    public static void keep(net.neoforged.neoforge.event.server.ServerStoppingEvent e) { Seen.ALL.forEach((id, k) -> { if (e.getServer().getPlayerList().getPlayer(id) == null) keep(k, seen(e.getServer()).resolve(id + ".seen")); }); }
+    private static java.nio.file.Path seen(net.minecraft.server.MinecraftServer s) { return s.getWorldPath(net.minecraft.world.level.storage.LevelResource.PLAYER_DATA_DIR); }
+    private static void keep(Seen.Kept k, java.nio.file.Path f) {
+        long t = System.nanoTime(); CompoundTag all = new CompoundTag(); int n = 0; for (var w : k.worlds().entrySet()) { long[] a = w.getValue().save(); all.putLongArray(w.getKey().toString(), a); all.put(w.getKey() + " was", w.getValue().more()); n += a.length / 65; }
+        for (var w : k.sets().entrySet()) { var by = new HashMap<net.minecraft.world.level.block.Block, List<Long>>(); w.getValue().forEach((p, b) -> by.computeIfAbsent(b, x -> new java.util.ArrayList<>()).add(p.asLong())); CompoundTag c = new CompoundTag(); by.forEach((b, at) -> c.putLongArray(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b).toString(), at)); all.put(w.getKey() + " set", c); }
         com.claudemod.ClaudeMod.LOGGER.info("[Claude body] what he has seen, kept: {} sections, {} KB, {} ms of the server's (Body.keep)", n, n / 2, (System.nanoTime() - t) / 100000 / 10.0);
         kept = kept.thenRunAsync(() -> { try { var next = f.resolveSibling(f.getFileName() + "_new"); NbtIo.writeCompressed(all, next); Util.safeReplaceFile(f, next, f.resolveSibling(f.getFileName() + "_old")); } catch (IOException | RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude body] what he has seen couldn't be written: {} (Body.keep)", x.toString()); } }, Util.ioPool());
     }
     private static CompletableFuture<Void> kept = CompletableFuture.completedFuture(null); // (one after the other)
     public static void back(PlayerEvent.LoadFromFile e) {
-        if (!(e.getEntity() instanceof ClaudeEntity g)) return; kept.join(); var f = e.getPlayerFile("seen"); if (!f.exists()) return;
-        try { CompoundTag all = NbtIo.readCompressed(f.toPath(), NbtAccounter.unlimitedHeap()); Map<String, Seen> worlds = new HashMap<>(); var sets = new HashMap<String, Map<BlockPos, net.minecraft.world.level.block.Block>>();
-            for (String w : all.getAllKeys()) if (all.get(w) instanceof CompoundTag c) { var set = new java.util.LinkedHashMap<BlockPos, net.minecraft.world.level.block.Block>(); for (String b : c.getAllKeys()) for (long p : c.getLongArray(b)) set.put(BlockPos.of(p), net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(b))); sets.put(w.replace(" set", ""), set); } else worlds.put(w, new Seen(all.getLongArray(w)));
-            g.body = new Body(g, worlds, sets); }
-        catch (IOException | RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude body] what he has seen couldn't be read: {} (Body.back)", x.toString()); }
+        if (!(e.getEntity() instanceof ClaudeEntity g)) return; Seen.Kept k = e.getPlayerUUID().equals(g.getStringUUID()) ? Seen.ALL.get(g.getUUID()) : null; if (k == null) k = read(e.getPlayerFile("seen").toPath()); if (k != null) g.body = new Body(g, k);
     }
-    private void in(ResourceKey<Level> world) { seen = worlds.computeIfAbsent(world.location().toString(), w -> new Seen(new long[0])); set = sets.computeIfAbsent(world.location().toString(), w -> new java.util.LinkedHashMap<>()); }
+    /** The server starts: from now on what changes counts, whether he's in or not. */
+    public static void open(net.minecraft.server.MinecraftServer s) {
+        kept.join(); Seen.ALL.clear(); long t = System.nanoTime(); try (var l = java.nio.file.Files.newDirectoryStream(seen(s), "*.seen")) { for (var f : l) { Seen.Kept k = read(f); if (k != null) Seen.ALL.put(java.util.UUID.fromString(f.getFileName().toString().replace(".seen", "")), k); } }
+        catch (java.nio.file.NoSuchFileException x) { /* (a new world) */ } catch (IOException | RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude body] what he has seen couldn't be looked for: {} (Body.open)", x.toString()); }
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude body] what he has seen, there again: {} of his kind, {} ms (Body.open)", Seen.ALL.size(), (System.nanoTime() - t) / 1_000_000);
+    }
+    private static Seen.Kept read(java.nio.file.Path f) {
+        kept.join(); if (!java.nio.file.Files.exists(f)) return null;
+        try { CompoundTag all = NbtIo.readCompressed(f, NbtAccounter.unlimitedHeap()); Map<net.minecraft.resources.ResourceLocation, Seen> worlds = new HashMap<>(); var sets = new HashMap<String, Map<BlockPos, net.minecraft.world.level.block.Block>>();
+            for (String w : all.getAllKeys()) if (w.endsWith(" was")) continue; else if (all.get(w) instanceof CompoundTag c) { var set = new java.util.LinkedHashMap<BlockPos, net.minecraft.world.level.block.Block>(); for (String b : c.getAllKeys()) for (long p : c.getLongArray(b)) set.put(BlockPos.of(p), net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(b))); sets.put(w.replace(" set", ""), set); } else { Seen s = new Seen(all.getLongArray(w)); s.more(all.getCompound(w + " was")); worlds.put(net.minecraft.resources.ResourceLocation.parse(w), s); }
+            return new Seen.Kept(worlds, sets); }
+        catch (IOException | RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude body] what he has seen couldn't be read: {} (Body.read)", x.toString()); return null; }
+    }
+    private void in(ResourceKey<Level> world) { seen = all.worlds().computeIfAbsent(world.location(), w -> new Seen(new long[0])); set = all.sets().computeIfAbsent(world.location().toString(), w -> new java.util.LinkedHashMap<>()); }
 
     /** Each tick, after his mind and his senses. */
     public void tick() {
@@ -86,7 +100,7 @@ public final class Body {
                 if (jump == null && was == world && g.mind != null) { g.mind.next(); next = move != null; if (next) k = new Keys(); } } // (what he said in one go loses no tick between: stage 3430)
         } else k.look = g.getLookControl().wanted(); /* (whoever speaks to him, a sound: Mind.gaze, Perception) */ } while (next);
         his = k.copy(); boolean waits = on != null && !feet && was == world && reflex.fights();
-        reflex.tick(k); if (stands && !reflex.holds()) jump = move; if ((k.slot > 8 /* (the tick he has his pack open: no key takes him on or stops him) */ || k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) && !k.sneak) { boolean hangs = hangs(g); if (hangs || slides()) { k.sneak = true; reflex.because(hangs ? "you hold on: with no key held you'd slide down it" : "standing, you'd slide over the edge there"); } } /* (hangs: between two orders he slid off the end of a vine, 30 down into lava) */ Window.keys(g, k); keys = k; k.press(g); own(his, k, waits); left.tick(g); Client.of(g).lift();
+        reflex.tick(k); if (stands && !reflex.holds()) jump = move; if ((k.slot > 8 /* (the tick he has his pack open: no key takes him on or stops him) */ || k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) && !k.sneak) { boolean hangs = hangs(g); if (hangs || slides()) { k.sneak = true; reflex.because(hangs ? "you hold on: with no key held you'd slide down it" : "standing, you'd slide over the edge there"); } } /* (hangs: between two orders he slid off the end of a vine, 30 down into lava) */ Window.keys(g, k); keys = k; k.press(g); own(his, k, waits); left.tick(g); Client.of(g).lift(); seen.look(g);
     }
 
     /** What his body does that his order hasn't asked for, each kind for as long as it goes on. */

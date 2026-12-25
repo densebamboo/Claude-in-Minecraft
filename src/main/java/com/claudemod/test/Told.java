@@ -311,6 +311,29 @@ final class Told {
         level.setWeatherParameters(12000, 0, false, false); level.setRainLevel(0); level.setThunderLevel(0); level.setDayTime(6000);
         ClaudeBodyTest.check(in.contains("day; beds work while it thunders"), "at noon in a thunderstorm he read: " + in); com.claudemod.llm.ChatListener.respond(mock[0], "enough", false); leg++; since = t[0]; return true;
     }
+    private static final java.util.List<String> notSo = new java.util.ArrayList<>();
+    /** Stage 3227 (main, 12-25, 01:33 and 01:43: the sun line woke him 90 s before beds take anybody, he went at once and stood at his bed; the user: "i want you to start heading to bed when you can actually sleep"): what he hears of the evening, and when, a dozen workbenches of his about him. No bed: as the sun goes down. A bed on him, none known: nothing yet. His bed 330 off, the other's 12 off: when it's time to go to his. A bed 14 off: as beds take him. */
+    static boolean st3227(int[] stage, int[] t, ClaudeEntity c, net.minecraft.gametest.framework.GameTestHelper h, net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer[] mock) {
+        if (t[0] == 1) { Body.test = true; notSo.clear(); heard = 0; } BlockPos o = MindStages.scene(t, 57500, c, h, level, mock), far = o.offset(330, 0, 0), near = o.offset(-14, 0, 0), theirs = o.offset(12, 0, 0); if (t[0] < 20) return true; long day = 4 * 24000; int s = t[0] - 20;
+        if (s == 0) { MindStages.lead(said -> "{\"type\":\"text\",\"text\":\"Well.\"}"); level.setWeatherParameters(12000, 0, false, false); c.setRespawnPosition(level.dimension(), null, 0, false, false);
+            for (int i = 0; i < 12; i++) { BlockPos p = o.offset(i % 6 - 3, 0, 5 + i / 6 * 2); var b = net.minecraft.world.level.block.Blocks.CRAFTING_TABLE; level.setBlock(p, b.defaultBlockState(), 2); com.claudemod.mind.Mind.of(c).set(p, b); } }
+        if (s == 0 || s == 120 || s == 340) level.setDayTime(day + 6000);
+        if (s == 0) c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.RED_BED)); if (s == 40) level.setDayTime(day + 10730); if (s == 80) { evening("a bed on him, 10770", null, null); c.getInventory().clearContent(); } if (s == 118) evening("no bed, 10808", "The sun is going down. On you for a fight: ", "health each time.");
+        if (s == 120) { c.setRespawnPosition(level.dimension(), far, 0, true, false); bed(level, theirs); com.claudemod.entity.life.Owners.put(mock[0], level, theirs); com.claudemod.entity.life.Owners.put(mock[0], level, theirs.north()); com.claudemod.mind.Mind.of(c).saw(net.minecraft.world.level.block.Blocks.RED_BED, theirs); } if (s == 160) level.setDayTime(day + 11600); if (s == 220) evening("a bed 330 off, 11660", null, null);
+        if (s == 220) level.setDayTime(day + 11700); if (s == 280) evening("a bed 330 off, 11760", "The sun is going down. On you for a fight: ", "; a bed at " + MindStages.xyz(far) + ", 330 off, about 74 s.");
+        if (s == 280) level.setDayTime(day + 12520); if (s == 330) evening("a bed 330 off, 12570", "Beds take you from now on.", "from now on.");
+        if (s == 340) { bed(level, near); c.setRespawnPosition(level.dimension(), near, 0, true, false); }
+        if (s == 380) level.setDayTime(day + 10730); if (s == 440) evening("a bed 14 off, 10790", null, null);
+        if (s == 440) level.setDayTime(day + 12500); if (s < 510) return true; evening("a bed 14 off, 12570", "Beds take you from now on. On you for a fight: ", ", 14 off, about 3 s.");
+        level.setDayTime(6000); Body.test = false; ClaudeBodyTest.check(notSo.isEmpty(), "the evening as he heard it: " + String.join(" | ", notSo)); MindStages.rules(); MindStages.done(stage, t, c, level, o, "he hears of the evening when it's time to go, with his beds and the way there, and of no workbench"); return true;
+    }
+    /** The evening's last line since the last look: beginning and ending so (null: none). */
+    private static void evening(String when, String begins, String ends) {
+        var m = Pattern.compile("\\[world] (The sun is going down|Beds take you)[^\\n]*").matcher(MindStages.api.all()); java.util.List<String> all = new java.util.ArrayList<>(); while (m.find()) if (!all.contains(m.group())) all.add(m.group());
+        String now = all.size() <= heard ? null : all.get(all.size() - 1).substring(8); heard = all.size(); if (begins == null ? now != null : now == null || !now.startsWith(begins) || !now.endsWith(ends) || now.contains("crafting_table")) notSo.add(when + ": " + now);
+    }
+    private static void bed(net.minecraft.server.level.ServerLevel level, BlockPos p) { var bed = net.minecraft.world.level.block.Blocks.RED_BED.defaultBlockState(); level.setBlock(p, bed, 2); level.setBlock(p.north(), bed.setValue(net.minecraft.world.level.block.BedBlock.PART, net.minecraft.world.level.block.state.properties.BedPart.HEAD), 2); }
+    private static int heard;
     /** A block of stone for a minute's digging, and a pickaxe. */
     private static void stone(net.minecraft.server.level.ServerLevel level, ClaudeEntity c, BlockPos at) { c.getInventory().clearContent(); c.getInventory().add(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.WOODEN_PICKAXE)); WalkStages.fill(level, at, at.offset(4, 2, 4), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState()); }
     private static String dig(BlockPos at) { return MindStages.call("a1", "dig", "\"at\":\"" + MindStages.xyz(at) + "\",\"to\":\"" + MindStages.xyz(at.offset(4, 2, 4)) + "\""); }

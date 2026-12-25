@@ -20,7 +20,7 @@ import com.google.gson.JsonParser;
  * learned skills (phase 2 of the primitives work: named, verified, saved per bot) will be a second Kind on the same calls.
  *
  * Each file is one JSON object: {"kind", "name", "bot", "saved" (ISO time), "version", ...the kind's own body}. A name is free text
- * ("tower", "lipid's build"); its file name is the slug of it (lower case, runs of anything else to "_"). Every call logs what it did
+ * ("tower", "my tower"); its file name is the slug of it (lower case, runs of anything else to "_"). Every call logs what it did
  * and why it didn't; a read that fails says so and returns null (never a half-read thing).
  */
 public final class LearnedStore {

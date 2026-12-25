@@ -36,7 +36,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * The keys of the controls as his hands press them: several at once, for as long as he says, his crosshair on what he names. (The user, 12-24: "he should have every input a player has".)
+ * The keys of the controls as his hands press them: several at once, for as long as he says, his crosshair on what he names.
  * What spares who he's with and what's somebody's, and keeps him off a drop, holds for these as for every job.
  */
 public final class Held implements Move {

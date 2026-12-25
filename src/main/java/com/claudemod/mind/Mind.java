@@ -249,11 +249,12 @@ public final class Mind {
     /** His eyes were on something of his own this tick (the one he goes along with hasn't got them). */
     public static boolean gazing(ClaudeEntity g) { return on(g) && of(g).gazing; }
     /**
-     * Where his eyes are while he stands with his hands free: the spot he looked at last, then whoever spoke last, else the one he's with (the user 12-22 03:01, "ur not even
+     * Where his eyes are while he stands with his hands free: a moment on whoever or whatever has just turned up before them, then the spot he looked at last, then whoever spoke last, else the one he's with (the user 12-22 03:01, "ur not even
      * looking", "you're staring at a wall"; stage 2036), else whoever he sees (3387). A job, a walk and a facing he was told to take aim his head themselves, and a sound still turns it.
      */
     private boolean gaze(ServerPlayer them) {
         int t = g.tickCount; if (!ClaudeLife.handsFree(g) || !g.getNavigation().isDone() || !g.onGround() || g.isSleeping() || g.holdingCover() || com.claudemod.director.Primitives.facedSince(g, turnedAt)) return false;
+        var came = com.claudemod.entity.life.Perception.came(g); if (came != null) { g.getLookControl().setLookAt(came); return true; }
         if (spot != null && t - turnedAt < 400) { g.getLookControl().setLookAt(spot); return true; }
         ServerPlayer p = with == null ? them : g.getServer().getPlayerList().getPlayer(with); if (p == g || p != null && p.level() != g.level()) p = null;
         if (Whereabouts.seesNow(g, p)) { g.getLookControl().setLookAt(p); return true; }

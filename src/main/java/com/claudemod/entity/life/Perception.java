@@ -74,6 +74,7 @@ public final class Perception {
     static final class Mind { // what he saw, heard and felt with this body in this world: gone with either (mind())
         final int body; final net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> world; Mind(ClaudeEntity g) { body = g.getId(); world = g.level().dimension(); }
         final Map<UUID, Contact> seen = new HashMap<>(), heard = new HashMap<>(), felt = new HashMap<>();
+        Vec3 view, viewed; int viewTick, cameTick = -100; Entity came; // (his last look: which way, from where; who turned up in it)
         final Map<UUID, Contact> tagged = new HashMap<>(); // players whose nametag he saw (their spot only)
         int spinLeft, spinEnd = -100000; UUID askFor; // a full turn round in progress, when the last one ended, whom to ask after it
         final ArrayDeque<Contact> sounds = new ArrayDeque<>(); // the latest sounds, for his account of what's about
@@ -126,7 +127,13 @@ public final class Perception {
     }
 
     /** A look round where his head points, now (each 4 ticks, and when he turns to set off somewhere). */
-    public static void lookNow(ClaudeEntity g) { lookAlong(g, g.getViewVector(1f)); }
+    public static void lookNow(ClaudeEntity g) {
+        Mind m = mind(g); int now = g.tickCount; Vec3 f = g.getViewVector(1f), of = m.view, from = m.viewed; boolean on = of != null && now - m.viewTick <= 8 && now - m.cameTick > TURN_FOR; var was = on ? new HashMap<>(m.seen) : null; lookAlong(g, f); m.view = f; m.viewed = g.getEyePosition(); m.viewTick = now; if (!on) return;
+        Vec3 r = of.cross(new Vec3(0, 1, 0)); r = r.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : r.normalize(); Vec3 u = r.cross(of).normalize();
+        for (Contact c : m.seen.values()) if (c.tick == now && (!was.containsKey(c.id) || now - was.get(c.id).tick > SEEN_MEMORY) && inView(from, of, r, u, c.at) && ((ServerLevel) g.level()).getEntity(c.id) instanceof LivingEntity e && !(e instanceof net.minecraft.world.entity.decoration.ArmorStand)) { m.came = e; m.cameTick = now; return; } // (his last look had that spot in it, and nobody there: what only his own turn brings into view hasn't turned up)
+    }
+    /** Who or what has just turned up before his eyes, for the moment a noise would have them; null: nobody. */
+    public static Entity came(ClaudeEntity g) { Mind m = mind(g); return m.came != null && g.tickCount - m.cameTick <= TURN_FOR && seesNow(g, m.came) ? m.came : null; }
 
     /** A look round, the four quarters, as a player does before choosing where to hole up (a second's turn of the mouse). */
     public static void glance(ClaudeEntity g) {

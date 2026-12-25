@@ -394,7 +394,7 @@ final class Way {
     private void next(Step s) {
         work(s);
         int x = s.x, y = s.y, z = s.z; Cell c = s.c; double h = c.floor; boolean swims = c.kind == Kind.SWIM, climbs = c.kind == Kind.CLIMB, up1 = cell(x, y + 1, z).open(); // (up1: room over him to jump)
-        Cell o = cell(x, y + 1, z); double head = swims || o.kind != Kind.SHUT || o.at.getY() != y + 2 ? 9 : y + 2 + shape(o.why, o.at).low - h - 1.8; // (how far up he gets before his head is at the roof: half a step takes that room here, not there)
+        double head = swims ? 9 : roof(x, y, z) - h - 1.8; // (how far up he gets before his head is at the roof: half a step takes that room here, not there)
         double pace = c.wet ? 2.5 * RUN : swims ? swim : RUN; if (cell(x, y + 1, z).kind == Kind.UNSEEN) add(s, x, y + 1, z, cell(x, y + 1, z), 1); // (is there room over it? he goes there and looks)
         if (swims || climbs) {
             Cell u = cell(x, y + 1, z), d = cell(x, y - 1, z);
@@ -404,7 +404,7 @@ final class Way {
         for (int i = 0; i < 8; i++) {
             int dx = DX[i], dz = DZ[i], tx = x + dx, tz = z + dz; boolean diagonal = i > 3; double len = diagonal ? 1.4142 : 1; if ((c.wet || swims) && water(tx, y, tz) > water(x, y, z) && water(x, y, z) > 0) len *= AGAINST;
             if (diagonal && (c.low || !roomy(tx, y, z) || !roomy(x, y, tz))) continue; // (no corner in the way)
-            Cell t = cell(tx, y, tz), over = cell(tx, y + 1, tz);
+            Cell t = cell(tx, y, tz), over = cell(tx, y + 1, tz); if (!swims && roof(tx, y, tz) < (diagonal ? Math.max(h, Math.max(cell(tx, y, z).floor, cell(x, y, tz).floor)) : h) + g.getDimensions(Pose.CROUCHING).height()) continue; // (at a corner he brushes what stands in it)
             if (over.kind == Kind.STAND || over.kind == Kind.CLIMB) {
                 double rise = over.floor - h; boolean walk = rise <= 0.6 || t.stair;
                 if (rise <= 1.25 && (walk && !c.low && Math.min(rise, 0.5) <= head || up1 && !over.low) && (!diagonal || cell(tx, y + 1, z).open() && cell(x, y + 1, tz).open())) add(s, tx, y + 1, tz, over, pace * len + (walk ? 0 : 3));
@@ -422,6 +422,8 @@ final class Way {
             }
         }
     }
+    /** The roof two over that cell: from half a step higher up his head is at it, unless he crouches, or won't fit at all. (run 7, 12-24 16:26:25) */
+    double roof(int x, int y, int z) { Cell o = cell(x, y + 1, z); return o.kind != Kind.SHUT || o.at.getY() != y + 2 ? y + 9 : y + 2 + shape(o.why, o.at).low; }
     private boolean web(int x, int y, int z) { Cell c = cell(x, y, z); return c.why != null && c.why.is(Blocks.COBWEB); }
     /** Room for him upright. */
     private boolean roomy(int x, int y, int z) { Cell c = cell(x, y, z); return c.open() && !c.low; }

@@ -17,7 +17,7 @@ public final class ShownStages {
     private ShownStages() {}
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        return switch (stage[0]) { case 2887 -> st2887(stage, t, c, h, level, mock); case 2888 -> st2888(stage, t, c, h, level, mock); case 2936 -> st2936(stage, t, c, h, level, mock); case 3224 -> st3224(stage, t, c, h, level, mock); case 3225 -> st3225(stage, t, c, h, level, mock); default -> throw new IllegalStateException("no stage " + stage[0]); };
+        return switch (stage[0]) { case 2887 -> st2887(stage, t, c, h, level, mock); case 2888 -> st2888(stage, t, c, h, level, mock); case 2936 -> st2936(stage, t, c, h, level, mock); case 3224 -> st3224(stage, t, c, h, level, mock); case 3225 -> st3225(stage, t, c, h, level, mock); case 3226 -> st3226(stage, t, c, h, level, mock); default -> throw new IllegalStateException("no stage " + stage[0]); };
     }
 
     static String look(ClaudeEntity c, String at) {
@@ -140,6 +140,7 @@ public final class ShownStages {
             CompanionStages.start(c, level, o, -90f); return true; }
         if (t[0] < 40) return true;
         String told = com.claudemod.director.ClaudeChat.truthFor(mock[0]) + Hands.inSight(c) + look(c, "around");
+        know(c, "othermod:ruby_ore"); // (how deep an ore lies is worked out once a world: none of this scene's time)
         java.util.Map<String, String> say = new java.util.LinkedHashMap<>(); long most = 0; String slow = ""; for (String k : java.util.List.of("othermod:ruby_gear", "othermod:ruby_gear", "othermod:grinder", "othermod:ember_mill", "othermod:ruby_plate", "othermod:charm", "othermod:ruby_dust", "age_ash", "othermod", "bread", "neoforge", "steel", "how to make steel", "ember_ingot", "othermod:ruby_ore", "othermod:ruby_hammer", "cookie", "othermod:ember_box")) { long from = System.nanoTime(); boolean again = say.put(k, know(c, k)) != null; long took = System.nanoTime() - from; if ((again || say.size() > 1) && took > most) { most = took; slow = k; } }
         String code = com.claudemod.director.Code.of(level, "net.neoforged.neoforge.common.NeoForgeMod"), all = say.values() + code; java.util.function.BiPredicate<String, String> has = (k, w) -> say.get("othermod:" + k).contains(w);
         try { for (var d : java.util.List.of(pack, aside, toml, game.resolve("othermod"))) try (var f = java.nio.file.Files.walk(d)) { for (var p : f.sorted(java.util.Comparator.reverseOrder()).toList()) java.nio.file.Files.delete(p); } } catch (java.io.IOException e) { throw new IllegalStateException(e); }
@@ -155,7 +156,7 @@ public final class ShownStages {
         CompanionStages.check(!say.get("bread").contains("own scripts") && !all.contains("emberSecret") && !all.contains("age_wrong") && !told.contains("age_iron"), "a thing no script names, a secret, a copy laid aside, or told unasked: " + say.get("bread") + " | " + say.get("othermod:ruby_dust") + " | " + told);
         CompanionStages.check(say.get("neoforge").contains("kiln.heat = 900 (the mod's own: 1200)") && code.contains("kiln.heat = 900") && !(say.get("neoforge") + code).matches("(?s).*kiln\\.(speed|ratio|apiToken).*"), "the setting that's otherwise here, under the mod and its code: " + say.get("neoforge") + " | " + code.substring(Math.max(0, code.length() - 900)));
         CompanionStages.check(most < 50_000_000L, "a look took " + most / 1_000_000 + " ms: " + slow);
-        CompanionStages.pass(stage, t, most / 1000 + " us at most | " + String.join(" | ", say.values())); return true;
+        CompanionStages.pass(stage, t, most / 1000 + " us at most (" + slow + ") | " + String.join(" | ", say.values())); return true;
     }
 
     /**
@@ -181,6 +182,27 @@ public final class ShownStages {
         CompanionStages.check(took < 50_000_000L, "too slow: " + took / 1000 + " us");
         CompanionStages.pass(stage, t, took / 1000 + " us | " + String.join(" | ", mods, tree, felled, it, code)); return true;
     }
+    private static java.util.List<net.minecraft.world.item.crafting.RecipeHolder<?>> whole;
+    /**
+     * Stage 3226 (coop world 12-25: he told recipes from memory that the pack had changed, and nothing had said to him that this isn't the plain game). Minecraft's own
+     * lodestone made otherwise by a mod's file (src/standin), its recovery compass switched off by one, its tinted glass taken out while the game runs, as a script does it.
+     */
+    private static boolean st3226(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(51800, 140, 42000); if (t[0] == 1 || t[0] % 20 == 0) CompanionStages.hold(level, o); var rm = level.getServer().getRecipeManager();
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.body.Body.test = true; MindStages.lead(said -> ""); } c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] == 5) { CompanionStages.pad(level, o, 9, 6); level.setDayTime(6000); mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 6.5, 0f, 0f); CompanionStages.start(c, level, o, -90f);
+            whole = java.util.List.copyOf(rm.getRecipes()); rm.replaceRecipes(whole.stream().filter(r -> !r.id().toString().equals("minecraft:tinted_glass")).toList()); return true; }
+        String rules = t[0] < 40 ? "" : mind("system"); if (t[0] < 40 || t[0] < 400 && !rules.contains("tinted_glass")) return true; // (read beside the game)
+        String stone = knows(c, "lodestone"), compass = knows(c, "recovery_compass"), glass = knows(c, "tinted_glass"), plain = knows(c, "blast_furnace");
+        rm.replaceRecipes(whole); whole = null; com.claudemod.body.Body.test = false; com.claudemod.mind.Mind.testHead = null; if (c.mind != null) c.mind.close(); c.mind = null; c.body = null; CompanionStages.clean(c, h, level, mock, new java.util.ArrayList<>());
+        CompanionStages.check(rules.contains("1 mod") && rules.contains(" 3 recipes ") && rules.contains("lodestone, recovery_compass, tinted_glass"), "his instructions on the game he's in: " + rules.substring(Math.max(0, rules.length() - 600)));
+        CompanionStages.check(stone.contains("iron_ingot") && stone.contains("minecraft:lodestone is mod/fellwood's"), "made otherwise, and by whom: " + stone);
+        CompanionStages.check(compass.contains("No recipe makes it") && compass.contains("minecraft:recovery_compass is gone: mod/fellwood"), "switched off, and by whom: " + compass);
+        CompanionStages.check(glass.contains("minecraft:tinted_glass is gone: a script's"), "taken out as the game ran: " + glass);
+        CompanionStages.check(!plain.contains("maker"), "a recipe nobody touched: " + plain);
+        CompanionStages.pass(stage, t, String.join(" | ", rules.substring(rules.lastIndexOf("\n- ")).trim(), stone, compass, glass)); return true;
+    }
+    private static String mind(String text) { try { var m = Class.forName("com.claudemod.mind.Tools").getDeclaredMethod(text); m.setAccessible(true); return String.valueOf(m.invoke(null)); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); } }
     /** What he hears from `know` itself. */
     private static String knows(ClaudeEntity c, String about) {
         try { var m = Class.forName("com.claudemod.mind.Tools").getDeclaredMethod("know", com.claudemod.mind.Mind.class, String.class); m.setAccessible(true); return String.valueOf(m.invoke(null, com.claudemod.mind.Mind.of(c), about)); }

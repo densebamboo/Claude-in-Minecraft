@@ -67,7 +67,7 @@ public final class Window {
     /** What has changed on him since, and what he was told. */
     static List<String> came(ClaudeEntity g, Client c, Map<String, Integer> had, int levels) {
         g.containerMenu.broadcastChanges(); List<String> all = new ArrayList<>(); String pack = Stacks.since(had, g); if (!pack.isEmpty()) all.add("your pack: " + pack); if (g.experienceLevel != levels) all.add("levels " + levels + " -> " + g.experienceLevel);
-        for (String s : new LinkedHashSet<>(c.told)) all.add("it says: " + s); return all;
+        for (String s : new LinkedHashSet<>(c.told)) all.add("the game says: " + s); return all;
     }
     /** What a player would have got there and he didn't. */
     static List<String> missed(Client c) { return c.sent.stream().distinct().filter(s -> s.startsWith("not sent") || s.startsWith("the mod's own")).toList(); }

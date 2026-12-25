@@ -245,7 +245,10 @@ final class Client implements Paper.World {
     /** A mod's key held this tick. Letting go is not calling it. false: nothing in that mod asked for this one. */
     boolean key(String id) { return key(id, down.put(id, p.tickCount) == null ? 0 : 1); }
     /** Those he held no more this tick go up, whatever ended it: the mod hears that too. */
-    void lift() { boolean own = false; for (String id : List.copyOf(down.keySet())) if (down.get(id) != p.tickCount) { down.remove(id); if (keys.containsKey(id)) key(id, 2); else own = true; } if (own) held(2); }
+    void lift() { boolean own = false; for (String id : List.copyOf(down.keySet())) if (down.get(id) != p.tickCount) { down.remove(id); if (keys.containsKey(id)) key(id, 2); else own = true; } if (own) held(2);
+        if (down.isEmpty() && !again.isEmpty()) { again.forEach((what, n) -> { if (n > 1) ClaudeMod.LOGGER.info("[Claude client] {} more times while he held a key: {} (Client.lift)", n - 1, what); }); again.clear(); } }
+    /** What goes out and what doesn't goes into the log; the same again while he holds a key (some mods tell their server each tick) is counted there as the key goes up. */ private final Map<String, Integer> again = new LinkedHashMap<>();
+    private void log(String what) { if (down.isEmpty() || again.merge(what, 1, Integer::sum) == 1) ClaudeMod.LOGGER.info("[Claude client] {} (Client.send)", what); }
     /** One of the game's own keys held this tick, by its id in the list of controls. Only those he presses himself: where his body jumps on its way no jetpack hears of it. */
     void hold(String id) { down.put("key." + id, p.tickCount); }
     /** The mods that ask the game for its own keys ask now (a jetpack, each tick: is jump down?). now: as for a mod's own. */
@@ -310,12 +313,12 @@ final class Client implements Paper.World {
     private void send(Object m) {
         if (m instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket k) { then(() -> { sent.add("a click on slot " + k.getSlotNum()); p.connection.handleContainerClick(wire(buf -> { net.minecraft.network.protocol.game.ServerboundContainerClickPacket.STREAM_CODEC.encode(buf, k); return net.minecraft.network.protocol.game.ServerboundContainerClickPacket.STREAM_CODEC.decode(buf); })); }); return; } // (a screen that clicks by itself, a big mod's chests: held back, nothing went into one or out, and he heard only that it takes nothing)
         if (!(m instanceof CustomPacketPayload c)) { String why = m instanceof net.minecraft.network.protocol.Packet<?> ? "a message of the game's own, " + m.getClass().getSimpleName() : "a message with something in it that I can't work out here: " + m + (m instanceof Thing t ? " " + t.has.entrySet().stream().filter(e -> e.getValue() instanceof Thing || e.getValue() instanceof Unknown).map(Map.Entry::getKey).toList() : "");
-            ClaudeMod.LOGGER.info("[Claude client] not sent: {} (Client.send)", why); sent.add("not sent: " + why); return; }
-        if (paper.gaps) { ClaudeMod.LOGGER.info("[Claude client] not sent: {}, after a line that trips here: {} (Client.send)", c.type().id(), paper.guessed); sent.add("not sent: " + c.type().id() + ", the mod's code before it can't all be run here, so what it says could be wrong"); return; }
+            log("not sent: " + why); sent.add("not sent: " + why); return; }
+        if (paper.gaps) { log("not sent: " + c.type().id() + ", after a line that trips here: " + paper.guessed); sent.add("not sent: " + c.type().id() + ", the mod's code before it can't all be run here, so what it says could be wrong"); return; }
         boolean asked = byServer || menu != null; out.add(() -> { var reg = reg(c.type().id()); String say = c.type().id() + " " + say(c); if (reg == null) { sent.add("not sent: " + say + ", which the server doesn't know"); return true; }
-            if (say.contains(DARK)) { ClaudeMod.LOGGER.info("[Claude client] not sent: {}, a text in it isn't known here (Client.send)", say); sent.add("not sent: " + say.replace(DARK, "?") + ", with a text in it that I can't work out here"); return true; }
-            String no = com.claudemod.director.ClientEcho.barred(c, asked); if (no == null) return false; if (!no.isEmpty()) { ClaudeMod.LOGGER.info("[Claude client] not sent: {}: {} (Client.send)", say, no); sent.add("not sent: " + say + ": " + no); return true; }
-            ClaudeMod.LOGGER.info("[Claude client] sends {} (Client.send)", say); sent.add(say);
+            if (say.contains(DARK)) { log("not sent: " + say + ", a text in it isn't known here"); sent.add("not sent: " + say.replace(DARK, "?") + ", with a text in it that I can't work out here"); return true; }
+            String no = com.claudemod.director.ClientEcho.barred(c, asked); if (no == null) return false; if (!no.isEmpty()) { log("not sent: " + say + ": " + no); sent.add("not sent: " + say + ": " + no); return true; }
+            log("sends " + say); sent.add(say);
             try { NetworkRegistry.handleModdedPayload(p.connection, new ServerboundCustomPayloadPacket(wire(buf -> { ServerboundCustomPayloadPacket.STREAM_CODEC.encode(buf, new ServerboundCustomPayloadPacket(c)); return ServerboundCustomPayloadPacket.STREAM_CODEC.decode(buf).payload(); }))); } catch (RuntimeException | LinkageError e) { ClaudeMod.LOGGER.warn("[Claude client] the server's side of {} threw (Client.send)", c.type().id(), e); sent.add("the mod's own server code broke on " + c.type().id() + ": " + e); } return true; });
     }
     private static java.lang.reflect.Field REGS;

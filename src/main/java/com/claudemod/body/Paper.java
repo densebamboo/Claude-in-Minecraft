@@ -170,7 +170,16 @@ public final class Paper {
         if (on instanceof Fn f) { if (name.equals(f.sam)) return apply(f, a, Type.getReturnType(desc)); M m = find(f.itf, name, desc); if (m != null) return run(m, f, a); Object p = proxy(f); return p == null ? w.none(Type.getReturnType(desc)) : real(p, owner, name, desc, a); }
         if (on instanceof Thing t) { M m = find(up ? owner : t.cls, name, desc); if (m != null) return run(m, t, a); Object o = any(on, name, desc, a); if (o == NO) o = peep(t, owner, name, desc, a); return o != NO ? o : w.client(t, owner, name, desc, a); }
         M m = owner.startsWith("[") || on.getClass().isArray() ? null : find(up ? owner : Type.getInternalName(on.getClass()), name, desc);
-        return m != null && !m.is(Opcodes.ACC_NATIVE) ? shared(m, on, owner, name, desc, a) : real(on, owner, name, desc, a);
+        if (m != null && !m.is(Opcodes.ACC_NATIVE)) return shared(m, on, owner, name, desc, a); Fn f = w.asks(name) ? null : lambda(on, name); return f != null ? apply(f, a, Type.getReturnType(desc)) : real(on, owner, name, desc, a);
+    }
+    private final Map<Class<?>, Optional<InvokeDynamicInsnNode>> lambdas = new HashMap<>();
+    /** A lambda the server made, in a mod's code: what it does stands in the file of the class that made it, and is run here as his client's, with what it holds. null: no lambda, or that class makes more than one it could be. */
+    private Fn lambda(Object on, String sam) {
+        Class<?> k = on.getClass(); int cut = k.getName().indexOf("$$Lambda"); if (cut < 0) return null;
+        InvokeDynamicInsnNode d = lambdas.computeIfAbsent(k, x -> { String in = k.getName().substring(0, cut).replace('.', '/'); if (!runs(in)) return Optional.empty(); List<String> holds = java.util.Arrays.stream(k.getDeclaredFields()).map(f -> Type.getDescriptor(f.getType())).toList(); List<InvokeDynamicInsnNode> all = new ArrayList<>();
+            for (MethodNode m : node(in).methods) for (AbstractInsnNode i : m.instructions) if (i instanceof InvokeDynamicInsnNode n && n.bsm.getOwner().equals("java/lang/invoke/LambdaMetafactory") && Type.getReturnType(n.desc).getInternalName().equals(Type.getInternalName(k.getInterfaces()[0])) && java.util.Arrays.stream(Type.getArgumentTypes(n.desc)).map(Type::getDescriptor).toList().equals(holds)) all.add(n);
+            return all.size() == 1 ? Optional.of(all.get(0)) : Optional.empty(); }).orElse(null);
+        return d == null || !d.name.equals(sam) ? null : new Fn(Type.getInternalName(k.getInterfaces()[0]), sam, (Type) d.bsmArgs[0], (Handle) d.bsmArgs[1], java.util.Arrays.stream(k.getDeclaredFields()).map(f -> getField(on, Type.getInternalName(k), f.getName(), Type.getDescriptor(f.getType()))).toArray());
     }
     private boolean mixed(Class<?> k) { try { return whole(k, 1) && java.util.Arrays.stream(k.getDeclaredMethods()).anyMatch(m -> m.isAnnotationPresent(org.spongepowered.asm.mixin.transformer.meta.MixinMerged.class)); } catch (RuntimeException | Error e) { if (e instanceof VirtualMachineError v) throw v; return false; /* (names something no server has) */ } }
     private final Map<Class<?>, Boolean> mixed = new HashMap<>();

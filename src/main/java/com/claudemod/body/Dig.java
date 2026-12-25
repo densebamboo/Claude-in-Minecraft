@@ -176,11 +176,11 @@ final class Dig implements Move {
     /** What his crosshair is on when he looks at that point. */
     static BlockHitResult clip(ClaudeEntity g, Vec3 eye, Vec3 to) { return g.level().clip(new ClipContext(eye, to.add(to.subtract(eye).normalize()), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, g)); }
 
-    /** The slot of what gets its drop and is quickest at it, what's in his hand first; `with`: only that. -1: it isn't on him. */
+    /** The slot of what gets its drop and is quickest at it, at the same pace what's on his bar and doesn't wear down on it, his hand's before the others; `with`: only that. -1: it isn't on him. */
     static int tool(ClaudeEntity g, BlockState s, String with) {
-        var inv = g.getInventory(); int best = -1; double most = 0;
+        var inv = g.getInventory(); int best = -1; double most = 0; boolean wears = s.getDestroySpeed(g.level(), g.blockPosition()) != 0;
         for (int n = -1; n < 36; n++) { int i = n < 0 ? inv.selected : n; ItemStack t = inv.getItem(i); if (with != null && !named(t, with)) continue;
-            double v = 1 / ticks(g, s, 1, t) + (gets(s, t) ? 1000 : 0); if (best < 0 || v > most + 1e-9) { best = i; most = v; } }
+            double v = 1 / ticks(g, s, 1, t) + (gets(s, t) ? 1000 : 0) - (i > 8 ? 2e-6 : wears && t.isDamageableItem() ? 1e-6 : 0); if (best < 0 || v > most + 1e-9) { best = i; most = v; } }
         return best;
     }
     static boolean gets(BlockState s, ItemStack t) { return !s.requiresCorrectToolForDrops() || t.isCorrectToolForDrops(s); }

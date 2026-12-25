@@ -96,7 +96,7 @@ public final class ShownStages {
             try { Class.forName("com.claudemod.director.Pages").getMethod("load").invoke(null); } catch (ReflectiveOperationException e) { /* (code without the reader: the checks say what's missing) */ }
             CompanionStages.start(c, level, o, -90f); return true; }
         if (t[0] < 40) return true;
-        String told = com.claudemod.director.ClaudeChat.truthFor(mock[0]) + Hands.inSight(c) + look(c, "around"); // (before he asks: what he has just asked is in his own record after)
+        String told = Hands.inSight(c) + look(c, "around"); // (not the old head's prompt: the last scene's questions stand in it)
         String mill = know(c, "othermod:ember_mill"), deep = know(c, "mill backwards"), two = know(c, "grinding embers part 2"), box = know(c, "waking the box"), quest = know(c, "flour power"), bread = know(c, "bread"), list = know(c, "quests"), books = know(c, "guides");
         try (var s = java.nio.file.Files.walk(book)) { for (var p : s.sorted(java.util.Comparator.reverseOrder()).toList()) java.nio.file.Files.delete(p); } catch (java.io.IOException e) { throw new IllegalStateException(e); }
         CompanionStages.clean(c, h, level, mock, new java.util.ArrayList<>());

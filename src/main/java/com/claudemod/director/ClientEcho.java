@@ -234,7 +234,7 @@ public final class ClientEcho {
     private static boolean sends(String mod) { try { for (var e : play().entrySet()) if (e.getKey().getNamespace().equals(mod) && e.getValue().matchesFlow(PacketFlow.SERVERBOUND)) return true; } catch (ReflectiveOperationException e) { ClaudeMod.LOGGER.info("[Claude hands] the registered messages couldn't be read: {} (ClientEcho.sends)", e.toString()); } return false; }
 
     /** The messages that mod registered for a client to send in play, a window open or none: from NeoForge's own registry and the mod's own classes. null: still being read, ask again in a moment. */
-    static List<Message> messages(String mod) {
+    public static List<Message> messages(String mod) {
         List<Message> have = byMod.get(mod); if (have != null || !asked.add(mod)) return have;
         READER.execute(() -> {
             List<Message> out = new ArrayList<>(); long from = System.nanoTime();

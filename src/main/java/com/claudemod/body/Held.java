@@ -97,7 +97,7 @@ public final class Held implements Move {
 
     private void press(ClaudeEntity g, Keys k, Client c, Vec3 look) {
         k.look = look; k.exact = true; k.sneak = k.off = keys.contains("sneak"); k.sprint = keys.contains("sprint"); for (int i = 0; i < 9; i++) if (n == 0 && keys.contains("hotbar." + (i + 1))) k.slot = i;
-        if (n < lead) return; boolean first = n == lead;
+        if (n < lead) return; boolean first = n == lead; keys.forEach(c::hold);
         if (keys.contains("jump") && !g.isPassenger()) { k.jump = true; if (first && !g.onGround() && !g.isInWater()) g.tryToStartFallFlying(); } // (LocalPlayer.aiStep: in the air that key opens what he glides with)
         int ahead = (keys.contains("forward") ? 1 : 0) - (keys.contains("back") ? 1 : 0), side = (keys.contains("right") ? 1 : 0) - (keys.contains("left") ? 1 : 0);
         if (ahead != 0 || side != 0) { Vec3 way = Vec3.directionFromRotation(0, Keys.yaw(g, look) + (float) Math.toDegrees(Math.atan2(side, ahead))); String drop = k.sneak || k.jump || !g.onGround() || g.isInWater() || g.isPassenger() ? "" : Fight.drop(g, g.position().add(way.scale(0.5)));
@@ -106,6 +106,7 @@ public final class Held implements Move {
         if (keys.contains("use") && click == null && k.on == null) { /* (Minecraft.startUseItem: not while he digs) */ HitResult on = aimed(g, look); int rest = lead + hold - n; click = new Use(on instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK ? b.getBlockPos() : null, on instanceof EntityHitResult e ? e.getEntity() : null, null, k.sneak, on.getType() == HitResult.Type.MISS && g.getMainHandItem().getUseDuration(g) == 0 ? 1 + (rest - 1) / 4 : 1, rest).here(on); }
         for (String id : mods) if (!c.key(id) && first && keys.stream().noneMatch(WHEEL::containsKey)) no.add("nothing in that mod takes " + label(id) + " as things are, as far as can be told here");
         if ((n - lead) % 4 == 0) WHEEL.forEach((w, by) -> { if (keys.contains(w) && !c.wheel(by)) k.slot = Math.floorMod(g.getInventory().selected - by, 9); }); // (kept turning: five notches a second; what no mod takes moves his hand one slot on)
+        if (!keys.isEmpty()) c.held(first ? 0 : 1);
         if (!first) return;
         if (keys.contains("drop")) also(k, () -> { if (g.drop(false)) g.swing(InteractionHand.MAIN_HAND); }); if (keys.contains("swapOffhand")) also(k, () -> g.connection.handlePlayerAction(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN)));
         if (keys.contains("inventory")) { if (Window.up(g)) c.close(); else if (g.getVehicle() instanceof HasCustomInventoryScreen v) v.openCustomInventoryScreen(g); else c.pack = true; }

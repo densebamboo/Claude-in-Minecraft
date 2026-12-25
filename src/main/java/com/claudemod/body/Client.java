@@ -233,7 +233,11 @@ final class Client implements Paper.World {
     final Map<String, net.neoforged.neoforgespi.locating.IModFile> keys = new java.util.TreeMap<>(); private final java.util.ArrayDeque<Map.Entry<net.neoforged.neoforgespi.locating.IModFile, List<String>>> unread = new java.util.ArrayDeque<>(); private boolean listed;
     /** Has the list of keys. false: still being made, a mod a tick. */
     boolean keys() {
-        var all = Mods.binders(); if (all == null) return false; if (!listed) { listed = true; unread.addAll(all.entrySet()); } var e = unread.poll(); if (e == null) return true;
+        return listed() && (unread.isEmpty() || makes(unread.poll()));
+    }
+    private boolean listed() { if (!listed && Mods.binders() != null) { listed = true; unread.addAll(Mods.binders().entrySet()); } return listed; }
+    /** That mod makes its keys, as the game asks for them at the start. Whether it was the last. */
+    private boolean makes(Map.Entry<net.neoforged.neoforgespi.locating.IModFile, List<String>> e) {
         for (String cls : e.getValue()) { at(cls); run("the keys of " + cls, 1000, () -> paper.begin(cls)); if (paper.node(cls) != null) for (MethodNode m : paper.node(cls).methods) if (m.desc.contains("Lnet/neoforged/neoforge/client/event/RegisterKeyMappingsEvent;")) run("the keys of " + cls, 1000, () -> paper.run(paper.find(cls, m.name, m.desc), (m.access & Opcodes.ACC_STATIC) != 0 ? null : blank(cls), given(m.desc, null))); }
         return unread.isEmpty();
     }
@@ -241,7 +245,20 @@ final class Client implements Paper.World {
     /** A mod's key held this tick. Letting go is not calling it. false: nothing in that mod asked for this one. */
     boolean key(String id) { return key(id, down.put(id, p.tickCount) == null ? 0 : 1); }
     /** Those he held no more this tick go up, whatever ended it: the mod hears that too. */
-    void lift() { for (String id : List.copyOf(down.keySet())) if (down.get(id) != p.tickCount) { down.remove(id); key(id, 2); } }
+    void lift() { boolean own = false; for (String id : List.copyOf(down.keySet())) if (down.get(id) != p.tickCount) { down.remove(id); if (keys.containsKey(id)) key(id, 2); else own = true; } if (own) held(2); }
+    /** One of the game's own keys held this tick, by its id in the list of controls. Only those he presses himself: where his body jumps on its way no jetpack hears of it. */
+    void hold(String id) { down.put("key." + id, p.tickCount); }
+    /** The mods that ask the game for its own keys ask now (a jetpack, each tick: is jump down?). now: as for a mod's own. */
+    private long spent; void held(int now) {
+        long from = System.nanoTime(); key = null; phase = now; boolean began = false; int asked = 0, late = 0; for (var f : Mods.holders()) { var code = Mods.of(f); if (code == null) late++; else if (!code.holds().isEmpty()) asked++; if (code == null || code.holds().isEmpty() || down.keySet().stream().anyMatch(id -> keys.get(id) == f) /* (it was asked for that one) */) continue;
+            if (!started.contains(f)) { if (began) continue; began = true; } at(code.holds().get(0)[0]); start(code); // (one start-up a tick, the server ticks on meanwhile)
+            for (String[] by : code.holds()) { Paper.M m = now == 1 && by[2].contains("/InputEvent") ? null : paper.find(by[0], by[1], by[2]); if (m != null) run("the keys he holds, in " + by[0], 1000, () -> paper.run(m, m.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(by[2], null))); /* (what trips there goes into the log: most of them have nothing to do with what he wants) */ } } flush();
+        spent += System.nanoTime() - from; if (now == 2) { ClaudeMod.LOGGER.info("[Claude client] a key of the game's is up again: {} mod(s) asked for it, {} more were still being read and heard nothing, {} ms of the server's since the last (Client.held)", asked, late, spent / 1_000_000); spent = 0; }
+    }
+    private boolean down(String id) { return down.containsKey(id) || id.equals("key.sneak") && (shift || p.isShiftKeyDown()); }
+    /** What the game's code calls its keys, and what they're called in its list where that's another word. */
+    private static final Map<String, String> CALLED = Map.of("keyUp", "forward", "keyDown", "back", "keyShift", "sneak", "up", "forward", "down", "back", "jumping", "jump", "shiftKeyDown", "sneak");
+    private static String called(String field) { return "key." + CALLED.getOrDefault(field, field.startsWith("key") ? Character.toLowerCase(field.charAt(3)) + field.substring(4) : field); }
     /** now 0: pressed, 1: still down, 2: let go. Every piece of that mod that listens for one hears it. */
     private boolean key(String id, int now) { boolean took = key(Mods.of(keys.get(id)), id, now); flush(); return took; }
     private boolean key(Mods.Code code, String id, int now) {
@@ -278,7 +295,8 @@ final class Client implements Paper.World {
         if (code.file() == null || !started.add(code.file())) return; paper.starting = true; paper.ease = 1; long from = System.nanoTime();
         for (String[] by : code.starts()) if (by.length == 1) run(by[0] + " starting up", 300, () -> paper.halves(by[0], c -> Mods.file(c) == home)); else if (by[1].equals("<init>")) run(by[0] + " starting up", 300, () -> paper.make(by[0], by[2], given(by[2], null), new Thing(by[0])));
         else { Paper.M f = paper.find(by[0], by[1], by[2]); if (f != null) run(by[0] + " setting up", 300, () -> paper.run(f, f.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(f.m().desc, null))); }
-        paper.starting = false; paper.ease = 0; ClaudeMod.LOGGER.info("[Claude client] {} started up as a player's game does: {} piece(s) of code, {} ms (Client.start)", code.file().getFileName(), code.starts().size(), (System.nanoTime() - from) / 1_000_000);
+        paper.starting = false; paper.ease = 0; if (listed()) for (var e : List.copyOf(unread)) if (e.getKey() == code.file() && unread.remove(e)) makes(e);
+        ClaudeMod.LOGGER.info("[Claude client] {} started up as a player's game does: {} piece(s) of code, {} ms (Client.start)", code.file().getFileName(), code.starts().size(), (System.nanoTime() - from) / 1_000_000);
     }
     /** That class's own object, if the start-up made one. */
     private Thing self(String cls) { Thing t = paper.born.get(cls); return t != null ? t : blank(cls); }
@@ -412,10 +430,12 @@ final class Client implements Paper.World {
     @Override public Object field(Object on, String owner, String name, String desc) {
         if (on != null && !(on instanceof Thing)) return on instanceof Level && name.equals("isClientSide") ? 1 : on == p && (name.equals("connection") || name.equals("server")) ? name.equals("server") ? null : link : Paper.NO;
         if (on == mc) switch (name) { case "screen": if (screen != null || menu == null) return screen; Thing own = new Thing("net/minecraft/client/gui/screens/inventory/AbstractContainerScreen"); own.has.put("menu", menu); own.has.put("title", title); return own; /* (the game's own, which a mod may put its own in place of) */ case "hitResult": return p.pick(p.blockInteractionRange(), 1, false); default: break; }
+        if (owner.equals("net/minecraft/client/player/Input") && desc.equals("Z")) return down(called(name)) ? 1 : 0;
+        if (owner.equals("net/minecraft/client/Options") && desc.equals("Lnet/minecraft/client/KeyMapping;")) return consts.computeIfAbsent(name, k -> { Thing t = new Thing("net/minecraft/client/KeyMapping"); t.says = called(name); return t; });
         if (on != null) switch (name) {
             case "visible", "active": return 1; case "isHovered", "x", "y", "leftPos", "topPos", "titleLabelY", "scrollOffs": return desc.equals("I") || desc.equals("Z") ? 0 : none(Type.getType(desc)); case "width": return 427; case "height": return 240; case "imageWidth": return 176; case "imageHeight": return 166; case "titleLabelX", "inventoryLabelX": return 8; case "inventoryLabelY": return 72; case "lineHeight": return 9; case "hoveredSlot": return null;
             case "children", "renderables", "narratables": { List<Object> k = ((Thing) on).kids; his.add(k); return k; } case "minecraft": return mc; default: break; }
-        Object v = none(Type.getType(desc)); if (on == null && v instanceof Thing t && t.blank && desc.equals("L" + owner + ";")) { t.name = name; return consts.computeIfAbsent(owner + "." + name, k -> t); } return v; // (one of a kind, as an enum's are)
+        Object v = none(Type.getType(desc)); if (on == null && v instanceof Thing t && t.blank && (desc.equals("L" + owner + ";") || desc.startsWith("L" + owner + "$"))) { t.name = name; return consts.computeIfAbsent(owner + "." + name, k -> t); } return v; // (one of a kind, as an enum's are)
     }
     private final Map<String, Object> consts = new HashMap<>();
 
@@ -459,7 +479,8 @@ final class Client implements Paper.World {
         if (on == link || ret.getSort() == Type.VOID && Arrays.stream(a).anyMatch(o -> o instanceof CustomPacketPayload c && his.contains(c)) && name.toLowerCase().matches(".*send.*|reply")) { if (name.matches("(?i)send.*(command|chat).*")) { ClaudeMod.LOGGER.info("[Claude client] not sent: the button types {} (Client.client)", Arrays.toString(a)); sent.add("not sent: that button types a chat line or command, " + Arrays.toString(a)); return none(ret); } if (name.toLowerCase().matches(".*send.*|reply")) { for (Object o : a) if (o instanceof CustomPacketPayload || o instanceof net.minecraft.network.protocol.Packet<?>) send(o instanceof ServerboundCustomPayloadPacket c ? c.payload() : o); return none(ret); } }
         if (on == hands && name.equals("handleInventoryButtonClick")) { int id = whole(a[1]); then(() -> { if (p.containerMenu == menu && menu != null) { sent.add("button " + id + " of the window"); p.containerMenu.clickMenuButton(p, id); p.containerMenu.broadcastChanges(); } }); return null; }
         if (on == hands && name.equals("handleInventoryMouseClick") || name.equals("slotClicked") && a.length == 4) { int slot = whole(a[1]), b = whole(a[2]); ClickType how = (ClickType) a[3]; then(() -> { if (p.containerMenu == menu && menu != null && slot < menu.slots.size()) { sent.add("a click on slot " + slot); menu.clicked(slot, b, how, p); menu.broadcastChanges(); } }); return null; }
-        if (on.cls.endsWith("/KeyMapping") || is(on, "net/minecraft/client/KeyMapping")) { if (name.equals("<init>")) { for (Object o : a) if (o instanceof String s && on.says.isEmpty()) on.says = s; else if (o instanceof Integer i) on.has.put("code", i); if (home instanceof net.neoforged.neoforgespi.locating.IModFile f) keys.put(on.says, f); return null; } boolean down = on.says.equals(key); took |= down && !name.equals("getName"); if (name.equals("consumeClick")) return down && phase == 0 && clicked.add(on) ? 1 : 0; if (name.equals("isDown")) return this.down.containsKey(on.says) || Integer.valueOf(340).equals(on.has.get("code")) && (shift || p.isShiftKeyDown()) ? 1 : 0; /* (whoever asks: he has it down, or it lies on shift and he crouches) */ if (name.matches("matches.*|isActiveAndMatches")) return down ? 1 : 0; if (name.equals("getName")) return on.says; if (name.equals("getKey")) { Thing k = new Thing("com/mojang/blaze3d/platform/InputConstants$Key"); k.has.put("value", down ? 1 : 2); return k; } }
+        if (on.cls.endsWith("/KeyMapping") || is(on, "net/minecraft/client/KeyMapping")) { if (name.equals("<init>")) { for (Object o : a) if (o instanceof String s && on.says.isEmpty()) on.says = s; else if (o instanceof Integer i) on.has.put("code", i); else if (o instanceof Thing k && k.name.equals("UNKNOWN")) on.has.put("code", -1); if (home instanceof net.neoforged.neoforgespi.locating.IModFile f) keys.put(on.says, f); return null; } boolean down = on.says.equals(key); took |= down && !name.equals("getName"); if (name.equals("consumeClick")) return down && phase == 0 && clicked.add(on) ? 1 : 0; if (name.equals("isDown")) return down(on.says) || Integer.valueOf(340).equals(on.has.get("code")) && down("key.sneak") ? 1 : 0; /* (whoever asks: he has it down, or it lies on shift and he crouches) */ if (name.equals("isUnbound")) return Integer.valueOf(-1).equals(on.has.get("code")) ? 1 : 0; if (name.matches("matches.*|isActiveAndMatches")) return down ? 1 : 0; if (name.equals("getName")) return on.says; if (name.equals("getKey")) { Thing k = new Thing("com/mojang/blaze3d/platform/InputConstants$Key"); k.has.put("value", down ? 1 : 2); return k; } }
+        if (on.name.equals("UNKNOWN") && name.equals("getValue")) return -1;
         if (owner.contains("/client/event/") && name.matches("getKey|getKeyCode|getAction")) return name.equals("getAction") && phase == 2 ? 0 : 1; if (name.equals("hasChannel")) return 1;
         if (owner.equals("java/util/ServiceLoader$Provider")) return on; if (on.cls.endsWith("KeyConflictContext") && name.equals("isActive")) return on.name.equals("UNIVERSAL") || on.name.equals("GUI") == (screen != null) ? 1 : 0;
         if (on == font || is(on, "net/minecraft/client/gui/Font")) { String s = a.length > 0 ? words(a[0]) : null; if (name.equals("width")) return s == null ? 0 : 6 * s.length(); if (name.equals("plainSubstrByWidth") && a[1] instanceof Integer n && s != null) return s.substring(0, Math.max(0, Math.min(s.length(), n / 6))); if (name.equals("split") && a[0] instanceof FormattedText f) return line(f); return none(ret); }

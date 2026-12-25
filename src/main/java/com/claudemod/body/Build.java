@@ -62,11 +62,12 @@ final class Build implements Move {
             if (dark && Way.seen(g, at)) { did = true; dark = false; now = null; }
             if (now != null) {
                 End e = now.tick(g, k); if (e == null) return null; if (dark && now instanceof Walk) { now = new Dig(at, null, theirs, foot); continue; } // (not to be seen from beside it either: under snow, or in rock)
-                if (now instanceof Tidy) tidied = true; else if (e.ok()) { did = true; if (prop != null) Body.of(g).set.put(prop, l.getBlockState(prop).getBlock()); else if (now instanceof Place) times.merge(at, 1, Integer::sum); } else { left.put(at, e.says()); if (dark && foot) cells.keySet().stream().filter(p -> !Way.seen(g, p)).forEach(p -> left.putIfAbsent(p, e.says())); /* (on foot the others neither: a look for a way each, that's the server standing still) */ } dark = false; prop = null; now = null;
+                if (now instanceof Tidy) tidied = true; else if (now instanceof Walk) { if (!e.ok()) ClaudeMod.LOGGER.info("[Claude body] building: not up onto it, he goes on from beside it: {} (Build.tick)", e.says()); } else if (e.ok()) { did = true; if (prop != null) Body.of(g).set.put(prop, l.getBlockState(prop).getBlock()); else if (now instanceof Place) times.merge(at, 1, Integer::sum); } else { left.put(at, e.says()); if (dark && foot) cells.keySet().stream().filter(p -> !Way.seen(g, p)).forEach(p -> left.putIfAbsent(p, e.says())); /* (on foot the others neither: a look for a way each, that's the server standing still) */ } dark = false; prop = null; now = null;
             }
             at = cells.keySet().stream().filter(p -> !left.containsKey(p) && inTheWay(g, p, cells.get(p))).min(Comparator.<BlockPos>comparingInt(p -> -p.getY()).thenComparingDouble(p -> p.distToCenterSqr(g.getEyePosition()))).orElse(null);
             if (at != null) { now = new Dig(at, null, theirs, foot); continue; }
             at = next(g, cells, left.keySet(), false);
+            if (at != null && up != at.getY() && climbs(g, at.getY())) { up = at.getY(); now = new Walk(() -> new BlockPos(at.getX(), up, at.getZ()), 6, v -> v.y > up - 0.1 && cells.containsKey(BlockPos.containing(v)), true, theirs).known(true); continue; }
             if (at != null) {
                 BlockState want = cells.get(at).getState(); if (times.getOrDefault(at, 0) > 2) { left.put(at, "it's your only way to another of its cells, and went each time"); continue; }
                 boolean alone = cells.get(at).getDefinedProperties().contains(BlockStateProperties.CHEST_TYPE) && is(want, BlockStateProperties.CHEST_TYPE, ChestType.SINGLE); // (drawn so)
@@ -88,6 +89,12 @@ final class Build implements Move {
         }
     }
 
+    /** The course he has gone up for, or tried to. */ private int up = Integer.MIN_VALUE;
+    /** He's still beside it, it goes on over that course, and what's inside it he won't get at from there: a click needs a top his eyes are over. So he goes up on what stands of it and grows with it. (A solid cube of 4, from beside it: two courses from the ground, then four towers of dirt, 440 ticks for 129; from six of nine places round it.) */
+    private boolean climbs(ClaudeEntity g, int y) {
+        ServerLevel l = g.serverLevel(); java.util.function.Predicate<BlockPos> set = p -> cells.containsKey(p) && !cells.get(p).getState().isAir();
+        return g.getY() < y - 0.5 && cells.keySet().stream().anyMatch(p -> p.getY() > y && set.test(p) && !right(g, p, cells.get(p))) && cells.keySet().stream().anyMatch(p -> p.getY() == y && set.test(p) && Direction.Plane.HORIZONTAL.stream().allMatch(d -> set.test(p.relative(d))) && set.test(p.below()) && l.getBlockState(p.below()).isFaceSturdy(l, p.below(), Direction.UP));
+    }
     /** dark: he's on his way to look at a cell he hasn't seen. prop: the block he sets to hold another. */
     private boolean dark; private BlockPos prop;
     /** The free cell nearest to that one, by way of others, with something beside it; none of the design's. */

@@ -129,11 +129,13 @@ public final class Keys {
     static Vec3 near(Vec3 eye, Entity e) { var b = part(eye, e).getBoundingBox().inflate(e.getPickRadius() - 0.02); return new Vec3(Mth.clamp(eye.x, b.minX, b.maxX), Mth.clamp(eye.y, b.minY, b.maxY), Mth.clamp(eye.z, b.minZ, b.maxZ)); }
     /** Where his crosshair goes for a click: that point; on an enderman its legs, as low as his hand gets: one looked in the eyes from under 4 blocks is gone (EndermanLookForPlayerGoal). With something else before it: the nearest other point of it that's free, over a block or past a cow. */
     public static Vec3 aim(ServerPlayer p, Entity e) { return aim(p, p.getEyePosition(), e); }
+    /** So near its eyes that an enderman takes it for a stare (EnderMan.isLookingAtMe). Its chest and the top of its head aren't: with its legs behind a block of his he stood before it for ten seconds and found nothing to hit; stage 3421. */
+    private static boolean stares(Vec3 eye, Vec3 at, Entity e) { Vec3 to = e.getEyePosition().subtract(eye); return at.subtract(eye).normalize().dot(to.normalize()) > 1 - 0.025 / to.length(); }
     static Vec3 aim(ServerPlayer p, Vec3 eye, Entity e) {
         Entity part = part(eye, e); var b = part.getBoundingBox(); Vec3 at = near(eye, e); boolean legs = e instanceof net.minecraft.world.entity.monster.EnderMan; if (at.distanceToSqr(eye) < 1e-6) return b.getCenter(); // (he stands in it)
-        double r = p.entityInteractionRange() - 0.05, flat = at.subtract(eye).horizontalDistance(), least = r * r; if (legs) at = new Vec3(at.x, flat >= r ? e.getY() : Mth.clamp(eye.y - Math.sqrt(r * r - flat * flat), e.getY(), at.y), at.z);
-        if (at.distanceToSqr(eye) > least || on(p, eye, at, e) == part) return at; Vec3 c = b.getCenter(), side = new Vec3(eye.z - c.z, 0, c.x - eye.x).normalize().scale(b.getXsize() * 0.45), best = at;
-        for (int up = 0; up < 5; up++) for (int s = -1; s < 2; s++) { Vec3 q = new Vec3(c.x + side.x * s, b.minY + 0.05 + (legs ? 1.8 : b.getYsize() - 0.1) * up / 4, c.z + side.z * s); double d = q.distanceToSqr(eye); if ((best == at || d < least) && on(p, eye, q, e) == part) { best = q; least = d; } }
+        double r = p.entityInteractionRange() - 0.05, flat = at.subtract(eye).horizontalDistance(), least = r * r; boolean far = at.distanceToSqr(eye) > least; if (legs) at = new Vec3(at.x, flat >= r ? e.getY() : Mth.clamp(eye.y - Math.sqrt(r * r - flat * flat), e.getY(), at.y), at.z);
+        if (far /* (all of it. Its legs at just his arm's length were too far by a rounding, and with them behind a block he hit nothing) */ || on(p, eye, at, e) == part) return at; Vec3 c = b.getCenter(), side = new Vec3(eye.z - c.z, 0, c.x - eye.x).normalize().scale(b.getXsize() * 0.45), best = at;
+        for (int up = 0; up < 5; up++) for (int s = -1; s < 2; s++) { Vec3 q = new Vec3(c.x + side.x * s, b.minY + 0.05 + (b.getYsize() - 0.1) * up / 4, c.z + side.z * s); double d = q.distanceToSqr(eye); if ((best == at || d < least) && !(legs && stares(eye, q, e)) && on(p, eye, q, e) == part) { best = q; least = d; } }
         return best;
     }
     /** That one, or the part of it, that a click on that point lands on; null: on something else, or on nothing. */

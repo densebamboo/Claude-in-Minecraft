@@ -200,6 +200,8 @@ public final class ShownStages {
         CompanionStages.check(compass.contains("No recipe makes it") && compass.contains("minecraft:recovery_compass, taken out by mod/fellwood"), "switched off, and by whom: " + compass);
         CompanionStages.check(glass.contains("minecraft:tinted_glass, taken out by a script or a mod's code"), "taken out as the game ran: " + glass);
         CompanionStages.check(all.contains("changed by mod/fellwood: lodestone;") && all.contains("taken out by a script or a mod's code: tinted_glass;") && all.contains("taken out by mod/fellwood: recovery_compass."), "all that's changed of one mod, or of the game's own: " + all);
+        var many = new java.util.HashMap<String, Long>(); for (long i = 1; i <= 40; i++) many.put("mod_number_" + i, i); String most = com.claudemod.director.Modpack.most(many);
+        CompanionStages.check(most.startsWith("mod_number_40 (40), mod_number_39 (39), ") && most.endsWith("mod_number_33 (33) and 528 of 32 other mods"), "forty mods' recipes changed: " + most);
         CompanionStages.check(!plain.contains("maker"), "a recipe nobody touched: " + plain);
         CompanionStages.pass(stage, t, String.join(" | ", rules.substring(rules.lastIndexOf("\n- ")).trim(), stone, compass, glass, all)); return true;
     }

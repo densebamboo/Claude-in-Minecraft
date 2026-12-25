@@ -192,9 +192,9 @@ public final class Knowledge {
      * (Coop world 12-24: he was told the list is in his instructions, where it isn't, and those stood nowhere but by id, as "libraries, tweaks".)
      */
     public static String modList(net.minecraft.server.MinecraftServer server) {
-        roster(server); var has = rosterN; List<String> with = new ArrayList<>(), by = new ArrayList<>(), lib = new ArrayList<>(); has.forEach((k, v) -> with.add(k + " (" + counts(v) + ")"));
+        roster(server); var has = rosterN; List<String> by = new ArrayList<>(), lib = new ArrayList<>();
         others().filter(m -> !has.containsKey(m.getModId())).sorted(java.util.Comparator.comparing(m -> m.getModId())).forEach(m -> { if (m.getOwningFile().getFile().getDiscoveryAttributes().parent() == null) by.add("- " + named(m, 100)); else lib.add(m.getModId()); });
-        return with.isEmpty() && by.isEmpty() && lib.isEmpty() ? "No mods: this is a vanilla game." : "\"know\" and a mod's id says more of it, \"code of\" and its id how it goes about it.\nWith things of their own: " + String.join(", ", with) + (by.isEmpty() ? "" : "\nWith none, so what they do is in how the game goes:\n" + String.join("\n", by)) + (lib.isEmpty() ? "" : "\nBrought along inside another mod: " + String.join(", ", lib));
+        return has.isEmpty() && by.isEmpty() && lib.isEmpty() ? "No mods: this is a vanilla game." : "\"know\" and a mod's id says more of it, \"code of\" and its id how it goes about it.\nWith things of their own: " + String.join(", ", has.keySet()) + (by.isEmpty() ? "" : "\nWith none, so what they do is in how the game goes:\n" + String.join("\n", by)) + (lib.isEmpty() ? "" : "\nBrought along inside another mod: " + String.join(", ", lib));
     }
     /** The mods in whose name or own words some of those words are, a rare one counting more, one in the name twice. "" with none. */
     static String modsWith(List<String> words) {

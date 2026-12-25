@@ -67,7 +67,7 @@ final class Door {
     private static final java.util.Deque<Map<String, String>> answers = new java.util.concurrent.ConcurrentLinkedDeque<>();
     private static final Queue<String> asked = new ConcurrentLinkedQueue<>();
     private static volatile HttpServer http; private static volatile String broken; private static long triedAt;
-    private static volatile String player, state = ""; private static volatile boolean fresh, notes, shortened; private static volatile long beat, ticked, idleAt;
+    private static volatile String player, state = "", early; private static volatile boolean fresh, notes, shortened; private static volatile long beat, ticked, idleAt;
     private static volatile CompletableFuture<String> next;
     private Door() { }
 
@@ -88,6 +88,8 @@ final class Door {
     static boolean notes() { return notes; }
     /** His conversation has just become a summary. */
     static boolean shortened() { boolean s = shortened; shortened = false; return s; }
+    /** He sat down before the pack's recipes were compared, and they are now: what he was told of it as it stands now, once, if that's any different. */
+    static String late() { String was = early; if (was == null || !com.claudemod.director.Modpack.compared()) return ""; early = null; String now = com.claudemod.director.Modpack.game(); return now.equals(was) ? "" : now; }
     static boolean fresh() { boolean f = fresh; fresh = false; return f; }
     static List<String> asked() { List<String> l = new ArrayList<>(); for (String s; (s = asked.poll()) != null; ) l.add(s); return l; }
     /** The calls of the answer this one was in, {id: tool}; null while he's still writing it. */
@@ -139,7 +141,7 @@ final class Door {
                 beat = System.nanoTime();
             }
             switch (path) {
-                case "/start" -> { JsonObject o = new JsonObject(); o.addProperty("system", Tools.system()); o.addProperty("model", Config.MIND_MODEL.get()); o.addProperty("effort", Config.MIND_EFFORT.get()); send(x, 200, o.toString()); ClaudeMod.LOGGER.info("[Claude mind] a session sat down ({}, {})", Config.MIND_MODEL.get(), Config.MIND_EFFORT.get()); }
+                case "/start" -> { early = com.claudemod.director.Modpack.compared() ? null : com.claudemod.director.Modpack.game(); JsonObject o = new JsonObject(); o.addProperty("system", Tools.system()); o.addProperty("model", Config.MIND_MODEL.get()); o.addProperty("effort", Config.MIND_EFFORT.get()); send(x, 200, o.toString()); ClaudeMod.LOGGER.info("[Claude mind] a session sat down ({}, {})", Config.MIND_MODEL.get(), Config.MIND_EFFORT.get()); }
                 case "/beat" -> { String was = state; state = body.length() > 200 ? body.substring(0, 200) : body; if (!was.equals(state)) ClaudeMod.LOGGER.info("[Claude mind] the session {}", state.isEmpty() ? "can think again" : "can't think: " + state); send(x, 200, "{}"); }
                 case "/shortened" -> { shortened = true; send(x, 200, "{}"); }
                 case "/answer" -> { Map<String, String> a = new java.util.LinkedHashMap<>(); JsonParser.parseString(body).getAsJsonObject().entrySet().forEach(e -> a.put(e.getKey(), e.getValue().getAsString())); answers.addFirst(a); while (answers.size() > 20) answers.pollLast(); send(x, 200, "{}"); }

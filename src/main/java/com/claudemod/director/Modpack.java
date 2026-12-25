@@ -56,8 +56,9 @@ public final class Modpack {
     private static final Pattern SCRIPT = Pattern.compile("(?i).*(?<!\\.d)\\.(js|ts|zs|groovy)");
     private static final Set<String> NOT_ITS = Set.of("mods", "config", "defaultconfigs", "logs", "libraries", "node_modules");
     /** What's called so may open something: it's told nobody. */
-    private static final Pattern HUSH = Pattern.compile("(?i)key|token|secret|password|webhook|user|address");
-    private static final Pattern HUSHED = Pattern.compile("(?i)((?:(?:key|user|address)\\w*[\"'`]?\\s*[:=(]|(?:token|secret|password|webhook)[\\w-]*[\"'`]?\\s*[:=(,])\\s*([\"'`]))(?:(?!\\2).)*+|(?<!\\w)\\w++://[^\\s\"'`]+");
+    private static final String OPENS = "token|secret|password|passwd|passphrase|credential|webhook|auth(?!or(?!i[sz]))"; // (authorization, not an author)
+    private static final Pattern HUSH = Pattern.compile("(?i)key|user|address|cookie|" + OPENS);
+    private static final Pattern HUSHED = Pattern.compile("(?i)((?:(?:key|user|address)\\w{0,80}[\"'`]?\\s*[:=(]|(?:" + OPENS + "|cookie(?<!:\\w{0,60}cookie))[\\w-]{0,80}[\"'`]?\\s*[:=(,])\\s*([\"'`]))(?:(?!\\2).)*+|(?<!\\w)\\w++://[^\\s\"'`]+"); // (a:honey_cookie is one to eat)
 
     /** A line in small letters, and what its maker wrote over it. */
     private record Said(Spot at, String over, String line) {}
@@ -112,7 +113,7 @@ public final class Modpack {
         for (String ns : mod != null ? Set.of(mod) : ids.stream().map(i -> i.substring(0, i.indexOf(':'))).collect(Collectors.toSet())) if (!ns.equals("minecraft")) for (Spot s : named.getOrDefault(ns, List.of())) rank.putIfAbsent(s, 1);
         for (String t : tags) for (Spot s : named.getOrDefault(t, List.of())) rank.putIfAbsent(s, 2);
         if (rank.isEmpty() && ids.isEmpty() && mod == null) said(at.lines, name).forEach(x -> rank.put(x, 0));
-        String said = say(rank, 5, 2, 2200); return other(item) + (said.isEmpty() ? "" : "\nThis pack's own scripts on it:" + said) + (mod == null ? "" : set(mod));
+        String said = say(rank, 5, 2, 2200); return other(item) + of(mod != null ? mod : name) + (said.isEmpty() ? "" : "\nThis pack's own scripts on it:" + said) + (mod == null ? "" : set(mod));
     }
     /** No thing goes by that name ("steel", "make steel"): the three lines with the most of its words, what the maker wrote over them first. */
     private static List<Spot> said(List<Said> lines, String name) {
@@ -128,7 +129,7 @@ public final class Modpack {
 
     /** A recipe that isn't as its maker wrote it: is any of it left, and whose file did that ("" for none: it was done with the game loaded). */
     private record Other(String id, boolean gone, String by) {}
-    private static volatile Map<Item, List<Other>> others = Map.of(); private static volatile int many;
+    private static volatile Map<Item, List<Other>> others = Map.of(); private static volatile int many = -1;
     /**
      * Each recipe's first file against the recipe this game has: the first is what he remembers. (Coop world 12-25: he told recipes from memory that the pack had changed.) Off the server's thread (Lore.ahead).
      * shortcut: one that's missing and had a condition of its own counts as its maker's will, until a pack is seen that takes such a one out.
@@ -147,15 +148,29 @@ public final class Modpack {
         others = out; many = n; ClaudeMod.LOGGER.info("[Claude pack] {} recipes aren't as their makers wrote them, {} unread{}, {} ms (Modpack.others)", n, unread, why, (System.nanoTime() - t) / 1_000_000);
     }
     private static JsonObject json(Resource r) throws IOException { try (var in = r.openAsReader()) { return GsonHelper.parse(in); } }
+    private static String how(Other o) { return (o.gone ? "taken out by " : "changed by ") + (o.by.isEmpty() ? "a script or a mod's code" : o.by); }
     private static String other(Item item) {
         List<Other> all = item == null ? List.of() : others.getOrDefault(item, List.of()); if (all.isEmpty()) return "";
-        return "\nNot as its maker wrote it: " + all.stream().limit(4).map(o -> "the recipe " + o.id + " is " + (o.gone ? "gone: " : "") + (o.by.isEmpty() ? (o.gone ? "" : "changed: ") + "a script's or a mod's doing as the game loaded" : o.by + (o.gone ? "'s doing" : "'s now"))).collect(Collectors.joining("; ")) + (all.size() > 4 ? "; and " + (all.size() - 4) + " more" : "") + ".";
+        return "\nNot as its maker wrote it: " + all.stream().limit(4).map(o -> "the recipe " + o.id + ", " + how(o)).collect(Collectors.joining("; ")) + (all.size() > 4 ? "; and " + (all.size() - 4) + " more" : "") + ".";
     }
+    /** A mod's recipes that aren't as it ships them (or the game's own, "minecraft"), by whose doing that is. */
+    private static String of(String mod) {
+        Map<String, List<String>> by = others.values().stream().flatMap(List::stream).distinct().filter(o -> o.id.startsWith(mod + ":")).sorted(Comparator.comparing(Other::id)).collect(Collectors.groupingBy(Modpack::how, TreeMap::new, Collectors.mapping(o -> o.id.substring(mod.length() + 1), Collectors.toList())));
+        return by.isEmpty() ? "" : "\nIts recipes that aren't as " + mod + " ships them: " + by.entrySet().stream().map(e -> e.getKey() + ": " + String.join(", ", e.getValue().stream().limit(40).toList()) + (e.getValue().size() > 40 ? " and " + (e.getValue().size() - 40) + " more" : "")).collect(Collectors.joining("; ")) + ".";
+    }
+    /** The most changed first; past some 150 letters only how many more there are. */
+    public static String most(Map<String, Long> of) {
+        StringBuilder s = new StringBuilder(); long[] rest = {0, 0};
+        of.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed().thenComparing(Map.Entry.comparingByKey())).forEach(e -> { if (s.length() < 150) s.append(s.isEmpty() ? "" : ", ").append(e.getKey()).append(" (").append(e.getValue()).append(")"); else { rest[0] += e.getValue(); rest[1]++; } });
+        return rest[1] == 0 ? s.toString() : s + " and " + rest[0] + " of " + rest[1] + " other mods";
+    }
+    /** Are the recipes compared? A server's first seconds: no. */
+    public static boolean compared() { return many >= 0; }
     /** For his instructions: what sets this game apart from the one he remembers; "" for the plain one. */
     public static String game() {
-        long mods = Knowledge.others().count(); int scripts = its.scripts; if (mods == 0 && scripts == 0 && many == 0) return "";
-        List<String> own = others.entrySet().stream().filter(e -> e.getValue().stream().anyMatch(o -> o.id.startsWith("minecraft:"))).map(e -> BuiltInRegistries.ITEM.getKey(e.getKey())).filter(k -> k.getNamespace().equals("minecraft")).map(k -> k.getPath()).sorted().toList();
-        return "- This isn't the plain game: it has " + mods + (mods == 1 ? " mod" : " mods") + (scripts == 0 ? "" : " and " + scripts + " scripts of the pack's own") + " (`know` \"mods\")." + (many == 0 ? "" : " " + many + " recipes aren't as their makers wrote them" + (own.isEmpty() ? "" : ", of Minecraft's own those of " + String.join(", ", own.stream().limit(20).toList()) + (own.size() > 20 ? " and " + (own.size() - 20) + " more" : "")) + ".") + " `know` on a thing says how it's made here, and who changed that.\n";
+        long mods = Knowledge.others().count(); int scripts = its.scripts; if (mods == 0 && scripts == 0 && many <= 0) return "";
+        String most = most(others.values().stream().flatMap(List::stream).distinct().collect(Collectors.groupingBy(o -> o.id.substring(0, o.id.indexOf(':')), Collectors.counting())));
+        return "- This isn't the plain game: it has " + mods + (mods == 1 ? " mod" : " mods") + (scripts == 0 ? "" : " and " + scripts + " scripts of the pack's own") + " (`know` \"mods\")." + (many <= 0 ? "" : " Changed in this pack, so not as you remember them: recipes of " + most + " (`know` and the mod's name lists them).") + "\n";
     }
 
     /** Those places as the scripts have them, the closest to it first; at most so many, and so many of them for a tag. */

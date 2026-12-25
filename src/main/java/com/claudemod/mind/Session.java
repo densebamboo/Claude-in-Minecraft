@@ -77,7 +77,7 @@ final class Session implements Mind.Talk {
     }
     /** It goes back, with what he hasn't heard behind the last one still open: only then does he read any of it. */
     private void reply(Call c, String text, boolean failed) {
-        if (Tools.hands(c.name)) unsure.add("[body] " + text); m.owed.remove(c.id); Door.list = Mind.esc(m.list().strip()); boolean last = m.owed.isEmpty(); String all = Mind.esc(text); if (last) { all += (where && !text.startsWith("You're at ") ? "\n" + Mind.esc(you()) : "") + "\n\n" + Tools.clock(m.g); where = false; } if (last && !m.news.isEmpty()) { all += "\n" + news(); said(c.id); }
+        if (Tools.hands(c.name)) unsure.add("[body] " + text); m.owed.remove(c.id); Door.list = Mind.esc(m.list().strip().replace('\n', ' ')); /* (its keeper marks it as one line) */ boolean last = m.owed.isEmpty(); String all = Mind.esc(text); if (last) { all += (where && !text.startsWith("You're at ") ? "\n" + Mind.esc(you()) : "") + "\n\n" + Tools.clock(m.g); where = false; } if (last && !m.news.isEmpty()) { all += "\n" + news(); said(c.id); }
         c.open.reply(all, failed);
     }
     private String news() { return String.join("\n", m.news); }

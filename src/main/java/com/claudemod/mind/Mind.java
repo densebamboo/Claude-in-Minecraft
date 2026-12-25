@@ -105,6 +105,12 @@ public final class Mind {
         m.turn(from.getUUID(), null); m.person = true; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + (tag == null ? "" : " (you see only " + tag + ")") + " says" + (directed ? " to you" : "") + ": \"" + esc(words) + "\"", wakes(from));
         String no = m.talk().gone(); if (no != null) from.sendSystemMessage(Component.literal(g(c) + " can't think or answer " + no + ".").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
+    private int away;
+    /** When nobody has been able to think for him for 90 s, whoever is on reads why, once, and once that he's back. (A failed request alone is over after 75: play.mjs tries again after a minute.) */
+    private void away() {
+        String no = talk.gone(); boolean said = away >= 20 * 90; away = no == null ? 0 : away + 1; if (said == (away >= 20 * 90)) return;
+        g.getServer().getPlayerList().broadcastSystemMessage(Component.literal(g(g) + (no == null ? " can think and answer again." : " can't think or answer " + no + ".")).withStyle(net.minecraft.ChatFormatting.GRAY), false);
+    }
     /** That player is one he wakes for and has as company (the setting mindWakes). */
     private static boolean wakes(ServerPlayer p) { String who = Config.MIND_WAKES.get(); return who.isBlank() || java.util.Arrays.stream(who.split(",")).anyMatch(n -> n.trim().equalsIgnoreCase(p.getGameProfile().getName())); }
     static String nobody() { return Config.MIND_WAKES.get().isBlank() ? "Nobody else is on" : "Nobody who can wake you is on"; }
@@ -207,7 +213,7 @@ public final class Mind {
         eyes();
         if (bad != null && hands != null && g.tickCount - badAt >= 10 && hands.at - badAt < 40 && owed.containsKey(hands.id)) { wake = true; badAt = Integer.MAX_VALUE; } // (what failed is back, and he reads it once nothing of that answer is open any more; its next call may come a second behind)
         if (unheard && hands == null && line.isEmpty() && talk.hears()) wake = true; // (he put nothing after it: then the end itself is what he hears next)
-        talk.tick();
+        talk.tick(); away();
     }
 
     /** Once his hands are free: how it went, and the next in his line begins. */

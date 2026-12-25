@@ -39,7 +39,7 @@ final class Api implements Mind.Talk {
     @Override public boolean hears() { return !asking; }
     @Override public boolean busy() { return asking || !m.owed.isEmpty(); }
     @Override public boolean quiet() { return !asking && retryAt < 0 && m.owed.isEmpty() && (results.isEmpty() || spoke); }
-    @Override public String gone() { return Spend.over() ? Spend.till() : away != null && retryAt >= 0 ? "now: " + away + ". He tries again in " + Math.max(1, (retryAt - m.g.tickCount) / 20) + " s" : null; }
+    @Override public String gone() { return Spend.over() ? Spend.till() : away != null ? "now: " + away + (retryAt < 0 ? "" : ". He tries again in " + Math.max(1, (retryAt - m.g.tickCount) / 20) + " s") : null; }
     /** Done with this conversation: an answer still on its way is dropped. */
     @Override public void close() { gen++; }
     @Override public int asks() { return asks; }

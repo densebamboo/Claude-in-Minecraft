@@ -90,13 +90,14 @@ async function sit() {
     if (j.type === 'stream_event') { const e = j.event;
       if (e.type === 'content_block_start' && e.content_block.type === 'tool_use') calls[e.content_block.id] = e.content_block.name.replace('mcp__game__', '');
       if (e.type === 'message_stop' && Object.keys(calls).length) post('/answer', JSON.stringify(calls)).catch(e => say('the game did not hear which calls an answer had:', e.message));
-      if (e.type === 'message_start') { calls = {}; usage = e.message.usage ?? {}; if (e.message.model !== model) { model = e.message.model; say('model:', model); } }
+      if (e.type === 'message_start') { state = ''; calls = {}; usage = e.message.usage ?? {}; if (e.message.model !== model) { model = e.message.model; say('model:', model); } }
       if (e.type === 'message_delta') { count(model, { ...usage, ...Object.fromEntries(Object.entries(e.usage ?? {}).filter(([, v]) => v !== null)) }); keep({ at: Date.now(), type: 'usage', model, usage: { ...usage, ...e.usage }, stop: e.delta?.stop_reason }); hold(); }
       return; }
     keep({ at: Date.now(), ...j }); if (over && j.type !== 'result') return; // (cut off in a call, Claude Code answers it itself: "STOP what you are doing and wait for the user". Nobody said that to him)
     if (j.type === 'system' && j.subtype === 'init') { say('Claude Code', j.claude_code_version, '| tools:', j.tools.map(t => t.replace('mcp__game__', '')).join(' '), '| servers:', j.mcp_servers.map(s => s.name + ' ' + s.status).join(', '), '| signed in by:', j.apiKeySource); 
       const more = [...j.tools.filter(t => !t.startsWith('mcp__game__')), ...j.mcp_servers.map(s => s.name).filter(n => n !== 'game'), ...['plugins', 'skills', 'slash_commands'].flatMap(k => (j[k] ?? []).map(x => k + ' ' + (x.name ?? x)))];
       if (more.length) { say('stopped: it was given more than the game\'s tools: ' + more.join(', ')); c.kill(); process.exit(3); } }
+    else if (j.type === 'system' && j.subtype === 'api_retry') { say('no answer:', short(JSON.stringify(j))); state ||= 'the API doesn\'t answer' + (j.error_status ? ' (' + j.error_status + ')' : ''); } // (it goes on trying by itself for minutes)
     else if (j.type === 'system' && j.subtype === 'compact_boundary') { post('/shortened').catch(() => { }); say('conversation shortened:', j.compact_metadata.pre_tokens, 'tokens ->', j.compact_metadata.post_tokens, 'in', Math.round(j.compact_metadata.duration_ms / 1000), 's'); } // (his own list comes back to him from the game, not out of the summary)
     else if (j.type === 'assistant') for (const b of j.message.content) { if (b.type === 'thinking' && b.thinking) say('  thinks:', short(b.thinking)); if (b.type === 'text' && b.text.trim()) { say('  writes:', short(b.text, 1500)); hold('you noted: ' + b.text); } if (b.type === 'tool_use') { const n = b.name.replace('mcp__game__', ''); say('  ' + n, short(JSON.stringify(b.input))); hold(n === 'say' ? 'you said at ' + clock() + ': ' + b.input.text : 'you called ' + n + ' ' + JSON.stringify(b.input)); } }
     else if (j.type === 'user' && j.isSynthetic) { const t = [].concat(j.message.content).map(b => b.text ?? b).join('\n'), m = /Summary:\n([\s\S]*?)\n\n(?:If you need specific details|The messages after this summary)/.exec(t); if (!t.startsWith('This session is being continued')) return;
@@ -104,7 +105,7 @@ async function sit() {
     else if (j.type === 'user') for (const b of [].concat(j.message.content)) { if (b.type === 'tool_result') { const t = [].concat(b.content).map(t => t.text ?? (t.type === 'image' ? 'a picture' : t)).join(' '); say('    ->', short(t)); took('-> ', t); } }
     else if (j.type === 'rate_limit_event') { const r = j.rate_limit_info; say('plan:', JSON.stringify(r)); kept.plan = r.status; hold(); state = r.status === 'rejected' ? 'the plan he runs on is used up till ' + new Date(r.resetsAt * 1000).toTimeString().slice(0, 5) : state; if (r.status === 'rejected') tryAt = Math.max(tryAt, Date.now() + 60_000); }
     else if (j.type === 'result') {
-      if (j.is_error) { say('error:', short(j.result ?? JSON.stringify(j.errors ?? j.subtype))); if (!state) state = 'his session ran into an error'; tryAt = Date.now() + 60_000; } else state = '';
+      if (j.is_error) { say('error:', short(j.result ?? JSON.stringify(j.errors ?? j.subtype))); if (!state) state = 'his session ran into an error'; tryAt = Date.now() + 60_000; }
       const t = j.modelUsage?.[model], more = t && { input_tokens: t.inputTokens - used.in, output_tokens: t.outputTokens - used.out, cache_read_input_tokens: t.cacheReadInputTokens - used.read, cache_creation_input_tokens: t.cacheCreationInputTokens - used.write1h - used.write5m };
       if (more?.output_tokens > 0) count(model, more); // (a shortening is a request too, and only its own total knows of it)
       say('turn over |', bill(used)); turnOver?.();

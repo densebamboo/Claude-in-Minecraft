@@ -57,7 +57,9 @@ final class OtherModClient {
     }
     /** What only the start of a player's game makes. */
     private static java.util.List<String> pages;
-    static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) { if (Minecraft.getInstance().screen == null) pages = java.util.List.of("Full moon tonight"); }
+    /** On a server it fails with an Error of no kind the JVM has for that, as a list of tools does into which another mod mixes what only a player's game has (12-24 18:03:15: that mod's start-up stopped short at it). */
+    private enum Moon { Full, New; static { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) throw new AssertionError("no server has what this needs"); } }
+    static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) { if (Minecraft.getInstance().screen == null) pages = java.util.List.of(Moon.Full.name() + " moon tonight"); }
     static void omen() { Minecraft.getInstance().gui.getChat().addMessage(net.minecraft.network.chat.Component.literal("Three ravens, says the omen")); }
     static void omen(OtherModSends.Omen m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) { Minecraft.getInstance().gui.setOverlayMessage(net.minecraft.network.chat.Component.literal("The omen answers: " + m.sign()), false); }
     static void almanac() { if (pages != null) Minecraft.getInstance().setScreen(Minecraft.getInstance().player.isShiftKeyDown() ? new Panorama() : new Almanac()); }

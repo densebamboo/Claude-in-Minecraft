@@ -160,6 +160,7 @@ final class Paper {
         return NO;
     }
     private static Object any(Object on, String name, String desc, Object[] a) {
+        if (a.length == 0 && on instanceof Thing t && t.has.get("Enum." + name) instanceof Object of) return of; // (one of a list that only paper has)
         return switch (name + desc) { case "equals(Ljava/lang/Object;)Z" -> on == a[0] ? 1 : 0; case "hashCode()I" -> System.identityHashCode(on); case "toString()Ljava/lang/String;" -> on.toString(); case "getClass()Ljava/lang/Class;" -> new Thing("java/lang/Class"); default -> NO; };
     }
     /** Runs a piece of code that was handed on. as: what its caller takes back. */
@@ -250,13 +251,14 @@ final class Paper {
     }
     private void init(String owner, String desc, Object on, Object[] a) {
         if (on instanceof Thing t) t.built = true; M m = null; if (runs(owner)) for (MethodNode x : node(owner).methods) if (x.name.equals("<init>") && x.desc.equals(desc)) m = new M(node(owner), x);
-        if (m != null) run(m, on, a); else if (on instanceof Thing t && !owner.equals("java/lang/Object") && !owner.equals("java/lang/Record")) w.client(t, owner, "<init>", desc, a);
+        if (m != null) run(m, on, a); else if (on instanceof Thing t && owner.equals("java/lang/Enum")) { t.has.put("Enum.name", a[0]); t.has.put("Enum.toString", a[0]); t.has.put("Enum.ordinal", a[1]); }
+        else if (on instanceof Thing t && !owner.equals("java/lang/Object") && !owner.equals("java/lang/Record")) w.client(t, owner, "<init>", desc, a);
     }
 
     // ------------------------------------------------------------------ fields
 
     /** Its own statics are his client's: run once, here. The server's are read as they stand, and never written. */
-    private boolean paperStatics(String cls) { return own.computeIfAbsent(cls, x -> { Class<?> k = real(cls); if (k != null && k.isEnum()) try { Class.forName(k.getName(), true, loader); return false; } catch (ClassNotFoundException | LinkageError e) { /* (it needs what no server has) */ } return k == null || idle(k); }); }
+    private boolean paperStatics(String cls) { return own.computeIfAbsent(cls, x -> { Class<?> k = real(cls); if (k != null && k.isEnum()) try { Class.forName(k.getName(), true, loader); return false; } catch (Exception | Error e) { if (e instanceof VirtualMachineError v) throw v; /* (it needs what no server has; as in `real`) */ } return k == null || idle(k); }); }
     void begin(String cls) {
         if (begun.contains(cls) || !runs(cls) || !paperStatics(cls)) return; begun.add(cls); ClassNode c = node(cls); if (c.superName != null) begin(c.superName);
         for (FieldNode f : c.fields) if ((f.access & Opcodes.ACC_STATIC) != 0 && f.value != null) statics.put(cls + "." + f.name, f.value);

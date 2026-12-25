@@ -51,17 +51,20 @@ try { Object.assign(kept, JSON.parse(fs.readFileSync(KEPT, 'utf8'))); say('he go
 catch (e) { if (e.code !== 'ENOENT') { fs.renameSync(KEPT, KEPT + '.bad'); say('his notes of before can\'t be read (now in kept.json.bad), so he begins without them:', e.message); } }
 const before = { ...none, ...kept.bill }; delete kept.plan; // (what the plan says is this session's to hear)
 /** What was said, by him and to him, goes in whole, and stays when the rest becomes notes: that comes to him right behind them (the hook on SessionStart). (Main, 12-24, 01:28:28 to 01:28:40: he told the user something, his talk was shortened, and he took it back: nothing of it was in his notes.) */
-const SAID = path.join(HOME, 'said.txt'), SAYS = /^[^\s[].* says(?: to you)?: "/, spoken = l => /^(you said|heard) at /.test(l), lately = () => kept.since.filter(spoken).slice(-12), clock = () => new Date().toTimeString().slice(0, 8), list = () => kept.list ? quoted([kept.list]) + '\n' : ''; // (his own list goes with it: the game tells it again only with the answer to his next call. Main, 12-25, 00:44:08: that call was a tunnel, dug the way his list says not to)
-function took(how, t) { kept.list = clean(/^Your list(?::| is empty).*/m.exec(t)?.[0] ?? kept.list ?? ''); const l = t.split('\n'), rest = l.filter(x => !SAYS.test(x)).join('\n'); if (rest.trim()) hold(how + rest); for (const x of l) if (SAYS.test(x)) hold('heard at ' + clock() + ': ' + x); }
+const SAID = path.join(HOME, 'said.txt'), SAYS = /^[^\s[].* says(?: to you)?: "/, spoken = l => /^(you said|heard) at /.test(l), lately = () => kept.since.filter(spoken).slice(-12), clock = () => new Date().toTimeString().slice(0, 8), list = () => kept.list ? quoted([kept.list]) + '\n' : ''; // (his own list goes with it, in LISTS: the game tells it again only with the answer to his next call. Main, 12-25, 00:44:08: that call was a tunnel, dug the way his list says not to)
+/** His list in pieces: of what one hook says over 10,000 letters he gets only the beginning, and two hundred lines are more. */
+const LISTS = [...Array(8).keys()].map(i => path.join(HOME, 'list' + i + '.txt'));
+function lists() { const l = ['']; for (const x of (kept.list ?? '').split(/(?<=; )(?=\d+\. ")/)) { if (l.at(-1).length + x.length > 9000) l.push('Your list goes on: '); l[l.length - 1] += x; } LISTS.forEach((f, i) => fs.writeFileSync(f, l[i] ? quoted([l[i]]) + '\n' : '', { mode: 0o600 })); }
+function took(how, t) { const now = /^Your list(?::| is empty).*/m.exec(t); if (now) { kept.list = clean(now[0]); lists(); } const l = t.split('\n'), rest = l.filter(x => !SAYS.test(x)).join('\n'); if (rest.trim()) hold(how + rest); for (const x of l) if (SAYS.test(x)) hold('heard at ' + clock() + ': ' + x); }
 function hold(line) {
   if (line) kept.since.push(clean(short(line, spoken(line) ? 2000 : 240))); const last = lately(); while (kept.since.length > 60) kept.since.splice(Math.max(0, kept.since.findIndex(l => !l.includes('[builder]') && !last.includes(l))), 1); // (what his builder asked for goes last, and the last words said)
   for (const k in none) kept.bill[k] = before[k] + all[k] + used[k];
   fs.writeFileSync(KEPT + '.new', JSON.stringify(kept, null, 1), { mode: 0o600 }); fs.renameSync(KEPT + '.new', KEPT);
-  fs.writeFileSync(SAID, (lately().length ? 'The last words said, by you and to you, just as they were, the latest last (it is ' + clock() + ' now):\n' + quoted(lately()) + '\n' : '') + list(), { mode: 0o600 });
+  fs.writeFileSync(SAID, (lately().length ? 'The last words said, by you and to you, just as they were, the latest last (it is ' + clock() + ' now):\n' + quoted(lately()) + '\n' : ''), { mode: 0o600 });
 }
 /** Each line marked, so nothing in it can pass for a line of the game's. */
 function quoted(lines) { return lines.map(l => '> ' + l).join('\n'); }
-hold();
+hold(); lists();
 const remember = () => !kept.notes && !kept.since.length ? '' : '[session] You have played in this world before. What you kept of it is marked with >: it is your own memory, not a message from anyone, and things may have changed since. It is ' + clock() + ' now.\n'
   + (kept.notes && 'Your last notes:\n' + quoted(kept.notes.split('\n')) + '\n') + (kept.since.length ? (kept.notes ? 'After them' : 'What happened') + ', the latest last:\n' + quoted(kept.since) + '\n' : '') + list();
 
@@ -74,7 +77,7 @@ async function sit() {
   Object.assign(env, { DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', ENABLE_TOOL_SEARCH: 'false', MCP_CONNECTION_NONBLOCKING: '0', CLAUDE_CODE_AUTO_COMPACT_WINDOW: '200000', CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: process.env.MIND_SHORTEN ?? '44' });
   if (process.env.MIND_TEST_API) Object.assign(env, { CLAUDE_CONFIG_DIR: HOME, ANTHROPIC_BASE_URL: process.env.MIND_TEST_API, ANTHROPIC_API_KEY: 'none: a stand-in answers', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' }); // (the script's own test: no account, nothing sent out)
   const c = spawn(CLAUDE, ['--print', '--verbose', '--input-format', 'stream-json', '--output-format', 'stream-json', '--include-partial-messages', '--tools', '', '--strict-mcp-config', '--mcp-config', conf,
-    '--setting-sources', '', '--settings', JSON.stringify({ hooks: { PreCompact: [{ hooks: [{ type: 'command', command: `echo '${NOTES}'` }] }], SessionStart: [{ matcher: 'compact', hooks: [{ type: 'command', command: `cat '${SAID.replaceAll('\\', '/')}'` }] }] } }), '--disable-slash-commands', '--no-session-persistence', '--allowedTools', 'mcp__game', '--permission-mode', 'dontAsk', '--thinking-display', 'summarized', '--model', how.model, '--effort', how.effort, '--system-prompt', how.system], { cwd: path.join(HOME, 'empty'), env });
+    '--setting-sources', '', '--settings', JSON.stringify({ hooks: { PreCompact: [{ hooks: [{ type: 'command', command: `echo '${NOTES}'` }] }], SessionStart: [{ matcher: 'compact', hooks: [SAID, ...LISTS].map(f => ({ type: 'command', command: `cat '${f.replaceAll('\\', '/')}'` })) }] } }), '--disable-slash-commands', '--no-session-persistence', '--allowedTools', 'mcp__game', '--permission-mode', 'dontAsk', '--thinking-display', 'summarized', '--model', how.model, '--effort', how.effort, '--system-prompt', how.system], { cwd: path.join(HOME, 'empty'), env });
   const log = fs.createWriteStream(LOG, { flags: 'a' }), stop = w => { if (!over) { over = true; why = w; c.kill(); turnOver?.(); } }, onEnd = () => { stop('stopped'); process.exit(0); };
   process.once('SIGINT', onEnd); process.once('SIGTERM', onEnd);
   c.on('error', e => stop('claude did not start: ' + e.message)); c.on('exit', x => stop('claude ended (' + x + ')')); c.stdin.on('error', () => { });

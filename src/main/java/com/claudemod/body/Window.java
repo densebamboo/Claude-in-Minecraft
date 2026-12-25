@@ -91,7 +91,7 @@ public final class Window {
     public static void shut(ClaudeEntity g, AbstractContainerMenu m) {
         Client c = Client.of(g); if (m != c.boxed) return; c.boxed = null; Map<net.minecraft.world.item.Item, Integer> in = new java.util.LinkedHashMap<>();
         for (Slot s : m.slots) if (s.container != g.getInventory() && !(s instanceof net.minecraft.world.inventory.ResultSlot) && s.hasItem()) in.merge(s.getItem().getItem(), s.getItem().getCount(), Integer::sum);
-        com.claudemod.entity.life.ChestLedger.saw(g, (net.minecraft.server.level.ServerLevel) g.level(), c.box, in); com.claudemod.mind.Mind.left(g, c.box);
+        com.claudemod.entity.life.ChestLedger.saw(g, (net.minecraft.server.level.ServerLevel) g.level(), c.box, in); com.claudemod.entity.life.ChestLedger.gave(g, c.box, in, c.had, Stacks.on(g)); com.claudemod.mind.Mind.left(g, c.box);
     }
     private static String kind(AbstractContainerMenu m) { var t = Client.type(m); return t == null ? "a window" : net.minecraft.core.registries.BuiltInRegistries.MENU.getKey(t).getPath().replace('_', ' '); }
     /** Two of a name are told apart by their place in the row. */
@@ -198,7 +198,7 @@ public final class Window {
     private static boolean fits(ClaudeEntity g, ItemStack s) { return g.getInventory().getFreeSlot() >= 0 || g.getInventory().items.stream().filter(i -> ItemStack.isSameItemSameComponents(i, s)).mapToInt(i -> i.getMaxStackSize() - i.getCount()).sum() >= s.getCount(); }
     private static int count(ClaudeEntity g, String item) { int n = 0; for (int i = 0; i < g.getInventory().getContainerSize(); i++) { ItemStack s = g.getInventory().getItem(i); if (Stacks.is(s, item)) n += s.getCount(); } return n; }
     /** The window's slots he names ("4", "0-2"), or null: no number. */
-    private static int[] range(String s) { var x = java.util.regex.Pattern.compile("(?i)(?:slots? )?(\\d+)(?:-(\\d+))?").matcher(s.strip()); return x.matches() ? new int[] {Integer.parseInt(x.group(1)), Integer.parseInt(x.group(2) == null ? x.group(1) : x.group(2))} : null; }
+    static int[] range(String s) { var x = java.util.regex.Pattern.compile("(?i)(?:slots? )?(\\d+)(?:-(\\d+))?").matcher(s.strip()); return x.matches() ? new int[] {Integer.parseInt(x.group(1)), Integer.parseInt(x.group(2) == null ? x.group(1) : x.group(2))} : null; }
 
     /** Out of it into his pack: a slot, a row of them, or an item by its name; with no window open, what he wears. count 0: all that's there (of what it makes: one go). */
     public static Move take(String what, int count) {
@@ -230,6 +230,8 @@ public final class Window {
     /** By hand, on that slot; "!" and why: it stayed with him. A slot that takes nothing may still mark what's clicked on it, so the click is made and looked at. */
     static String into(ClaudeEntity g, AbstractContainerMenu m, String item, int at, int n) {
         Slot to = m.getSlot(at); if (to.container == g.getInventory()) return "!slot " + at + " is your own pack"; int had = count(g, item); String was = Stacks.say(to.getItem());
+        int own = mine(g, m, item); if (own >= 0 && n < m.getSlot(own).getItem().getCount() && to.hasItem() && !ItemStack.isSameItemSameComponents(to.getItem(), m.getSlot(own).getItem()) && to.mayPlace(m.getSlot(own).getItem()) && to.mayPickup(g)) { // (a part of a stack onto something else goes in whole, in exchange: so that comes out first)
+            if (!fits(g, to.getItem())) return "!slot " + at + " has " + was + " in it, and your pack has no room for that"; click(g, m, at, 0, ClickType.PICKUP); stow(g, m, at); }
         for (int left = n; left > 0; ) { int src = mine(g, m, item); if (src < 0) break; int k = m.getSlot(src).getItem().getCount(), before = count(g, item); click(g, m, src, 0, ClickType.PICKUP); if (left >= k) click(g, m, at, 0, ClickType.PICKUP); else for (int j = 0; j < left; j++) click(g, m, at, 1, ClickType.PICKUP); if (!m.getCarried().isEmpty()) click(g, m, src, 0, ClickType.PICKUP); stow(g, m, src); int went = before - count(g, item); if (went <= 0) break; left -= went; }
         int went = had - count(g, item); String is = Stacks.say(to.getItem()); return went > 0 ? "put " + went + " " + item + " in slot " + at + (is.equals(was) ? ", which used it up" : "") : !is.equals(was) ? "slot " + at + " shows " + is + " now" : "!slot " + at + " doesn't take " + item + (to.hasItem() ? ", " + is + " is in it" : "") + takers(g, m, item);
     }

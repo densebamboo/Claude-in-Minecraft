@@ -169,6 +169,22 @@ final class PackTry {
             put bread => -1 bread
             take diamond => there's no diamond in it
             press close => No window is open
+            /setblock ~2 ~ ~ hopper
+            /item replace block ~2 ~ ~ container.0 with gravel 1
+            /give @s iron_nugget 9
+            use block ~2 ~ ~ => 0: 1 gravel
+            put iron_nugget in 0 x1 => put 1 iron_nugget in slot 0 \\(your pack: (-1 iron_nugget, \\+1 gravel|\\+1 gravel, -1 iron_nugget)
+            put iron_nugget in 1 x1 => put 1 iron_nugget in slot 1
+            put gravel in 0 => 0: 1 gravel
+            /clear @s iron_nugget
+            /give @s iron_nugget 9
+            /give @s dirt 2304
+            put iron_nugget in 0 x1 => CAN'T: slot 0 has 1 gravel in it, and your pack has no room for that
+            look => 0: 1 gravel \\| 1: 1 iron_nugget
+            press close => No window is open
+            /clear @s dirt
+            /clear @s iron_nugget
+            /kill @e[type=item]
             /setblock ~2 ~ ~ furnace
             /give @s raw_iron 3
             use block ~2 ~ ~ => No fire

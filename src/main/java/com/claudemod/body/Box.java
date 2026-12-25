@@ -34,10 +34,16 @@ final class Box implements Move {
         if (now == null && !open && Window.up(g)) Client.of(g).close(); // (another's: with no way to this one he took out of that. Stage 3114)
         if (now == null) now = !open ? new Use(at, null, null, false, 1, 0) : in ? Window.put(kinds[n], null, count) : Window.take(kinds[n], count);
         End e = now.tick(g, k); if (e == null) return null; now = null; boolean cut = Client.of(g).shut == Client.KEY;
-        if (!open) { open = Window.up(g); if (open && !theirs && (Owners.whose(g, at) != null || !Client.of(g).told.isEmpty())) return End.cant("it's open, and you've taken nothing yet: `take` with `theirs` takes it all the same. " + e.says()); return open || cut ? null : e.ok() ? End.cant("no window opened there: " + e.says()) : e; }
+        if (!open) { open = Window.up(g); String own = !open || theirs || Owners.whose(g, at) == null ? null : own(g); if (own != null || open && !theirs && !Client.of(g).told.isEmpty()) return End.cant("it's open, and you've taken nothing yet: `take` with `theirs` takes it all the same" + (own == null || own.isEmpty() ? "" : "; " + own + " of it you put in yourself") + ". " + e.says()); return open || cut ? null : e.ok() ? End.cant("no window opened there: " + e.says()) : e; }
         if (!e.ok() && cut) { open = false; return null; } // (his hands were needed elsewhere, and it was shut: once more)
         String[] says = e.says().split("\\.? ?OPEN: ", 2); List<String> to = e.ok() ? did : no; if (!to.contains(says[0] + fire)) to.add(says[0] + fire); if (says.length > 1) holds = says[1]; if (++n < kinds.length) return null;
         String lies = lies(g); Client.of(g).close(); String out = String.join("; ", did) + (did.isEmpty() || no.isEmpty() ? "" : "; but ") + String.join("; ", no) + (down == null ? "" : ". Your chest stands at " + Job.xyz(at)) + (holds.isEmpty() ? "" : ". You shut it again" + lies); return new End(!did.isEmpty(), out);
+    }
+    /** Of what he wants of somebody's, as much as he put in there himself; null: that's all of it. */
+    private String own(ClaudeEntity g) {
+        boolean all = true; List<String> own = new ArrayList<>(); for (String k : kinds) { int lies = 0; for (var s : g.containerMenu.slots) if (s.container != g.getInventory() && Stacks.is(s.getItem(), k)) lies += s.getItem().getCount();
+            int his = Math.min(lies, com.claudemod.entity.life.ChestLedger.gave(g, at, i -> Stacks.is(new ItemStack(i), k))); if (his > 0) own.add(his + " " + k); all &= Window.range(k) == null && (count == 0 ? lies : Math.min(count, lies)) <= his; }
+        return all ? null : String.join(", ", own);
     }
     /** What more he's told of it: of a chest nothing when all went as he said, else what lies in it, by kind; of a furnace or a machine what it showed. (Slot by slot, every button with it, that was 1,343 letters after each of 155.) */
     private String lies(ClaudeEntity g) {

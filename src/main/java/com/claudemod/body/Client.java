@@ -60,7 +60,7 @@ final class Client implements Paper.World {
     /** Stands in a text for what nobody here knows. */
     static final String DARK = "\uE0FF";
 
-    ServerPlayer p; /** The sign that's open for him to write on, and which side of it. */ BlockPos sign; boolean face; Paper paper = new Paper(this); private Object home; private final Map<Object, Paper> papers = new HashMap<>(); Thing screen; AbstractContainerMenu menu; private BlockPos at; /** His window from a click on a block, and that block. */ AbstractContainerMenu boxed; BlockPos box;
+    ServerPlayer p; /** The sign that's open for him to write on, and which side of it. */ BlockPos sign; boolean face; Paper paper = new Paper(this); private Object home; private final Map<Object, Paper> papers = new HashMap<>(); Thing screen; AbstractContainerMenu menu; private BlockPos at; /** His window from a click on a block, and that block. */ AbstractContainerMenu boxed; BlockPos box; /** What he had on him as it opened. */ Map<net.minecraft.world.item.Item, Integer> had = Map.of();
     private final Thing mc = new Thing("net/minecraft/client/Minecraft"), link = new Thing("net/minecraft/client/multiplayer/ClientPacketListener"), hands = new Thing("net/minecraft/client/multiplayer/MultiPlayerGameMode"), font = new Thing("net/minecraft/client/gui/Font");
     /** Held or pressed while the code runs. */
     private boolean shift, took; private String key; private int phase; /** His own pack is open before him. */ boolean pack; private final Set<Thing> clicked = Collections.newSetFromMap(new IdentityHashMap<>());

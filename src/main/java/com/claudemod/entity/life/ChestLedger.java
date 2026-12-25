@@ -57,7 +57,7 @@ public final class ChestLedger {
     private static final Map<UUID, Set<BlockPos>> openNow = new HashMap<>(), pending = new HashMap<>();
 
     public static Map<BlockPos, Entry> book(ClaudeEntity g) { return books.computeIfAbsent(g.getUUID(), k -> new LinkedHashMap<>()); }
-    public static void reset(ClaudeEntity g) { books.remove(g.getUUID()); furnaces.remove(g.getUUID()); openNow.remove(g.getUUID()); pending.remove(g.getUUID()); }
+    public static void reset(ClaudeEntity g) { books.remove(g.getUUID()); furnaces.remove(g.getUUID()); gave.remove(g.getUUID()); openNow.remove(g.getUUID()); pending.remove(g.getUUID()); }
     public static boolean knows(ClaudeEntity g, BlockPos p) { return book(g).containsKey(p); }
     public static Entry entry(ClaudeEntity g, BlockPos p) { return book(g).get(p); }
     static String dim(ServerLevel level) { return level.dimension().location().toString(); }
@@ -86,6 +86,16 @@ public final class ChestLedger {
     public static void saw(ClaudeEntity g, ServerLevel level, BlockPos p, Map<Item, Integer> in) {
         if (level.getBlockEntity(p) == null) return; BlockState s = level.getBlockState(p); if (knows(g, half(level, p))) p = half(level, p);
         book(g).put(p.immutable(), new Entry(dim(level), in, level.getGameTime())); ClaudeMod.LOGGER.info("[Claude ledger] in the {} at {}: {} (ChestLedger.saw)", BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath(), p.toShortString(), in.isEmpty() ? "nothing" : names(in, 99));
+    }
+
+    /** What he put into somebody's chest himself and hasn't taken out again, as far as it still lies there. A double chest is one. */
+    private static final Map<UUID, Map<BlockPos, Map<Item, Integer>>> gave = new HashMap<>();
+    private static BlockPos one(ClaudeEntity g, BlockPos p) { BlockPos h = half((ServerLevel) g.level(), p); return p.compareTo(h) < 0 ? p : h; }
+    public static int gave(ClaudeEntity g, BlockPos p, Predicate<Item> of) { return gave.getOrDefault(g.getUUID(), Map.of()).getOrDefault(one(g, p), Map.of()).entrySet().stream().filter(e -> of.test(e.getKey())).mapToInt(Map.Entry::getValue).sum(); }
+    /** He shut it: in: what lies in it now, had and has: what he had on him as it opened, and has now. */
+    public static void gave(ClaudeEntity g, BlockPos p, Map<Item, Integer> in, Map<Item, Integer> had, Map<Item, Integer> has) {
+        var all = gave.computeIfAbsent(g.getUUID(), k -> new HashMap<>()); var was = all.remove(one(g, p)); if (Owners.whose(g, p) == null) return; Map<Item, Integer> m = new HashMap<>();
+        in.forEach((i, n) -> { int k = Math.clamp((was == null ? 0 : was.getOrDefault(i, 0)) + had.getOrDefault(i, 0) - has.getOrDefault(i, 0), 0, n); if (k > 0) m.put(i, k); }); if (!m.isEmpty()) all.put(one(g, p).immutable(), m);
     }
 
     /** " (looked inside 4m ago: 22 sand)", or that he doesn't remember it (an empty one wasn't in his book before 12-25); a double chest is one. "": it keeps nothing, or has no window. */
@@ -271,6 +281,7 @@ public final class ChestLedger {
         ListTag fl = new ListTag(); // his furnaces as he last saw them
         for (var e : furnaceBook(g).entrySet()) { CompoundTag c = new CompoundTag(); c.putLong("p", e.getKey().asLong()); c.putString("d", e.getValue().dim()); c.putLong("t", e.getValue().seen()); CompoundTag it = new CompoundTag(); e.getValue().items().forEach((k, v) -> it.putInt(BuiltInRegistries.ITEM.getKey(k).toString(), v)); c.put("i", it); fl.add(c); }
         t.put("furnaces", fl);
+        CompoundTag own = new CompoundTag(); gave.getOrDefault(g.getUUID(), Map.of()).forEach((p, m) -> { CompoundTag it = new CompoundTag(); m.forEach((k, v) -> it.putInt(BuiltInRegistries.ITEM.getKey(k).toString(), v)); own.put(Long.toString(p.asLong()), it); }); t.put("gave", own);
         Set<BlockPos> pend = pending.get(g.getUUID());
         if (pend != null && !pend.isEmpty()) t.putLongArray("pending", pend.stream().mapToLong(BlockPos::asLong).toArray());
         return t;
@@ -288,6 +299,8 @@ public final class ChestLedger {
         for (Tag x : t.getList("furnaces", Tag.TAG_COMPOUND)) { CompoundTag c = (CompoundTag) x; CompoundTag it = c.getCompound("i"); Map<Item, Integer> m = new LinkedHashMap<>();
             for (String k : it.getAllKeys()) { ResourceLocation id = ResourceLocation.tryParse(k); Item item = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id); if (item != Items.AIR) m.put(item, it.getInt(k)); }
             fb.put(BlockPos.of(c.getLong("p")), new Entry(c.getString("d"), m, c.getLong("t"))); }
+        var own = gave.computeIfAbsent(g.getUUID(), k -> new HashMap<>()); own.clear(); CompoundTag og = t.getCompound("gave");
+        for (String p : og.getAllKeys()) { CompoundTag it = og.getCompound(p); Map<Item, Integer> m = new HashMap<>(); for (String k : it.getAllKeys()) { Item item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(k)); if (item != Items.AIR) m.put(item, it.getInt(k)); } own.put(BlockPos.of(Long.parseLong(p)), m); }
         if (t.contains("pending")) { Set<BlockPos> pend = new HashSet<>(); for (long p : t.getLongArray("pending")) pend.add(BlockPos.of(p)); pending.put(g.getUUID(), pend); }
     }
 

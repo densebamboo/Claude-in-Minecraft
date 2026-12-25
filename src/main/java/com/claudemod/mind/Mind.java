@@ -470,7 +470,7 @@ public final class Mind {
     }
     void running(Call c) {
         if (List.of("look", "know", "note").contains(c.name) && line.remove(c)) { begin(c); return; } // (his answer goes back before his hands got that far: he sees what's there now, not that he'd have to stop them for it)
-        c.told = true; answer(c, c == hands ? "Job " + c.job.id + " is still running, " + (g.tickCount - c.job.began) / 20 + " s so far." + c.job.sofar() : "Not begun yet: it waits for your hands behind " + ahead(c) + ". `stop` first if it can't wait.", "running");
+        c.told = true; answer(c, c == hands ? "Job " + c.job.id + " is still running, " + (g.tickCount - c.job.began) / 20 + " s so far" + (com.claudemod.body.Body.on() && !com.claudemod.body.Body.of(g).now().isEmpty() ? ": " + com.claudemod.body.Body.of(g).now() : "") + "." + c.job.sofar() : c.name.equals("say") ? "Not said yet: it will be when " + ahead(c) + " is over." : "Not begun yet: it waits for your hands behind " + ahead(c) + ". `stop` first if it can't wait.", "running");
     }
     private String ahead(Call c) { Call b = hands; for (Call x : line) { if (x == c) break; b = x; } return b == null ? "what your body is doing" : b.job != null ? "job " + b.job.id + " (" + b.job.what + ", " + (g.tickCount - b.job.began) / 20 + " s so far)" : b.says(); }
     /** `stop`, whole or only for the wait in his cover. */
@@ -490,7 +490,7 @@ public final class Mind {
         ClaudeLife.interrupt(g, why, false); follow = null; List<Call> off = new ArrayList<>(line); line.clear();
         if (hands != null) end();
         g.lastStep = null; // (what he was at is none of his now, as when a new job begins: left on enter_portal, he was held in the portal he stood in and through it 4 s after his stop)
-        for (Call c : off) answer(c, "You stopped `" + c.says() + "` before it began.", "failed"); bad = null;
+        for (Call c : off) answer(c, c.name.equals("say") ? "Not said, as you stopped what it waited for: `" + c.says() + "`." : "You stopped `" + c.says() + "` before it began.", "failed"); bad = null;
         return was == null ? "Your hands were free already." : "Stopped: " + was + "." + (g.holdingCover() ? " You're still shut in your cover" + (gap(g).isEmpty() ? "" : ", but" + gap(g)) + "." : "");
     }
     /** Nothing on his mind: no answer awaited, no call open, nothing to send. */

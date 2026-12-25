@@ -82,7 +82,7 @@ final class Way {
     private boolean seen;
     private Hands hands = new Hands(true, false, 0, 0, 0, 0, List.of()); private double stone; private Predicate<Vec3> ok;
 
-    private final ClaudeEntity g; private final ServerLevel l; /** How far his eyes get now. */ private final double far; private final Body body; private final BlockPos goal, me; private final double within, safe; private final LongSet bad; private final List<Vec3> eyes = new ArrayList<>();
+    private final ClaudeEntity g; final ServerLevel l; /** How far his eyes get now. */ private final double far; final Body body; private final BlockPos goal, me; private final double within, safe; private final LongSet bad; private final List<Vec3> eyes = new ArrayList<>();
     private final Long2ObjectOpenHashMap<Cell> cells = new Long2ObjectOpenHashMap<>(); private final Long2ObjectOpenHashMap<Step> steps = new Long2ObjectOpenHashMap<>();
     /** How hard he presses toward it: twice as hard each time the search has doubled. (With a whole hill he knew it went to 343,000 steps for the next three blocks: 700 of 831 s he stood.) */
     private int keen = 1;
@@ -200,6 +200,7 @@ final class Way {
     /** Every cell he can get to, when there's no way and nothing unseen borders on them: it's none to anything else either that he can't reach from one of these. null: he can't tell. */
     List<BlockPos> all() { return end != null || steps.values().stream().anyMatch(s -> s.c.kind == Kind.UNSEEN) ? null : steps.values().stream().map(Step::cell).toList(); }
     /** The fall that keeps him from a way nearer than this one leads; "": none. */
+    String nearest(String how) { return " The nearest you'd get" + how + " is " + Job.xyz(near.cell()) + ", " + Math.round(Math.sqrt(goal.distToLowCornerSqr(near.x, near.y, near.z))) + " blocks from it"; }
     String falls() { return least < left(end.x, end.y, end.z, end.c, stone) ? steep : ""; }
     boolean unseen() { return end != null && end.c.kind == Kind.UNSEEN; }
     /** The steps of it, the first where it set out; without the one he hasn't seen. */
@@ -220,7 +221,7 @@ final class Way {
         else if (within < 1 && c.kind == Kind.AIR) what = "there's nothing to stand on at " + Job.xyz(goal);
         for (int[] d : new int[][] {{dx, 0}, {0, dz}, {dx, dz}}) for (int y = 0; y < 2 && what == null; y++) { Cell w = cell(near.x + d[0], near.y + y, near.z + d[1]); if (w.kind != Kind.SHUT || w.why == null) continue; BlockPos p = w.at; String stays = hands.theirs ? null : Owners.stays(g, p); what = name(w.why) + " is in the way at " + Job.xyz(p) + (stays != null ? ", " + stays : holds(p) ? ", and it holds lava back" : ""); }
         for (int[] d : new int[][] {{dx, 0}, {0, dz}}) if (what == null && (d[0] != 0 || d[1] != 0) && cell(near.x + d[0], near.y, near.z + d[1]).kind == Kind.AIR) what = "the ground ends there, toward " + (near.x + d[0]) + " " + near.y + " " + (near.z + d[1]);
-        return "no way there " + (foot ? "on foot " : "") + "over what you've seen: " + (what == null ? "it's cut off from there" : what) + ". The nearest you'd get is " + near.x + " " + near.y + " " + near.z + ", " + Math.round(Math.sqrt(goal.distToLowCornerSqr(near.x, near.y, near.z))) + " blocks from it" + (breath ? ". There's more under water, farther than one breath takes you there and back" : "") + (tight != null ? ". At " + Job.xyz(tight) + " the water is one block high: you'd fit through swimming flat, and for that you're too hungry" : "") + steep;
+        return "no way there " + (foot ? "on foot " : "") + "over what you've seen: " + (what == null ? "it's cut off from there" : what) + "." + nearest("") + (breath ? ". There's more under water, farther than one breath takes you there and back" : "") + (tight != null ? ". At " + Job.xyz(tight) + " the water is one block high: you'd fit through swimming flat, and for that you're too hungry" : "") + steep;
     }
     /** The block there as a stack of its item, with what a mod's keeps of its own that shows on it: its wood, its colour. (What an anvil wrote on it shows only in its window.) */
     static net.minecraft.world.item.ItemStack item(ClaudeEntity g, BlockPos p) {

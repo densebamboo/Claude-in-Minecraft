@@ -28,13 +28,14 @@ public final class Layers {
 
     /** From its lowest corner to its highest, and what stood there before where he knows it's another now. Called on the server's thread; the words come later. */
     public static CompletableFuture<String> box(ClaudeEntity g, BlockPos a, BlockPos b) {
-        List<BlockState[]> old = Body.of(g).seen.before(a, b); return Picture.cells(g, a, b).thenApply(s -> {
+        List<BlockState[]> old = Body.of(g).seen.before(a, b); BlockState[] kept = Body.of(g).seen.kept(g.serverLevel(), a, b); return Picture.cells(g, a, b).thenApply(s -> {
+            int far = 0; for (int i = 0; i < s.length; i++) if (s[i] == null && kept[i] != null) { s[i] = kept[i]; far++; }
             int w = b.getX() - a.getX() + 1, area = w * (b.getZ() - a.getZ() + 1); Map<String, Character> letters = new LinkedHashMap<>(); List<String> out = new ArrayList<>(); String was = null; int from = 0;
             for (int y = b.getY(); y >= a.getY() - 1; y--) { // (from the top down, as a wall stands; layers all of one thing together)
                 String[] n = y < a.getY() ? new String[0] : names(s, (y - a.getY()) * area, area); String one = n.length > 0 && List.of(n).stream().allMatch(n[0]::equals) ? n[0] : null;
                 if (was != null && !was.equals(one)) { out.add("y " + (from == y + 1 ? "" : from + " to ") + (y + 1) + ": " + was); was = null; }
                 if (one != null) { if (was == null) from = y; was = one; } else if (n.length > 0) out.add("y " + y + layer(n, a, w, letters)); }
-            return String.join("\n", out) + (letters.isEmpty() ? "" : "\n" + letters.entrySet().stream().map(e -> e.getValue() + " = " + e.getKey()).collect(Collectors.joining(", "))) + before("What you saw standing there before, where it has changed since, not by your hand", s, i -> old.get(0)[i] != null ? old.get(0)[i] : s[i] != null ? old.get(1)[i] : null, a, w, area)
+            return String.join("\n", out) + (letters.isEmpty() ? "" : "\n" + letters.entrySet().stream().map(e -> e.getValue() + " = " + e.getKey()).collect(Collectors.joining(", "))) + (far == 0 ? "" : "\n" + (far == s.length ? "All" : far) + " of these cells you don't see from here: they're as you last saw them.") + before("What you saw standing there before, where it has changed since, not by your hand", s, i -> old.get(0)[i] != null ? old.get(0)[i] : s[i] != null ? old.get(1)[i] : null, a, w, area)
                 + before("What stood there before you dug or built there yourself", s, i -> old.get(2)[i], a, w, area);
         });
     }

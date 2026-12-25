@@ -48,6 +48,7 @@ final class Tunnel implements Move {
             BlockPos from = in.has("from") ? Tools.xyz(Tools.str(in, "from")) : m.g.blockPosition().relative(way); if (from == null) return "failed: `from` is a spot, like 12 64 -30.";
             if (!in.has("from") && in.has("to_y")) { int y = in.get("to_y").getAsInt() - from.getY(); if (y < 0 && !solid(m.g, from.below())) from = from.below(); else if (y > 0 && solid(m.g, from) && !solid(m.g, from.above())) from = from.above(); } // (stairs that are there already: down or up the first step)
             BlockPos back = from.relative(way.getOpposite()); Tunnel was = Body.of(m.g).tunnel; boolean on = was != null && Stream.of(from, back, back.above()).anyMatch(was.path::contains);
+            String side = on ? "" : Lane.side(m.g, from, way); if (!side.isEmpty()) Body.tell(m.g, side, true);
             return new Tunnel(from, way, in.has("to_y") ? in.get("to_y").getAsInt() : null, in.has("length") ? in.get("length").getAsInt() : 0, in.has("width") ? in.get("width").getAsInt() : 2, in.has("height") ? in.get("height").getAsInt() : in.has("to_y") ? 4 : 3, Body.theirs(in), on, on && in.has("from"), in.has("open") && in.get("open").getAsBoolean());
         });
 

@@ -117,6 +117,12 @@ public final class Seen {
             m.forEach((p, s) -> { if (box.isInside(p) && !s.state.canBeReplaced()) out[((p.getY() - a.getY()) * d + p.getZ() - a.getZ()) * w + p.getX() - a.getX()] = s.state; }); return out; }).toList();
     }
 
+    /** What he last saw in each cell of that box (as Picture.cells has them), in sight now or not; null: he never did, or it's too far off to tell. */
+    public BlockState[] kept(ServerLevel l, BlockPos a, BlockPos b) {
+        int w = b.getX() - a.getX() + 1, d = b.getZ() - a.getZ() + 1; BlockState[] out = new BlockState[w * d * (b.getY() - a.getY() + 1)];
+        for (int i = 0; i < out.length; i++) { BlockPos p = a.offset(i % w, i / (w * d), i / w % d); Was old = gone.get(p); if (has(p)) out[i] = old != null ? old.state : l.isLoaded(p) ? l.getBlockState(p) : null; } return out;
+    }
+
     /** All but the bits. */
     CompoundTag more() { CompoundTag t = new CompoundTag(); t.put("gone", list(gone)); t.put("was", list(was)); t.put("own", list(own)); t.putLongArray("about", about.long2LongEntrySet().stream().flatMapToLong(e -> java.util.stream.LongStream.of(e.getLongKey(), e.getLongValue())).toArray()); return t; }
     void more(CompoundTag t) { list(t.getList("gone", Tag.TAG_COMPOUND), gone); list(t.getList("was", Tag.TAG_COMPOUND), was); list(t.getList("own", Tag.TAG_COMPOUND), own); long[] a = t.getLongArray("about"); for (int i = 0; i < a.length; i += 2) about.put(a[i], a[i + 1]); }

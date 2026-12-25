@@ -149,7 +149,7 @@ public final class Reflex {
     private void lost() {
         Move his = Body.of(p).move; if (his != order) { order = his; lost = 0; } if (his == null) return; if (lost++ == 0) left = p.position();
         var j = com.claudemod.mind.Job.on(p); if (j == null || lost % 160 != 0 || Integer.bitCount(lost / 160) != 1) return;
-        String on = onHim(20).stream().sorted(java.util.Comparator.comparingDouble(p::distanceToSqr)).limit(4).map(m -> m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " " + Math.round(m.distanceTo(p)) + " off").collect(java.util.stream.Collectors.joining(", "));
+        String on = onHim(20).stream().sorted(java.util.Comparator.comparingDouble(p::distanceToSqr)).limit(4).map(m -> Perception.about(p, m)).collect(java.util.stream.Collectors.joining(" and "));
         Body.tell(p, "Job " + j.id + " (" + j.what + ") got no turn for " + lost / 20 + " of its " + (p.tickCount - j.began) / 20 + " s: " + does + ". You're " + Math.round(p.position().distanceTo(left)) + " blocks from where that began, " + Fight.at(left) + "." + (on.isEmpty() ? "" : " On you: " + on + ".") + " It goes on when that's over, unless you stop it." + (dies || flees ? " Ordered again, it goes on at once." : ""), true);
     }
     /** He ordered that under his mark and with one on him already (a fight: under his mark): the later word counts, and the more exact one. What was in line before counts for nothing here. */
@@ -278,7 +278,7 @@ public final class Reflex {
     /** Several on him at once: that wakes him, and again when they're twice as many. (Death 69: eight lines about creepers and skeletons rode along while he sat in `wait`.) */
     private void crowd() {
         var on = onHim(24); if (on.size() < 2) return; quiet(); if (on.size() < 2 * many) return; many = on.size(); told.add("many"); on.sort(java.util.Comparator.comparingDouble(p::distanceToSqr));
-        Body.tell(p, many + " on you at once: " + on.stream().limit(6).map(m -> "a " + m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " " + Math.round(m.distanceTo(p)) + " off").collect(java.util.stream.Collectors.joining(", ")) + (many > 6 ? " ..." : "") + ". " + Math.round(p.getHealth()) + " of " + Math.round(p.getMaxHealth()) + " health, one hit of each takes " + Math.round(on.stream().filter(m -> !(m instanceof Creeper)).mapToDouble(this::hurts).sum()) + "; what's on you kills them all in " + Math.round(on.stream().mapToDouble(m -> m.getMaxHealth() / dps(p, p.getInventory().getItem(weapon(p, m)), m)).sum()) + " s if every blow lands.", true);
+        Body.tell(p, many + " on you at once: " + on.stream().limit(6).map(m -> Perception.about(p, m)).collect(java.util.stream.Collectors.joining(" and ")) + (many > 6 ? " ..." : "") + ". " + Math.round(p.getHealth()) + " of " + Math.round(p.getMaxHealth()) + " health, one hit of each takes " + Math.round(on.stream().filter(m -> !(m instanceof Creeper)).mapToDouble(this::hurts).sum()) + "; what's on you kills them all in " + Math.round(on.stream().mapToDouble(m -> m.getMaxHealth() / dps(p, p.getInventory().getItem(weapon(p, m)), m)).sum()) + " s if every blow lands.", true);
     }
     private int dived = -999; private final java.util.Set<UUID> warned = new java.util.HashSet<>();
     /** In how many seconds it's at the one it's after, by its steady pace; 99: it isn't on its way there. */

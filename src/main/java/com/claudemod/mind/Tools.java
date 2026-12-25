@@ -277,7 +277,7 @@ public final class Tools {
     /** The nearest creature of that kind or name he sees or has heard. */
     private static Entity nearest(ClaudeEntity g, String who) {
         var type = Knowledge.entity(who.toLowerCase(Locale.ROOT).trim().replace(' ', '_'));
-        return Perception.known(g, LivingEntity.class, e -> e.getType() == type || e.getName().getString().equalsIgnoreCase(who)).stream().findFirst().orElse(null);
+        Perception.lookAll(g); return Perception.known(g, LivingEntity.class, e -> type != null ? Perception.kind(g, e) == type : e.getName().getString().equalsIgnoreCase(who)).stream().findFirst().orElse(null);
     }
 
     private static String dig(Mind m, Mind.Call c) {
@@ -304,7 +304,7 @@ public final class Tools {
         if (p == null && fluid) p = (id.equals("water") ? Perception.knownWater(g) : Perception.knownLava(g)).stream().filter(q -> q.closerToCenterThan(g.position(), 24) && level.getFluidState(q).isSource()).min(java.util.Comparator.comparingDouble(q -> q.distSqr(g.blockPosition()))).orElse(null); // (a crosshair goes through it: no block he sees)
         if (p == null && fluid) return "failed: no " + on + " you know of within 24 that a bucket could take.";
         if (p != null && with.replace("minecraft:", "").equals("bucket") && level.getFluidState(p).isSource() && Primitives.knownHow(g, them(g), level, p) != null) return steps(m, c, true, new Step("scoop_at", Job.xyz(p), 1));
-        if (p == null && Knowledge.block(id) != null) { List<BlockPos> s = List.of(); for (var b : Knowledge.blocksNamed(id)) if (s.isEmpty()) s = Hands.seen(g, (ServerLevel) g.level(), b, 24, 1); if (s.isEmpty()) return "failed: no " + on + " in your sight."; p = s.get(0); }
+        if (p == null && Knowledge.block(id) != null) { List<BlockPos> s = List.of(); for (var b : Knowledge.blocksNamed(id)) if (s.isEmpty()) s = Hands.seen(g, (ServerLevel) g.level(), b, 24, 1); var kin = s.isEmpty() && !id.contains(":") ? Knowledge.kind(id) : null; if (kin != null) s = Hands.seen(g, level, kin.and(x -> x.hasBlockEntity()), 24, 1); if (s.isEmpty()) return "failed: no " + on + " in your sight."; p = s.get(0); }
         if (p == null) return "failed: there's nothing called " + on + " in this game. Give a block's or mob's name, or x y z.";
         String owner = whose(g, p); m.window = owner == null ? "" : owner; // (looking into someone's chest is fine; taking out of it is asked about there)
         return steps(m, c, true, new Step("use_on", Job.xyz(p) + w, n));
@@ -314,7 +314,7 @@ public final class Tools {
         ClaudeEntity g = m.g; String who = str(c.in, "target"); Entity e = nearest(g, who);
         if (e == null) return "failed: you neither see nor hear any " + who + ".";
         String why = mayNot(m, whose(g, e), c.in, e instanceof ServerPlayer ? "that body" : "that " + Knowledge.id(e.getType())); if (why != null) return "failed: " + why;
-        begin(m, c, true, 0); c.job.ask = Asked.dead(e); Job.said(g, "after the " + Knowledge.id(e.getType()) + " " + (int) g.distanceTo(e) + " off at " + Job.xyz(e.blockPosition()));
+        begin(m, c, true, 0); c.job.ask = Asked.dead(e, who); Job.said(g, "after " + Perception.about(g, e));
         if (g.distanceTo(e) > 24) g.tasks.add(new Task.GoTo(e.blockPosition(), 8));
         g.tasks.add(new Task.Attack(e.getUUID(), 20 * 60));
         return null;
@@ -539,7 +539,8 @@ public final class Tools {
         for (BlockPos q : ClaudeLife.knownBeds(g, level)) if (out.size() < 16 && told.stream().noneMatch(x -> x.closerThan(q, 2))) out.add("a bed at " + spot(g, q) + (whose(g, q) == null ? "" : " (" + whose(g, q) + "'s)")); return out;
     }
     /** What lies in the blocks he has opened, as he last saw it. */
-    static String boxes(ClaudeEntity g) { String s = com.claudemod.entity.life.ChestLedger.describe(g, (ServerLevel) g.level(), 6); return s.isEmpty() ? "" : " Lying in what you've opened: " + s + "."; }
+    static String boxes(ClaudeEntity g) { String s = com.claudemod.entity.life.ChestLedger.describe(g, (ServerLevel) g.level(), 6); String no = com.claudemod.entity.life.ChestLedger.shut(g, (ServerLevel) g.level());
+        return (s.isEmpty() ? "" : " Lying in what you've opened: " + s + ".") + (no.isEmpty() ? "" : " Close by, seen, and you don't remember looking inside: " + no + "."); }
     static String back(ClaudeEntity g) {
         BlockPos q = g.getRespawnPosition(); var dim = q == null ? net.minecraft.world.level.Level.OVERWORLD : g.getRespawnDimension(); String how = q == null ? "where the world begins, " : "by the bed or anchor you last used, "; if (q == null) q = g.getServer().overworld().getSharedSpawnPos();
         return " If you die you come back " + how + (dim == g.level().dimension() ? spot(g, q) : Job.xyz(q) + " in " + Job.the(dim)) + ".";
@@ -549,7 +550,7 @@ public final class Tools {
     /** The nearest of what he knows to be after him. */
     public static String after(ClaudeEntity g) {
         var on = Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), e -> e.isAlive() && e instanceof net.minecraft.world.entity.monster.Enemy); on.sort(Comparator.comparingDouble(g::distanceToSqr));
-        return on.isEmpty() ? "" : " from " + String.join(" and ", on.stream().limit(3).map(e -> "a " + Knowledge.id(e.getType()) + " " + (int) g.distanceTo(e) + " off" + (seen(g, e) ? "" : " (out of your sight)")).toList());
+        return on.isEmpty() ? "" : " from " + String.join(" and ", on.stream().limit(3).map(e -> Perception.about(g, e)).toList());
     }
     /** The clock, with all that reaches him, in every world: the tick, and how long till the game lets anybody sleep, or till it's light. (The user, 12-23: "he should know the time of day at all times. he's an ai") */
     static String clock(ClaudeEntity g) {

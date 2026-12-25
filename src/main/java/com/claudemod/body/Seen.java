@@ -48,6 +48,7 @@ public final class Seen {
     long[] save() { long[] out = new long[65 * sections.size()]; int i = 0; for (var s : sections.long2ObjectEntrySet()) { out[i] = s.getLongKey(); System.arraycopy(s.getValue(), 0, out, i + 1, 64); i += 65; } return out; }
 
     public boolean has(BlockPos p) { return has(p.getX(), p.getY(), p.getZ()); }
+    boolean knows(BlockPos p) { return !gone.containsKey(p); }
     public void add(BlockPos p) { add(p.getX(), p.getY(), p.getZ()); }
     boolean has(int x, int y, int z) { long[] b = sections.get(SectionPos.asLong(x >> 4, y >> 4, z >> 4)); int i = in(x, y, z); return b != null && (b[i >> 6] >>> i & 1) != 0; }
     void add(int x, int y, int z) { int i = in(x, y, z); sections.computeIfAbsent(SectionPos.asLong(x >> 4, y >> 4, z >> 4), k -> new long[64])[i >> 6] |= 1L << i; }
@@ -59,6 +60,8 @@ public final class Seen {
     private record Was(BlockState state, long about, int at) { }
     /** gone: he doesn't know yet. was: he has seen that it's another now, and this stood there before (the last that did: a wall put on the sand and blown up again is a wall). */
     private final Map<BlockPos, Was> gone = new LinkedHashMap<>(), was = new LinkedHashMap<>();
+    /** What stood there before his own hand first changed it (nothing counts too: a table he sets and takes back was never there), till it stands there again. (12-24: a water wheel taken off the beach, and the channel he had dug for it stayed) */
+    private final Map<BlockPos, Was> own = new LinkedHashMap<>();
     /** What of `gone` has come to his eyes and he hasn't been told, and the last tick some did. */
     private final Set<BlockPos> news = new LinkedHashSet<>(); private int newsAt;
     /** When he last stood in each chunk. */
@@ -78,6 +81,9 @@ public final class Seen {
         if (known || g != null && same(g.state, now)) gone.remove(p); else if (g == null || g.about < 0 && !grows) gone.put(p, new Was(g == null ? old : g.state, grows ? -1 : last(p), tick));
     }
     private long last(BlockPos p) { long t = 0; for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) t = Math.max(t, about.get(ChunkPos.asLong((p.getX() >> 4) + x, (p.getZ() >> 4) + z))); return t; }
+
+    /** His own hand did that (Broken.changed). */
+    public void own(BlockPos p, BlockState before, BlockState now) { Was first = own.putIfAbsent(p.immutable(), new Was(before, 0, 0)); if (first != null && same(first.state, now)) own.remove(p); }
 
     /** Twice a second: what of it he sees now. What changed within the last 2 s he saw changing; of the rest he's told, once no more of it has come to his eyes for 2 s. */
     void look(ClaudeEntity g) {
@@ -102,15 +108,16 @@ public final class Seen {
     private static void count(Map<String, Integer> n, BlockState s) { if (!s.canBeReplaced() && s.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF).orElse(null) != DoubleBlockHalf.UPPER && s.getOptionalValue(BlockStateProperties.BED_PART).orElse(null) != BedPart.HEAD) n.merge(Knowledge.id(s.getBlock()), 1, Integer::sum); }
     private static String says(String how, Map<String, Integer> n) { return n.isEmpty() ? "" : how + n.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).limit(8).map(e -> e.getValue() + " " + e.getKey()).collect(Collectors.joining(", ")) + (n.size() > 8 ? " and " + (n.size() - 8) + " more kinds" : ""); }
 
-    /** What stood in the cells of that box (as Picture.cells has them) that are another now; told: those he knows of, else the others. */
-    BlockState[] before(BlockPos a, BlockPos b, boolean told) {
-        int w = b.getX() - a.getX() + 1, d = b.getZ() - a.getZ() + 1; BlockState[] out = new BlockState[w * d * (b.getY() - a.getY() + 1)]; BoundingBox box = BoundingBox.fromCorners(a, b);
-        (told ? was : gone).forEach((p, s) -> { if (box.isInside(p) && !s.state.canBeReplaced()) out[((p.getY() - a.getY()) * d + p.getZ() - a.getZ()) * w + p.getX() - a.getX()] = s.state; }); return out;
+    /** What stood in the cells of that box (as Picture.cells has them) that are another now: those he knows of, those he doesn't, and those his own hand changed. */
+    List<BlockState[]> before(BlockPos a, BlockPos b) {
+        int w = b.getX() - a.getX() + 1, d = b.getZ() - a.getZ() + 1; BoundingBox box = BoundingBox.fromCorners(a, b);
+        return java.util.stream.Stream.of(was, gone, own).map(m -> { BlockState[] out = new BlockState[w * d * (b.getY() - a.getY() + 1)];
+            m.forEach((p, s) -> { if (box.isInside(p) && !s.state.canBeReplaced()) out[((p.getY() - a.getY()) * d + p.getZ() - a.getZ()) * w + p.getX() - a.getX()] = s.state; }); return out; }).toList();
     }
 
     /** All but the bits. */
-    CompoundTag more() { CompoundTag t = new CompoundTag(); t.put("gone", list(gone)); t.put("was", list(was)); t.putLongArray("about", about.long2LongEntrySet().stream().flatMapToLong(e -> java.util.stream.LongStream.of(e.getLongKey(), e.getLongValue())).toArray()); return t; }
-    void more(CompoundTag t) { list(t.getList("gone", Tag.TAG_COMPOUND), gone); list(t.getList("was", Tag.TAG_COMPOUND), was); long[] a = t.getLongArray("about"); for (int i = 0; i < a.length; i += 2) about.put(a[i], a[i + 1]); }
+    CompoundTag more() { CompoundTag t = new CompoundTag(); t.put("gone", list(gone)); t.put("was", list(was)); t.put("own", list(own)); t.putLongArray("about", about.long2LongEntrySet().stream().flatMapToLong(e -> java.util.stream.LongStream.of(e.getLongKey(), e.getLongValue())).toArray()); return t; }
+    void more(CompoundTag t) { list(t.getList("gone", Tag.TAG_COMPOUND), gone); list(t.getList("was", Tag.TAG_COMPOUND), was); list(t.getList("own", Tag.TAG_COMPOUND), own); long[] a = t.getLongArray("about"); for (int i = 0; i < a.length; i += 2) about.put(a[i], a[i + 1]); }
     private static ListTag list(Map<BlockPos, Was> m) {
         Map<BlockState, List<Long>> by = new LinkedHashMap<>(); m.forEach((p, w) -> { var l = by.computeIfAbsent(w.state, s -> new ArrayList<>()); l.add(p.asLong()); l.add(w.about); });
         ListTag out = new ListTag(); by.forEach((s, at) -> { CompoundTag c = new CompoundTag(); c.put("state", NbtUtils.writeBlockState(s)); c.putLongArray("at", at); out.add(c); }); return out;

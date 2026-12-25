@@ -150,6 +150,10 @@ public final class Body {
     public static boolean sets(ClaudeEntity g, BlockPos p) { return on() && of(g).set.containsKey(p); }
     /** A look of his named that block: he has seen it. */
     public static void saw(ClaudeEntity g, BlockPos p) { if (on()) of(g).seen.add(p); }
+    /** What stands there now he has seen, or sees from here. */
+    public static boolean knows(ClaudeEntity g, BlockPos p) { return Way.seen(g, p) && of(g).seen.knows(p); }
+    /** His own hand did that: what stood there first he can say later. */
+    public static void own(ClaudeEntity g, BlockPos p, net.minecraft.world.level.block.state.BlockState before, net.minecraft.world.level.block.state.BlockState now) { if (on()) of(g).seen.own(p, before, now); }
 
     /** By itself (going along with someone): no new word of his. */
     public void take(Move m) { take(m, asked); }

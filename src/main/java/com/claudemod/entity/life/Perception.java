@@ -285,6 +285,17 @@ public final class Perception {
     public static void heardBlast(ClaudeEntity g, net.minecraft.network.protocol.game.ClientboundExplodePacket x) { Vec3 at = new Vec3(x.getX(), x.getY(), x.getZ()), est = estimate(g, at, g.getEyePosition().distanceTo(at)); mind(g).sounds.addFirst(new Contact(null, null, est, g.tickCount, How.HEARD, x.getExplosionSound().value().getLocation().getPath())); if (tells(g)) g.mind.heard(x.getExplosionSound(), null, est); }
     /** What a sound is to his ear, by its own name: what lives or stands there where it's their everyday voice ("zombie", "lava"), else what it does too ("chest open", "zombie attack_wooden_door"). */
     public static String name(String sound) { return sound.startsWith("block.") && sound.endsWith(".step") ? "steps" : sound.replaceFirst("^(entity|block)\\.(generic\\.)?", "").replaceFirst("(?<=.)\\.(ambient|step|hurt|death|pop)(_[a-z_]+)?$", "").replace('.', ' '); }
+    /** What kind he takes it for: the one his eyes have had, else the one its sound names (a cave spider's is a spider's). Null: neither, only steps or a blow. */
+    public static EntityType<?> kind(ClaudeEntity g, Entity e) { Mind m = mind(g); return m.seen.containsKey(e.getUUID()) ? e.getType() : m.heard.containsKey(e.getUUID()) ? byEar(m.heard.get(e.getUUID())) : null; }
+    private static EntityType<?> byEar(Contact c) {
+        var all = net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE; if (c.type != null) for (String s : c.sound.split("\\.")) for (String mod : List.of(all.getKey(c.type).getNamespace(), "minecraft")) { var k = all.getOptional(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(mod, s)); if (k.isPresent()) return k.get(); }
+        return null;
+    }
+    /** One he knows of, for all that's told of it: "a zombie 4 off, south", "a spider about 11 south-east, above (by ear)". Where he last had it, not where it is. (12-25: "a cave_spider 11 off (out of your sight)" through solid rock, and he had never seen one) */
+    public static String about(ClaudeEntity g, Entity e) {
+        Mind m = mind(g); boolean seen = m.seen.containsKey(e.getUUID()), heard = m.heard.containsKey(e.getUUID()); var kind = kind(g, e); Vec3 at = believedAt(g, e); if (at == null) at = lastAt(g, e); if (at == null) at = e.position();
+        return (kind != null ? "a " + com.claudemod.director.Knowledge.id(kind) : heard ? name(m.heard.get(e.getUUID()).sound) : "something") + (seen ? " " : " about ") + Math.round(at.distanceTo(g.position())) + (seen ? " off, " : " ") + compassOf(at.subtract(g.position())) + (!seen ? heard ? " (by ear)" : "" : seesNow(g, e) || g.hasLineOfSight(e) ? "" : " (out of your sight)");
+    }
     /** What his ears wrote down out of his sight a second ago, for the check that his mind has it (Mind.untold). */
     public static List<Contact> lately(ClaudeEntity g) { return mind(g).sounds.stream().filter(c -> c.how == How.HEARD && c.type != EntityType.PLAYER && g.tickCount - c.tick >= 20 && g.tickCount - c.tick < 40).toList(); }
     /** That spot is before his eyes now, nothing in between. */
@@ -524,7 +535,7 @@ public final class Perception {
     /** What his ears, or a drip, had of a thing of that name in the last ten minutes, the nearest: for when he sees none; "" for nothing. */
     public static String sensed(ClaudeEntity g, String name) {
         Mind m = mind(g); Vec3 me = g.position(); var blocks = com.claudemod.director.Knowledge.blocksNamed(name); var kind = com.claudemod.director.Knowledge.entity(name); Map<Vec3, Integer> by = new HashMap<>();
-        if (blocks.contains(net.minecraft.world.level.block.Blocks.LAVA)) for (HeardLava h : m.lava) by.put(h.at(), h.tick()); if (kind != null) for (Contact c : m.heard.values()) if (c.type == kind) by.put(c.at, c.tick);
+        if (blocks.contains(net.minecraft.world.level.block.Blocks.LAVA)) for (HeardLava h : m.lava) by.put(h.at(), h.tick()); if (kind != null) for (Contact c : m.heard.values()) if (byEar(c) == kind) by.put(c.at, c.tick);
         String ear = by.entrySet().stream().filter(e -> e.getValue() <= g.tickCount && g.tickCount - e.getValue() <= 20 * 600).min(java.util.Comparator.comparingDouble(e -> e.getKey().distanceToSqr(me))).map(e -> " You heard " + name + " near " + com.claudemod.mind.Job.xyz(BlockPos.containing(e.getKey())) + ", " + Math.round(e.getKey().distanceTo(me)) + " blocks off, " + (g.tickCount - e.getValue()) / 20 + " s ago.").orElse("");
         return ear + dripSet(g).stream().filter(q -> blocks.contains(net.minecraft.world.level.block.Blocks.LAVA) && knowsLava(g, q) || blocks.contains(net.minecraft.world.level.block.Blocks.WATER) && knowsWater(g, q)).min(java.util.Comparator.comparingDouble(q -> q.distSqr(g.blockPosition()))).map(q -> " You saw " + name + " drip through the ceiling from " + com.claudemod.mind.Job.xyz(q) + ".").orElse("");
     }
@@ -707,7 +718,7 @@ public final class Perception {
     /** The hazard he knows at this cell (seen there, or heard from about there), or null. */
     /** (tests) A sign he saw earlier: on his record as if seen. */
     /** Tests: he has just seen {@code e} (a stage's blaze, known to his planner without the wait for his eyes). */
-    public static void noteHeardTest(ClaudeEntity g, Entity e) { mind(g).heard.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), g.tickCount, How.HEARD, "test")); }
+    public static void noteHeardTest(ClaudeEntity g, Entity e) { mind(g).heard.put(e.getUUID(), new Contact(e.getUUID(), e.getType(), e.position(), g.tickCount, How.HEARD, "entity." + net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath() + ".ambient")); }
     public static void noteSeenTest(ClaudeEntity g, Entity e) { shown(g, e); }
     public static void noteLandmarkTest(ClaudeEntity g, String id, BlockPos p) { sightList(g).add(new Sighting(id, g.level().dimension(), p, g.tickCount, id, true)); }
     public static void noteSignTest(ClaudeEntity g, BlockPos p, String what) { seenSigns(g).put(p.immutable(), what); }

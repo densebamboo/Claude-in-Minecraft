@@ -63,7 +63,7 @@ public final class Broken {
         else if (!before.canBeReplaced()) { String whose = theirs(g, j, level, at, before); if (whose != null) {
             Hole h = open != null ? open : new Hole(before, whose); g.holes.put(at, h); if (j != null) j.broke.put(at, h);
             ClaudeMod.LOGGER.info("[Claude job] broke {} at {}: {}; {} (Broken.changed)", h.id(), Job.xyz(p), h.theirs(), g.currentTask); } }
-        if (j != null) { j.world.putIfAbsent(at, before); if (!goes) j.put.add(at); }
+        if (j != null) { j.world.putIfAbsent(at, before); if (!goes) j.put.add(at); } com.claudemod.body.Body.own(g, p, before, goes ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : now);
     }
     /** Whose block is breaking right now, and how many deep (a mod breaks the next one from inside the first). */
     private static ClaudeEntity hand; private static int deep;

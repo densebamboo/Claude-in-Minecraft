@@ -84,15 +84,27 @@ public final class ChestLedger {
 
     /** What lay in it as he closed it (the new body, Window.shut): the block of any window that keeps things. A double chest is one. */
     public static void saw(ClaudeEntity g, ServerLevel level, BlockPos p, Map<Item, Integer> in) {
-        if (level.getBlockEntity(p) == null) return; BlockState s = level.getBlockState(p); if (s.getBlock() instanceof ChestBlock && s.getValue(ChestBlock.TYPE) != ChestType.SINGLE && knows(g, p.relative(ChestBlock.getConnectedDirection(s)))) p = p.relative(ChestBlock.getConnectedDirection(s));
+        if (level.getBlockEntity(p) == null) return; BlockState s = level.getBlockState(p); if (knows(g, half(level, p))) p = half(level, p);
         book(g).put(p.immutable(), new Entry(dim(level), in, level.getGameTime())); ClaudeMod.LOGGER.info("[Claude ledger] in the {} at {}: {} (ChestLedger.saw)", BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath(), p.toShortString(), in.isEmpty() ? "nothing" : names(in, 99));
     }
 
-    /** " (looked inside 4m ago: 22 sand)"; a double chest is one. Empty: he hasn't, as far as his book goes. */
+    /** " (looked inside 4m ago: 22 sand)", or that he doesn't remember it (an empty one wasn't in his book before 12-25); a double chest is one. "": it keeps nothing, or has no window. */
     public static String inside(ClaudeEntity g, ServerLevel level, BlockPos p) {
-        BlockState s = level.getBlockState(p); if (!onBooksIn(g, p, level) && s.getBlock() instanceof ChestBlock && s.getValue(ChestBlock.TYPE) != ChestType.SINGLE) p = p.relative(ChestBlock.getConnectedDirection(s));
-        return onBooksIn(g, p, level) ? " (looked inside " + ago(level.getGameTime() - entry(g, p).seen()) + ": " + (entry(g, p).items().isEmpty() ? "empty" : names(entry(g, p).items(), 3)) + ")" : "";
+        if (!onBooksIn(g, p, level)) p = half(level, p);
+        return onBooksIn(g, p, level) ? " (looked inside " + ago(level.getGameTime() - entry(g, p).seen()) + ": " + (entry(g, p).items().isEmpty() ? "empty" : names(entry(g, p).items(), 3)) + ")" : box(level, p) ? " (you don't remember looking inside)" : "";
     }
+    /** By the block's own: it keeps things, and opens a window or counts as a chest or a barrel by the game's lists (a mod's chest opens by its own click and says nothing of a window), any mod's. */
+    private static boolean box(ServerLevel level, BlockPos p) {
+        var be = level.getBlockEntity(p); return be != null && (be instanceof net.minecraft.world.MenuProvider || be.getBlockState().is(net.neoforged.neoforge.common.Tags.Blocks.CHESTS) || be.getBlockState().is(net.neoforged.neoforge.common.Tags.Blocks.BARRELS) || be.getBlockState().getMenuProvider(level, p) != null) && (be instanceof Container || level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, p, null) != null);
+    }
+    /** Those within three chunks that he has seen and doesn't remember looking into, the nearest first (12-25: "all put away", and a chest of cobblestone stood there that he had never opened). */
+    public static String shut(ClaudeEntity g, ServerLevel level) {
+        List<BlockPos> all = new ArrayList<>(); net.minecraft.world.level.ChunkPos.rangeClosed(g.chunkPosition(), 3).forEach(q -> { var c = level.getChunkSource().getChunkNow(q.x, q.z);
+            if (c != null) for (BlockPos p : c.getBlockEntities().keySet()) if (box(level, p) && java.util.stream.Stream.of(p, half(level, p)).noneMatch(x -> onBooksIn(g, x, level) || all.contains(x)) && com.claudemod.body.Body.knows(g, p)) all.add(p); });
+        all.sort(java.util.Comparator.comparingDouble(p -> p.distSqr(g.blockPosition()))); return all.isEmpty() ? "" : all.size() + ": " + String.join(", ", all.stream().limit(8).map(p -> com.claudemod.director.Knowledge.id(level.getBlockState(p).getBlock()) + " " + com.claudemod.mind.Job.xyz(p)).toList()) + (all.size() > 8 ? " and " + (all.size() - 8) + " more" : "");
+    }
+    /** The other half of a double chest, any mod's that has the game's own halves; else itself. */
+    private static BlockPos half(ServerLevel level, BlockPos p) { BlockState s = level.getBlockState(p); return s.hasProperty(ChestBlock.FACING) && s.getOptionalValue(ChestBlock.TYPE).orElse(ChestType.SINGLE) != ChestType.SINGLE ? p.relative(ChestBlock.getConnectedDirection(s)) : p; }
 
     private static void put(ClaudeEntity g, ServerLevel level, BlockPos p, Container box) {
         Map<Item, Integer> m = new LinkedHashMap<>();

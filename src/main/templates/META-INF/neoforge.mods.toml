@@ -57,6 +57,11 @@ the mod's config; model calls are billed to that key.
 [[mixins]]
 config="${mod_id}.mixins.json"
 
+# only loaded with that library there (RealPlayerMixin)
+[[mixins]]
+config="${mod_id}.library.mixins.json"
+requiredMods=["architectury"]
+
 # The [[accessTransformers]] block allows you to declare where your AT file is.
 # If this block is omitted, a fallback attempt will be made to load an AT from META-INF/accesstransformer.cfg
 #[[accessTransformers]]

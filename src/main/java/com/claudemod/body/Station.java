@@ -25,7 +25,7 @@ final class Station {
         if (way == null) {
             if (look == null) look = new Collect.Look(kind, p -> true); if (!look.run(g, 5_000_000)) return null; if (look.best == null) return End.cant(", and there's none for it on you"); far = look.best;
             double off = Math.sqrt(far.distToCenterSqr(g.position())); if (off > 32) return End.cant(", and there's none for it on you; the nearest you've seen is at " + Job.xyz(far) + ", " + Math.round(off) + " blocks off");
-            way = new Walk(() -> far, 6, v -> Use.sight(g, Dig.eye(g, v), far) != null, true, false).known(true);
+            way = new Walk(() -> far, 6, v -> Use.sight(g, Dig.eye(g, v), far) != null, true).known(true);
         }
         End e = way.tick(g, k); if (e == null) return null; if (!e.ok()) return End.cant("; you didn't get to the one at " + Job.xyz(far) + ": " + e.says()); there = 1; Body.of(g).stood = g.position(); return null; // (from here on he looks for it round this spot, not round where he was told)
     }
@@ -37,7 +37,7 @@ final class Station {
         if (stands) return End.cant("; the one you set down at " + Job.xyz(at) + " is out of your reach");
         if (sets == null) {
             if (hole == null) { int slot = Place.slot(g, s -> s.getItem() instanceof BlockItem b && kind.test(b.getBlock().defaultBlockState())); if (slot < 0 || way != null) return go(g, k, kind); it = g.getInventory().getItem(slot).copy(); at = room(g, it);
-            if (at == null) { at = wall(g); if (at == null) return End.cant("; there's one on you, and no room for it round you"); hole = new Dig(at, null, false, true).way(); } }
+            if (at == null) { at = wall(g); if (at == null) return End.cant("; there's one on you, and no room for it round you"); hole = new Dig(at, true).way(); } }
             if (hole != null) { End e = hole.tick(g, k); if (e == null) return null; if (!e.ok()) return End.cant("; there's one on you, and no room for it round you: " + e.says()); }
             sets = new Place(at, (BlockItem) it.getItem(), s -> true, Job.id(it.getItem()), true);
         }
@@ -51,14 +51,14 @@ final class Station {
     /** A block of the wall round him that it can stand in, so he stays shut in: out of his reach none, none that's somebody's or that lets sand down, none he knows to be open behind. (Death 61, 12-23: he dug two of his own wall away for the room, and nine seconds later a zombie stood in it.) */
     private static BlockPos wall(ClaudeEntity g) {
         BlockPos feet = g.blockPosition(); return BlockPos.betweenClosedStream(feet.offset(-1, 0, -1), feet.offset(1, 1, 1)).map(BlockPos::immutable).filter(p -> { BlockState s = g.level().getBlockState(p); return s.isCollisionShapeFullBlock(g.level(), p) && s.getDestroySpeed(g.level(), p) >= 0 && !s.hasBlockEntity() && !(g.level().getBlockState(p.above()).getBlock() instanceof net.minecraft.world.level.block.Fallable) && Dig.sight(g, g.getEyePosition(), p) != null
-            && Direction.stream().filter(d -> Way.seen(g, p.relative(d)) && open(g, p.relative(d))).count() < 2 && Owners.stays(g, p) == null; }).min(Comparator.comparingDouble(p -> { BlockState s = g.level().getBlockState(p); return Dig.ticks(g, s, s.getDestroySpeed(g.level(), p), g.getInventory().getItem(Math.max(0, Dig.tool(g, s, null)))); })).orElse(null);
+            && Direction.stream().filter(d -> Way.seen(g, p.relative(d)) && open(g, p.relative(d))).count() < 2 && Body.stays(g, p) == null; }).min(Comparator.comparingDouble(p -> { BlockState s = g.level().getBlockState(p); return Dig.ticks(g, s, s.getDestroySpeed(g.level(), p), Dig.best(g, s)); })).orElse(null);
     }
     private static boolean open(ClaudeEntity g, BlockPos p) { return g.level().getBlockState(p).getCollisionShape(g.level(), p).isEmpty(); }
     /** The job is over: what he set down he takes along again, and what he did for it he says behind how it ended. */
     End back(ClaudeEntity g, Keys k, End how) {
         if (!stands) return there == 0 ? how : new End(how.ok(), how.says() + ". For that you went to the " + Job.id(g.level().getBlockState(far).getBlock().asItem()) + " at " + Job.xyz(far));
         String says = how.says() + ". For that you set the " + Job.id(it.getItem()) + " on you down at " + Job.xyz(at) + (hole == null ? "" : ", in the wall"); BlockState s = g.level().getBlockState(at);
-        if (back == null && !Dig.gets(s, g.getInventory().getItem(Math.max(0, Dig.tool(g, s, null))))) { Body.of(g).set.remove(at); return new End(how.ok(), says + ", and there it stays: with nothing on you would it drop"); }
+        if (back == null && !Dig.gets(s, Dig.best(g, s))) { Body.of(g).set.remove(at); return new End(how.ok(), says + ", and there it stays: with nothing on you would it drop"); }
         if (back == null && hole != null && Direction.stream().filter(d -> open(g, at.relative(d))).count() > 1) { Body.of(g).set.remove(at); return new End(how.ok(), says + ", and there it stays: it's open behind it, and it keeps you shut in"); }
         if (back == null) back = new Tidy(at::equals); End e = back.tick(g, k); return e == null ? null : new End(how.ok(), says + (e.ok() ? " and took it along again" : ", but " + e.says()));
     }

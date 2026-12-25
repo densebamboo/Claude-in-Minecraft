@@ -36,6 +36,13 @@ public final class Body {
 
     private final ClaudeEntity g;
     Move move; /** The row of his own calls that one is a step of. */ Routine row;
+    /** With each move a call of his made: how he wants it done. A `routine`'s step has its own. */ private final Map<Move, Order> orders = new java.util.WeakHashMap<>(); private Order order = Order.NONE;
+    /** What holds for whoever picks something now: the word of the call whose move has its turn. */
+    static Order order(ClaudeEntity g) { return of(g).order; }
+    <T> T by(Order o, java.util.function.Supplier<T> does) { Order was = order; order = o; try { return does.get(); } finally { order = was; } }
+    private <T> T as(Move m, java.util.function.Supplier<T> does) { return by(orders.getOrDefault(m, Order.NONE), does); }
+    /** Why that block had better stay, or null: the one question before he breaks anything. */
+    static String stays(ClaudeEntity g, BlockPos p) { Order o = order(g); return o.off(g.level().getBlockState(p)) ? "what you keep your hands off" : o.theirs ? null : com.claudemod.entity.life.Owners.stays(g, p); }
     /** The last one he dug at: one that begins at its end goes on with it. */ Tunnel tunnel;
     public final Reflex reflex; Fall fall; /** What led to his last death, for the one who came back. */ public String fell() { return fall.word; } /** Fall.carried. */ public net.minecraft.world.phys.Vec3 carried() { return fall.carried; }
     /** What was pressed last. */
@@ -102,7 +109,7 @@ public final class Body {
         fall.tick(keys, was != world); boolean stands = g.onGround() || g.isInWater() || g.onClimbable() || g.isPassenger(); /* (a seat is footing: taken for a leap without an end, his feet stayed with the click that got him on, and no new word of his was done) */ if (stands) jump = null;
         Move on; boolean feet, next; do { next = false; on = jump != null ? jump : move; feet = jump != null && (jump != move || reflex.fights());
         if (on != null && (feet || was != world || !reflex.fights())) { // (what waits gets no turn: a hoglin that fell past the spot ended a `place`)
-            End e; if (was != null && was != world) e = on instanceof Walk w && w.out ? End.done("you're in " + Job.the(world) + " now") : End.cant("you're in " + Job.the(world) + " now, and that was for " + Job.the(was)); else try { e = on.tick(g, k); } catch (RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.error("[Claude body] {} broke (Body.tick)", on.now(), x); e = End.cant("something in your own body broke at it: " + x); k = new Keys(); }
+            End e; if (was != null && was != world) e = on instanceof Walk w && w.out ? End.done("you're in " + Job.the(world) + " now") : End.cant("you're in " + Job.the(world) + " now, and that was for " + Job.the(was)); else try { Move does = on; Keys with = k; e = as(on, () -> does.tick(g, with)); } catch (RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.error("[Claude body] {} broke (Body.tick)", on.now(), x); e = End.cant("something in your own body broke at it: " + x); k = new Keys(); }
             if (feet) { Keys all = k; k = new Keys(); k.walk = all.walk; k.sprint = all.sprint; k.look = all.look; if (jump != move) stood = g.position(); }
             else if (e != null) { Move did = move; move = null; if (row != null) e = row.next(g, was == null || was == world || !row.more() ? e : End.cant(e.says()) /* (its spots are that world's) */, did); Job j = Job.on(g); if (j != null && e != null) j.end = e.ok() ? e : because(e);
                 if (jump == null && was == world && g.mind != null) { if (e != null) g.mind.next(); next = move != null; if (next) k = new Keys(); } } // (what he said in one go loses no tick between: stage 3430)
@@ -184,8 +191,8 @@ public final class Body {
     public int got() { return move == null ? 0 : move.got(); }
     /** Where it takes him is what he called for: a walk, a tunnel. */
     public boolean goes() { return move instanceof Walk || move instanceof Tunnel || move instanceof Until; }
-    public double left() { return move == null || row != null && row.more() ? -1 : move.left(g); }
-    public End soon() { return move == null || row != null && row.more() ? null : move.soon(g); }
+    public double left() { return move == null || row != null && row.more() ? -1 : as(move, () -> move.left(g)); }
+    public End soon() { return move == null || row != null && row.more() ? null : as(move, () -> move.soon(g)); }
 
     /** A fact for his mind. wakes: he hears it now, else with the next thing. */
     /** The job he's on goes till one of those is in sight. */
@@ -214,9 +221,12 @@ public final class Body {
     /** What a call of his makes: a Move or a String. */
     public static Object make(Mind m, String tool, JsonObject in) {
         for (Act a : ACTS) if (a.name().equals(tool)) {
-            Object o = a.make().of(m, in); if (!in.has("until") || !(o instanceof Move v)) return o;
-            String kind = in.get("until").getAsString().strip(); try { return new Until(v, Collect.kind(kind)); } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) { var id = net.minecraft.resources.ResourceLocation.tryParse(kind.toLowerCase(java.util.Locale.ROOT).replace(' ', '_')); return id != null && net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.containsKey(id) ? new Until(v, id.toString()) : "failed: `until` takes a block or a creature, and none is called " + kind + "."; }
+            Order how; try { how = new Order(m.g, a, in); } catch (IllegalArgumentException e) { return "failed: " + e.getMessage(); }
+            JsonObject said = in; Object o = of(m.g).by(how, () -> a.make().of(m, said)); if (in.has("until") && o instanceof Move v) o = until(v, in); if (o instanceof Move v) of(m.g).orders.put(v, how); return o;
         }
         return "failed: there is no tool called " + tool + ".";
+    }
+    private static Object until(Move v, JsonObject in) {
+            String kind = in.get("until").getAsString().strip(); try { return new Until(v, Collect.kind(kind)); } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) { var id = net.minecraft.resources.ResourceLocation.tryParse(kind.toLowerCase(java.util.Locale.ROOT).replace(' ', '_')); return id != null && net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.containsKey(id) ? new Until(v, id.toString()) : "failed: `until` takes a block or a creature, and none is called " + kind + "."; }
     }
 }

@@ -41,14 +41,14 @@ import net.minecraft.world.phys.Vec3;
 /** A given design, cell by cell, from the lowest course up. What to build, of what and where is all in the call. */
 final class Build implements Move {
     static final Act ACT = new Act("build", "Build a design of yours, every cell of it given. What stands in its cells goes first, then it's set from the lowest course up; towers and planks you only set to reach it come down again. What's right already stays, so the same call goes on with one that's half done.",
-        "{\"type\":\"object\",\"properties\":{\"blocks\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"lines as for /setblock and /fill: \\\"x y z block\\\" or \\\"x y z x y z block\\\", like \\\"10 64 5 14 64 9 oak_planks\\\" or \\\"12 65 5 oak_door[facing=south]\\\". A later line goes over an earlier one, air keeps a cell empty\"}," + Body.THEIRS + "},\"required\":[\"blocks\"]}",
+        "{\"type\":\"object\",\"properties\":{\"blocks\":{\"type\":\"array\",\"items\":{\"type\":\"string\"},\"description\":\"lines as for /setblock and /fill: \\\"x y z block\\\" or \\\"x y z x y z block\\\", like \\\"10 64 5 14 64 9 oak_planks\\\" or \\\"12 65 5 oak_door[facing=south]\\\". A later line goes over an earlier one, air keeps a cell empty\"}," + Order.SAYS + "},\"required\":[\"blocks\"]}",
         (m, in) -> { List<String> lines = new ArrayList<>(); if (in.has("blocks") && in.get("blocks").isJsonArray()) in.getAsJsonArray("blocks").forEach(l -> lines.add(l.getAsString())); if (lines.isEmpty()) return "failed: `blocks` is a list of lines, like \"10 64 5 14 64 9 oak_planks\".";
-            try { return new Build(m.g, read(m.g.serverLevel(), lines), Body.theirs(in)); } catch (IllegalArgumentException e) { return "failed: " + e.getMessage(); } });
+            try { return new Build(m.g, read(m.g.serverLevel(), lines)); } catch (IllegalArgumentException e) { return "failed: " + e.getMessage(); } });
 
-    private final ClaudeEntity me; private final Map<BlockPos, BlockInput> cells; private final boolean theirs; private Move now; private BlockPos at;
+    private final ClaudeEntity me; private final Map<BlockPos, BlockInput> cells; private Move now; private BlockPos at;
     /** On foot first; what he can't get to that way, with his hands: what he sets for it is none of the design's. */
     private boolean foot = true, did, tidied; private final Set<BlockPos> before; private final Map<BlockPos, String> left = new HashMap<>(); private final Map<BlockPos, Integer> times = new HashMap<>();
-    private Build(ClaudeEntity g, Map<BlockPos, BlockInput> cells, boolean theirs) { me = g; this.cells = cells; this.theirs = theirs; before = Set.copyOf(Body.of(g).set.keySet()); Way w = new Way(g); cells.keySet().forEach(p -> w.seen(p.getX(), p.getY(), p.getZ())); } // (a look over it all, before the walls hide what's inside)
+    private Build(ClaudeEntity g, Map<BlockPos, BlockInput> cells) { me = g; this.cells = cells; before = Set.copyOf(Body.of(g).set.keySet()); Way w = new Way(g); cells.keySet().forEach(p -> w.seen(p.getX(), p.getY(), p.getZ())); } // (a look over it all, before the walls hide what's inside)
 
     private List<BlockPos> off() { return cells.keySet().stream().filter(p -> !right(me, p, cells.get(p))).toList(); }
     /** Before he begins, without the count: that line heads every word about the job, and "0 of 17" stood over 13 set ones. */
@@ -66,14 +66,14 @@ final class Build implements Move {
         for (long since = System.nanoTime(); ; ) { if (late(since)) return null; // (the next one begins in the tick the last one ended)
             if (dark && Way.seen(g, at)) { did = true; dark = false; now = null; }
             if (now != null) {
-                End e = now.tick(g, k); if (e == null) return null; if (dark && now instanceof Walk) { now = new Dig(at, null, theirs, foot); continue; } // (not to be seen from beside it either: under snow, or in rock)
+                End e = now.tick(g, k); if (e == null) return null; if (dark && now instanceof Walk) { now = new Dig(at, foot); continue; } // (not to be seen from beside it either: under snow, or in rock)
                 if (now instanceof Tidy) tidied = true; else if (now instanceof Walk) { if (!e.ok()) ClaudeMod.LOGGER.info("[Claude body] building: not up onto it, he goes on from beside it: {} (Build.tick)", e.says()); } else if (e.ok()) { did = true; if (prop != null) Body.of(g).set.put(prop, l.getBlockState(prop).getBlock()); else if (now instanceof Place) times.merge(at, 1, Integer::sum); } else if (foot && now instanceof Place && prop == null && deep.containsKey(at) && hands.add(at)) { now = place(false); continue; /* (with his hands right away: what's next would shut it off) */ } else { left.put(at, e.says()); if (dark && foot) cells.keySet().stream().filter(p -> !Way.seen(g, p)).forEach(p -> left.putIfAbsent(p, e.says())); /* (on foot the others neither: a look for a way each, that's the server standing still) */ } dark = false; prop = null; now = null;
             }
             at = cells.keySet().stream().filter(p -> !left.containsKey(p) && inTheWay(g, p, cells.get(p))).min(Comparator.<BlockPos>comparingInt(p -> -p.getY()).thenComparingDouble(p -> p.distToCenterSqr(g.getEyePosition()))).orElse(null);
-            if (at != null) { now = new Dig(at, null, theirs, foot); continue; }
+            if (at != null) { now = new Dig(at, foot); continue; }
             if (deep == null) deep = deep(l); BlockPos hid = deep.keySet().stream().filter(p -> !left.containsKey(p) && !Way.seen(g, p)).findFirst().orElse(null); if (hid != null) return look(hid); // (before he shuts it off)
             at = next(g, cells, left.keySet(), false);
-            if (at != null && !deep.containsKey(at) && up != at.getY() && climbs(g, at.getY())) { up = at.getY(); now = new Walk(() -> new BlockPos(at.getX(), up, at.getZ()), 6, v -> v.y > up - 0.1 && cells.containsKey(BlockPos.containing(v)), true, theirs).known(true); continue; }
+            if (at != null && !deep.containsKey(at) && up != at.getY() && climbs(g, at.getY())) { up = at.getY(); now = new Walk(() -> new BlockPos(at.getX(), up, at.getZ()), 6, v -> v.y > up - 0.1 && cells.containsKey(BlockPos.containing(v)), true).known(true); continue; }
             if (at != null) {
                 if (times.getOrDefault(at, 0) > 2) { left.put(at, "it's your only way to another of its cells, and went each time"); continue; }
                 now = place(foot); continue;
@@ -82,7 +82,7 @@ final class Build implements Move {
             BlockPos unseen = cells.keySet().stream().filter(p -> !left.containsKey(p) && !Way.seen(g, p)).min(Comparator.<BlockPos>comparingInt(BlockPos::getY).thenComparingDouble(p -> p.distToCenterSqr(g.getEyePosition()))).orElse(null);
             if (unseen != null) return look(unseen);
             if ((at = next(g, cells, left.keySet(), true)) != null) { // (it hangs free: a block of his beside it to set it against, and `tidy` takes that one back)
-                prop = prop(g, at); var need = takes(g, cells); var inv = g.getInventory(); Item with = inv.items.stream().filter(t -> Tunnel.rubble(t) && inv.countItem(t.getItem()) > need.getOrDefault(t.getItem(), 0)).map(ItemStack::getItem).findFirst().orElse(null);
+                prop = prop(g, at); var need = takes(g, cells); var inv = g.getInventory(); int slot = Walk.block(g, t -> Tunnel.rubble(t) && inv.countItem(t.getItem()) > need.getOrDefault(t.getItem(), 0)); Item with = slot < 0 ? null : inv.getItem(slot).getItem();
                 if (prop == null || with == null) { prop = null; left.put(at, "there's nothing beside it to set it against" + (with == null ? ", and no stone or dirt to spare on you for a block that would" : "")); continue; }
                 ClaudeMod.LOGGER.info("[Claude body] building: {} hangs free, {} at {} to set it against (Build.tick)", Job.xyz(at), Job.id(with), Job.xyz(prop)); now = new Place(prop, (BlockItem) with, s -> true, Job.id(with), foot); continue;
             }
@@ -98,7 +98,7 @@ final class Build implements Move {
         Item sets = PlaceAim.sets(me, at, want); return new Place(at, (BlockItem) sets, s -> (PlaceAim.same(s, want) || PlaceAim.growsInto(s, want)) && !(alone && !is(s, BlockStateProperties.CHEST_TYPE, ChestType.SINGLE)), Job.id(sets), foot);
     }
     /** He goes and looks what's there. (His portal, 12-23 17:19 and 17:37: "2 you haven't seen", over in 0.1 s, five times) */
-    private End look(BlockPos p) { ClaudeMod.LOGGER.info("[Claude body] building: {} he hasn't seen, he goes and looks, {} (Build.look)", Job.xyz(p), foot ? "on foot" : "with his hands"); at = p; dark = true; now = foot ? new Walk(() -> p, 6, v -> Perception.clear(me.serverLevel(), Dig.eye(me, v), Vec3.atCenterOf(p)) || Dig.sight(me, Dig.eye(me, v), p) != null, true, theirs).known(true) /* (from where he sees it: beside it, up in a ceiling, he dug a block out to look) */ : new Walk(() -> p, 2, null, false, theirs); return null; }
+    private End look(BlockPos p) { ClaudeMod.LOGGER.info("[Claude body] building: {} he hasn't seen, he goes and looks, {} (Build.look)", Job.xyz(p), foot ? "on foot" : "with his hands"); at = p; dark = true; now = foot ? new Walk(() -> p, 6, v -> Perception.clear(me.serverLevel(), Dig.eye(me, v), Vec3.atCenterOf(p)) || Dig.sight(me, Dig.eye(me, v), p) != null, true).known(true) /* (from where he sees it: beside it, up in a ceiling, he dug a block out to look) */ : new Walk(() -> p, 2, null, false); return null; }
     /** What's to be filled under rock (a hole, a lane, stairs), as it was when he began to set: how many cells in from the open each lies. Those go first, the deepest before all: so he backs out of it, and none ends up behind another. (Main, 12-25: his own stairs, the mouth first, he inside; a hole four deep, the front first, and four cells stayed hollow behind it)
      *  shortcut: open at two ends, he begins in the middle and has to go round for the other end; when one like that shows up. */
     private Map<BlockPos, Integer> deep; private final Set<BlockPos> hands = new java.util.HashSet<>();

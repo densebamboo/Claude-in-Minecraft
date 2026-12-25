@@ -19,15 +19,15 @@ final class DigOut implements Move {
     /** As much as the game's own /fill takes. */
     static final int MOST = 32768;
 
-    private final BlockPos a, b; private final String with; private final boolean theirs; private boolean foot; private Move now; private BlockPos at, cut; private boolean dug, hot; private final java.util.Set<BlockPos> closed = new java.util.HashSet<>();
+    private final BlockPos a, b; private boolean foot; private Move now; private BlockPos at, cut; private boolean dug, hot; private final java.util.Set<BlockPos> closed = new java.util.HashSet<>();
     /** What stays, and why. */
     private final Map<BlockPos, String> left = new LinkedHashMap<>();
     /** foot: he has begun on it, and the rest he gets to on foot: no hole beside it to come round to the other end. */
-    DigOut(BlockPos a, BlockPos b, String with, boolean theirs, boolean foot) { this.a = a; this.b = b; this.with = with; this.theirs = theirs; this.foot = only = foot; }
+    DigOut(BlockPos a, BlockPos b, boolean foot) { this.a = a; this.b = b; this.foot = only = foot; }
     private final boolean only;
     /** A means to something else (Dig.way). */
     DigOut way() { way = true; return this; } private boolean way;
-    private Dig dig() { Dig d = new Dig(at, with, theirs, foot).careful().low(low).leaves(poor); return way ? d.way() : d; }
+    private Dig dig() { Dig d = new Dig(at, foot).careful().low(low).leaves(poor); return way ? d.way() : d; }
 
     /** Ore his tool gets nothing from: it stays, till he says it twice (Dig.no). */
     private java.util.Set<BlockPos> poor = new java.util.HashSet<>();
@@ -54,7 +54,7 @@ final class DigOut implements Move {
         if (g.tickCount < wait) return null;
         for (long since = System.nanoTime(); ; ) { if (late(since)) return null; // (the next one begins in the tick the last one ended)
             if (now instanceof Dig && g.tickCount % 5 == 0 && Dig.sight(g, g.getEyePosition(), at) == null) { BlockPos p = next(g); if (p != null && !p.equals(at) && Dig.sight(g, g.getEyePosition(), p) != null) { at = p; now = dig(); } } // (gravel that came down in front of the next one)
-            if (now != null) { End e = now.tick(g, k); if (e == null) return null; if (now instanceof Place) { now = null; continue; } if (e.ok()) { dug = foot = true; cut = at; if (Place.slot(g, Tunnel::rubble) >= 0) closed.clear(); /* (through the hole he gets at what he couldn't before) */ } else if (!g.level().getBlockState(at).isAir()) { left.put(at, e.says()); Body.why(g, Job.xyz(at) + ": " + e.says(), "digging out {} to {}: {} not done: {} (DigOut.tick)", Job.xyz(a), Job.xyz(b), Job.xyz(at), e.says()); } now = null; }
+            if (now != null) { End e = now.tick(g, k); if (e == null) return null; if (now instanceof Place) { now = null; continue; } if (e.ok()) { dug = foot = true; cut = at; if (Walk.block(g, Tunnel::rubble) >= 0) closed.clear(); /* (through the hole he gets at what he couldn't before) */ } else if (!g.level().getBlockState(at).isAir()) { left.put(at, e.says()); Body.why(g, Job.xyz(at) + ": " + e.says(), "digging out {} to {}: {} not done: {} (DigOut.tick)", Job.xyz(a), Job.xyz(b), Job.xyz(at), e.says()); } now = null; }
             if (at != null && Reflex.falls(g, at) || !g.level().getEntitiesOfClass(FallingBlockEntity.class, AABB.encapsulatingFullBlocks(a, b)).isEmpty()) return null; // (gravel on its way down into it)
             if (cut != null) { now = Dig.dam(g, cut, closed); if (now != null) continue; cut = null; } // (what he let in there he closes before it runs)
             at = next(g); if (at != null) { now = Dig.dam(g, at, closed); if (now == null) now = dig(); continue; }
@@ -69,7 +69,7 @@ final class DigOut implements Move {
         for (BlockPos p : BlockPos.betweenClosed(a, b)) {
             if (left.containsKey(p) || l.isLoaded(p) && l.getBlockState(p).getShape(l, p).isEmpty()) continue;
             double off = Math.sqrt(p.distToCenterSqr(eye)) + 1000 * Math.max(0, feet - p.getY()) + (Collect.on(g, p) ? 500 : 0); if (off >= most || Dig.sight(g, eye, p) == null && (off += 100) >= most) continue;
-            String no = Collect.stands(g, p, theirs, hot); if (no != null) { left.put(p.immutable(), no); continue; }
+            String no = Collect.stands(g, p, hot); if (no != null) { left.put(p.immutable(), no); continue; }
             best = p.immutable(); most = off;
         }
         return best;

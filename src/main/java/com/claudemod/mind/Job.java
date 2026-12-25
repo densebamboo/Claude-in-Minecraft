@@ -13,6 +13,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 
 /**
  * One job of his, from the call to its real end. A skill's own line says how it began ("spotted 3 logs, going to mine 3"); nothing knew when the work was
@@ -22,7 +23,7 @@ import net.minecraft.world.item.Item;
  */
 public final class Job {
     public final int id, began; public final String what; public final boolean asked;
-    public final List<String> said = new ArrayList<>();
+    public final List<String> said = new ArrayList<>(); /** What his body has dug with in it, as far as he has heard: each kind once. */ public final java.util.Set<Item> dug = new java.util.HashSet<>();
     public final Map<Item, Integer> pack; private final Map<String, Integer> missed = new LinkedHashMap<>(), unsaid = new LinkedHashMap<>(), feats = new LinkedHashMap<>();
     private final Task before; /** The part in hand: what he had, where he stood and what stood there as it began; what his body says it did. */ private Map<Item, Integer> had; private BlockPos from; private net.minecraft.world.level.block.state.BlockState there; private String done;
     private boolean starting = true, keeps; private int parts;
@@ -46,7 +47,7 @@ public final class Job {
 
     private static final String SAME = "Your pack is as it was.";
 
-    private Job(ClaudeEntity g, int id, String what, boolean asked) { this.id = id; this.what = what; this.asked = asked; me = g; began = g.tickCount; pack = pack(g); names = names(g); before = g.currentTask; }
+    private Job(ClaudeEntity g, int id, String what, boolean asked) { this.id = id; this.what = what; this.asked = asked; me = g; began = g.tickCount; pack = pack(g); names = names(g); uses = uses(g); before = g.currentTask; }
 
     /** The job he's on, or null. */
     public static Job on(ClaudeEntity g) { Job j = g.jobs.peekLast(); return j == null || j.ended >= 0 ? null : j; }
@@ -224,10 +225,17 @@ public final class Job {
         if (!unsaid.isEmpty() && !Boolean.TRUE.equals(so)) b.append(" ").append(some(unsaid)).append(": over, with nothing to show for it and no word why.");
         kills.forEach((k, n) -> feats.merge("killed the " + k, n, Math::max));
         if (!feats.isEmpty()) b.append(" You ").append(some(feats)).append(".");
-        loot.forEach((who, l) -> { String s = things(l); if (!s.isEmpty() && !why.contains("; there lies ") /* (a single `dig` says it itself) */) b.append(" From ").append(who).append(" there lies ").append(s).append("."); });
-        String left = Broken.left(g, true); return b.append(Broken.world(g, this)).append(left.isEmpty() ? "" : " " + left).append(lying()).append(took.isEmpty() ? "" : " " + others(took)).append(com.claudemod.body.Body.ore(g)).append(" ").append(gained(g)).toString();
+        loot.forEach((who, l) -> { String s = things(l); if (!s.isEmpty() && !(who.equals("what you dug") && why.contains("; there lies ")) /* (a single `dig` says that itself) */) b.append(" From ").append(who).append(" there lies ").append(s).append("."); });
+        String left = Broken.left(g, true); return b.append(Broken.world(g, this)).append(left.isEmpty() ? "" : " " + left).append(lying()).append(took.isEmpty() ? "" : " " + others(took)).append(com.claudemod.body.Body.ore(g)).append(worn(g)).append(" ").append(gained(g)).toString();
     }
     private static String some(Map<String, Integer> m) { return String.join("; ", m.entrySet().stream().limit(4).map(e -> e.getKey() + (e.getValue() > 1 ? " (" + e.getValue() + " times)" : "")).toList()) + (m.size() > 4 ? "; and " + (m.size() - 4) + " more" : ""); }
+    /** Of each kind of thing that wears down in his pack and hands: how many, how much is worn off them, and how much is left. */
+    private final Map<Item, int[]> uses;
+    private static Map<Item, int[]> uses(ClaudeEntity g) { Map<Item, int[]> m = new LinkedHashMap<>(); java.util.stream.Stream.concat(g.getInventory().items.stream(), g.getInventory().offhand.stream()).filter(ItemStack::isDamageableItem).forEach(t -> { int[] n = m.computeIfAbsent(t.getItem(), k -> new int[3]); n[0]++; n[1] += t.getDamageValue(); n[2] += t.getMaxDamage() - t.getDamageValue(); }); return m; }
+    /** What it cost his tools. (Main, 12-25: eight tunnels took his iron pickaxe down, and no report said so) */
+    private String worn(ClaudeEntity g) {
+        String s = uses(g).entrySet().stream().filter(e -> uses.containsKey(e.getKey()) && uses.get(e.getKey())[0] == e.getValue()[0] && e.getValue()[1] > uses.get(e.getKey())[1]).map(e -> id(e.getKey()) + " " + (e.getValue()[1] - uses.get(e.getKey())[1]) + ", " + e.getValue()[2] + " left").collect(java.util.stream.Collectors.joining("; ")); return s.isEmpty() ? "" : " Uses worn off: " + s + ".";
+    }
     /** What his pack gained and lost since it began. */
     private String gained(ClaudeEntity g) {
         Map<String, Integer> now = names(g); List<String> up = new ArrayList<>(), down = new ArrayList<>(); var all = new java.util.LinkedHashSet<>(now.keySet()); all.addAll(names.keySet());

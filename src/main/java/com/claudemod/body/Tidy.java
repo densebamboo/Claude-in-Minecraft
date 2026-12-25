@@ -19,7 +19,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 /** The blocks he set only to get somewhere, taken back: from ground that's none of them, and what's furthest along them first, so he never cuts off his own way. */
 final class Tidy implements Move {
     static final Act ACT = new Act("tidy", "Take back the blocks you set only to get somewhere, bridges and towers: one after the other, each from the end far from you, so you stay on the side you're on; from a bridge you go to its nearest solid side first.",
-        "{\"type\":\"object\",\"properties\":{\"within\":{\"type\":\"integer\",\"description\":\"blocks from you; left out: 32\"}}}",
+        "{\"type\":\"object\",\"properties\":{\"within\":{\"type\":\"integer\",\"description\":\"blocks from you; left out: 32\"}," + Order.SAYS + "}}",
         (m, in) -> { double r = in.has("within") ? in.get("within").getAsDouble() : 32; return new Tidy(p -> p.closerToCenterThan(m.g.position(), r)); });
 
     private final Predicate<BlockPos> which; private List<BlockPos> todo; private Move now, off; private boolean stays, sorted; private int back; private final Map<BlockPos, String> left = new LinkedHashMap<>(); private final List<ItemEntity> fell = new ArrayList<>();
@@ -38,7 +38,7 @@ final class Tidy implements Move {
             if (todo.isEmpty()) return End.done("nothing you set on your way stands there");
             down &= g.getY() - todo.stream().mapToInt(BlockPos::getY).min().orElse(0) > 2 && todo.stream().anyMatch(p -> shallow(g, p)); var by = todo.stream().filter(p -> !down || shallow(g, p)).toList(); /* (down: only one with ground or his own next right under it; out on the free end of a plank he'd dig the tower away behind him) */
             BlockPos at = down ? by.stream().max(Comparator.<BlockPos>comparingInt(BlockPos::getY).thenComparingDouble(p -> -p.distToCenterSqr(g.position()))).orElseThrow() : g.blockPosition();
-            if (by.stream().anyMatch(p -> Collect.on(g, p)) != down) off = new Walk(() -> at, 64, v -> by.stream().anyMatch(p -> Collect.on(v, p)) == down, true, false).known(true); // (death 39: at the open end of his bridge he took it from the solid side to his own feet, 12 down)
+            if (by.stream().anyMatch(p -> Collect.on(g, p)) != down) off = new Walk(() -> at, 64, v -> by.stream().anyMatch(p -> Collect.on(v, p)) == down, true).known(true); // (death 39: at the open end of his bridge he took it from the solid side to his own feet, 12 down)
         }
         if (off != null) { if (off.tick(g, k) == null) return null; off = null; }
         if (!sorted) { sorted = true; todo = along(g, todo, down); }
@@ -50,11 +50,11 @@ final class Tidy implements Move {
             }
             if (!todo.isEmpty()) { // (off it first, where there's a spot to do it from)
                 BlockPos at = todo.get(0); if (stays && Collect.on(g, at) && !shallow(g, at)) { stays = false; left.put(todo.remove(0), "you stand on it, with no way off and no ground close under it"); continue; }
-                now = Collect.on(g, at) && !stays && !(down && shallow(g, at)) ? Dig.aside(g, at) : new Dig(at, null, false, true); continue;
+                now = Collect.on(g, at) && !stays && !(down && shallow(g, at)) ? Dig.aside(g, at) : new Dig(at, true); continue;
             }
             fell.removeIf(i -> !i.isAlive() || i.distanceTo(g) > 8); // (what fell into a gorge stays there)
             if (fell.stream().anyMatch(i -> !i.onGround() && !i.isInWater())) return null; // (still falling)
-            if (!fell.isEmpty()) { now = new PickUp(fell.remove(0), false, true); continue; }
+            if (!fell.isEmpty()) { now = new PickUp(fell.remove(0), true); continue; }
             String no = Collect.stays(g, left, s -> !s.isAir()); return no.isEmpty() ? End.done("you took back " + back) : End.cant("you took back " + back + no);
         }
     }

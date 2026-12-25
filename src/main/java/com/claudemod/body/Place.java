@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
 /** Setting a block down: the click that makes it stand as he was told, from where his crosshair can be on what it's set against. */
 final class Place implements Move {
     static final Act ACT = new Act("place", "Set a block from your pack down. Your body goes to where it can reach the spot. Into the cell you stand in: you jump and set it under you, if there's room over you.",
-        "{\"type\":\"object\",\"properties\":{\"item\":{\"type\":\"string\",\"description\":\"the block; to have it stand a certain way, as in /setblock: oak_stairs[facing=east,half=top], candle[candles=3]\"},\"at\":{\"type\":\"string\",\"description\":\"x y z; left out: beside you, wherever there's room\"}},\"required\":[\"item\"]}",
+        "{\"type\":\"object\",\"properties\":{\"item\":{\"type\":\"string\",\"description\":\"the block; to have it stand a certain way, as in /setblock: oak_stairs[facing=east,half=top], candle[candles=3]\"},\"at\":{\"type\":\"string\",\"description\":\"x y z; left out: beside you, wherever there's room\"}," + Order.SAYS + "},\"required\":[\"item\"]}",
         (m, in) -> {
             BlockPos q = Tools.xyz(Tools.str(in, "at")); if (q == null && in.has("at")) return "failed: `at` is a spot, like 12 64 -30.";
             String[] w = Tools.str(in, "item").split("(?=\\[)", 2); String n = w[0].trim(); ResourceLocation id = ResourceLocation.tryParse(n.toLowerCase(java.util.Locale.ROOT).replace(' ', '_')); int slot = slot(m.g, s -> Stacks.is(s, n)); var own = id == null ? net.minecraft.world.level.block.Blocks.AIR : hangs(BuiltInRegistries.BLOCK.get(id), w.length == 1 ? "" : w[1]);
@@ -78,7 +78,7 @@ final class Place implements Move {
             if (Direction.stream().allMatch(d -> g.level().getBlockState(at.relative(d)).getShape(g.level(), at.relative(d)).isEmpty())) return End.cant("there's nothing beside " + spot + " to set it against");
             if (s.canBeReplaced() && !item.getBlock().defaultBlockState().canSurvive(g.level(), at) && Direction.stream().allMatch(d -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at), at, t, at.relative(d), d.getOpposite(), Vec3.atCenterOf(at).relative(d, 0.5)) == null)) return End.cant(what + " doesn't hold at " + spot + ", by the game's own rule for it" + (Way.seen(g, at.below()) ? ": under it is " + Way.name(g.level().getBlockState(at.below())) : ""));
         }
-        if (walk == null) walk = new Walk(() -> at, 6, v -> only.test(v) && !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && (click(g, Dig.eye(g, v), Dig.eye(g, v).y - v.y, at, t, ok, any) != null || leans < 40 && edge(g, v, t) != null), foot || !any, false).known(foot || !any);
+        if (walk == null) walk = new Walk(() -> at, 6, v -> only.test(v) && !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && (click(g, Dig.eye(g, v), Dig.eye(g, v).y - v.y, at, t, ok, any) != null || leans < 40 && edge(g, v, t) != null), foot || !any).known(foot || !any);
         End e = walk.tick(g, k); if (e != null && !e.ok() && !any) { any = true; walk = null; return null; } return e == null || e.ok() ? null : End.cant("you find no spot round " + spot + " to stand on from where a click sets " + what + " down there: " + e.says());
     }
 

@@ -47,13 +47,13 @@ public final class Held implements Move {
     public static final Map<String, String> ELSE = Map.ofEntries(Map.entry("chat", "is your `say`"), Map.entry("command", "is your `say` with a / in front"), Map.entry("pickItem", "is your `hold`"), Map.entry("playerlist", "shows who's online, and you're told that"), Map.entry("advancements", "shows what you hear of in chat as you get it"), Map.entry("socialInteractions", "is for muting people"),
         Map.entry("screenshot", VIEW), Map.entry("togglePerspective", VIEW), Map.entry("smoothCamera", VIEW), Map.entry("fullscreen", VIEW), Map.entry("spectatorOutlines", "is for spectators"), Map.entry("saveToolbarActivator", "is for creative mode"), Map.entry("loadToolbarActivator", "is for creative mode"));
 
-    private final String what; private final BlockPos at; private final Vec3 point; private final Entity who; private final int hold; private final boolean theirs;
+    private final String what; private final BlockPos at; private final Vec3 point; private final Entity who; private final int hold;
     private final Set<String> keys = new LinkedHashSet<>(), mods = new LinkedHashSet<>(), no = new LinkedHashSet<>(); private final List<String> said = new ArrayList<>(); private End end;
     private Vec3 from; private float yaw, pitch; private float health; private Map<String, Integer> had; private int levels, lead, n, since = -1, waits, air; private boolean off;
     private Use click; private Keys mine; private Entity foe; private BlockPos mark; private BlockState was;
 
     /** at or who: what he looks at meanwhile, point: that very point there; neither: where he looks. hold: ticks; 1 is a press. */
-    Held(String what, BlockPos at, Vec3 point, Entity who, int hold, boolean theirs) { this.what = what; this.at = at; this.point = point; this.who = who; this.hold = Math.max(1, hold); this.theirs = theirs; }
+    Held(String what, BlockPos at, Vec3 point, Entity who, int hold) { this.what = what; this.at = at; this.point = point; this.who = who; this.hold = Math.max(1, hold); }
 
     @Override public String now() { return (hold > 1 ? "holding " : "pressing ") + (what.isBlank() ? "a key" : what); }
     @Override public int got() { return n; }
@@ -113,11 +113,11 @@ public final class Held implements Move {
     private void left(ClaudeEntity g, Keys k, HitResult on, boolean first) {
         if (gone(g)) { boolean his = mark.equals(at); said.add(it() + " is gone"); mark = null; if (his) { off = true; return; } } // (what he had it on: he lets go)
         if (on instanceof EntityHitResult h) { Entity e = h.getEntity(); mark = null;
-            String whose = e instanceof OwnableEntity o && o.getOwnerUUID() != null ? "somebody's pet" : theirs || e instanceof Player ? null : Owners.whose(g, e);
+            String whose = e instanceof OwnableEntity o && o.getOwnerUUID() != null ? "somebody's pet" : Body.order(g).theirs || e instanceof Player ? null : Owners.whose(g, e);
             if (e instanceof Player || whose != null) { no.add(e.getName().getString() + " is where your crosshair is" + (whose == null ? "" : ", " + whose) + ": you didn't strike"); off = e == who; return; }
             if (mine != null && !missed() && foe == e || g.isUsingItem()) return; foe = e; k.hit = e; mine = k; return; }
         if (!(on instanceof BlockHitResult h) || h.getType() == HitResult.Type.MISS) { if (first) also(k, () -> g.swing(InteractionHand.MAIN_HAND)); return; }
-        BlockPos p = h.getBlockPos(); if (!p.equals(mark)) { mark = p; was = g.level().getBlockState(p); String whose = theirs ? null : Owners.stays(g, p); if (whose != null) { no.add(it() + " is " + whose + " and stands as it was"); off = p.equals(at); mark = null; return; } }
+        BlockPos p = h.getBlockPos(); if (!p.equals(mark)) { mark = p; was = g.level().getBlockState(p); String whose = Body.stays(g, p); if (whose != null) { no.add(it() + " is " + whose + " and stands as it was"); off = p.equals(at); mark = null; return; } }
         var stands = Harm.on(g, p); if (stands != null) { no.add(stands.getName().getString() + " stands on " + it()); return; }
         k.on = p; also(k, () -> Body.of(g).left.hold(g, h));
     }

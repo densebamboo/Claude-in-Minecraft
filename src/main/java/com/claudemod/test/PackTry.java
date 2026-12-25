@@ -339,7 +339,21 @@ final class PackTry {
             craft cake => made 1 cake
             /clear @s iron_ingot
             /give @s oak_planks[custom_name='"Mine"'] 8
-            craft oak_button x400 => short of""",
+            craft oak_button x400 => short of
+            /setblock ~2 ~ ~ air
+            /setblock ~2 ~1 ~ chest
+            /setblock ~2 ~5 ~ chest
+            /fill ~ ~ ~1 ~ ~8 ~1 stone
+            /fill ~ ~ ~ ~ ~8 ~ ladder[facing=north]
+            /tp @s ~ ~1.5 ~
+            use block ~2 ~ ~ => OPEN: Chest
+            wait 20
+            look => OPEN: Chest
+            press close => No window is open
+            /tp @s ~ ~5.5 ~
+            use block ~2 ~ ~ => it takes a key to hang on where you are
+            /tp @s ~ ~-5 ~
+            /fill ~ ~ ~ ~ ~8 ~1 air""",
         // On a boat, a horse, a seat on something bigger, a cart without a rail: he drives it with a player's keys, says where it stopped and why, and walks only once he's off it. (Before: `go` stood there on a seat without a word.)
         3378, """
             /fill ~-34 ~38 ~-12 ~34 ~39 ~12 stone

@@ -10,6 +10,7 @@
     "HisBlowMixin",
     "HisHurtMixin",
     "HisLaunchMixin",
+    "HisRocketMixin",
     "HisTickMixin",
     "MapSearchMixin",
     "SetDownMixin",

@@ -18,7 +18,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** His own physics on paper: where these keys would take him, tick by tick, by the game's numbers (LivingEntity.aiStep and travel, Entity.move). Nothing in the world is touched. */
 final class Ghost {
-    private final ServerPlayer p; private final Level l; private final double pace, jump, step; private EntityDimensions size; private double keys = 1;
+    private final ServerPlayer p; private final Level l; private final double pace, jump, step; private EntityDimensions size; private final double low; private boolean low0, crouched;
     Vec3 at, v; boolean ground, water, climbs, bumped, web;
     /** How far he has come down since he last stood, swam or climbed; and how far that was, the tick he lands. */
     double fell, landed;
@@ -36,13 +36,13 @@ final class Ghost {
     private final Deck deck;
 
     Ghost(ServerPlayer p) {
-        this.p = p; l = p.level(); at = p.position(); v = p.getDeltaMovement(); ground = p.onGround(); fell = p.fallDistance; runs = p.isSprinting(); bumped = p.horizontalCollision && !p.minorHorizontalCollision;
+        this.p = p; l = p.level(); at = p.position(); v = p.getDeltaMovement(); ground = p.onGround(); fell = p.fallDistance; runs = p.isSprinting(); low = p.getAttributeValue(Attributes.SNEAKING_SPEED); low0 = p.isShiftKeyDown(); bumped = p.horizontalCollision && !p.minorHorizontalCollision;
         pace = p.getAttributeValue(Attributes.MOVEMENT_SPEED) / (p.isSprinting() ? 1.3 : 1); jump = p.getAttributeValue(Attributes.JUMP_STRENGTH) + p.getJumpBoostPower(); step = p.maxUpStep(); size = p.getDimensions(Pose.STANDING); deck = p instanceof com.claudemod.entity.ClaudeEntity g && g.deck().near() ? new Deck(g) : null; look();
     }
-    Ghost(Ghost o) { p = o.p; l = o.l; deck = o.deck; pace = o.pace; jump = o.jump; step = o.step; size = o.size; keys = o.keys; at = o.at; v = o.v; ground = o.ground; water = o.water; climbs = o.climbs; bumped = o.bumped; web = o.web; fell = o.fell; slow = o.slow; near = o.near; holds = o.holds; runs = o.runs; face = o.face; }
+    Ghost(Ghost o) { p = o.p; l = o.l; deck = o.deck; pace = o.pace; jump = o.jump; step = o.step; size = o.size; low = o.low; low0 = o.low0; crouched = o.crouched; at = o.at; v = o.v; ground = o.ground; water = o.water; climbs = o.climbs; bumped = o.bumped; web = o.web; fell = o.fell; slow = o.slow; near = o.near; holds = o.holds; runs = o.runs; face = o.face; }
 
     /** Crouched from here on. */
-    void crouch() { size = p.getDimensions(Pose.CROUCHING); keys = p.getAttributeValue(Attributes.SNEAKING_SPEED); }
+    void crouch() { size = p.getDimensions(Pose.CROUCHING); crouched = true; }
     /** With the crouch key held: over no edge deeper than a step (Player.maybeBackOffFromEdge). shortcut: he stops up to a tick's pace short of it, the game lets him on to the last 0.05. */
     void sneak() { crouch(); holds = true; }
     private boolean holds;
@@ -54,7 +54,7 @@ final class Ghost {
     /** One tick with W held toward `dir` (a unit vector; null: no key), him looking that way. */
     void tick(Vec3 dir, boolean press, boolean sprint) {
         double x = Math.abs(v.x) < 0.003 ? 0 : v.x, y = Math.abs(v.y) < 0.003 ? 0 : v.y, z = Math.abs(v.z) < 0.003 ? 0 : v.z;
-        boolean drags = slow-- > 0; if (runs && !sprint && dir != null) dir = Keys.freed(dir, face); runs = sprint &= dir != null && !water && !bumped && (runs || !drags && keys >= 0.8);
+        double keys = low0 ? low : 1; low0 = crouched; boolean drags = slow-- > 0; /* (the crouch key slows him from the tick after, and one longer: Keys.feet) */ if (runs && !sprint && dir != null) dir = Keys.freed(dir, face); runs = sprint &= dir != null && !water && !bumped && (runs || !drags && keys >= 0.8);
         if (press && water) y += 0.04;
         else if (press && ground) { y = jump * factor(true); if (sprint) { x += dir.x * 0.2; z += dir.z * 0.2; } }
         double slip = water ? 0 : below(0.500001).getBlock().getFriction(), keep = water ? 0.8 : ground ? slip * 0.91 : 0.91;

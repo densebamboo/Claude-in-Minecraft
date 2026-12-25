@@ -47,7 +47,7 @@ public final class ClaudeBodyTest {
         double[] y0 = {0};
         Pig[] pig = {null};
         ServerPlayer[] mock = {null};
-        h.onEachTick(() -> {
+        h.onEachTick(() -> c.owned(() -> { // (what a stage does to him, it does to his own speed)
             t[0]++;
             if (t[0] == 1) Told.on(c);
             if (t[0] == 1) { for (var cc : h.getLevel().getEntitiesOfClass(ClaudeEntity.class, new net.minecraft.world.phys.AABB(h.absolutePos(BlockPos.ZERO)).inflate(64))) freshBody(cc, h); if (c.level() != h.getLevel() || c.distanceToSqr(h.absolutePos(BlockPos.ZERO).getCenter()) > 64 * 64) freshBody(c, h); } // each stage starts healthy (a stage after a fall began at 12 health and three husks finished him before he could dig in); a stage that wants him hurt sets it after this
@@ -2029,7 +2029,7 @@ public final class ClaudeBodyTest {
                 cleanup(c);
                 h.fail(e.getMessage());
             }
-        });
+        }));
     }
 
     private static int fishBefore; // stage 65: did a line go out

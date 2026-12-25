@@ -47,6 +47,8 @@ public final class Body {
     public final Reflex reflex; Fall fall; /** What led to his last death, for the one who came back. */ public String fell() { return fall.word; } /** Fall.carried. */ public net.minecraft.world.phys.Vec3 carried() { return fall.carried; }
     /** What was pressed last. */
     public Keys keys;
+    /** Keys put in by hand, and nothing of his own beside them: the twin run (client/Twin). */
+    public java.util.function.Consumer<Keys> raw;
     /** What his order alone pressed in that tick: what differs was his body's own (strays). */
     Keys his = new Keys();
     final Dig.Button left = new Dig.Button();
@@ -107,6 +109,7 @@ public final class Body {
     public void tick() {
         Keys k = new Keys(); var was = world; world = g.level().dimension(); if (was != world) { in(world); jump = null; }
         fall.tick(keys, was != world); boolean stands = g.onGround() || g.isInWater() || g.onClimbable() || g.isPassenger(); /* (a seat is footing: taken for a leap without an end, his feet stayed with the click that got him on, and no new word of his was done) */ if (stands) jump = null;
+        if (raw != null) { raw.accept(k); keys = k; k.press(g); left.tick(g); return; }
         Move on; boolean feet, next; do { next = false; on = jump != null ? jump : move; feet = jump != null && (jump != move || reflex.fights());
         if (on != null && (feet || was != world || !reflex.fights())) { // (what waits gets no turn: a hoglin that fell past the spot ended a `place`)
             End e; if (was != null && was != world) e = on instanceof Walk w && w.out ? End.done("you're in " + Job.the(world) + " now") : End.cant("you're in " + Job.the(world) + " now, and that was for " + Job.the(was)); else try { Move does = on; Keys with = k; e = as(on, () -> does.tick(g, with)); } catch (RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.error("[Claude body] {} broke (Body.tick)", on.getClass().getSimpleName() /* (what broke isn't asked its name) */, x); e = End.cant("something in your own body broke at it: " + x); k = new Keys(); }
@@ -153,6 +156,8 @@ public final class Body {
         var now = on() ? of(g).own.entrySet().stream().filter(e -> e.getValue().ticks > 20).toList() : java.util.List.<Map.Entry<String, Own>>of(); return " " + s + "." + (now.isEmpty() ? "" : " By itself your body does this: " + own(now) + ".");
     }
 
+    /** A tick on at that speed with no key held: the server's copy of him. shortcut: a current doesn't take it along. */
+    public static net.minecraft.world.phys.Vec3 coasts(ClaudeEntity g, net.minecraft.world.phys.Vec3 v) { if (g.isInLava()) return (g.getFluidHeight(net.minecraft.tags.FluidTags.LAVA) > g.getFluidJumpThreshold() ? v.scale(0.5) : g.getFluidFallingAdjustedMovement(0.08, v.y <= 0, v.multiply(0.5, 0.8, 0.5))).add(0, -0.02, 0); Ghost z = new Ghost(g); z.v = v; z.tick(null, false, false); return z.v; }
     /** On a vine or a ladder, nothing under his feet: with no key held he slides down it. */
     static boolean hangs(ClaudeEntity g) { return g.onClimbable() && !g.onGround() && !g.isInWater(); }
     /** With no key held he'd slide over an edge, more than a block down (done, stopped, or his way not found yet). */

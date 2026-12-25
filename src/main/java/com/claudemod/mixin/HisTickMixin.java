@@ -18,6 +18,6 @@ public abstract class HisTickMixin {
     @WrapOperation(method = "guardEntityTick", require = 0, at = @At(value = "INVOKE", target = "Ljava/util/function/Consumer;accept(Ljava/lang/Object;)V"))
     private void claude$his(Consumer<Object> tick, Object entity, Operation<Void> game) {
         if (((Level) (Object) this).isClientSide || !Guard.his((Entity) entity)) { game.call(tick, entity); return; }
-        if (!Guard.run("the tick of " + (entity instanceof com.claudemod.entity.ClaudeEntity ? "his own body" : "his " + ((Entity) entity).getType().toShortString()), () -> game.call(tick, entity)) && Guard.shot((Entity) entity)) ((Entity) entity).discard();
+        if (!Guard.run("the tick of " + (entity instanceof com.claudemod.entity.ClaudeEntity ? "his own body" : "his " + ((Entity) entity).getType().toShortString()), () -> { if (entity instanceof com.claudemod.entity.ClaudeEntity c) c.round(() -> game.call(tick, entity)); /* (what mods do around his tick, as in a player's own game: worn in a slot of theirs, a jetpack) */ else game.call(tick, entity); }) && Guard.shot((Entity) entity)) ((Entity) entity).discard();
     }
 }

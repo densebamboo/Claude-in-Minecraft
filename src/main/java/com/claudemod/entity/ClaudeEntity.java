@@ -402,9 +402,8 @@ public class ClaudeEntity extends ServerPlayer {
         if (arrived || (arrived = com.claudemod.entity.life.FarSight.there(l, at.offset(-16, 0, -16), at.offset(16, 0, 16)) && l.isPositionEntityTicking(at))) { landless = 0; return false; }
         l.getChunkSource().move(this); if (++landless % 200 == 0) ClaudeMod.LOGGER.warn("[Claude] {} s and the land at {} still isn't all there: he waits for it (ClaudeEntity.loading)", landless / 20, at.toShortString()); return true;
     }
-    @Override public void tick() { if (unheard != Vec3.ZERO) fade(); own = true; try { ticks(); } finally { own = false; } }
+    @Override public void tick() { round(() -> { ran = isSprinting(); copy = isFallFlying() || isPassenger() ? getDeltaMovement() : com.claudemod.body.Body.coasts(this, copy); ticks(); }); } // (the copy first: a server ticks it after the packets of the tick before are out)
     private void ticks() {
-        if (pushed != null) { setDeltaMovement(pushed); pushed = null; }
         if (!level().isClientSide && loading()) return;
         if (!level().isClientSide && tickCount > ClaudeSpawner.clock) ClaudeSpawner.clock = tickCount;
         if (!level().isClientSide) com.claudemod.entity.life.CombatLog.tick(this);
@@ -597,7 +596,7 @@ public class ClaudeEntity extends ServerPlayer {
     /** The block he steps on, the same way (magma's stepOn): run inside the move, before the cells he is in. */
     @Override public void move(net.minecraft.world.entity.MoverType type, Vec3 by) {
         var ship = noPhysics || !deck().near() ? null : deck; Vec3 to = ship == null ? null : ship.step(position(), getDeltaMovement(), maybeBackOffFromEdge(stuckSpeedMultiplier.lengthSqr() > 1e-7 ? by.multiply(stuckSpeedMultiplier) : by, type), onGround(), getDimensions(getPose())); // (shortcut: sneaking on a deck he stays where he is, the game finds no ground of the land's round him)
-        Vec3 was = position(), v = getDeltaMovement(); touch = 2; touchHit = null; try { super.move(type, by); } finally { touch = 0; touchHit = null; }
+        Vec3 was = position(), v = getDeltaMovement(); if (own && stuckSpeedMultiplier.lengthSqr() > 1e-7) copy = Vec3.ZERO; /* (a web stops the copy too; no wall and no ground does: the server moves it by what his own game has walked already) */ touch = 2; touchHit = null; try { super.move(type, by); } finally { touch = 0; touchHit = null; }
         if (ship != null && to.distanceToSqr(position()) > 1e-8) { setPos(to); setDeltaMovement(ship.getDeltaMovement()); setOnGroundWithMovement(ship.onGround(), by); horizontalCollision = ship.horizontalCollision; verticalCollision = ship.verticalCollision; verticalCollisionBelow = ship.verticalCollisionBelow; minorHorizontalCollision = ship.minorHorizontalCollision; }
         else if (onGround() && by.y < 0 && getY() == was.y + by.y) { setOnGround(false); verticalCollision = verticalCollisionBelow = false; setDeltaMovement(getDeltaMovement().x, v.y, getDeltaMovement().z); } // (nothing stopped him, so he's on nothing: out of a wagon's seat its mod had him on the ground all the way down, 0.078 a tick and no fall)
     }
@@ -609,30 +608,42 @@ public class ClaudeEntity extends ServerPlayer {
 
     /** For so many ticks yet nothing as weak as what hurt him last gets through; a blocked hit gives him no such pause. */
     public int spared() { return lastHurt > 0 ? invulnerableTime - 10 : 0; }
-    /** The push of a player's blow, which the server leaves to his client: from his next tick on. */
-    public Vec3 pushed;
     /**
-     * Pushes the server has given him and his own game hasn't heard of: a player's client gets them only with the packet behind a hit that got through, or one marked by who threw him (hurtMarked); they gather and wear off on the server meanwhile. The dragon's wings
-     * push whoever is near each tick, and in the pause after a hit each of them made him faster still, twice out over the void (deaths 5 and 7, the dragon run of 12-24, stage 3447). What he does himself, and what runs into him, his client reckons out on its own.
+     * A player is there twice: their own game moves them, and the server keeps a copy that knows none of the keys they walk with. What comes at them (a blow, a blast, wings) changes the copy's speed, and the packet behind a harm puts that in place of their own, a whole run and all
+     * (ClientPacketListener.handleSetEntityMotion); a push with no harm never reaches them, and wears off on the copy (deaths 5 and 7, the dragon run of 12-24, stage 3447). In his tick his speed is his own, at any other time the copy's. Measured beside a real player: client/Twin.
      */
-    private Vec3 unheard = Vec3.ZERO; private boolean own;
-    @Override public void push(double x, double y, double z) { if (own || level().isClientSide) super.push(x, y, z); else unheard = unheard.add(x, y, z); }
-    @Override public void push(net.minecraft.world.entity.Entity e) { boolean was = own; own = true; try { super.push(e); } finally { own = was; } }
-    /** The packet is there. */
-    public void moved() { Vec3 v = getDeltaMovement().add(unheard); unheard = Vec3.ZERO; setDeltaMovement(net.minecraft.util.Mth.clamp(v.x, -3.9, 3.9), net.minecraft.util.Mth.clamp(v.y, -3.9, 3.9), net.minecraft.util.Mth.clamp(v.z, -3.9, 3.9)); } // (no more than that goes into the packet)
-    /** As the server's own copy of a player is slowed each tick, from where he stands (LivingEntity.travel, stage 3448 beside a real one). shortcut: not as in water or on ice, if he's ever thrown wrong there */
-    private void fade() {
-        Vec3 v = unheard, in = collideBoundingBox(this, v, getBoundingBox(), level(), java.util.List.of()); double f = onGround() ? 0.546 : 0.91;
-        unheard = new Vec3(in.x == v.x ? v.x * f : 0, onGround() ? Math.max(0, (v.y - 0.08) * 0.98) : v.y * 0.98, in.z == v.z ? v.z * f : 0); if (unheard.lengthSqr() < 1e-6) unheard = Vec3.ZERO;
-    }
-    /** A push reaches a player's own game only along with a hit that got through: a blocked one leaves him where he is. */
-    @Override public void knockback(double strength, double x, double z) { if (hurtMarked) super.knockback(strength, x, z); }
+    public boolean own; private Vec3 copy = Vec3.ZERO;
+    @Override public Vec3 getDeltaMovement() { return own ? super.getDeltaMovement() : copy; }
+    @Override public void setDeltaMovement(Vec3 v) { if (own) super.setDeltaMovement(v); else copy = v; }
+    /** What his own round does the server's does to the copy: who stands in him, a trident's pull. */
+    @Override public void push(double x, double y, double z) { super.push(x, y, z); if (own) copy = copy.add(x, y, z); }
+    /** The server's doing, in his own tick too: a cactus he walks into, a crystal he breaks. */
+    public void served(Runnable does) { boolean was = own; own = false; try { does.run(); } finally { own = was; } }
+    /** What his own game does outside his tick. */
+    public void owned(Runnable does) { boolean was = own; own = true; try { does.run(); } finally { own = was; } }
+    /** His round. A mod that throws him in it (a pad he steps on, a thing he uses) marks him for the packet itself, and means the speed it has just given him; what the game marks is a harm, and means the copy's (stage 3447). shortcut: his run stays with such a throw, a player's packet takes it off; mend it if the twin run shows it. */
+    public void round(Runnable does) { boolean marked = hurtMarked; harmed = false; owned(() -> { does.run(); if (hurtMarked && !marked && !harmed) copy = getDeltaMovement(); }); }
+    private boolean harmed; @Override protected void markHurt() { super.markHurt(); harmed = true; }
+    @Override public void knockback(double strength, double x, double z) { served(() -> super.knockback(strength, x, z)); }
+    /** The packet with the copy's speed is there. */
+    public void moved(net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket v) { owned(() -> setDeltaMovement(v.getXa(), v.getYa(), v.getZa())); }
+    /** A blast has pushed one of the two, and its packet pushes the other (handleExplosion). */
+    public void blown(Vec3 by) { if (own) copy = copy.add(by); else owned(() -> setDeltaMovement(getDeltaMovement().add(by))); }
+    @Override public void jumpFromGround() { Vec3 v = getDeltaMovement(); super.jumpFromGround(); Vec3 up = getDeltaMovement(); copy = new Vec3(copy.x + up.x - v.x, up.y, copy.z + up.z - v.z); } // (the server sees that he leaves the ground, and jumps the copy)
+    /** Who stands in him pushes him once a tick in his own game, the copy twice, in either's round; a wagon moves only the copy, a boat him in its own round alone. */
+    @Override protected void doPush(net.minecraft.world.entity.Entity e) { Vec3 v = getDeltaMovement(); super.doPush(e); if (e instanceof net.minecraft.world.entity.vehicle.VehicleEntity) setDeltaMovement(v); }
+    /** A boat pushes who's beside it in its own round, in his own game as on the server (Boat.tick). */
+    @Override protected void pushEntities() { super.pushEntities(); for (var b : level().getEntitiesOfClass(net.minecraft.world.entity.vehicle.Boat.class, getBoundingBox().inflate(0.2, -0.01, 0.2), b -> b != getVehicle())) { Vec3 v = b.getDeltaMovement(), was = copy; b.push(this); b.setDeltaMovement(v); copy = was; } }
+    /** A sprint begun in this tick swims from the next on: a player's game looks whether they swim before it reads the keys. */
+    private boolean ran; @Override public void updateSwimming() { boolean runs = isSprinting(); if (ran == runs) { super.updateSwimming(); return; } setSharedFlag(3, ran); super.updateSwimming(); setSharedFlag(3, runs); }
+    /** His own game reads how deep he's in again in the middle of a step (LivingEntity.checkFallDamage, which a ServerPlayer leaves out): the first jump in lava goes by it. */
+    @Override protected void checkFallDamage(double y, boolean ground, net.minecraft.world.level.block.state.BlockState s, net.minecraft.core.BlockPos at) { if (!isInWater()) { Vec3 v = getDeltaMovement(); updateFluidHeightAndDoFluidPushing(net.minecraft.tags.FluidTags.WATER, 0.014); setDeltaMovement(v); } }
     @Override
     public boolean hurt(DamageSource source, float amount) {
         if (!level().isClientSide && source.getEntity() != null) com.claudemod.entity.life.Perception.felt(this, source.getEntity()); // a hit: he knows what did it, and turns to it
         if (!level().isClientSide && source.getEntity() instanceof net.minecraft.world.entity.Mob m && (m instanceof net.minecraft.world.entity.monster.Enemy || com.claudemod.director.MobCard.threat(m, this) || m instanceof net.minecraft.world.entity.NeutralMob nm && nm.isAngryAt(this)) && !work.shutOut(m)) urgentAttacker = m.getUUID(); // fight back (phantoms and slimes too, not just the Monster class; and a neutral one angry at him: a wolf his sweep caught bit him 20 -> 1 untouched, live 14:56 11-08, stage 1133)
         boolean blocked0 = !level().isClientSide && isDamageSourceBlocked(source); float before0 = getHealth(); int inv0 = invulnerableTime; float last0 = lastHurt; // (for why a hit is not taken)
-        boolean took = super.hurt(source, amount);
+        boolean[] hit = {false}; served(() -> hit[0] = super.hurt(source, amount)); boolean took = hit[0];
         if (!level().isClientSide && getHealth() < before0) { if (touch != 0 && !source.is(net.minecraft.tags.DamageTypeTags.IS_FALL)) { touchHit = source; touchHp = amount; } else com.claudemod.entity.life.ContactHarm.hit(this, source, amount); } // (a block that hurt him on contact: on his record, priced from then on)
         if (!level().isClientSide && getHealth() < before0 && source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.SmallFireball sf) com.claudemod.entity.life.FortressFight.fireballHit(this, sf); // (a fireball that got through: his blaze cover failed him there)
         if (!level().isClientSide && amount >= 1.0f) { // every hit, mobs too, written once it's resolved (16:30: shield-blocked hits logged as damage)
@@ -690,7 +701,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (foe) com.claudemod.entity.life.CombatLog.swing(this);
         float hp0 = target instanceof net.minecraft.world.entity.LivingEntity l0 ? l0.getHealth() : 0; int iframes = target.invulnerableTime;
         double reach = Math.sqrt(target.getBoundingBox().distanceToSqr(getEyePosition())); boolean line = hasLineOfSight(target);
-        try { super.attack(target); } // another mod's listener that throws (on the hit, on the kill) doesn't cost him the swing: a player's click that throws is logged and dropped by the server too, and he plays on
+        try { served(() -> super.attack(target)); } // another mod's listener that throws (on the hit, on the kill) doesn't cost him the swing: a player's click that throws is logged and dropped by the server too, and he plays on
         catch (RuntimeException | LinkageError ex) { com.claudemod.entity.body.Guard.caught("his swing at a " + target.getType().toShortString(), ex); }
         if (foe && target instanceof net.minecraft.world.entity.LivingEntity l1 && l1.getHealth() >= hp0) // (a swing that took nothing: why, for the fight review)
             com.claudemod.entity.life.CombatLog.missed(this, iframes > 10 ? "its hurt frames" : reach > 3.0 ? "out of reach" : !line ? "no line of sight" : l1.isBlocking() ? "its shield" : "nothing taken");

@@ -238,7 +238,7 @@ public final class Mind {
     /** What somebody does before his eyes. With nothing of his running he hears it now, else with the next thing sent. */
     private void doings() {
         boolean waits = hands == null && line.isEmpty();
-        for (ServerPlayer p : g.getServer().getPlayerList().getPlayers()) { if (p == g || p.level() != g.level()) continue; boolean his = p == g.owner(); String did = Whereabouts.did(g, p, waits, with == null ? his : p.getUUID().equals(with)); if (did != null) event("[world] " + p.getGameProfile().getName() + (his ? ", who you're with" : "") + did, waits && wakes(p)); }
+        for (ServerPlayer p : g.getServer().getPlayerList().getPlayers()) { if (p == g || p.level() != g.level()) continue; boolean his = p == g.owner(); String did = Whereabouts.did(g, p, waits, with == null ? his : p.getUUID().equals(with)); if (did != null) event("[world] " + p.getGameProfile().getName() + (his ? ", who you're with" : "") + did, waits && wakes(p)); if (did != null && waits) { with = p.getUUID(); spot = null; } } // (and his eyes go there)
     }
 
     private UUID with; private Vec3 spot; private int turnedAt; private boolean gazing; // (who has his eyes; the spot he looked at last, and when he turned)
@@ -249,15 +249,16 @@ public final class Mind {
     public static boolean gazing(ClaudeEntity g) { return on(g) && of(g).gazing; }
     /**
      * Where his eyes are while he stands with his hands free: the spot he looked at last, then whoever spoke last, else the one he's with (the user 12-22 03:01, "ur not even
-     * looking", "you're staring at a wall"; stage 2036). A job, a walk and a facing he was told to take aim his head themselves, and a sound still turns it.
+     * looking", "you're staring at a wall"; stage 2036), else whoever he sees (3387). A job, a walk and a facing he was told to take aim his head themselves, and a sound still turns it.
      */
     private boolean gaze(ServerPlayer them) {
         int t = g.tickCount; if (!ClaudeLife.handsFree(g) || !g.getNavigation().isDone() || !g.onGround() || g.isSleeping() || g.holdingCover() || com.claudemod.director.Primitives.facedSince(g, turnedAt)) return false;
         if (spot != null && t - turnedAt < 400) { g.getLookControl().setLookAt(spot); return true; }
-        ServerPlayer p = with == null ? them : g.getServer().getPlayerList().getPlayer(with); if (p == null || p == g || p.level() != g.level()) return false;
+        ServerPlayer p = with == null ? them : g.getServer().getPlayerList().getPlayer(with); if (p == g || p != null && p.level() != g.level()) p = null;
         if (Whereabouts.seesNow(g, p)) { g.getLookControl().setLookAt(p); return true; }
-        Vec3 at = with != null && t - turnedAt < 100 ? Whereabouts.believed(g, p) : null; if (at == null) return false; // (out of his sight: toward where he last knew them, a moment)
-        g.getLookControl().setLookAt(at.x, at.y + 1.6, at.z); return true;
+        Vec3 at = p != null && with != null && t - turnedAt < 100 ? Whereabouts.believed(g, p) : null; if (at != null) { g.getLookControl().setLookAt(at.x, at.y + 1.6, at.z); return true; } // (out of his sight: toward where he last knew them, a moment)
+        for (ServerPlayer o : g.getServer().getPlayerList().getPlayers()) if (o != g && Whereabouts.seesNow(g, o)) { g.getLookControl().setLookAt(o); return true; } // (then whoever is in his sight)
+        return false;
     }
 
     /** The other head takes over (the setting changed while he plays): his hands empty, this conversation over. */

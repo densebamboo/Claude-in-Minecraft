@@ -246,7 +246,7 @@ public final class Whereabouts {
         Perception.heard(lv, Vec3.atCenterOf(e.getPos()), p, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(snd.getBreakSound()), SoundSource.BLOCKS, (snd.getVolume() + 1f) / 2f);
     }
     public static void onPlace(net.neoforged.neoforge.event.level.BlockEvent.EntityPlaceEvent e) {
-        works(e.getEntity());
+        works(e.getEntity()); if (e.getEntity() instanceof ClaudeEntity g && e.getLevel() instanceof ServerLevel lv) hides(g, lv, e.getPos());
         if (!(e.getEntity() instanceof ServerPlayer p) || p instanceof ClaudeEntity || !(e.getLevel() instanceof ServerLevel lv)) return;
         var snd = e.getPlacedBlock().getSoundType();
         Perception.heard(lv, Vec3.atCenterOf(e.getPos()), p, BuiltInRegistries.SOUND_EVENT.wrapAsHolder(snd.getPlaceSound()), SoundSource.BLOCKS, (snd.getVolume() + 1f) / 2f);
@@ -294,9 +294,25 @@ public final class Whereabouts {
         if (p.isShiftKeyDown() == d.down) return; d.down = !d.down; if (!d.down || !sees) return;
         d.crouches = now - d.crouched <= 40 ? d.crouches + 1 : 1; d.crouched = now; if (d.crouches > 1) d.act(now, now); // (once: they stand at an edge)
     }
+    /** A block he has just set takes somebody out of his sight: whom, and where their name tag is (stage 3388). Whether they're shut in is his to see. */
+    private static void hides(ClaudeEntity g, ServerLevel level, BlockPos at) {
+        Vec3 eye = g.getEyePosition();
+        for (ServerPlayer p : level.players()) {
+            Does d = does(g, p); if (d == null || g.mind == null || !Perception.seesNow(g, p) || !d.fresh("hid", now(g))) continue;
+            List<Vec3> of = java.util.stream.Stream.of(0.1, 0.9, (double) p.getEyeHeight()).map(y -> p.position().add(0, y, 0)).toList();
+            if (of.stream().noneMatch(to -> new net.minecraft.world.phys.AABB(at).clip(eye, to).isPresent()) || of.stream().anyMatch(to -> Perception.clear(level, eye, to))) continue;
+            d.said.put("hid", now(g)); d.said.remove("tag"); String tag = tag(g, p, true);
+            g.mind.event("[world] " + Tools.block(g, at) + ", which you've just set, stands between you and " + p.getGameProfile().getName() + (p == g.owner() ? ", who you're with" : "") + (tag == null ? ": you don't see them any more." : ": you see only " + tag + "."), true);
+        }
+    }
+    /** Of somebody he doesn't see: their name tag, which shows through walls, and where it is, once a minute. Null: he doesn't see it, or has it already. */
+    public static String tag(ClaudeEntity g, ServerPlayer p, boolean hidden) {
+        Does d = does(g, p); if (d == null || p.isSpectator() || !hidden && seesNow(g, p) || Perception.taggedWithin(g, p, 8) == null || !d.fresh("tag", now(g))) return null;
+        d.said.put("tag", now(g)); return "their name tag, through what's between you, " + (int) p.distanceTo(g) + " off, at " + com.claudemod.mind.Job.xyz(p.blockPosition());
+    }
     private static void works(Entity e) { if (e != null) DOES.values().forEach(m -> { Does d = m.get(e.getUUID()); if (d != null) d.worked = e.level().getGameTime(); }); }
     /** He has said something: what they do next is news again, though they did the same before. Not what they look at: he'd be woken by it after each word of his. */
-    public static void spoke(ClaudeEntity g) { DOES.getOrDefault(g.getUUID(), Map.of()).values().forEach(d -> d.said.keySet().removeIf(k -> !k.startsWith("look "))); }
+    public static void spoke(ClaudeEntity g) { DOES.getOrDefault(g.getUUID(), Map.of()).values().forEach(d -> d.said.keySet().removeIf(k -> !k.startsWith("look ") && !k.equals("tag"))); }
     /** He has heard already what they look at. */
     public static void toldLook(ClaudeEntity g, ServerPlayer p, String at) { Does d = does(g, p); if (d != null && at != null) d.said.put("look " + at, now(g)); }
     /**

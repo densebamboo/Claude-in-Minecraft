@@ -1,0 +1,163 @@
+package com.claudemod.client;
+
+import com.claudemod.ClaudeMod;
+import com.claudemod.body.Body;
+import com.claudemod.body.Keys;
+import com.claudemod.entity.ClaudeEntity;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.Consumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.SlabType;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+
+/**
+ * Dev run only (-Dclaude.twin=true, claude-mod-copies/tools-d2d/twin): the game's own LocalPlayer and him, each on their own copy of the same course, with the same keys in the same tick, tick by tick into twin.csv.
+ * The recorder (PlayerTrace) sees a player from the server, a tick or more behind their keys: here each line has the number of the key's tick.
+ */
+@EventBusSubscriber(modid = ClaudeMod.MODID, value = Dist.CLIENT)
+public final class Twin {
+    private Twin() {}
+    private static final boolean ON = Boolean.getBoolean("claude.twin");
+    private static final int REST = 60 /* (water runs seven blocks in 35 ticks) */, APART = 48;
+
+    /** One of the two on his copy of the course; o: where he stands at the start, his way goes east. */
+    private record Lane(ServerLevel l, BlockPos o, ServerPlayer p) {
+        void fill(int x, int y, int z, int x2, int y2, int z2, BlockState s) { for (BlockPos q : BlockPos.betweenClosed(o.offset(x, y, z), o.offset(x2, y2, z2))) if (l.getBlockState(q) != s) l.setBlock(q, s, 2 | 16); }
+        void fill(int x, int y, int z, int x2, int y2, int z2, Block b) { fill(x, y, z, x2, y2, z2, b.defaultBlockState()); }
+        void hand(Item i) { p.getInventory().selected = 0; p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(i)); }
+        void wear(EquipmentSlot s, Item i) { p.setItemSlot(s, new ItemStack(i)); }
+        void stand(double x, double y) { p.teleportTo(l, o.getX() + 0.5 + x, o.getY() + y, o.getZ() + 0.5, -90, 0); }
+        void has(net.minecraft.core.Holder<MobEffect> e, int n) { p.addEffect(new MobEffectInstance(e, 2000, n)); }
+        Mob mob(EntityType<? extends Mob> of, double x, double z) { Mob m = of.create(l); m.setNoAi(true); m.moveTo(o.getX() + 0.5 + x, o.getY(), o.getZ() + 0.5 + z, 90, 0); l.addFreshEntity(m); return m; }
+        /** From the east, as a mob's blow comes. */
+        void hit(float much) { Mob m = mob(EntityType.HUSK, p.getX() - o.getX() + 0.7, 0); p.hurt(l.damageSources().mobAttack(m), much); m.discard(); }
+        void push(double x, double y, double z) { p.push(x, y, z); p.hurtMarked = true; }
+    }
+    /** keys: "WR*30", so many ticks of those held, W A S D, J(ump), C(rouch), R(un), U(se), H(it), - none; "@yaw/pitch": where the eyes are from there on. at: before which tick the server does that to him, -1: never. */
+    private record Leg(String is, String keys, Consumer<Lane> set, int at, Consumer<Lane> does) { Leg(String is, String keys, Consumer<Lane> set) { this(is, keys, set, -1, x -> {}); } }
+    private record Step(String keys, float yaw, float pitch) { boolean has(char c) { return keys.indexOf(c) >= 0; } }
+    private static List<Step> steps(String s) { List<Step> all = new ArrayList<>(); float yaw = -90, pitch = 0; for (String w : (s + " -*5").split(" ")) { if (w.startsWith("@")) { String[] x = w.substring(1).split("/"); yaw = Float.parseFloat(x[0]); pitch = Float.parseFloat(x[1]); continue; } String[] x = w.split("\\*"); for (int i = 0; i < Integer.parseInt(x[1]); i++) all.add(new Step(x[0], yaw, pitch)); } return all; }
+
+    private static final List<Leg> LEGS = new ArrayList<>();
+    private static void leg(String is, String keys, Consumer<Lane> set) { LEGS.add(new Leg(is, keys, set)); }
+    private static void leg(String is, String keys, int at, Consumer<Lane> does) { LEGS.add(new Leg(is, keys, l -> {}, at, does)); }
+    static {
+        leg("walk", "W*40 -*10", l -> {}); leg("sprint", "WR*40 -*10", l -> {}); leg("sprint key let go, W held", "WR*20 W*20 -*10", l -> {}); leg("sprint, W let go a tick", "WR*20 -*1 W*20 -*10", l -> {});
+        leg("sprint-jump", "WR*10 WRJ*40 -*15", l -> {}); leg("walk-jump", "WJ*40 -*10", l -> {}); leg("jump on the spot", "J*30 -*15", l -> {});
+        leg("sideways and back", "WD*15 S*15 A*15 SD*10 -*10", l -> {}); leg("a run with turns", "WR*10 @-60/0 WR*10 @-120/20 WRJ*20 @-90/0 WRA*15 -*10", l -> {});
+        leg("crouched over an edge", "WC*70 -*5", l -> l.fill(4, -3, -4, 44, -1, 4, Blocks.AIR)); leg("crouched at a run", "WR*15 WRC*15 WR*15 -*10", l -> {}); leg("crouch, then the sprint key", "WC*10 WCR*20 WR*10", l -> {});
+        leg("slabs and stairs", "W*60 -*5", l -> { l.fill(4, 0, -4, 6, 0, 4, Blocks.OAK_SLAB); l.fill(7, 0, -4, 7, 0, 4, Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST)); l.fill(8, 0, -4, 20, 0, 4, Blocks.STONE); l.fill(10, 1, -4, 11, 1, 4, Blocks.OAK_SLAB); });
+        leg("slabs and stairs at a sprint", "WR*50 -*5", l -> { l.fill(4, 0, -4, 6, 0, 4, Blocks.OAK_SLAB); l.fill(7, 0, -4, 7, 0, 4, Blocks.OAK_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST)); l.fill(8, 0, -4, 20, 0, 4, Blocks.STONE); });
+        leg("against a wall", "WR*30 WRJ*20 -*5", l -> l.fill(8, 0, -4, 8, 3, 4, Blocks.STONE)); leg("up a block at a sprint", "WR*14 WRJ*20 -*10", l -> l.fill(6, 0, -4, 20, 0, 4, Blocks.STONE));
+        leg("along a wall, 5 degrees into it", "@-95/0 WR*40 -*5", l -> l.fill(0, 0, -1, 40, 2, -1, Blocks.STONE)); leg("along a wall, 20 degrees into it", "@-110/0 WR*40 -*5", l -> l.fill(0, 0, -1, 40, 2, -1, Blocks.STONE));
+        leg("under a low roof, jumping", "WR*8 WRJ*50 -*10", l -> l.fill(3, 2, -4, 44, 2, 4, Blocks.STONE));
+        for (Block b : new Block[] {Blocks.LADDER, Blocks.VINE}) leg("up a " + b.getDescriptionId().replaceAll(".*\\.", "") + " and down", "W*55 -*8 C*10 -*30", l -> { l.fill(5, 0, 0, 5, 9, 0, Blocks.STONE); l.fill(4, 0, 0, 4, 9, 0, b == Blocks.VINE ? b.defaultBlockState().setValue(VineBlock.EAST, true) : b.defaultBlockState().setValue(LadderBlock.FACING, Direction.WEST)); });
+        Consumer<Lane> pool = l -> { l.fill(4, -5, -4, 24, -5, 4, Blocks.STONE); l.fill(5, -4, -3, 23, -1, 3, Blocks.WATER); };
+        leg("into water, afloat, out again", "W*20 WJ*120 -*10", pool); leg("sinking and treading", "W*18 -*25 J*25 C*20 J*20", pool); leg("swimming down and up", "@-90/40 WR*45 @-90/-40 WR*30 @-90/0 WR*30 -*15", pool); leg("a fall into water", "W*22 -*45", l -> { pool.accept(l); l.fill(0, 0, 0, 3, 9, 0, Blocks.STONE); l.stand(2, 10); });
+        leg("against a current", "W*70 -*25", l -> { l.fill(-4, 0, -2, 44, 1, -1, Blocks.STONE); l.fill(-4, 0, 1, 44, 1, 2, Blocks.STONE); l.l.setBlock(l.o.offset(8, 0, 0), Blocks.WATER.defaultBlockState(), 3); });
+        leg("ice", "WR*25 -*15 S*15 -*20", l -> l.fill(-4, -1, -4, 44, -1, 4, Blocks.PACKED_ICE)); leg("blue ice, jumping under a roof", "WR*8 WRJ*30 -*15", l -> { l.fill(-4, -1, -4, 44, -1, 4, Blocks.BLUE_ICE); l.fill(3, 2, -4, 44, 2, 4, Blocks.STONE); });
+        leg("soul sand", "WR*30 WRJ*20 -*10", l -> l.fill(3, -1, -4, 44, -1, 4, Blocks.SOUL_SAND)); leg("honey", "WR*30 WRJ*20 -*10", l -> l.fill(3, -1, -4, 44, -1, 4, Blocks.HONEY_BLOCK)); leg("down a honey wall", "WR*30 -*10", l -> { l.fill(0, 0, 0, 3, 9, 0, Blocks.STONE); l.fill(5, 0, -4, 5, 9, 4, Blocks.HONEY_BLOCK); l.stand(2, 10); });
+        leg("slime, a fall on it", "W*18 -*70", l -> { l.fill(4, -1, -4, 44, -1, 4, Blocks.SLIME_BLOCK); l.fill(0, 0, 0, 3, 5, 0, Blocks.STONE); l.stand(1, 6); }); leg("slime at a run", "WR*30 -*10", l -> l.fill(3, -1, -4, 44, -1, 4, Blocks.SLIME_BLOCK));
+        leg("cobweb", "WR*60 -*5", l -> l.fill(4, 0, -4, 5, 1, 4, Blocks.COBWEB)); leg("berries", "WR*30 -*5", l -> l.fill(4, 0, -4, 6, 0, 4, Blocks.SWEET_BERRY_BUSH.defaultBlockState().setValue(SweetBerryBushBlock.AGE, 3))); leg("powder snow", "W*40 WJ*30", l -> { l.fill(4, -5, -4, 9, -5, 4, Blocks.STONE); l.fill(5, -4, -3, 8, -1, 3, Blocks.POWDER_SNOW); });
+        leg("into lava and out", "W*20 WJ*60 -*5", l -> { l.has(MobEffects.FIRE_RESISTANCE, 0); l.fill(4, -3, -4, 9, -3, 4, Blocks.STONE); l.fill(5, -2, -3, 8, -1, 3, Blocks.LAVA); });
+        for (int high : new int[] {4, 10, 22}) leg("a fall of " + high, "W*12 -*45", l -> { l.fill(0, 0, 0, 2, high - 1, 0, Blocks.STONE); l.stand(1, high); });
+        leg("speed and jump boost", "WR*20 WRJ*30 -*10", l -> { l.has(MobEffects.MOVEMENT_SPEED, 1); l.has(MobEffects.JUMP, 1); }); leg("slowness, slow falling", "WR*8 WRJ*50 -*10", l -> { l.has(MobEffects.MOVEMENT_SLOWDOWN, 1); l.has(MobEffects.SLOW_FALLING, 0); }); leg("levitation", "WR*40", l -> l.has(MobEffects.LEVITATION, 1));
+        leg("eating at a walk", "W*5 WU*40 W*10 -*5", l -> { l.p.getFoodData().setFoodLevel(10); l.hand(Items.BREAD); }); leg("eating at a run, jumping", "WR*10 WRU*10 WRJU*25 WR*10", l -> { l.p.getFoodData().setFoodLevel(10); l.hand(Items.BREAD); });
+        leg("the shield up at a run", "WR*12 WRU*20 WR*12 -*5", l -> l.wear(EquipmentSlot.OFFHAND, Items.SHIELD)); leg("a bow drawn at a run", "WR*12 WRU*25 WR*12 -*5", l -> { l.hand(Items.BOW); l.p.getInventory().add(new ItemStack(Items.ARROW, 9)); });
+        leg("a glide", "W*14 -*4 J*1 -*20 @-90/-25 -*20 @-60/10 -*20", l -> { l.wear(EquipmentSlot.CHEST, Items.ELYTRA); l.fill(0, 0, 0, 1, 21, 0, Blocks.STONE); l.stand(0, 22); });
+        leg("in a boat", "W*35 WD*20 S*10 -*20", l -> { l.fill(-4, -2, -4, 44, -2, 4, Blocks.STONE); l.fill(-3, -1, -3, 43, -1, 3, Blocks.WATER); Boat b = new Boat(l.l, l.o.getX() + 0.5, l.o.getY(), l.o.getZ() + 0.5); b.setYRot(-90); l.l.addFreshEntity(b); l.p.startRiding(b, true); });
+        leg("a blow at a run, a cow", "WR*11 @-90/20 WR*1 WRH*1 WR*20 -*5", l -> { l.hand(Items.IRON_SWORD); l.mob(EntityType.COW, 6, 0.3); });
+        // what's done to him: once standing, once at a run
+        leg("hit, standing", "-*40", 10, l -> l.hit(3)); leg("hit, at a run", "WR*50 -*10", 25, l -> l.hit(3)); leg("hit in a leap", "WR*10 WRJ*40 -*10", 27, l -> l.hit(3)); leg("hit in the air on the spot", "-*4 J*1 -*30", 9, l -> l.hit(3));
+        LEGS.add(new Leg("hit behind his shield", "U*40", l -> l.wear(EquipmentSlot.OFFHAND, Items.SHIELD), 20, l -> l.hit(3))); leg("hit twice, the second harder", "-*45", 10, l -> { l.hit(3); l.hit(6); });
+        leg("pushed, standing", "-*40", 10, l -> l.push(-0.8, 0.3, 0.4)); leg("pushed at a run", "WR*50 -*10", 25, l -> l.push(-0.8, 0.3, 0.4)); leg("pushed hard", "-*70", 10, l -> l.push(3, 1.2, 0)); leg("a dragon's wing", "-*60", 10, l -> l.push(4 * 0.9, 0.2, 4 * 0.4));
+        leg("a blast beside him", "-*50", 10, l -> l.l.explode(null, l.p.getX() - 2.5, l.p.getY() + 0.2, l.p.getZ(), 2, Level.ExplosionInteraction.NONE)); leg("a blast at a run", "WR*50 -*10", 25, l -> l.l.explode(null, l.p.getX() - 2.5, l.p.getY() + 0.2, l.p.getZ(), 2, Level.ExplosionInteraction.NONE));
+        leg("a wind charge under him", "-*70", 10, l -> { var w = new net.minecraft.world.entity.projectile.windcharge.WindCharge(l.l, l.p.getX(), l.p.getY() + 1.5, l.p.getZ(), Vec3.ZERO); w.setDeltaMovement(0, -1, 0); l.l.addFreshEntity(w); });
+        LEGS.add(new Leg("slime on a piston throws him", "-*50", l -> { l.l.setBlock(l.o.offset(-2, 0, 0), Blocks.PISTON.defaultBlockState().setValue(DirectionalBlock.FACING, Direction.EAST), 2); l.l.setBlock(l.o.offset(-1, 0, 0), Blocks.SLIME_BLOCK.defaultBlockState(), 2); }, 10, l -> l.l.setBlock(l.o.offset(-3, 0, 0), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3)));
+        LEGS.add(new Leg("a piston at his side", "-*40", l -> l.l.setBlock(l.o.offset(-1, 0, 0), Blocks.PISTON.defaultBlockState().setValue(DirectionalBlock.FACING, Direction.EAST), 2), 10, l -> l.l.setBlock(l.o.offset(-2, 0, 0), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3)));
+        leg("burning at a run", "WR*75 -*10", 10, l -> l.p.igniteForSeconds(3)); LEGS.add(new Leg("hit in water", "W*20 WJ*70", pool, 40, l -> l.hit(3))); LEGS.add(new Leg("hit on a ladder", "W*60", l -> { l.fill(5, 0, 0, 5, 9, 0, Blocks.STONE); l.fill(4, 0, 0, 4, 9, 0, Blocks.LADDER.defaultBlockState().setValue(LadderBlock.FACING, Direction.WEST)); }, 35, l -> l.hit(3)));
+        leg("in lava, with no potion", "W*20 WJ*22", l -> { l.fill(4, -3, -4, 9, -3, 4, Blocks.STONE); l.fill(5, -2, -3, 8, -1, 3, Blocks.LAVA); }); LEGS.add(new Leg("hit on ice", "WR*30 -*25", l -> l.fill(-4, -1, -4, 44, -1, 4, Blocks.PACKED_ICE), 20, l -> l.hit(3))); LEGS.add(new Leg("hit in a glide", "W*14 -*4 J*1 -*45", l -> { l.wear(EquipmentSlot.CHEST, Items.ELYTRA); l.fill(0, 0, 0, 1, 21, 0, Blocks.STONE); l.stand(0, 22); }, 40, l -> l.hit(3)));
+        leg("a wagon runs into him", "-*50", 10, l -> { var w = new net.minecraft.world.entity.vehicle.Minecart(l.l, l.p.getX() - 1.6, l.p.getY(), l.p.getZ() + 0.2); w.setDeltaMovement(0.5, 0, 0); l.l.addFreshEntity(w); }); leg("a rocket on wings", "W*14 -*4 J*1 -*5 U*1 -*15", l -> { l.wear(EquipmentSlot.CHEST, Items.ELYTRA); l.hand(Items.FIREWORK_ROCKET); l.fill(0, 0, 0, 1, 21, 0, Blocks.STONE); l.stand(0, 22); }); leg("a trident's pull out of water", "W*20 @-90/-30 U*14 -*40", l -> { pool.accept(l); l.hand(Items.TRIDENT); l.p.getMainHandItem().enchant(l.l.registryAccess().lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT).getOrThrow(net.minecraft.world.item.enchantment.Enchantments.RIPTIDE), 2); });
+        leg("a mace's smash", "@-90/60 W*12 WH*1 W*20", l -> { l.fill(0, 0, 0, 0, 3, 0, Blocks.STONE); l.stand(0, 4); l.hand(Items.MACE); l.mob(EntityType.COW, 3.2, 0); }); LEGS.add(new Leg("hit as he lands", "J*1 -*40", l -> {}, 11, l -> l.hit(3))); LEGS.add(new Leg("hit a tick after", "J*1 -*40", l -> {}, 12, l -> l.hit(3))); LEGS.add(new Leg("hit against a wall", "WR*40", l -> l.fill(5, 0, -3, 5, 3, 3, Blocks.STONE), 25, l -> l.hit(3))); leg("a boat beside him", "-*40", 10, l -> l.l.addFreshEntity(new Boat(l.l, l.p.getX() + 0.7, l.p.getY(), l.p.getZ() + 0.3))); leg("on past two cows", "W*60", 5, l -> { l.mob(EntityType.COW, 4, 0.5); l.mob(EntityType.COW, 7, -0.4); });
+        leg("crowded by three cows", "-*60", 10, l -> { for (double[] q : new double[][] {{0.4, 0.2}, {-0.3, 0.4}, {0.1, -0.5}}) l.mob(EntityType.COW, q[0], q[1]); });
+    }
+
+    // ------------------------------------------------------------------ both sides of it
+
+    private static volatile List<Step> script = List.of(); /** The tick of the script each is at. */ private static volatile int his, theirs; private static volatile boolean end;
+    private static List<Step> mine; private static int leg = -1, wait = 100, fresh = -1; private static boolean didHis, didTheirs; private static Lane one, two; private static final StringBuffer OUT = new StringBuffer("leg,who,n,x,y,z,ground,pose,sprint,hp,food,fall,using\n");
+
+    private static void line(String who, int n, Player p, BlockPos o) { OUT.append(String.format(Locale.ROOT, "%s,%s,%d,%.6f,%.6f,%.6f,%d,%s,%d,%.2f,%d,%.4f,%d%n", LEGS.get(leg).is.replace(',', ';'), who, n, p.getX() - o.getX() - 0.5, p.getY() - o.getY(), p.getZ() - o.getZ() - 0.5, p.onGround() ? 1 : 0, p.getPose(), p.isSprinting() ? 1 : 0, p.getHealth(), p.getFoodData().getFoodLevel(), p.fallDistance, p.isUsingItem() ? 1 : 0)); }
+
+    @SubscribeEvent static void keys(ClientTickEvent.Pre e) {
+        Minecraft mc = Minecraft.getInstance(); LocalPlayer p = mc.player; if (!ON || p == null || script.isEmpty()) return; if (mine != script) { mine = script; theirs = 0; }
+        try { var f = net.minecraft.client.MouseHandler.class.getDeclaredField("mouseGrabbed"); f.setAccessible(true); f.setBoolean(mc.mouseHandler, true); } catch (ReflectiveOperationException x) { throw new IllegalStateException(x); } // (held down, the left button only digs with the mouse caught: said so, the window never catches it)
+        Step s = theirs < script.size() ? script.get(theirs) : new Step("-", p.getYRot(), p.getXRot()), was = theirs > 0 && theirs <= script.size() ? script.get(theirs - 1) : new Step("-", 0, 0); var o = mc.options; p.setYRot(s.yaw); p.setXRot(s.pitch);
+        o.keyUp.setDown(s.has('W')); o.keyDown.setDown(s.has('S')); o.keyLeft.setDown(s.has('A')); o.keyRight.setDown(s.has('D')); o.keyJump.setDown(s.has('J')); o.keyShift.setDown(s.has('C')); o.keySprint.setDown(s.has('R')); o.keyUse.setDown(s.has('U')); o.keyAttack.setDown(s.has('H'));
+        if (s.has('U') && !was.has('U')) net.minecraft.client.KeyMapping.click(o.keyUse.getKey()); if (s.has('H') && !was.has('H')) net.minecraft.client.KeyMapping.click(o.keyAttack.getKey());
+    }
+    @SubscribeEvent static void after(ClientTickEvent.Post e) { LocalPlayer p = Minecraft.getInstance().player; if (!ON || end || p == null || script.isEmpty() || mine != script || theirs >= script.size()) return; line("player", theirs, p, one.o); theirs++; }
+
+    /** His keys: what a tick of that script is on his keyboard. */
+    private static void his(Keys k) {
+        if (his >= script.size()) return; Step s = script.get(his); ClaudeEntity c = (ClaudeEntity) two.p; k.look = c.getEyePosition().add(Vec3.directionFromRotation(s.pitch, s.yaw).scale(64)); k.exact = true;
+        int ahead = (s.has('W') ? 1 : 0) - (s.has('S') ? 1 : 0), side = (s.has('D') ? 1 : 0) - (s.has('A') ? 1 : 0); if (ahead != 0 || side != 0) k.walk = Vec3.directionFromRotation(0, s.yaw + (float) Math.toDegrees(Math.atan2(side, ahead)));
+        k.jump = s.has('J'); k.sneak = s.has('C'); k.sprint = s.has('R') || c.isSprinting(); if (s.has('U')) k.use = c.getOffhandItem().isEmpty() ? InteractionHand.MAIN_HAND : InteractionHand.OFF_HAND; if (s.has('H')) k.hit = c.level().getEntitiesOfClass(Mob.class, c.getBoundingBox().inflate(4)).stream().findFirst().orElse(null);
+        if (k.jump && !c.onGround() && (his == 0 || !script.get(his - 1).has('J'))) c.tryToStartFallFlying(); fresh = his++; // (LocalPlayer.aiStep; Held does it the same)
+    }
+    @SubscribeEvent static void before(ServerTickEvent.Pre e) {
+        if (!ON || leg < 0 || script.isEmpty()) return; Leg l = LEGS.get(leg); if (l.at < 0) return; if (!didHis && his >= l.at) { didHis = true; l.does.accept(two); } if (!didTheirs && theirs >= l.at) { didTheirs = true; l.does.accept(one); }
+    }
+    @SubscribeEvent static void server(ServerTickEvent.Post e) {
+        if (!ON || end) return; var server = e.getServer(); ServerLevel l = server.overworld(); ClaudeEntity c = ClaudeEntity.any(server).orElse(null); ServerPlayer p = server.getPlayerList().getPlayers().stream().filter(x -> !(x instanceof ClaudeEntity)).findFirst().orElse(null); if (c == null || p == null) return;
+        if (fresh >= 0) { line("claude", fresh, c, two.o); fresh = -1; }
+        if (!script.isEmpty()) { if (his < script.size() || theirs < script.size()) return; script = List.of(); }
+        if (wait-- > 0) return;
+        if (one == null) { l.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, server); l.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, server); l.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, server); l.setDayTime(6000); l.setWeatherParameters(100000, 0, false, false); BlockPos o = new BlockPos(l.getSharedSpawnPos().getX() & ~15, 160, l.getSharedSpawnPos().getZ() & ~15).offset(8, 0, 8); one = new Lane(l, o, p); two = new Lane(l, o.offset(0, 0, APART), c); }
+        one = new Lane(l, one.o, p); two = new Lane(l, two.o, c); Body.of(c).raw = Twin::his; String only = System.getProperty("claude.leg", "");
+        if (built > 0) { if (built++ == 1) { for (Lane x : List.of(one, two)) set(x, LEGS.get(leg)); wait = REST; return; } built = 0; his = 0; didHis = didTheirs = false; fresh = -1; theirs = 0; wait = 5; script = steps(LEGS.get(leg).keys); return; }
+        do leg++; while (leg < LEGS.size() && !LEGS.get(leg).is.matches(".*(" + only + ").*"));
+        if (leg >= LEGS.size()) { end = true; try { Files.writeString(Path.of("twin.csv"), OUT); } catch (IOException x) { throw new java.io.UncheckedIOException(x); } ClaudeMod.LOGGER.info("[Claude twin] done"); Minecraft.getInstance().execute(Minecraft.getInstance()::stop); return; }
+        ClaudeMod.LOGGER.info("[Claude twin] {}", LEGS.get(leg).is); for (Lane x : List.of(one, two)) set(x, LEGS.get(leg)); built = 1; wait = 10;
+    }
+    /** Laid once, and once more when his game has got it: set down on land it hadn't seen yet, the player began a third of a block off. */
+    private static int built;
+    private static void set(Lane x, Leg leg) {
+        ServerPlayer p = x.p; p.stopRiding(); x.l.getEntities((Entity) null, new AABB(x.o).inflate(60, 40, 12), q -> !(q instanceof Player)).forEach(Entity::discard); x.fill(-4, 0, -4, 44, 24, 4, Blocks.AIR); x.fill(-4, -5, -4, 44, -2, 4, Blocks.STONE); x.fill(-4, -1, -4, 44, -1, 4, Blocks.GRASS_BLOCK);
+        p.stopUsingItem(); p.stopFallFlying(); p.removeAllEffects(); p.clearFire(); p.getInventory().clearContent(); p.setHealth(20); var fed = new net.minecraft.nbt.CompoundTag(); fed.putInt("foodLevel", 20); fed.putFloat("foodSaturationLevel", 5); p.getFoodData().readAdditionalSaveData(fed); p.resetFallDistance(); p.setSprinting(false); p.setDeltaMovement(Vec3.ZERO); p.invulnerableTime = 0; p.setTicksFrozen(0);
+        x.stand(0, 0); leg.set.accept(x);
+    }
+}

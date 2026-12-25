@@ -297,6 +297,8 @@ public final class Mind {
     public List<BlockPos> his() { return places().stream().filter(Place::his).map(Place::at).toList(); }
     /** A line of his own list (`note`), the spot it's about, null for none, and whether it comes with him into every world. He writes it, nobody else, and it never goes through a summary: his plan of 19 raw iron fell out of that, and he died for things long gone (the dragon run of 12-23, death 59). */
     record Note(String text, net.minecraft.core.GlobalPos at, boolean everywhere) { @Override public String toString() { return "\"" + text + "\"" + (everywhere ? " (everywhere)" : at == null ? "" : " (" + Job.xyz(at.pos()) + ", " + at.dimension().location().getPath() + ")"); } }
+    /** The pieces he wore and had in his other hand when he last read of them. */
+    String worn;
     /** The one he crossed out last: its words are no more for the log than when it stood there. */
     Note off;
     final List<Note> notes = new ArrayList<>(); private final java.util.Map<Note, Long> passed = new java.util.HashMap<>();

@@ -550,7 +550,7 @@ public final class Tools {
         return (off == null ? "" : "Crossed out: " + out + ". " + off + "." + (out > left ? "" : " The number of every line behind it is one lower now.") + (add.isEmpty() ? " " + left + " left." : " ")) + (add.isEmpty() ? "" : "Written down as line " + (left + 1) + ", the last on your list.");
     }
     private static String me(Mind m, ServerLevel level) {
-        ClaudeEntity g = m.g; StringBuilder b = new StringBuilder(you(g)); List<String> pack = pack(g), places = places(g, level);
+        ClaudeEntity g = m.g; m.worn = null; StringBuilder b = new StringBuilder(you(g)); List<String> pack = pack(g), places = places(g, level);
         b.append("\nOn you: ").append(pack.isEmpty() ? "nothing" : String.join(", ", pack)).append(". Empty slots: ").append(g.getInventory().items.stream().filter(ItemStack::isEmpty).count()).append(".");
         b.append("\nPlaces: ").append(places.isEmpty() ? "none of your own yet" : String.join("; ", places)).append(".").append(boxes(g)).append(back(g));
         Job j = Job.on(g); b.append("\nYour hands: ").append(j == null ? "free" : "on job " + j.id + " (" + j.what + "), " + (g.tickCount - j.began) / 20 + " s so far").append(m.follow == null ? "" : "; going along with " + name(g, m.follow)).append(".").append(m.lookout.names().isEmpty() ? "" : " Watching for: " + m.lookout.names() + ".");
@@ -614,10 +614,15 @@ public final class Tools {
         return out;
     }
     static String stack(ItemStack s) { return s.getCount() + " " + Knowledge.id(s); }
+    /** The same for his line about himself: only when a piece came or went since he last read it. That one is nearly through or gone he hears by itself (Mind.wear), and a look at himself has it all. */
+    private static String wearing(ClaudeEntity g) {
+        String on = java.util.Arrays.stream(EquipmentSlot.values()).filter(e -> e != EquipmentSlot.MAINHAND).map(e -> Knowledge.id(g.getItemBySlot(e))).toList().toString(); Mind m = Mind.of(g); if (on.equals(m.worn)) return ""; m.worn = on;
+        return worn(g).isEmpty() ? "" : " Worn and in your other hand: " + String.join(", ", worn(g)) + ".";
+    }
     /** Where he stands and how he is, in a line. */
     public static String you(ClaudeEntity g) {
         String in = com.claudemod.entity.life.FarSight.in(g, g.blockPosition()); return "You're at " + Job.xyz(g.blockPosition()) + " in " + Job.the(g.level().dimension()) + ", " + com.claudemod.director.PlaceCard.biomeAt((ServerLevel) g.level(), g.blockPosition()) + (in.isEmpty() ? "" : ", in what looks like " + in) + ", health " + (int) Math.ceil(g.getHealth()) + ", food " + g.getFoodData().getFoodLevel() + (g.isSleeping() ? ", asleep in bed" : "") + sky(g) + (Hands.windowOpen(g) ? ", a window open" : "") + "." + com.claudemod.body.Body.feels(g) + now(g, true)
-                + (g.getInventory().armor.stream().allMatch(ItemStack::isEmpty) ? " No armor on." : "") + (g.getInventory().contains(s -> s.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SHIELD_BLOCK)) ? "" : " No shield.") + arm(g) + eat(g) + (worn(g).isEmpty() ? "" : " Worn and in your other hand: " + String.join(", ", worn(g)) + ".") + " In hand: " + (g.getMainHandItem().isEmpty() ? "nothing" : Knowledge.id(g.getMainHandItem().getItem())) + "."
+                + (g.getInventory().armor.stream().allMatch(ItemStack::isEmpty) ? " No armor on." : "") + (g.getInventory().contains(s -> s.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SHIELD_BLOCK)) ? "" : " No shield.") + arm(g) + eat(g) + wearing(g) + " In hand: " + (g.getMainHandItem().isEmpty() ? "nothing" : Knowledge.id(g.getMainHandItem().getItem())) + "."
                 + (com.claudemod.body.Fight.drops(g).isEmpty() ? "" : " A drop right beside you: " + com.claudemod.body.Fight.drops(g) + ".") + (after(g).isEmpty() ? "" : " Near you:" + after(g).substring(5) + ".");
     }
     /** Nothing on him hits like even a wooden sword, and what he has makes one or doesn't. */
@@ -657,7 +662,7 @@ public final class Tools {
     static String has(ClaudeEntity g) { return " On you: " + (pack(g).isEmpty() ? "nothing" : String.join(", ", pack(g))) + "."; }
     /** How things stand as his conversation begins. */
     static String arrival(ClaudeEntity g, ServerPlayer them) {
-        boolean alone = them == null || them == g;
+        Mind.of(g).worn = null; boolean alone = them == null || them == g;
         return "[session] You're in the game" + (alone ? ", with nobody else on" : ". The person you're with is " + them.getGameProfile().getName() + ": " + where(g, them)) + ". " + you(g) + has(g) + Mind.of(g).list();
     }
 }

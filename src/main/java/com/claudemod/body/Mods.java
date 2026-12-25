@@ -74,7 +74,7 @@ public final class Mods {
         if (binders == null) later("which mods have keys", () -> { Map<IModFile, List<String>> out = new LinkedHashMap<>(); try { byte[] word = "net/minecraft/client/KeyMapping".getBytes(StandardCharsets.UTF_8); for (var e : home.entrySet()) if (!game(e.getKey())) { byte[] b = bytes(e.getKey()); if (b != null && holds(b, word)) out.computeIfAbsent(e.getValue(), k -> new ArrayList<>()).add(e.getKey()); } } finally { binders = out; } });
         return binders;
     }
-    private static boolean holds(byte[] in, byte[] word) { outer: for (int i = 0; i <= in.length - word.length; i++) { for (int j = 0; j < word.length; j++) if (in[i + j] != word[j]) continue outer; return true; } return false; }
+    static boolean holds(byte[] in, byte[] word) { outer: for (int i = 0; i <= in.length - word.length; i++) { for (int j = 0; j < word.length; j++) if (in[i + j] != word[j]) continue outer; return true; } return false; }
 
     /** Characters that are pictures of a mod's own font (Unicode leaves some to whoever wants them): what the picture's file is called is all there is to read of it, "[coin]" for a coin.png; one that only keeps a distance is nothing. */
     private static volatile Map<Integer, String> icons = Map.of();

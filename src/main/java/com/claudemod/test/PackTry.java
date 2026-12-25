@@ -108,7 +108,8 @@ final class PackTry {
             /item replace entity @s hotbar.0 with bread 5
             /item replace entity @s weapon.offhand with othermod:till
             /item replace entity @s hotbar.1 with othermod:till
-            use with othermod:till => You have 40 coins.*ware 1, 14 coins.*ware 2, 14 coins
+            use with othermod:till => You have 40 coins.*Chalk 3 wide.*ware 1, 14 coins.*ware 2, 14 coins
+            ran
             press - => pressed "-"
             ran - 1
             press ware 1 => clicked on

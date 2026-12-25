@@ -99,7 +99,8 @@ final class Paper {
     /** The loader's own widgets: its file has them on a server too, so they're read and run as a mod's are. */
     static final String LOADER = "net/neoforged/neoforge/client/gui/widget/";
     /** The game's own packages that a server doesn't have. */
-    static boolean gameClient(String c) { return c.startsWith("net/minecraft/client/") || c.startsWith("com/mojang/blaze3d/") || c.startsWith("net/neoforged/neoforge/client/") && !c.startsWith(LOADER) || c.startsWith("com/mojang/realmsclient/") || c.startsWith("org/lwjgl/"); }
+    static final String[] CLIENT = {"net/minecraft/client/", "com/mojang/blaze3d/", "net/neoforged/neoforge/client/", "com/mojang/realmsclient/", "org/lwjgl/"};
+    static boolean gameClient(String c) { for (String g : CLIENT) if (c.startsWith(g)) return !c.startsWith(LOADER); return false; }
     /** Only a player's game has it. */
     boolean only(String cls) {
         if (gameClient(cls)) return true; Boolean had = only.get(cls); if (had != null) return had; only.put(cls, false); ClassNode c = node(cls); if (c == null) return false;
@@ -113,10 +114,36 @@ final class Paper {
         for (MethodNode m : c.methods) if (!is) for (Type t : Type.getArgumentTypes(m.desc)) is |= t.getSort() == Type.OBJECT && line(t.getInternalName()).contains("net/minecraft/client/gui/GuiGraphics"); drawn.put(cls, is); return is;
     }
     private static Object plain(Object v) { return v instanceof List<?> l ? l.stream().map(Paper::plain).toList() : v instanceof String[] s ? List.of(s) : v; }
+    private static boolean side(List<AnnotationNode> all) { if (all != null) for (AnnotationNode a : all) if (a.desc.endsWith("/OnlyIn;") && String.valueOf(plain(a.values)).contains("CLIENT")) return true; return false; }
+    /** The server has loaded it by now. */
+    private static Class<?> loaded(String cls) { try { return LOADED == null ? null : (Class<?>) LOADED.invokeExact(cls.replace('/', '.')); } catch (Throwable e) { throw new IllegalStateException(e); } }
+    /** No server can load it: it or what it's made from is only in a player's game, or a hook in it names what is. */
+    private boolean absent(String cls) {
+        if (gameClient(cls)) return true; ClassNode c = node(cls); if (c == null || loaded(cls) != null) return false; if (side(c.visibleAnnotations) || hooked(c) || c.superName != null && absent(c.superName)) return true; for (String i : c.interfaces) if (absent(i)) return true; return false;
+    }
+    /** A mod's hook (mixin) itself, which none may load; or one of those that go into it here names what only a player's game has. */
+    private static boolean hooked(ClassNode c) {
+        if (c.invisibleAnnotations != null) for (AnnotationNode a : c.invisibleAnnotations) if (a.desc.equals("Lorg/spongepowered/asm/mixin/Mixin;")) return true;
+        var i = org.spongepowered.asm.mixin.transformer.ClassInfo.fromCache(c.name); if (i != null && HOOKS != null) try { for (Object m : (Set<?>) HOOKS.invoke(i)) { byte[] b = Mods.bytes(((org.spongepowered.asm.mixin.extensibility.IMixinInfo) m).getClassRef()); if (b != null) for (String w : CLIENT) if (Mods.holds(b, w.getBytes(java.nio.charset.StandardCharsets.UTF_8))) return true; } } catch (Throwable e) { throw new IllegalStateException(e); } return false;
+    }
+    private boolean absent(Type t) { while (t.getSort() == Type.ARRAY) t = t.getElementType(); return t.getSort() == Type.OBJECT && absent(t.getInternalName()); }
+    private final Map<String, Boolean> loud = new HashMap<>(); private final Map<Class<?>, Integer> whole = new HashMap<>();
+    /** To load and start it would take what no server can load: itself, or what its start makes or asks. What the server has started itself is past that. */
+    private boolean loud(String cls) {
+        return loud.computeIfAbsent(cls, x -> { Deque<String> todo = new ArrayDeque<>(List.of(cls)); Set<String> been = new HashSet<>(); while (!todo.isEmpty()) { String n = todo.poll(); if (!been.add(n)) continue; if (absent(n)) return true; ClassNode c = node(n); Class<?> k = loaded(n); if (c == null || k != null && !idle(k)) continue; if (c.superName != null) todo.add(c.superName);
+            for (MethodNode m : c.methods) if (m.name.startsWith("<")) for (AbstractInsnNode i : m.instructions) switch (i.getOpcode()) { case Opcodes.NEW -> todo.add(((TypeInsnNode) i).desc); case Opcodes.GETSTATIC -> todo.add(((FieldInsnNode) i).owner); case Opcodes.INVOKESTATIC -> todo.add(((MethodInsnNode) i).owner); default -> {} } } return false; });
+    }
+    /** Java looks at all of a class's methods (1), makers (2) or fields (4) at once and loads what they name: with one among them that no server can load, it fails. It also checks all its code first (8), and loads what that makes, as long as the class hasn't run. Known here by its file, without what the loader takes out of it for a server. */
+    private boolean whole(Class<?> k, int what) {
+        return (whole.computeIfAbsent(k, x -> { ClassNode c = node(Type.getInternalName(k)); if (c == null) return 15; int is = 15; for (FieldNode f : c.fields) if (!side(f.visibleAnnotations) && absent(Type.getType(f.desc))) is &= ~4;
+            Set<MethodNode> out = new HashSet<>(); Deque<MethodNode> todo = new ArrayDeque<>(); for (MethodNode m : c.methods) if (side(m.visibleAnnotations)) todo.add(m); while (!todo.isEmpty()) { MethodNode m = todo.poll(); if (out.add(m)) for (AbstractInsnNode i : m.instructions) if (i instanceof InvokeDynamicInsnNode d) for (Object o : d.bsmArgs) if (o instanceof Handle h && h.getOwner().equals(c.name)) for (MethodNode l : c.methods) if ((l.access & Opcodes.ACC_SYNTHETIC) != 0 && l.name.equals(h.getName()) && l.desc.equals(h.getDesc())) todo.add(l); }
+            for (MethodNode m : c.methods) if (!out.contains(m) && !m.name.equals("<clinit>") && (absent(Type.getReturnType(m.desc)) || java.util.Arrays.stream(Type.getArgumentTypes(m.desc)).anyMatch(this::absent))) is &= m.name.equals("<init>") ? ~2 : ~1;
+            if (idle(k)) for (MethodNode m : c.methods) if (!out.contains(m)) for (AbstractInsnNode i : m.instructions) if (i.getOpcode() == Opcodes.NEW && absent(((TypeInsnNode) i).desc)) return 0; return is; }) & what) != 0;
+    }
     Class<?> real(String cls) {
         var had = real.get(cls); if (had != null) return had.orElse(null); Class<?> c = null;
         if (cls.startsWith("[")) { Type t = Type.getObjectType(cls), e = t.getElementType(); Class<?> k = e.getSort() == Type.OBJECT ? real(e.getInternalName()) : prim(e); if (k != null) c = Array.newInstance(k, new int[t.getDimensions()]).getClass(); }
-        else if (!only(cls)) try { c = Class.forName(cls.replace('/', '.'), false, loader); } catch (Exception | Error e) { if (e instanceof VirtualMachineError v) throw v; /* (none on a server; mixin answers with an Error of its own) */ }
+        else if (!only(cls) && (c = loaded(cls)) == null) if (loud(cls)) return null; /* (asked anew each time: the server may load it yet) */ else try { c = Class.forName(cls.replace('/', '.'), false, loader); } catch (Exception | Error e) { if (e instanceof VirtualMachineError v) throw v; /* (none on a server; mixin answers with an Error of its own) */ }
         real.put(cls, Optional.ofNullable(c)); return c;
     }
     private static Class<?> prim(Type t) { return switch (t.getSort()) { case Type.INT -> int.class; case Type.BOOLEAN -> boolean.class; case Type.LONG -> long.class; case Type.FLOAT -> float.class; case Type.DOUBLE -> double.class; case Type.BYTE -> byte.class; case Type.CHAR -> char.class; case Type.SHORT -> short.class; default -> void.class; }; }
@@ -145,11 +172,11 @@ final class Paper {
         M m = owner.startsWith("[") || on.getClass().isArray() ? null : find(up ? owner : Type.getInternalName(on.getClass()), name, desc);
         return m != null && !m.is(Opcodes.ACC_NATIVE) ? shared(m, on, owner, name, desc, a) : real(on, owner, name, desc, a);
     }
-    private static boolean mixed(Class<?> k) { try { return java.util.Arrays.stream(k.getDeclaredMethods()).anyMatch(m -> m.isAnnotationPresent(org.spongepowered.asm.mixin.transformer.meta.MixinMerged.class)); } catch (RuntimeException | Error e) { if (e instanceof VirtualMachineError v) throw v; return false; /* (names something no server has) */ } }
+    private boolean mixed(Class<?> k) { try { return whole(k, 1) && java.util.Arrays.stream(k.getDeclaredMethods()).anyMatch(m -> m.isAnnotationPresent(org.spongepowered.asm.mixin.transformer.meta.MixinMerged.class)); } catch (RuntimeException | Error e) { if (e instanceof VirtualMachineError v) throw v; return false; /* (names something no server has) */ } }
     private final Map<Class<?>, Boolean> mixed = new HashMap<>();
     /** Code the server has too. It's run on paper, as his client's; a mere question that takes too long that way (one asked of every item there is), or one of a class that was changed as it was loaded (by a mixin: its file isn't what runs), is asked for real, and what that gives is the server's own, not his to change. */
     private Object shared(M m, Object on, String owner, String name, String desc, Object[] a) {
-        if (desc.endsWith(")V") || on instanceof Thing || real(owner) == null || !w.asks(name)) return run(m, on, a); String key = owner + "." + name + desc; if (heavy.contains(key) || mixed.computeIfAbsent(real(m.in.name), Paper::mixed)) return real(on, owner, name, desc, a, on != null && w.his(on));
+        if (desc.endsWith(")V") || on instanceof Thing || real(owner) == null || !w.asks(name)) return run(m, on, a); String key = owner + "." + name + desc; if (heavy.contains(key) || mixed.computeIfAbsent(real(m.in.name), this::mixed)) return real(on, owner, name, desc, a, on != null && w.his(on));
         long had = left, some = Math.min(had, 60_000); int was = deep; left = some; try { Object r = run(m, on, a); left += had - some; return r; } catch (Enough e) { deep = was; if (some == had || System.nanoTime() > until) throw e; left = had - some; heavy.add(key); com.claudemod.ClaudeMod.LOGGER.info("[Claude client] {}.{} is long: asked of the server's own code (Paper.shared)", owner, name); return real(on, owner, name, desc, a, on != null && w.his(on)); }
     }
     /** A mod's peephole into another class (mixin's Accessor and Invoker): the field or the method it stands for. */
@@ -215,10 +242,10 @@ final class Paper {
     private static Object twin(Object o) { return o.getClass().isArray() ? copy(o) : o instanceof Map<?, ?> m ? new java.util.LinkedHashMap<>(m) : o instanceof Set<?> s ? new java.util.LinkedHashSet<>(s) : o instanceof java.util.Collection<?> c ? new ArrayList<>(c) : o; }
     private Object mine(Object arr) { w.own(arr); if (arr instanceof Object[] all) for (Object o : all) if (o != null) mine(o); return arr; }
     private static Object copy(Object arr) { int n = Array.getLength(arr); Object r = Array.newInstance(arr.getClass().getComponentType(), n); System.arraycopy(arr, 0, r, 0, n); return r; }
-    private static Method method(Class<?> k, String name, String desc) {
+    private Method method(Class<?> k, String name, String desc) {
         Deque<Class<?>> todo = new ArrayDeque<>(); Set<Class<?>> been = new HashSet<>(); for (Class<?> c = k; c != null; c = c.getSuperclass()) todo.add(c); if (k.isInterface()) todo.add(Object.class);
         while (!todo.isEmpty()) { Class<?> c = todo.poll(); if (!been.add(c)) continue;
-            try { for (Method m : c.getDeclaredMethods()) if (m.getName().equals(name) && Type.getMethodDescriptor(m).equals(desc)) { if (!(Modifier.isPublic(m.getModifiers()) && Modifier.isPublic(c.getModifiers()) && c.getModule().isExported(c.getPackageName()))) try { m.setAccessible(true); } catch (RuntimeException e) { continue; } return m; } }
+            if (whole(c, 1)) try { for (Method m : c.getDeclaredMethods()) if (m.getName().equals(name) && Type.getMethodDescriptor(m).equals(desc)) { if (!(Modifier.isPublic(m.getModifiers()) && Modifier.isPublic(c.getModifiers()) && c.getModule().isExported(c.getPackageName()))) try { m.setAccessible(true); } catch (RuntimeException e) { continue; } return m; } }
             catch (RuntimeException | Error e) { if (e instanceof VirtualMachineError v) throw v; /* (a class that names something no server has; mixin answers with an Error of its own) */ }
             todo.addAll(List.of(c.getInterfaces())); }
         return null;
@@ -233,23 +260,23 @@ final class Paper {
     }
     private final Map<Class<?>, Constructor<?>[]> news = new HashMap<>();
     /** None where one of them takes what no server has; asked once, for each time the game looks for that class anew. */
-    private static Constructor<?>[] news(Class<?> k) { try { return k.getDeclaredConstructors(); } catch (LinkageError | RuntimeException e) { return new Constructor<?>[0]; } }
+    private Constructor<?>[] news(Class<?> k) { try { return whole(k, 2) ? k.getDeclaredConstructors() : new Constructor<?>[0]; } catch (LinkageError | RuntimeException e) { return new Constructor<?>[0]; } }
     /** new: the real thing where the server has its class and takes these values, else a Thing its constructor is run on. */
     Object make(String cls, String desc, Object[] a, Thing t) {
         Class<?> k = t != null || starting && runs(cls) && (node(cls).access & Opcodes.ACC_RECORD) == 0 ? null : real(cls);
-        if (k != null) try { for (Constructor<?> c : news.computeIfAbsent(k, Paper::news)) { if (!Type.getConstructorDescriptor(c).equals(desc)) continue; Object[] args = given(c.getParameterTypes(), a); if (args == null || !w.may(null, cls, "<init>")) break;
+        if (k != null) try { for (Constructor<?> c : news.computeIfAbsent(k, this::news)) { if (!Type.getConstructorDescriptor(c).equals(desc)) continue; Object[] args = given(c.getParameterTypes(), a); if (args == null || !w.may(null, cls, "<init>")) break;
                 if (!(Modifier.isPublic(c.getModifiers()) && Modifier.isPublic(k.getModifiers()))) c.setAccessible(true); Object o = c.newInstance(args); w.own(o); sift(o, () -> c.newInstance(args), args, 0); return o; } }
             catch (InvocationTargetException e) { if (!(e.getCause() instanceof LinkageError || String.valueOf(e.getCause().getMessage()).startsWith("Attempted to load class"))) throw new Thrown(e.getCause()); } catch (ReflectiveOperationException | LinkageError | RuntimeException e) { if (e instanceof Thrown || e instanceof Enough) throw (RuntimeException) e; } // (one that needs what no server has: made on paper)
         if (t == null) t = new Thing(cls); if (starting) born.put(cls, t); init(cls, desc, t, a); return t;
     }
     /** What the making of his new thing fetched and didn't make itself (one more, made alike, holds the very same) stays the server's. */
     private void sift(Object o, java.util.concurrent.Callable<?> more, Object[] args, int deep) {
-        Object twin = null; for (Field f : holds.computeIfAbsent(o.getClass(), Paper::holds)) try { Object v = f.get(o); if (v == null || w.his(v) || java.util.stream.Stream.of(args).anyMatch(x -> x == v)) continue;
+        Object twin = null; for (Field f : holds.computeIfAbsent(o.getClass(), this::holds)) try { Object v = f.get(o); if (v == null || w.his(v) || java.util.stream.Stream.of(args).anyMatch(x -> x == v)) continue;
             if (twin == null) twin = more.call(); Object t = f.get(twin); if (t == v) w.lent(v); else if (t != null && t.getClass() == v.getClass() && deep < 3) sift(v, () -> t, args, deep + 1); } catch (Exception | LinkageError e) { return; }
     }
     private final Map<Class<?>, List<Field>> holds = new HashMap<>();
-    private static List<Field> holds(Class<?> k) {
-        List<Field> all = new ArrayList<>(); for (; k != null && !LIB.matcher(k.getName().replace('.', '/')).matches(); k = k.getSuperclass()) try { for (Field f : k.getDeclaredFields()) if (!Modifier.isStatic(f.getModifiers()) && !f.getType().isPrimitive() && !f.getType().isEnum() && f.getType() != String.class) { f.setAccessible(true); all.add(f); } } catch (LinkageError | RuntimeException e) { break; } return all;
+    private List<Field> holds(Class<?> k) {
+        List<Field> all = new ArrayList<>(); for (; k != null && !LIB.matcher(k.getName().replace('.', '/')).matches(); k = k.getSuperclass()) if (!whole(k, 4)) break; else try { for (Field f : k.getDeclaredFields()) if (!Modifier.isStatic(f.getModifiers()) && !f.getType().isPrimitive() && !f.getType().isEnum() && f.getType() != String.class) { f.setAccessible(true); all.add(f); } } catch (LinkageError | RuntimeException e) { break; } return all;
     }
     private void init(String owner, String desc, Object on, Object[] a) {
         if (on instanceof Thing t) t.built = true; M m = null; if (runs(owner)) for (MethodNode x : node(owner).methods) if (x.name.equals("<init>") && x.desc.equals(desc)) m = new M(node(owner), x);
@@ -260,7 +287,7 @@ final class Paper {
     // ------------------------------------------------------------------ fields
 
     /** Its own statics are his client's: run once, here. The server's are read as they stand, and never written. */
-    private boolean paperStatics(String cls) { return own.computeIfAbsent(cls, x -> { Class<?> k = real(cls); if (k != null && k.isEnum()) try { Class.forName(k.getName(), true, loader); return false; } catch (Exception | Error e) { if (e instanceof VirtualMachineError v) throw v; /* (it needs what no server has; as in `real`) */ } return k == null || idle(k); }); }
+    private boolean paperStatics(String cls) { return own.computeIfAbsent(cls, x -> { Class<?> k = real(cls); if (k != null && k.isEnum() && !loud(cls) && whole(k, 8)) try { Class.forName(k.getName(), true, loader); return false; } catch (Exception | Error e) { if (e instanceof VirtualMachineError v) throw v; /* (it needs what no server has; as in `real`) */ } return k == null || idle(k); }); }
     void begin(String cls) {
         if (begun.contains(cls) || !runs(cls) || !paperStatics(cls)) return; begun.add(cls); ClassNode c = node(cls); if (c.superName != null) begin(c.superName);
         for (FieldNode f : c.fields) if ((f.access & Opcodes.ACC_STATIC) != 0 && f.value != null) statics.put(cls + "." + f.name, f.value);
@@ -310,13 +337,15 @@ final class Paper {
         if (!w.his(on)) { if (w.beside(on)) beside.computeIfAbsent(on, k -> new HashMap<>()).put(name, v); return; } Field f = field(on.getClass(), name); if (f == null) return; Object g = given(v, f.getType()); if (g == NO) return;
         try { f.set(on, g); } catch (IllegalAccessException e) { /* (a record's, set already) */ }
     }
-    private static Field field(Class<?> k, String name) { for (Class<?> c = k; c != null; c = c.getSuperclass()) try { Field f = c.getDeclaredField(name); f.setAccessible(true); return f; } catch (NoSuchFieldException e) { for (Class<?> i : c.getInterfaces()) try { return i.getField(name); } catch (NoSuchFieldException | LinkageError x) { /* (on) */ } } catch (RuntimeException | Error e) { if (e instanceof VirtualMachineError v) throw v; /* (one that names what no server has) */ } return null; }
+    private Field field(Class<?> k, String name) { for (Class<?> c = k; c != null; c = c.getSuperclass()) if (whole(c, 4)) try { Field f = c.getDeclaredField(name); f.setAccessible(true); return f; } catch (NoSuchFieldException e) { for (Class<?> i : c.getInterfaces()) try { return i.getField(name); } catch (NoSuchFieldException | LinkageError x) { /* (on) */ } } catch (RuntimeException | Error e) { if (e instanceof VirtualMachineError v) throw v; /* (one that names what no server has) */ } return null; }
     private static Object zero(Type t) { return switch (t.getSort()) { case Type.LONG -> 0L; case Type.FLOAT -> 0f; case Type.DOUBLE -> 0d; case Type.ARRAY, Type.OBJECT, Type.METHOD, Type.VOID -> null; default -> 0; }; }
     /** The JVM's own word on whether a class has run its static code yet. sun.misc.Unsafe lost it with Java 22 (rr-audit's server runs on 25: 357 keys, messages and starts of mods stopped short there in an hour, and none here on 21), so it's asked for where it still is. */
-    @SuppressWarnings("removal") private static final java.lang.invoke.MethodHandle IDLE; static { java.lang.invoke.MethodHandle h = null; try {
+    @SuppressWarnings("removal") private static final java.lang.invoke.MethodHandle IDLE, LOADED, HOOKS; static { java.lang.invoke.MethodHandle h = null, has = null, hooks = null; try {
         var f = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); f.setAccessible(true); var u = (sun.misc.Unsafe) f.get(null); var l = java.lang.invoke.MethodHandles.Lookup.class.getDeclaredField("IMPL_LOOKUP"); var all = (java.lang.invoke.MethodHandles.Lookup) u.getObject(u.staticFieldBase(l), u.staticFieldOffset(l));
+        has = all.findVirtual(ClassLoader.class, "findLoadedClass", java.lang.invoke.MethodType.methodType(Class.class, String.class)).bindTo(Paper.class.getClassLoader());
         Class<?> in = Class.forName("jdk.internal.misc.Unsafe"); h = all.findVirtual(in, "shouldBeInitialized", java.lang.invoke.MethodType.methodType(boolean.class, Class.class)).bindTo(all.findStatic(in, "getUnsafe", java.lang.invoke.MethodType.methodType(in)).invoke());
-    } catch (Throwable e) { com.claudemod.ClaudeMod.LOGGER.error("[Claude client] this Java doesn't tell which classes have run: every mod's own statics are paper (Paper.IDLE)", e); } IDLE = h; }
+        hooks = all.findGetter(org.spongepowered.asm.mixin.transformer.ClassInfo.class, "mixins", Set.class);
+    } catch (Throwable e) { com.claudemod.ClaudeMod.LOGGER.error("[Claude client] this Java or its mixins don't tell all of which classes have run and what hooks are in them: every mod's own statics are paper, or some are loaded in vain (Paper.IDLE)", e); } IDLE = h; LOADED = has; HOOKS = hooks; }
     /** It hasn't run; not known: taken as that, so nothing of the running server is touched. */
     private static boolean idle(Class<?> k) { try { return IDLE == null || (boolean) IDLE.invokeExact(k); } catch (Throwable e) { throw new IllegalStateException(e); } }
 

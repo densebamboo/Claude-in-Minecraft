@@ -65,8 +65,8 @@ final class DoingsStages {
         MindStages.done(stage, t, c, level, o, "he asks, they say nothing: " + String.join(" // ", MindStages.api.heard).replace("\n", " | ")); return true;
     }
     /** Three taps, eight ticks apart, each let go after three. */
-    private static void hit(ServerPlayer p, BlockPos at, int n) { if (n >= 0 && n < 24) { if (n % 8 == 0) click(p, Action.START_DESTROY_BLOCK, at); if (n % 8 == 3) click(p, Action.ABORT_DESTROY_BLOCK, at); } }
-    private static void crouch(ServerPlayer p, int n) { if (n >= 0 && n <= 32) p.setShiftKeyDown(n < 32 && n % 8 < 4); }
+    static void hit(ServerPlayer p, BlockPos at, int n) { if (n >= 0 && n < 24) { if (n % 8 == 0) click(p, Action.START_DESTROY_BLOCK, at); if (n % 8 == 3) click(p, Action.ABORT_DESTROY_BLOCK, at); } }
+    static void crouch(ServerPlayer p, int n) { if (n >= 0 && n <= 32) p.setShiftKeyDown(n < 32 && n % 8 < 4); }
 
     /** Stage 3385: the same one digs and lights a tunnel beside him for a minute, sneaking at each torch, while he waits. That's their work, no sign to him: he isn't woken, and hears of none of it. */
     private static boolean digs(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {

@@ -82,7 +82,7 @@ public final class Hud {
         var told = Client.of(p).told; int had = told.size(); com.claudemod.ClaudeMod.LOGGER.info("[Claude -> the game] {} (Hud.command)", line); p.getServer().getCommands().performPrefixedCommand(p.createCommandSourceStack().withPermission(0), line);
         return "You typed " + line + (told.size() <= had ? ", and the game said nothing to it." : ". It says: " + String.join(" | ", told.subList(had, told.size())));
     }
-    private static void line(ServerPlayer p, Component said, boolean over) { if (said.getString().isBlank()) return; if (Body.on() && !news(said)) { var told = Client.of(p).told; told.add(said.getString()); if (told.size() > 99) told.remove(0); } if (p instanceof ClaudeEntity c) c.heard(said, over); }
+    private static void line(ServerPlayer p, Component said, boolean over) { if (said.getString().isBlank()) return; if (Body.on() && !news(said) && !said.getString().startsWith("<" + p.getGameProfile().getName() + ">")) { var told = Client.of(p).told; told.add(said.getString()); if (told.size() > 99) told.remove(0); } if (p instanceof ClaudeEntity c) c.heard(said, over); }
     /** People's talk, and what the game tells everybody (who came, who died, an advancement, his own too): that isn't what a chest or a button said to his click. (Rehearsal 12-23: his own "Hardware" kept him from a chest's loot.) */
     private static boolean news(Component said) { return said.getContents() instanceof TranslatableContents t && java.util.stream.Stream.of("chat.type.", "commands.message.", "multiplayer.player.", "death.").anyMatch(t.getKey()::startsWith); }
     /** Plain chat he has already, each word of it (ServerChatEvent); this is /msg, /say, /me, a team's. */

@@ -308,7 +308,7 @@ public final class Whereabouts {
     /** Of somebody he doesn't see: their name tag, which shows through walls, and where it is, once a minute. Null: he doesn't see it, or has it already. */
     public static String tag(ClaudeEntity g, ServerPlayer p, boolean hidden) {
         Does d = does(g, p); if (d == null || p.isSpectator() || !hidden && seesNow(g, p) || Perception.taggedWithin(g, p, 8) == null || !d.fresh("tag", now(g))) return null;
-        d.said.put("tag", now(g)); return "their name tag, through what's between you, " + (int) p.distanceTo(g) + " off, at " + com.claudemod.mind.Job.xyz(p.blockPosition());
+        d.said.put("tag", now(g)); return "their name tag, through what's between you, " + (int) p.distanceTo(g) + " off, at " + Job.xyz(p.blockPosition());
     }
     private static void works(Entity e) { if (e != null) DOES.values().forEach(m -> { Does d = m.get(e.getUUID()); if (d != null) d.worked = e.level().getGameTime(); }); }
     /** He has said something: what they do next is news again, though they did the same before. Not what they look at: he'd be woken by it after each word of his. */

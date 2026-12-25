@@ -95,8 +95,9 @@ final class Tunnel implements Move {
         return "you're shut in, and that way you'd open it: " + (at == null ? "one of them is right behind that wall" : "at " + Job.xyz(at) + " is open cave") + (who.isEmpty() ? "" : ". Outside: " + who.substring(6)) + ". It isn't open yet. " + (rock.isEmpty() ? "To no side is it all rock" : "No opening that you've seen: " + rock) + ". With `open` it goes out there all the same";
     }
     private void over(ClaudeEntity g, End e) {
+        if (now instanceof DigOut) cells(last()).filter(wet::contains).forEach(p -> { for (Direction d : Direction.values()) left.remove(p.relative(d)); }); // (what stood in his way to the walls beside it was his own block)
         if (now instanceof PickUp) had.add(thing);
-        else if (now instanceof Place) { if (!e.ok()) left.put(at, e.says()); else if (g.level().getBlockState(at).is(Blocks.WALL_TORCH)) lit++; else { closed++; left.remove(at.above()); } }
+        else if (now instanceof Place) { if (!e.ok()) left.put(at, e.says()); else if (g.level().getBlockState(at).is(Blocks.WALL_TORCH)) lit++; else { closed++; left.remove(at.above()); if (path.contains(at)) wet.add(at); } }
         else if (now instanceof Dig) { if (e.ok()) holes.add(at); else left.put(at, e.says()); }
         else if (!e.ok() && (back || !(now instanceof Walk && cells(last()).anyMatch(p -> solid(g, p))))) /* (come down again since: he digs that out too) */ stops = End.cant("row " + rows.size() + " at " + Job.xyz(last()) + ": " + e.says());
         if (!e.ok()) Body.why(g, e.says(), "tunnel row {}: {} not done: {} (Tunnel.over)", rows.size(), now.now(), e.says());
@@ -154,10 +155,14 @@ final class Tunnel implements Move {
         for (BlockPos r : near) if (rows.indexOf(r) >= digs && torch(g, r)) return true;
         return cells.stream().anyMatch(p -> !l.getFluidState(p).isEmpty() && l.getFluidTicks().hasScheduledTick(p, l.getFluidState(p).getType())); // (all closed, and it's still running off: he waits for that)
     }
+    /** Cells of his own he has filled once to get water out of them. */
+    private final Set<BlockPos> wet = new HashSet<>();
+    /** Filled and dug free again it would be as wet as before: two sources beside it make a new one (FlowingFluid.getNewLiquid). (18:01:24 on 12-24: 55 times in 45 s; stage 3187) */
+    private boolean anew(ClaudeEntity g, BlockPos p) { return wet.contains(p) && Direction.Plane.HORIZONTAL.stream().map(d -> g.level().getFluidState(p.relative(d))).filter(f -> f.is(FluidTags.WATER) && f.isSource()).count() > 1; }
     /** Lava and water: the cell it stands in is filled, in his way or beside it. */
     private boolean runs(ClaudeEntity g) {
         for (BlockPos r : rows.subList(Math.max(0, rows.size() - 3), rows.size())) for (BlockPos p : cells(r).toList()) {
-            if (g.level().getFluidState(p).isSource() && fill(g, p, true)) return true;
+            if (g.level().getFluidState(p).isSource() && !anew(g, p) && fill(g, p, true)) return true;
             for (Direction d : Direction.values()) { BlockPos q = p.relative(d); var f = g.level().getFluidState(q); if (!path.contains(q) && (f.is(FluidTags.LAVA) || !f.isEmpty() && !solid(g, p)) && fill(g, q, true)) return true; }
         }
         return false;

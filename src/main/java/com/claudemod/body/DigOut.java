@@ -1,12 +1,16 @@
 package com.claudemod.body;
 
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Owners;
 import com.claudemod.mind.Job;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.FallingBlockEntity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -39,7 +43,15 @@ final class DigOut implements Move {
     /** The rest of it as if it were all like the block he's at (no more than 200 counted: that many are far from done). */
     @Override public double left(ClaudeEntity g) { double n = now == null ? -1 : now.left(g); if (at != null && !g.level().getBlockState(at).getShape(g.level(), at).isEmpty()) one = Dig.wets(g, Collect.ticks(g, at)); return n < 0 ? -1 : n + (BlockPos.betweenClosedStream(a, b).filter(p -> !left.containsKey(p) && !g.level().getBlockState(p).getShape(g.level(), p).isEmpty()).limit(200).count() - 1) * one; }
 
+    /** Till then he has time to say something else: in there is what he set down himself, a bed, a chest. (Run 7, 12-24 20:06:32: his tunnel took the bed he had just slept in, and he read of it 106 s later) */
+    private int wait = -1;
+
     @Override public End tick(ClaudeEntity g, Keys k) {
+        if (wait < 0) {
+            List<BlockPos> own = BlockPos.betweenClosedStream(a, b).filter(p -> { BlockState s = g.level().getBlockState(p); return "you built".equals(Owners.work(g, p)) && !Owners.light(g.level(), p, s) && !Tunnel.rubble(new ItemStack(s.getBlock())); }).map(BlockPos::immutable).toList(); wait = own.isEmpty() ? 0 : g.tickCount + 80;
+            if (!own.isEmpty()) Body.tell(g, "Where you dig now stands what you built: " + Way.names(g, own) + ". You begin on it in 4 s, in case you say something else.", true);
+        }
+        if (g.tickCount < wait) return null;
         for (long since = System.nanoTime(); ; ) { if (late(since)) return null; // (the next one begins in the tick the last one ended)
             if (now instanceof Dig && g.tickCount % 5 == 0 && Dig.sight(g, g.getEyePosition(), at) == null) { BlockPos p = next(g); if (p != null && !p.equals(at) && Dig.sight(g, g.getEyePosition(), p) != null) { at = p; now = dig(); } } // (gravel that came down in front of the next one)
             if (now != null) { End e = now.tick(g, k); if (e == null) return null; if (now instanceof Place) { now = null; continue; } if (e.ok()) { dug = foot = true; cut = at; if (Place.slot(g, Tunnel::rubble) >= 0) closed.clear(); /* (through the hole he gets at what he couldn't before) */ } else if (!g.level().getBlockState(at).isAir()) { left.put(at, e.says()); Body.why(g, Job.xyz(at) + ": " + e.says(), "digging out {} to {}: {} not done: {} (DigOut.tick)", Job.xyz(a), Job.xyz(b), Job.xyz(at), e.says()); } now = null; }

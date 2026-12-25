@@ -349,6 +349,7 @@ final class Way {
     private BlockPos built() { return java.util.stream.Stream.of(goal, goal.above()).filter(p -> price(p.getX(), p.getY(), p.getZ()) > 0 && kept(g, p)).findFirst().orElse(null); }
     /** Built, by him or by whomever, and not only to get on. */
     static boolean kept(ClaudeEntity g, BlockPos p) { return Owners.work(g, p) != null; }
+    static String names(ClaudeEntity g, List<BlockPos> at) { return at.stream().limit(4).map(p -> Job.id(g.level().getBlockState(p).getBlock().asItem()) + " at " + Job.xyz(p)).collect(java.util.stream.Collectors.joining(", ")) + (at.size() > 4 ? " and " + (at.size() - 4) + " more" : ""); }
     /** What the hole costs him there, in ticks: to come back and close it. */
     private static final double KEPT = 200;
     /** Not for his hands after all: when he worked his way out he hadn't seen it, and took it for rock. (Bedrock: he dug at it till he was told something else.) */

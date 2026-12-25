@@ -103,7 +103,7 @@ final class Client implements Paper.World {
         return m;
     }
     /** Written and read by the game's own packet code, so whatever a library hangs on that is in it. */
-    private CustomPacketPayload wire(java.util.function.Function<RegistryFriendlyByteBuf, CustomPacketPayload> how) { var buf = new RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), p.registryAccess(), ConnectionType.NEOFORGE); try { return how.apply(buf); } finally { buf.release(); } }
+    private <T> T wire(java.util.function.Function<RegistryFriendlyByteBuf, T> how) { var buf = new RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), p.registryAccess(), ConnectionType.NEOFORGE); try { return how.apply(buf); } finally { buf.release(); } }
     private boolean hearing; Object[] given(String desc, Object m) { Type[] t = Type.getArgumentTypes(desc); Object[] a = new Object[t.length]; for (int i = 0; i < t.length; i++) a[i] = m != null && t[i].getSort() == Type.OBJECT && t[i].getInternalName().equals(Type.getInternalName(m.getClass())) ? m : none(t[i]); return a; }
 
     // ------------------------------------------------------------------ the screen that's up
@@ -264,6 +264,7 @@ final class Client implements Paper.World {
     private void then(Runnable r) { out.add(() -> { r.run(); return true; }); }
     /** A message of his to the server, written down and read there as any player's is. */
     private void send(Object m) {
+        if (m instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket k) { then(() -> { sent.add("a click on slot " + k.getSlotNum()); p.connection.handleContainerClick(wire(buf -> { net.minecraft.network.protocol.game.ServerboundContainerClickPacket.STREAM_CODEC.encode(buf, k); return net.minecraft.network.protocol.game.ServerboundContainerClickPacket.STREAM_CODEC.decode(buf); })); }); return; } // (a screen that clicks by itself, a big mod's chests: held back, nothing went into one or out, and he heard only that it takes nothing)
         if (!(m instanceof CustomPacketPayload c)) { String why = m instanceof net.minecraft.network.protocol.Packet<?> ? "a message of the game's own, " + m.getClass().getSimpleName() : "a message with something in it that I can't work out here: " + m + (m instanceof Thing t ? " " + t.has.entrySet().stream().filter(e -> e.getValue() instanceof Thing || e.getValue() instanceof Unknown).map(Map.Entry::getKey).toList() : "");
             ClaudeMod.LOGGER.info("[Claude client] not sent: {} (Client.send)", why); sent.add("not sent: " + why); return; }
         if (paper.gaps) { ClaudeMod.LOGGER.info("[Claude client] not sent: {}, after a line that trips here: {} (Client.send)", c.type().id(), paper.guessed); sent.add("not sent: " + c.type().id() + ", the mod's code before it can't all be run here, so what it says could be wrong"); return; }

@@ -79,6 +79,9 @@ final class PackTry {
             ran
             /item replace entity @s weapon.mainhand with othermod:satchel
             use with othermod:satchel => Two straps.*Empty slots: 0
+            put charm in 0 => put 1 charm in slot 0
+            look => SLOTS: 0: 1 othermod:charm
+            take charm => \\+1 othermod:charm
             press close => No window is open
             /item replace entity @s weapon.mainhand with othermod:almanac
             use with othermod:almanac => Almanac.*Full moon tonight

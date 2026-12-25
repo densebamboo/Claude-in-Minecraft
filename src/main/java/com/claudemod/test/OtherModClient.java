@@ -52,6 +52,7 @@ final class OtherModClient {
     }
     static final class SatchelScreen extends AbstractContainerScreen<OtherModSends.SatchelMenu> {
         SatchelScreen(OtherModSends.SatchelMenu m, Inventory inv, Component title) { super(m, inv, title); }
+        /** Clicks by itself, with the game's own message, as a big mod's chests do. */ @Override protected void slotClicked(net.minecraft.world.inventory.Slot slot, int id, int button, net.minecraft.world.inventory.ClickType how) { if (slot != null) id = slot.index; menu.clicked(id, button, how, minecraft.player); minecraft.player.connection.send(new net.minecraft.network.protocol.game.ServerboundContainerClickPacket(menu.containerId, menu.getStateId(), id, button, how, menu.getCarried().copy(), new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>())); }
         @Override protected void renderBg(GuiGraphics g, float part, int x, int y) { g.drawString(font, "Two straps", 8, 60, -1); }
     }
     /** What only the start of a player's game makes. */

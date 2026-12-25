@@ -17,7 +17,7 @@ public final class ShownStages {
     private ShownStages() {}
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        return switch (stage[0]) { case 2887 -> st2887(stage, t, c, h, level, mock); case 2888 -> st2888(stage, t, c, h, level, mock); case 2936 -> st2936(stage, t, c, h, level, mock); case 3224 -> st3224(stage, t, c, h, level, mock); default -> throw new IllegalStateException("no stage " + stage[0]); };
+        return switch (stage[0]) { case 2887 -> st2887(stage, t, c, h, level, mock); case 2888 -> st2888(stage, t, c, h, level, mock); case 2936 -> st2936(stage, t, c, h, level, mock); case 3224 -> st3224(stage, t, c, h, level, mock); case 3225 -> st3225(stage, t, c, h, level, mock); default -> throw new IllegalStateException("no stage " + stage[0]); };
     }
 
     static String look(ClaudeEntity c, String at) {
@@ -150,5 +150,34 @@ public final class ShownStages {
         CompanionStages.check(say.get("neoforge").contains("kiln.heat = 900 (the mod's own: 1200)") && code.contains("kiln.heat = 900") && !(say.get("neoforge") + code).matches("(?s).*kiln\\.(speed|ratio|apiToken).*"), "the setting that's otherwise here, under the mod and its code: " + say.get("neoforge") + " | " + code.substring(Math.max(0, code.length() - 900)));
         CompanionStages.check(most < 50_000_000L, "a look took " + most / 1_000_000 + " ms");
         CompanionStages.pass(stage, t, most / 1000 + " us at most | " + String.join(" | ", say.values())); return true;
+    }
+
+    /**
+     * Stage 3225 (coop world 12-24: he wanted a whole tree down at once, knew this game has a mod for it, and got a kind of structure called "tree"; "mods" sent him to
+     * a list he doesn't have, and in the end he had to ask how it's set off). A mod that registers nothing (src/standin): it's in the list in its own words, a question
+     * with a word of those names it before anything else, and its code says from its own way in what sets it off.
+     */
+    private static boolean st3225(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(51700, 140, 42000); if (t[0] == 1 || t[0] % 20 == 0) CompanionStages.hold(level, o);
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        if (t[0] == 5) { CompanionStages.pad(level, o, 9, 6); level.setDayTime(6000); mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 6.5, 0f, 0f); CompanionStages.start(c, level, o, -90f); return true; }
+        if (t[0] == 20) knows(c, "code of fellwood"); // (a mod's code is read beside the game)
+        if (t[0] < 80) return true;
+        String told = Hands.inSight(c) + look(c, "around"), mods = knows(c, "mods"), tree = knows(c, "tree felling at once"), felled = knows(c, "how to chop a whole tree"), it = knows(c, "fellwood"), code = knows(c, "code of Fellwood"), gear = knows(c, "ruby gear"), one = knows(c, "felling"); long from = System.nanoTime(); knows(c, "tree felling at once"); long took = System.nanoTime() - from;
+        CompanionStages.clean(c, h, level, mock, new java.util.ArrayList<>());
+        CompanionStages.check(mods.contains("- fellwood: Brings whole trees down at once.") && mods.contains("othermod (") && !mods.contains("instructions"), "the mods, the one that registers nothing in its own words: " + mods);
+        CompanionStages.check(tree.contains("fellwood: Brings whole trees down at once.") && felled.contains("fellwood:") && one.startsWith("failed: ") && one.contains("fellwood:") && (tree.indexOf("structure") < 0 || tree.indexOf("fellwood") < tree.indexOf("structure")), "a question with a word of the mod's own: " + tree + " | " + felled + " | " + one);
+        CompanionStages.check(it.contains("Brings whole trees down at once.") && it.contains("nothing of its own") && it.contains("code of fellwood"), "the mod by its name: " + it);
+        CompanionStages.check(code.contains("BlockEvent.BreakEvent (Fellwood.breaks)") && code.contains(".isCrouching()") && code.contains("ItemTags.AXES") && code.contains("Fellwood.withoutCrouching = false") && code.indexOf("Feller:") < code.indexOf("void ticks("), "what sets it off, by its code, a player's doing first: " + code);
+        String said = mods + tree + felled + one + it + gear; int old = said.indexOf("look_up"), un = told.indexOf("fellwood");
+        CompanionStages.check(old < 0, "a name that isn't his tool's: " + said.substring(Math.max(0, old - 200), Math.max(0, Math.min(said.length(), old + 60))));
+        CompanionStages.check(un < 0 && !gear.contains("Mods here"), "told where nobody asked: " + told.substring(Math.max(0, un - 200), Math.max(0, Math.min(told.length(), un + 60))) + " | " + gear);
+        CompanionStages.check(took < 50_000_000L, "too slow: " + took / 1000 + " us");
+        CompanionStages.pass(stage, t, took / 1000 + " us | " + String.join(" | ", mods, tree, felled, it, code)); return true;
+    }
+    /** What he hears from `know` itself. */
+    private static String knows(ClaudeEntity c, String about) {
+        try { var m = Class.forName("com.claudemod.mind.Tools").getDeclaredMethod("know", com.claudemod.mind.Mind.class, String.class); m.setAccessible(true); return String.valueOf(m.invoke(null, com.claudemod.mind.Mind.of(c), about)); }
+        catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }
 }

@@ -23,7 +23,7 @@ import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 /** His body: one move at a time, by a player's keys. It does what it's told, exactly, and says what came of it. */
 public final class Body {
     /** The tools of his hands, each from its own file. */
-    static final List<Act> ACTS = java.util.stream.Stream.concat(java.util.stream.Stream.of(Walk.GO, Dig.ACT, Tunnel.ACT, Tidy.ACT, Place.ACT, Shut.ACT, Build.ACT, PickUp.ACT, Collect.ACT, Pack.THROW, Pack.HOLD, Box.STORE, Fight.FIGHT, Reflex.STANCE), Hand.ACTS.stream()).toList();
+    static final List<Act> ACTS = java.util.stream.Stream.concat(java.util.stream.Stream.of(Walk.GO, Dig.ACT, Tunnel.ACT, Routine.ACT, Tidy.ACT, Place.ACT, Shut.ACT, Build.ACT, PickUp.ACT, Collect.ACT, Pack.THROW, Pack.HOLD, Box.STORE, Fight.FIGHT, Reflex.STANCE), Hand.ACTS.stream()).toList();
 
     /** A stage's: this body, whatever the config says. */
     public static boolean test;
@@ -35,7 +35,7 @@ public final class Body {
     static boolean theirs(JsonObject in) { return in.has("theirs") && in.get("theirs").getAsBoolean(); }
 
     private final ClaudeEntity g;
-    Move move;
+    Move move; /** The row of his own calls that one is a step of. */ Routine row;
     /** The last one he dug at: one that begins at its end goes on with it. */ Tunnel tunnel;
     public final Reflex reflex; Fall fall; /** What led to his last death, for the one who came back. */ public String fell() { return fall.word; } /** Fall.carried. */ public net.minecraft.world.phys.Vec3 carried() { return fall.carried; }
     /** What was pressed last. */
@@ -97,8 +97,8 @@ public final class Body {
         if (on != null && (feet || was != world || !reflex.fights())) { // (what waits gets no turn: a hoglin that fell past the spot ended a `place`)
             End e; if (was != null && was != world) e = on instanceof Walk w && w.out ? End.done("you're in " + Job.the(world) + " now") : End.cant("you're in " + Job.the(world) + " now, and that was for " + Job.the(was)); else try { e = on.tick(g, k); } catch (RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.error("[Claude body] {} broke (Body.tick)", on.now(), x); e = End.cant("something in your own body broke at it: " + x); k = new Keys(); }
             if (feet) { Keys all = k; k = new Keys(); k.walk = all.walk; k.sprint = all.sprint; k.look = all.look; if (jump != move) stood = g.position(); }
-            else if (e != null) { move = null; Job j = Job.on(g); if (j != null) j.end = e.ok() ? e : because(e);
-                if (jump == null && was == world && g.mind != null) { g.mind.next(); next = move != null; if (next) k = new Keys(); } } // (what he said in one go loses no tick between: stage 3430)
+            else if (e != null) { Move did = move; move = null; if (row != null) e = row.next(g, was == null || was == world || !row.more() ? e : End.cant(e.says()) /* (its spots are that world's) */, did); Job j = Job.on(g); if (j != null && e != null) j.end = e.ok() ? e : because(e);
+                if (jump == null && was == world && g.mind != null) { if (e != null) g.mind.next(); next = move != null; if (next) k = new Keys(); } } // (what he said in one go loses no tick between: stage 3430)
         } else k.look = g.getLookControl().wanted(); /* (whoever speaks to him, a sound: Mind.gaze, Perception) */ } while (next);
         his = k.copy(); boolean waits = on != null && !feet && was == world && reflex.fights();
         reflex.tick(k); if (stands && !reflex.holds()) jump = move; if ((k.slot > 8 /* (the tick he has his pack open: no key takes him on or stops him) */ || k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) && !k.sneak) { boolean hangs = hangs(g); if (hangs || slides()) { k.sneak = true; reflex.because(hangs ? "you hold on: with no key held you'd slide down it" : "standing, you'd slide over the edge there"); } } /* (hangs: between two orders he slid off the end of a vine, 30 down into lava) */ Window.keys(g, k); keys = k; k.press(g); own(his, k, waits); left.tick(g); Client.of(g).lift(); seen.look(g);
@@ -160,7 +160,7 @@ public final class Body {
     /** By itself (going along with someone): no new word of his. */
     public void take(Move m) { take(m, asked); }
     /** at: the tick he said so; it may have waited in line. */
-    public void take(Move m, int at) { move = m; asked = at; stood = g.position(); whys.clear(); }
+    public void take(Move m, int at) { move = m; row = null; asked = at; stood = g.position(); whys.clear(); }
     int asked; final java.util.Set<net.minecraft.world.entity.AreaEffectCloud> clouds = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     /** When he last gave an order, begun or still in line, or said `stop`; and up to when he had read what he was told as he said it. */
     public int word, read;
@@ -169,15 +169,15 @@ public final class Body {
     /** Whose his feet were when he last stood: in the air they stay with that one, or he comes down short of where he leapt to. Stopped, sent elsewhere or set upon, he does the next thing from there; his hands, his eyes and his shield don't wait. */
     private Move jump;
     boolean leaps() { return jump != null; }
-    public void stop() { End e = soon(); Job j = Job.on(g); if (e != null && j != null) j.far = e.says(); move = null; }
+    public void stop() { End e = move == null ? null : move.soon(g); Job j = Job.on(g); if (e != null && j != null) j.far = e.says(); move = null; row = null; }
     public boolean free() { return move == null; }
     /** What he's at, "" when his hands are free. */
-    public String now() { return move == null ? "" : move.now(); }
+    public String now() { return move == null ? "" : (row == null ? "" : row.now() + ": ") + move.now(); }
     public int got() { return move == null ? 0 : move.got(); }
     /** Where it takes him is what he called for: a walk, a tunnel. */
     public boolean goes() { return move instanceof Walk || move instanceof Tunnel || move instanceof Until; }
-    public double left() { return move == null ? -1 : move.left(g); }
-    public End soon() { return move == null ? null : move.soon(g); }
+    public double left() { return move == null || row != null && row.more() ? -1 : move.left(g); }
+    public End soon() { return move == null || row != null && row.more() ? null : move.soon(g); }
 
     /** A fact for his mind. wakes: he hears it now, else with the next thing. */
     /** The job he's on goes till one of those is in sight. */

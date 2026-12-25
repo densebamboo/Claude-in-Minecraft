@@ -158,7 +158,7 @@ public final class Tools {
     static boolean head(String tool) { return List.of("look", "know", "note", "report").contains(tool); }
     /** Does this call wait for his hands? Not a throw to the ground while they're at a job he knows is still running: nobody lays his work down to empty his pack (the dragon run of 12-22: four jobs of 170 to 471 s stopped for it, build_portal from its start again each time; stage 2968). */
     static boolean hands(Mind m, Mind.Call c) { return hands(c.name) && !beside(m, c); }
-    private static boolean beside(Mind m, Mind.Call c) { return c.name.equals("put") && str(c.in, "to").equalsIgnoreCase("ground") && m.hands != null && m.hands != c && m.hands.told && !m.g.isSleeping(); }
+    private static boolean beside(Mind m, Mind.Call c) { return c.name.equals("routine") && !c.in.has("at") || c.name.equals("put") && str(c.in, "to").equalsIgnoreCase("ground") && m.hands != null && m.hands != c && m.hands.told && !m.g.isSleeping(); }
 
     // ------------------------------------------------------------------ running them
 
@@ -197,7 +197,7 @@ public final class Tools {
         c.job = Job.start(g, c.name + (c.in.size() == 0 ? "" : " " + brief(c.in)), asked); c.job.call = c.in; Question.again(g, c.job); g.work.planAfresh(); c.job.price = price; g.commandActive = true; g.lastStep = null; /* (the last job's step is none of this one's: his body put it back on, or judged this one by it) */ // (the body's own rules for work nobody ordered stand aside: what he decided is an order to it, whoever's idea it was)
         return g;
     }
-    private static String brief(JsonObject in) { List<String> v = new ArrayList<>(); for (var e : in.entrySet()) if (!e.getKey().equals("permission")) v.add(e.getValue().isJsonPrimitive() ? e.getValue().getAsString() : e.getValue().toString()); String s = String.join(" ", v); return s.length() > 90 ? s.substring(0, 90) + "..." : s; }
+    public static String brief(JsonObject in) { List<String> v = new ArrayList<>(); for (var e : in.entrySet()) if (!e.getKey().equals("permission")) v.add(e.getValue().isJsonPrimitive() ? e.getValue().getAsString() : e.getValue().toString()); String s = String.join(" ", v); return s.length() > 90 ? s.substring(0, 90) + "..." : s; }
     /** ... and it is these steps, the first one now. */
     private static String steps(Mind m, Mind.Call c, boolean asked, Step... st) {
         ClaudeEntity g = begin(m, c, asked, 0); c.job.ask = Asked.of(g, st);

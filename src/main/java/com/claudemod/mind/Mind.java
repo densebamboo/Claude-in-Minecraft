@@ -312,7 +312,7 @@ public final class Mind {
     Note off;
     final List<Note> notes = new ArrayList<>(); private final java.util.Map<Note, Long> passed = new java.util.HashMap<>();
     /** The whole of it, "" for none. */
-    public String list() { StringBuilder b = new StringBuilder(); int i = 0; for (Note n : notes) b.append(i == 0 ? "\nYour list: " : "; ").append(++i).append(". ").append(n); return b.isEmpty() ? "" : b.append(".").toString(); }
+    public String list() { StringBuilder b = new StringBuilder(); int i = 0; for (Note n : notes) b.append(i == 0 ? "\nYour list: " : "; ").append(++i).append(". ").append(n); return (b.isEmpty() ? "" : b.append(".").toString()) + com.claudemod.body.Routine.names(g); }
     /** Those for every world lie outside all of them, by his name. */
     void everywhere() { if (com.claudemod.entity.life.CombatLog.botLog(g) == null) return; var l = new com.google.gson.JsonArray(); for (Note n : notes) if (n.everywhere) l.add(n.text); var o = new JsonObject(); o.add("lines", l); com.claudemod.entity.life.LearnedStore.save(g.getGameProfile().getName(), com.claudemod.entity.life.LearnedStore.Kind.RECORD, "notes", o); }
     /** What was said since he last lay down or was left alone, theirs and his: the game keeps it, so no shortening of his own talk takes any of it. */

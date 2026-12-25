@@ -28,7 +28,7 @@ public final class LearnedStore {
 
     /** The kinds of learned things, each its own folder. */
     public enum Kind {
-        BLUEPRINT("blueprints"), SKILL("skills"), RECORD("records") /* (his fight record, combat.jsonl: CombatLog) */;
+        BLUEPRINT("blueprints"), SKILL("skills"), ROUTINE("routines"), RECORD("records") /* (his fight record, combat.jsonl: CombatLog) */;
         public final String dir;
         Kind(String dir) { this.dir = dir; }
     }

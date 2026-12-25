@@ -92,7 +92,7 @@ final class Dig implements Move {
         return null;
     }
     /** Two seconds and more by hand: how long, before he's at it. (48 jungle logs so, 12-23, with twelve on him and no axe: he had never heard what one takes.) */
-    private void slow(ClaudeEntity g) { ItemStack t = g.getInventory().getItem(Math.max(0, tool(g, was, with))); double one = ticks(g, was, was.getDestroySpeed(g.level(), at), t); if (one >= 40 && t.getDestroySpeed(was) <= 1 && !com.claudemod.mind.Mind.of(g).warned("by hand " + was.getBlock())) Body.tell(g, Way.name(was).replace(' ', '_') + " takes you " + Math.round(one / 20) + " s a block by hand" + (with == null ? ", nothing on you is quicker." : "."), false); }
+    private void slow(ClaudeEntity g) { ItemStack t = g.getInventory().getItem(Math.max(0, tool(g, was, with))); double one = ticks(g, was, was.getDestroySpeed(g.level(), at), t); if (one >= 40 && t.getDestroySpeed(was) <= 1 && !com.claudemod.mind.Mind.of(g).warned("by hand " + was.getBlock())) Body.tell(g, Way.name(was).replace(' ', '_') + " takes you " + Math.round(one / 20) + " s a block by hand" + (with != null ? "." : Body.of(g).reflex.spare.isEmpty() ? ", nothing on you is quicker." : ", nothing on you that you don't spare is quicker."), false); }
     private Vec3 stand;
     /** afloat: he digs it so, there's no ground for it. deep: that's what kept him from it, here or at a spot he looked at. */
     private boolean afloat, deep, near = true; private int dives, air, shy;
@@ -176,11 +176,12 @@ final class Dig implements Move {
     /** What his crosshair is on when he looks at that point. */
     static BlockHitResult clip(ClaudeEntity g, Vec3 eye, Vec3 to) { return g.level().clip(new ClipContext(eye, to.add(to.subtract(eye).normalize()), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, g)); }
 
-    /** The slot of what gets its drop and is quickest at it, at the same pace what's on his bar and doesn't wear down on it, his hand's before the others; `with`: only that. -1: it isn't on him. */
+    /** The slot of what gets its drop and is quickest at it, at the same pace what's on his bar and doesn't wear down on it, his hand's before the others; what he spares (`stance`) only if nothing else gets it; `with`: only that. -1: it isn't on him. */
     static int tool(ClaudeEntity g, BlockState s, String with) {
         var inv = g.getInventory(); int best = -1; double most = 0; boolean wears = s.getDestroySpeed(g.level(), g.blockPosition()) != 0;
         for (int n = -1; n < 36; n++) { int i = n < 0 ? inv.selected : n; ItemStack t = inv.getItem(i); if (with != null && !named(t, with)) continue;
-            double v = 1 / ticks(g, s, 1, t) + (gets(s, t) ? 1000 : 0) - (i > 8 ? 2e-6 : wears && t.isDamageableItem() ? 1e-6 : 0); if (best < 0 || v > most + 1e-9) { best = i; most = v; } }
+            double v = 1 / ticks(g, s, 1, t) + (gets(s, t) ? 1000 : 0) - (i > 8 ? 2e-6 : wears && t.isDamageableItem() ? 1e-6 : 0); if (best >= 0 && v <= most + 1e-9) continue;
+            if (with == null && Body.of(g).reflex.spares(t)) v -= 500; /* (asked last: a way asks this for each block, and names cost) */ if (best < 0 || v > most + 1e-9) { best = i; most = v; } }
         return best;
     }
     static boolean gets(BlockState s, ItemStack t) { return !s.requiresCorrectToolForDrops() || t.isCorrectToolForDrops(s); }

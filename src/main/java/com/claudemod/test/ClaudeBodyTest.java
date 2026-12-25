@@ -36894,7 +36894,18 @@ public final class ClaudeBodyTest {
             check(table != null && table.contains("becomes a fletcher"), "the fletching table's card doesn't say it is a job block: " + table);
             check(stick != null && stick.contains("a fletcher (novice) gives 1 emerald for 32 stick"), "a stick's card doesn't say who pays for sticks: " + stick);
             check(dirt != null && !dirt.contains("Villagers trade it"), "dirt's card talks of villager trades: " + dirt);
-            pass(stage, t, "villager trades and job blocks read off the game's tables: on the arrow's, the stick's and the fletching table's cards");
+            java.util.function.Function<String, String> card = n -> String.valueOf(com.claudemod.director.Knowledge.card(level, n)); // (coop world 12-24: "does pineapple need water to grow?" "not sure, the game doesn't say")
+            check(card.apply("sugar_cane").contains("stands only on ") && card.apply("sugar_cane").contains(", with water right beside that block; grows by itself"), "sugar cane's card doesn't say it needs water: " + card.apply("sugar_cane"));
+            check(card.apply("wheat_seeds").contains("stands only on farmland, no water needed for that; grows by itself with time; takes bone meal") && card.apply("wheat_seeds").contains(", ripe (age 7) wheat"), "wheat seeds' card: " + card.apply("wheat_seeds"));
+            check(card.apply("cactus").contains("stands only on sand, suspicious_sand, red_sand") && card.apply("nether_wart").contains("stands only on soul_sand"), "cactus and nether wart: " + card.apply("cactus") + " / " + card.apply("nether_wart"));
+            check(!card.apply("stone").contains("stands only") && !card.apply("torch").contains("stands only") && !card.apply("red_mushroom").contains("stands only") && !card.apply("stick").contains("stands only"), "what bare stone bears is told where it stands: " + card.apply("stone") + " / " + card.apply("torch") + " / " + card.apply("red_mushroom"));
+            java.util.function.Function<String, String> code = k -> com.claudemod.director.Code.of(level, k); String bush = code.apply("sweet berries"), one = code.apply("SweetBerryBushBlock.randomTick"); // (the user, 12-24: "he should be able to read the mod's own code")
+            check(bush.startsWith("class net.minecraft.world.level.block.SweetBerryBushBlock extends BushBlock") && bush.contains("nextInt(5)") && bush.contains(".getRawBrightness(pos.above(), 0) < 9 goto L"), "the code of sweet berries: " + bush);
+            check(one.contains("randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random)") && !one.contains("canSurvive") && one.length() < 1200, "one method of it: " + one);
+            String two = code.apply("SweetBerryBushBlock.isRandomlyTicking"); check(two.replaceAll("\\s+", " ").contains(" >= 3 goto L1 leaves 1, goto L2 L1: leaves 0 L2: return either(") && !two.contains("either(0 | either"), "which way gives which: " + two);
+            check(code.apply("BushBlock").contains("BlockTags.DIRT: #minecraft:dirt = dirt, grass_block") && code.apply("Mind").startsWith("failed: that's your own body's") && code.apply("no such thing").startsWith("failed: no item"), "a tag, his own body, a name of nothing: " + code.apply("BushBlock") + " / " + code.apply("Mind") + " / " + code.apply("no such thing"));
+            long began = System.nanoTime(); String big = code.apply("EnderDragon"); check(big.length() > 5000 && big.length() < 9000 && big.contains("Left out for length: ") && System.nanoTime() - began < 200_000_000L, "a big class: " + big.length() + " letters, " + (System.nanoTime() - began) / 1_000_000 + " ms: " + big);
+            pass(stage, t, "villager trades and job blocks read off the game's tables: on the arrow's, the stick's and the fletching table's cards; what a plant stands on, and what it gives ripe: sugar cane " + card.apply("sugar_cane"));
         }
         return true;
     }

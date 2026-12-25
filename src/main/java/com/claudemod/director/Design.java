@@ -76,11 +76,11 @@ public final class Design {
     static List<String> wontStay(ServerLevel level, Map<BlockPos, BlockState> at) {
         int ground = Integer.MAX_VALUE; for (BlockPos p : at.keySet()) ground = Math.min(ground, p.getY());
         final int g0 = ground; List<String> out = new ArrayList<>();
-        Stand whole = new Stand(level, p -> at.containsKey(p) ? at.get(p) : p.getY() < g0 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
+        Stand whole = new Stand(level, 15, p -> at.containsKey(p) ? at.get(p) : p.getY() < g0 ? Blocks.STONE.defaultBlockState() : Blocks.AIR.defaultBlockState());
         for (var e : at.entrySet()) {
             BlockPos p = e.getKey(); BlockState s = e.getValue(); if (s.isAir()) continue;
             try {
-                if (s.canSurvive(whole, p) || !s.canSurvive(new Stand(level, q -> q.equals(p) ? s : Blocks.STONE.defaultBlockState()), p)) continue;
+                if (s.canSurvive(whole, p) || !s.canSurvive(new Stand(level, 15, q -> q.equals(p) ? s : Blocks.STONE.defaultBlockState()), p)) continue;
             } catch (RuntimeException ex) { continue; } // (a mod's block that wants a real level: the build finds out)
             List<String> by = new ArrayList<>();
             for (Direction d : Direction.Plane.HORIZONTAL) { BlockState n = whole.getBlockState(p.relative(d)); if (!n.isAir()) by.add(d.getName() + " " + BuiltInRegistries.BLOCK.getKey(n.getBlock()).getPath()); }
@@ -90,8 +90,22 @@ public final class Design {
         return out;
     }
 
+    /** What a plant stands on: every block there is, tried under it with the game's own rule (canSurvive), dry and with water beside that block, in light and in the dark. "" for what bare stone bears too, and for what isn't borne from below. (Coop world 12-24: "does pineapple need water to grow?", and its card said only what digs it up.) */
+    static String standsOn(ServerLevel level, net.minecraft.world.level.block.Block b) {
+        BlockState s = b.defaultBlockState(); BlockPos at = new BlockPos(0, 64, 0), low = at.below();
+        java.util.function.BiPredicate<Integer, BlockState> bears = (way, ground) -> { try { return s.canSurvive(new Stand(level, way < 2 ? 15 : 0, p -> p.equals(at) ? s : p.equals(low) ? ground : p.getY() >= at.getY() ? Blocks.AIR.defaultBlockState() : way % 2 == 1 && p.distManhattan(low) == 1 ? Blocks.WATER.defaultBlockState() : Blocks.STONE.defaultBlockState()), at); } catch (RuntimeException e) { return false; } }; // (a mod's block that wants a real level)
+        for (int way = 0; way < 4; way++) if (bears.test(way, Blocks.STONE.defaultBlockState())) return "";
+        for (int way = 0; way < 4; way++) { final int w = way;
+            List<String> on = BuiltInRegistries.BLOCK.stream().map(net.minecraft.world.level.block.Block::defaultBlockState).filter(g -> !g.isAir() && !g.is(b) && bears.test(w, g)).map(g -> Knowledge.id(g.getBlock())).distinct().toList();
+            if (!on.isEmpty()) return "; stands only on " + String.join(", ", on.subList(0, Math.min(10, on.size()))) + (on.size() > 10 ? " and " + (on.size() - 10) + " more like them" : "") + (way % 2 == 1 ? ", with water right beside that block" : ", no water needed for that") + (way > 1 ? ", in the dark" : "") + (s.isRandomlyTicking() ? "; grows by itself with time" : "") + (b instanceof net.minecraft.world.level.block.BonemealableBlock ? "; takes bone meal" : "");
+        }
+        return "";
+    }
+
     /** A made-up stretch of world for canSurvive: the blocks are the design's, everything that isn't a block is the real level's. */
-    private record Stand(ServerLevel w, java.util.function.Function<BlockPos, BlockState> blocks) implements net.minecraft.world.level.LevelReader {
+    private record Stand(ServerLevel w, int light, java.util.function.Function<BlockPos, BlockState> blocks) implements net.minecraft.world.level.LevelReader {
+        public int getRawBrightness(BlockPos p, int less) { return Math.max(0, light - less); }
+        public int getBrightness(net.minecraft.world.level.LightLayer l, BlockPos p) { return light; }
         public BlockState getBlockState(BlockPos p) { return blocks.apply(p); }
         public net.minecraft.world.level.material.FluidState getFluidState(BlockPos p) { return blocks.apply(p).getFluidState(); }
         public net.minecraft.world.level.block.entity.BlockEntity getBlockEntity(BlockPos p) { return null; }

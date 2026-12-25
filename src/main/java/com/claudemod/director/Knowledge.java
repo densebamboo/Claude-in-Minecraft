@@ -263,8 +263,9 @@ public final class Knowledge {
     }
 
     /** Broken with a plain tool of the kind it takes (no silk touch), does this block give the item? Tried a few times: some drops are a chance. */
-    static boolean givesPlain(ServerLevel level, Block b, Item item) {
-        BlockState s = b.defaultBlockState(); int t = pickTier(s);
+    static boolean givesPlain(ServerLevel level, Block b, Item item) { return givesPlain(level, b.defaultBlockState(), item); }
+    private static boolean givesPlain(ServerLevel level, BlockState s, Item item) {
+        int t = pickTier(s);
         ItemStack tool = new ItemStack(t >= 0 ? PICKS[t] : s.is(BlockTags.MINEABLE_WITH_AXE) ? Items.IRON_AXE : s.is(BlockTags.MINEABLE_WITH_SHOVEL) ? Items.IRON_SHOVEL : s.is(BlockTags.MINEABLE_WITH_HOE) ? Items.IRON_HOE : Items.IRON_PICKAXE);
         try { for (int k = 0; k < 24; k++) for (ItemStack d : Block.getDrops(s, level, BlockPos.ZERO, null, null, tool)) if (d.is(item)) return true; } catch (RuntimeException e) { return false; }
         return false;
@@ -575,6 +576,10 @@ public final class Knowledge {
             sb.append(block.defaultDestroyTime() < 0 ? "can't be broken" : "dug with " + tool(s));
             Set<Item> d = blockDrops.getOrDefault(block, Set.of()); List<String> dn = new ArrayList<>(); for (Item i : d) if (dn.size() < 5 && givesPlain(level, block, i)) dn.add(id(i));
             if (!dn.isEmpty()) sb.append(", gives ").append(String.join(", ", dn));
+            for (var q : s.getProperties()) if (q instanceof net.minecraft.world.level.block.state.properties.IntegerProperty a && a.getName().equals("age")) { // (grown up it gives something else: wheat, not its seeds)
+                int max = java.util.Collections.max(a.getPossibleValues()); List<String> ripe = new ArrayList<>(); for (Item i : d) if (!dn.contains(id(i)) && givesPlain(level, s.setValue(a, max), i)) ripe.add(id(i));
+                if (!ripe.isEmpty()) sb.append(", ripe (age ").append(max).append(") ").append(String.join(", ", ripe)); }
+            sb.append(Design.standsOn(level, block));
             if (block instanceof net.minecraft.world.level.block.EntityBlock) sb.append("; it holds something or does work: use_on it to see what it opens");
             { String job = jobOf(level, block); if (!job.isEmpty()) sb.append("; a villager's job block: one with no job that can walk to a free one (or has it right beside it, when it can't walk) becomes a ").append(job); }
             { Integer oy = oreY(level, block); if (oy != null) sb.append("; an ore in the rock, thickest around y ").append(oy).append(" (strip_mine ").append(BuiltInRegistries.BLOCK.getKey(block).getPath()).append(" digs for it at that level)"); }

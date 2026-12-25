@@ -245,13 +245,15 @@ public final class ClientEcho {
 
     /** Every mod's classes: which file each is in, and which extend or implement it (from the scan the loader keeps of every mod file). Made on the reader's thread, once. */
     private static Map<String, net.neoforged.neoforgespi.locating.IModFile> home; private static Map<String, List<String>> kids;
-    private static void index() {
+    static synchronized void index() {
         if (home != null) return; Map<String, net.neoforged.neoforgespi.locating.IModFile> in = new HashMap<>(); kids = new HashMap<>();
         for (var f : net.neoforged.fml.ModList.get().getModFiles()) for (var cd : f.getFile().getScanResult().getClasses()) { String n = cd.clazz().getInternalName(); if (in.putIfAbsent(n, f.getFile()) != null || ClientCode.game(n)) continue;
             if (cd.parent() != null) kids.computeIfAbsent(cd.parent().getInternalName(), k -> new ArrayList<>()).add(n); for (var i : cd.interfaces()) kids.computeIfAbsent(i.getInternalName(), k -> new ArrayList<>()).add(n); }
         home = in;
     }
-    private static byte[] bytes(String cls) {
+    static boolean home(String cls) { return home.containsKey(cls); }
+    static java.util.stream.Stream<String> homes() { return home.keySet().stream(); }
+    static byte[] bytes(String cls) {
         if (cls.indexOf(':') >= 0) return null; var f = home.get(cls); String file = cls + ".class"; ClassLoader mods = ClaudeMod.class.getClassLoader();
         try { var p = f == null ? null : f.findResource(file); if (p != null && java.nio.file.Files.exists(p)) return java.nio.file.Files.readAllBytes(p);
             try (var in = mods.getResourceAsStream(file)) { if (in != null) return in.readAllBytes(); }

@@ -27,8 +27,8 @@ public final class Routine implements Move {
         + "\"at\":{\"type\":\"string\",\"description\":\"to do it: where it starts, x y z\"},\"facing\":{\"type\":\"string\",\"enum\":[\"north\",\"east\",\"south\",\"west\"],\"description\":\"to do it: which way forward is\"},\"step\":{\"type\":\"integer\",\"description\":\"begin with that call of it; left out: the first\"}," + Body.THEIRS + "}}", Routine::of);
 
     private record Step(String tool, JsonObject in) { @Override public String toString() { return "`" + tool + "` " + Tools.brief(in); } }
-    private final Mind m; private final String name; private final List<Step> steps; private int at; private final List<String> said = new ArrayList<>();
-    private Routine(Mind m, String name, List<Step> steps, int at) { this.m = m; this.name = name; this.steps = steps; this.at = at; }
+    private final Mind m; private final String name, from; private final List<Step> steps; private int at; private final List<String> said = new ArrayList<>();
+    private Routine(Mind m, String name, String from, List<Step> steps, int at) { this.m = m; this.name = name; this.from = from; this.steps = steps; this.at = at; }
 
     private static Object of(Mind m, JsonObject in) {
         String name = Tools.str(in, "name"), bot = m.g.getGameProfile().getName(); if (name.isBlank()) return names(m.g).isEmpty() ? "You have none." : names(m.g).strip();
@@ -36,20 +36,20 @@ public final class Routine implements Move {
         if (in.has("calls")) {
             JsonArray calls = in.getAsJsonArray("calls"); if (calls.isEmpty()) return kept != null && LearnedStore.delete(bot, KIND, name) ? "\"" + name + "\" is gone." : none(m.g, name);
             try { steps(calls, with, BlockPos.ZERO, Direction.NORTH); } catch (IllegalArgumentException e) { return "failed: nothing kept. " + e.getMessage(); }
-            said = "Kept" + (kept == null ? "" : ", in place of " + title(kept)) + ": "; kept = new JsonObject(); kept.addProperty("name", name); kept.add("with", with); kept.add("calls", calls); if (!LearnedStore.save(bot, KIND, name, kept)) return "failed: it couldn't be written down.";
+            said = "Kept" + (kept == null ? "" : ", in place of " + title(m.g, kept)) + ": "; if (kept == null) kept = new JsonObject(); kept.addProperty("name", name); kept.add("with", with); kept.add("calls", calls); if (!LearnedStore.save(bot, KIND, name, kept)) return "failed: it couldn't be written down.";
         } else if (kept == null) return none(m.g, name);
-        JsonObject has = kept.getAsJsonObject("with"); if (!does) return said.isEmpty() ? title(kept) + ": " + kept.get("calls") : said + title(kept) + ", " + kept.getAsJsonArray("calls").size() + " calls.";
+        JsonObject has = kept.getAsJsonObject("with"); if (!does) return said.isEmpty() ? title(m.g, kept) + ": " + kept.get("calls") : said + title(m.g, kept) + "; " + kept.getAsJsonArray("calls").size() + " calls.";
         BlockPos at = Hand.xyz(Tools.str(in, "at")); if (at == null) return "failed: `at` takes x y z, whole numbers."; Direction to = Direction.byName(Tools.str(in, "facing").toLowerCase(java.util.Locale.ROOT)); if (to == null || to.getAxis().isVertical()) return "failed: `facing` takes north, east, south or west.";
-        for (String k : with.keySet()) if (!has.has(k)) return "failed: there's no " + k + " in it: " + title(kept) + "."; JsonObject all = has.deepCopy(); with.entrySet().forEach(e -> all.add(e.getKey(), e.getValue()));
+        for (String k : with.keySet()) if (!has.has(k)) return "failed: there's no " + k + " in it: " + title(m.g, kept) + "."; JsonObject all = has.deepCopy(); with.entrySet().forEach(e -> all.add(e.getKey(), e.getValue()));
         try {
             List<Step> steps = steps(kept.getAsJsonArray("calls"), all, at, to); if (Body.theirs(in)) steps.forEach(s -> s.in.addProperty("theirs", true)); int from = in.has("step") ? in.get("step").getAsInt() : 1;
-            return from < 1 || from > steps.size() ? "failed: it has the steps 1 to " + steps.size() + "." : new Routine(m, name, steps, from - 1);
+            return from < 1 || from > steps.size() ? "failed: it has the steps 1 to " + steps.size() + "." : new Routine(m, name, Job.xyz(at), steps, from - 1);
         } catch (IllegalArgumentException e) { return "failed: " + e.getMessage(); }
     }
     private static String none(ClaudeEntity g, String name) { return "failed: you have no routine called " + name + "." + names(g); }
-    private static String title(JsonObject kept) { JsonObject with = kept.getAsJsonObject("with"); return kept.get("name").getAsString() + (with.isEmpty() ? "" : " (" + with.entrySet().stream().map(e -> e.getKey() + " " + e.getValue().getAsString()).collect(Collectors.joining(", ")) + ")"); }
+    private static String title(ClaudeEntity g, JsonObject kept) { JsonObject with = kept.getAsJsonObject("with"); return kept.get("name").getAsString() + (with.isEmpty() ? "" : " (" + with.entrySet().stream().map(e -> e.getKey() + " " + e.getValue().getAsString()).collect(Collectors.joining(", ")) + ")") + (here(g, kept) ? ", " + times(kept.get("done").getAsInt()) + ", " + (kept.has("step") ? "one more at step " + kept.get("step").getAsInt() + " of " + kept.getAsJsonArray("calls").size() + ", begun at " : "the last at ") + kept.get("last").getAsString() : ""); }
     /** His own, by name, with what holds in them; "" for none. */
-    public static String names(ClaudeEntity g) { return !Body.on() ? "" : LearnedStore.all(g.getGameProfile().getName(), KIND).stream().map(Routine::title).collect(Collectors.collectingAndThen(Collectors.joining(", "), s -> s.isEmpty() ? "" : "\nRoutines of yours: " + s + ".")); }
+    public static String names(ClaudeEntity g) { return !Body.on() ? "" : LearnedStore.all(g.getGameProfile().getName(), KIND).stream().map(o -> title(g, o)).collect(Collectors.collectingAndThen(Collectors.joining("; "), s -> s.isEmpty() ? "" : "\nRoutines of yours: " + s + ".")); }
 
     private static List<Step> steps(JsonArray calls, JsonObject with, BlockPos at, Direction to) {
         List<Step> out = new ArrayList<>();
@@ -95,11 +95,18 @@ public final class Routine implements Move {
     /** Each is the move in his hands in its turn, like any order of his: what looks at that (his reflexes, what he hears on the way) finds the step, not a row of them. */
     private End begin(ClaudeEntity g) {
         for (; at < steps.size(); ) {
-            Step s = steps.get(at); Object o; try { o = Body.make(m, s.tool, s.in); } catch (RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude body] {}, {} threw (Routine.begin)", now(), s, x); o = "failed: the tool couldn't take that (" + x.getClass().getSimpleName() + ")"; } Body b = Body.of(g); if (o instanceof Move v) { b.take(v); b.row = this; Job j = Job.on(g); if (j != null) { j.said.clear(); Job.said(g, b.now()); } return null; }
+            count(g, false); Step s = steps.get(at); Object o; try { o = Body.make(m, s.tool, s.in); } catch (RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude body] {}, {} threw (Routine.begin)", now(), s, x); o = "failed: the tool couldn't take that (" + x.getClass().getSimpleName() + ")"; } Body b = Body.of(g); if (o instanceof Move v) { b.take(v); b.row = this; Job j = Job.on(g); if (j != null) { j.said.clear(); Job.said(g, b.now()); } return null; }
             String says = o.toString(); com.claudemod.ClaudeMod.LOGGER.info("[Claude body] {}, {}: {} (Routine.begin)", now(), s, says); if (says.startsWith("failed")) return stops(says.replaceFirst("^failed: ?", "")); done(says);
         }
-        return End.done("all " + at + " steps done" + (said.isEmpty() ? "" : ". " + String.join("; ", said)));
+        return End.done("all " + at + " steps done; " + times(count(g, true)) + (said.isEmpty() ? "" : ". " + String.join("; ", said)));
     }
+    /** How often it's done in this world, where last, and how far it is: nothing else counts for him, and what he last said of it is hours old. */
+    private int count(ClaudeEntity g, boolean over) {
+        String bot = g.getGameProfile().getName(); JsonObject o = LearnedStore.load(bot, KIND, name); if (o == null) return 1; /* (dropped meanwhile) */ int done = (here(g, o) ? o.get("done").getAsInt() : 0) + (over ? 1 : 0);
+        o.addProperty("done", done); o.addProperty("world", g.serverLevel().getSeed()); if (over) o.remove("step"); else o.addProperty("step", at + 1); o.addProperty("last", from + ", day " + (g.serverLevel().getDayTime() / 24000 + 1)); LearnedStore.save(bot, KIND, name, o); return done;
+    }
+    private static boolean here(ClaudeEntity g, JsonObject kept) { return kept.has("world") && kept.get("world").getAsLong() == g.serverLevel().getSeed(); }
+    private static String times(int n) { return "done " + (n == 1 ? "once" : n + " times") + " in this world"; }
     private void done(String says) { if (!says.isEmpty()) said.add(steps.get(at).tool + ": " + says); at++; }
     private End stops(String why) { return End.cant("it stopped at step " + (at + 1) + ", " + steps.get(at) + ": " + why); }
 }

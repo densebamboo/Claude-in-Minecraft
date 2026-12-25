@@ -120,7 +120,10 @@ final class Dig implements Move {
         if (s.getShape(g.level(), at).isEmpty()) return "there's nothing to break at " + Job.xyz(at) + ": " + Way.name(s);
         if (s.getDestroySpeed(g.level(), at) < 0) return "nothing breaks the " + Way.name(s) + " at " + Job.xyz(at);
         String stays = theirs ? null : Owners.stays(g, at); if (stays != null) return "the " + Way.name(s) + " at " + Job.xyz(at) + " is " + stays + " and stands as it was";
-        return tool(g, s, with) < 0 ? "there's no " + with + " on you" : null;
+        int n = tool(g, s, with); if (n < 0) return "there's no " + with + " on you"; ItemStack t = g.getInventory().getItem(n);
+        // (an ore that gives nothing so: broken before he could answer a word about it, so it waits for his second)
+        if (!says || !s.is(net.neoforged.neoforge.common.Tags.Blocks.ORES) || gets(s, t) || com.claudemod.mind.Mind.of(g).warned("gives nothing " + Job.xyz(at))) return null;
+        ItemStack b = g.getInventory().getItem(tool(g, s, null)); return "the " + Way.name(s) + " at " + Job.xyz(at) + " still stands: with " + (t.isEmpty() ? "a bare hand" : "your " + Job.id(t.getItem())) + " it gives nothing, " + (gets(s, b) ? "your " + Job.id(b.getItem()) + " gets what's in it" : "and nothing on you gets what's in it") + ". `dig` it again and it goes all the same";
     }
     /** Only leaves, grass or snow between him and it, as thin as his hand goes through: the first of them, to go before it. */
     static BlockHitResult through(ClaudeEntity g, Vec3 eye, BlockPos at, boolean theirs) {

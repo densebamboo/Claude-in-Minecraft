@@ -434,16 +434,16 @@ final class PlaceStages {
         return true;
     }
 
-    /** 3452: two torches on walls across from each other, set down by the name the look gives them. Each stands on its wall, and a look says of both which way they hang: one that hangs as the game has it by default was only "wall_torch", and he took it for the other wall's. */
+    /** 3452: two torches on walls across from each other, set down by the name the look gives them, and by the item's. Each stands on its wall, and a look says of both which way they hang: one that hangs as the game has it by default was only "wall_torch", and he took it for the other wall's. */
     static boolean st3452(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = MindStages.scene(t, 64000, c, h, level, mock); int k = t[0] - 20; if (k < 0) return true; BlockPos south = o.offset(3, 1, 0), north = o.offset(4, 1, 0);
         if (k == 0) { com.claudemod.body.Body.test = true; heard = ""; fill(level, o.offset(2, 0, -1), o.offset(5, 2, -1), Blocks.STONE); fill(level, o.offset(2, 0, 1), o.offset(5, 2, 1), Blocks.STONE); c.getInventory().add(new ItemStack(Items.TORCH, 4));
-            MindStages.lead(said -> { heard = said; return said.contains("two lights") ? MindStages.call("p1", "place", "\"item\":\"wall_torch[facing=south]\",\"at\":\"" + MindStages.xyz(south) + "\"") + "," + MindStages.call("p2", "place", "\"item\":\"wall_torch[facing=north]\",\"at\":\"" + MindStages.xyz(north) + "\"")
+            MindStages.lead(said -> { heard = said; return said.contains("two lights") ? MindStages.call("p1", "place", "\"item\":\"wall_torch[facing=south]\",\"at\":\"" + MindStages.xyz(south) + "\"") + "," + MindStages.call("p2", "place", "\"item\":\"torch[facing=north]\",\"at\":\"" + MindStages.xyz(north) + "\"")
                 : said.contains("how do they") ? MindStages.call("l1", "look", "\"at\":\"" + MindStages.xyz(o.offset(2, 0, -1)) + " " + MindStages.xyz(o.offset(5, 2, 1)) + "\"") : ""; }); }
         if (k == 10) com.claudemod.llm.ChatListener.respond(mock[0], "two lights in there, please", false); if (k == 240) com.claudemod.llm.ChatListener.respond(mock[0], "how do they hang", false); if (k < 300) return true;
         var torch = Blocks.WALL_TORCH.defaultBlockState(); var way = net.minecraft.world.level.block.WallTorchBlock.FACING; String no = level.getBlockState(south).equals(torch.setValue(way, Direction.SOUTH)) && level.getBlockState(north).equals(torch.setValue(way, Direction.NORTH)) ? "" : "they stand as " + level.getBlockState(south) + " and " + level.getBlockState(north) + "; ";
         level.setBlock(south, torch.setValue(way, Direction.SOUTH), 2); level.setBlock(north, torch.setValue(way, Direction.NORTH), 2); if (k == 300) com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 3452 heard: {}", heard);
         ClaudeBodyTest.check(no.isEmpty() && heard.contains("wall_torch[facing=south]") && heard.contains("wall_torch[facing=north]"), no + "he sees: " + heard);
-        com.claudemod.body.Body.test = false; fill(level, o.offset(2, 0, -1), o.offset(5, 2, 1), Blocks.AIR); MindStages.done(stage, t, c, level, o, "both by their own names, and each said to hang as it does"); return true;
+        com.claudemod.body.Body.test = false; fill(level, o.offset(2, 0, -1), o.offset(5, 2, 1), Blocks.AIR); MindStages.done(stage, t, c, level, o, "by the block's name and by the item's, and each said to hang as it does"); return true;
     }
 }

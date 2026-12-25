@@ -133,9 +133,9 @@ public final class PlayerActivityListener {
     public static void onDamage(LivingDamageEvent.Post e) {
         if (e.getEntity() instanceof net.minecraft.world.entity.monster.piglin.AbstractPiglin pg && e.getSource().getEntity() instanceof ClaudeEntity g) // ponytail: live 16:49 piglins turned on him in gold and killed him, cause unlogged: every piglin he hurts, and with what
             com.claudemod.ClaudeMod.LOGGER.info("[Claude piglin] he hurt a {} for {} ({}, by {}) doing {}", pg.getType().getDescription().getString(), e.getNewDamage(), e.getSource().getMsgId(), e.getSource().getDirectEntity() == g ? "his hand" : e.getSource().getDirectEntity() == null ? "nothing" : e.getSource().getDirectEntity().getType().getDescription().getString(), g.currentTask == null ? "nothing" : g.currentTask);
+        com.claudemod.entity.life.News.blow(e.getEntity(), e.getNewDamage(), e.getSource());
         if (e.getEntity() instanceof ServerPlayer p) {
             float dmg = e.getNewDamage();
-            com.claudemod.entity.life.News.hurt(p, dmg, e.getSource());
             if (dmg >= 4.0f) {
                 // Don't log "you took damage from Claude" -- the LLM would say "you took damage from me"
                 Entity attacker = e.getSource().getEntity();

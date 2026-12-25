@@ -86,9 +86,10 @@ public final class ChatListener {
     }
 
     /** Something happened with the person he's with, and nobody said a word (News): put to his brain as their chat is, at once, so he can speak, act, both or neither. No rule acts for him. */
-    public static void happened(ServerPlayer player, String what) {
+    public static void happened(ServerPlayer player, String what, boolean wakes) {
         if (!ClaudeLife.brain() || ClaudeEntity.activeFor(player).isEmpty()) return;
-        if (com.claudemod.mind.Mind.leads()) { com.claudemod.mind.Mind.of(ClaudeEntity.activeFor(player).get()).event("[world] About " + player.getGameProfile().getName() + ": " + what + ".", true); return; }
+        if (com.claudemod.mind.Mind.leads()) { com.claudemod.mind.Mind.of(ClaudeEntity.activeFor(player).get()).event("[world] About " + player.getGameProfile().getName() + ": " + what + ".", wakes); return; }
+        if (!wakes) return; // (the old head has nothing for it to ride along with)
         com.claudemod.ClaudeMod.LOGGER.info("[Claude news] {}: his brain is asked (ChatListener.happened)", what);
         final UUID id = player.getUUID();
         ClaudeApi.happened(player, what, ClaudeChat.truthFor(player, what)).whenComplete((reply, err) -> player.server.execute(() -> {

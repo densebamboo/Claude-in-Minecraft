@@ -131,6 +131,14 @@ final class Client implements Paper.World {
         out.add(() -> { var code = Mods.of(cls); if (code == null) return false; boolean onto = Arrays.stream(with).anyMatch(net.minecraft.world.item.context.UseOnContext.class::isInstance); for (String[] by : code.shows()) { at(cls); if (onto != by[2].contains("/UseOnContext;") || !paper.line(cls).contains(by[0]) || paper.find(cls, by[1], by[2]) instanceof Paper.M f && !f.in().name.equals(by[0])) continue; start(code); Paper.M f = paper.find(by[0], by[1], by[2]); Object[] a = given(by[2], null); Type[] t = Type.getArgumentTypes(by[2]);
                 for (int i = 0; i < t.length; i++) if (t[i].getSort() == Type.OBJECT && paper.real(t[i].getInternalName()) instanceof Class<?> k) for (Object o : with) if (k.isInstance(o)) a[i] = o; if (f != null) run("a right-click on " + cls, () -> paper.run(f, on, a)); } return true; });
     }
+    /** A listener of a mod's took his click before the block got it: his own game hears of it too, and then that he let go of the button (that is when some send what the click was for: a filter, set only then). */
+    void clicked(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) {
+        Set<String> of = new LinkedHashSet<>(); for (Object o : new Object[] {p.level().getBlockState(e.getPos()).getBlock(), p.level().getBlockEntity(e.getPos())}) if (o != null) for (Class<?> k = o.getClass(); k != null; k = k.getSuperclass()) if (!Mods.game(Type.getInternalName(k))) of.add(Type.getInternalName(k)); // (whatever mod its block builds on)
+        out.add(() -> { Set<Mods.Code> all = new LinkedHashSet<>(); for (String cls : of) { var code = Mods.of(cls); if (code == null) return false; if (!code.clicks().isEmpty()) all.add(code); }
+            for (var code : all) { at(code.clicks().get(0)[0]); start(code); var own = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(p, e.getHand(), e.getPos(), e.getHitVec()); his.add(own);
+                for (String[] by : code.clicks()) { if (own.isCanceled()) break; /* (one took it: the game asks no other) */ Paper.M f = paper.find(by[0], by[1], by[2]); if (f != null) run("a click on a block, in " + by[0], () -> paper.run(f, f.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(by[2], own))); }
+                key(code, "key.use", 2); } return true; });
+    }
     private Thing front;
     /** What's up isn't the open window's own screen: that came after it and lies over it, as on a player's screen. */
     boolean over() { return screen != null && menu != null && screen != front && screen.has.get("menu") != menu; }
@@ -235,9 +243,9 @@ final class Client implements Paper.World {
     /** Those he held no more this tick go up, whatever ended it: the mod hears that too. */
     void lift() { for (String id : List.copyOf(down.keySet())) if (down.get(id) != p.tickCount) { down.remove(id); key(id, 2); } }
     /** now 0: pressed, 1: still down, 2: let go. Every piece of that mod that listens for one hears it. */
-    private boolean key(String id, int now) {
-        Mods.Code code = Mods.of(keys.get(id));
-        took = false; key = id; phase = now; clicked.clear(); if (!code.keys().isEmpty()) at(code.keys().get(0)[0]); start(code); for (String[] by : code.keys()) { boolean up = by[2].contains("/ScreenEvent"), event = by[2].contains("/client/event/"); if (took && !event) break; if (by[2].contains("/InputEvent$Mouse") || now == 1 && by[2].contains("/InputEvent")) continue; if (up != (screen != null) && (up || !event || by[2].contains("TickEvent"))) continue; /* (with a screen up the game counts no presses, and only then does it ask the screen) */ Paper.M f = paper.find(by[0], by[1], by[2]); if (f == null) continue; String why = run("the key " + id, 1000, () -> paper.run(f, f.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(f.m().desc, null))); if (took) cant(why); } key = null; if (now == 0) ClaudeMod.LOGGER.info("[Claude client] the key {}: {} piece(s) of code listen, {} (Client.key)", id, code.keys().size(), took ? "taken" : "none took it"); flush(); return took;
+    private boolean key(String id, int now) { boolean took = key(Mods.of(keys.get(id)), id, now); flush(); return took; }
+    private boolean key(Mods.Code code, String id, int now) {
+        took = false; key = id; phase = now; clicked.clear(); if (!code.keys().isEmpty()) at(code.keys().get(0)[0]); start(code); for (String[] by : code.keys()) { boolean up = by[2].contains("/ScreenEvent"), event = by[2].contains("/client/event/"); if (took && !event) break; if (by[2].contains("/InputEvent$Mouse") || now == 1 && by[2].contains("/InputEvent")) continue; if (up != (screen != null) && (up || !event || by[2].contains("TickEvent"))) continue; /* (with a screen up the game counts no presses, and only then does it ask the screen) */ Paper.M f = paper.find(by[0], by[1], by[2]); if (f == null) continue; String why = run("the key " + id, 1000, () -> paper.run(f, f.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(f.m().desc, null))); if (took) cant(why); } key = null; if (now == 0) ClaudeMod.LOGGER.info("[Claude client] the key {}: {} piece(s) of code listen, {} (Client.key)", id, code.keys().size(), took ? "taken" : "none took it"); return took;
     }
 
     // ------------------------------------------------------------------ running it
@@ -353,7 +361,7 @@ final class Client implements Paper.World {
         if (name.equals("hasChannel")) return 1; if (on instanceof com.google.gson.GsonBuilder || on instanceof com.google.gson.Gson) return json(on, name, a);
         if (desc.endsWith(")Lnet/minecraft/server/MinecraftServer;")) return null; // (a player's client has no server in it)
         if (on instanceof net.neoforged.neoforge.common.ModConfigSpec.ConfigValue<?> v && a.length == 0 && name.matches("get|getRaw|getAs.*")) try { v.getRaw(); } catch (IllegalStateException e) { Object d = v.getDefault(); return d instanceof Boolean b && desc.endsWith("Z") ? (Object) (b ? 1 : 0) : d; } // (a client's own settings aren't loaded on a server: his stand as they came)
-        if (on instanceof Level && name.equals("isClientSide")) return 1;
+        if (on instanceof Level && name.equals("isClientSide")) return 1; if (on instanceof net.neoforged.neoforge.event.entity.player.PlayerInteractEvent && name.equals("getSide")) return net.neoforged.fml.LogicalSide.CLIENT;
         if (on == p) switch (name) {
             case "closeContainer" -> { then(p::closeContainer); screen = null; return null; }
             case "displayClientMessage", "sendSystemMessage" -> { if (a[0] instanceof Component c) told.add(c.getString()); return null; }

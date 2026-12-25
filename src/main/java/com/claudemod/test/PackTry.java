@@ -149,6 +149,11 @@ final class PackTry {
             type rsgj => not sent.*set_rule.*not sent.*set_speed.*not sent.*grant.*not sent.*jump
             ran
             press close => No window is open
+            /setblock ~2 ~1 ~ othermod:dial
+            use {"on":"~2 ~1 ~","with":"clock"} => there's no clock on you
+            /give @s clock
+            use {"on":"~2 ~1 ~","with":"clock"} => value 0 -> 12
+            /clear @s clock
             /item replace entity @s weapon.mainhand with othermod:chart
             /setblock ~2 ~1 ~ stone
             use block ~2 ~1 ~ with othermod:chart

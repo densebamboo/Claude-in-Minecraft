@@ -287,6 +287,11 @@ public final class OtherMod {
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent e) -> { KILLS.remove(e.getEntity().getUUID()); if (e.getEntity().getTags().contains("othermod_leaves")) throw new IllegalStateException("othermod: a log-off handler of ours broke"); }); // (stage 2994)
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingDeathEvent e) -> { if (!(e.getEntity() instanceof net.minecraft.world.entity.animal.Pig pig) || !(e.getEntity().getKillCredit() instanceof net.minecraft.server.level.ServerPlayer sp)) return;
             if (pig.getTags().contains("othermod_throws")) throw new IllegalStateException("othermod: a listener of ours broke"); if (pig.getTags().contains("plain")) KILLS.put(sp.getUUID(), KILLS.get(sp.getUUID()) + 1); });
+        // A click on the dial with a clock is taken before the block gets it, and only a player's own game sets it: as he lets go of the button, with a message of its own.
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) -> {
+            if (!e.getItemStack().is(net.minecraft.world.item.Items.CLOCK) || !(e.getLevel().getBlockState(e.getPos()).getBlock() instanceof OtherModSends.Dial dial)) return;
+            e.setCanceled(true); e.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS); if (e.getSide() == net.neoforged.fml.LogicalSide.CLIENT && dial.slot.from(e.getHitVec().getDirection()).at(e.getHitVec())) OtherModClient.holds = e.getHitVec();
+        });
         // The grinder keeps a "setting slot" on its top and the upper part of each side, as some mods' blocks do on a face: an empty hand's click there is taken before the block gets it and nothing comes of it; lower down the grinder hands out a dust (stage 2060).
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) -> {
             if (e.getLevel().isClientSide || !e.getItemStack().isEmpty() || !e.getLevel().getBlockState(e.getPos()).is(GRINDER.get())) return;

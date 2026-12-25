@@ -53,6 +53,7 @@ public final class OtherModSends {
     static final class Radio extends Item { Radio(Properties p) { super(p); }
         @Override public InteractionResultHolder<ItemStack> use(Level level, Player p, InteractionHand hand) { if (p instanceof ServerPlayer sp) PacketDistributor.sendToPlayer(sp, new Stations(STATIONS)); return InteractionResultHolder.sidedSuccess(p.getItemInHand(hand), level.isClientSide); } }
     static final class Dial extends Block { static final IntegerProperty VALUE = IntegerProperty.create("value", 0, 150);
+        final Slot slot = new Slot(); static final class Slot { private net.minecraft.core.Direction side = net.minecraft.core.Direction.DOWN; Slot from(net.minecraft.core.Direction d) { side = d; return this; } boolean at(BlockHitResult h) { return side == h.getDirection(); } } // (it remembers from where it was clicked, and is asked in the next line)
         Dial(Properties p) { super(p); registerDefaultState(defaultBlockState().setValue(VALUE, 0)); }
         @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) { b.add(VALUE); } }
     static final DeferredItem<Wand> WAND = OtherMod.ITEMS.registerItem("wand", Wand::new);

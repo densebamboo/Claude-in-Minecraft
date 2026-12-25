@@ -20,6 +20,16 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.ClassWriter;
+import org.objectweb.asm.Opcodes;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.InsnList;
+import org.objectweb.asm.tree.InsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.MethodNode;
+import org.objectweb.asm.tree.VarInsnNode;
+
 /**
  * Placing a block so it comes out the way a plan wants it (a stair's facing and half, a door's facing and hinge, a log's axis, a
  * slab's half): the game decides those from the click, his look and the face he clicks, exactly as for any player. So he works out,
@@ -149,6 +159,46 @@ public final class PlaceAim {
         }
     }
 
+    /** What an item's own code does beyond its block's rule. places: it says itself how its block comes out. turns: once it's down it sets it again, turned by what's beside it or the way he looks (null: it doesn't). */
+    private record Own(boolean places, java.lang.invoke.MethodHandle turns) {}
+    private static final java.util.Map<Class<?>, Own> OWN = new java.util.concurrent.ConcurrentHashMap<>();
+    private static Own own(BlockItem bi) { return own(bi.getClass()); }
+    private static Own own(Class<?> c) {
+        if (c.getName().startsWith("net.minecraft.")) return new Own(net.minecraft.world.item.StandingAndWallBlockItem.class.isAssignableFrom(c), null); Own is = OWN.get(c); if (is != null) return is;
+        Own up = own(c.getSuperclass()); boolean places = up.places; var turns = up.turns;
+        try (var in = c.getResourceAsStream("/" + c.getName().replace('.', '/') + ".class")) { var n = new ClassNode(); new ClassReader(in).accept(n, ClassReader.SKIP_DEBUG);
+            for (MethodNode m : n.methods) { places |= m.name.equals("getPlacementState"); if (m.name.equals("updateCustomBlockEntityTag") && (m.access & Opcodes.ACC_STATIC) == 0) { turns = null; turns = turns(c, n, m); } }
+        } catch (java.io.IOException | ReflectiveOperationException | RuntimeException | LinkageError e) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude life] how {} sets its block can't be read, foretold by the block's own rule: {} (PlaceAim.own)", c.getName(), e.toString()); }
+        OWN.put(c, is = new Own(places, turns)); return is;
+    }
+    /** That step of the item's own (BlockItem.updateCustomBlockEntityTag, run right after its block is down) as a question: the same code, but where it sets the block it only gives back how. Null: it sets none, or does more than that to the world. */
+    private static java.lang.invoke.MethodHandle turns(Class<?> c, ClassNode n, MethodNode m) throws ReflectiveOperationException {
+        final String state = "Lnet/minecraft/world/level/block/state/BlockState;", at = "(Lnet/minecraft/core/BlockPos;" + state; boolean sets = false;
+        for (var i : m.instructions.toArray()) { var to = new InsnList(); if (i.getOpcode() == Opcodes.IRETURN) for (int op : new int[] {Opcodes.POP, Opcodes.ALOAD, Opcodes.ARETURN}) to.add(op == Opcodes.ALOAD ? new VarInsnNode(op, 5) : new InsnNode(op));
+            else if (i instanceof MethodInsnNode o) { boolean world = o.owner.startsWith("net/minecraft/world/level/") && o.owner.contains("Level"), his = o.owner.contains("/player/") || o.owner.endsWith("Entity");
+                if (o.getOpcode() == Opcodes.INVOKESPECIAL && o.name.equals(m.name)) for (int op : new int[] {Opcodes.POP2, Opcodes.POP2, Opcodes.POP2, Opcodes.ICONST_0}) to.add(new InsnNode(op)); // (the game's own part: what the stack holds for the block's inside)
+                else if (world && (o.desc.equals(at + ")Z") || o.desc.equals(at + "I)Z"))) { sets = true; if (o.desc.endsWith("I)Z")) to.add(new InsnNode(Opcodes.POP)); to.add(new VarInsnNode(Opcodes.ASTORE, 5)); to.add(new InsnNode(Opcodes.POP2)); to.add(new InsnNode(Opcodes.ICONST_1)); }
+                else if ((world || his) && !o.name.matches("(get|is|has|can)[A-Z].*") || o.desc.contains("Lnet/minecraft/world/level/Level;")) return null; }
+            if (to.size() > 0) { m.instructions.insert(i, to); m.instructions.remove(i); } }
+        if (!sets) return null;
+        m.access = Opcodes.ACC_PUBLIC | Opcodes.ACC_STATIC; m.desc = m.desc.replace("(", "(L" + n.name + ";").replace(")Z", ")" + state); m.signature = null; m.visibleAnnotations = m.invisibleAnnotations = null; m.visibleParameterAnnotations = m.invisibleParameterAnnotations = null;
+        var w = new ClassWriter(0); w.visit(n.version, Opcodes.ACC_PUBLIC | Opcodes.ACC_SUPER, n.name + "$Foretold", null, "java/lang/Object", null); m.accept(w); w.visitEnd();
+        var in = com.claudemod.body.Paper.ALL.in(c).defineHiddenClass(w.toByteArray(), true, java.lang.invoke.MethodHandles.Lookup.ClassOption.NESTMATE); // (a part of the item's class, so what's private there it may read; Java's own way in, as another mod's module lets nobody do that)
+        return in.findStatic(in.lookupClass(), m.name, java.lang.invoke.MethodType.methodType(BlockState.class, c, BlockPos.class, net.minecraft.world.level.Level.class, net.minecraft.world.entity.player.Player.class, ItemStack.class, BlockState.class));
+    }
+    private static BlockState turned(BlockItem bi, ClaudeEntity g, ServerLevel level, BlockPos pos, ItemStack stack, BlockState s) {
+        var turns = own(bi).turns; if (turns == null) return s;
+        try { BlockState t = (BlockState) turns.invoke(bi, pos, level, g, stack.copy(), s); return t.is(s.getBlock()) ? t : s; }
+        catch (Throwable e) { if (OWN.put(bi.getClass(), new Own(own(bi).places, null)).turns != null) com.claudemod.ClaudeMod.LOGGER.warn("[Claude life] how {} turns its block can't be foretold, the block's own rule stands: {} (PlaceAim.turned)", bi.getClass().getName(), e.toString()); return s; }
+    }
+    /** The item that sets that block that way: its own, or one more of the same block where only that one does. */
+    public static net.minecraft.world.item.Item sets(ClaudeEntity g, BlockPos pos, BlockState want) {
+        var own = want.getBlock().asItem(); var more = MORE.get().get(want.getBlock()); if (more == null || could(g, pos, own, want)) return own;
+        return more.stream().filter(i -> could(g, pos, i, want)).findFirst().orElse(own);
+    }
+    private static final com.google.common.base.Supplier<java.util.Map<net.minecraft.world.level.block.Block, java.util.List<net.minecraft.world.item.Item>>> MORE = com.google.common.base.Suppliers.memoize(() -> net.minecraft.core.registries.BuiltInRegistries.ITEM.stream().filter(i -> i instanceof BlockItem b && b.getBlock().asItem() != i).collect(java.util.stream.Collectors.groupingBy(i -> ((BlockItem) i).getBlock())));
+    private static boolean could(ClaudeEntity g, BlockPos p, net.minecraft.world.item.Item i, BlockState want) { return i instanceof BlockItem && Direction.stream().anyMatch(d -> same(predict(g, g.serverLevel(), Vec3.atCenterOf(p).relative(d, 2), p, new ItemStack(i), p, d, Vec3.atCenterOf(p).relative(d, 0.5)), want)); }
+
     public static boolean standable(ServerLevel level, BlockPos sp) {
         var in = level.getBlockState(sp).getCollisionShape(level, sp); // (a carpet, 1 px: he stands in its cell all the same; stage 2852)
         return (in.isEmpty() || in.max(net.minecraft.core.Direction.Axis.Y) <= 0.1) && level.getBlockState(sp.above()).getCollisionShape(level, sp.above()).isEmpty()
@@ -182,8 +232,8 @@ public final class PlaceAim {
             BlockItem bi = (BlockItem) stack.getItem();
             ctx = bi.updatePlacementContext(ctx);
             if (ctx == null || !ctx.canPlace() || !ctx.getClickedPos().equals(pos)) return null;
-            BlockState s = bi instanceof net.minecraft.world.item.StandingAndWallBlockItem ? itemState(bi, ctx) : bi.getBlock().getStateForPlacement(ctx); // (a torch, a sign: the item picks the wall block or the standing one by his look; the standing block alone never gave a wall torch, request bench 8)
-            return s == null || !s.canSurvive(level, pos) ? null : s;
+            BlockState s = own(bi).places ? itemState(bi, ctx) : bi.getBlock().getStateForPlacement(ctx); // (a torch, a sign: the item picks the wall block or the standing one by his look; the standing block alone never gave a wall torch, request bench 8)
+            return s == null || !s.canSurvive(level, pos) ? null : turned(bi, g, level, pos, stack, s);
         } catch (RuntimeException e) {
             return null;
         } finally { g.setYRot(y0); g.setXRot(x0); g.setYHeadRot(h0); g.setShiftKeyDown(s0); }

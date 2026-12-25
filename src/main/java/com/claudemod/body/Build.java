@@ -71,7 +71,7 @@ final class Build implements Move {
             if (at != null) {
                 BlockState want = cells.get(at).getState(); if (times.getOrDefault(at, 0) > 2) { left.put(at, "it's your only way to another of its cells, and went each time"); continue; }
                 boolean alone = cells.get(at).getDefinedProperties().contains(BlockStateProperties.CHEST_TYPE) && is(want, BlockStateProperties.CHEST_TYPE, ChestType.SINGLE); // (drawn so)
-                now = new Place(at, (BlockItem) want.getBlock().asItem(), s -> (PlaceAim.same(s, want) || PlaceAim.growsInto(s, want)) && !(alone && !is(s, BlockStateProperties.CHEST_TYPE, ChestType.SINGLE)), Job.id(want.getBlock().asItem()), foot); continue;
+                Item sets = PlaceAim.sets(g, at, want); now = new Place(at, (BlockItem) sets, s -> (PlaceAim.same(s, want) || PlaceAim.growsInto(s, want)) && !(alone && !is(s, BlockStateProperties.CHEST_TYPE, ChestType.SINGLE)), Job.id(sets), foot); continue;
             }
             if (!left.isEmpty() && (did || foot)) { if (!did) foot = false; did = false; left.clear(); continue; } // (what's there now may be what it lacked; and when nothing on foot is left, with his hands)
             BlockPos unseen = cells.keySet().stream().filter(p -> !left.containsKey(p) && !Way.seen(g, p)).min(Comparator.<BlockPos>comparingInt(BlockPos::getY).thenComparingDouble(p -> p.distToCenterSqr(g.getEyePosition()))).orElse(null);
@@ -85,7 +85,7 @@ final class Build implements Move {
             if (!tidied) { now = new Tidy(p -> !before.contains(p), true); continue; }
             var off = cells.keySet().stream().filter(p -> !right(g, p, cells.get(p))).toList(); if (off.isEmpty()) return End.done("all " + cells.size() + " cells as drawn");
             var seen = off.stream().filter(p -> Way.seen(g, p)).toList(); String says = cells.size() - off.size() + " of " + cells.size() + " cells as drawn" + lacks() + (seen.size() < off.size() ? ", " + (off.size() - seen.size()) + " you haven't seen" : ""); BlockPos p = Stream.concat(seen.stream(), off.stream()).filter(left::containsKey).findFirst().orElse(seen.isEmpty() ? null : seen.get(0)); if (p == null) return End.cant(says);
-            return End.cant(says + ". Not at " + Job.xyz(p) + ": " + left.getOrDefault(p, cells.get(p).getState().isAir() || g.getInventory().contains(t -> t.is(cells.get(p).getState().getBlock().asItem())) ? "there's " + Way.name(l.getBlockState(p)) : "there's no " + Job.id(cells.get(p).getState().getBlock().asItem()) + " left on you for it"));
+            return End.cant(says + ". Not at " + Job.xyz(p) + ": " + left.getOrDefault(p, cells.get(p).getState().isAir() || g.getInventory().contains(t -> t.is(PlaceAim.sets(g, p, cells.get(p).getState()))) ? "there's " + Way.name(l.getBlockState(p)) : "there's no " + Job.id(PlaceAim.sets(g, p, cells.get(p).getState())) + " left on you for it"));
         }
     }
 
@@ -142,19 +142,19 @@ final class Build implements Move {
     /** The items it still takes. shortcut: several candles, layers or pickles in a cell count as one and one is set, the rest shows in the check; when a design needs them, `place` has to click again. */
     private static Map<Item, Integer> takes(ClaudeEntity g, Map<BlockPos, BlockInput> cells) {
         Map<Item, Integer> n = new HashMap<>();
-        cells.forEach((p, w) -> { BlockState s = w.getState(), now = g.level().getBlockState(p); if (!s.isAir() && !otherHalf(s) && !(PlaceAim.same(now, s) && Way.seen(g, p))) n.merge(s.getBlock().asItem(), is(s, BlockStateProperties.SLAB_TYPE, SlabType.DOUBLE) && !PlaceAim.growsInto(now, s) ? 2 : 1, Integer::sum); });
+        cells.forEach((p, w) -> { BlockState s = w.getState(), now = g.level().getBlockState(p); if (!s.isAir() && !otherHalf(s) && !(PlaceAim.same(now, s) && Way.seen(g, p))) n.merge(PlaceAim.sets(g, p, s), is(s, BlockStateProperties.SLAB_TYPE, SlabType.DOUBLE) && !PlaceAim.growsInto(now, s) ? 2 : 1, Integer::sum); });
         return n;
     }
 
     /** The cell to set next: the lowest course with one he has the block for and something to set it against; in it the furthest a click reaches from here, so none ends up behind another, else the nearest. Null: none. free: of those with nothing beside them. */
     private static BlockPos next(ClaudeEntity g, Map<BlockPos, BlockInput> cells, Set<BlockPos> not, boolean free) {
         ServerLevel level = g.serverLevel(); Vec3 eye = g.getEyePosition();
-        List<BlockPos> can = cells.keySet().stream().filter(p -> { BlockState s = cells.get(p).getState(), now = level.getBlockState(p); Item it = s.getBlock().asItem();
+        List<BlockPos> can = cells.keySet().stream().filter(p -> { BlockState s = cells.get(p).getState(), now = level.getBlockState(p); Item it = PlaceAim.sets(g, p, s);
             return !not.contains(p) && !s.isAir() && !otherHalf(s) && !PlaceAim.same(now, s) && !inTheWay(g, p, cells.get(p)) && g.getInventory().contains(i -> i.is(it))
                     && (PlaceAim.growsInto(now, s) || beside(level, p)) != free && Way.seen(g, p); }).toList();
         int y = can.stream().mapToInt(BlockPos::getY).min().orElse(0);
         List<BlockPos> course = can.stream().filter(p -> p.getY() == y).sorted(Comparator.comparingDouble((BlockPos p) -> p.distToCenterSqr(eye)).reversed()).toList();
-        for (BlockPos p : course) { BlockState s = cells.get(p).getState(); if (!g.getBoundingBox().intersects(new AABB(p)) && PlaceAim.from(g, level, eye, p, new ItemStack(s.getBlock()), s) != null) return p; }
+        for (BlockPos p : course) { BlockState s = cells.get(p).getState(); if (!g.getBoundingBox().intersects(new AABB(p)) && PlaceAim.from(g, level, eye, p, new ItemStack(PlaceAim.sets(g, p, s)), s) != null) return p; }
         return course.isEmpty() ? null : course.getLast();
     }
 }

@@ -539,7 +539,37 @@ final class PackTry {
             ran claim 41 true
             quest {} => "Below" is done. You didn't get: one thing of your choice \\(
             ran
-            book away""");
+            book away""",
+        // An item that lays its block down only once it's set, or picks the way itself: he knows beforehand how it comes out, goes to where it does as he was told, and says no only where the game does
+        3382, """
+            /clear @s
+            /give @s othermod:side_axle 9
+            place {"item":"othermod:side_axle[axis=x]","at":"~2 ~ ~"} => stands at
+            /fill ~-8 ~ ~-8 ~8 ~2 ~8 air replace othermod:axle[axis=x] => filled 1 block
+            place {"item":"othermod:side_axle[axis=z]","at":"~2 ~ ~"} => stands at
+            /fill ~-8 ~ ~-8 ~8 ~2 ~8 air replace othermod:axle[axis=z] => filled 1 block
+            place {"item":"othermod:side_axle[axis=y]","at":"~2 ~ ~"} => ^CAN'T: you find no spot
+            /setblock ~3 ~ ~ othermod:axle[axis=y]
+            place {"item":"othermod:side_axle[axis=z]","at":"~2 ~ ~"} => ^CAN'T: you find no spot
+            place {"item":"othermod:side_axle[axis=x]","at":"~2 ~ ~"} => stands at
+            /fill ~-8 ~ ~-8 ~8 ~2 ~8 air replace othermod:axle[axis=x] => filled 1 block
+            /fill ~-8 ~ ~-8 ~8 ~2 ~8 air replace othermod:axle[axis=y] => filled 1 block
+            /give @s othermod:axle 4
+            place {"item":"othermod:axle[axis=x]","at":"~2 ~ ~"} => ^CAN'T: you find no spot
+            build {"blocks":["~2 ~ ~ othermod:axle[axis=z]"]} => all 1 cells as drawn
+            /fill ~-8 ~ ~-8 ~8 ~2 ~8 air replace othermod:axle[axis=z] => filled 1 block
+            build {"blocks":["~2 ~ ~ othermod:axle[axis=y]"]} => all 1 cells as drawn
+            /clear @s othermod:axle => Removed 3 item
+            /fill ~-8 ~ ~-8 ~8 ~2 ~8 air replace othermod:axle[axis=y] => filled 1 block
+            /clear @s othermod:side_axle => Removed 5 item
+            build {"blocks":["~2 ~ ~ othermod:axle[axis=x]"]} => 1 othermod:side_axle short
+            /give @s othermod:leaning_axle 3
+            /setblock ~4 ~ ~2 stone
+            place {"item":"othermod:leaning_axle[axis=x]","at":"~3 ~ ~2"} => stands at
+            /fill ~-8 ~ ~-8 ~8 ~2 ~8 air replace othermod:axle[axis=x] => filled 1 block
+            place {"item":"othermod:leaning_axle[axis=y]","at":"~2 ~ ~"} => stands at
+            /fill ~-8 ~ ~-8 ~8 ~2 ~8 air replace othermod:axle[axis=y] => filled 1 block
+            /fill ~-8 ~ ~-8 ~8 ~2 ~8 air replace stone""");
 
     private static List<String> steps; private static int at, since; private static Move move; private static ClaudeEntity him; private static boolean strict; private static long began; private static final List<String> wrong = new ArrayList<>();
 

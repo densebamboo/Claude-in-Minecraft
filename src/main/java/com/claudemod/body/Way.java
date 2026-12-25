@@ -304,6 +304,7 @@ final class Way {
     private void add(Step from, int x, int y, int z, Cell c, double ticks, double hurts) {
         if (c.out && !leaves) return;
         if (along != null && (c.kind == Kind.UNSEEN || !along.contains(BlockPos.asLong(x, y, z)))) return;
+        if (c.door) { BlockPos p = new BlockPos(x, y, z); BlockState s = state(p); if (closed(s) && !opens(s) && key(p, from.at().add(0, g.getEyeHeight(Pose.STANDING), 0)) == null) return; } // (from the side its button is on)
         if (into != null) { leads |= x == into.getX() && y == into.getY() && z == into.getZ(); return; }
         if ((c.dug || c.set) && state(q.set(from.x, from.y + 1, from.z)).getBlock() instanceof net.minecraft.world.level.block.Portal) return; // (from in there his crosshair meets nothing but the portal: he stood in his own, held, till he was in the Nether with nothing on, 12-24 08:11:55)
         boolean beside = x != from.x || z != from.z;
@@ -500,13 +501,24 @@ final class Way {
     /** Over the 0.6 in the middle of the cell, where his body is. shortcut: one shape for a state wherever it stands; a mod's block that takes its shape from its own data reads as its plain one. */
     private static final Map<BlockState, Shape> SHAPES = new IdentityHashMap<>();
     private Shape shape(BlockState s, BlockPos p) {
-        if (s.isAir() || opens(s)) return NOTHING; if (s.getBlock() instanceof DoorBlock && !s.getValue(BlockStateProperties.OPEN)) return WHOLE; // (an iron one: it stands at the edge, not in the middle, and he ran against it, 12-24 04:10)
+        if (s.isAir() || opens(s) || closed(s) && key(p, null) != null) return NOTHING; if (closed(s)) return WHOLE; // (an iron one: it stands at the edge, not in the middle, and he ran against it, 12-24 04:10)
         return SHAPES.computeIfAbsent(s, k -> { double low = 9, high = 0; boolean stair = false;
             for (AABB b : s.getCollisionShape(l, p).toAabbs()) { stair |= b.maxY <= 0.6; if (b.maxX > 0.2 && b.minX < 0.8 && b.maxZ > 0.2 && b.minZ < 0.8) { low = Math.min(low, b.minY); high = Math.max(high, b.maxY); } }
             return new Shape(low, high, stair && high > 0.6); });
     }
+    static boolean closed(BlockState s) { return (s.getBlock() instanceof DoorBlock || s.getBlock() instanceof FenceGateBlock) && !s.getValue(BlockStateProperties.OPEN); }
     /** A shut door or gate his hand opens. */
-    static boolean opens(BlockState s) { return (s.getBlock() instanceof DoorBlock d && d.type().canOpenByHand() || s.getBlock() instanceof FenceGateBlock) && !s.getValue(BlockStateProperties.OPEN); }
+    static boolean opens(BlockState s) { return closed(s) && !(s.getBlock() instanceof DoorBlock d && !d.type().canOpenByHand()); }
+    /** What he's seen to press for a door his hand doesn't open: a button or a lever on it or on a block beside it (the game's own rule), in reach of that eye; no eye: from anywhere. null: nothing. shortcut: with one on the far side only that he knows of, he doesn't dig through the door either but beside it. */
+    BlockPos key(BlockPos door, Vec3 eye) {
+        BlockState d = state(door); if (!(d.getBlock() instanceof DoorBlock)) return null; BlockPos low = d.getValue(DoorBlock.HALF) == net.minecraft.world.level.block.state.properties.DoubleBlockHalf.LOWER ? door.immutable() : door.below();
+        for (BlockPos p : BlockPos.betweenClosed(low.offset(-2, -2, -2), low.offset(2, 3, 2))) {
+            BlockState s = state(p); if (!s.hasProperty(BlockStateProperties.ATTACH_FACE) || !s.hasProperty(BlockStateProperties.HORIZONTAL_FACING) || !s.hasProperty(BlockStateProperties.POWERED) || s.getValue(BlockStateProperties.POWERED) || !seen(p.getX(), p.getY(), p.getZ())) continue;
+            BlockPos on = p.relative(switch (s.getValue(BlockStateProperties.ATTACH_FACE)) { case FLOOR -> Direction.DOWN; case CEILING -> Direction.UP; case WALL -> s.getValue(BlockStateProperties.HORIZONTAL_FACING).getOpposite(); });
+            if ((Math.min(p.distManhattan(low), p.distManhattan(low.above())) == 1 || Math.min(on.distManhattan(low), on.distManhattan(low.above())) == 1 && state(on).isRedstoneConductor(l, on)) && (eye == null || Use.sight(g, eye, p) != null)) return p.immutable();
+        }
+        return null;
+    }
     private boolean harms(BlockState s) {
         if (s.isAir()) return false;
         if (s.getFluidState().is(FluidTags.LAVA) || s.is(BlockTags.FIRE) || s.is(Blocks.CACTUS) || s.is(Blocks.POWDER_SNOW) || s.is(Blocks.WITHER_ROSE) || CampfireBlock.isLitCampfire(s)) return true;
@@ -519,7 +531,7 @@ final class Way {
         if (y < l.getMinBuildHeight()) { q.set(x, y, z); return shut(c, Blocks.VOID_AIR.defaultBlockState()); } // (without its block and place `go "99 -60 -8"` broke in him, three times in the End, 12-24 04:37)
         if (!FarSight.there(l, x >> 4, z >> 4) || !seen(x, y, z)) { c.kind = Kind.UNSEEN; return c; }
         BlockState s = state(q.set(x, y, z)); if (harms(s)) return shut(c, s); Shape in = shape(s, q); c.stair = in.stair; if (in.high > 0.99) return shut(c, s);
-        c.door = opens(s); boolean water = s.getFluidState().is(FluidTags.WATER), floor = in.high > 0; if (floor) c.floor = y + in.high;
+        c.door = closed(s) && in == NOTHING; boolean water = s.getFluidState().is(FluidTags.WATER), floor = in.high > 0; if (floor) c.floor = y + in.high;
         BlockState u = state(q.set(x, y - 1, z));
         if (!floor) { Shape on = shape(u, q); if (u.getBlock() instanceof FenceGateBlock && opens(u)) on = new Shape(0, 1.5, false); if (on.high > 0.99) { floor = true; c.floor = y + on.high - 1; } }
         if (floor && harms(u)) return shut(c, u);

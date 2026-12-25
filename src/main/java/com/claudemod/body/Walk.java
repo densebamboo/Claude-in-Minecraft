@@ -432,11 +432,10 @@ public final class Walk implements Move {
     private void doors(ClaudeEntity g, Keys k) {
         if (path == null) return; // (lost it this tick)
         for (int n = i; n < path.size() && n < i + 3; n++) {
-            BlockPos q = path.get(n).cell(); if (!path.get(n).c.door || !Way.opens(g.level().getBlockState(q))) continue;
-            Vec3 at = g.level().getBlockState(q).getShape(g.level(), q).bounds().getCenter().add(q.getX(), q.getY(), q.getZ());
-            if (at.distanceTo(g.getEyePosition()) > g.blockInteractionRange()) return;
-            k.look = at; k.exact = true; k.jump = false; k.on = q;
-            k.work = () -> { if (g.pick(g.blockInteractionRange(), 1, false) instanceof BlockHitResult h && h.getBlockPos().equals(q) && g.gameMode.useItemOn(g, g.level(), g.getMainHandItem(), InteractionHand.MAIN_HAND, h).consumesAction()) g.swing(InteractionHand.MAIN_HAND, true); }; return;
+            BlockPos q = path.get(n).cell(); BlockState door = g.level().getBlockState(q); if (!path.get(n).c.door || !Way.closed(door)) continue;
+            BlockPos on = Way.opens(door) ? q : new Way(g).key(q, g.getEyePosition()); BlockHitResult aim = on == null ? null : Use.sight(g, on); if (aim == null) return;
+            k.look = aim.getLocation(); k.exact = true; k.jump = false; k.on = on;
+            k.work = () -> { if (g.pick(g.blockInteractionRange(), 1, false) instanceof BlockHitResult h && h.getBlockPos().equals(on) && g.gameMode.useItemOn(g, g.level(), g.getMainHandItem(), InteractionHand.MAIN_HAND, h).consumesAction()) g.swing(InteractionHand.MAIN_HAND, true); }; return;
         }
     }
 }

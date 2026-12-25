@@ -81,7 +81,7 @@ public final class Walk implements Move {
     private boolean known; Walk known(boolean only) { known = only; return this; }
 
     @Override public String now() { return "walking to " + Job.xyz(goal == null ? to.get() : goal) + (me == null || goal == null ? "" : " (" + Math.round(Math.sqrt(goal.distSqr(me.blockPosition()))) + " off)") + (under > 0 ? ", straight under " + Job.xyz(to.get()) : "") + (path == null ? ", finding the way" : "") + (by.isEmpty() ? "" : " (" + by.substring(2) + ")"); }
-    @Override public End soon(ClaudeEntity g) { return path == null || !last ? null : End.done("you'll be at " + Job.xyz(path.get(path.size() - 1).cell())); }
+    @Override public End soon(ClaudeEntity g) { return path == null || !last ? null : End.done("your way ends at " + Job.xyz(path.get(path.size() - 1).cell())); }
     /** At the pace he has had: a way is reckoned at a sprint, and over open ground he jumps along, a fifth quicker. */
     /** What the falls still ahead on this way take from him. */
     double harms() { return path == null ? 0 : path.get(path.size() - 1).hurt - step(i).hurt; }

@@ -169,7 +169,7 @@ public final class Body {
     /** Whose his feet were when he last stood: in the air they stay with that one, or he comes down short of where he leapt to. Stopped, sent elsewhere or set upon, he does the next thing from there; his hands, his eyes and his shield don't wait. */
     private Move jump;
     boolean leaps() { return jump != null; }
-    public void stop() { move = null; }
+    public void stop() { End e = soon(); Job j = Job.on(g); if (e != null && j != null) j.far = e.says(); move = null; }
     public boolean free() { return move == null; }
     /** What he's at, "" when his hands are free. */
     public String now() { return move == null ? "" : move.now(); }

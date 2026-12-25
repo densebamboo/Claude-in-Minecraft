@@ -34,7 +34,7 @@ public final class Mods {
     private Mods() {}
     private static final String[] GAME = {"net/minecraft/", "net/neoforged/", "com/mojang/", "java/", "javax/", "jdk/", "sun/", "[", "it/unimi/", "com/google/", "io/netty/", "org/slf4j/", "org/apache/", "org/joml/", "org/lwjgl/", "org/spongepowered/", "org/objectweb/", "org/jetbrains/"};
     /** The game's, the loader's or a library's they ship: never a mod's. */
-    static boolean game(String cls) { for (String g : GAME) if (cls.startsWith(g)) return true; return false; }
+    static boolean game(String cls) { if (cls.startsWith(Paper.LOADER)) return false; for (String g : GAME) if (cls.startsWith(g)) return true; return false; }
 
     /** What one mod file's client code takes, each a method {class, name, descriptor}: hears: the server's messages, by their class; opens: those of them that put something before his eyes, a screen or a line of text; windows: where it says which screen draws which window; keys: what listens for one; starts: what a player's game runs of it at the start and a server doesn't: {class} alone: a class both start with; shows: a right-click's own code that does that without the server; draws: a window's class to the screens made from one. */
     record Code(IModFile file, Map<String, List<String[]>> hears, Set<String> opens, List<String[]> windows, List<String[]> keys, List<String[]> starts, List<String[]> shows, Map<String, List<String>> draws) {}

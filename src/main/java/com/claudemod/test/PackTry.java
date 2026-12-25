@@ -118,8 +118,18 @@ final class PackTry {
             ran buy 3
             press slot 54 => clicked on slot 54
             ran sell 5
-            press bread => clicked on slot 54 of your pack
+            press othermod:till => clicked on slot 55 of your pack
+            ran sell 1
+            press 5 bread => clicked on "5 bread"
             ran sell 5
+            press Drawer => pressed "Drawer"
+            ran Drawer 1
+            shift Drawer => pressed "Drawer"
+            ran Drawer 2
+            press jar 1 => pressed "jar 0 jar 1 jar 2"
+            ran jar 1
+            press Safe => ^CAN'T: nothing came of it: the mod's own code asks.*Knob.isMouseOver.*OPEN
+            ran
             type 12 into offer => typed "12"
             press enter => pressed Enter
             ran offer 12 1

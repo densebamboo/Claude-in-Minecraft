@@ -143,7 +143,7 @@ public final class Window {
     }
     /** A press on whatever he names in the window that's open: a button, a trade, a word the screen wrote. */
     public static Move press(String what, boolean shift, boolean right, int times) {
-        String w = what.strip(), f = flat(w), did = right ? "right-clicked on " : "clicked on "; int button = right ? 1 : 0; return new Step("pressing " + w, times, c -> {
+        String w = what.strip(), f = flat(w), did = right ? "right-clicked on " : "clicked on "; int button = right ? 1 : 0; Function<Client, End> does = c -> {
             var g = (ClaudeEntity) c.p; AbstractContainerMenu m = menu(g); if (m == null && c.screen == null && Hud.sign(g).isEmpty()) return w.equalsIgnoreCase("close") ? End.done("no window is open") : End.cant("no window is open" + (c.shut.isEmpty() ? "" : ": " + c.shut)); if (w.equalsIgnoreCase("close")) { c.close(); return End.done("closed it"); }
             if (w.equalsIgnoreCase("enter") && c.screen != null && c.enter()) return End.done("pressed Enter");
             if (m instanceof MerchantMenu t && c.screen == null && w.matches("(?i)trade \\d+")) return trade(g, t, Integer.parseInt(w.substring(6).strip()), shift);
@@ -151,12 +151,13 @@ public final class Window {
             if (m != null && w.matches("(?i)slot \\d+")) { int i = Integer.parseInt(w.substring(5).strip()); if (i >= m.slots.size()) return End.cant("no slot " + i + ": it has 0-" + (m.slots.size() - 1)); if (m instanceof CrafterMenu grid && i < 9 && !m.getSlot(i).hasItem() && (grid.isSlotDisabled(i) || m.getCarried().isEmpty())) { boolean open = grid.isSlotDisabled(i); g.connection.handleContainerSlotStateChanged(new net.minecraft.network.protocol.game.ServerboundContainerSlotStateChangedPacket(i, m.containerId, open)); return End.done((open ? "opened" : "closed off") + " slot " + i); } click(g, m, i, button, shift ? ClickType.QUICK_MOVE : ClickType.PICKUP); return End.done(did + "slot " + i); }
             if (c.screen != null && w.matches("(?i)scroll (up|down)")) return c.scroll(w.toLowerCase().endsWith("up") ? 1 : -1) ? End.done(w.toLowerCase() + ", one notch") : End.cant("nothing here scrolls");
             if (m != null && Mods.game(m.getClass().getName().replace('.', '/')) && w.matches("(?i)button \\d+")) return m.clickMenuButton(g, Integer.parseInt(w.substring(7).strip())) ? End.done("pressed " + w) : End.cant(w + " does nothing: there's no such button now, or what it costs isn't there");
-            if (c.screen != null) { Object hit = pick(c, w, false); if (hit instanceof String s) return End.cant(s); if (hit instanceof Client.Spot s) { if (s.grey()) return End.cant("\"" + s.says() + "\" is greyed out"); return c.press(s, shift, button) ? End.done((right ? "right-clicked \"" : "pressed \"") + s.says() + "\"") : End.cant("\"" + s.says() + "\" takes no right click"); }
-                Client.Word word = c.places.stream().filter(x -> flat(x.says()).equals(f)).findFirst().or(() -> c.places.stream().filter(x -> !f.isEmpty() && flat(x.says()).contains(f)).findFirst()).orElse(null); if (word != null && c.click(word, button)) return End.done(did + "\"" + word.says() + "\""); }
+            if (c.screen != null) { Object hit = pick(c, w, false); if (hit instanceof String s) return End.cant(s); if (hit instanceof Client.Spot s) { if (s.grey()) return End.cant("\"" + s.says() + "\" is greyed out"); return c.press(s, w, shift, button) ? End.done((right ? "right-clicked \"" : "pressed \"") + s.says() + "\"") : End.cant("\"" + s.says() + "\" takes no right click"); }
+                Client.Word word = c.places.stream().filter(x -> flat(x.says()).equals(f)).findFirst().or(() -> c.places.stream().filter(x -> !f.isEmpty() && flat(x.says()).contains(f)).findFirst()).orElse(null); if (word != null && c.click(word, shift, button)) return End.done(did + "\"" + word.says() + "\""); }
             if (m != null) for (Slot s : m.slots) if (s.container == g.getInventory() && Stacks.is(s.getItem(), w)) { String is = Stacks.say(s.getItem()); click(g, m, s.index, button, shift ? ClickType.QUICK_MOVE : ClickType.PICKUP); return End.done(did + "slot " + s.index + " of your pack: " + is); }
-            var line = c.places.stream().filter(x -> flat(x.says()).length() > 2 && f.contains(flat(x.says()))).max(java.util.Comparator.comparingInt(x -> x.says().length())); if (line.isPresent() && c.click(line.get(), button)) return End.done(did + "\"" + line.get().says() + "\""); // (he said the whole line)
+            var line = c.places.stream().filter(x -> flat(x.says()).length() > 2 && f.contains(flat(x.says()))).max(java.util.Comparator.comparingInt(x -> x.says().length())); if (line.isPresent() && c.click(line.get(), shift, button)) return End.done(did + "\"" + line.get().says() + "\""); // (he said the whole line)
             return End.cant("nothing here is called \"" + w + "\"");
-        });
+        };
+        return new Step("pressing " + w, times, c -> { c.idle = ""; End e = does.apply(c); return e == null || !e.ok() || c.idle.isEmpty() || !c.same() ? e : End.cant("nothing came of it: " + c.idle); });
     }
     /** Text into a box of it; into: which one, where there are more. */
     public static Move type(String text, String into) {

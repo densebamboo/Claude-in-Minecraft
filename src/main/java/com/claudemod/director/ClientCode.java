@@ -90,6 +90,8 @@ final class ClientCode {
         /** Is it one of a mod's messages (its class, or one it extends or implements, says so)? */
         boolean mail(String n) { Boolean had = mail.get(n); if (had != null) return had; mail.put(n, false); C c = game(n) ? null : get(n); boolean is = c != null && c.sup != null && mail(c.sup); if (c != null) for (String i : c.ifs) is |= i.equals("net/minecraft/network/protocol/common/custom/CustomPacketPayload") || mail(i); mail.put(n, is); return is; }
         World(Function<String, byte[]> bytes, Function<String, Collection<String>> kids) { this.bytes = bytes; this.kids = kids; }
+        /** Is there ever one of it? A half-made class nobody here finishes (for a mod that isn't loaded) never runs. */
+        boolean lives(C c) { return c == null || c.mixin || (c.access & (Opcodes.ACC_ABSTRACT | Opcodes.ACC_INTERFACE)) != Opcodes.ACC_ABSTRACT || kids.apply(c.name).stream().anyMatch(k -> lives(get(k))); }
         C get(String n) { if (n == null) return null; C c = own.get(n); if (c != null || n.startsWith("java/") || other.containsKey(n)) return c != null ? c : other.get(n);
             byte[] b = bytes.apply(n); C r = b == null ? null : parse(b); other.put(n, r); return r; }
         /** Its class and those it extends, by name, as far as they can be read. */
@@ -171,7 +173,7 @@ final class ClientCode {
                 if (deep >= DEEP) continue;
                 if ((to.access & Opcodes.ACC_ABSTRACT) == 0) { if (met.add(to)) down.add(new Object[] {to, deep + 1}); continue; }
                 boolean any = false; Deque<String> kids = new ArrayDeque<>(w.kids.apply(to.in.name)); Set<String> been = new HashSet<>(); // (one of several does it: each that may)
-                while (!kids.isEmpty()) { String k = kids.poll(); if (!been.add(k)) continue; C kc = w.get(k); M x = kc == null ? null : kc.ms.get(sig); if (x != null && (x.access & Opcodes.ACC_ABSTRACT) == 0) { any = true; if (met.add(x)) down.add(new Object[] {x, deep + 1}); } kids.addAll(w.kids.apply(k)); }
+                while (!kids.isEmpty()) { String k = kids.poll(); if (!been.add(k)) continue; C kc = w.get(k); M x = kc == null || !w.lives(kc) ? null : kc.ms.get(sig); if (x != null && (x.access & Opcodes.ACC_ABSTRACT) == 0) { any = true; if (met.add(x)) down.add(new Object[] {x, deep + 1}); } kids.addAll(w.kids.apply(k)); }
                 for (String body : w.bodies.getOrDefault(to.in.name, List.of())) { any = true; int at = body.indexOf('.'); M x = w.find(body.substring(0, at), body.substring(at + 1)); if (x != null && !game(x.in.name) && (x.access & Opcodes.ACC_ABSTRACT) == 0 && met.add(x)) down.add(new Object[] {x, deep + 1}); }
                 if (!any && !to.in.mixin && lost.isEmpty() && deep <= NEAR && does(n)) lost = to.at() + ", which nothing here says how it's done"; } }
         if (gives.isEmpty() && !(had && opens)) gives = held; // (one window for another with what the cursor held put back on it, a tab of the inventory a mod adds: no gift)

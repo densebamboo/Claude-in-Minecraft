@@ -131,8 +131,12 @@ public final class OtherModSends {
     public static final class Box { public final Tray in; public Box(Tray in) { this.in = in; } }
     /** Made by the client, but it fetches the server's own by itself. */ public static final class Finder { public final Tray found = fetch(); private static Tray fetch() { return TRAYS.get(1); } }
     static final List<Tray> TRAYS = List.of(new Tray(RAN), new Tray(RAN), new Tray(RAN));
+    /** Who hears of a deal: the till, or a stall on wheels, half made for a mod that isn't here. */
+    interface Listens { void hears(String deal); }
+    static final class Hears implements Listens { @Override public void hears(String deal) { RAN.add(deal); } } private static final Listens LISTENS = new Hears();
+    abstract static class OnWheels implements Listens { @Override public void hears(String deal) { settle(deal); } abstract void settle(String deal); }
     record Deal(String what, int which) implements CustomPacketPayload { static final Type<Deal> TYPE = OtherModSends.type("deal"); static final StreamCodec<RegistryFriendlyByteBuf, Deal> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Deal::what, ByteBufCodecs.VAR_INT, Deal::which, Deal::new);
-        static void handle(Deal m, IPayloadContext ctx) { RAN.add(m.what + " " + m.which); } @Override public Type<Deal> type() { return TYPE; } }
+        static void handle(Deal m, IPayloadContext ctx) { LISTENS.hears(m.what + " " + m.which); } @Override public Type<Deal> type() { return TYPE; } }
     record OpenBelt(ItemStack carried) implements CustomPacketPayload {
         static final Type<OpenBelt> TYPE = OtherModSends.type("open_belt"); static final StreamCodec<RegistryFriendlyByteBuf, OpenBelt> CODEC = StreamCodec.composite(ItemStack.OPTIONAL_STREAM_CODEC, OpenBelt::carried, OpenBelt::new);
         static void handle(OpenBelt m, IPayloadContext ctx) { RAN.add("open_belt"); Player p = ctx.player(); ItemStack had = p.isCreative() ? m.carried : p.containerMenu.getCarried(); p.containerMenu.setCarried(ItemStack.EMPTY); open(p, had); }

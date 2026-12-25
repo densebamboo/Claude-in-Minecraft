@@ -96,8 +96,10 @@ final class Paper {
     ClassNode node(String cls) {
         return nodes.computeIfAbsent(cls, k -> { byte[] b = k.startsWith("[") ? null : w.bytes(k); if (b == null) return Optional.empty(); ClassNode c = new ClassNode(); try { new ClassReader(b).accept(c, ClassReader.SKIP_FRAMES); } catch (RuntimeException e) { return Optional.empty(); } return Optional.of(c); }).orElse(null);
     }
+    /** The loader's own widgets: its file has them on a server too, so they're read and run as a mod's are. */
+    static final String LOADER = "net/neoforged/neoforge/client/gui/widget/";
     /** The game's own packages that a server doesn't have. */
-    static boolean gameClient(String c) { return c.startsWith("net/minecraft/client/") || c.startsWith("com/mojang/blaze3d/") || c.startsWith("net/neoforged/neoforge/client/") || c.startsWith("com/mojang/realmsclient/") || c.startsWith("org/lwjgl/"); }
+    static boolean gameClient(String c) { return c.startsWith("net/minecraft/client/") || c.startsWith("com/mojang/blaze3d/") || c.startsWith("net/neoforged/neoforge/client/") && !c.startsWith(LOADER) || c.startsWith("com/mojang/realmsclient/") || c.startsWith("org/lwjgl/"); }
     /** Only a player's game has it. */
     boolean only(String cls) {
         if (gameClient(cls)) return true; Boolean had = only.get(cls); if (had != null) return had; only.put(cls, false); ClassNode c = node(cls); if (c == null) return false;
@@ -295,7 +297,7 @@ final class Paper {
             AbstractInsnNode last = to.label.getPrevious(); while (last != null && last.getOpcode() < 0) last = last.getPrevious(); int end = code.indexOf(to.label); if (last instanceof JumpInsnNode g && g.getOpcode() == Opcodes.GOTO && code.indexOf(g.label) > end) end = code.indexOf(g.label); else if (last != null && last.getOpcode() >= Opcodes.IRETURN && last.getOpcode() <= Opcodes.RETURN) end = code.size();
             Type[] t = Type.getArgumentTypes(f.m.desc); Object[] a = new Object[t.length]; for (int k = 0; k < a.length; k++) a[k] = w.none(t[k]); Thing self = new Thing(f.in.name); self.blank = true; int was = deep; try { go(f, self, a, code.indexOf(q), null, end); } catch (Thrown e) { deep = was; } i = end; } }
     }
-    private Object getField(Object on, String owner, String name, String desc) {
+    Object getField(Object on, String owner, String name, String desc) {
         if (on == null) throw new Thrown(new NullPointerException(owner + "." + name)); Type t = Type.getType(desc);
         if (on instanceof Thing x) { if (x.has.containsKey(name)) return x.has.get(name); boolean mine = declares(owner, name) != null; Object v = mine && x.built ? zero(t) : mine ? w.none(t) : w.field(x, owner, name, desc); if (!x.cls.equals("net/minecraft/client/Minecraft") || v instanceof Thing s && s.blank) x.has.put(name, v); return v; } // (which screen is up, which world he's in: asked anew each time)
         if (on instanceof Fn) return w.none(t); Object known = w.field(on, owner, name, desc); if (known != NO) return known;
@@ -304,7 +306,7 @@ final class Paper {
     }
     private void putField(Object on, String name, Object v) {
         if (on == null) throw new Thrown(new NullPointerException(name));
-        if (on instanceof Thing x) { x.has.put(name, v); if (v instanceof Thing k && k.name.isEmpty() && ease < 2) k.name = name; return; }
+        if (on instanceof Thing x) { x.has.put(name, v); if (v instanceof Thing k && k.name.isEmpty() && ease < 2 && name.indexOf('$') < 0 /* (not the compiler's own: this$0) */) k.name = name; return; }
         if (!w.his(on)) { if (w.beside(on)) beside.computeIfAbsent(on, k -> new HashMap<>()).put(name, v); return; } Field f = field(on.getClass(), name); if (f == null) return; Object g = given(v, f.getType()); if (g == NO) return;
         try { f.set(on, g); } catch (IllegalAccessException e) { /* (a record's, set already) */ }
     }
@@ -344,7 +346,7 @@ final class Paper {
                     case AbstractInsnNode.VAR_INSN -> { int v = ((VarInsnNode) x).var; if (op <= Opcodes.ALOAD) s.push(l[v]); else l[v] = s.pop(); }
                     case AbstractInsnNode.IINC_INSN -> { IincInsnNode i = (IincInsnNode) x; if (!(l[i.var] instanceof Unknown)) l[i.var] = num(l[i.var]) + i.incr; }
                     case AbstractInsnNode.LDC_INSN -> { Object c = ((LdcInsnNode) x).cst; s.push(c instanceof Type t ? cls(t) : c instanceof Handle || c instanceof org.objectweb.asm.ConstantDynamic ? null : c); }
-                    case AbstractInsnNode.JUMP_INSN -> { if (op != Opcodes.GOTO && s.top() instanceof Unknown && guessed.size() < 12) guessed.add(dark + " in " + of.in.name.substring(of.in.name.lastIndexOf('/') + 1) + "." + m.name); if (jumps(op, s)) pc = code.indexOf(((JumpInsnNode) x).label); }
+                    case AbstractInsnNode.JUMP_INSN -> { if (op != Opcodes.GOTO && (s.top() instanceof Unknown || op >= Opcodes.IF_ICMPEQ && op <= Opcodes.IF_ICMPLE && s.v[s.n - 2] instanceof Unknown) && guessed.size() < 12) guessed.add(dark + " in " + of.in.name.substring(of.in.name.lastIndexOf('/') + 1) + "." + m.name); if (jumps(op, s)) pc = code.indexOf(((JumpInsnNode) x).label); }
                     case AbstractInsnNode.TABLESWITCH_INSN -> { TableSwitchInsnNode t = (TableSwitchInsnNode) x; int n = num(s.pop()); pc = code.indexOf(n < t.min || n > t.max ? t.dflt : t.labels.get(n - t.min)); }
                     case AbstractInsnNode.LOOKUPSWITCH_INSN -> { LookupSwitchInsnNode t = (LookupSwitchInsnNode) x; int i = t.keys.indexOf(num(s.pop())); pc = code.indexOf(i < 0 ? t.dflt : t.labels.get(i)); }
                     case AbstractInsnNode.FIELD_INSN -> { FieldInsnNode f = (FieldInsnNode) x; switch (op) { case Opcodes.GETSTATIC -> s.push(getStatic(f.owner, f.name, f.desc)); case Opcodes.PUTSTATIC -> { String in = declares(f.owner, f.name); statics.put((in == null ? f.owner : in) + "." + f.name, s.pop()); if (s.last instanceof Thing k && k.name.isEmpty()) k.name = f.name; if (f.name.equals(till)) return null; }

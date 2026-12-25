@@ -113,13 +113,36 @@ final class OtherModClient {
     }
     static final class TillScreen extends AbstractContainerScreen<net.minecraft.world.inventory.ChestMenu> { final int coins; int top; net.minecraft.client.gui.components.EditBox offer;
         TillScreen(net.minecraft.world.inventory.ChestMenu m, Inventory inv, Component title, int coins) { super(m, inv, title); this.coins = coins; }
-        @Override protected void renderBg(GuiGraphics g, float part, int x, int y) { g.drawString(font, "You have " + coins + " coins", 8, 4, -1); for (int i = 0; i < 3; i++) { g.drawString(font, "14 coins", leftPos + 60, topPos + 25 + i * 20, -1); g.drawString(font, "ware " + (top + i), leftPos + 10, topPos + 22 + i * 20, -1); } }
-        @Override protected void init() { super.init(); for (String s : new String[] {"+", "-"}) addRenderableWidget(net.minecraft.client.gui.components.Button.builder(Component.literal(s), b -> PacketDistributor.sendToServer(new OtherModSends.Deal(s, 1))).bounds(leftPos + 120, topPos + 20, 9, 9).build()); offer = addRenderableWidget(new net.minecraft.client.gui.components.EditBox(font, leftPos + 120, topPos + 40, 40, 12, Component.literal("Your offer"))); }
+        @Override protected void renderBg(GuiGraphics g, float part, int x, int y) { g.drawString(font, "You have " + coins + " coins", 8, 4, -1); for (int i = 0; i < 3; i++) { g.drawString(font, "14 coins", leftPos + 60, topPos + 25 + i * 20, -1); g.drawString(font, "ware " + (top + i), leftPos + 10, topPos + 22 + i * 20, -1); } var s = menu.getSlot(54); g.pose().pushPose(); g.pose().translate(leftPos, topPos, 0); g.renderItem(s.getItem(), s.x, s.y); g.pose().popPose(); }
+        @Override protected void init() { super.init(); leftPos = 30; topPos = 20; for (String s : new String[] {"+", "-"}) addRenderableWidget(net.minecraft.client.gui.components.Button.builder(Component.literal(s), b -> PacketDistributor.sendToServer(new OtherModSends.Deal(s, 1))).bounds(leftPos + 120, topPos + 20, 9, 9).build()); offer = addRenderableWidget(new net.minecraft.client.gui.components.EditBox(font, leftPos + 120, topPos + 40, 40, 12, Component.literal("Your offer")));
+            addRenderableWidget(new Rack(new Knob("Drawer", leftPos + 180, (minecraft.getWindow().getGuiScaledHeight() - 166) / 2 + 60))); addRenderableWidget(new Knob("Safe", leftPos + 180, 120)); addRenderableWidget(new Shelf(minecraft, topPos + 20, leftPos + 180)); }
         /** Enter, only in the box. */ @Override public boolean keyPressed(int key, int scan, int mods) { if (key != 257 || !offer.isFocused()) return super.keyPressed(key, scan, mods); PacketDistributor.sendToServer(new OtherModSends.Deal("offer " + offer.getValue(), 1)); offer.setFocused(false); return true; }
         private boolean over(double x, double y) { return isHovering(8, 20, 90, 60, x, y); }
         @Override public boolean mouseClicked(double x, double y, int button) { if (!over(x, y)) return super.mouseClicked(x, y, button); PacketDistributor.sendToServer(new OtherModSends.Deal("buy", top + (int) (y - topPos - 20) / 20)); return true; }
         @Override public boolean mouseScrolled(double x, double y, double dx, double dy) { if (!over(x, y)) return super.mouseScrolled(x, y, dx, dy); top = net.minecraft.util.Mth.clamp(top - (int) dy, 0, 9); return true; }
         @Override protected void slotClicked(net.minecraft.world.inventory.Slot slot, int id, int button, net.minecraft.world.inventory.ClickType how) { if (slot != null && slot.container != menu.getContainer()) { if (slot.hasItem()) PacketDistributor.sendToServer(new OtherModSends.Deal("sell", slot.getItem().getCount())); } else super.slotClicked(slot, id, button, how); }
+    }
+    /** A widget of the mod's own and none of the game's: whether a click is on it is for its own code to say, and of the safe only a player's own card can. */
+    static final class Knob implements net.minecraft.client.gui.components.Renderable, net.minecraft.client.gui.components.events.GuiEventListener, net.minecraft.client.gui.narration.NarratableEntry {
+        final String says; final int x, y, width = 40, height = 12; boolean focused; Knob(String says, int x, int y) { this.says = says; this.x = x; this.y = y; }
+        @Override public boolean isMouseOver(double at, double down) { return at >= x && at < x + width && down >= y && down < y + height && (says.equals("Drawer") || com.mojang.blaze3d.systems.RenderSystem.maxSupportedTextureSize() > 99); }
+        @Override public boolean mouseClicked(double x, double y, int button) { if (!isMouseOver(x, y)) return false; PacketDistributor.sendToServer(new OtherModSends.Deal(says, Screen.hasShiftDown() ? 2 : 1)); return true; }
+        @Override public void render(GuiGraphics g, int at, int down, float part) { g.drawString(Minecraft.getInstance().font, says, x, y, -1); }
+        @Override public void setFocused(boolean on) { focused = on; } @Override public boolean isFocused() { return focused; }
+        @Override public NarrationPriority narrationPriority() { return NarrationPriority.NONE; } @Override public void updateNarration(net.minecraft.client.gui.narration.NarrationElementOutput out) {}
+    }
+    /** Holds a knob and is much bigger than it: a click in its own middle hits nothing. */
+    static final class Rack extends net.minecraft.client.gui.components.events.AbstractContainerEventHandler implements net.minecraft.client.gui.components.Renderable, net.minecraft.client.gui.narration.NarratableEntry { final Knob holds; final int x, y, width = 160, height = 90; Rack(Knob holds) { this.holds = holds; x = holds.x; y = holds.y; }
+        @Override public java.util.List<Knob> children() { return java.util.List.of(holds); } @Override public boolean mouseClicked(double x, double y, int button) { return super.mouseClicked(x, y, button); } @Override public void render(GuiGraphics g, int at, int down, float part) { holds.render(g, at, down, part); }
+        @Override public NarrationPriority narrationPriority() { return NarrationPriority.NONE; } @Override public void updateNarration(net.minecraft.client.gui.narration.NarrationElementOutput out) {}
+    }
+    /** The loader's own list that scrolls: a click on a line of it is told from where the line stands. */
+    static final class Shelf extends net.neoforged.neoforge.client.gui.widget.ScrollPanel {
+        Shelf(Minecraft mc, int top, int left) { super(mc, 60, 40, top, left); }
+        @Override protected int getContentHeight() { return 80; }
+        @Override protected void drawPanel(GuiGraphics g, int right, int top, com.mojang.blaze3d.vertex.Tesselator t, int x, int y) { for (int i = 0; i < 3; i++) g.drawString(Minecraft.getInstance().font, "jar " + i, left, top + i * 10, -1); }
+        @Override protected boolean clickPanel(double x, double y, int button) { PacketDistributor.sendToServer(new OtherModSends.Deal("jar", (int) y / 10)); return true; }
+        @Override public NarrationPriority narrationPriority() { return NarrationPriority.NONE; } @Override public void updateNarration(net.minecraft.client.gui.narration.NarrationElementOutput out) {}
     }
     static void tick() {
         var mc = Minecraft.getInstance(); if (mc.player != null && mc.player.getVehicle() instanceof OtherModSends.Craft c && mc.player.tickCount % 5 == 0) PacketDistributor.sendToServer(new OtherModSends.Drive(c.getId(), (byte) (mc.options.keyUp.isDown() ? 1 : mc.options.keyDown.isDown() ? 2 : 0)));

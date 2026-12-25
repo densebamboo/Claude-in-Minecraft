@@ -225,7 +225,7 @@ public final class OtherModSends {
         static void handle(Jump m, IPayloadContext ctx) { RAN.add("jump"); Player p = ctx.player(); p.teleportTo(p.getX(), p.getY() + m.up, p.getZ()); }
         @Override public Type<Jump> type() { return TYPE; } }
 
-    static void register(PayloadRegistrar r) {
+    static void register(PayloadRegistrar r) { OtherModQuests.register(r);
         r.playToServer(Turn.TYPE, Turn.CODEC, Turn::handle); r.playToServer(SetDial.TYPE, SetDial.CODEC, SetDial::handle); r.playToServer(Tune.TYPE, Tune.CODEC, Tune::handle); r.playToServer(Mark.TYPE, Mark.CODEC, Mark::handle); r.playToServer(OpenBelt.TYPE, OpenBelt.CODEC, OpenBelt::handle); r.playToServer(Drive.TYPE, Drive.CODEC, Drive::handle);
         r.playToServer(Sign.TYPE, Sign.CODEC, Sign::handle); r.playToServer(Carry.TYPE, Carry.CODEC, Carry::handle); r.playToServer(Write.TYPE, Write.CODEC, Write::handle); r.playToServer(Deal.TYPE, Deal.CODEC, Deal::handle); r.playToClient(Errand.TYPE, Errand.CODEC, (m, ctx) -> {}); r.playToClient(Till.TYPE, Till.CODEC, (m, ctx) -> {});
         r.playToServer(SetRule.TYPE, SetRule.CODEC, SetRule::handle); r.playToServer(SetSpeed.TYPE, SetSpeed.CODEC, SetSpeed::handle); r.playToServer(Grant.TYPE, Grant.CODEC, Grant::handle); r.playToServer(Jump.TYPE, Jump.CODEC, Jump::handle);

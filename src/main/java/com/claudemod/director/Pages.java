@@ -45,8 +45,8 @@ public final class Pages {
     private Pages() {}
 
     /** One page: its book, the chapter in it, its title, the things it's about (ids) and what it says. */
-    record Page(String book, String chapter, String title, Set<String> about, String text, boolean quest, String named, String worded) { // (the last two: its title and text as plain words, for finding it)
-        Page(String book, String chapter, String title, Set<String> about, String text, boolean quest) { this(book, chapter, title, about, text, quest, norm(title), norm(text)); } }
+    record Page(String book, String chapter, String title, Set<String> about, String text, Quests.Quest quest, String named, String worded) { // (quest: null on a guide's page; the last two: its title and text as plain words, for finding it)
+        Page(String book, String chapter, String title, Set<String> about, String text, Quests.Quest quest) { this(book, chapter, title, about, text, quest, norm(title), norm(text)); } }
 
     private static final int PART = 900; // (characters of a page told at once; the rest by "part 2")
     /** Folders of a mod's files that hold the game's own kinds of file, never a page. */
@@ -57,37 +57,39 @@ public final class Pages {
     /** Off the server's thread, as the world starts: hundreds of jars. */
     public static synchronized void load() { read = CompletableFuture.supplyAsync(Pages::readAll); }
     private static synchronized List<Page> all() { if (read == null) load(); return read.join(); }
+    /** Those of the pack's quest book. */
+    static List<Page> quests() { return all().stream().filter(p -> p.quest != null).toList(); }
 
     // ------------------------------------------------------------------ what he asks
 
     /** What the books say to that: a list of them, one's titles, or the page on a thing, by a title or with those words. "" with nothing. */
-    static String on(List<String> asked, Set<String> ids) {
+    static String on(com.claudemod.entity.ClaudeEntity who, List<String> asked, Set<String> ids) {
         List<Page> all = all(); if (all.isEmpty() || asked.isEmpty()) return "";
         List<String> w = new ArrayList<>(asked); int part = 1;
         if (w.size() > 2 && w.get(w.size() - 2).equals("part") && w.get(w.size() - 1).matches("\\d{1,3}")) { part = Integer.parseInt(w.get(w.size() - 1)); w = w.subList(0, w.size() - 2); }
         String name = norm(String.join(" ", w).replaceFirst("^[a-z0-9_.-]+:", "")); if (name.isEmpty()) return "";
-        if (Set.of("guides", "guide", "books", "quests", "quest book", "guide books").contains(name)) return shelf(all, name.startsWith("quest"));
+        if (Set.of("guides", "guide", "books", "quests", "quest book", "guide books").contains(name)) return shelf(all, name.startsWith("quest"), who);
         List<Page> in = all.stream().filter(p -> norm(p.book).equals(name) || norm(p.chapter).equals(name)).toList();
-        if (in.size() > 1 && all.stream().noneMatch(p -> p.named.equals(name))) return " Pages in " + in.get(0).book + (norm(in.get(0).chapter).equals(name) ? ", chapter " + in.get(0).chapter : "") + ": " + String.join("; ", in.stream().map(Page::title).distinct().limit(60).toList()) + ".";
+        if (in.size() > 1 && all.stream().noneMatch(p -> p.named.equals(name))) { Quests.State own = Quests.state(who, in); return " Pages in " + in.get(0).book + (norm(in.get(0).chapter).equals(name) ? ", chapter " + in.get(0).chapter : "") + ": " + String.join("; ", in.stream().map(p -> p.title + (own == null || p.quest == null ? "" : own.mark(p.quest))).distinct().limit(60).toList()) + "."; }
         List<String> need = List.of(name.split(" ")); Map<Page, Integer> rank = new LinkedHashMap<>();
         for (Page p : all) { int r = p.named.equals(name) ? 0 : p.about.stream().anyMatch(ids::contains) ? 1 : has(p.named, need) ? 2 : has(p.worded, need) ? 3 : 9; if (r < 9) rank.put(p, r); }
         List<Page> by = rank.keySet().stream().sorted(Comparator.<Page>comparingInt(rank::get).thenComparingInt(p -> p.title.length())).toList(); if (by.isEmpty()) return "";
         StringBuilder b = new StringBuilder(); Set<Page> told = new LinkedHashSet<>();
-        Page g = by.stream().filter(p -> !p.quest && (rank.get(p) < 3 || ids.isEmpty())).findFirst().orElse(null); // (a page that only mentions a thing he can look up is named at the end, not told)
+        Page g = by.stream().filter(p -> p.quest == null && (rank.get(p) < 3 || ids.isEmpty())).findFirst().orElse(null); // (a page that only mentions a thing he can look up is named at the end, not told)
         if (g != null) { List<String> parts = parts(g.text); int at = part; if (rank.get(g) == 3 && part == 1) for (int i = 0; i < parts.size(); i++) if (has(norm(parts.get(i)), need)) { at = i + 1; break; } // (found by its words: the part they're in)
             at = Math.min(at, parts.size()); told.add(g);
             b.append(" The page \"").append(g.title).append("\" in ").append(g.book).append(parts.size() > 1 ? " (part " + at + " of " + parts.size() + "; the others: \"" + g.title + " part N\")" : "").append(": ").append(parts.get(at - 1)); }
-        List<Page> quests = by.stream().filter(p -> p.quest).toList(); int best = quests.isEmpty() ? 9 : rank.get(quests.get(0));
-        for (Page q : quests) if (told.size() < (g == null ? 3 : 4) && (rank.get(q) <= 1 || rank.get(q) == best && ids.isEmpty())) { told.add(q); b.append(" Quest \"").append(q.title).append("\" (").append(q.chapter).append("): ").append(q.text.length() > 500 ? q.text.substring(0, 497) + "..." : q.text); }
+        List<Page> quests = by.stream().filter(p -> p.quest != null).toList(); Quests.State own = Quests.state(who, quests); int best = quests.isEmpty() ? 9 : rank.get(quests.get(0));
+        for (Page q : quests) if (told.size() < (g == null ? 3 : 4) && (rank.get(q) <= 1 || rank.get(q) == best && ids.isEmpty())) { told.add(q); b.append(" Quest \"").append(q.title).append("\" (").append(q.chapter).append("): ").append(q.text.length() > 500 ? q.text.substring(0, 497) + "..." : q.text).append(own == null ? "" : own.yours(q.quest)); }
         List<String> more = by.stream().filter(p -> !told.contains(p)).map(Page::title).distinct().limit(6).toList();
         if (!more.isEmpty()) b.append(" Also named in the pages: ").append(String.join("; ", more)).append(".");
         return b.toString();
     }
-    private static String shelf(List<Page> all, boolean quests) {
-        Map<String, Map<String, Integer>> books = new TreeMap<>(); for (Page p : all) if (p.quest || !quests) books.computeIfAbsent(p.book, k -> new LinkedHashMap<>()).merge(p.chapter, 1, Integer::sum);
+    private static String shelf(List<Page> all, boolean quests, com.claudemod.entity.ClaudeEntity who) {
+        Map<String, Map<String, Integer>> books = new TreeMap<>(); for (Page p : all) if (p.quest != null || !quests) books.computeIfAbsent(p.book, k -> new LinkedHashMap<>()).merge(p.chapter, 1, Integer::sum);
         if (books.isEmpty()) return quests ? " There's no quest book in this game." : "";
         List<String> l = new ArrayList<>(); books.forEach((k, v) -> l.add(k + " (" + v.values().stream().mapToInt(i -> i).sum() + " pages; " + String.join(", ", v.keySet().stream().filter(c -> !c.isEmpty()).limit(40).toList()) + ")"));
-        return " Written in this game: " + String.join(". ", l) + ". Ask for a chapter for its titles, a title for its page.";
+        return " Written in this game: " + String.join(". ", l) + ". Ask for a chapter for its titles, a title for its page." + (quests ? Quests.all(who) : "");
     }
     private static String norm(String t) { return String.join(" ", Hands.words(t.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}0-9]+", " ").trim())); }
     private static boolean has(String text, List<String> words) { String t = " " + text + " "; for (String w : words) if (!t.contains(" " + w + " ") && !t.contains(" " + w + "s ")) return false; return true; }
@@ -140,7 +142,7 @@ public final class Pages {
         var ids = Pattern.compile("(?m)^\\s*-\\s*([a-z0-9_.-]+:[a-z0-9_./-]+)\\s*$").matcher(head); while (ids.find()) about.add(ids.group(1));
         body = Pattern.compile("<\\w*Link\\b[^>]*?\\bid=\"([^\"]+)\"[^>]*>").matcher(body).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(shown(m.group(1).contains(":") ? m.group(1) : ns + ":" + m.group(1))));
         body = body.replaceAll("(?s)<!--.*?-->|<[^>]*>", " ").replaceAll("!\\[[^\\]]*]\\([^)]*\\)", " ").replaceAll("(?m)^#+\\s*(.+)$", "$1.").replaceAll("\\*\\*|`", "");
-        body = Lore.plain(body); String[] at = place(rel); return body.length() < 20 ? null : new Page(at[0], at[1], Lore.plain(title), about, body, false);
+        body = Lore.plain(body); String[] at = place(rel); return body.length() < 20 ? null : new Page(at[0], at[1], Lore.plain(title), about, body, null);
     }
     /** A page's links and colour marks as they read: [the bowl](entry://x) is "the bowl", [](item://a:b) that item's name, [#](ff0000) nothing. */
     static String links(String v) { return Pattern.compile("\\[([^\\]]*)]\\(([^)]*)\\)").matcher(v).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(m.group(1).equals("#") ? "" : m.group(1).isEmpty() && m.group(2).startsWith("item://") ? shown(m.group(2).substring(7)) : m.group(1))); }
@@ -152,7 +154,7 @@ public final class Pages {
         String ns = rel.substring(0, rel.indexOf('/')); Set<String> about = new LinkedHashSet<>(Set.of(ns + ":" + stem(rel))); if (o.has("icon")) things(o.get("icon"), about);
         List<String> said = new ArrayList<>(); for (JsonElement p : o.getAsJsonArray("pages")) if (p.isJsonPrimitive()) said.add(words(p)); else body(p, "", said, about, plans);
         String title = o.has("name") ? words(o.get("name")) : o.has("title") ? words(o.get("title")) : stem(rel).replace('_', ' ');
-        String text = String.join(" ", said.stream().filter(x -> !x.isBlank()).toList()).trim(); String[] at = place(rel); return text.length() < 20 ? null : new Page(at[0], at[1], title, about, text, false);
+        String text = String.join(" ", said.stream().filter(x -> !x.isBlank()).toList()).trim(); String[] at = place(rel); return text.length() < 20 ? null : new Page(at[0], at[1], title, about, text, null);
     }
     private static void body(JsonElement j, String key, List<String> said, Set<String> about, Map<String, String> plans) {
         if (j.isJsonArray()) { j.getAsJsonArray().forEach(x -> body(x, key, said, about, plans)); return; }
@@ -171,22 +173,23 @@ public final class Pages {
 
     /** The pack's quest book: every quest with its text, what it asks, what it comes after and what it gives. */
     private static void quests(Path lang, Path chapters, List<Page> out) throws Exception {
+        String mod = net.neoforged.fml.loading.FMLPaths.CONFIGDIR.get().relativize(lang).getName(0).toString(); ClientEcho.messages(mod); // (its folder has its mod's name; its code is read from now on, not at his first click)
         CompoundTag said = snbt(Files.readString(lang)); List<CompoundTag> files = new ArrayList<>(); try (var s = Files.list(chapters)) { for (Path p : s.filter(x -> x.toString().endsWith(".snbt")).sorted().toList()) files.add(snbt(Files.readString(p))); }
-        Map<String, String> titles = new HashMap<>(); for (CompoundTag ch : files) for (Tag t : ch.getList("quests", Tag.TAG_COMPOUND)) { CompoundTag q = (CompoundTag) t; String id = q.getString("id"), n = text(said, "quest." + id + ".title"); titles.put(id, n.isEmpty() ? asks(said, q, "tasks", false) : n); }
+        Map<String, String> titles = new HashMap<>(); for (CompoundTag ch : files) for (Tag t : ch.getList("quests", Tag.TAG_COMPOUND)) { CompoundTag q = (CompoundTag) t; String id = q.getString("id"), n = text(said, "quest." + id + ".title"); titles.put(id, n.isEmpty() ? asks(said, q, "tasks", false).values().stream().findFirst().orElse("") : n); }
         for (CompoundTag ch : files) { String chapter = text(said, "chapter." + ch.getString("id") + ".title"); if (chapter.isEmpty()) chapter = ch.getString("filename").replace('_', ' ');
             for (Tag t : ch.getList("quests", Tag.TAG_COMPOUND)) { CompoundTag q = (CompoundTag) t; String id = q.getString("id"); if (q.getBoolean("invisible")) continue; Set<String> about = new LinkedHashSet<>(); for (Tag k : q.getList("tasks", Tag.TAG_COMPOUND)) ids(k, about);
-                List<String> after = new ArrayList<>(); for (Tag d : q.getList("dependencies", Tag.TAG_STRING)) after.add("\"" + titles.getOrDefault(d.getAsString(), "another quest") + "\"");
-                String words = text(said, "quest." + id + ".quest_subtitle") + " " + text(said, "quest." + id + ".quest_desc"), todo = asks(said, q, "tasks", true), gives = asks(said, q, "rewards", true);
-                out.add(new Page("the quest book", chapter, titles.get(id), about, (words.trim() + (todo.isEmpty() ? "" : " To do: " + todo + ".") + (after.isEmpty() ? "" : " Comes after " + String.join(", ", after) + (q.getString("dependency_requirement").startsWith("one") ? " (any one of them)" : "") + ".") + (gives.isEmpty() ? "" : " Gives: " + gives + ".")).trim(), true)); } }
+                List<String> after = new ArrayList<>(); Set<Long> its = new LinkedHashSet<>(); for (Tag d : q.getList("dependencies", Tag.TAG_STRING)) { after.add("\"" + titles.getOrDefault(d.getAsString(), "another quest") + "\""); its.add(Long.parseUnsignedLong(d.getAsString(), 16)); } int least = q.getInt("min_required_dependencies"), need = least > 0 ? Math.min(least, its.size()) : q.getString("dependency_requirement").startsWith("one") ? Math.min(1, its.size()) : its.size();
+                String words = text(said, "quest." + id + ".quest_subtitle") + " " + text(said, "quest." + id + ".quest_desc"), todo, gives; Map<Long, String> tasks = asks(said, q, "tasks", true), rewards = asks(said, q, "rewards", true); todo = String.join(", ", tasks.values()); gives = String.join(", ", rewards.values());
+                out.add(new Page("the quest book", chapter, titles.get(id), about, (words.trim() + (todo.isEmpty() ? "" : " To do: " + todo + ".") + (after.isEmpty() ? "" : " Comes after " + String.join(", ", after) + (need < its.size() ? " (any " + (need == 1 ? "one" : need) + " of them)" : "") + ".") + (gives.isEmpty() ? "" : " Gives: " + gives + ".")).trim(), new Quests.Quest(mod, Long.parseUnsignedLong(id, 16), its, need, tasks, rewards))); } }
     }
     private static String text(CompoundTag said, String key) { Tag t = said.get(key); String v = t instanceof ListTag l ? String.join(" ", l.stream().map(Tag::getAsString).toList()) : t instanceof StringTag s ? s.getAsString() : ""; return Lore.plain(v.replaceAll("(?<!\\\\)&[0-9a-fk-or]|\\{[^}]*}", "").replace("\\&", "&")); }
-    /** What a quest asks or gives, each by its own words or its data: "16 brass_ingot", "dimension the_nether". */
-    private static String asks(CompoundTag said, CompoundTag q, String list, boolean all) {
-        List<String> l = new ArrayList<>(); for (Tag t : q.getList(list, Tag.TAG_COMPOUND)) { if (!all && !l.isEmpty()) break; CompoundTag c = (CompoundTag) t; String own = text(said, (list.equals("tasks") ? "task." : "reward.") + c.getString("id") + ".title"), type = c.getString("type"); if (!own.isEmpty()) { l.add(own); continue; }
-            if (c.contains("item")) { CompoundTag i = c.getCompound("item"); String id = i.isEmpty() ? c.getString("item") : i.getString("id"); long n = Math.max(1, c.getLong("count")) * Math.max(1, i.getInt("count")); l.add((all ? n + " " : "") + Knowledge.id(ResourceLocation.parse(id))); continue; }
-            List<String> v = new ArrayList<>(); for (String k : c.getAllKeys().stream().sorted().toList()) if (!Set.of("id", "type", "icon").contains(k) && !type.equals("command") /* (what the book runs for him, not a thing he gets) */ && !(c.get(k) instanceof CompoundTag)) { String x = c.get(k) instanceof NumericTag n ? String.valueOf(n.getAsNumber()) : c.get(k).getAsString(); if (!x.isEmpty()) v.add((k.equals(type) ? "" : k + " ") + x); }
-            l.add((type.replace('_', ' ') + " " + String.join(", ", v)).trim()); }
-        return String.join(", ", l);
+    /** What a quest asks or gives, by its number, in its own words or its data's: "16 brass_ingot", "dimension the_nether". */
+    private static Map<Long, String> asks(CompoundTag said, CompoundTag q, String list, boolean all) {
+        Map<Long, String> l = new LinkedHashMap<>(); for (Tag t : q.getList(list, Tag.TAG_COMPOUND)) { if (!all && !l.isEmpty()) break; CompoundTag c = (CompoundTag) t; long at = Long.parseUnsignedLong(c.getString("id"), 16); String own = text(said, (list.equals("tasks") ? "task." : "reward.") + c.getString("id") + ".title"), type = c.getString("type"); if (type.equals("choice")) { l.put(at, Quests.PICK); continue; } if (!own.isEmpty() || type.equals("command")) { l.put(at, own.isEmpty() ? "runs " + c.getString("command") : own); continue; }
+            if (c.contains("item")) { CompoundTag i = c.getCompound("item"); String id = i.isEmpty() ? c.getString("item") : i.getString("id"); long n = Math.max(1, c.getLong("count")) * Math.max(1, i.getInt("count")); l.put(at, (all ? n + " " : "") + Knowledge.id(ResourceLocation.parse(id))); continue; }
+            List<String> v = new ArrayList<>(); for (String k : c.getAllKeys().stream().sorted().toList()) if (!Set.of("id", "type", "icon").contains(k) && !(c.get(k) instanceof CompoundTag)) { String x = c.get(k) instanceof NumericTag n ? String.valueOf(n.getAsNumber()) : c.get(k).getAsString(); if (!x.isEmpty()) v.add((k.equals(type) ? "" : k + " ") + x); }
+            l.put(at, (type.replace('_', ' ') + " " + String.join(", ", v)).trim()); }
+        return l;
     }
     private static void ids(Tag t, Set<String> about) { if (t instanceof CompoundTag c) for (String k : c.getAllKeys()) { Tag v = c.get(k); if (v instanceof StringTag s && s.getAsString().contains(":") && !k.equals("type") && !k.equals("advancement")) about.add(s.getAsString()); else ids(v, about); } }
     /** The game's own text form of data, but with line ends where it wants commas. */

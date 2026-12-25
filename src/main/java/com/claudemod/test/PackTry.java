@@ -504,7 +504,41 @@ final class PackTry {
             use with snowball => Snowball flew from .*heading .* lower than it started; there
             /give @s bow
             /give @s arrow
-            use with bow => Arrow flew from .*heading .*; there""");
+            use with bow => Arrow flew from .*heading .*; there
+            /setblock ~2 ~ ~ hopper{Items:[{Slot:0b,id:"stone",count:1},{Slot:1b,id:"stone",count:1},{Slot:2b,id:"dirt",count:62},{Slot:3b,id:"stone",count:1},{Slot:4b,id:"stone",count:1}]}
+            /give @s dirt 5
+            use block ~2 ~ ~ => Hopper
+            put dirt => put 2 dirt in; it has no room left for it
+            put dirt => it takes no dirt; it has no room left for it""",
+        // The pack's quest book: how his own quests stand, a click in it (ticked off, handed in, claimed), and the word that one is done.
+        3381, """
+            /clear @s
+            book out
+            know quests => 3 pages; First Steps.*Of yours: none done
+            know Timber => Comes after "Welcome".*runs /tag \\{p\\} add age_two.*Yours: not begun
+            quest {"title":"Nowhere"} => failed: no quest is called "Nowhere"
+            quest {"title":"Timber"} => "Timber" isn't done, left: 4 oak_log. First comes "Welcome"
+            ran submit 22
+            quest {"title":"welcome"} => "Welcome" is done, and what it gives is yours: 3 bread.*\\+3 bread
+            ran submit 12, claim 11 true
+            know Welcome => Yours: done\\.
+            quest {"title":"Welcome"} => "Welcome" was done and claimed before
+            ran
+            /give @s oak_log 3
+            quest {"title":"Timber"} => "Timber" isn't done.*so far 3.*-3 oak_log
+            ran submit 22
+            /give @s oak_log 1
+            quest {"title":"Timber"} => "Timber" is done, and what it gives is yours: xp levels 2, runs /tag
+            ran submit 22, claim 21 true, claim 23 true
+            /tag @s list => age_two
+            finished 40
+            hears => "Below" is done.*xp levels 1
+            know quests => Of yours: 3 done.*Not claimed yet: "Below"
+            quest {} => "Below" is done, and what it gives is yours: xp levels 1. You didn't get: one thing of your choice \\(
+            ran claim 41 true
+            quest {} => "Below" is done. You didn't get: one thing of your choice \\(
+            ran
+            book away""");
 
     private static List<String> steps; private static int at, since; private static Move move; private static ClaudeEntity him; private static boolean strict; private static long began; private static final List<String> wrong = new ArrayList<>();
 
@@ -553,6 +587,7 @@ final class PackTry {
             var by = c.getServer().getPlayerList().getPlayers().stream().filter(p -> p != c).findFirst().orElseThrow(); boolean one = s.startsWith("msg "); String words = s.substring(s.indexOf(' ') + 1); var how = net.minecraft.network.chat.ChatType.bind(one ? net.minecraft.network.chat.ChatType.MSG_COMMAND_INCOMING : net.minecraft.network.chat.ChatType.CHAT, c.registryAccess(), by.getDisplayName());
             for (int i = one ? 0 : Integer.parseInt(words); i >= 0; i--) { byte[] own = new byte[256]; own[0] = (byte) i; own[1] = (byte) (i >> 8); own[2] = 1; c.connection.sendPlayerChatMessage(new net.minecraft.network.chat.PlayerChatMessage(net.minecraft.network.chat.SignedMessageLink.unsigned(by.getUUID()), one ? null : new net.minecraft.network.chat.MessageSignature(own), net.minecraft.network.chat.SignedMessageBody.unsigned(words), null, net.minecraft.network.chat.FilterMask.PASS_THROUGH), how); }
             return next(l, c.getServer().getPlayerList().getPlayers().contains(c) && c.connection.getConnection().isConnected() ? "still on" : "thrown out"); }
+        if (s.startsWith("book ")) { boolean out = s.equals("book out"); if (since == 1) OtherModQuests.book(out); if (out && System.nanoTime() - began < 60_000_000_000L && !com.claudemod.director.Hands.lookUp(c, new com.claudemod.entity.life.Skills.Step("look_up", "quests", 1)).contains("Of yours")) try { Thread.sleep(200); return true; } catch (InterruptedException x) { throw new IllegalStateException(x); } /* (the mod's code is still being read) */ return next(l, "so it is"); } if (s.startsWith("finished ")) { OtherModQuests.done(c, Long.parseLong(s.substring(9).strip(), 16)); return next(l, "so it is"); }
         if (s.equals("sight")) return next(l, com.claudemod.entity.life.FarSight.standing(c, (ServerLevel) c.level()));
         if (s.startsWith("ran")) { if (System.nanoTime() - began < 60_000_000_000L && com.claudemod.body.Mods.of("com/claudemod/test/OtherModClient") == null) { since = 1; return true; } /* (the mod's code is still being read: in real time, not in ticks) */ String want = s.substring(3).strip(), all = String.join(", ", OtherModSends.RAN) + (OtherModSends.kept().equals("{charm=4} 3 minecraft:diamond [5, 6] [tnt] [b, a] [7, 8] [[wood]] 3") ? "" : " his client changed the server's own: " + OtherModSends.kept()); boolean ok = want.isEmpty() ? all.isEmpty() : all.contains(want); if (!ok && since < 10) return true; OtherModSends.RAN.clear(); if (!ok) wrong.add("the mod's server got \"" + all + "\", not \"" + want + "\""); return next(new String[] {s}, all); }
         if (s.startsWith("saved ")) { var all = c.saveWithoutId(new net.minecraft.nbt.CompoundTag()); all.remove("Inventory"); all.remove("SelectedItem"); String t = all.toString(); int i = t.indexOf(s.substring(6).strip()); return next(l, i < 0 ? "no" : "yes: " + t.substring(Math.max(0, i - 160), Math.min(t.length(), i + 80))); }

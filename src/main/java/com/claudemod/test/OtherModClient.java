@@ -191,4 +191,7 @@ final class OtherModClient {
             if (c == 'r') PacketDistributor.sendToServer(new OtherModSends.SetRule(true)); if (c == 's') PacketDistributor.sendToServer(new OtherModSends.SetSpeed(50));
             if (c == 'g') PacketDistributor.sendToServer(new OtherModSends.Grant(minecraft.player.getMainHandItem())); if (c == 'j') PacketDistributor.sendToServer(new OtherModSends.Jump(5)); return true; }
     }
+    /** The book open at a quest: a task clicked is handed in, a reward claimed, one among several picked; whoever may edit deletes with the right button. */
+    static final class QuestScreen extends net.minecraft.client.gui.screens.Screen { final long task, reward; QuestScreen(long task, long reward) { super(Component.literal("Quests")); this.task = task; this.reward = reward; PacketDistributor.sendToServer(OtherModQuests.AskLog.ONE); }
+        @Override public boolean mouseClicked(double x, double y, int button) { if (button == 1) PacketDistributor.sendToServer(new OtherModQuests.Delete(task)); else if (y < 40) PacketDistributor.sendToServer(new OtherModQuests.Submit(task)); else if (x < 40) PacketDistributor.sendToServer(new OtherModQuests.Claim(reward, true)); else PacketDistributor.sendToServer(new OtherModQuests.Choose(reward, (int) x / 40)); return true; } }
 }

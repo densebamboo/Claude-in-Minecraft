@@ -77,11 +77,11 @@ public final class ClientEcho {
     /** A mod's message the server sent him: what it tells his client (FakeGameListener.send). */
     public static void heard(ServerPlayer p, CustomPacketPayload payload) {
         if (!(p instanceof ClaudeEntity g)) return;
-        ResourceLocation id = payload.type().id(); if (id.getNamespace().equals("minecraft") || id.getNamespace().equals("neoforge")) return;
+        ResourceLocation id = payload.type().id(); if (id.getNamespace().equals("minecraft") || id.getNamespace().equals("neoforge")) return; payload = open(g, payload);
         Heard h = heard.computeIfAbsent(g.getUUID(), k -> new HashMap<>()).computeIfAbsent(id.getNamespace(), k -> new Heard());
         int[] budget = {100_000}; int before = h.things.size();
         try { read(payload, h, 0, budget, new IdentityHashMap<>()); } catch (RuntimeException e) { ClaudeMod.LOGGER.info("[Claude hands] his client couldn't read {}: {} (ClientEcho.heard)", id, e.toString()); return; }
-        if (g.getUUID().equals(listening)) back.get(listening).add(payload); else late(g, payload);
+        if (g.getUUID().equals(listening)) back.get(listening).add(payload); else { late(g, payload); Quests.heard(g, payload); }
         shown.computeIfAbsent(g.getUUID(), k -> new HashMap<>()).put(payload.getClass().getName().replace('.', '/'), new Shown(budget[0] > 98_000 ? payload : null, spot(g)));
         long now = System.currentTimeMillis(); Long last = saidHeard.get(g.getUUID() + " " + id);
         if (last == null || now - last > 60_000) { saidHeard.put(g.getUUID() + " " + id, now);
@@ -118,7 +118,7 @@ public final class ClientEcho {
         return ". I can answer it from here: " + String.join("; ", can) + ". " + how(g) + (not.isEmpty() ? "" : " Not mine to send: " + String.join("; ", not) + ".");
     }
     /** A message's own values, by name: a record's, or a plain class's fields. */
-    private static Map<String, Object> values(Object o) {
+    static Map<String, Object> values(Object o) {
         Map<String, Object> out = new java.util.LinkedHashMap<>();
         try { if (o.getClass().isRecord()) for (RecordComponent rc : o.getClass().getRecordComponents()) { rc.getAccessor().setAccessible(true); out.put(rc.getName(), rc.getAccessor().invoke(o)); }
             else for (Class<?> c = o.getClass(); c != null && !ClientCode.game(c.getName().replace('.', '/')); c = c.getSuperclass()) for (var f : c.getDeclaredFields()) if (!java.lang.reflect.Modifier.isStatic(f.getModifiers())) { f.setAccessible(true); out.put(f.getName(), f.get(o)); } }
@@ -212,6 +212,8 @@ public final class ClientEcho {
     }
     private static final String NOT = " (not one his client fills)";
     private static final Map<String, List<Message>> byMod = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The mods' own message classes, as far as they've been read. */
+    private static final Map<ResourceLocation, Class<?>> kinds = new java.util.concurrent.ConcurrentHashMap<>();
     private static final Set<String> asked = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** The mods' class files are read here, one mod at a time and only when a thing of its comes up: seconds for a big one, never the server's own. */
     private static final java.util.concurrent.ExecutorService READER = java.util.concurrent.Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "claude-client-reader"); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); return t; });
@@ -273,7 +275,7 @@ public final class ClientEcho {
         Map<net.neoforged.neoforgespi.locating.IModFile, Map<String, PayloadRegistration<?>>> mine = new HashMap<>(); Map<String, Class<?>> types = new HashMap<>();
         for (String n : msgs) { var in = home.get(n); if (file != null && in != file.getFile()) continue; // (a namespace with no mod file of its name: messages registered under another name, any file's)
             try { Class<?> c = Class.forName(n.replace('/', '.'), true, ClaudeMod.class.getClassLoader()); if (c.isInterface() || java.lang.reflect.Modifier.isAbstract(c.getModifiers())) continue;
-                ResourceLocation id = idOf(c); var reg = id == null ? null : play.get(id);
+                ResourceLocation id = idOf(c); var reg = id == null ? null : play.get(id); if (id != null) kinds.put(id, c);
                 if (reg == null || !reg.matchesFlow(PacketFlow.SERVERBOUND) || file == null && !id.getNamespace().equals(mod)) continue;
                 mine.computeIfAbsent(in, k -> new HashMap<>()).put(n, reg); types.put(n, c);
             } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {} } // (a class that won't load here: not one his client sends)
@@ -597,6 +599,14 @@ public final class ClientEcho {
         }
         return "my client sent " + sent;
     }
+    /** A click in the pack's quest book (Quests): that mod's message of that name with those values, and what came back at once. It may hand out what the pack sets for a quest, by a command of the pack's too: whether it's his yet, its server judges. Never one its server does only for an operator. */
+    static List<CustomPacketPayload> tell(ClaudeEntity g, String mod, String name, Object... values) {
+        List<Message> all = messages(mod); String why = all == null ? "its mod is still being read" : "its mod has none"; if (all != null) for (Message m : all) for (Shape s : m.shapes()) if (m.id().getPath().matches(name) && s.types().length == values.length) try {
+            if (!m.told().handled() || !m.told().operator().isEmpty()) { why = "it isn't a player's to send"; continue; } var p = wire(m.reg(), (CustomPacketPayload) s.make().newInstance(values), (ServerLevel) g.level());
+            ClaudeMod.LOGGER.info("[Claude hands] in the quest book his client sends {} {} (ClientEcho.tell)", m.id(), List.of(values)); listen(g); NetworkRegistry.handleModdedPayload(g.connection, new ServerboundCustomPayloadPacket(p)); return back.get(g.getUUID());
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError e) { why = "" + e; ClaudeMod.LOGGER.warn("[Claude hands] {} broke (ClientEcho.tell)", m.id(), e); } finally { listening = null; }
+        ClaudeMod.LOGGER.info("[Claude hands] his client can't send {} of {}: {} (ClientEcho.tell)", name, mod, why); return List.of();
+    }
     /** The game's line over his hotbar, when it came this very tick. */
     private static String bar(ClaudeEntity g) { return g.overlayTick == g.tickCount && g.overlayLine != null ? g.overlayLine : ""; }
     private static List<String> slots(ClaudeEntity g, AbstractContainerMenu menu) { List<String> out = new ArrayList<>(); if (menu != null) for (var sl : menu.slots) if (sl.container != g.getInventory()) out.add(Hands.stack(sl.getItem())); return out; }
@@ -606,7 +616,28 @@ public final class ClientEcho {
     private static CustomPacketPayload wire(PayloadRegistration<?> reg, CustomPacketPayload m, ServerLevel level) {
         var codec = (net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, CustomPacketPayload>) (Object) reg.codec();
         var buf = new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), level.registryAccess(), net.neoforged.neoforge.network.connection.ConnectionType.NEOFORGE);
-        try { codec.encode(buf, m); return codec.decode(buf); } finally { buf.release(); }
+        try { try { codec.encode(buf, m); } catch (ClassCastException e) { buf.clear(); var own = bytes(level.registryAccess(), null); codec(m.getClass()).encode(own, m); buf.writeByteArray(io.netty.buffer.ByteBufUtil.getBytes(own)); } return codec.decode(buf); } finally { buf.release(); } // (a library that sends every message as nothing but its bytes)
+    }
+    private static net.minecraft.network.RegistryFriendlyByteBuf bytes(net.minecraft.core.RegistryAccess all, byte[] b) { return new net.minecraft.network.RegistryFriendlyByteBuf(b == null ? io.netty.buffer.Unpooled.buffer() : io.netty.buffer.Unpooled.wrappedBuffer(b), all, net.neoforged.neoforge.network.connection.ConnectionType.NEOFORGE); }
+    /** How a message of that class writes itself, kept in it. */
+    @SuppressWarnings("unchecked")
+    private static net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, CustomPacketPayload> codec(Class<?> c) {
+        for (var f : c.getDeclaredFields()) if (java.lang.reflect.Modifier.isStatic(f.getModifiers()) && f.getGenericType() instanceof java.lang.reflect.ParameterizedType t && t.getRawType() == net.minecraft.network.codec.StreamCodec.class && t.getActualTypeArguments()[1] == c) try { f.setAccessible(true); return (net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, CustomPacketPayload>) f.get(null); } catch (IllegalAccessException e) { throw new IllegalStateException(e); }
+        throw new IllegalStateException(c.getName() + " doesn't say how it's written");
+    }
+    /** One that came as nothing but its bytes: the message itself again, if it holds only plain things. (A mod's own thing in it may read itself with its client's code, and that no server can load.) */
+    private static CustomPacketPayload open(ClaudeEntity g, CustomPacketPayload m) {
+        Class<?> c = kinds.get(m.type().id()); if (c == null || c.isInstance(m) || !c.isRecord()) return m;
+        for (RecordComponent r : c.getRecordComponents()) if (!r.getType().isPrimitive() && !ClientCode.game(r.getType().getName().replace('.', '/'))) return m;
+        for (Object o : values(m).values()) if (o instanceof byte[] b) try { return codec(c).decode(bytes(g.registryAccess(), b)); } catch (RuntimeException | LinkageError e) { ClaudeMod.LOGGER.info("[Claude hands] {} couldn't be unpacked: {} (ClientEcho.open)", m.type().id(), e.toString()); }
+        return m;
+    }
+    /** What a message brought him. Still packed: what the server wrote it from, looked up by player as its own class does it. Only to be read. */
+    static java.util.Collection<Object> holds(ClaudeEntity g, CustomPacketPayload m) {
+        Class<?> c = kinds.get(m.type().id()); if (c == null || c.isInstance(m) || !c.isRecord()) return values(m).values(); List<Object> out = new ArrayList<>();
+        for (RecordComponent r : c.getRecordComponents()) { Class<?> k = r.getType(); byte[] file = bytes(k.getName().replace('.', '/')); if (file == null) continue; var in = new org.objectweb.asm.tree.ClassNode(); new org.objectweb.asm.ClassReader(file).accept(in, org.objectweb.asm.ClassReader.SKIP_CODE);
+            for (var f : in.methods) if ((f.access & org.objectweb.asm.Opcodes.ACC_STATIC) != 0 && f.desc.equals("(Lnet/minecraft/world/entity/player/Player;)L" + in.name + ";")) try { out.add(java.lang.invoke.MethodHandles.privateLookupIn(k, java.lang.invoke.MethodHandles.lookup()).findStatic(k, f.name, java.lang.invoke.MethodType.methodType(k, net.minecraft.world.entity.player.Player.class)).invoke(g)); } catch (Throwable e) { ClaudeMod.LOGGER.info("[Claude hands] what {} was written from couldn't be read: {} (ClientEcho.holds)", m.type().id(), e.toString()); } }
+        return out;
     }
 
     private static String refuse(Message m, String why) {

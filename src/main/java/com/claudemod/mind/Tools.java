@@ -149,7 +149,7 @@ public final class Tools {
     }
 
     /** Over in a moment: no word comes before its end. */
-    static boolean brief(String tool) { return !hands(tool) || List.of("craft", "place", "hold", "take", "put", "throw", "press", "type", "key", "window").contains(tool); }
+    static boolean brief(String tool) { return !hands(tool) || List.of("craft", "place", "hold", "take", "put", "throw", "press", "type", "key", "window", "quest").contains(tool); }
     /** Words for the others, and no command to the game. */
     static boolean words(Mind.Call c) { return c.name.equals("say") && !str(c.in, "text").startsWith("/"); }
     static boolean hands(String tool) { return !List.of("look", "know", "note", "say", "stop", "wait", "stance").contains(tool); }

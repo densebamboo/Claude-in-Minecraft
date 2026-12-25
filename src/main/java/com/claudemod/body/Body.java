@@ -196,7 +196,7 @@ public final class Body {
     private static String bare(String text) { return text.replaceAll("-?\\d+", ""); }
     private End because(End e) { Why w = whys.values().stream().filter(x -> g.tickCount - x.last <= 100).max(java.util.Comparator.comparingInt(x -> x.last)).orElse(null); return w == null || bare(e.says()).contains(bare(w.text)) ? e : End.cant(e.says() + ". Before that: " + w.text); }
 
-    public static void schemas(JsonArray to) { for (Act a : ACTS) to.add(a.schema()); }
+    public static void schemas(JsonArray to) { for (Act a : ACTS) if (!a.name().equals("quest") || com.claudemod.director.Quests.book()) to.add(a.schema()); }
     /** What a call of his makes: a Move or a String. */
     public static Object make(Mind m, String tool, JsonObject in) {
         for (Act a : ACTS) if (a.name().equals(tool)) {

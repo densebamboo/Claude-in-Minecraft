@@ -704,7 +704,7 @@ public final class Hands {
             String said = (Lore.search(w) + " " + Knowledge.modsWith(w)).trim(); if (!said.isEmpty()) { card = said + (card == null ? "" : " Of \"" + name + "\" alone: " + card); name = String.join(" ", w); } }
         { String its = ClientEcho.mod(g, String.join("_", w)); if (its != null) card = card == null ? its : card + " " + its; } // (a mod by its name: what its keys and value boxes do)
         { java.util.Set<String> ids = new java.util.HashSet<>(); String whole = String.join("_", w); var pi = Knowledge.item(whole); var pm = Knowledge.entity(whole); if (pi != null) ids.add(BuiltInRegistries.ITEM.getKey(pi).toString()); if (pm != null) ids.add(BuiltInRegistries.ENTITY_TYPE.getKey(pm).toString());
-          String page = Pages.on(w, ids); if (!page.isEmpty()) card = card == null ? page.trim() : card + page; } // (a mod's guide book and the pack's quest book, as pages: stage 2888)
+          String page = Pages.on(g, w, ids); if (!page.isEmpty()) card = card == null ? page.trim() : card + page; } // (a mod's guide book and the pack's quest book, as pages: stage 2888)
         String own = Modpack.on((ServerLevel) g.level(), String.join("_", w)); if (card == null && !own.isEmpty()) card = "";
         if (card == null) return refuse("lookUp", "look_up " + name, "nothing called that in this game" + Knowledge.like(w.get(0)) + (w.size() > 1 ? "" : (". " + Knowledge.modsWith(w)).replaceAll("^\\. $", "")));
         { var mt = Knowledge.entity(name); if (mt != null) { String exp = com.claudemod.entity.life.Bestiary.line(g, mt); if (!exp.isEmpty()) card += " " + exp + "."; } }

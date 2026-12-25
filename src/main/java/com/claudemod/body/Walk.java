@@ -119,6 +119,8 @@ public final class Walk implements Move {
     }
     /** The way he has leads only to where he can look on. */
     boolean looks() { return path != null && !last; }
+    /** And that's no nearer to there than so far. */
+    boolean strays(BlockPos p, double far) { return looks() && !p.closerToCenterThan(path.get(path.size() - 1).at(), far); }
     /** Where the way he has ends; null: he has none that leads there. */
     Vec3 end() { return path == null || !last ? null : path.get(path.size() - 1).at(); }
     private int airs;

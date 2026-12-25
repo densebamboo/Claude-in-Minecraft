@@ -58,7 +58,7 @@ public final class Craft implements Move {
         if (sub != null && grid != null) { sub = null; opened = true; } // (at once: whatever comes at him in between would have his hands, and the window be shut)
         if (sub != null) { End e = sub.tick(g, k); if (e == null) return null; sub = null; return Client.of(g).shut == Client.KEY ? null : End.cant("the crafting table opened no 3x3 grid: " + e.says()); }
         if (grid == null && m != g.inventoryMenu) { Client.of(g).close(); return null; }
-        if (grid == null) { BlockPos t = station.sets() ? null : table(g); if (t == null) { End e = station.down(g, k, Craft::table); return e == null || e.ok() || own(g) ? null : End.cant(Stacks.id(go.makes) + " takes a 3x3 grid, and no crafting table is in your reach" + e.says()); } sub = new Use(t, null, null, false, 1, 0); return null; }
+        if (grid == null) { BlockPos t = station.sets() ? null : table(g); if (t == null) { End e = station.down(g, k, Craft::table); return e == null || e.ok() || own(g) ? null : End.cant(Stacks.id(go.makes) + " takes a 3x3 grid, and no crafting table is in your reach" + e.says()); } sub = new Use(t, null, null, false, 1, 0).anywhere(); return null; }
         String no = fill(g, m, grid, go); if (no != null) { if (opened) Client.of(g).close(); return End.cant(no); } at++; return null;
     }
     private static boolean table(BlockState s) { return s.getBlock() instanceof CraftingTableBlock || s.is(net.neoforged.neoforge.common.Tags.Blocks.PLAYER_WORKSTATIONS_CRAFTING_TABLES); }

@@ -40,9 +40,11 @@ public final class Window {
     /** Nobody walks, hits or turns his head with a screen up: any key is Esc first, his eyes stay where they are. */
     static void keys(ClaudeEntity g, Keys k) {
         if (!up(g)) return; if (g.portalProcess != null && g.portalProcess.isInsidePortalThisTick() && g.portalProcess.getPortalLocalTransition() == net.minecraft.world.level.block.Portal.Transition.CONFUSION) { Client.of(g).close(); Client.of(g).shut = "the portal you stand in closes every window"; return; } // (LocalPlayer.handleConfusionTransitionEffect)
-        if (k.sneak && Body.hangs(g)) { var under = g.getBoundingBox().expandTowards(0, -3, 0); if (!g.level().noCollision(g, under) && !Reflex.burns(g.level(), under)) k.sneak = false; } // (ground close under him: he lets go and slides down to it, as a player reading a window on a ladder does)
+        if (k.sneak && Body.hangs(g) && !deep(g, g.getBoundingBox())) k.sneak = false; // (ground close under him: he lets go and slides down to it, as a player reading a window on a ladder does)
         if (k.walk.lengthSqr() > 1e-6 || k.jump || k.sneak || k.hit != null || k.use != null || k.work != null || k.slot >= 0) { Client.of(g).close(); Client.of(g).shut = k.sneak && Body.hangs(g) ? Client.HANGS /* (and it would again: no use trying once more) */ : Client.KEY; } else k.look = null;
     }
+    /** No ground close under him there, or fire: hanging there he has to hold on, and that shuts any window. */
+    static boolean deep(ClaudeEntity g, net.minecraft.world.phys.AABB at) { var under = at.expandTowards(0, -3, 0); return g.level().noCollision(g, under) || Reflex.burns(g.level(), under); }
     /** What stands in it now. */
     public static Move look() { return new Step("looking", 1, c -> End.done("looked")); }
 

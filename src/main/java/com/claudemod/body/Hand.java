@@ -38,6 +38,10 @@ final class Hand {
     /** The nearest he sees that goes by that name, its own or its kind's, as he turns his head for it. */
     static Entity near(ClaudeEntity g, String name) { return all(g, name).stream().findFirst().orElse(null); }
     static List<Entity> all(ClaudeEntity g, String name) {
-        String w = name.replaceFirst("^\\w+:", "").replace('_', ' '); com.claudemod.entity.life.Perception.lookAll(g); return com.claudemod.entity.life.Perception.known(g, Entity.class, e -> (e.getName().getString().equalsIgnoreCase(w) || e.getType().getDescription().getString().equalsIgnoreCase(w) || net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath().replace('_', ' ').equalsIgnoreCase(w)) && com.claudemod.entity.life.Perception.seesNow(g, e));
+        com.claudemod.entity.life.Perception.lookAll(g); return com.claudemod.entity.life.Perception.known(g, Entity.class, e -> named(e, name) && com.claudemod.entity.life.Perception.seesNow(g, e));
+    }
+    /** It goes by that name, its own or its kind's. */
+    static boolean named(Entity e, String name) {
+        String w = name.replaceFirst("^\\w+:", "").replace('_', ' '); return e.getName().getString().equalsIgnoreCase(w) || e.getType().getDescription().getString().equalsIgnoreCase(w) || net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()).getPath().replace('_', ' ').equalsIgnoreCase(w);
     }
 }

@@ -43,6 +43,8 @@ public final class Body {
     Keys his = new Keys();
     final Dig.Button left = new Dig.Button();
     /** What he has seen, in the world he's in and in each. */
+    /** Where he last saw each creature he was out looking for (Until): one behind a leaf as he set off was "new" half a second later, trip after trip. */
+    final Map<java.util.UUID, net.minecraft.world.phys.Vec3> met = new HashMap<>();
     public Seen seen; private final Map<String, Seen> worlds;
     /** What he set only to get somewhere, and what it was, in the world he's in and in each: like what he has seen it outlasts a death and a restart (dragon run 12-24, 04:11: 40 of his stood there, and `tidy` said none did). */
     public Map<BlockPos, net.minecraft.world.level.block.Block> set; private final Map<String, Map<BlockPos, net.minecraft.world.level.block.Block>> sets;

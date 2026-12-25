@@ -69,9 +69,10 @@ public final class Whereabouts {
         net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag();
         for (var e : book(g).entrySet()) { Spot s = e.getValue(); if (s.spent) continue; net.minecraft.nbt.CompoundTag c = new net.minecraft.nbt.CompoundTag();
             c.putDouble("x", s.at.x); c.putDouble("y", s.at.y); c.putDouble("z", s.at.z); c.putString("dim", s.dim.location().toString()); c.putLong("time", s.time); c.putString("how", s.how.name()); t.put(e.getKey().toString(), c); }
-        return t;
+        var works = new net.minecraft.nbt.ListTag(); for (Work w : WORKS.getOrDefault(g.getUUID(), List.of())) works.add(w.save()); t.put("works", works); return t;
     }
     public static void load(ClaudeEntity g, net.minecraft.nbt.CompoundTag t) {
+        var works = new ArrayList<Work>(); for (var w : t.getList("works", net.minecraft.nbt.Tag.TAG_COMPOUND)) works.add(new Work((net.minecraft.nbt.CompoundTag) w)); WORKS.put(g.getUUID(), works); t.remove("works");
         for (String k : t.getAllKeys()) { try { net.minecraft.nbt.CompoundTag c = t.getCompound(k);
             ResourceKey<Level> dim = ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(c.getString("dim")));
             book(g).put(UUID.fromString(k), new Spot(new Vec3(c.getDouble("x"), c.getDouble("y"), c.getDouble("z")), dim, c.getLong("time"), How.valueOf(c.getString("how")), null)); } catch (Exception ignored) {} }
@@ -315,8 +316,16 @@ public final class Whereabouts {
     }
     /** A stretch of somebody's work as he saw it: dug or set, how many of what, the box it's in, from when to when. */
     private static final class Work {
-        final UUID who; final boolean dug; final ResourceKey<Level> dim; final Map<String, Integer> of = new LinkedHashMap<>(); final BoundingBox in; final long from; long to; int n; boolean told;
-        Work(UUID who, boolean dug, ResourceKey<Level> dim, BlockPos at, long now) { this.who = who; this.dug = dug; this.dim = dim; in = new BoundingBox(at); from = now; }
+        final String who; final boolean dug; final ResourceKey<Level> dim; final Map<String, Integer> of = new LinkedHashMap<>(); final BoundingBox in; final long from; long to; int n; boolean told;
+        Work(String who, boolean dug, ResourceKey<Level> dim, BlockPos at, long now) { this.who = who; this.dug = dug; this.dim = dim; in = new BoundingBox(at); from = now; }
+        Work(net.minecraft.nbt.CompoundTag t) {
+            this(t.getString("who"), t.getBoolean("dug"), ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(t.getString("dim"))), BlockPos.of(t.getLong("a")), t.getLong("from")); in.encapsulate(BlockPos.of(t.getLong("b"))); to = t.getLong("to"); told = true;
+            var o = t.getCompound("of"); for (String k : o.getAllKeys()) { of.put(k, o.getInt(k)); n += o.getInt(k); }
+        }
+        net.minecraft.nbt.CompoundTag save() {
+            var t = new net.minecraft.nbt.CompoundTag(); t.putString("who", who); t.putBoolean("dug", dug); t.putString("dim", dim.location().toString()); t.putLong("a", new BlockPos(in.minX(), in.minY(), in.minZ()).asLong()); t.putLong("b", new BlockPos(in.maxX(), in.maxY(), in.maxZ()).asLong()); t.putLong("from", from); t.putLong("to", to);
+            var o = new net.minecraft.nbt.CompoundTag(); of.forEach(o::putInt); t.put("of", o); return t;
+        }
         String says(long now) {
             var l = of.entrySet().stream().sorted(Map.Entry.<String, Integer>comparingByValue().reversed()).map(k -> k.getValue() + " " + k.getKey()).toList(); BlockPos a = new BlockPos(in.minX(), in.minY(), in.minZ()), b = new BlockPos(in.maxX(), in.maxY(), in.maxZ());
             return (dug ? "dug " : "set ") + String.join(", ", l.subList(0, Math.min(5, l.size()))) + (l.size() > 5 ? " and " + (l.size() - 5) + " more kinds" : "") + (a.equals(b) ? " at " + Job.xyz(a) : " between " + Job.xyz(a) + " and " + Job.xyz(b)) + (to - from < 1200 ? "" : " in " + (to - from) / 1200 + " min") + ", the last " + ago(now - to);
@@ -325,23 +334,26 @@ public final class Whereabouts {
     private static final Map<UUID, List<Work>> WORKS = new HashMap<>();
     /** They dug or set a block. Before his eyes it's part of the stretch it belongs to: the same kind of work, within a minute and 8 blocks of the last. */
     private static void works(Entity e, net.minecraft.world.level.LevelAccessor in, BlockPos at, BlockState of, boolean dug) {
-        if (!(e instanceof ServerPlayer p) || !(in instanceof ServerLevel level)) return; long now = level.getGameTime();
+        if (!(e instanceof ServerPlayer p) || !(in instanceof ServerLevel level)) return; long now = level.getGameTime(); String who = p.getGameProfile().getName();
         for (ServerPlayer q : level.players()) {
             if (!(q instanceof ClaudeEntity g)) continue; Does d = does(g, p); if (d == null) continue; d.worked = now; if (!seesNow(g, p) || !Perception.seesBlock(g, level, at)) continue;
-            var l = WORKS.computeIfAbsent(g.getUUID(), k -> new ArrayList<>()); Work w = l.stream().filter(x -> x.who.equals(p.getUUID()) && x.dug == dug && x.dim == level.dimension() && now - x.to <= 1200 && x.in.inflatedBy(8).isInside(at)).reduce((a, b) -> b).orElse(null);
-            if (w == null) { l.add(w = new Work(p.getUUID(), dug, level.dimension(), at, now)); if (l.size() > 60) l.remove(0); }
+            var l = WORKS.computeIfAbsent(g.getUUID(), k -> new ArrayList<>()); Work w = l.stream().filter(x -> x.who.equals(who) && x.dug == dug && x.dim == level.dimension() && now - x.to <= 1200 && x.in.inflatedBy(8).isInside(at)).reduce((a, b) -> b).orElse(null);
+            if (w == null) { l.add(w = new Work(who, dug, level.dimension(), at, now)); if (l.size() > 100) l.remove(l.stream().limit(100).min(java.util.Comparator.comparingInt(x -> x.n)).get()); } // (the smallest goes, never the new one)
             w.in.encapsulate(at); w.to = now; w.n++; w.of.merge(BuiltInRegistries.BLOCK.getKey(of.getBlock()).getPath(), 1, Integer::sum);
         }
     }
     /** What they're at, once five of it are done before his eyes: each stretch once, and one in three minutes at most. Null: nothing new. */
     public static String atWork(ClaudeEntity g, ServerPlayer p) {
         Does d = does(g, p); long now = now(g); if (d == null || now - d.worked > 20 || now - d.toldWork < 3600) return null;
-        for (Work w : WORKS.getOrDefault(g.getUUID(), List.of())) if (w.who.equals(p.getUUID()) && !w.told && w.n >= 5 && now - w.to <= 1200) { w.told = true; d.toldWork = now; return w.says(now); }
+        for (Work w : WORKS.getOrDefault(g.getUUID(), List.of())) if (w.who.equals(p.getGameProfile().getName()) && !w.told && w.n >= 5 && now - w.to <= 1200) { w.told = true; d.toldWork = now; return w.says(now); }
         return null;
     }
     /** The last three stretches of theirs that he saw; "" for none. */
-    public static String worked(ClaudeEntity g, ServerPlayer p) {
-        var l = WORKS.getOrDefault(g.getUUID(), List.of()).stream().filter(w -> w.who.equals(p.getUUID()) && w.dim == g.level().dimension()).sorted(java.util.Comparator.comparingLong((Work w) -> -w.to)).limit(3).map(w -> w.says(now(g))).toList(); return l.isEmpty() ? "" : " Before your eyes they " + String.join("; ", l) + ".";
+    public static String worked(ClaudeEntity g, ServerPlayer p) { String s = last(g, w -> w.who.equals(p.getGameProfile().getName()), ""); return s.isEmpty() ? "" : " Before your eyes they " + s + "."; }
+    /** Whose work he saw in there, the last three stretches; "" for none. */
+    public static String worked(ClaudeEntity g, BoundingBox in) { String s = last(g, w -> w.in.intersects(in), null); return s.isEmpty() ? "" : " Before your eyes " + s + "."; }
+    private static String last(ClaudeEntity g, java.util.function.Predicate<Work> of, String who) {
+        return String.join("; ", WORKS.getOrDefault(g.getUUID(), List.of()).stream().filter(w -> w.dim == g.level().dimension() && of.test(w)).sorted(java.util.Comparator.comparingLong(w -> -w.to)).limit(3).map(w -> (who == null ? w.who + " " : who) + w.says(now(g))).toList());
     }
     /** He has said something: what they do next is news again, though they did the same before. Not what they look at: he'd be woken by it after each word of his. */
     public static void spoke(ClaudeEntity g) { DOES.getOrDefault(g.getUUID(), Map.of()).values().forEach(d -> d.said.keySet().removeIf(k -> !k.startsWith("look ") && !k.equals("tag"))); }

@@ -396,6 +396,7 @@ public final class Tools {
         boolean drawn = in.has("picture") && in.get("picture").getAsBoolean();
         if (drawn && !seen.startsWith("failed")) { if (c.open == null) seen += "\n(No picture: there's no way to hand you one here.)"; else { Vec3 e = m.g.getEyePosition(), on = (p != null && seen(m.g, p) ? p.getEyePosition().subtract(e) : to != null ? to.subtract(e) : m.g.getViewVector(1)).normalize(); c.open.picture = com.claudemod.body.Picture.of(m.g, on);
             seen += "\n(The picture: from " + Math.round(e.x * 10) / 10.0 + " " + Math.round(e.y * 10) / 10.0 + " " + Math.round(e.z * 10) / 10.0 + ", yaw " + Math.round(Math.toDegrees(Math.atan2(-on.x, on.z))) + ", pitch " + Math.round(-Math.toDegrees(Math.asin(on.y))) + ".)"; } }
+        BoundingBox there = box != null ? box : xyz(at) == null ? null : new BoundingBox(xyz(at)); if (there != null && !seen.startsWith("failed")) seen += Whereabouts.worked(m.g, there);
         if ((drawn || box != null) && !seen.startsWith("failed") && !FarSight.aboard(m.g, m.g.serverLevel()).isEmpty()) seen += "\n(Ships don't show in a picture or a box.)";
         if (seen.startsWith("failed") || box == null && !w.isEmpty() && !w.equals("around")) return seen;
         var first = box != null ? com.claudemod.body.Layers.box(m.g, new BlockPos(box.minX(), box.minY(), box.minZ()), new BlockPos(box.maxX(), box.maxY(), box.maxZ())) : com.claudemod.body.Layers.ground(m.g).thenApply(s -> s.isEmpty() ? s : s + "\n");

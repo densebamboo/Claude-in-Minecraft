@@ -39,7 +39,7 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public final class Modpack {
     private Modpack() {}
 
-    /** A script: its file under the game's folder, its lines, the namespaces it names. */
+    /** A script: its file under the game's folder, its lines, the namespaces it names (its folder's own name among them: what a pack adds itself goes by that, and the script leaves it out). */
     record Script(String file, List<String> lines, Set<String> spaces) {}
     /** Where in a script a name stands. */
     record Spot(Script in, int line, int at) {}
@@ -50,9 +50,11 @@ public final class Modpack {
     private static final Pattern HUSH = Pattern.compile("(?i)key|token|secret|password|webhook|user|address");
     private static final Pattern HUSHED = Pattern.compile("(?i)((?:(?:key|user|address)\\w*[\"'`]?\\s*[:=(]|(?:token|secret|password|webhook)[\\w-]*[\"'`]?\\s*[:=(,])\\s*([\"'`]))(?:(?!\\2).)*+|(?<!\\w)\\w++://[^\\s\"'`]+");
 
-    /** Its scripts, and where in them which names stand, and which patterns. */
-    private record Index(int scripts, Map<String, List<Spot>> named, Map<Pattern, Spot> shapes) {}
-    private static volatile Index its = new Index(0, Map.of(), Map.of());
+    /** A line in small letters, and what its maker wrote over it. */
+    private record Said(Spot at, String over, String line) {}
+    /** Its scripts, their lines, and where in them which names stand, and which patterns. */
+    private record Index(int scripts, List<Said> lines, Map<String, List<Spot>> named, Map<Pattern, Spot> shapes) {}
+    private static volatile Index its = new Index(0, List.of(), Map.of(), Map.of());
 
     /** Read anew with each data load, off the server's thread (Lore.ahead). */
     static void read() {
@@ -69,7 +71,7 @@ public final class Modpack {
         } catch (IOException e) { ClaudeMod.LOGGER.info("[Claude pack] {} can't be walked: {} (Modpack.scripts)", game, e.toString()); }
         Set<String> tops = files.stream().map(p -> game.relativize(p).getName(0).toString()).collect(Collectors.toSet());
         for (Path p : files.stream().sorted().toList()) { Path r = game.relativize(p); if (Stream.iterate(1, i -> i < r.getNameCount() - 1, i -> i + 1).anyMatch(i -> tops.contains(r.getName(i).toString()))) continue; // (a script folder inside another one: a copy somebody laid aside)
-            try { String s = HUSHED.matcher(new String(Files.readAllBytes(p), StandardCharsets.UTF_8)).replaceAll(m -> Matcher.quoteReplacement(m.group(1) == null ? "(left out)" : m.group(1) + "(left out)")); Set<String> spaces = new HashSet<>(); Matcher m = SPACE.matcher(s); while (m.find()) spaces.add(m.group(1)); out.add(new Script(r.toString().replace('\\', '/'), List.of(s.split("\\R")), spaces)); }
+            try { String s = HUSHED.matcher(new String(Files.readAllBytes(p), StandardCharsets.UTF_8)).replaceAll(m -> Matcher.quoteReplacement(m.group(1) == null ? "(left out)" : m.group(1) + "(left out)")); Set<String> spaces = new HashSet<>(Set.of(r.getName(0).toString())); Matcher m = SPACE.matcher(s); while (m.find()) spaces.add(m.group(1)); out.add(new Script(r.toString().replace('\\', '/'), List.of(s.split("\\R")), spaces)); }
             catch (IOException e) { ClaudeMod.LOGGER.info("[Claude pack] {} can't be read: {} (Modpack.scripts)", r, e.toString()); } }
         return out;
     }
@@ -80,11 +82,11 @@ public final class Modpack {
     /** Many names at once: /a regex/, `a ${template}`, "a glob*". */
     private static final Pattern SHAPE = Pattern.compile("/((?:\\\\.|[^/\\\\\\s:])*+:(?:\\\\.|[^/\\\\\\s])*+)/|`([^`\\s]*:[^`\\s]*\\$\\{[^`\\s]*)`|[\"']([^\"'\\s]*:[^\"'\\s]*\\*[^\"'\\s]*)[\"']");
     private static Index index(List<Script> scripts) {
-        Map<String, List<Spot>> n = new HashMap<>(); Map<Pattern, Spot> w = new LinkedHashMap<>();
-        for (Script s : scripts) for (int i = 0; i < s.lines.size(); i++) { String l = s.lines.get(i);
+        Map<String, List<Spot>> n = new HashMap<>(); Map<Pattern, Spot> w = new LinkedHashMap<>(); List<Said> all = new ArrayList<>(); StringBuilder over = new StringBuilder();
+        for (Script s : scripts) for (int i = 0; i < s.lines.size(); i++) { String l = s.lines.get(i), low = l.toLowerCase(java.util.Locale.ROOT); if (i == 0) over.setLength(0); if (note(l)) { over.append(low).append('\n'); continue; } all.add(new Said(new Spot(s, i, 0), over.toString(), low)); over.setLength(0); // (a line put out of use does nothing)
             Matcher m = NAME.matcher(l); while (m.find()) { String[] p = m.group().split(":"); String k = p.length < 2 ? p[0] : p[p.length - 2] + ":" + p[p.length - 1]; Spot at = new Spot(s, i, m.start()); n.computeIfAbsent(k, x -> new ArrayList<>()).add(at); if (p.length > 1) n.computeIfAbsent(":" + p[p.length - 1], x -> new ArrayList<>()).add(at); }
             m = SHAPE.matcher(l); while (m.find()) try { w.put(Pattern.compile(m.group(1) != null ? m.group(1) : Stream.of((m.group(2) != null ? m.group(2) : m.group(3)).split("\\$\\{[^}]*}|\\*", -1)).map(Pattern::quote).collect(Collectors.joining(".*", "^", "$"))), new Spot(s, i, m.start())); } catch (PatternSyntaxException e) { /* (no regex after all) */ } }
-        return new Index(scripts.size(), n, w);
+        return new Index(scripts.size(), all, n, w);
     }
 
     /** What its scripts say of the thing of that name: where it, its mod or a tag it's in is named. "" with nothing. */
@@ -100,7 +102,14 @@ public final class Modpack {
         at.shapes.forEach((p, s) -> { if (ids.stream().anyMatch(i -> p.matcher(i).find())) rank.putIfAbsent(s, 1); });
         for (String ns : mod != null ? Set.of(mod) : ids.stream().map(i -> i.substring(0, i.indexOf(':'))).collect(Collectors.toSet())) if (!ns.equals("minecraft")) for (Spot s : named.getOrDefault(ns, List.of())) rank.putIfAbsent(s, 1);
         for (String t : tags) for (Spot s : named.getOrDefault(t, List.of())) rank.putIfAbsent(s, 2);
+        if (rank.isEmpty() && ids.isEmpty() && mod == null) said(at.lines, name).forEach(x -> rank.put(x, 0));
         String said = say(rank, 5, 2, 2200); return (said.isEmpty() ? "" : "\nThis pack's own scripts on it:" + said) + (mod == null ? "" : set(mod));
+    }
+    /** No thing goes by that name ("steel", "make steel"): the three lines with the most of its words, what the maker wrote over them first. */
+    private static List<Spot> said(List<Said> lines, String name) {
+        List<String> words = Stream.of(name.toLowerCase(java.util.Locale.ROOT).split("[_ ]+")).filter(w -> w.length() > 3).toList(); Map<Spot, int[]> hit = new LinkedHashMap<>(); if (words.isEmpty()) return List.of();
+        for (Said s : lines) { int why = 2 * (int) words.stream().filter(s.over::contains).count(), n = why + (int) words.stream().filter(s.line::contains).count(); if (n > 0) hit.put(new Spot(s.at.in, s.at.line, Math.max(0, words.stream().mapToInt(s.line::indexOf).max().orElse(0))), new int[] {n, why}); }
+        return hit.entrySet().stream().sorted(Comparator.comparingInt(e -> -100 * e.getValue()[0] - e.getValue()[1])).limit(3).map(Map.Entry::getKey).toList();
     }
     private static Set<String> recipes(ServerLevel level, net.minecraft.world.item.Item item) {
         Set<String> out = new HashSet<>(); for (Lore.Made m : Lore.recipes(level)) if (m.out().contains(item)) out.add(m.id());
@@ -121,6 +130,7 @@ public final class Modpack {
         List<String> l = s.in.lines; int i = s.line; TreeMap<Integer, String> say = new TreeMap<>(); say.put(i, cut(l.get(i), s.at)); int top = i;
         for (int j = i - 1, d = deep(l.get(i)); j >= 0 && d > 0; j--) { String x = l.get(j); if (x.isBlank() || note(x) || deep(x) >= d) continue; d = deep(x); say.put(j, cut(x, 0)); top = j;
             for (int k = i + 1; k < l.size(); k++) if (!l.get(k).isBlank() && deep(l.get(k)) <= d) { if (l.get(k).matches("\\s*[\\])}].*[a-zA-Z].*")) say.put(k, cut(l.get(k), 0)); break; } }
+        for (int k = i + 1, d = deep(l.get(i)); k < l.size() && k < i + 14; k++) { String x = l.get(k); boolean in = x.isBlank() || deep(x) > d; if (in ? !x.isBlank() : say.lastKey() > i && x.matches("\\s*[\\])}].*")) say.put(k, cut(x, 0)); if (!in) break; } // (what a handler or a new thing is made to do stands under it)
         for (int j : List.copyOf(say.keySet())) { Matcher m = LIST.matcher(l.get(j)); if (!m.find()) continue; Pattern used = Pattern.compile("(?<![\\w.])" + Pattern.quote(m.group(1)) + "(?!\\w)"); int n = 0; for (int k = 0; k < l.size() && n < 2; k++) if (!say.containsKey(k) && !note(l.get(k)) && used.matcher(l.get(k)).find()) { say.put(k, cut(l.get(k), 0)); n++; } }
         String why = notes(l, i - 1); if (why.isEmpty()) why = notes(l, top - 1); if (why.isEmpty()) { int e = 0; while (e < l.size() && note(l.get(e))) e++; why = notes(l, e - 1); }
         StringBuilder b = new StringBuilder(why.isEmpty() || !had.add(why) ? "" : why + "\n"); int last = -1; for (var e : say.entrySet()) { b.append(last >= 0 && e.getKey() > last + 1 ? "...\n" : "").append(e.getValue()).append('\n'); last = e.getKey(); had.add(s.in.file + e.getKey()); }

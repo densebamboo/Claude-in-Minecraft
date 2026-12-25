@@ -39,8 +39,8 @@ public final class Job {
 
     /** Whom he has killed in it, by any means (a pocket's window, a reflex, an arrow), and how many there were as the part in hand began. */ private final Map<String, Integer> kills = new LinkedHashMap<>(); private int killsHad;
     public static void killed(ClaudeEntity g, net.minecraft.world.entity.LivingEntity m) { Job j = on(g); if (j != null) j.kills.merge(m.getType().getDescription().getString(), 1, Integer::sum); else if (com.claudemod.body.Body.on()) com.claudemod.body.Body.tell(g, "You killed the " + m.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " at " + xyz(m.blockPosition()) + ".", false); } // (no job's report to say it)
-    /** What fell from whom he killed before his eyes: with the job's end he hears what of it still lies there, on none at once. */ private final Map<String, List<ItemEntity>> loot = new LinkedHashMap<>();
-    public static void left(ClaudeEntity g, net.minecraft.world.entity.LivingEntity m, java.util.Collection<ItemEntity> drops) { Job j = on(g); String who = m.getType().getDescription().getString(); if (j != null) j.loot.computeIfAbsent(who, k -> new ArrayList<>()).addAll(drops); else if (!drops.isEmpty() && com.claudemod.body.Body.on()) com.claudemod.body.Body.tell(g, "From the " + who + " there lies " + things(drops) + ".", false); }
+    /** What fell from whom he killed before his eyes, and out of what he dug: with the job's end he hears what of it still lies there, on none at once. */ private final Map<String, List<ItemEntity>> loot = new LinkedHashMap<>();
+    public static void left(ClaudeEntity g, String who, java.util.Collection<ItemEntity> drops) { Job j = on(g); if (j != null) j.loot.computeIfAbsent(who, k -> new ArrayList<>()).addAll(drops); else if (!drops.isEmpty() && com.claudemod.body.Body.on()) com.claudemod.body.Body.tell(g, "From " + who + " there lies " + things(drops) + ".", false); }
     private int felled() { return kills.values().stream().mapToInt(x -> x).sum(); }
 
     private static final String SAME = "Your pack is as it was.";
@@ -223,7 +223,7 @@ public final class Job {
         if (!unsaid.isEmpty() && !Boolean.TRUE.equals(so)) b.append(" ").append(some(unsaid)).append(": over, with nothing to show for it and no word why.");
         kills.forEach((k, n) -> feats.merge("killed the " + k, n, Math::max));
         if (!feats.isEmpty()) b.append(" You ").append(some(feats)).append(".");
-        loot.forEach((who, l) -> { String s = things(l); if (!s.isEmpty()) b.append(" From the ").append(who).append(" there lies ").append(s).append("."); });
+        loot.forEach((who, l) -> { String s = things(l); if (!s.isEmpty() && !why.contains("; there lies ") /* (a single `dig` says it itself) */) b.append(" From ").append(who).append(" there lies ").append(s).append("."); });
         String left = Broken.left(g, true); return b.append(Broken.world(g, this)).append(left.isEmpty() ? "" : " " + left).append(lying()).append(took.isEmpty() ? "" : " " + others(took)).append(" ").append(gained(g)).toString();
     }
     private static String some(Map<String, Integer> m) { return String.join("; ", m.entrySet().stream().limit(4).map(e -> e.getKey() + (e.getValue() > 1 ? " (" + e.getValue() + " times)" : "")).toList()) + (m.size() > 4 ? "; and " + (m.size() - 4) + " more" : ""); }

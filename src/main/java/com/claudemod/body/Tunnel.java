@@ -99,7 +99,8 @@ final class Tunnel implements Move {
         if (now instanceof PickUp) had.add(thing);
         else if (now instanceof Place) { if (!e.ok()) left.put(at, e.says()); else if (g.level().getBlockState(at).is(Blocks.WALL_TORCH)) lit++; else { closed++; left.remove(at.above()); if (path.contains(at)) wet.add(at); } }
         else if (now instanceof Dig) { if (e.ok()) holes.add(at); else left.put(at, e.says()); }
-        else if (!e.ok() && (back || !(now instanceof Walk && cells(last()).anyMatch(p -> solid(g, p))))) /* (come down again since: he digs that out too) */ stops = End.cant("row " + rows.size() + " at " + Job.xyz(last()) + ": " + e.says());
+        else if (!e.ok() && now instanceof DigOut && !poor.isEmpty() && clear(g)) { poorer = e.says(); Body.tell(g, "Row " + rows.size() + " of your tunnel: " + poorer + ". You go on where there's room.", true); }
+        else if (!e.ok() && (back || !(now instanceof Walk && !clear(g)))) /* (come down again since: he digs that out too) */ stops = End.cant("row " + rows.size() + " at " + Job.xyz(last()) + ": " + (now instanceof Walk && cells(last()).anyMatch(poor::contains) ? poorer : e.says()));
         if (!e.ok()) Body.why(g, e.says(), "tunnel row {}: {} not done: {} (Tunnel.over)", rows.size(), now.now(), e.says());
     }
     private String says(ClaudeEntity g) {
@@ -122,8 +123,9 @@ final class Tunnel implements Move {
     /** (Through an open cell over it too: from just past the last edge his own floor hid the hole ahead of him, and he planned a step down into the air.) */
     private boolean gone(ClaudeEntity g, BlockPos p) { return !solid(g, p) && (Way.seen(g, p) || !solid(g, p.above()) && Way.seen(g, p.above())); }
     /** The floor of a cell he has dug out too: he looks down over the edge before he steps in. */
-    /** Ore in his way that gives him nothing: he has heard of that kind. */
-    private final Set<net.minecraft.world.level.block.Block> poor = new HashSet<>();
+    /** Ore in his way that gives him nothing: it stays, he hears of it and goes round it if there's room. (The user, 12-25: nothing broken with a pick that doesn't mine it) */
+    private final Set<BlockPos> poor = new HashSet<>(); private String poorer = "";
+    private boolean clear(ClaudeEntity g) { return cells(last()).noneMatch(p -> solid(g, p) && !poor.contains(p)); }
     private boolean sees(ClaudeEntity g, BlockPos p) { return Way.seen(g, p) || path.contains(p.above()); }
     private static boolean solid(ClaudeEntity g, BlockPos p) { return !g.level().getBlockState(p).getCollisionShape(g.level(), p).isEmpty(); }
 
@@ -135,8 +137,7 @@ final class Tunnel implements Move {
         Comparator<BlockPos> nearest = Comparator.comparingDouble(p -> p.distToCenterSqr(eye));
         if (!rock && looked < rows.size()) { looked = rows.size(); List<BlockPos> free = cells(feet).filter(p -> !solid(g, p)).toList(); air.addAll(free); rock = free.isEmpty(); }
         if (runs(g)) return true; if (lake != null) { stops = End.cant(lake + ". " + says(g)); return true; }
-        for (BlockPos p : cells) { BlockState s = l.getBlockState(p); if (s.is(Tags.Blocks.ORES) && !Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null))) && poor.add(s.getBlock())) Body.tell(g, "There's " + Way.name(s) + " in your tunnel's way, at " + Job.xyz(p) + ", and nothing on you gets what it gives: it goes with the rest of the rock, for nothing. You go on.", true); } // (15:37:20, copper: it ended there, and he had asked for a tunnel)
-        for (BlockPos r : near) { var box = BoundingBox.encapsulatingPositions(cells(r).filter(p -> solid(g, p)).toList()).orElse(null); if (box == null) continue; /* (no more than that: a torch in the open part of it stays) */ if (digs < 0) digs = rows.size() - 1; now = new DigOut(new BlockPos(box.minX(), box.minY(), box.minZ()), new BlockPos(box.maxX(), box.maxY(), box.maxZ()), null, theirs, rows.size() > 1).way(); return true; }
+        for (BlockPos r : near) { var box = BoundingBox.encapsulatingPositions(cells(r).filter(p -> solid(g, p) && !poor.contains(p)).toList()).orElse(null); if (box == null) continue; /* (no more than that: a torch in the open part of it stays) */ if (digs < 0) digs = rows.size() - 1; now = new DigOut(new BlockPos(box.minX(), box.minY(), box.minZ()), new BlockPos(box.maxX(), box.maxY(), box.maxZ()), null, theirs, rows.size() > 1).way().leaves(poor); return true; }
         if (digs < 0) return walk(g); // (nothing dug yet: it's open ground he goes over)
         boolean airy = false; for (int x = 0; x < width; x++) { BlockPos f = feet.relative(right(), x).below(); if (open(g, f)) { if (fill(g, f, true) || fill(g, f.below(), true)) return true; airy = true; } } // (out in the open a step up hangs on the block under it)
         if (airy && level()) return next(g);

@@ -51,6 +51,8 @@ final class Dig implements Move {
     Dig way() { way = true; return this; } private boolean way;
     /** His mind's own order: gone already is done. (For what's part of a job it's a cell that gave nothing.) */
     private Dig said() { says = true; return this; }
+    /** Part of his order all the same: an ore that gives nothing so stays, and is put in here. */
+    Dig leaves(java.util.Set<BlockPos> poor) { this.poor = poor; return this; } private java.util.Set<BlockPos> poor;
     /** Crouched from a tick before the blow till it's broken, and at it from where he sees it crouched. (The user showed him a tree that comes down whole so, 12-24: what it's good for is his to know.) */
     Dig low(boolean low) { this.low = low; return this; }
     /** Where his eyes are for it, at that spot. */
@@ -122,8 +124,8 @@ final class Dig implements Move {
         String stays = theirs ? null : Owners.stays(g, at); if (stays != null) return "the " + Way.name(s) + " at " + Job.xyz(at) + " is " + stays + " and stands as it was";
         int n = tool(g, s, with); if (n < 0) return "there's no " + with + " on you"; ItemStack t = g.getInventory().getItem(n);
         // (an ore that gives nothing so: broken before he could answer a word about it, so it waits for his second)
-        if (!says || !s.is(net.neoforged.neoforge.common.Tags.Blocks.ORES) || gets(s, t) || com.claudemod.mind.Mind.of(g).warned("gives nothing " + Job.xyz(at))) return null;
-        ItemStack b = g.getInventory().getItem(tool(g, s, null)); return "the " + Way.name(s) + " at " + Job.xyz(at) + " still stands: with " + (t.isEmpty() ? "a bare hand" : "your " + Job.id(t.getItem())) + " it gives nothing, " + (gets(s, b) ? "your " + Job.id(b.getItem()) + " gets what's in it" : "and nothing on you gets what's in it") + ". `dig` it again and it goes all the same";
+        if (!says && poor == null || !s.is(net.neoforged.neoforge.common.Tags.Blocks.ORES) || gets(s, t) || (poor == null || !poor.contains(at)) && com.claudemod.mind.Mind.of(g).warned("gives nothing " + Job.xyz(at))) return null; if (poor != null) poor.add(at);
+        ItemStack b = g.getInventory().getItem(tool(g, s, null)); return (says ? "the " + Way.name(s) + " at " + Job.xyz(at) + " still stands: " : Way.name(s) + ", ") + "with " + (t.isEmpty() ? "a bare hand" : "your " + Job.id(t.getItem())) + " it gives nothing, " + (gets(s, b) ? "your " + Job.id(b.getItem()) + " gets what's in it" : "and nothing on you gets what's in it") + ". The same call again and it goes all the same";
     }
     /** Only leaves, grass or snow between him and it, as thin as his hand goes through: the first of them, to go before it. */
     static BlockHitResult through(ClaudeEntity g, Vec3 eye, BlockPos at, boolean theirs) {

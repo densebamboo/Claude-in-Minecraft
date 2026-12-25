@@ -35,6 +35,7 @@ final class PackTry {
     private static final java.util.Map<Integer, String> STAGES = java.util.Map.of(
         // The clerk's desk (a button, a name typed on the screen it puts up, Esc sends it), the porter's list and the radio's (clicked where it's drawn), the ledger (closing it is what sends).
         3112, """
+            know othermod:wand => !(With it you can also|What else its mod lets you do)
             /summon othermod:clerk ~2 ~ ~ {NoAI:1b}
             use mob othermod:clerk => Clerk.*TO PRESS: Sign
             press Sign => Name

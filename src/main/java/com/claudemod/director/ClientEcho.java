@@ -371,6 +371,7 @@ public final class ClientEcho {
 
     /** For the window's description: the messages his client can send for it, when its mod registered any. */
     public static String line(ClaudeEntity g, AbstractContainerMenu menu) {
+        if (com.claudemod.body.Body.on()) return ""; // (the new body has no `send`: from a click, a key or a window his game works out itself what it sends. So in offer and mod)
         String mod = modOf(menu); if (mod == null) return "";
         List<Message> ms = messages(mod); if (ms == null) return ". What else your client can send for it is still being read: look again in a few seconds";
         var near = near(g, menu); List<String> own = new ArrayList<>(), rest = new ArrayList<>();
@@ -381,6 +382,7 @@ public final class ClientEcho {
 
     /** What he can do with a thing beyond a click, as a player's key, wheel or value box would: for a look at it or a question about it. thing: an item, a block's place, a mob. "" when there's nothing, or not from here. */
     public static String offer(ClaudeEntity g, Object thing) {
+        if (com.claudemod.body.Body.on()) return "";
         ServerLevel level = (ServerLevel) g.level(); ResourceLocation id = thing instanceof Item i ? BuiltInRegistries.ITEM.getKey(i) : thing instanceof BlockPos p ? BuiltInRegistries.BLOCK.getKey(level.getBlockState(p).getBlock()) : BuiltInRegistries.ENTITY_TYPE.getKey(((net.minecraft.world.entity.Entity) thing).getType());
         Set<String> tagged = new java.util.TreeSet<>(); if (thing instanceof Item i) i.builtInRegistryHolder().tags().forEach(t -> { String n = t.location().getNamespace(); if (!n.equals("minecraft") && !n.equals("c") && !n.equals("neoforge") && sends(n)) tagged.add(n); }); // (a mod's own tag on it: a ring tagged for a mod's worn slots, whose key opens them)
         if (id.getNamespace().equals("minecraft") && tagged.isEmpty()) return "";
@@ -406,7 +408,7 @@ public final class ClientEcho {
     private static String how(ClaudeEntity g) { return "To do one, " + (com.claudemod.mind.Mind.on(g) ? "use on" : "gui") + " \"send\", its name and its values in order (a place is x y z or the name of a block you see and reach); " + (com.claudemod.mind.Mind.on(g) ? "times" : "count") + " 4 is a key held for a second."; }
     /** A mod asked about by its name: all he can do that way with what is at hand; null when it's no mod that has any. */
     public static String mod(ClaudeEntity g, String mod) {
-        if (mod.equals("minecraft") || mod.equals("neoforge") || !sends(mod)) return null;
+        if (com.claudemod.body.Body.on() || mod.equals("minecraft") || mod.equals("neoforge") || !sends(mod)) return null;
         List<Message> ms = messages(mod); if (ms == null) return "What " + mod + " lets a player do by key, wheel or value box is still being read: ask again in a few seconds."; if (ms.isEmpty()) return null;
         AbstractContainerMenu menu = g.containerMenu == g.inventoryMenu ? null : g.containerMenu; var near = near(g, menu); List<String> say = new ArrayList<>(); int not = 0;
         for (Message m : ms) if (m.shapes().stream().anyMatch(Shape::known) && cant(g, menu, near, m) == null) say.add(said(m)); else not++;

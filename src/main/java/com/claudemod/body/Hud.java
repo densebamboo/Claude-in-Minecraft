@@ -1,5 +1,12 @@
 package com.claudemod.body;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -49,12 +56,12 @@ public final class Hud {
             case ClientboundTakeItemEntityPacket t when c != null && t.getPlayerId() != c.getId() && c.level().getEntity(t.getItemId()) instanceof net.minecraft.world.entity.item.ItemEntity i && c.level().getEntity(t.getPlayerId()) instanceof net.minecraft.world.entity.LivingEntity by -> Perception.took(c, i, by, by instanceof net.minecraft.world.entity.player.Player ? by.getScoreboardName() : "the " + by.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT), Math.max(1, t.getAmount())); // (a fox says 0)
             case net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket v when c != null && v.getId() == p.getId() && p.hurtMarked -> c.pushed = p.getDeltaMovement(); // (a player's blow on a player: Player.attack leaves the push to his client and puts his old speed back; a mob's stays on the server, its packet comes later)
             case net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket v when c != null && v.getId() == p.getId() -> c.moved();
-            case ClientboundSystemChatPacket s -> line(p, s.content(), s.overlay());
+            case ClientboundSystemChatPacket s -> { if (c != null && !s.overlay()) keep(c, s.content()); line(p, s.content(), s.overlay()); }
             case ClientboundSetActionBarTextPacket s -> line(p, s.text(), true);
             case ClientboundSetTitleTextPacket s -> line(p, big("in big letters across your screen: ", s.text()), false);
             case ClientboundSetSubtitleTextPacket s -> line(p, big("and under the big letters: ", s.text()), false);
-            case ClientboundDisguisedChatPacket s -> line(p, s.chatType().decorate(s.message()), false);
-            case ClientboundPlayerChatPacket s when c != null -> chat(c, s);
+            case ClientboundDisguisedChatPacket s -> { Component said = s.chatType().decorate(s.message()); if (c != null) keep(c, said); line(p, said, false); }
+            case ClientboundPlayerChatPacket s when c != null -> { keep(c, words(s)); chat(c, s); }
             case ClientboundGameEventPacket e when e.getEvent() == ClientboundGameEventPacket.NO_RESPAWN_BLOCK_AVAILABLE -> line(p, Component.translatable("block.minecraft.spawn.not_valid"), false); // (the game's client writes this one itself)
             case ClientboundOpenScreenPacket o -> Client.of(p).title = o.getTitle();
             case ClientboundHorseScreenOpenPacket h -> { var e = p.level().getEntity(h.getEntityId()); Client.of(p).title = e == null ? null : e.getDisplayName(); }
@@ -85,10 +92,22 @@ public final class Hud {
     private static void line(ServerPlayer p, Component said, boolean over) { if (said.getString().isBlank()) return; if (Body.on() && !news(said) && !said.getString().startsWith("<" + p.getGameProfile().getName() + ">")) { var told = Client.of(p).told; told.add(said.getString()); if (told.size() > 99) told.remove(0); } if (p instanceof ClaudeEntity c) c.heard(said, over); }
     /** People's talk, and what the game tells everybody (who came, who died, an advancement, his own too): that isn't what a chest or a button said to his click. (Rehearsal 12-23: his own "Hardware" kept him from a chest's loot.) */
     private static boolean news(Component said) { return said.getContents() instanceof TranslatableContents t && java.util.stream.Stream.of("chat.type.", "commands.message.", "multiplayer.player.", "death.").anyMatch(t.getKey()::startsWith); }
+    private static Component words(ClientboundPlayerChatPacket s) { return s.chatType().decorate(s.unsignedContent() != null ? s.unsignedContent() : Component.literal(s.body().content())); }
+    /** Every line his chat window ever got, with its time, as a player's own game logs them: a file, so no shortening, death or restart takes any of it. shortcut: not what his client writes into it by itself (Client.says, a bed that is gone), and read whole each time; a file a day once one is over 20 MB. */
+    private static Path file(ServerPlayer p) { return p.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("claude").resolve("chat-" + p.getUUID() + ".txt"); }
+    private static void keep(ServerPlayer p, Component said) {
+        String s = said.getString().replaceAll("\\s+", " ").strip().replaceFirst("^<([^<>]+)> ", "$1: "); if (s.isEmpty()) return;
+        try { Files.createDirectories(file(p).getParent()); Files.writeString(file(p), clock() + " " + s + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND); } catch (IOException e) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude] a line of chat isn't kept: {} (Hud.keep)", e.toString()); }
+    }
+    public static List<String> chat(ServerPlayer p) {
+        try { return Files.exists(file(p)) ? new String(Files.readAllBytes(file(p)), StandardCharsets.UTF_8).lines().toList() : List.of(); } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
+    /** The day and time by a player's own clock, as in that file. */
+    public static String clock() { return LocalDateTime.now().format(DateTimeFormatter.ofPattern("MM-dd HH:mm:ss")); }
     /** Plain chat he has already, each word of it (ServerChatEvent); this is /msg, /say, /me, a team's. */
     private static void chat(ClaudeEntity c, ClientboundPlayerChatPacket s) {
         if (s.chatType().chatType().is(ChatType.CHAT) || s.sender().equals(c.getUUID())) return; ServerPlayer by = c.server.getPlayerList().getPlayer(s.sender()); boolean me = s.chatType().chatType().is(ChatType.MSG_COMMAND_INCOMING);
-        if (by == null || !Mind.on(c) || !me && !s.chatType().chatType().is(ChatType.SAY_COMMAND)) line(c, s.chatType().decorate(s.unsignedContent() != null ? s.unsignedContent() : Component.literal(s.body().content())), false); else Mind.of(c).says(by, s.body().content(), me);
+        if (by == null || !Mind.on(c) || !me && !s.chatType().chatType().is(ChatType.SAY_COMMAND)) line(c, words(s), false); else Mind.of(c).says(by, s.body().content(), me);
     }
 
     /** What stands on his screen beside the windows. "": nothing. */

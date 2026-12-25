@@ -130,6 +130,20 @@ final class Told {
         boolean his = com.claudemod.entity.life.DeathLog.itemsOf(c, level, log.get(0)).contains(fell); fell.discard(); log.clear(); ClaudeBodyTest.check(his, "he died again with nothing on him, nearer to his things, and they were no longer his pile's"); MindStages.done(stage, t, c, level, o, "his own list: told by the spot, at a portal, after a death, and still there after a restart"); return true;
     }
 
+    private static int salmon;
+    /** Stage 3229 (main, 12-25, 02:41: "you've been eating my pineapple garden", and he said he had, then that he hadn't; he'd had one, and nothing to look it up in). He eats one, asks the game's own statistics, and its number is right, also in what the game has saved for the next start. */
+    static boolean st3229(int[] stage, int[] t, ClaudeEntity c, net.minecraft.gametest.framework.GameTestHelper h, net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer[] mock) {
+        if (t[0] == 1) Body.test = true; BlockPos o = MindStages.scene(t, 54750, c, h, level, mock); var fish = net.minecraft.world.item.Items.COOKED_SALMON; var eaten = net.minecraft.stats.Stats.ITEM_USED.get(fish);
+        if (t[0] == 20) { salmon = c.getStats().getValue(eaten); c.awardStat(net.minecraft.stats.Stats.ENTITY_KILLED_BY.get(net.minecraft.world.entity.EntityType.HUSK)); c.getInventory().clearContent(); c.getInventory().add(new net.minecraft.world.item.ItemStack(fish, 3)); c.getFoodData().setFoodLevel(14);
+            MindStages.lead(said -> said.contains("one:") ? MindStages.call("a1", "look", "\"at\":\"statistics cooked salmon\"") : said.contains("two:") ? MindStages.call("a2", "look", "\"at\":\"statistics husks\"") : said.contains("three:") ? MindStages.call("a3", "look", "\"at\":\"statistics\"") : said.contains("four:") ? MindStages.call("a4", "look", "\"at\":\"statistics pineapple\"") : ""); }
+        if (t[0] == 100) ClaudeBodyTest.check(c.getInventory().countItem(fish) == 2, "setup: he hasn't eaten one");
+        String[] say = {"one:", "two:", "three:", "four:"}; if (t[0] >= 110 && t[0] < 110 + 30 * say.length && (t[0] - 110) % 30 == 0) com.claudemod.llm.ChatListener.respond(mock[0], say[(t[0] - 110) / 30], false); if (t[0] < 240) return true;
+        String all = MindStages.api.all(); Body.test = false; MindStages.rules(); level.getServer().getPlayerList().saveAll(); var saved = new net.minecraft.stats.ServerStatsCounter(level.getServer(), level.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.PLAYER_STATS_DIR).resolve(c.getUUID() + ".json").toFile());
+        ClaudeBodyTest.check(all.contains("eaten or used cooked_salmon " + (salmon + 1)), "asked how many he has eaten, he read: " + all); ClaudeBodyTest.check(all.contains("killed by husk " + c.getStats().getValue(net.minecraft.stats.Stats.ENTITY_KILLED_BY.get(net.minecraft.world.entity.EntityType.HUSK))), "asked about husks: " + all);
+        ClaudeBodyTest.check(all.matches("(?s).*Time Played [\\d.]+ .*"), "the general page: " + all); ClaudeBodyTest.check(all.contains("The game has counted nothing with \\\"pineapple\\\" in it") || all.contains("The game has counted nothing with \"pineapple\" in it"), "of what he never had: " + all);
+        ClaudeBodyTest.check(saved.getValue(eaten) == salmon + 1, "saved for the next start: " + saved.getValue(eaten) + " of " + (salmon + 1)); MindStages.done(stage, t, c, level, o, "the game's own count of what he has eaten, of a mob's kills, the general page, and it outlasts a restart"); return true;
+    }
+
     private static int early, there;
     /** Stage 3138: set down on land nobody has been to, a move of his at the ready. Till that land is let go, and its creatures can be found, he presses nothing; then he goes on with it. */
     static boolean st3138(int[] stage, int[] t, ClaudeEntity c, net.minecraft.gametest.framework.GameTestHelper h, net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer[] mock) {

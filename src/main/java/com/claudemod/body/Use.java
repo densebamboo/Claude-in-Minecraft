@@ -5,11 +5,13 @@ import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import com.claudemod.ClaudeMod;
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.life.Harm;
 import com.claudemod.entity.life.Owners;
+import com.claudemod.mind.Job;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -23,7 +25,11 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.ChestBlock;
+import net.minecraft.world.level.block.entity.LidBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -110,6 +116,12 @@ final class Use implements Move {
     // ------------------------------------------------------------------ what came of it
 
     private void note(ClaudeEntity g) { had = Stacks.on(g); worn = g.getInventory().armor.stream().map(ItemStack::getItem).toList(); health = g.getHealth(); food = g.getFoodData().getFoodLevel(); levels = g.experienceLevel; effects = effects(g); rode = g.getVehicle(); slept = g.isSleeping(); was = block == null ? null : g.level().getBlockState(block); }
+    /** What holds that chest's lid down, over either half of it: then the game opens no window, and says nothing. */
+    private static List<String> lid(Level l, BlockPos at) {
+        BlockState s = l.getBlockState(at); if (!(l.getBlockEntity(at) instanceof LidBlockEntity)) return List.of();
+        return Stream.of(at, s.getBlock() instanceof ChestBlock && s.getValue(ChestBlock.TYPE) != ChestType.SINGLE ? at.relative(ChestBlock.getConnectedDirection(s)) : at).distinct().filter(p -> ChestBlock.isChestBlockedAt(l, p)).map(BlockPos::above)
+            .map(p -> (l.getBlockState(p).isRedstoneConductor(l, p) ? BuiltInRegistries.BLOCK.getKey(l.getBlockState(p).getBlock()).getPath() : "a cat") + " is on top of it, at " + Job.xyz(p)).toList();
+    }
     private static Map<Holder<MobEffect>, Integer> effects(ClaudeEntity g) { Map<Holder<MobEffect>, Integer> m = new HashMap<>(); g.getActiveEffects().forEach(e -> m.put(e.getEffect(), e.getAmplifier())); return m; }
     private End over(ClaudeEntity g, Client c) {
         if (spared != null) { if (hits == 0) return End.cant(spared); all.add(spared); }
@@ -125,7 +137,8 @@ final class Use implements Move {
         if (!hurt.isEmpty()) all.add(hurt); if (hits > 0 && hits < done) all.add(done - hits + " of " + done + " clicks did nothing" + (why.isEmpty() ? "" : ": " + why));
         if (block != null && g.containerMenu != g.inventoryMenu) { c.boxed = g.containerMenu; c.box = cell; /* (a ship's goes in no book of his: it isn't there next time) */ String whose = Owners.whose(g, block); if (whose != null) all.add("it's " + whose + "'s"); }
         if (on != null && c.over()) all.add("the click went on to the " + on + " in your hand, and what that opened lies on top: with an empty hand you'd have only what " + what + " opened");
-        String up = Window.see(g), out = "right-clicked " + what + (full ? " with " + Stacks.id(stack.getItem()) + " in your hand, as none is free and your pack is full" : "") + (done > 1 ? " " + done + " times" : "") + (all.isEmpty() ? "" : ": " + String.join("; ", all)) + (up.isEmpty() ? "" : ". " + up); ClaudeMod.LOGGER.info("[Claude use] {} (Use.over)", out);
+        String up = Window.see(g); if (up.isEmpty() && block != null) all.addAll(lid(g.level(), block));
+        String out = "right-clicked " + what + (full ? " with " + Stacks.id(stack.getItem()) + " in your hand, as none is free and your pack is full" : "") + (done > 1 ? " " + done + " times" : "") + (all.isEmpty() ? "" : ": " + String.join("; ", all)) + (up.isEmpty() ? "" : ". " + up); ClaudeMod.LOGGER.info("[Claude use] {} (Use.over)", out);
         if (none && up.isEmpty() && !why.isEmpty() && block == null && who == null) return End.done("you're full already: food " + g.getFoodData().getFoodLevel() + (hurt.isEmpty() ? "" : "; " + hurt));
         return none && up.isEmpty() ? End.cant("the game does nothing with a right-click on " + what + " with " + (g.getMainHandItem().isEmpty() ? "an empty hand" : Stacks.id(g.getMainHandItem().getItem())) + (crouch ? ", crouched" : "") + (why.isEmpty() ? "" : ": " + why) + (hurt.isEmpty() ? "" : "; " + hurt)) : End.done(out);
     }

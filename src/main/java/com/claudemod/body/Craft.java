@@ -86,12 +86,14 @@ public final class Craft implements Move {
     private static boolean plain(ItemStack s) { return s.getComponentsPatch().isEmpty(); }
     /** Plain, or a recipe of what he ordered hands all that's on it over to what comes out: a chest's wood, and what's in it, to the bigger one. With one such chosen, that and no other. */
     private boolean fits(ItemStack s) { return use != null && s.is(use.getItem()) ? ItemStack.isSameItemSameComponents(s, use) : plain(s) || only == null && kinds.stream().anyMatch(r -> r.use != null && ItemStack.isSameItemSameComponents(r.use, s)); }
+    /** All that's on it comes along. A number may come out another: the bigger chest has more slots, and with that a packed one, things and all, was no way to it. */
+    private static boolean keeps(ItemStack out, ItemStack in) { return in.getComponentsPatch().entrySet().stream().allMatch(e -> { Object is = out.get(e.getKey()), was = e.getValue().orElse(null); return was instanceof Number ? is instanceof Number : java.util.Objects.equals(is, was); }); }
     private static ItemStack lay(ClaudeEntity g, R r) { return lay(g.serverLevel(), r.by, r.wide, r.cells.stream().map(c -> c == null ? ItemStack.EMPTY : r.use != null && c.contains(r.use.getItem()) ? r.use : new ItemStack(c.iterator().next())).toList()); }
     /** A way to make something, apart by what comes out of it: one for each stack of his that hands on what's on it, and one for each thing it comes out otherwise with (a chest by its planks). */
     private static List<R> kinds(ClaudeEntity g, R r) {
         if (r.by == null || r.by.getClass() == ShapedRecipe.class || r.by.getClass() == ShapelessRecipe.class) return List.of(r); List<R> out = new ArrayList<>(); // (the game's own two make the same out of anything)
         for (ItemStack s : g.getInventory().items) { if (s.isEmpty() || plain(s) || out.stream().anyMatch(x -> ItemStack.isSameItemSameComponents(x.use, s))) continue; R n = r; for (Set<Item> c : r.cells) if (c != null && c.contains(s.getItem())) n = n.with(c, Set.of(s.getItem()), s.copyWithCount(1));
-            if (n != r && lay(g, n).getComponentsPatch().entrySet().containsAll(s.getComponentsPatch().entrySet())) out.addAll(split(g, n)); }
+            if (n != r && keeps(lay(g, n), s)) out.addAll(split(g, n)); }
         out.addAll(split(g, r)); return out;
     }
     private static List<R> split(ClaudeEntity g, R r) {

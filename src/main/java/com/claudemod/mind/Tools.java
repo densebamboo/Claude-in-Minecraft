@@ -538,9 +538,21 @@ public final class Tools {
     /** What of his own stands where, and the beds he knows of. */
     static List<String> places(ClaudeEntity g, ServerLevel level) {
         List<String> out = new ArrayList<>(); if (g.house != null) out.add("your house at " + spot(g, g.house.outside())); if (g.farm != null) out.add("your farm at " + spot(g, g.farm.outside())); if (g.nook != null) out.add("your chests at " + spot(g, g.nook.mouth())); if (g.blueprint != null && !g.blueprint.isEmpty()) out.add("your mine at " + spot(g, g.blueprint.outside()));
-        List<BlockPos> told = new ArrayList<>(); if (g.mind != null) { g.mind.places().stream().sorted(Comparator.comparingDouble((Mind.Place p) -> p.at().distSqr(g.blockPosition()))).limit(10).forEach(p -> { told.add(p.at()); out.add((p.his() ? "your " + p.what() : p.what() + " (by its looks)") + " at " + spot(g, p.at())); });
-            g.mind.kinds.getOrDefault(level.dimension(), Map.of()).forEach((b, q) -> { if (b.defaultBlockState().is(net.minecraft.tags.BlockTags.BEDS) && told.stream().noneMatch(x -> x.closerThan(q, 2))) { told.add(q); out.add("a bed at " + spot(g, q) + (whose(g, q) == null ? "" : " (" + whose(g, q) + "'s)")); } }); }
-        for (BlockPos q : ClaudeLife.knownBeds(g, level)) if (out.size() < 16 && told.stream().noneMatch(x -> x.closerThan(q, 2))) out.add("a bed at " + spot(g, q) + (whose(g, q) == null ? "" : " (" + whose(g, q) + "'s)")); return out;
+        List<BlockPos> told = new ArrayList<>(); if (g.mind != null) g.mind.places().stream().sorted(Comparator.comparingDouble((Mind.Place p) -> p.at().distSqr(g.blockPosition()))).limit(10).forEach(p -> { told.add(p.at()); out.add((p.his() ? "your " + p.what() : p.what() + " (by its looks)") + " at " + spot(g, p.at())); });
+        for (BlockPos q : beds(g, level)) if (out.size() < 16 && told.stream().noneMatch(x -> x.closerThan(q, 2))) out.add("a bed at " + spot(g, q) + (whose(g, q) == null ? "" : " (" + whose(g, q) + "'s)")); return out;
+    }
+    /** The beds he knows of in this world, his own and any he has seen, the nearest first. */
+    static List<BlockPos> beds(ClaudeEntity g, ServerLevel level) {
+        List<BlockPos> all = new ArrayList<>(ClaudeLife.knownBeds(g, level)), out = new ArrayList<>();
+        if (g.mind != null) { all.addAll(his(g, net.minecraft.tags.BlockTags.BEDS)); g.mind.kinds.getOrDefault(level.dimension(), Map.of()).forEach((b, q) -> { if (b.defaultBlockState().is(net.minecraft.tags.BlockTags.BEDS)) all.add(q); }); }
+        all.sort(Comparator.comparingDouble(q -> q.distSqr(g.blockPosition()))); for (BlockPos q : all) if (out.stream().noneMatch(x -> x.closerThan(q, 2))) out.add(q); return out;
+    }
+    /** Where he set down one of these himself. */
+    private static List<BlockPos> his(ClaudeEntity g, net.minecraft.tags.TagKey<net.minecraft.world.level.block.Block> of) { return g.mind.places().stream().filter(p -> p.his() && net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(p.what())).defaultBlockState().is(of)).map(Mind.Place::at).toList(); }
+    /** ... of those, what's of use for a night: beds with the way there at a run, his house, his doors. */
+    static List<String> night(ClaudeEntity g, ServerLevel level) {
+        List<String> out = new ArrayList<>(); beds(g, level).stream().limit(3).forEach(q -> out.add("a bed at " + spot(g, q) + ", about " + Math.round(Clocks.eta(g.blockPosition(), q)) + " s" + (whose(g, q) == null ? "" : " (" + whose(g, q) + "'s)")));
+        if (g.house != null) out.add("your house at " + spot(g, g.house.outside())); if (g.mind != null) his(g, net.minecraft.tags.BlockTags.DOORS).stream().min(Comparator.comparingDouble(q -> q.distSqr(g.blockPosition()))).ifPresent(q -> out.add("your door at " + spot(g, q))); return out;
     }
     /** What lies in the blocks he has opened, as he last saw it. */
     static String boxes(ClaudeEntity g) { String s = com.claudemod.entity.life.ChestLedger.describe(g, (ServerLevel) g.level(), 6); String no = com.claudemod.entity.life.ChestLedger.shut(g, (ServerLevel) g.level());
@@ -556,10 +568,12 @@ public final class Tools {
         var on = Perception.known(g, net.minecraft.world.entity.Mob.class, g.getBoundingBox().inflate(24), e -> e.isAlive() && e instanceof net.minecraft.world.entity.monster.Enemy); on.sort(Comparator.comparingDouble(g::distanceToSqr));
         return on.isEmpty() ? "" : " from " + String.join(" and ", on.stream().limit(3).map(e -> Perception.about(g, e)).toList());
     }
+    /** Ticks the day moves on in one: a mod can stretch it, and where none does the game says -1. */
+    static float pace(ServerLevel l) { float p = l.getDayTimePerTick(); return p > 0 ? p : 1; }
     /** The clock, with all that reaches him, in every world: the tick, and how long till the game lets anybody sleep, or till it's light. (The user, 12-23: "he should know the time of day at all times. he's an ai") */
     static String clock(ClaudeEntity g) {
         boolean none = g.level().dimensionType().hasFixedTime(); ServerLevel l = none ? g.getServer().overworld() : (ServerLevel) g.level(); int t = (int) (l.getDayTime() % 24000), dusk = l.isRaining() ? 12010 : 12542, dawn = l.isRaining() ? 23992 : 23460; boolean night = t > dusk && t <= dawn; // (the game reckons the sky before it moves the clock on: a bed sees it a tick later)
-        float pace = l.getDayTimePerTick(); String left = Clocks.fmt((int) (Math.floorMod((night ? dawn : dusk) - t, 24000) / (pace > 0 ? pace : 1)) + 20); // (a mod can stretch the day; that tick, and a second begun counts whole, or he's in front of his bed too early)
+        String left = Clocks.fmt((int) (Math.floorMod((night ? dawn : dusk) - t, 24000) / pace(l)) + 20); // (that tick, and a second begun counts whole, or he's in front of his bed too early)
         return "[clock] " + (none ? "In the overworld day " : "Day ") + (l.getDayTime() / 24000 + 1) + ", time " + t + " of 24000: " + (night ? "night; " + (none ? "" : "beds work, ") + "light in " + left : "day; " + (none ? "night in " + left : l.isThundering() ? "beds work while it thunders" : "beds work in " + left)) + ".";
     }
     public static boolean dark(ClaudeEntity g, BlockPos p) { return g.level().dimensionType().ambientLight() == 0 && com.claudemod.entity.life.FarSight.there(g.level(), p, p) && g.level().getMaxLocalRawBrightness(p) == 0; }

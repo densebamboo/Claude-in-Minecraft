@@ -118,7 +118,10 @@ public final class Mind {
     public void knows(String line) { told.put(line, g.tickCount); }
     private boolean day;
     /** The tick from which on beds take anybody, by the game's own word (a bed asks for the same; rain and thunder bring it on): at a long job nothing else would tell him. */
-    private void dusk() { boolean now = g.level().isDay(); if (day && !now && !g.level().dimensionType().hasFixedTime() && !g.isSleeping()) event("[world] Beds take you from now on.", true); day = now; }
+    private void dusk() { boolean now = g.level().isDay(); if (day && !now && !g.level().dimensionType().hasFixedTime() && !g.isSleeping()) event("[world] Beds take you from now on." + evening(), true); day = now; }
+    private boolean evening;
+    /** What he has on him and where his beds are, once an evening: as beds take him, or sooner where the way is long. (90 s ahead he went at once and stood at his bed, though the clock said how long yet: main, 12-25, 01:33) */
+    private String evening() { String s = evening ? "" : Question.night(g); if (s.isEmpty()) return ""; evening = true; return " " + Question.arms(g) + s; }
     private int abed; private long night;
     /** The game's line on who lies in bed, by its key: the number is the news, so it's told each time. Somebody more has lain down and he's up: he hears it now (main, 12-23, 13:22:07: "1/2 players sleeping" rode along, and he sat in `wait` till they called him, 57 s). */
     private boolean beds(Component said, String s) {
@@ -593,7 +596,7 @@ public final class Mind {
             else { going = p.getGameProfile().getName(); if (p.level() == g.level() && Whereabouts.current(g, p)) lostFor = 0; else if (++lostFor == 10) event("[body] You've lost sight of " + going + ", who you're going along with: " + Tools.where(g, p) + ". You stand where you are till you see them again or do something else.", true); } }
         ServerLevel level = (ServerLevel) g.level();
         if (!level.dimensionType().hasFixedTime()) { long d = level.getDayTime() % 24000;
-            if (dayTime >= 0) { if (dayTime < 10742 && d >= 10742 && d < 12542) event("[world] The sun is going down. " + Question.arms(g) + Question.night(g), true);
+            if (dayTime >= 0) { if (d < 10742) evening = false; else if (!evening && d < 12542 && Question.leave(g, d)) event("[world] The sun is going down." + evening(), true);
                 if (dayTime > 12542 && d < 12000) event("[world] It's morning." + Tools.company(g), true); }
             dayTime = d; }
         for (var it = cooking.entrySet().iterator(); it.hasNext(); ) { var e = it.next(); BlockPos at = e.getKey().pos(); if (e.getKey().dimension() != level.dimension() || !level.isLoaded(at)) continue;

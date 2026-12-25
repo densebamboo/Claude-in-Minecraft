@@ -134,8 +134,13 @@ public final class Question {
     /** Once it's getting dark: what the open has cost him at night so far, and what of his own is near. Where to be is his call. */
     static String night(ClaudeEntity g) {
         long t = g.level().getDayTime() % 24000; if (g.level().dimensionType().hasFixedTime() || t < 10742 || t > 23460) return "";
-        double[] k = com.claudemod.entity.life.NightSky.rate(g); var own = Tools.places(g, (ServerLevel) g.level());
+        double[] k = com.claudemod.entity.life.NightSky.rate(g); var own = Tools.night(g, (ServerLevel) g.level());
         return " Out in the open at night something has got at you about every " + Math.round(1 / k[0]) + " s so far, for about " + Math.round(k[1]) + " health each time." + (own.isEmpty() ? "" : " You know of " + String.join("; ", own) + ".");
+    }
+    /** Is it time to go, if he wants to be at the nearest bed he knows that's nobody else's before the night's first monsters can come? One on him takes no way; none: yes. */
+    static boolean leave(ClaudeEntity g, long day) {
+        ServerLevel level = (ServerLevel) g.level(); if (g.getInventory().contains(net.minecraft.tags.ItemTags.BEDS)) return false; var beds = Tools.beds(g, level).stream().filter(q -> Tools.whose(g, q) == null).toList(); // shortcut: a straight line at a run, too short from deep in a mine; the walk's own way once that's to be had cheaply
+        return beds.isEmpty() || day + Clocks.eta(g.blockPosition(), beds.get(0)) * 20 * Tools.pace(level) >= com.claudemod.entity.life.Decide.darkAt(level, day);
     }
     /** ... with the death itself: what he had on him, or that nothing is left of it. "": nothing fell. */
     static String lost(ClaudeEntity g) {

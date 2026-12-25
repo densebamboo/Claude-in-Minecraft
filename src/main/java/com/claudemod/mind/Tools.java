@@ -559,9 +559,9 @@ public final class Tools {
     public static boolean dark(ClaudeEntity g, BlockPos p) { return g.level().dimensionType().ambientLight() == 0 && com.claudemod.entity.life.FarSight.there(g.level(), p, p) && g.level().getMaxLocalRawBrightness(p) == 0; }
     /** What he carries, each kind once; a used tool with the wear its bar shows. */
     private static List<String> pack(ClaudeEntity g) {
-        List<String> out = new ArrayList<>(); Map<net.minecraft.world.item.Item, Integer> has = new LinkedHashMap<>(); for (ItemStack s : g.getInventory().items) if (!s.isEmpty()) has.merge(s.getItem(), s.getCount(), Integer::sum);
-        has.forEach((i, n) -> { int left = g.getInventory().items.stream().filter(s -> s.is(i) && s.isDamaged()).mapToInt(s -> s.getMaxDamage() - s.getDamageValue()).min().orElse(-1);
-            out.add(n + " " + Knowledge.id(i) + (left < 0 ? "" : " (" + (n > 1 ? "the most worn: " : "") + left + " of " + new ItemStack(i).getMaxDamage() + " uses left)")); });
+        List<String> out = new ArrayList<>(); Map<String, List<ItemStack>> has = new LinkedHashMap<>(); for (ItemStack s : g.getInventory().items) if (!s.isEmpty()) has.computeIfAbsent(Knowledge.id(s), k -> new ArrayList<>()).add(s);
+        has.forEach((name, l) -> { int n = l.stream().mapToInt(ItemStack::getCount).sum(), left = l.stream().filter(ItemStack::isDamaged).mapToInt(s -> s.getMaxDamage() - s.getDamageValue()).min().orElse(-1);
+            out.add(n + " " + name + (left < 0 ? "" : " (" + (n > 1 ? "the most worn: " : "") + left + " of " + l.get(0).getMaxDamage() + " uses left)")); });
         return out;
     }
     /** What he wears and what's in his other hand, with its wear: no part of his pack, or it reads like a spare (stage 3032). */
@@ -570,7 +570,7 @@ public final class Tools {
         for (EquipmentSlot e : EquipmentSlot.values()) { ItemStack s = g.getItemBySlot(e); if (e != EquipmentSlot.MAINHAND && !s.isEmpty()) out.add(stack(s) + (s.isDamaged() ? " (" + (s.getMaxDamage() - s.getDamageValue()) + " of " + s.getMaxDamage() + " uses left" + (Mind.on(g) ? Mind.of(g).rate(s) : "") + ")" : "")); }
         return out;
     }
-    static String stack(ItemStack s) { return s.getCount() + " " + Knowledge.id(s.getItem()); }
+    static String stack(ItemStack s) { return s.getCount() + " " + Knowledge.id(s); }
     /** Where he stands and how he is, in a line. */
     public static String you(ClaudeEntity g) {
         String in = com.claudemod.entity.life.FarSight.in(g, g.blockPosition()); return "You're at " + Job.xyz(g.blockPosition()) + " in " + Job.the(g.level().dimension()) + ", " + com.claudemod.director.PlaceCard.biomeAt((ServerLevel) g.level(), g.blockPosition()) + (in.isEmpty() ? "" : ", in what looks like " + in) + ", health " + (int) Math.ceil(g.getHealth()) + ", food " + g.getFoodData().getFoodLevel() + (g.isSleeping() ? ", asleep in bed" : "") + sky(g) + (Hands.windowOpen(g) ? ", a window open" : "") + "." + com.claudemod.body.Body.feels(g) + now(g, true)

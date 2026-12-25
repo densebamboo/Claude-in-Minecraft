@@ -1,0 +1,6 @@
+{
+  "neoforge:conditions": [{"type": "neoforge:item_exists", "item": "othermod:crate"}],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [{"item": "othermod:crate"}],
+  "result": {"id": "othermod:vane"}
+}

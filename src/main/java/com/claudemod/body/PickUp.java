@@ -52,5 +52,5 @@ final class PickUp implements Move {
     private End leave(ClaudeEntity g, String why) { Body.why(g, say(now) + ", " + why, "left lying: {}, {} (PickUp.leave)", say(now), why); failed |= !loose(now); left.add(say(now) + ", " + why); no.add(now); want.remove(now); now = null; return null; }
     private void look(ClaudeEntity g) { if (!one) for (ItemEntity i : Perception.known(g, ItemEntity.class, i -> (what.isEmpty() || Dig.named(i.getItem(), what)) && !no.contains(i) && (began < 0 || DUG.getOrDefault(i, 0) < began))) { want.add(i); if (com.claudemod.director.ClaudeLife.ownDrop(g, i)) own.add(i); } }
     private int has(ClaudeEntity g) { int n = 0; for (int i = 0; i < g.getInventory().getContainerSize(); i++) { var t = g.getInventory().getItem(i); if (what.isEmpty() ? !t.isEmpty() : Dig.named(t, what)) n += t.getCount(); } return n; }
-    private static String say(Entity e) { var t = ((ItemEntity) e).getItem(); return t.getCount() + " " + Job.id(t.getItem()) + " at " + Job.xyz(e.blockPosition()); }
+    private static String say(Entity e) { var t = ((ItemEntity) e).getItem(); return t.getCount() + " " + com.claudemod.director.Knowledge.id(t) + " at " + Job.xyz(e.blockPosition()); }
 }

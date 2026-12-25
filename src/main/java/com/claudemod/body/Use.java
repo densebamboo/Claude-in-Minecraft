@@ -38,7 +38,7 @@ import net.minecraft.world.phys.Vec3;
 /** The right button: on a block, on a creature, or just with what's in his hand; held as long as the thing wants it. It tells what the game made of it. */
 final class Use implements Move {
     private BlockPos block, cell; private Vec3 spot; private final Entity who; private String with; private final boolean crouch; private final int hold; private int times;
-    private int at, held, done, since = -1; private Walk way; private boolean clicked, holds; private String what; private BlockState was; private Map<Item, Integer> had; private List<Item> worn; private ItemStack stack; private float health; private int food, levels; private Map<Holder<MobEffect>, Integer> effects; private Entity rode; private boolean slept; private Keys mine; private int cut, came, hits; private String spared; private List<String> all = new ArrayList<>(); private Flown flown; private String there = "it"; private boolean told, here, full; private BlockHitResult given;
+    private int at, held, done, since = -1; private Walk way; private boolean clicked, holds; private String what; private BlockState was; private Map<String, Integer> had; private List<Item> worn; private ItemStack stack; private float health; private int food, levels; private Map<Holder<MobEffect>, Integer> effects; private Entity rode; private boolean slept; private Keys mine; private int cut, came, hits; private String spared; private List<String> all = new ArrayList<>(); private Flown flown; private String there = "it"; private boolean told, here, full; private BlockHitResult given;
 
     /** block or who: what the click goes on; neither: the thing in his hand. with: what's in that hand; null: as it is, "": nothing. hold: ticks to keep one down that has no end of its own (a bow). */
     Use(BlockPos block, Entity who, String with, boolean crouch, int times, int hold) { this.block = block; this.who = who; this.with = with; this.crouch = crouch; this.times = Math.max(1, times); this.hold = hold <= 0 ? 20 : hold; what = who != null ? who.getName().getString() : block != null ? "what's at " + block.toShortString() : with == null || with.isEmpty() ? "what's in your hand" : with; }
@@ -115,7 +115,7 @@ final class Use implements Move {
 
     // ------------------------------------------------------------------ what came of it
 
-    private void note(ClaudeEntity g) { had = Stacks.on(g); worn = g.getInventory().armor.stream().map(ItemStack::getItem).toList(); health = g.getHealth(); food = g.getFoodData().getFoodLevel(); levels = g.experienceLevel; effects = effects(g); rode = g.getVehicle(); slept = g.isSleeping(); was = block == null ? null : g.level().getBlockState(block); }
+    private void note(ClaudeEntity g) { had = Job.names(g); worn = g.getInventory().armor.stream().map(ItemStack::getItem).toList(); health = g.getHealth(); food = g.getFoodData().getFoodLevel(); levels = g.experienceLevel; effects = effects(g); rode = g.getVehicle(); slept = g.isSleeping(); was = block == null ? null : g.level().getBlockState(block); }
     /** What holds that chest's lid down, over either half of it: then the game opens no window, and says nothing. */
     private static List<String> lid(Level l, BlockPos at) {
         BlockState s = l.getBlockState(at); if (!(l.getBlockEntity(at) instanceof LidBlockEntity)) return List.of();

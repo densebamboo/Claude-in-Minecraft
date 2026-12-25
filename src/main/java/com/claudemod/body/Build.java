@@ -30,6 +30,7 @@ import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.properties.SlabType;
@@ -68,7 +69,8 @@ final class Build implements Move {
             at = next(g, cells, left.keySet(), false);
             if (at != null) {
                 BlockState want = cells.get(at).getState(); if (times.getOrDefault(at, 0) > 2) { left.put(at, "it's your only way to another of its cells, and went each time"); continue; }
-                now = new Place(at, (BlockItem) want.getBlock().asItem(), s -> PlaceAim.same(s, want) || PlaceAim.growsInto(s, want), Job.id(want.getBlock().asItem()), foot); continue;
+                boolean alone = cells.get(at).getDefinedProperties().contains(BlockStateProperties.CHEST_TYPE) && is(want, BlockStateProperties.CHEST_TYPE, ChestType.SINGLE); // (drawn so)
+                now = new Place(at, (BlockItem) want.getBlock().asItem(), s -> (PlaceAim.same(s, want) || PlaceAim.growsInto(s, want)) && !(alone && !is(s, BlockStateProperties.CHEST_TYPE, ChestType.SINGLE)), Job.id(want.getBlock().asItem()), foot); continue;
             }
             if (!left.isEmpty() && (did || foot)) { if (!did) foot = false; did = false; left.clear(); continue; } // (what's there now may be what it lacked; and when nothing on foot is left, with his hands)
             BlockPos unseen = cells.keySet().stream().filter(p -> !left.containsKey(p) && !Way.seen(g, p)).min(Comparator.<BlockPos>comparingInt(BlockPos::getY).thenComparingDouble(p -> p.distToCenterSqr(g.getEyePosition()))).orElse(null);

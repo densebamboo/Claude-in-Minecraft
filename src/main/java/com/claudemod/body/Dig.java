@@ -128,7 +128,7 @@ final class Dig implements Move {
             return p.equals(at) ? Optional.of(first[0]) : (s.is(BlockTags.LEAVES) || s.canBeReplaced() || Owners.light(l, p, s)) && (theirs || Owners.stays(g, p.immutable()) == null) ? null : Optional.<BlockHitResult>empty(); }, l -> Optional.<BlockHitResult>empty()).orElse(null);
     }
     private String dropped(ClaudeEntity g) {
-        var l = new java.util.LinkedHashMap<String, Integer>(); drops(g).forEach(i -> l.merge(Job.id(i.getItem().getItem()), i.getItem().getCount(), Integer::sum));
+        var l = new java.util.LinkedHashMap<String, Integer>(); drops(g).forEach(i -> l.merge(com.claudemod.director.Knowledge.id(i.getItem()), i.getItem().getCount(), Integer::sum));
         return !l.isEmpty() ? "; there lies " + String.join(", ", l.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).toList()) : was.requiresCorrectToolForDrops() && !g.getMainHandItem().isCorrectToolForDrops(was) ? "; it gave nothing, that takes another tool than " + (g.getMainHandItem().isEmpty() ? "a bare hand" : "your " + Job.id(g.getMainHandItem().getItem())) : "";
     }
 

@@ -9,6 +9,7 @@ import java.util.function.Function;
 
 import com.claudemod.ClaudeMod;
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.mind.Job;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -45,12 +46,12 @@ public final class Window {
 
     /** One thing done in it, and what came of that. */
     static final class Step implements Move {
-        private final String now; private final Function<Client, End> does; private int times, wait = -1; private Map<Item, Integer> had; private int levels, done, waits; private String did = "";
+        private final String now; private final Function<Client, End> does; private int times, wait = -1; private Map<String, Integer> had; private int levels, done, waits; private String did = "";
         /** does: null when it's not ready yet. */
         Step(String now, int times, Function<Client, End> does) { this.now = now; this.times = Math.max(1, times); this.does = does; }
         @Override public String now() { return now; }
         @Override public End tick(ClaudeEntity g, Keys k) {
-            Client c = Client.of(g); if (had == null) { had = Stacks.on(g); levels = g.experienceLevel; c.sent.clear(); c.told.clear(); } if (!c.sync()) return null;
+            Client c = Client.of(g); if (had == null) { had = Job.names(g); levels = g.experienceLevel; c.sent.clear(); c.told.clear(); } if (!c.sync()) return null;
             if (wait < 0) { End e = does.apply(c); if (e == null) { c.reading(++waits); return null; } if (!e.ok()) return done == 0 ? End.cant(e.says() + missed(c).stream().map(s -> "; " + s).collect(java.util.stream.Collectors.joining()) + ". " + see(g)) : over(g, c, " " + done + " time(s), then: " + e.says()); did = e.says(); done++; times--; wait = 0; return null; }
             if (++wait < (times > 0 ? 1 : 4)) return null; if (times > 0) { wait = -1; return null; } // (what the server answers comes in the next ticks)
             return over(g, c, done > 1 ? ", " + done + " times" : "");
@@ -62,7 +63,7 @@ public final class Window {
     }
 
     /** What has changed on him since, and what he was told. */
-    static List<String> came(ClaudeEntity g, Client c, Map<Item, Integer> had, int levels) {
+    static List<String> came(ClaudeEntity g, Client c, Map<String, Integer> had, int levels) {
         g.containerMenu.broadcastChanges(); List<String> all = new ArrayList<>(); String pack = Stacks.since(had, g); if (!pack.isEmpty()) all.add("your pack: " + pack); if (g.experienceLevel != levels) all.add("levels " + levels + " -> " + g.experienceLevel);
         for (String s : new LinkedHashSet<>(c.told)) all.add("it says: " + s); return all;
     }
@@ -200,7 +201,7 @@ public final class Window {
             int[] r = range(what); List<Integer> of = new ArrayList<>();
             for (int i = 0; i < m.slots.size(); i++) { Slot s = m.getSlot(i); if (s.hasItem() && (r != null ? i >= r[0] && i <= r[1] : s.container != g.getInventory() && Stacks.is(s.getItem(), what))) of.add(i); }
             if (of.isEmpty()) return End.cant(r != null ? "nothing is in slot " + what : m.slots.stream().noneMatch(s -> s.container != g.getInventory() && s.hasItem()) ? "it's empty" : "there's no " + what + " in it"); of.sort(java.util.Comparator.comparing((Integer i) -> !m.getSlot(i).mayPickup(g)).thenComparing(i -> m.getSlot(i).mayPlace(m.getSlot(i).getItem()))); // (what it made before what was put in)
-            var before = Stacks.on(g); String stuck = null; int left = count == 0 ? Integer.MAX_VALUE : count; for (int i : of) { if (left <= 0) break; Slot s = m.getSlot(i); if (!s.mayPickup(g)) { stuck = "slot " + i + " can't be taken from now"; continue; } ItemStack was = s.getItem().copy(); int had = held(g);
+            var before = Job.names(g); String stuck = null; int left = count == 0 ? Integer.MAX_VALUE : count; for (int i : of) { if (left <= 0) break; Slot s = m.getSlot(i); if (!s.mayPickup(g)) { stuck = "slot " + i + " can't be taken from now"; continue; } ItemStack was = s.getItem().copy(); int had = held(g);
                 if (!s.mayPlace(was)) { if (left >= was.getMaxStackSize() && left != Integer.MAX_VALUE) click(g, m, i, 0, ClickType.QUICK_MOVE); else { int go = 0; do { click(g, m, i, 0, ClickType.PICKUP); stow(g, m); } while (left != Integer.MAX_VALUE && held(g) - had < left && s.hasItem() && ItemStack.isSameItem(s.getItem(), was) && s.mayPickup(g) && ++go < 64); } }
                 else if (left >= was.getCount()) { click(g, m, i, 0, ClickType.QUICK_MOVE); if (ItemStack.matches(s.getItem(), was)) { click(g, m, i, 0, ClickType.PICKUP); stow(g, m); } } else { click(g, m, i, 0, ClickType.PICKUP); for (int k = left; k < was.getCount(); k++) click(g, m, i, 1, ClickType.PICKUP); stow(g, m); }
                 int got = held(g) - had; if (got <= 0) stuck = "slot " + i + " keeps its " + Stacks.id(was.getItem()) + (g.getInventory().getFreeSlot() < 0 ? ": your pack is full" : ""); else if (left != Integer.MAX_VALUE) left -= got; }

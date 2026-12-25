@@ -1,6 +1,7 @@
 package com.claudemod.mind;
 
 import com.claudemod.ClaudeMod;
+import com.claudemod.director.Knowledge;
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.life.Task;
 import com.claudemod.entity.life.Watchdog;
@@ -42,7 +43,7 @@ public final class Job {
 
     private static final String SAME = "Your pack is as it was.";
 
-    private Job(ClaudeEntity g, int id, String what, boolean asked) { this.id = id; this.what = what; this.asked = asked; me = g; began = g.tickCount; pack = pack(g); before = g.currentTask; }
+    private Job(ClaudeEntity g, int id, String what, boolean asked) { this.id = id; this.what = what; this.asked = asked; me = g; began = g.tickCount; pack = pack(g); names = names(g); before = g.currentTask; }
 
     /** The job he's on, or null. */
     public static Job on(ClaudeEntity g) { Job j = g.jobs.peekLast(); return j == null || j.ended >= 0 ? null : j; }
@@ -59,11 +60,11 @@ public final class Job {
     private final java.util.Set<net.minecraft.world.entity.item.ItemEntity> lies = new java.util.LinkedHashSet<>();
     /** The first of a kind he hears at once: there's still something to be done about it then. */
     public static void lies(ClaudeEntity g, net.minecraft.world.entity.item.ItemEntity i) {
-        Job j = on(g); if (j == null) return; String what = id(i.getItem().getItem()); boolean first = j.lies.stream().noneMatch(x -> id(x.getItem().getItem()).equals(what));
+        Job j = on(g); if (j == null) return; String what = Knowledge.id(i.getItem()); boolean first = j.lies.stream().noneMatch(x -> Knowledge.id(x.getItem()).equals(what));
         if (j.lies.add(i) && first) Mind.of(g).event("[body] " + i.getItem().getCount() + " " + what + " stays lying at " + xyz(i.blockPosition()) + ": no room for it in your pack" + Mind.slots(g) + ". You go on.", true);
     }
     private String lying() {
-        Map<String, Integer> n = new LinkedHashMap<>(); String at = ""; for (var i : lies) if (i.getRemovalReason() == null || i.getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK) { n.merge(id(i.getItem().getItem()), i.getItem().getCount(), Integer::sum); at = xyz(i.blockPosition()); }
+        Map<String, Integer> n = new LinkedHashMap<>(); String at = ""; for (var i : lies) if (i.getRemovalReason() == null || i.getRemovalReason() == net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK) { n.merge(Knowledge.id(i.getItem()), i.getItem().getCount(), Integer::sum); at = xyz(i.blockPosition()); }
         return n.isEmpty() ? "" : " Left lying, no room for it in your pack: " + String.join(", ", n.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).toList()) + ", the last at " + at + ".";
     }
     /** What others took off the ground before his eyes while it ran; and how many of which thing whom he's with took: as good as fetched. */
@@ -223,13 +224,20 @@ public final class Job {
     private static String some(Map<String, Integer> m) { return String.join("; ", m.entrySet().stream().limit(4).map(e -> e.getKey() + (e.getValue() > 1 ? " (" + e.getValue() + " times)" : "")).toList()) + (m.size() > 4 ? "; and " + (m.size() - 4) + " more" : ""); }
     /** What his pack gained and lost since it began. */
     private String gained(ClaudeEntity g) {
-        Map<Item, Integer> now = pack(g); List<String> up = new ArrayList<>(), down = new ArrayList<>(); var all = new java.util.LinkedHashSet<>(now.keySet()); all.addAll(pack.keySet());
-        for (Item i : all) { int d = now.getOrDefault(i, 0) - pack.getOrDefault(i, 0); if (d > 0) up.add(d + " " + id(i)); else if (d < 0) down.add(-d + " " + id(i)); }
+        Map<String, Integer> now = names(g); List<String> up = new ArrayList<>(), down = new ArrayList<>(); var all = new java.util.LinkedHashSet<>(now.keySet()); all.addAll(names.keySet());
+        for (String i : all) { int d = now.getOrDefault(i, 0) - names.getOrDefault(i, 0); if (d > 0) up.add(d + " " + i); else if (d < 0) down.add(-d + " " + i); }
         return up.isEmpty() && down.isEmpty() ? SAME : (up.isEmpty() ? "" : "Got " + String.join(", ", up) + ".") + (down.isEmpty() ? "" : (up.isEmpty() ? "" : " ") + "Gone from your pack: " + String.join(", ", down) + ".");
     }
     public static Map<Item, Integer> pack(ClaudeEntity g) {
         Map<Item, Integer> m = new LinkedHashMap<>(); var inv = g.getInventory();
         for (int i = 0; i < inv.getContainerSize(); i++) { var s = inv.getItem(i); if (!s.isEmpty()) m.merge(s.getItem(), s.getCount(), Integer::sum); }
+        return m;
+    }
+    /** All he has on him, by the name each thing bears. */
+    private final Map<String, Integer> names;
+    public static Map<String, Integer> names(net.minecraft.world.entity.player.Player p) {
+        Map<String, Integer> m = new LinkedHashMap<>(); var inv = p.getInventory();
+        for (int i = 0; i < inv.getContainerSize(); i++) { var s = inv.getItem(i); if (!s.isEmpty()) m.merge(Knowledge.id(s), s.getCount(), Integer::sum); }
         return m;
     }
     public static String id(Item i) { var k = BuiltInRegistries.ITEM.getKey(i); return k.getNamespace().equals("minecraft") ? k.getPath() : k.toString(); }

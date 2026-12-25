@@ -113,6 +113,9 @@ public final class Knowledge {
     /** The name his steps use: vanilla's bare ("oak_log"), another mod's with its namespace ("create:shaft"). */
     static String id(ResourceLocation k) { return k.getNamespace().equals("minecraft") ? k.getPath() : k.toString(); }
     public static String id(Item i) { return id(BuiltInRegistries.ITEM.getKey(i)); }
+    /** With the name it bears where that says more than its kind's: which wood, which potion, what an anvil wrote on it. (12-24 18:03: a chest of another wood than he was asked for, and all he had read was the item's id) */
+    public static String id(ItemStack s) { return id(s.getItem()) + bears(s); }
+    private static String bears(ItemStack s) { String n = s.getHoverName().getString(); return n.equals(new ItemStack(s.getItem()).getHoverName().getString()) ? "" : " \"" + n + "\""; }
     public static String id(Block b) { return id(BuiltInRegistries.BLOCK.getKey(looks(b))); }
     /** What it is to whoever sees it: a stone with a silverfish in it looks like any other. */
     public static Block looks(Block b) { return b instanceof net.minecraft.world.level.block.InfestedBlock i ? i.getHostBlock() : b; }
@@ -390,7 +393,7 @@ public final class Knowledge {
         ClaudeMod.LOGGER.info("[Claude knowledge] {} villager trades over {} trades with a job block, read off the game's tables (Knowledge.trades)", out.size(), jobs.size());
         return out;
     }
-    private static String stack(ItemStack s) { return s.getCount() + " " + id(s.getItem()); }
+    private static String stack(ItemStack s) { return s.getCount() + " " + id(s); }
     private static String rank(Trade t) { return t.rank >= 1 && t.rank <= 5 ? RANKS[t.rank] : "rank " + t.rank; }
     /** What villagers trade for an item, by the game's own tables: who sells it and for what (and what that same trade pays emeralds for), who takes it and what for; each trade's job block. "" with none. */
     public static String tradesOf(ServerLevel level, Item item) {
@@ -553,7 +556,7 @@ public final class Knowledge {
                 if (Lore.own(h.value())) continue; // (another mod's kind of recipe: read off its own data, below)
                 ItemStack res; try { res = h.value().getResultItem(level.registryAccess()); } catch (RuntimeException e) { continue; }
                 String type = id(BuiltInRegistries.RECIPE_TYPE.getKey(h.value().getType()));
-                if (res.is(item)) { String in = ings(h.value().getIngredients()); ways.add(new Lore.Way(type, "Made by " + type + (in.isEmpty() ? "" : " from " + in) + (res.getCount() > 1 ? " (makes " + res.getCount() + ")" : ""), (int) h.value().getIngredients().stream().filter(i -> !i.isEmpty()).count())); continue; }
+                if (res.is(item)) { String in = ings(h.value().getIngredients()); ways.add(new Lore.Way(type, "Made by " + type + (in.isEmpty() ? "" : " from " + in) + (res.getCount() > 1 || !bears(res).isEmpty() ? " (makes " + res.getCount() + bears(res) + ")" : ""), (int) h.value().getIngredients().stream().filter(i -> !i.isEmpty()).count())); continue; }
                 if (res.isEmpty() || uses.size() >= 8) continue;
                 for (Ingredient ing : h.value().getIngredients()) if (ing.test(st)) { String u = id(res.getItem()); if (!uses.contains(u)) uses.add(u); break; }
             }

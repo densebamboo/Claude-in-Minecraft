@@ -37,6 +37,8 @@ final class Place implements Move {
         });
 
     private final BlockPos at; private final BlockItem item; private final Predicate<BlockState> ok; private final String what; private final boolean foot; private Predicate<BlockState> all = s -> true; private Walk walk; private int how, jumps, leans; private BlockPos cell;
+    /** opens: something beside that cell opens under a click, so he crouches for a click on it; known once he's near. any (false only where crouching makes a difference): how it comes out from that will do, though upright it would have come out another way he'd take too; it won't while there may be a spot for the other, on foot. */
+    private Boolean opens; private boolean any = true;
     Place(BlockPos at, BlockItem item, Predicate<BlockState> ok, String what) { this(at, item, ok, what, false); }
     /** ok: how it's to stand. foot: he gets to it with nothing broken and nothing else set down. */
     Place(BlockPos at, BlockItem item, Predicate<BlockState> ok, String what, boolean foot) { this.foot = foot; this.at = at; this.item = item; this.ok = ok; this.what = what; }
@@ -52,12 +54,13 @@ final class Place implements Move {
     @Override public End tick(ClaudeEntity g, Keys k) {
         BlockState s = g.level().getBlockState(at); String spot = Job.xyz(at);
         if (how > 0 && !all.test(s)) how = 0; // (one of three candles)
-        if (how > 0) return End.done(s.getBlock().getName().getString().toLowerCase(java.util.Locale.ROOT) + " stands at " + spot);
+        if (how > 0) return End.done(Way.name(s) + " stands at " + spot + (s.getValues().isEmpty() || !Boolean.TRUE.equals(opens) && Direction.Plane.HORIZONTAL.stream().noneMatch(d -> g.level().getBlockState(at.relative(d)).is(s.getBlock())) ? "" : " " + s.toString().substring(s.toString().indexOf('[')))); // (how it goes with what's beside it, he judges)
         if (how < 0) return End.cant("the game doesn't let you set " + what + " down at " + spot);
         End there = Way.seen(g, at) && s.getBlock().asItem() == item && ok.test(s) ? End.done(Way.name(s) + " stands at " + spot + " already") : null; // (what's already so is done: what he ordered behind it goes on)
         int slot = slot(g, t -> t.is(item)); if (slot < 0) return there != null ? there : End.cant("there's no " + Job.id(item) + " on you");
         ItemStack t = g.getInventory().getItem(slot); boolean thin = item.getBlock().defaultBlockState().getCollisionShape(g.level(), at).isEmpty(); Entity by = thin ? null : in(g, at); // (a torch has nobody in its way, not even the sand that falls through there)
-        BlockHitResult h = by == g || !only.test(g.position()) ? null : click(g, g.getEyePosition(), at, t, ok);
+        if (opens == null && at.closerToCenterThan(g.position(), 8)) { opens = false; for (Direction d : Direction.values()) if (ClaudeEntity.usableBlock(g.serverLevel(), at.relative(d))) { opens = true; Vec3 on = Vec3.atCenterOf(at).relative(d, 0.5); any &= PlaceAim.predict(g, g.serverLevel(), g.getEyePosition(), at, t, at.relative(d), d.getOpposite(), on, true) == PlaceAim.predict(g, g.serverLevel(), g.getEyePosition(), at, t, at.relative(d), d.getOpposite(), on, false); } if (!any) walk = null; } // (cobblestone comes out the same either way)
+        BlockHitResult h = by == g || !only.test(g.position()) ? null : click(g, g.getEyePosition(), g.getEyeHeight(), at, t, ok, any);
         if (cell != null) { Vec3 v = stretch(g, cell, at, t, ok); boolean out = v != null && v.y == cell.getY(); k.sneak |= out; if (h == null) { if (v == null || jumps++ > 60) return End.cant("there's nothing in your reach to set a block against there"); if (out) k.walk = v.subtract(g.position()).multiply(1, 0, 1); else up(g, k, cell); return null; } }
         if (h != null && thin && g.level().getBlockState(at.above()).getBlock() instanceof net.minecraft.world.level.block.Block b && b instanceof net.minecraft.world.level.block.Fallable && g.level().getBlockTicks().hasScheduledTick(at.above(), b)) return null; // (it lets go within two ticks and breaks on the torch; a torch that's there before that holds it up. Stage 3430)
         if (h != null) { walk = null; if (by != null && (!by.isAlive() || by instanceof net.minecraft.world.entity.item.FallingBlockEntity)) return null; /* (what he just killed is in the way for a second more; gravel on its way down, less) */ if (by != null) return End.cant("the " + by.getName().getString() + " is standing in " + spot); set(g, k, h, slot, r -> how = r); return null; }
@@ -68,8 +71,8 @@ final class Place implements Move {
             if (Direction.stream().allMatch(d -> g.level().getBlockState(at.relative(d)).getShape(g.level(), at.relative(d)).isEmpty())) return End.cant("there's nothing beside " + spot + " to set it against");
             if (s.canBeReplaced() && !item.getBlock().defaultBlockState().canSurvive(g.level(), at) && Direction.stream().allMatch(d -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at), at, t, at.relative(d), d.getOpposite(), Vec3.atCenterOf(at).relative(d, 0.5)) == null)) return End.cant(what + " doesn't hold at " + spot + ", by the game's own rule for it" + (Way.seen(g, at.below()) ? ": under it is " + Way.name(g.level().getBlockState(at.below())) : ""));
         }
-        if (walk == null) walk = new Walk(() -> at, 6, v -> only.test(v) && !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && (click(g, Dig.eye(g, v), Dig.eye(g, v).y - v.y, at, t, ok) != null || leans < 40 && edge(g, v, t) != null), foot, false).known(foot);
-        End e = walk.tick(g, k); return e == null || e.ok() ? null : End.cant("you find no spot round " + spot + " to stand on from where a click sets " + what + " down there: " + e.says());
+        if (walk == null) walk = new Walk(() -> at, 6, v -> only.test(v) && !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && (click(g, Dig.eye(g, v), Dig.eye(g, v).y - v.y, at, t, ok, any) != null || leans < 40 && edge(g, v, t) != null), foot || !any, false).known(foot || !any);
+        End e = walk.tick(g, k); if (e != null && !e.ok() && !any) { any = true; walk = null; return null; } return e == null || e.ok() ? null : End.cant("you find no spot round " + spot + " to stand on from where a click sets " + what + " down there: " + e.says());
     }
 
     /** Beside the block he's on, or afloat over it, as a bridge goes on: from where on it he gets at that; null: from nowhere there. */
@@ -83,8 +86,8 @@ final class Place implements Move {
     /** What he can't click from the middle of that cell: where he can, with a jump or crouched out over the edge (as on a bridge); null: neither. */
     static Vec3 stretch(ClaudeEntity g, BlockPos cell, BlockPos at, ItemStack t, Predicate<BlockState> ok) {
         Vec3 m = Vec3.atBottomCenterOf(cell), up = m.add(0, 1.2, 0); var tall = g.getDimensions(net.minecraft.world.entity.Pose.STANDING); var low = g.getDimensions(net.minecraft.world.entity.Pose.CROUCHING);
-        if (g.level().noCollision(g, tall.makeBoundingBox(up)) && click(g, up.add(0, tall.eyeHeight(), 0), tall.eyeHeight(), at, t, ok) != null) return up;
-        for (Direction d : Direction.Plane.HORIZONTAL) { Vec3 v = m.relative(d, 0.77); if (g.level().noCollision(g, low.makeBoundingBox(v)) && click(g, v.add(0, low.eyeHeight(), 0), low.eyeHeight(), at, t, ok) != null) return v; }
+        if (g.level().noCollision(g, tall.makeBoundingBox(up)) && click(g, up.add(0, tall.eyeHeight(), 0), tall.eyeHeight(), at, t, ok, true) != null) return up;
+        for (Direction d : Direction.Plane.HORIZONTAL) { Vec3 v = m.relative(d, 0.77); if (g.level().noCollision(g, low.makeBoundingBox(v)) && click(g, v.add(0, low.eyeHeight(), 0), low.eyeHeight(), at, t, ok, true) != null) return v; }
         return null;
     }
     /** The first slot, his hand's before the others, that holds such a thing; -1: none. */
@@ -101,16 +104,19 @@ final class Place implements Move {
     }
 
     /** The click from that eye that sets it there so that `ok` holds, by the game's own placement rule; null: none. */
-    static BlockHitResult click(ClaudeEntity g, Vec3 eye, BlockPos at, ItemStack t, Predicate<BlockState> ok) { return click(g, eye, g.getEyeHeight(), at, t, ok); }
-    /** high: how far over his feet that eye is. What opens under a click he clicks on crouched (set), so it's seen from there. (Over the door he saw it only upright: he crouched, stood up, crouched, for five minutes.) */
-    private static BlockHitResult click(ClaudeEntity g, Vec3 up, double high, BlockPos at, ItemStack t, Predicate<BlockState> ok) {
+    static BlockHitResult click(ClaudeEntity g, Vec3 eye, BlockPos at, ItemStack t, Predicate<BlockState> ok) { return click(g, eye, g.getEyeHeight(), at, t, ok, true); }
+    /** high: how far over his feet that eye is. What opens under a click he clicks on crouched (set), so it's seen from there. (Over the door he saw it only upright: he crouched, stood up, crouched, for five minutes.)
+     *  any: else not the one that comes out other than upright only because he crouches for it, when upright would do as well: a chest on a chest stood by itself, beside its like (12-24 18:03:53). */
+    private static BlockHitResult click(ClaudeEntity g, Vec3 up, double high, BlockPos at, ItemStack t, Predicate<BlockState> ok, boolean any) {
         Vec3 low = up.add(0, Math.min(0, g.getEyeHeight(net.minecraft.world.entity.Pose.CROUCHING) - high), 0), eye = up; double r = g.blockInteractionRange(); if (eye.distanceToSqr(Vec3.atCenterOf(at)) > (r + 1.5) * (r + 1.5)) return null;
         for (int n = 0; n < 7; n++) { BlockPos on = n == 6 ? at : at.relative(Direction.values()[n]); var shape = g.level().getBlockState(on).getShape(g.level(), on); if (shape.isEmpty()) continue; AABB b = shape.bounds(); eye = ClaudeEntity.usableBlock(g.serverLevel(), on) ? low : up; // (6: the grass in that cell, the slab a second one goes on)
             for (Direction f : n == 6 ? Direction.values() : new Direction[] {Direction.values()[n].getOpposite()}) for (double u : Dig.AT) for (double v : Dig.AT) {
                 var x = f.getAxis(); double px = x == Direction.Axis.X ? f.getStepX() > 0 ? 1 : 0 : u, py = x == Direction.Axis.Y ? f.getStepY() > 0 ? 1 : 0 : x == Direction.Axis.X ? u : v, pz = x == Direction.Axis.Z ? f.getStepZ() > 0 ? 1 : 0 : v;
                 Vec3 to = new Vec3(on.getX() + b.minX + px * b.getXsize(), on.getY() + b.minY + py * b.getYsize(), on.getZ() + b.minZ + pz * b.getZsize()); if (eye.distanceToSqr(to) > r * r) continue;
                 BlockHitResult h = Dig.clip(g, eye, to); if (h.getType() == HitResult.Type.MISS || !h.getBlockPos().equals(on) || h.getDirection() != f || h.getLocation().distanceToSqr(eye) > r * r) continue;
-                BlockState s = PlaceAim.predict(g, g.serverLevel(), eye, at, t, on, f, h.getLocation()); if (s != null && ok.test(s)) return h;
+                BlockState s = PlaceAim.predict(g, g.serverLevel(), eye, at, t, on, f, h.getLocation()); if (s == null || !ok.test(s)) continue;
+                if (!any && eye == low) { BlockState stands = PlaceAim.predict(g, g.serverLevel(), eye, at, t, on, f, h.getLocation(), false); if (stands != null && stands != s && ok.test(stands)) continue; }
+                return h;
             } }
         return null;
     }

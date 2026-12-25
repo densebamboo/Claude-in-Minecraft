@@ -1,0 +1,6 @@
+{
+  "neoforge:conditions": [{"type": "neoforge:item_exists", "item": "othermod:crate"}],
+  "type": "minecraft:crafting_shapeless",
+  "ingredients": [{"item": "minecraft:barrel"}, {"item": "minecraft:lever"}],
+  "result": {"id": "othermod:crate", "components": {"minecraft:base_color": "blue"}}
+}

@@ -180,6 +180,26 @@ public final class OtherMod {
         @Override public com.mojang.serialization.MapCodec<Grinding> codec() { return codec; }
         @Override public net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, Grinding> streamCodec() { return stream; }
     });
+    /** (stage 3183) A crate, red or blue: only a component of the stack says which, so its name says more than its item's, and its block's own name leaves the colour open. A recipe of the mod's own, marked special, makes the big one, and what's on the small one goes over to it. */
+    private static final class CrateItem extends BlockItem { CrateItem(Block b, Item.Properties p) { super(b, p); }
+        @Override public net.minecraft.network.chat.Component getName(net.minecraft.world.item.ItemStack s) { var c = s.get(net.minecraft.core.component.DataComponents.BASE_COLOR); return net.minecraft.network.chat.Component.translatable(getDescriptionId(), c == null ? "" : c == net.minecraft.world.item.DyeColor.RED ? "Red " : "Blue "); } }
+    public static final DeferredBlock<Block> CRATE = BLOCKS.registerSimpleBlock("crate", BlockBehaviour.Properties.of().strength(1f)), BIG_CRATE = BLOCKS.registerSimpleBlock("big_crate", BlockBehaviour.Properties.of().strength(1f));
+    public static final DeferredItem<BlockItem> CRATE_ITEM = ITEMS.register("crate", () -> new CrateItem(CRATE.get(), new Item.Properties())), BIG_CRATE_ITEM = ITEMS.register("big_crate", () -> new CrateItem(BIG_CRATE.get(), new Item.Properties()));
+    public static final class BigCrate extends net.minecraft.world.item.crafting.ShapedRecipe {
+        BigCrate(net.minecraft.world.item.crafting.ShapedRecipe r) { super(r.getGroup(), r.category(), new net.minecraft.world.item.crafting.ShapedRecipePattern(r.getWidth(), r.getHeight(), r.getIngredients(), java.util.Optional.empty()), r.getResultItem(null)); }
+        @Override public boolean isSpecial() { return true; }
+        @Override public net.minecraft.world.item.ItemStack assemble(net.minecraft.world.item.crafting.CraftingInput in, net.minecraft.core.HolderLookup.Provider r) { var out = super.assemble(in, r); in.items().stream().filter(s -> s.is(CRATE_ITEM.get())).forEach(s -> out.applyComponents(s.getComponentsPatch())); return out; }
+        @Override public net.minecraft.world.item.crafting.RecipeSerializer<?> getSerializer() { return BIG_CRATE_SERIALIZER.get(); }
+    }
+    public static final java.util.function.Supplier<net.minecraft.world.item.crafting.RecipeSerializer<BigCrate>> BIG_CRATE_SERIALIZER = SERIALIZERS.register("big_crate", () -> new net.minecraft.world.item.crafting.RecipeSerializer<>() {
+        @Override public com.mojang.serialization.MapCodec<BigCrate> codec() { return net.minecraft.world.item.crafting.ShapedRecipe.Serializer.CODEC.xmap(BigCrate::new, r -> r); }
+        @Override public net.minecraft.network.codec.StreamCodec<net.minecraft.network.RegistryFriendlyByteBuf, BigCrate> streamCodec() { return net.minecraft.world.item.crafting.ShapedRecipe.Serializer.STREAM_CODEC.map(BigCrate::new, r -> r); }
+    });
+    /** (stage 3175) A vane looks away from who sets it down, and at him when he crouches, as many a machine's block does. */
+    public static final DeferredBlock<Block> VANE = BLOCKS.register("vane", () -> new Block(BlockBehaviour.Properties.of().strength(1f)){
+        @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, net.minecraft.world.level.block.state.BlockState> b) { b.add(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING); }
+        @Override public net.minecraft.world.level.block.state.BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext c) { var d = c.getHorizontalDirection(); return defaultBlockState().setValue(net.minecraft.world.level.block.state.properties.BlockStateProperties.HORIZONTAL_FACING, c.isSecondaryUseActive() ? d.getOpposite() : d); } });
+    public static final DeferredItem<BlockItem> VANE_ITEM = ITEMS.registerSimpleBlockItem("vane", VANE);
     static final DeferredRegister<net.minecraft.world.entity.EntityType<?>> MOBS = DeferredRegister.create(net.minecraft.core.registries.Registries.ENTITY_TYPE, ID);
     /** A mob of the mod's own that drops the plate (data/othermod/loot_table/entities): none ever stands in a stage, so its drop is a search where the ore in sight is a walk. */
     public static final java.util.function.Supplier<net.minecraft.world.entity.EntityType<net.minecraft.world.entity.monster.Zombie>> RUBY_CRAWLER = MOBS.register("ruby_crawler", () -> net.minecraft.world.entity.EntityType.Builder.<net.minecraft.world.entity.monster.Zombie>of(net.minecraft.world.entity.monster.Zombie::new, net.minecraft.world.entity.MobCategory.MONSTER).build("ruby_crawler"));

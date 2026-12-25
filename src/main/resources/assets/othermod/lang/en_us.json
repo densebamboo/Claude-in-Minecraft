@@ -1,4 +1,7 @@
 {
+  "block.othermod.crate": "%sCrate",
+  "block.othermod.big_crate": "%sBig Crate",
+  "block.othermod.vane": "Vane",
   "block.othermod.ember_mill": "Ember Mill",
   "block.othermod.ember_box": "Ember Box",
   "book.othermod.waking.name": "Waking the Box",

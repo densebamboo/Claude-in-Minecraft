@@ -1,0 +1,7 @@
+{
+  "neoforge:conditions": [{"type": "neoforge:item_exists", "item": "othermod:crate"}],
+  "type": "othermod:big_crate",
+  "key": {"C": {"item": "minecraft:copper_ingot"}, "S": {"item": "othermod:crate"}},
+  "pattern": ["CCC", "CSC", "CCC"],
+  "result": {"id": "othermod:big_crate"}
+}

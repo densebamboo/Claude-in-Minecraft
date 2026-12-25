@@ -49,7 +49,7 @@ public final class Held implements Move {
 
     private final String what; private final BlockPos at; private final Entity who; private final int hold; private final boolean theirs;
     private final Set<String> keys = new LinkedHashSet<>(), mods = new LinkedHashSet<>(), no = new LinkedHashSet<>(); private final List<String> said = new ArrayList<>(); private End end;
-    private Vec3 from; private float yaw, pitch; private float health; private Map<Item, Integer> had; private int levels, lead, n, since = -1, waits, air; private boolean off;
+    private Vec3 from; private float yaw, pitch; private float health; private Map<String, Integer> had; private int levels, lead, n, since = -1, waits, air; private boolean off;
     private Use click; private Keys mine; private Entity foe; private BlockPos mark; private BlockState was;
 
     /** at or who: what he looks at meanwhile; neither: where he looks. hold: ticks; 1 is a press. */
@@ -91,7 +91,7 @@ public final class Held implements Move {
         if (click != null || !c.sync() || ++since < 4 || !g.onGround() && !g.isInWater() && !g.onClimbable() && !g.isPassenger() && !g.isFallFlying() && ++air < 100) return null; // (what came of it he knows once he's down again)
         return end = over(g, c);
     }
-    private void note(ClaudeEntity g, Client c) { had = Stacks.on(g); levels = g.experienceLevel; health = g.getHealth(); c.sent.clear(); c.told.clear(); }
+    private void note(ClaudeEntity g, Client c) { had = Job.names(g); levels = g.experienceLevel; health = g.getHealth(); c.sent.clear(); c.told.clear(); }
 
     private void press(ClaudeEntity g, Keys k, Client c, Vec3 look) {
         k.look = look; k.exact = true; k.sneak = k.off = keys.contains("sneak"); k.sprint = keys.contains("sprint"); for (int i = 0; i < 9; i++) if (n == 0 && keys.contains("hotbar." + (i + 1))) k.slot = i;

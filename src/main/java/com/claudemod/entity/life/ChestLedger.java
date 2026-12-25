@@ -97,7 +97,7 @@ public final class ChestLedger {
     private static boolean box(ServerLevel level, BlockPos p) {
         var be = level.getBlockEntity(p); return be != null && (be instanceof net.minecraft.world.MenuProvider || be.getBlockState().is(net.neoforged.neoforge.common.Tags.Blocks.CHESTS) || be.getBlockState().is(net.neoforged.neoforge.common.Tags.Blocks.BARRELS) || be.getBlockState().getMenuProvider(level, p) != null) && (be instanceof Container || level.getCapability(net.neoforged.neoforge.capabilities.Capabilities.ItemHandler.BLOCK, p, null) != null);
     }
-    /** Those within three chunks that he has seen and doesn't remember looking into, the nearest first (12-25: "all put away", and a chest of cobblestone stood there that he had never opened). */
+    /** Those within three chunks that he has seen and doesn't remember looking into, the nearest first (12-25: he took it for all put away, and one he had never opened stood there full). */
     public static String shut(ClaudeEntity g, ServerLevel level) {
         List<BlockPos> all = new ArrayList<>(); net.minecraft.world.level.ChunkPos.rangeClosed(g.chunkPosition(), 3).forEach(q -> { var c = level.getChunkSource().getChunkNow(q.x, q.z);
             if (c != null) for (BlockPos p : c.getBlockEntities().keySet()) if (box(level, p) && java.util.stream.Stream.of(p, half(level, p)).noneMatch(x -> onBooksIn(g, x, level) || all.contains(x)) && com.claudemod.body.Body.knows(g, p)) all.add(p); });

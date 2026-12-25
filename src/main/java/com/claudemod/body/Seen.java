@@ -60,7 +60,7 @@ public final class Seen {
     private record Was(BlockState state, long about, int at) { }
     /** gone: he doesn't know yet. was: he has seen that it's another now, and this stood there before (the last that did: a wall put on the sand and blown up again is a wall). */
     private final Map<BlockPos, Was> gone = new LinkedHashMap<>(), was = new LinkedHashMap<>();
-    /** What stood there before his own hand first changed it (nothing counts too: a table he sets and takes back was never there), till it stands there again. (12-24: a water wheel taken off the beach, and the channel he had dug for it stayed) */
+    /** What stood there before his own hand first changed it (nothing counts too: a table he sets and takes back was never there), till it stands there again. (12-24: he took away a thing he had built, and the channel he had dug for it stayed) */
     private final Map<BlockPos, Was> own = new LinkedHashMap<>();
     /** What of `gone` has come to his eyes and he hasn't been told, and the last tick some did. */
     private final Set<BlockPos> news = new LinkedHashSet<>(); private int newsAt;

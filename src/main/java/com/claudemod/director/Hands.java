@@ -663,7 +663,7 @@ public final class Hands {
         if (w.isEmpty()) return refuse("find", "find", "find takes a block's, mob's or item's name");
         String name = w.get(0); var b = Knowledge.blocks(name); var et = Knowledge.entities(name); var it = Knowledge.items(name); // (a general word, "bed", "wool", is everything the game lists under it)
         if (b == null && et == null && it == null) return refuse("find", "find " + name, "nothing called that in this game" + Knowledge.like(name));
-        var k = name.contains(":") ? null : Knowledge.kind(name); var like = b == null || k == null ? null : k.and(BlockState::hasBlockEntity).and(b.negate()); // (a chest is every mod's chest, a barrel every barrel; what the land is made of goes by its own name. 12-25: "storage is moved", and the wall of copper chests before him wasn't in the list)
+        var k = name.contains(":") ? null : Knowledge.kind(name); var like = b == null || k == null ? null : k.and(BlockState::hasBlockEntity).and(b.negate()); // (a chest is every mod's chest, a barrel every barrel; what the land is made of goes by its own name. 12-25: a wall of copper chests before him wasn't in the list)
         List<String> parts = new ArrayList<>(); int[] to = {0};
         for (int pass = 0; pass < 2 && parts.isEmpty(); pass++) { // (none he knows of: a look round, as a player turns his head, and then the answer; "find villager -> none in sight within 24" twice with it 4 blocks behind him, bench 15 by chat 03:25 12-12)
         if (pass == 1) { Perception.lookAll(g); ClaudeMod.LOGGER.info("[Claude hands] find {}: none he knows of as he stands, a look round first (Hands.find)", name); }

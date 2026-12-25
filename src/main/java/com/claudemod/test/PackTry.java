@@ -242,7 +242,29 @@ final class PackTry {
             /time set 14000
             wait 2
             use block ~4 ~ ~ => you're in the bed
-            look => No window is open""",
+            look => No window is open
+            /setblock ~2 ~1 ~ air
+            /setblock ~2 ~ ~ chest
+            /item replace block ~2 ~ ~ container.0 with cobblestone 64
+            /item replace block ~2 ~ ~ container.5 with cobblestone 64
+            /item replace block ~2 ~ ~ container.6 with dirt 10
+            /kill @e[type=item]
+            /clear @s
+            /give @s stone_sword 35
+            /give @s cobblestone 40
+            take {"what":"cobblestone","from":"~2 ~ ~"} => \\+24 cobblestone
+            /execute if entity @e[type=item,distance=..9] => failed
+            use block ~2 ~ ~ => \\d: \\d+ cobblestone
+            take cobblestone => ^CAN'T: your pack is full, 104 cobblestone stay in it
+            take 6 => ^CAN'T: your pack is full, 10 stay in it
+            press close => No window is open
+            /setblock ~2 ~ ~ crafting_table
+            /item replace entity @s inventory.0 with oak_log 2
+            use block ~2 ~ ~ => OPEN: Crafting
+            put oak_log in 1 x1 => put 1 oak_log in slot 1
+            take 0 => ^CAN'T: your pack is full, 4 stay in it
+            press close => No window is open
+            /execute if entity @e[type=item,distance=..9] => failed""",
         // Out of what's on him, through the recipe tree: by hand, at a table, short of something, not made in a grid at all; and a furnace.
         3115, """
             craft stick => short of 2 bamboo, or 2 \\w+_planks or

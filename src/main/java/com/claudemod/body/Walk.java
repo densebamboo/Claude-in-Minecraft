@@ -415,7 +415,7 @@ public final class Walk implements Move {
         BlockPos in = g.blockPosition(); boolean air = k.top = g.level().getBlockState(b.cell().above()).isAir() && b.c.floor >= in.getY();
         double dy = (k.walk == Vec3.ZERO ? Math.min(b.c.floor, to.y) : b.c.floor) /* (straight down: on past the next step, or he hangs over it) */ + (air ? 0.65 : !Keys.fit(g) ? 0.1 /* (upright: 1.8 of two) */ : 0.2 /* (he's 0.6 high lying flat: the middle of a gap one block high. At 0.4 its top edge held him, for two minutes under an iceberg) */) - g.getY() - 3.2 * g.getDeltaMovement().y; // (0.75 of his rise or fall is left each tick: that's how far it still takes him)
         if (g.isSwimming() || g.isUnderWater()) { dive(g, k, dy);
-        } else if (g.level().getFluidState(in.below()).is(net.minecraft.tags.FluidTags.WATER) && Keys.canSprint(g) && g.level().noCollision(g, g.getBoundingBox().inflate(0.09, 0, 0.09).move(0, -0.5, 0)) /* (off the rim with all of him first: crouched he makes a third of the way, and the current had him back on it) */ || !air) { k.sneak = true; k.sprint = true; } // (his eyes under, and the sprint is a swim)
+        } else if (g.level().getFluidState(in.below()).is(net.minecraft.tags.FluidTags.WATER) && Keys.canSprint(g) && g.level().noCollision(g, g.getBoundingBox().inflate(0.09, 0, 0.09).move(0, -0.5, 0)) /* (off the rim with all of him first: crouched he makes a third of the way, and the current had him back on it) */ || !air) { k.sneak = !g.onGround() /* (on the ground there is no lower: crouched in water to his waist he made a third of his way, and the current had him back each time) */; k.sprint = true; } // (his eyes under, and the sprint is a swim)
         else k.jump = dy > 0;
     }
 

@@ -36,6 +36,7 @@ public final class Body {
 
     private final ClaudeEntity g;
     Move move;
+    /** The last one he dug at: one that begins at its end goes on with it. */ Tunnel tunnel;
     public final Reflex reflex; Fall fall; /** What led to his last death, for the one who came back. */ public String fell() { return fall.word; } /** Fall.carried. */ public net.minecraft.world.phys.Vec3 carried() { return fall.carried; }
     /** What was pressed last. */
     public Keys keys;

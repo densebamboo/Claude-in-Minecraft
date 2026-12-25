@@ -31,6 +31,7 @@ import net.minecraft.world.level.block.FallingBlock;
 import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.Tags;
@@ -46,7 +47,8 @@ final class Tunnel implements Move {
             Direction way = Direction.byName(Tools.str(in, "way")); if (way == null || way.getAxis().isVertical()) return "failed: `way` is north, east, south or west."; if (in.has("to_y") == in.has("length")) return "failed: give `to_y` for stairs, or `length` for a level tunnel.";
             BlockPos from = in.has("from") ? Tools.xyz(Tools.str(in, "from")) : m.g.blockPosition().relative(way); if (from == null) return "failed: `from` is a spot, like 12 64 -30.";
             if (!in.has("from") && in.has("to_y")) { int y = in.get("to_y").getAsInt() - from.getY(); if (y < 0 && !solid(m.g, from.below())) from = from.below(); else if (y > 0 && solid(m.g, from) && !solid(m.g, from.above())) from = from.above(); } // (stairs that are there already: down or up the first step)
-            return new Tunnel(from, way, in.has("to_y") ? in.get("to_y").getAsInt() : null, in.has("length") ? in.get("length").getAsInt() : 0, in.has("width") ? in.get("width").getAsInt() : 2, in.has("height") ? in.get("height").getAsInt() : in.has("to_y") ? 4 : 3, Body.theirs(in), in.has("from"), in.has("open") && in.get("open").getAsBoolean());
+            BlockPos back = from.relative(way.getOpposite()); Tunnel was = Body.of(m.g).tunnel; boolean on = was != null && Stream.of(from, back, back.above()).anyMatch(was.path::contains);
+            return new Tunnel(from, way, in.has("to_y") ? in.get("to_y").getAsInt() : null, in.has("length") ? in.get("length").getAsInt() : 0, in.has("width") ? in.get("width").getAsInt() : 2, in.has("height") ? in.get("height").getAsInt() : in.has("to_y") ? 4 : 3, Body.theirs(in), on, on && in.has("from"), in.has("open") && in.get("open").getAsBoolean());
         });
 
     private final Direction way; private final Integer toY; private final int length, width, height; private final boolean theirs; private boolean open;
@@ -54,11 +56,13 @@ final class Tunnel implements Move {
     private final List<BlockPos> rows = new ArrayList<>(); private final Set<BlockPos> path = new HashSet<>();
     /** What he's at, and the block it's about. */
     private Move now; private BlockPos at; private ItemEntity thing; private int closed, lit, dark; private End stops;
-    /** The first row he makes whole: the one he was told, else the first with something to dig in it (up to there it's open ground, or a tunnel that's there). */
+    /** The first row he makes whole: the one he was told when it goes on with his last one, else the first with something to dig in it (up to there it's open ground, or a tunnel that's there). */
     private int digs;
+    /** The open he begins in, a cave or a lane of his mine: cells of his rows he found open before the first that was all rock. What's open beside and over those stays open. (12-25 00:50: he walled off the lane he had been told to begin in) */
+    private final Set<BlockPos> air = new HashSet<>(); private int looked; private boolean rock;
     /** Where ore was that he took. */
     private final Set<BlockPos> holes = new HashSet<>(); private final Map<BlockPos, String> left = new LinkedHashMap<>(); private final Set<ItemEntity> had = new HashSet<>();
-    private Tunnel(BlockPos from, Direction way, Integer toY, int length, int width, int height, boolean theirs, boolean told, boolean open) { this.open = open; digs = told ? 0 : -1; this.way = way; this.toY = toY; this.length = length; this.width = Math.max(1, width); this.height = Math.max(toY == null ? 2 : 3 /* (his head has to get over the edge of each step) */, height); this.theirs = theirs; row(from); }
+    private Tunnel(BlockPos from, Direction way, Integer toY, int length, int width, int height, boolean theirs, boolean on, boolean told, boolean open) { this.open = open; rock = on; digs = told ? 0 : -1; this.way = way; this.toY = toY; this.length = length; this.width = Math.max(1, width); this.height = Math.max(toY == null ? 2 : 3 /* (his head has to get over the edge of each step) */, height); this.theirs = theirs; row(from); }
 
     /** When he began each row. */
     private final List<Integer> times = new ArrayList<>();
@@ -71,7 +75,7 @@ final class Tunnel implements Move {
     @Override public String now() { return "digging " + (toY == null ? "a tunnel " : "stairs ") + way.getName() + ", row " + rows.size() + " at " + Job.xyz(last()) + (now == null ? "" : ", " + now.now()); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (home == null) home = g.blockPosition(); while (times.size() < rows.size()) times.add(g.tickCount);
+        if (home == null) { home = g.blockPosition(); Body.of(g).tunnel = this; } while (times.size() < rows.size()) times.add(g.tickCount);
         if (!open) { var in = Shut.closed(g); String no = in == null ? null : out(g, in); open = in == null; if (no != null) return stops = End.cant(no); } // (till it is open: the skeleton behind it he heard 0.3 s after he had begun, death 1 of 12-23 16:01)
         for (long since = System.nanoTime(); stops == null; ) { if (late(since)) return null; // (the next piece begins in the tick the last one ended)
             if (!back && (now instanceof DigOut || now instanceof Walk) && runs(g)) continue; // (what a block he broke let in, before the next one, and before he steps in there)
@@ -128,9 +132,10 @@ final class Tunnel implements Move {
     private boolean next(ClaudeEntity g) {
         ServerLevel l = g.serverLevel(); BlockPos feet = last(); Vec3 eye = g.getEyePosition(); List<BlockPos> near = rows.subList(Math.max(0, rows.size() - 3), rows.size()), cells = near.stream().flatMap(this::cells).toList();
         Comparator<BlockPos> nearest = Comparator.comparingDouble(p -> p.distToCenterSqr(eye));
+        if (!rock && looked < rows.size()) { looked = rows.size(); List<BlockPos> free = cells(feet).filter(p -> !solid(g, p)).toList(); air.addAll(free); rock = free.isEmpty(); }
         if (runs(g)) return true; if (lake != null) { stops = End.cant(lake + ". " + says(g)); return true; }
         for (BlockPos p : cells) { BlockState s = l.getBlockState(p); if (s.is(Tags.Blocks.ORES) && !Dig.gets(s, g.getInventory().getItem(Dig.tool(g, s, null))) && poor.add(s.getBlock())) Body.tell(g, "There's " + Way.name(s) + " in your tunnel's way, at " + Job.xyz(p) + ", and nothing on you gets what it gives: it goes with the rest of the rock, for nothing. You go on.", true); } // (15:37:20, copper: it ended there, and he had asked for a tunnel)
-        for (BlockPos r : near) if (cells(r).anyMatch(p -> solid(g, p))) { if (digs < 0) digs = rows.size() - 1; now = new DigOut(r, r.relative(right(), width - 1).above(height - 1), null, theirs, rows.size() > 1).way(); return true; }
+        for (BlockPos r : near) { var box = BoundingBox.encapsulatingPositions(cells(r).filter(p -> solid(g, p)).toList()).orElse(null); if (box == null) continue; /* (no more than that: a torch in the open part of it stays) */ if (digs < 0) digs = rows.size() - 1; now = new DigOut(new BlockPos(box.minX(), box.minY(), box.minZ()), new BlockPos(box.maxX(), box.maxY(), box.maxZ()), null, theirs, rows.size() > 1).way(); return true; }
         if (digs < 0) return walk(g); // (nothing dug yet: it's open ground he goes over)
         boolean airy = false; for (int x = 0; x < width; x++) { BlockPos f = feet.relative(right(), x).below(); if (open(g, f)) { if (fill(g, f, true) || fill(g, f.below(), true)) return true; airy = true; } } // (out in the open a step up hangs on the block under it)
         if (airy && level()) return next(g);
@@ -145,7 +150,7 @@ final class Tunnel implements Move {
         if (!lies.isEmpty()) { thing = lies.stream().min(Comparator.comparingDouble(g::distanceToSqr)).get(); now = new PickUp(thing, theirs, false); return true; }
         // the holes that left, the deepest first; then what's open in the shell
         for (BlockPos p : holes.stream().sorted(nearest.reversed()).toList()) if (!solid(g, p) && fill(g, p, false)) return true;
-        for (BlockPos r : near) if (rows.indexOf(r) >= digs) for (BlockPos p : shell(r)) if (open(g, p) && (p.getY() == r.getY() && Stream.of(Direction.values()).noneMatch(d -> d != Direction.UP && solid(g, p.relative(d))) && fill(g, p.below(), false) /* (down a stair the lowest hangs on nothing: one beside the floor first, while he can still lean out there, and up from it) */ || fill(g, p, false))) return true;
+        for (BlockPos r : near) if (rows.indexOf(r) >= digs) for (BlockPos p : shell(r)) if (open(g, p) && Stream.of(Direction.DOWN, right(), right().getOpposite()).noneMatch(d -> air.contains(p.relative(d))) && (p.getY() == r.getY() && Stream.of(Direction.values()).noneMatch(d -> d != Direction.UP && solid(g, p.relative(d))) && fill(g, p.below(), false) /* (down a stair the lowest hangs on nothing: one beside the floor first, while he can still lean out there, and up from it) */ || fill(g, p, false))) return true;
         for (BlockPos r : near) if (rows.indexOf(r) >= digs && torch(g, r)) return true;
         return cells.stream().anyMatch(p -> !l.getFluidState(p).isEmpty() && l.getFluidTicks().hasScheduledTick(p, l.getFluidState(p).getType())); // (all closed, and it's still running off: he waits for that)
     }

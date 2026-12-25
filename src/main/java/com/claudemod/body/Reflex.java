@@ -564,7 +564,7 @@ public final class Reflex {
         Way known = new Way(p); Map<BlockPos, BlockPos> back = new HashMap<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>(); back.put(a, a); q.add(a);
         while (!q.isEmpty() && back.size() < 6000) { BlockPos c = q.poll();
             if (!c.equals(a) && goal.test(c)) { end = c; steps = 0; BlockPos s = c, side = null; for (BlockPos u = c; !u.equals(a); u = back.get(u)) { s = u; steps++; if (u.getX() != a.getX() || u.getZ() != a.getZ()) side = u; } if (side != null && !through.test(new BlockPos(side.getX(), s.getY(), side.getZ()))) side = null; /* (still rock there: he lay on its edge and pushed, over a shaft one wide, till he drowned. Death 6) */ return new Vec3((side == null ? s : side).getX() + 0.5, s.getY(), (side == null ? s : side).getZ() + 0.5); } // (up and across at once: both are slow in there)
-            for (Direction d : Direction.values()) { BlockPos n = c.relative(d); if (back.containsKey(n) || n.distManhattan(a) > max || !through.test(n) && !goal.test(n) || known.cell(n.getX(), n.getY(), n.getZ()).kind == Way.Kind.UNSEEN) continue; back.put(n, c); q.add(n); } }
+            for (Direction d : Direction.values()) { BlockPos n = c.relative(d); if (back.containsKey(n) || n.distManhattan(a) > max || !through.test(n) && !goal.test(n) || known.cell(n.getX(), n.getY(), n.getZ()).kind == Way.Kind.UNSEEN || !Body.of(p).seen.knows(n) && !known.sees(n.getX(), n.getY(), n.getZ()) /* (another now than he saw it, and he doesn't know) */) continue; back.put(n, c); q.add(n); } }
         return null;
     }
     /** Straight there through such cells, as wide as he is. */

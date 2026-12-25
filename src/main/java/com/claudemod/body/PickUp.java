@@ -23,7 +23,9 @@ final class PickUp implements Move {
     private final String what; private final int count; private final boolean theirs, foot; private final Set<ItemEntity> want = new LinkedHashSet<>(), own = new java.util.HashSet<>(); private final List<String> left = new ArrayList<>(); private final Set<ItemEntity> no = new LinkedHashSet<>();
     /** What came out of a block he broke, and when: on his way to a thing that's no thing to fetch, or each one takes him to the next. (Death 58, 12-23: 14 nether bricks of his own digging in 56 s with 2 health, his armor beside him.) */
     private static final java.util.Map<ItemEntity, Integer> DUG = new java.util.WeakHashMap<>();
-    static { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockDropsEvent e) -> { if (e.getBreaker() instanceof ClaudeEntity g) e.getDrops().forEach(i -> DUG.put(i, g.tickCount)); }); }
+    static { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockDropsEvent e) -> { if (e.getBreaker() instanceof ClaudeEntity g) e.getDrops().forEach(i -> DUG.put(i, g.tickCount)); });
+        // (what falls from one he strikes down before his eyes he has seen, though he turns away the same tick)
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingDropsEvent e) -> { if (e.getSource().getEntity() instanceof ClaudeEntity g && Perception.seesNow(g, e.getEntity())) e.getDrops().forEach(i -> Perception.shown(g, i)); }); }
     private int began = -1;
     private boolean one, got, failed; private ItemEntity now; private Walk walk; private int had = -1, by, air; /** Picked up by whom he's with: fetched too. */ private int handed;
     /** That one and no other. foot: nothing broken and nothing set down for it. */

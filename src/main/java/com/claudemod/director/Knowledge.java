@@ -185,7 +185,7 @@ public final class Knowledge {
         roster = sb.toString(); ClaudeMod.LOGGER.info("[Claude mods] the roster: {} namespace(s) with things of their own, {} more loaded, {} characters (Knowledge.roster)", n.size(), rest.size(), roster.length());
         return roster;
     }
-    private static java.util.stream.Stream<net.neoforged.neoforgespi.language.IModInfo> others() { return net.neoforged.fml.ModList.get().getMods().stream().filter(m -> !Set.of("minecraft", "neoforge", ClaudeMod.MODID).contains(m.getModId())); }
+    static java.util.stream.Stream<net.neoforged.neoforgespi.language.IModInfo> others() { return net.neoforged.fml.ModList.get().getMods().stream().filter(m -> !Set.of("minecraft", "neoforge", ClaudeMod.MODID).contains(m.getModId())); }
     private static String named(net.neoforged.neoforgespi.language.IModInfo m, int max) { String id = m.getModId(), n = m.getDisplayName(), b = blurb(m.getDescription(), max); return id + (n.replaceAll("[^A-Za-z0-9]", "").equalsIgnoreCase(id.replaceAll("[^A-Za-z0-9]", "")) ? "" : " \"" + n + "\"") + (b.isEmpty() ? "" : ": " + b); }
     /**
      * know "mods": every mod in this game. Those with nothing of their own registered tell in their own words what they do: just they change how the game goes, and no item or mob leads him to them.

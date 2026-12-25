@@ -78,7 +78,7 @@ public final class Lore {
     /** What his first question or craft would stand the server still for, read off its thread. Again when a mod puts its recipes in once the world is up: that threw the first reading away, and he paid for it all the same (12-24, 21:58:44: 14005, then 15142). */
     public static void ahead(ServerLevel level) {
         Object now = level.getRecipeManager().getRecipes(); if (now == asked) return; asked = now;
-        java.util.concurrent.CompletableFuture.runAsync(() -> { Modpack.read(); recipes(level); com.claudemod.body.Craft.load(level); ClientEcho.index(); }).exceptionally(e -> { ClaudeMod.LOGGER.warn("[Claude lore] the recipes couldn't be read ahead, the first one who asks reads them (Lore.ahead)", e); return null; });
+        java.util.concurrent.CompletableFuture.runAsync(() -> { Modpack.read(); recipes(level); com.claudemod.body.Craft.load(level); ClientEcho.index(); Modpack.others(level); }).exceptionally(e -> { ClaudeMod.LOGGER.warn("[Claude lore] the recipes couldn't be read ahead, the first one who asks reads them (Lore.ahead)", e); return null; });
     }
     /** Every recipe of another mod's kind, read once per data load (ahead). Who needs them before that's done waits for it. */
     public static synchronized List<Made> recipes(ServerLevel level) {
@@ -100,7 +100,7 @@ public final class Lore {
     private static final Pattern OUT = Pattern.compile("result|output|product");
     private static final Set<String> NOT_NOTES = Set.of("type", "group", "category", "show_notification", "neoforge:conditions", "conditions");
 
-    private static Made read(String id, String type, Recipe<?> r, JsonObject j) {
+    static Made read(String id, String type, Recipe<?> r, JsonObject j) {
         String at = null;
         try { ItemStack s = r.getToastSymbol(); if (!s.isEmpty() && !s.is(Items.CRAFTING_TABLE)) at = Knowledge.id(s.getItem()); } catch (RuntimeException | LinkageError e) { /* a kind with no block of its own to show */ }
         Made m = new Made(id, type, at, new LinkedHashMap<>(), new LinkedHashMap<>(), new ArrayList<>(), new java.util.LinkedHashSet<>(), new HashSet<>(), new HashSet<>());

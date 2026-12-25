@@ -24,9 +24,18 @@ import java.util.stream.Stream;
 
 import com.claudemod.ClaudeMod;
 import com.electronwill.nightconfig.core.UnmodifiableConfig;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.FileToIdConverter;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.util.GsonHelper;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.neoforged.fml.config.ModConfigs;
 import net.neoforged.neoforge.common.ModConfigSpec;
@@ -103,7 +112,7 @@ public final class Modpack {
         for (String ns : mod != null ? Set.of(mod) : ids.stream().map(i -> i.substring(0, i.indexOf(':'))).collect(Collectors.toSet())) if (!ns.equals("minecraft")) for (Spot s : named.getOrDefault(ns, List.of())) rank.putIfAbsent(s, 1);
         for (String t : tags) for (Spot s : named.getOrDefault(t, List.of())) rank.putIfAbsent(s, 2);
         if (rank.isEmpty() && ids.isEmpty() && mod == null) said(at.lines, name).forEach(x -> rank.put(x, 0));
-        String said = say(rank, 5, 2, 2200); return (said.isEmpty() ? "" : "\nThis pack's own scripts on it:" + said) + (mod == null ? "" : set(mod));
+        String said = say(rank, 5, 2, 2200); return other(item) + (said.isEmpty() ? "" : "\nThis pack's own scripts on it:" + said) + (mod == null ? "" : set(mod));
     }
     /** No thing goes by that name ("steel", "make steel"): the three lines with the most of its words, what the maker wrote over them first. */
     private static List<Spot> said(List<Said> lines, String name) {
@@ -114,7 +123,39 @@ public final class Modpack {
     private static Set<String> recipes(ServerLevel level, net.minecraft.world.item.Item item) {
         Set<String> out = new HashSet<>(); for (Lore.Made m : Lore.recipes(level)) if (m.out().contains(item)) out.add(m.id());
         for (RecipeHolder<?> h : level.getRecipeManager().getRecipes()) if (!Lore.own(h.value())) try { if (h.value().getResultItem(level.registryAccess()).is(item)) out.add(h.id().toString()); } catch (RuntimeException e) { /* (one that has none by itself) */ }
-        return out;
+        for (Other o : others.getOrDefault(item, List.of())) out.add(o.id); return out; // (one that's gone is still named where it was taken out)
+    }
+
+    /** A recipe that isn't as its maker wrote it: is any of it left, and whose file did that ("" for none: it was done with the game loaded). */
+    private record Other(String id, boolean gone, String by) {}
+    private static volatile Map<Item, List<Other>> others = Map.of(); private static volatile int many;
+    /**
+     * Each recipe's first file against the recipe this game has: the first is what he remembers. (Coop world 12-25: he told recipes from memory that the pack had changed.) Off the server's thread (Lore.ahead).
+     * shortcut: one that's missing and had a condition of its own counts as its maker's will, until a pack is seen that takes such a one out.
+     */
+    static void others(ServerLevel level) {
+        long t = System.nanoTime(); var ops = level.registryAccess().createSerializationContext(JsonOps.INSTANCE); var rm = level.getRecipeManager(); Map<Item, List<Other>> out = new HashMap<>(); int n = 0, unread = 0; String why = "";
+        for (var e : level.getServer().getResourceManager().listResourceStacks("recipe", k -> k.getPath().endsWith(".json")).entrySet()) try {
+            var id = FileToIdConverter.json("recipe").fileToId(e.getKey()); List<Resource> files = e.getValue(); if (files.size() > 1 && files.get(1).sourcePackId().equals("mod/neoforge")) files = files.subList(1, files.size()); // (the loader names a tag in 190 of the game's own, in every modded game)
+            JsonObject first = json(files.get(0)), top = files.size() > 1 ? json(files.getLast()) : null; var now = rm.byKey(id).orElse(null);
+            if (now == null && first.has("neoforge:conditions")) continue; Recipe<?> was = Recipe.CODEC.parse(ops, first).result().orElse(null); if (was == null) continue; // (of a mod that isn't here)
+            JsonElement old = Recipe.CODEC.encodeStart(ops, was).getOrThrow(), is = now == null ? null : Recipe.CODEC.encodeStart(ops, now.value()).getOrThrow(); if (old.equals(is)) continue;
+            boolean file = top != null && (now == null ? top.has("neoforge:conditions") : Recipe.CODEC.parse(ops, top).flatMap(r -> Recipe.CODEC.encodeStart(ops, r)).result().filter(is::equals).isPresent());
+            ItemStack made = was.getResultItem(level.registryAccess()); Lore.Made m = made.isEmpty() ? Lore.read(id.toString(), "", was, old.getAsJsonObject()) : null; n++;
+            for (Item i : m != null ? m.out() : Set.of(made.getItem())) out.computeIfAbsent(i, k -> new ArrayList<>()).add(new Other(id.toString(), now == null, file ? files.getLast().sourcePackId() : ""));
+        } catch (IOException | RuntimeException | LinkageError x) { if (unread++ == 0) why = " (" + e.getKey() + ": " + x + ")"; }
+        others = out; many = n; ClaudeMod.LOGGER.info("[Claude pack] {} recipes aren't as their makers wrote them, {} unread{}, {} ms (Modpack.others)", n, unread, why, (System.nanoTime() - t) / 1_000_000);
+    }
+    private static JsonObject json(Resource r) throws IOException { try (var in = r.openAsReader()) { return GsonHelper.parse(in); } }
+    private static String other(Item item) {
+        List<Other> all = item == null ? List.of() : others.getOrDefault(item, List.of()); if (all.isEmpty()) return "";
+        return "\nNot as its maker wrote it: " + all.stream().limit(4).map(o -> "the recipe " + o.id + " is " + (o.gone ? "gone: " : "") + (o.by.isEmpty() ? (o.gone ? "" : "changed: ") + "a script's or a mod's doing as the game loaded" : o.by + (o.gone ? "'s doing" : "'s now"))).collect(Collectors.joining("; ")) + (all.size() > 4 ? "; and " + (all.size() - 4) + " more" : "") + ".";
+    }
+    /** For his instructions: what sets this game apart from the one he remembers; "" for the plain one. */
+    public static String game() {
+        long mods = Knowledge.others().count(); int scripts = its.scripts; if (mods == 0 && scripts == 0 && many == 0) return "";
+        List<String> own = others.entrySet().stream().filter(e -> e.getValue().stream().anyMatch(o -> o.id.startsWith("minecraft:"))).map(e -> BuiltInRegistries.ITEM.getKey(e.getKey())).filter(k -> k.getNamespace().equals("minecraft")).map(k -> k.getPath()).sorted().toList();
+        return "- This isn't the plain game: it has " + mods + (mods == 1 ? " mod" : " mods") + (scripts == 0 ? "" : " and " + scripts + " scripts of the pack's own") + " (`know` \"mods\")." + (many == 0 ? "" : " " + many + " recipes aren't as their makers wrote them" + (own.isEmpty() ? "" : ", of Minecraft's own those of " + String.join(", ", own.stream().limit(20).toList()) + (own.size() > 20 ? " and " + (own.size() - 20) + " more" : "")) + ".") + " `know` on a thing says how it's made here, and who changed that.\n";
     }
 
     /** Those places as the scripts have them, the closest to it first; at most so many, and so many of them for a tag. */

@@ -120,7 +120,7 @@ public final class Tools {
             """;
 
     static String system() {
-        if (Body.on()) return PLAIN;
+        if (Body.on()) return PLAIN + com.claudemod.director.Modpack.game();
         StringBuilder b = new StringBuilder(SYSTEM).append("\nSkills (the `skill` tool; `know` with a skill's name tells you all about it)\n");
         SKILLS.forEach((k, v) -> b.append("- ").append(k).append(": ").append(v).append("\n"));
         return b.toString();

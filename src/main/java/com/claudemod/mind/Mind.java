@@ -289,14 +289,16 @@ public final class Mind {
         if (eyes == null) { if (g.tickCount % 40 != 23) return; BlockPos me = g.blockPosition(); boolean still = me.equals(stood) && !me.equals(eyed); stood = me; if (!still && eyed != null && eyed.closerThan(me, 4)) return; /* (once more where he stops: a look begun two steps short of a doorway saw its wall, and in the doorway he never looked; stage 2962) */ eyes = new Tools.Eyes(level, g.blockPosition()); }
         if (!eyes.on(g, 1_000_000)) return;
         boolean first = eyed == null; eyed = eyes.from; var here = kinds.computeIfAbsent(level.dimension(), k -> new java.util.HashMap<>()); List<String> fresh = new ArrayList<>();
-        boolean[] wakes = {false}; eyes.found.forEach((k, q) -> { if (here.put(k, q) == null && !lookout.wants(k)) { fresh.add(com.claudemod.director.Knowledge.id(k) + " at " + Job.xyz(q)); wakes[0] |= nobodys(k); } }); eyes = null;
+        boolean[] wakes = {false}; eyes.found.forEach((k, q) -> { if (news(k, q, here.put(k, q))) { fresh.add(com.claudemod.director.Knowledge.id(k) + " at " + Job.xyz(q)); wakes[0] |= nobodys(k); } }); eyes = null;
         var l = (net.minecraft.server.level.ServerLevel) g.level(); here.entrySet().removeIf(e -> e.getKey().defaultBlockState().is(net.minecraft.tags.BlockTags.BEDS) && com.claudemod.entity.life.FarSight.there(l, e.getValue(), e.getValue()) && !l.getBlockState(e.getValue()).is(net.minecraft.tags.BlockTags.BEDS) && com.claudemod.entity.life.Perception.seesBlock(g, l, e.getValue())); // (a bed he sees is gone is no place to sleep)
         if (!first && !fresh.isEmpty()) event("[body] New to your eyes: " + String.join(", ", fresh) + ".", wakes[0]); // (sat down in a place he knows, all of it would be)
     }
     /** No player put it there (a spawner, a vault): worth a word at once. */
     private boolean nobodys(net.minecraft.world.level.block.Block b) { return com.claudemod.director.Knowledge.nobodys((net.minecraft.server.level.ServerLevel) g.level(), b); }
+    /** A kind his eyes haven't met before (was: where they had), nothing he watches for, and nothing he set down there himself. */
+    private boolean news(net.minecraft.world.level.block.Block k, BlockPos q, BlockPos was) { return was == null && !lookout.wants(k) && !com.claudemod.entity.life.Owners.hisOwn((net.minecraft.server.level.ServerLevel) g.level(), q); }
     /** A block his far sight met: one he watches for he hears of at once, a kind new to him with his next news. */
-    public void glimpsed(net.minecraft.world.level.block.state.BlockState s, BlockPos q) { lookout.glimpsed(s, q); if (kinds.computeIfAbsent(g.level().dimension(), w -> new java.util.HashMap<>()).putIfAbsent(s.getBlock(), q) == null && !lookout.wants(s.getBlock())) far.put(s.getBlock(), q); }
+    public void glimpsed(net.minecraft.world.level.block.state.BlockState s, BlockPos q) { lookout.glimpsed(s, q); if (news(s.getBlock(), q, kinds.computeIfAbsent(g.level().dimension(), w -> new java.util.HashMap<>()).putIfAbsent(s.getBlock(), q))) far.put(s.getBlock(), q); }
     private final Map<net.minecraft.world.level.block.Block, BlockPos> far = new LinkedHashMap<>();
     /** What he said he's watching for: told as it comes into his sight, and it wakes him. */
     final com.claudemod.director.Lookout lookout = new com.claudemod.director.Lookout();

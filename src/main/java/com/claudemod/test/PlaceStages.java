@@ -448,4 +448,16 @@ final class PlaceStages {
         ClaudeBodyTest.check(no.isEmpty() && heard.contains("wall_torch[facing=south]") && heard.contains("wall_torch[facing=north]"), no + "he sees: " + heard);
         com.claudemod.body.Body.test = false; fill(level, o.offset(2, 0, -1), o.offset(5, 2, 1), Blocks.AIR); MindStages.done(stage, t, c, level, o, "by the block's name and by the item's, and each said to hang as it does"); return true;
     }
+    /** 3454: what he sets down himself is nothing new to his eyes; a block of a kind new to him that somebody else sets where one of his was, is. (His table, up again a second later, his torch and the stone over a hole came back to him as "New to your eyes") */
+    static boolean st3454(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 64200, c, h, level, mock), stone = o.offset(4, 0, 2); int k = t[0] - 20; if (k < 0) return true;
+        if (k == 0) { com.claudemod.body.Body.test = true; for (var i : java.util.List.of(Items.CRAFTING_TABLE, Items.TORCH, Items.COBBLESTONE)) c.getInventory().add(new ItemStack(i));
+            MindStages.lead(said -> said.contains("your things") ? MindStages.call("p1", "place", "\"item\":\"crafting_table\",\"at\":\"" + MindStages.xyz(o.offset(4, 0, -2)) + "\"") + "," + MindStages.call("p2", "place", "\"item\":\"torch\",\"at\":\"" + MindStages.xyz(o.offset(4, 0, 0)) + "\"") + "," + MindStages.call("p3", "place", "\"item\":\"cobblestone\",\"at\":\"" + MindStages.xyz(stone) + "\"") : ""); }
+        if (k == 10) com.claudemod.llm.ChatListener.respond(mock[0], "hello", false); if (k == 340) com.claudemod.llm.ChatListener.respond(mock[0], "set your things down there", false); // (his first looks round a place aren't news)
+        if (k == 640) { ClaudeBodyTest.check(level.getBlockState(stone).is(Blocks.COBBLESTONE), "he never set it down: " + MindStages.api.all()); mock[0].gameMode.destroyBlock(stone); level.setBlock(stone, Blocks.GOLD_BLOCK.defaultBlockState(), 3); com.claudemod.entity.life.Owners.put(mock[0], level, stone); }
+        if (k == 840) com.claudemod.llm.ChatListener.respond(mock[0], "and now", false); if (k < 900) return true;
+        String all = MindStages.api.all(), own = all.lines().filter(x -> x.matches(".*New to your eyes: .*(crafting_table|torch|cobblestone) at .*")).distinct().toList().toString(); boolean theirs = all.matches("(?s).*New to your eyes: [^\n]*gold_block at " + MindStages.xyz(stone) + ".*");
+        ClaudeBodyTest.check(own.equals("[]") && theirs, "his own came back to him: " + own + "; theirs " + (theirs ? "too" : "didn't: " + all));
+        com.claudemod.body.Body.test = false; fill(level, o.offset(4, 0, -2), stone, Blocks.AIR); MindStages.done(stage, t, c, level, o, "of his own he hears nothing, of theirs he does"); return true;
+    }
 }

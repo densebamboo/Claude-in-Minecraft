@@ -35,11 +35,12 @@ public final class Code {
     private Code() {}
 
     public static String of(ServerLevel level, String asked) {
-        ClientEcho.index(); String n = asked.trim().replace('/', '.').replace('#', '.').replaceAll("\\(.*\\)$|\\.java$|\\.class$", ""), what = n; List<String> in = new ArrayList<>(); String method = null;
-        if (n.matches(".*[A-Z].*")) { in = named(n); int dot = n.lastIndexOf('.'); if (in.isEmpty() && dot > 0) { in = named(n.substring(0, dot)); method = n.substring(dot + 1); } }
+        ClientEcho.index(); String n = asked.trim().replace('/', '.').replace('#', '.').replaceAll("\\(.*\\)$|\\.java$|\\.class$", ""), what = n; List<String> in = new ArrayList<>(); String method = null, mod = Knowledge.modNamed(n);
+        if (mod == null && n.matches(".*[A-Z].*")) { in = named(n); int dot = n.lastIndexOf('.'); if (in.isEmpty() && dot > 0) { in = named(n.substring(0, dot)); method = n.substring(dot + 1); } }
         if (in.size() > 1) return "Several classes go by that name: " + in.stream().limit(12).map(c -> c.replace('/', '.')).collect(java.util.stream.Collectors.joining(", ")) + ". Ask for one by its whole name.";
         if (in.isEmpty()) { method = null; for (Class<?> c : classes(level, n.toLowerCase(java.util.Locale.ROOT).replace(' ', '_'))) for (Class<?> k = c; k != null; k = k.getSuperclass()) { String i = Type.getInternalName(k); if (k != c && ClientCode.game(i)) break; if (!in.contains(i)) in.add(i); } }
-        if (in.isEmpty()) return "failed: no item, block, mob or class here is called \"" + asked + "\"."; if (in.get(0).startsWith("com/claudemod/")) return "failed: that's your own body's code, not the game's or a mod's.";
+        if (in.isEmpty() && mod != null) return mod(mod) + Modpack.set(mod); // (before a class of that name: a mod's first class often has the mod's own, and says little)
+        if (in.isEmpty()) return "failed: no item, block, mob, mod or class here is called \"" + asked + "\"."; if (in.get(0).startsWith("com/claudemod/")) return "failed: that's your own body's code, not the game's or a mod's.";
         StringBuilder out = new StringBuilder(); List<String> left = new ArrayList<>(); Set<String> tags = new LinkedHashSet<>(); boolean any = false;
         for (String cls : in) {
             byte[] b = ClientEcho.bytes(cls); if (b == null) continue; ClassNode c = new ClassNode(); try { new ClassReader(b).accept(c, ClassReader.SKIP_FRAMES); } catch (RuntimeException e) { continue; } // (written for a newer Java than the reader's)
@@ -59,6 +60,49 @@ public final class Code {
         com.claudemod.ClaudeMod.LOGGER.info("[Claude hands] code of {}: {}, {} letters, {} left out (Code.of)", what, in, out.length(), left.size());
         return out.toString();
     }
+
+    private static final Map<String, java.util.concurrent.CompletableFuture<String>> MODS = new java.util.concurrent.ConcurrentHashMap<>();
+    /** A mod by its id: read off the server's thread, as a big one has thousands of classes. */
+    private static String mod(String id) {
+        try { return MODS.computeIfAbsent(id, k -> java.util.concurrent.CompletableFuture.supplyAsync(() -> ways(k))).get(40, java.util.concurrent.TimeUnit.MILLISECONDS); }
+        catch (java.util.concurrent.TimeoutException e) { return "The code of " + id + " is still being read: ask again in a few seconds."; }
+        catch (InterruptedException | java.util.concurrent.ExecutionException e) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude hands] the code of {} couldn't be read (Code.mod)", id, e); return "failed: the code of " + id + " can't be read."; }
+    }
+    /** One place where the game, or a player in it, sets a mod off: 0 by a player's doing, 1 by the game's, 2 in a client's picture. */
+    private record Way(int rank, String on, String cls, String name, String desc) {}
+    /** A method to write out in its turn: what a player sets off to its end before what the game does by itself. */
+    private record Step(int order, String cls, String name, String desc) {}
+    /**
+     * How a mod is set off, which may have no thing of its own to ask by: what in the game its code answers to (events, and the game's own methods it writes into), then that code and what it calls on, as far as one answer goes.
+     * (Coop world 12-24: he knew this game has a mod that fells a whole tree, found neither the mod nor how to set it off, and had to ask.)
+     */
+    static String ways(String id) {
+        List<String> own = ClientEcho.homes().filter(c -> ClientEcho.mods(c).contains(id)).sorted().toList(); Set<String> its = Set.copyOf(own); List<Way> ways = new ArrayList<>(); long t = System.nanoTime();
+        for (String cls : own) { ClassNode c = node(cls, ClassReader.SKIP_CODE); if (c == null) continue; String into = null;
+            if (c.invisibleAnnotations != null) for (AnnotationNode a : c.invisibleAnnotations) if (a.desc.endsWith("/mixin/Mixin;")) into = values(a, "value", "targets");
+            for (MethodNode m : c.methods) { if ((m.access & Opcodes.ACC_BRIDGE) != 0) continue; Type[] takes = Type.getArgumentTypes(m.desc); Class<?> e = takes.length == 0 ? null : event(takes[takes.length - 1]);
+                if (e != null) ways.add(new Way(e.getName().contains(".client.") ? 2 : player(e) ? 0 : 1, simple(takes[takes.length - 1]), cls, m.name, m.desc));
+                else if (into != null && m.visibleAnnotations != null) for (AnnotationNode a : m.visibleAnnotations) { String at = values(a, "method"); if (!at.isEmpty()) ways.add(new Way(cls.contains("/client/") || into.contains("/client/") ? 2 : 1, simple(into) + "." + at.replaceAll("\\(.*?\\)[\\w/;$\\[]*", ""), cls, m.name, m.desc)); } } }
+        ways.sort(java.util.Comparator.comparingInt(Way::rank)); var c0 = net.neoforged.fml.ModList.get().getModContainerById(id);
+        StringBuilder out = new StringBuilder(id).append(c0.map(m -> ": " + m.getModInfo().getDescription().replaceAll("\\s+", " ").trim()).orElse("")).append(ways.isEmpty() ? "\nIts code answers to nothing in the game by itself: something for other mods to build on.\n" : "\nWhat in the game it answers to, a player's doing first: " + ways.stream().limit(40).map(w -> w.on + " (" + simple(w.cls) + "." + w.name + ")").distinct().collect(java.util.stream.Collectors.joining(", ")) + (ways.size() > 40 ? " and " + (ways.size() - 40) + " more" : "") + "\n");
+        java.util.PriorityQueue<Step> next = new java.util.PriorityQueue<>(java.util.Comparator.comparingInt(Step::order)); int[] n = {0}; ways.forEach(w -> next.add(new Step(w.rank * 1_000_000 + n[0]++, w.cls, w.name, w.desc))); String last = ""; Set<String> been = new java.util.HashSet<>(), fields = new java.util.TreeSet<>(); Set<String> left = new LinkedHashSet<>(); Map<String, ClassNode> open = new HashMap<>();
+        while (!next.isEmpty()) { Step a = next.poll(); if (!its.contains(a.cls) || !been.add(a.cls + a.name + a.desc)) continue; ClassNode c = open.computeIfAbsent(a.cls, k -> node(k, ClassReader.SKIP_FRAMES)); if (c == null) continue; int then = a.order / 1_000_000 * 1_000_000;
+            MethodNode m = c.methods.stream().filter(x -> x.name.equals(a.name) && x.desc.equals(a.desc)).findFirst().orElse(null);
+            if (m == null) { next.add(new Step(a.order, c.superName, a.name, a.desc)); continue; } if (m.instructions.size() == 0) { for (String k : ClientEcho.kids(a.cls)) next.add(new Step(a.order, k, a.name, a.desc)); continue; } // (who does it is whoever makes that)
+            Words w = new Words(m); String s = out.length() > MOST ? "" : w.write(c.name); if (s.isEmpty() || out.length() + s.length() > MOST * 3 / 2) { left.add(simple(a.cls) + "." + a.name); continue; } out.append(last.equals(a.cls) ? "" : "\nin " + simple(a.cls) + ":").append(s); last = a.cls;
+            for (AbstractInsnNode i : m.instructions) { if (i instanceof MethodInsnNode c1 && !c1.name.startsWith("<")) next.add(new Step(then + n[0]++, c1.owner, c1.name, c1.desc)); if (i instanceof InvokeDynamicInsnNode d) for (Object h : d.bsmArgs) if (h instanceof Handle k) next.add(new Step(then + n[0]++, k.getOwner(), k.getName(), k.getDesc())); if (i instanceof FieldInsnNode f && i.getOpcode() == Opcodes.GETSTATIC && its.contains(f.owner) && f.desc.length() == 1) fields.add(f.owner + " " + f.name); } }
+        List<String> starts = new ArrayList<>(); for (String f : fields) { String[] a = f.split(" "); ClassNode c = open.computeIfAbsent(a[0], k -> node(k, ClassReader.SKIP_FRAMES)); if (c != null) for (MethodNode m : c.methods) if (m.name.equals("<clinit>")) for (AbstractInsnNode i : m.instructions) if (i instanceof FieldInsnNode p && i.getOpcode() == Opcodes.PUTSTATIC && p.name.equals(a[1])) { AbstractInsnNode v = i.getPrevious(); while (v != null && v.getOpcode() < 0) v = v.getPrevious(); if (v != null && v.getOpcode() <= Opcodes.LDC && v.getOpcode() > 0) starts.add(simple(a[0]) + "." + a[1] + " = " + (p.desc.equals("Z") ? v.getOpcode() == Opcodes.ICONST_1 : new Words(m).newOperation(v).s)); } }
+        if (!starts.isEmpty()) out.append("\nWhat its code starts them with (its settings can be otherwise here): ").append(String.join(", ", starts)).append("\n");
+        if (!left.isEmpty()) out.append("Left out for length: ").append(String.join(", ", left.stream().limit(40).toList())).append(". Any of them: \"code of ").append(left.iterator().next()).append("\".\n");
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude hands] code of the mod {}: {} classes, {} ways into it, {} letters, {} left out, read in {} ms (Code.ways)", id, own.size(), ways.size(), out.length(), left.size(), (System.nanoTime() - t) / 1_000_000);
+        return out.toString();
+    }
+    private static ClassNode node(String cls, int skip) { byte[] b = ClientEcho.bytes(cls); if (b == null) return null; ClassNode c = new ClassNode(); try { new ClassReader(b).accept(c, skip); return c; } catch (RuntimeException e) { return null; } } // (written for a newer Java than the reader's)
+    /** What goes on in the game and is told to whoever listens; null: that's none, or one of the mods' own loading. */
+    private static Class<?> event(Type t) { if (t.getSort() != Type.OBJECT || ClientCode.game(t.getInternalName()) && !t.getInternalName().startsWith("net/neoforged/")) return null; try { Class<?> k = Class.forName(t.getClassName(), false, Code.class.getClassLoader()); return net.neoforged.bus.api.Event.class.isAssignableFrom(k) && !net.neoforged.fml.event.IModBusEvent.class.isAssignableFrom(k) ? k : null; } catch (ClassNotFoundException | LinkageError | RuntimeException e) { return null; } } // (a client's class, on a server)
+    private static boolean player(Class<?> e) { try { return java.util.Arrays.stream(e.getMethods()).anyMatch(x -> net.minecraft.world.entity.player.Player.class.isAssignableFrom(x.getReturnType())); } catch (LinkageError | RuntimeException x) { return false; } }
+    /** An annotation's values under those names, as words. */
+    private static String values(AnnotationNode a, String... names) { List<String> out = new ArrayList<>(); if (a.values != null) for (int i = 0; i + 1 < a.values.size(); i += 2) if (List.of(names).contains(a.values.get(i))) for (Object v : a.values.get(i + 1) instanceof List<?> l ? l : List.of(a.values.get(i + 1))) out.add(v instanceof Type t ? t.getInternalName() : String.valueOf(v)); return String.join(", ", out); }
 
     /** The classes of that name: the whole of it, or its last part. */
     private static List<String> named(String n) { String k = n.replace('.', '/'); if (ClientEcho.home(k)) return new ArrayList<>(List.of(k)); String end = n.replace('.', '$'); return new ArrayList<>(ClientEcho.homes().filter(c -> simple(c).replace('.', '$').equalsIgnoreCase(end) || c.substring(c.lastIndexOf('/') + 1).equalsIgnoreCase(end)).sorted().toList()); }

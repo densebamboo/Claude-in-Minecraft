@@ -185,16 +185,36 @@ public final class Knowledge {
         roster = sb.toString(); ClaudeMod.LOGGER.info("[Claude mods] the roster: {} namespace(s) with things of their own, {} more loaded, {} characters (Knowledge.roster)", n.size(), rest.size(), roster.length());
         return roster;
     }
+    private static java.util.stream.Stream<net.neoforged.neoforgespi.language.IModInfo> others() { return net.neoforged.fml.ModList.get().getMods().stream().filter(m -> !Set.of("minecraft", "neoforge", ClaudeMod.MODID).contains(m.getModId())); }
+    private static String named(net.neoforged.neoforgespi.language.IModInfo m, int max) { String id = m.getModId(), n = m.getDisplayName(), b = blurb(m.getDescription(), max); return id + (n.replaceAll("[^A-Za-z0-9]", "").equalsIgnoreCase(id.replaceAll("[^A-Za-z0-9]", "")) ? "" : " \"" + n + "\"") + (b.isEmpty() ? "" : ": " + b); }
+    /**
+     * know "mods": every mod in this game. Those with nothing of their own registered tell in their own words what they do: just they change how the game goes, and no item or mob leads him to them.
+     * (Coop world 12-24: he was told the list is in his instructions, where it isn't, and those stood nowhere but by id, as "libraries, tweaks".)
+     */
+    public static String modList(net.minecraft.server.MinecraftServer server) {
+        roster(server); var has = rosterN; List<String> with = new ArrayList<>(), by = new ArrayList<>(), lib = new ArrayList<>(); has.forEach((k, v) -> with.add(k + " (" + counts(v) + ")"));
+        others().filter(m -> !has.containsKey(m.getModId())).sorted(java.util.Comparator.comparing(m -> m.getModId())).forEach(m -> { if (m.getOwningFile().getFile().getDiscoveryAttributes().parent() == null) by.add("- " + named(m, 100)); else lib.add(m.getModId()); });
+        return with.isEmpty() && by.isEmpty() && lib.isEmpty() ? "No mods: this is a vanilla game." : "\"know\" and a mod's id says more of it, \"code of\" and its id how it goes about it.\nWith things of their own: " + String.join(", ", with) + (by.isEmpty() ? "" : "\nWith none, so what they do is in how the game goes:\n" + String.join("\n", by)) + (lib.isEmpty() ? "" : "\nBrought along inside another mod: " + String.join(", ", lib));
+    }
+    /** The mods in whose name or own words some of those words are, a rare one counting more, one in the name twice. "" with none. */
+    static String modsWith(List<String> words) {
+        var all = others().toList(); Map<net.neoforged.neoforgespi.language.IModInfo, Double> hit = new java.util.LinkedHashMap<>(); Map<net.neoforged.neoforgespi.language.IModInfo, String> own = new java.util.HashMap<>(); for (var m : all) own.put(m, " " + m.getDescription().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", " "));
+        for (String w : words) { if (w.length() < 3) continue; String k = w.toLowerCase(java.util.Locale.ROOT); final String s = k.substring(0, Math.min(k.length(), Math.max(4, k.length() - 3))); // (chopping, harvester: the end of a word goes)
+            var name = all.stream().filter(m -> (m.getModId() + " " + m.getDisplayName()).toLowerCase(java.util.Locale.ROOT).contains(s)).toList(); var said = all.stream().filter(m -> own.get(m).contains(" " + s)).toList();
+            Set<net.neoforged.neoforgespi.language.IModInfo> has = new java.util.HashSet<>(name); has.addAll(said); if (has.size() > 3 + all.size() / 10) continue; for (var m : has) hit.merge(m, (name.contains(m) ? 2.0 : 1.0) / has.size(), Double::sum); }
+        return hit.isEmpty() ? "" : "Mods here with some of those words in their name or their own words: " + String.join("; ", hit.entrySet().stream().sorted((a, b) -> Double.compare(b.getValue(), a.getValue())).limit(5).map(e -> named(e.getKey(), 140)).toList()) + " (\"code of\" and its id shows how one goes about it)";
+    }
     /** The id of the mod of that id or name; null: none. */
     static String modNamed(String name) {
         String want = name.trim().toLowerCase(java.util.Locale.ROOT).replace(' ', '_'); if (rosterN.containsKey(want)) return want;
-        return net.neoforged.fml.ModList.get().getMods().stream().filter(m -> m.getModId().equals(want) || m.getDisplayName().toLowerCase(java.util.Locale.ROOT).replace(' ', '_').equals(want)).map(m -> m.getModId()).findFirst().orElse(null);
+        return net.neoforged.fml.ModList.get().getMods().stream().filter(m -> !Set.of("minecraft", ClaudeMod.MODID).contains(m.getModId())).filter(m -> m.getModId().equals(want) || m.getDisplayName().toLowerCase(java.util.Locale.ROOT).replace(' ', '_').equals(want)).map(m -> m.getModId()).findFirst().orElse(null);
     }
     /** look_up <mod id or name>: what that mod adds, read off the game (its mobs by kind, its weapons, tools and armor, its dimensions and structures). Null: no namespace by that name. */
     static String modCard(ServerLevel level, String name) {
-        roster(level.getServer()); String ns = modNamed(name); if (ns == null || !rosterN.containsKey(ns)) return null;
+        roster(level.getServer()); String ns = modNamed(name); if (ns == null) return null;
         final String nsF = ns; var c = net.neoforged.fml.ModList.get().getModContainerById(ns);
         StringBuilder sb = new StringBuilder(ns); c.ifPresent(m -> sb.append(" \"").append(m.getModInfo().getDisplayName()).append("\" ").append(m.getModInfo().getVersion()).append(": ").append(blurb(m.getModInfo().getDescription(), 240)));
+        if (!rosterN.containsKey(ns)) return sb + " It adds nothing of its own: what it does is in how the game goes, and \"code of " + ns + "\" shows it.";
         sb.append(" It adds ").append(counts(rosterN.get(ns))).append(".");
         Map<String, List<String>> monsters = new java.util.LinkedHashMap<>(); for (String s : List.of("Monsters that go for players on sight", "Monsters that leave players alone till one hits them", "Monsters whose data can't say whether they go for players")) monsters.put(s, new ArrayList<>()); List<List<String>> by = new ArrayList<>(monsters.values()); List<String> other = new ArrayList<>(); // (what each does, not its category: stage 2885)
         for (var e : BuiltInRegistries.ENTITY_TYPE.entrySet()) { var k = e.getKey().location(); if (!k.getNamespace().equals(nsF) || e.getValue().getCategory() == MobCategory.MISC) continue; MobCard mc = e.getValue().getCategory() == MobCategory.MONSTER ? MobCard.of(level, e.getValue()) : null; (e.getValue().getCategory() != MobCategory.MONSTER ? other : by.get(mc == null ? 2 : mc.start().ordinal())).add(k.getPath()); }
@@ -207,7 +227,7 @@ public final class Knowledge {
         return sb.toString();
     }
     /** look_up's words that ask for the mod list itself ("mods", "mod list", "modpack", "what mods are in the game"). */
-    static boolean asksMods(String name) { String w = " " + name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z]+", " ").trim() + " "; return w.matches(".* (mods|modlist|modpack|mod list|mod pack) .*"); }
+    public static boolean asksMods(String name) { String w = " " + name.toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z]+", " ").trim() + " "; return w.matches(".* (mods|modlist|modpack|mod list|mod pack) .*"); }
 
     // ------------------------------------------------------------------ what drops what (every loot table, read once per data load)
 

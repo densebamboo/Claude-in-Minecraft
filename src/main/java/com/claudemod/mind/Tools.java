@@ -374,10 +374,10 @@ public final class Tools {
 
     private static String know(Mind m, String about) {
         ClaudeEntity g = m.g; String k = about.toLowerCase(Locale.ROOT).trim().replace(' ', '_');
-        if (k.equals("mods")) return Knowledge.modsLine(); if (k.startsWith("code_of_")) return com.claudemod.director.Code.of(g.serverLevel(), about.trim().substring(8));
+        if (Knowledge.asksMods(about)) return Knowledge.modList(g.getServer()); if (k.startsWith("code_of_")) return com.claudemod.director.Code.of(g.serverLevel(), about.trim().substring(8));
         if (SKILLS.containsKey(k)) { StringBuilder b = new StringBuilder(k + ": " + SKILLS.get(k) + "."); for (String l : Persona.LIFE_GUIDE.split("\n")) if (l.trim().matches("- " + k + "\\b.*")) b.append(" In full: ").append(l.trim().substring(2)); return b.toString(); }
         ServerPlayer p = person(g, about); if (p != null) return look(m, about);
-        return Hands.lookUp(g, new Step("look_up", about, 1)) + m.heart.say(g, about);
+        return Hands.lookUp(g, new Step("look_up", about, 1)).replace("look_up", "know") + m.heart.say(g, about); // (the old head's word for it)
     }
 
     private static final Pattern BOX = Pattern.compile(XYZ + "[ ,]+(?:to )?" + XYZ);

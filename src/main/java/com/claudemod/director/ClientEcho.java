@@ -254,6 +254,8 @@ public final class ClientEcho {
     static boolean home(String cls) { return home.containsKey(cls); }
     /** The mods whose file that class is in. */
     static java.util.List<String> mods(String cls) { var f = home.get(cls); return f == null ? java.util.List.of() : f.getModInfos().stream().map(m -> m.getModId()).toList(); }
+    /** What extends or implements that class. */
+    static List<String> kids(String cls) { return kids.getOrDefault(cls, List.of()); }
     static java.util.stream.Stream<String> homes() { return home.keySet().stream(); }
     static byte[] bytes(String cls) {
         if (cls.indexOf(':') >= 0) return null; var f = home.get(cls); String file = cls + ".class"; ClassLoader mods = ClaudeMod.class.getClassLoader();

@@ -45,6 +45,7 @@ final class Order {
 
     /** What his body took to dig with, each kind once a job, when he hasn't said: he hears it now only if another on him gets that block too and it's more than 5 s of work, else with the next thing. */
     private int busy;
+    /** The job's own word on top of his: what it can't do without; null: nothing. It only ever narrows his. */ Predicate<BlockPos> keeps;
     void digs(ClaudeEntity g, BlockState s) {
         Job j = Job.on(g); if (this == NONE || this == BODY || with != null || j == null) return; ItemStack t = Dig.best(g, s); if (!t.isDamageableItem() || j.dug.contains(t.getItem())) return; double left = Body.of(g).left(); if (left < 0 ? ++busy < 60 : left < 100) return; j.dug.add(t.getItem());
         String also = g.getInventory().items.stream().filter(o -> o.isDamageableItem() && !o.is(t.getItem()) && o.getDestroySpeed(s) > 1 && Dig.gets(s, o) && !off(o) && !Body.of(g).reflex.spares(o)).map(o -> Job.id(o.getItem())).distinct().collect(Collectors.joining(" and your "));

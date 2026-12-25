@@ -42,7 +42,7 @@ public final class Body {
     <T> T by(Order o, java.util.function.Supplier<T> does) { Order was = order; order = o; try { return does.get(); } finally { order = was; } }
     private <T> T as(Move m, java.util.function.Supplier<T> does) { return by(orders.getOrDefault(m, Order.NONE), does); }
     /** Why that block had better stay, or null: the one question before he breaks anything. */
-    static String stays(ClaudeEntity g, BlockPos p) { Order o = order(g); return o.off(g.level().getBlockState(p)) ? "what you keep your hands off" : o.theirs ? null : com.claudemod.entity.life.Owners.stays(g, p); }
+    static String stays(ClaudeEntity g, BlockPos p) { Order o = order(g); return o.off(g.level().getBlockState(p)) ? "what you keep your hands off" : o.keeps != null && o.keeps.test(p) ? "as you drew it (dug out you couldn't set it again)" : o.theirs ? null : com.claudemod.entity.life.Owners.stays(g, p); }
     /** The last one he dug at: one that begins at its end goes on with it. */ Tunnel tunnel;
     public final Reflex reflex; Fall fall; /** What led to his last death, for the one who came back. */ public String fell() { return fall.word; } /** Fall.carried. */ public net.minecraft.world.phys.Vec3 carried() { return fall.carried; }
     /** What was pressed last. */

@@ -48,7 +48,11 @@ final class Build implements Move {
     private final ClaudeEntity me; private final Map<BlockPos, BlockInput> cells; private Move now; private BlockPos at;
     /** On foot first; what he can't get to that way, with his hands: what he sets for it is none of the design's. */
     private boolean foot = true, did, tidied; private final Set<BlockPos> before; private final Map<BlockPos, String> left = new HashMap<>(); private final Map<BlockPos, Integer> times = new HashMap<>();
-    private Build(ClaudeEntity g, Map<BlockPos, BlockInput> cells) { me = g; this.cells = cells; before = Set.copyOf(Body.of(g).set.keySet()); Way w = new Way(g); cells.keySet().forEach(p -> w.seen(p.getX(), p.getY(), p.getZ())); } // (a look over it all, before the walls hide what's inside)
+    private Build(ClaudeEntity g, Map<BlockPos, BlockInput> cells) { me = g; this.cells = cells; Body.order(g).keeps = p -> cells.containsKey(p) && !cells.get(p).getState().isAir() && right(g, p, cells.get(p)) && !again(g, p); before = Set.copyOf(Body.of(g).set.keySet()); Way w = new Way(g); cells.keySet().forEach(p -> w.seen(p.getX(), p.getY(), p.getZ())); } // (a look over it all, before the walls hide what's inside)
+
+    /** Dug away on his way he could set it once more: there's one on him, or it comes out of it. (A diamond ore in the rock, as drawn: he went through it) */
+    private final Map<BlockState, Boolean> back = new HashMap<>();
+    private boolean again(ClaudeEntity g, BlockPos p) { BlockState s = g.level().getBlockState(p); Item it = PlaceAim.sets(g, p, s); return g.getInventory().contains(t -> t.is(it)) || back.computeIfAbsent(s, x -> net.minecraft.world.level.block.Block.getDrops(s, g.serverLevel(), p, null, g, Dig.best(g, s)).stream().anyMatch(t -> t.is(it))); }
 
     private List<BlockPos> off() { return cells.keySet().stream().filter(p -> !right(me, p, cells.get(p))).toList(); }
     /** Before he begins, without the count: that line heads every word about the job, and "0 of 17" stood over 13 set ones. */

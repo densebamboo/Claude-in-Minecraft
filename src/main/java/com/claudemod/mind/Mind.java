@@ -658,10 +658,10 @@ public final class Mind {
     }
 
     /** A line of his in chat, as a player's: everyone on the server reads it. */
-    void speak(String text) {
+    public void speak(String text) {
         String s = text.replace('\n', ' ').trim();
         while (!s.isEmpty()) { int cut = s.length() <= 256 ? s.length() : s.lastIndexOf(' ', 256) > 0 ? s.lastIndexOf(' ', 256) : 256; String one = s.substring(0, cut); s = s.substring(cut).trim();
-            g.getServer().getPlayerList().broadcastSystemMessage(Component.literal("<Claude> " + one), false); com.claudemod.director.ClaudeChat.lastSaid = one;
+            g.getServer().getPlayerList().broadcastSystemMessage(Component.translatable("chat.type.text", "Claude", one), false); com.claudemod.director.ClaudeChat.lastSaid = one;
             ClaudeMod.LOGGER.info("[Claude -> all] \"{}\"  <- his mind", one); talked(YOU, one); }
     }
 

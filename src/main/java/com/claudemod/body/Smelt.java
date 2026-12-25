@@ -5,6 +5,7 @@ import java.util.stream.Collectors;
 
 import com.claudemod.ClaudeMod;
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.Owners;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.inventory.AbstractFurnaceMenu;
@@ -21,12 +22,13 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** So many of a thing through a furnace in his reach, any kind of one: in with it, the fuel he named under it, and there till all of it is out, or off at once: it cooks by itself. */
 final class Smelt implements Move {
-    private final String item, fuel; private final boolean leave; private int count, in, out, ready, dark; private BlockPos at; private RecipeType<? extends AbstractCookingRecipe> type; private RecipeHolder<? extends AbstractCookingRecipe> recipe; private ItemStack one; private Move sub; private boolean open;
+    private final String item, fuel; private final boolean leave; private String whose, lay = ""; private int was; private boolean mix; private int count, in, out, ready, dark; private BlockPos at; private RecipeType<? extends AbstractCookingRecipe> type; private RecipeHolder<? extends AbstractCookingRecipe> recipe; private ItemStack one; private Move sub; private boolean open;
     Smelt(String item, int count, String fuel, boolean leave) { this.item = item; this.count = count; this.fuel = fuel; this.leave = leave; }
     @Override public String now() { return "smelting " + item + (count == 0 ? "" : ", " + got() + " of " + count + " done") + station.now(); }
-    @Override public int got() { return out + ready; }
+    /** Of his own: what was in it before him came first. */
+    @Override public int got() { return Math.max(0, Math.min(count, out + ready - was)); }
     @Override public End soon(ClaudeEntity g) { return End.done(got() + " of " + count + " done, the rest is in the fire"); }
-    @Override public double left(ClaudeEntity g) { return recipe == null || !(g.containerMenu instanceof AbstractFurnaceMenu m) || !m.isLit() ? -1 : (count - got() - m.getBurnProgress()) * recipe.value().getCookingTime(); }
+    @Override public double left(ClaudeEntity g) { return recipe == null || !(g.containerMenu instanceof AbstractFurnaceMenu m) || !m.isLit() ? -1 : (count + was - out - ready - m.getBurnProgress()) * recipe.value().getCookingTime(); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (how == null) { End e = smelt(g, k); if (e == null) return null; if (station.stands()) Client.of(g).close(); how = e; } if (leave && how.ok()) { Body.of(g).set.remove(at); return how; } return station.back(g, k, how);
@@ -38,32 +40,38 @@ final class Smelt implements Move {
         if (sub != null) { End e = sub.tick(g, k); if (e == null) return null; sub = null; if (!(g.containerMenu instanceof AbstractFurnaceMenu)) return Client.of(g).shut == Client.KEY ? null : End.cant("the furnace at " + at.toShortString() + " didn't open: " + e.says()); open = true; }
         if (!(g.containerMenu instanceof AbstractFurnaceMenu m)) { if (!(g.level().getBlockState(at).getBlock() instanceof AbstractFurnaceBlock)) return End.cant("the furnace is gone; " + tally()); sub = new Use(at, null, null, false, 1, 0); return null; } // (his hands or feet were needed elsewhere)
         ItemStack inside = m.getSlot(0).getItem(); if (!inside.isEmpty() && !ItemStack.isSameItem(inside, one)) return end(g, End.cant(Stacks.say(inside) + " is in it already")); ItemStack res = recipe.value().getResultItem(g.registryAccess());
+        if (in == 0) { ItemStack old = m.getSlot(2).getItem(); whose = Owners.whose(g, at); String lies = old.isEmpty() ? "" : Stacks.say(old), raw = Stacks.say(inside); // (what's somebody's stays in there, unless his own wouldn't come out for it; the coop world, 12-24 18:48:16)
+            boolean along = !old.isEmpty() && (whose == null || !old.is(res.getItem()) || old.getCount() + (count + inside.getCount()) * res.getCount() > old.getMaxStackSize());
+            if (along) { Window.click(g, m, 2, 0, ClickType.QUICK_MOVE); if (m.getSlot(2).hasItem()) return end(g, End.cant("your pack is full: " + Stacks.say(m.getSlot(2).getItem()) + " stays in it")); }
+            was = inside.getCount() + (along ? 0 : old.getCount() / res.getCount()); mix = whose != null && was > 0;
+            lay = (lies.isEmpty() ? "" : "; " + lies + " lay done in it before you came, " + (!along ? "still in there" : whose == null ? "on you now" : "in the way of yours, so on you now")) + (inside.isEmpty() ? "" : "; " + raw + " was in it before you came"); }
         if (leave) return load(g, m, inside);
         if (in < count && inside.getCount() < one.getMaxStackSize()) { int was = have(g); Window.into(g, m, item, 0, Math.min(count - in, one.getMaxStackSize() - inside.getCount())); in += was - have(g); if (in == 0) return end(g, End.cant("its input takes no " + item)); }
-        ItemStack done = m.getSlot(2).getItem(); if (!done.isEmpty() && (!done.is(res.getItem()) || done.getCount() >= done.getMaxStackSize() || done.getCount() >= (count - out) * res.getCount() || m.getSlot(0).getItem().isEmpty())) { int n = done.getCount(); boolean own = done.is(res.getItem()); Window.click(g, m, 2, 0, ClickType.QUICK_MOVE); int left = m.getSlot(2).getItem().getCount(); if (left == n) return end(g, End.cant("your pack is full: " + Stacks.say(done) + " stays in it")); if (own) out += (n - left) / res.getCount(); }
+        ItemStack done = m.getSlot(2).getItem(); if (!done.isEmpty() && (!done.is(res.getItem()) || done.getCount() >= done.getMaxStackSize() || !mix && (done.getCount() >= (count + was - out) * res.getCount() || m.getSlot(0).getItem().isEmpty()))) { int n = done.getCount(); boolean own = done.is(res.getItem()); Window.click(g, m, 2, 0, ClickType.QUICK_MOVE); int left = m.getSlot(2).getItem().getCount(); if (left == n) return end(g, End.cant("your pack is full: " + Stacks.say(done) + " stays in it")); if (own) out += (n - left) / res.getCount(); }
         ready = m.getSlot(2).getItem().is(res.getItem()) ? m.getSlot(2).getItem().getCount() / res.getCount() : 0;
+        if (mix && in >= count && out + ready >= count + was) return end(g, End.done(tally() + ". They lie in it with what's " + whose + "'s: that slot gives them only together"));
         if (in >= count && m.getSlot(0).getItem().isEmpty() && m.getSlot(2).getItem().isEmpty()) return end(g, End.done(tally()));
         if (!m.isLit() && m.getSlot(1).getItem().isEmpty()) { int need = m.getSlot(0).getItem().getCount() * recipe.value().getCookingTime(); if (fuel != null && !fuel.isBlank()) for (ItemStack s : g.getInventory().items) if (Stacks.is(s, fuel)) { int each = s.getBurnTime(type); if (each <= 0) return end(g, End.cant(fuel + " doesn't burn")); Window.into(g, m, fuel, 1, Math.min(s.getMaxStackSize(), (need + each - 1) / each)); break; } }
         dark = m.isLit() || !m.getSlot(1).getItem().isEmpty() ? 0 : dark + 1; return dark < 4 ? null : end(g, End.cant((fuel == null || fuel.isBlank() ? "there's no fire in it and no fuel was named" : "there's no " + fuel + " left for it") + ", " + Stacks.say(m.getSlot(0).getItem()) + " still in it; " + tally() + fuels(g)));
     }
     /** In with it, and fuel for all that's in there, and shut again. (12-23, 09:57 to 10:03: 47 of his 109 calls were this by hand, so as not to stand by till the last piece was out.) */
     private End load(ClaudeEntity g, AbstractFurnaceMenu m, ItemStack inside) {
-        if (m.getSlot(2).hasItem()) Window.click(g, m, 2, 0, ClickType.QUICK_MOVE); // (what's done in it he takes along)
-        int was = have(g), cook = recipe.value().getCookingTime(); Window.into(g, m, item, 0, Math.min(count, one.getMaxStackSize() - inside.getCount())); in = was - have(g); if (in == 0) return end(g, End.cant("its input takes no more " + item)); int all = m.getSlot(0).getItem().getCount();
+        int had = have(g), cook = recipe.value().getCookingTime(); Window.into(g, m, item, 0, Math.min(count, one.getMaxStackSize() - inside.getCount())); in = had - have(g); if (in == 0) return end(g, End.cant("its input takes no more " + item)); int all = m.getSlot(0).getItem().getCount();
         if (fuel != null && !fuel.isBlank()) for (ItemStack s : g.getInventory().items) if (Stacks.is(s, fuel)) { int each = s.getBurnTime(type); if (each <= 0) return end(g, End.cant(fuel + " doesn't burn, " + Stacks.say(m.getSlot(0).getItem()) + " in it")); int need = (all * cook + each - 1) / each - (Stacks.is(m.getSlot(1).getItem(), fuel) ? m.getSlot(1).getItem().getCount() : 0); if (need > 0) Window.into(g, m, fuel, 1, Math.min(s.getMaxStackSize(), need)); break; }
         ItemStack f = m.getSlot(1).getItem(); if (f.isEmpty() && !m.isLit()) return end(g, End.cant("there's no fire in it and " + (fuel == null || fuel.isBlank() ? "no fuel was named" : "no " + fuel + " on you") + ", " + Stacks.say(m.getSlot(0).getItem()) + " in it" + fuels(g))); int does = f.getCount() * f.getBurnTime(type) / cook;
-        return end(g, End.done(in + " " + item + " in the furnace at " + com.claudemod.mind.Job.xyz(at) + (in < count ? " (it holds no more)" : "") + ", " + (does >= all ? "all " + all + " done in about " + all * cook / 20 + " s" : f.isEmpty() ? "on what still burns in it, no more fuel under it" : "fuel for " + does + " of the " + all) + (station.stands() ? "; it's the one you had on you, and it stays there" : "")));
+        return end(g, End.done(in + " " + item + " in " + its() + " at " + com.claudemod.mind.Job.xyz(at) + (in < count ? " (it holds no more)" : "") + ", " + (does >= all ? "all " + all + " done in about " + all * cook / 20 + " s" : f.isEmpty() ? "on what still burns in it, no more fuel under it" : "fuel for " + does + " of the " + all) + (station.stands() ? "; it's the one you had on you, and it stays there" : "") + lay));
     }
     private int have(ClaudeEntity g) { return g.getInventory().items.stream().filter(s -> Stacks.is(s, item)).mapToInt(ItemStack::getCount).sum(); }
-    private String tally() { return out + " of " + count + " " + item + " smelted"; }
+    private String its() { return whose == null ? "the furnace" : whose + "'s furnace"; }
+    private String tally() { return got() + " of " + count + " " + item + " smelted" + (whose == null ? "" : " in " + its()) + lay; }
     private End end(ClaudeEntity g, End e) { g.containerMenu.broadcastChanges(); if (open) Client.of(g).close(); ClaudeMod.LOGGER.info("[Claude smelt] {} (Smelt.end)", e.says()); return e; }
     private String fuels(ClaudeEntity g) { String all = g.getInventory().items.stream().filter(s -> s.getBurnTime(type) > 0).map(s -> Stacks.id(s.getItem()) + " (one does " + String.format("%.1f", s.getBurnTime(type) / (double) recipe.value().getCookingTime()) + ")").distinct().collect(Collectors.joining(", ")); return all.isEmpty() ? "; nothing on you burns" : "; what burns on you: " + all; }
 
-    /** The furnace in his reach that does it, the quickest first. What's in the way, or null. */
+    /** The furnace in his reach that does it, somebody's last, else the quickest first. What's in the way, or null. */
     private String find(ClaudeEntity g) {
         net.minecraft.world.phys.Vec3 on = Body.of(g).stood; BlockPos from = BlockPos.containing(on); int r = (int) Math.ceil(g.blockInteractionRange()), best = Integer.MAX_VALUE, seen = 0; for (BlockPos p : BlockPos.betweenClosedStream(from.offset(-r, -r, -r), from.offset(r, r + 1, r)).map(BlockPos::immutable).sorted(Comparator.comparingDouble(p -> p.distSqr(from))).toList()) {
             BlockState s = g.level().getBlockState(p); if (!(s.getBlock() instanceof AbstractFurnaceBlock) || Use.sight(g, Dig.eye(g, on), p) == null) continue; seen++; var t = type(s);
-            var rec = recipe(g, t, one); if (rec != null && rec.value().getCookingTime() < best) { best = rec.value().getCookingTime(); at = p; type = t; recipe = rec; } }
+            var rec = recipe(g, t, one); if (rec != null && rec.value().getCookingTime() + (Owners.whose(g, p) == null ? 0 : 1 << 20) < best) { best = rec.value().getCookingTime() + (Owners.whose(g, p) == null ? 0 : 1 << 20); at = p; type = t; recipe = rec; } }
         return at != null ? null : seen == 0 ? "no furnace is in your reach" : item + " doesn't smelt in the furnace here";
     }
     static RecipeType<? extends AbstractCookingRecipe> type(BlockState s) { return s.getBlock() instanceof BlastFurnaceBlock ? RecipeType.BLASTING : s.getBlock() instanceof SmokerBlock ? RecipeType.SMOKING : RecipeType.SMELTING; } // (a mod's own kind: most go by the furnace's recipes)

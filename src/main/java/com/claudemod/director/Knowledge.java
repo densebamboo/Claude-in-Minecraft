@@ -73,8 +73,33 @@ public final class Knowledge {
         List<T> all = new ArrayList<>(List.of(one)); if (!t.contains(":") && modded()) for (ResourceLocation k : reg.keySet()) if (k.getPath().equals(t) && reg.get(k) != one) all.add(reg.get(k));
         return all;
     }
-    public static List<Item> itemsNamed(String name) { return named(BuiltInRegistries.ITEM, name).stream().filter(i -> i != Items.AIR).toList(); }
-    public static List<Block> blocksNamed(String name) { return named(BuiltInRegistries.BLOCK, name).stream().filter(b -> b != Blocks.AIR).toList(); }
+    /** By its id or by what's written on it, as a player reads it (one mod's "Steel Ingot" is steel_ingot, another's ingot_steel). Vanilla's stays first; else those there's a way to in this game. */
+    public static List<Item> itemsNamed(String name) {
+        String t = name == null ? "" : name.trim().toLowerCase().replace(' ', '_'); var had = found.get(t); if (had != null) return had;
+        List<Item> all = named(BuiltInRegistries.ITEM, t).stream().filter(i -> i != Items.AIR).toList();
+        if (!t.isEmpty() && !t.contains(":") && modded() && (all.isEmpty() || !vanilla(BuiltInRegistries.ITEM.getKey(all.get(0))))) {
+            var lang = net.minecraft.locale.Language.getInstance(); Set<Item> both = new LinkedHashSet<>(all); for (Item i : BuiltInRegistries.ITEM) if (lang.getOrDefault(i.getDescriptionId()).toLowerCase().replace(' ', '_').equals(t)) both.add(i);
+            all = both.size() < 2 ? List.copyOf(both) : bestFirst(t, both); }
+        found.put(t, all); return all;
+    }
+    private static boolean vanilla(ResourceLocation k) { return k.getNamespace().equals("minecraft"); }
+    /** What each name he used stands for; forgotten as new loot tables and recipes come in. */ private static final Map<String, List<Item>> found = new java.util.concurrent.ConcurrentHashMap<>();
+    /** A pack with three mods' steel leaves one of them its recipes: first what there's a way to, then what a recipe takes, then the one with the most ways. */
+    private static List<Item> bestFirst(String t, Set<Item> all) {
+        var server = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer(); if (server == null) return List.copyOf(all); ServerLevel level = server.overworld(); index(level); long t0 = System.nanoTime();
+        Map<Item, Integer> ways = new HashMap<>(); Set<Item> used = new HashSet<>();
+        for (RecipeHolder<?> h : level.getRecipeManager().getRecipes()) { if (Lore.own(h.value())) continue; ItemStack res; try { res = h.value().getResultItem(level.registryAccess()); } catch (RuntimeException e) { continue; }
+            for (Item i : all) if (res.is(i)) ways.merge(i, 1, Integer::sum); else if (!res.isEmpty() && !used.contains(i)) for (Ingredient in : h.value().getIngredients()) if (in.test(new ItemStack(i))) { used.add(i); break; } }
+        for (Lore.Made m : Lore.recipes(level)) for (Item i : all) if (m.out().contains(i)) ways.merge(i, 1, Integer::sum); else if (!used.contains(i) && m.uses(new ItemStack(i))) used.add(i);
+        for (Item i : all) if (fromMobs.containsKey(i) || fromBlocks.getOrDefault(i, List.of()).stream().anyMatch(b -> b.asItem() != i)) ways.merge(i, 1, Integer::sum);
+        List<Item> out = all.stream().sorted(java.util.Comparator.comparing((Item i) -> !ways.containsKey(i)).thenComparing(i -> !used.contains(i)).thenComparing(i -> -ways.getOrDefault(i, 0))).toList();
+        ClaudeMod.LOGGER.info("[Claude knowledge] \"{}\" can be: {}, {} ms (Knowledge.bestFirst)", t, out.stream().map(i -> id(i) + ", " + ways.getOrDefault(i, 0) + " way(s) to it" + (used.contains(i) ? "" : ", nothing takes it")).toList(), (System.nanoTime() - t0) / 1_000_000); return out;
+    }
+    /** Those his word for the item stands for first: item and block are one thing to him. */
+    public static List<Block> blocksNamed(String name) {
+        List<Block> all = named(BuiltInRegistries.BLOCK, name).stream().filter(b -> b != Blocks.AIR).toList(); if (name == null || name.contains(":") || !all.isEmpty() && vanilla(BuiltInRegistries.BLOCK.getKey(all.get(0)))) return all;
+        Set<Block> both = new LinkedHashSet<>(); for (Item i : itemsNamed(name)) if (i instanceof BlockItem bi && !vanilla(BuiltInRegistries.ITEM.getKey(i))) both.add(bi.getBlock()); both.addAll(all); return List.copyOf(both);
+    }
     /** An advancement by the name on its screen, or by its id: what a player reads there, and whether he has it. A hidden one shows nobody its text before it's done. Null: none of that name (BUGS N18; stage 2919). */
     static String advancement(com.claudemod.entity.ClaudeEntity g, String name) {
         String n = name.trim().toLowerCase().replaceAll("[ _]+", " "); if (n.isEmpty()) return null;
@@ -94,8 +119,8 @@ public final class Knowledge {
         for (Registry<?> r : List.of(BuiltInRegistries.ITEM, BuiltInRegistries.BLOCK, BuiltInRegistries.ENTITY_TYPE)) for (ResourceLocation k : r.keySet()) if (k.getPath().contains(t) && !out.contains(id(k)) && out.size() < 8) out.add(id(k));
         return out.isEmpty() ? "" : " (names with that in them: " + String.join(", ", out) + ")";
     }
-    public static Item item(String name) { Item i = find(BuiltInRegistries.ITEM, name); return i == Items.AIR ? null : i; }
-    public static Block block(String name) { Block b = find(BuiltInRegistries.BLOCK, name); return b == Blocks.AIR ? null : b; }
+    public static Item item(String name) { var all = itemsNamed(name); return all.isEmpty() ? null : all.get(0); }
+    public static Block block(String name) { var all = blocksNamed(name); return all.isEmpty() ? null : all.get(0); }
     public static EntityType<?> entity(String name) { return find(BuiltInRegistries.ENTITY_TYPE, name); }
 
     /** The tags a general word names, in any namespace ("bed" -> minecraft:beds, "wool", "ore" -> c:ores): the game's own lists of a kind, every mod's things in them. */
@@ -234,7 +259,7 @@ public final class Knowledge {
     private static Object indexedFor; private static Map<Item, List<Block>> fromBlocks = Map.of(); private static Map<Item, List<EntityType<?>>> fromMobs = Map.of();
     private static Map<Block, Set<Item>> blockDrops = Map.of(); private static Map<EntityType<?>, Set<Item>> mobDrops = Map.of();
 
-    private static void index(ServerLevel level) {
+    static synchronized void index(ServerLevel level) {
         var regs = level.getServer().reloadableRegistries();
         if (indexedFor == regs) return;
         long t0 = System.nanoTime();
@@ -250,7 +275,7 @@ public final class Knowledge {
             Set<Item> d = drops(regs.getLootTable(key), ops); if (d.isEmpty()) continue;
             md.put(e, d); for (Item i : d) fm.computeIfAbsent(i, k -> new ArrayList<>()).add(e);
         }
-        fromBlocks = fb; fromMobs = fm; blockDrops = bd; mobDrops = md; indexedFor = regs;
+        fromBlocks = fb; fromMobs = fm; blockDrops = bd; mobDrops = md; indexedFor = regs; found.clear();
         ClaudeMod.LOGGER.info("[Claude knowledge] read {} block and {} mob loot tables in {} ms (Knowledge.index)", bd.size(), md.size(), (System.nanoTime() - t0) / 1_000_000);
     }
 

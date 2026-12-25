@@ -8,6 +8,8 @@
   "book.othermod.waking.1": "Lay four gold blocks round a magma block, by an [](item://othermod:ember_mill), and call the [#](ad03fc)ember spirit[#]().",
   "block.othermod.ruby_ore": "Ruby Ore",
   "item.othermod.ruby": "Ruby",
+  "item.othermod.ruby_rod": "Ruby Rod",
+  "item.othermod.rod_ruby": "Ruby Rod",
   "item.othermod.ruby_gear": "Ruby Gear",
   "item.othermod.ruby_dust": "Ruby Dust",
   "item.othermod.ruby_plate": "Ruby Plate",

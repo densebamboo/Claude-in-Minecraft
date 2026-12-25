@@ -25,6 +25,7 @@ public final class OtherMod {
     public static final DeferredItem<Item> RUBY = ITEMS.registerSimpleItem("ruby");
     /** Called as one of the game's own things is, as many mods' chests are. */
     public static final DeferredItem<Item> COMPOSTER = ITEMS.registerSimpleItem("composter");
+    /** Two mods' ruby rods, both with that on their label: nothing here makes the first any more, and the second goes by another id (stage 2919). */ public static final DeferredItem<Item> OLD_ROD = ITEMS.registerSimpleItem("ruby_rod"), ROD = ITEMS.registerSimpleItem("rod_ruby");
     public static final DeferredItem<Item> RUBY_GEAR = ITEMS.registerSimpleItem("ruby_gear");
     // (stages 2062, 1749) a dust, a plate, a hammer that stays in the grid as a mod's tools do, a machine block and a recipe of the mod's own kind for it, with the text a mod ships (assets/othermod/lang)
     public static final DeferredItem<Item> RUBY_DUST = ITEMS.registerSimpleItem("ruby_dust");

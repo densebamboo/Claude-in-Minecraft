@@ -238,11 +238,12 @@ final class JobStages {
     /** Stage 2919 (BUGS N18, 01:01:58 12-22 "what was that achievment"): `know` reads him an advancement as its screen does; a hidden one keeps its secret. */
     private static boolean st2919(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = MindStages.scene(t, 57250, c, h, level, mock);
-        if (t[0] == 20) MindStages.lead(said -> said.contains("achievement") ? MindStages.call("a1", "know", "\"about\":\"Stone Age\"") + "," + MindStages.call("a3", "know", "\"about\":\"fish\"") + "," + MindStages.call("a2", "know", "\"about\":\"How Did We Get Here?\"") : ""); if (t[0] == 20) com.claudemod.body.Body.test = true;
+        if (t[0] == 20) MindStages.lead(said -> said.contains("achievement") ? MindStages.call("a1", "know", "\"about\":\"Stone Age\"") + "," + MindStages.call("a3", "know", "\"about\":\"fish\"") + "," + MindStages.call("a4", "know", "\"about\":\"Ruby Rod\"") + "," + MindStages.call("a2", "know", "\"about\":\"How Did We Get Here?\"") : ""); if (t[0] == 20) com.claudemod.body.Body.test = true;
         if (t[0] == 40) ChatListener.respond(mock[0], "what was that achievement", false);
         if (t[0] < 41) return true; String all = MindStages.api.all();
         if (all.contains("{a2}")) { MindStages.rules(); ClaudeBodyTest.check(all.contains("\"Stone Age\" is an advancement") && all.contains("Mine Stone with your new Pickaxe"), "Stone Age, told as: " + all);
             ClaudeBodyTest.check(all.contains("It's a hidden one") && !all.contains("every effect applied"), "a hidden one, told as: " + all);
+            ClaudeBodyTest.check(all.contains("{a4} othermod:rod_ruby: an item") && all.contains("Others go by that name too: othermod:ruby_rod."), "of two ruby rods the one that can be made isn't told first: " + all);
             ClaudeBodyTest.check(!all.contains("by rod at open water"), "the old body's skills, told as his: " + all); com.claudemod.body.Body.test = false; MindStages.done(stage, t, c, level, o, "an advancement read to him, a hidden one kept, and of fish what the game says"); return true; }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 20, "no answer in 20 s: " + all); return true;
     }

@@ -78,6 +78,8 @@ final class Way {
     static boolean pressed(ClaudeEntity g, List<Shy> full, Step a, Step b) { if (full.isEmpty() || b.c.floor <= a.c.floor + 0.6) return false; var size = g.getDimensions(net.minecraft.world.entity.Pose.STANDING); AABB x = size.makeBoundingBox(a.at()), y = size.makeBoundingBox(b.at()); return full.stream().anyMatch(f -> f.price == Double.POSITIVE_INFINITY && (x.intersects(f.box) || y.intersects(f.box))); }
     /** The ticks to dig one block wide through what he sees between him and it, down to it (it's under ground he sees) or up (he's under a roof himself). */
     private double rock; private boolean down, lid;
+    /** How much of the straight line to it he sees is open air over what would kill him, by how far from it: that's to be bridged, or gone round, wherever he goes on from. (Run 7, 12-24 17:56:55: the fortress in sight 120 off over lava, 350 blocks on him. Each corner of the cliff he couldn't see looked like a run over there, each stone in it like rock all the way: 105 s he hollowed it out) */
+    private int[] gulf = {0};
     /** The goal itself: then only behind what he hasn't seen may be rock. */
     private boolean seen;
     private Hands hands = new Hands(true, false, 0, 0, 0, 0, List.of()); private double stone; private Predicate<Vec3> ok;
@@ -111,6 +113,9 @@ final class Way {
         if (cave || !hands.foot) while (++y < top && ((o = cell(goal.getX(), y, goal.getZ()).kind) == Kind.SHUT || o == Kind.UNSEEN && (!cave || last > 0))) { n++; if (o == Kind.SHUT) { rock += n * (last = price(goal.getX(), y, goal.getZ())); n = 0; } } // (up from it to the first he knows is open; what he hasn't seen in between is like what he sees over it)
         if (seen && n > 0) rock += n * last;
         if (lid = !(down = rock > 0) && !hands.foot) rock = over(me);
+        Vec3 far = s.cell().getCenter().subtract(goal.getCenter()); int[] air = new int[(int) Math.max(Math.abs(far.x), Math.abs(far.z)) + 1];
+        for (int i = 1; i < air.length; i++) { BlockPos p = BlockPos.containing(goal.getCenter().add(far.scale(i / (air.length - 1.0)))); air[i] = air[i - 1] + (cell(p.getX(), p.getY(), p.getZ()).kind == Kind.AIR && deadly(p.atY(Math.min(p.getY(), goal.getY()) - 1)) ? 1 : 0); } // (over ground as high as the goal he climbs down and walks: off a tower he set a bridge of eight)
+        if (air[air.length - 1] <= hands.blocks) gulf = air;
         first = s.cell(); if (from.from == null) moving = g.getDeltaMovement(); s.air = s.c.kind == Kind.SWIM && cell(s.x, s.y + 1, s.z).kind != Kind.AIR ? g.getAirSupply() : 300; s.left = left(s.x, s.y, s.z, null, stone); near = s; steps.put(BlockPos.asLong(s.x, s.y, s.z), s); open.add(s);
     }
 
@@ -244,9 +249,9 @@ final class Way {
     }
     private double left(int x, int y, int z, Cell c, double stone, double rock) {
         double a = Math.abs(goal.getX() - x), b = Math.abs(goal.getZ() - z), up = goal.getY() - y, high = Math.abs(up), slant = Math.min(a + b, high);
-        double dug = Math.max(0, slant * (3 * stone + RUN) + (a + b - slant) * (2 * stone + RUN) + (high - slant) * (up > 0 ? stone + 10 : 3 * stone + RUN) - (ok != null && c != null && c.dug ? 1 : within) * (2 * stone + RUN)); if (c != null && c.dug) return dug; // (in rock he sees a thing from right beside it)
+        double dug = Math.max(0, slant * (3 * stone + RUN) + (a + b - slant) * (2 * stone + RUN) + (high - slant) * (up > 0 ? stone + 10 : 3 * stone + RUN) - (ok != null && c != null && c.dug ? 1 : within) * (2 * stone + RUN)); double open = gulf[(int) Math.min(gulf.length - 1, Math.max(a, b))], span = 7 + NEAT + fall(); if (c != null && c.dug) return dug + open * Math.max(0, span - 2 * stone - RUN); // (in rock he sees a thing from right beside it)
         double flat = (Math.max(a, b) + 0.4142 * Math.min(a, b)) * RUN, way = Math.max(0, (c != null && up < 0 ? flat + high * RUN : Math.max(flat, high * (up <= 0 ? 1 : c == null ? RUN : 8.5))) - within * RUN), deep = seen && c == null ? 0 : Math.max(0, Math.min(dug - way, rock * (down ? 3 : 1)));
-        return way + deep - Math.min(0.2 * deep, 100);
+        return way + deep - Math.min(0.2 * deep, 100) + open * Math.max(0, span / 2.5 - RUN); // (2.5: so much farther he goes for one he knows, `best`)
     }
     /** The ticks it'll take him in all, as far as he can tell (NEAT is a price, not time). */
     double time() {

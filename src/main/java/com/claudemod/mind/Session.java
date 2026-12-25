@@ -44,7 +44,7 @@ final class Session implements Mind.Talk {
     private boolean soon() { return m.hands != null && m.owed.values().stream().allMatch(c -> !c.name.equals("wait") && (Tools.brief(c.name) || c.name.equals("use")) && m.g.tickCount - c.at < 20); }
     /** The wait is over before its time: what he called behind it was for after that, so it isn't begun, and whether it still holds is his to say. */
     private void cut() {
-        for (Call c : List.copyOf(m.line)) if (c.behind != null && m.owed.containsKey(c.behind.id) && !List.of("look", "know", "note").contains(c.name)) { m.line.remove(c); m.answer(c, (c.name.equals("say") ? "Not said" : "Not begun") + ": the `wait` before it was cut short. Call it again if you still want it.", null); }
+        for (Call c : List.copyOf(m.line)) if (c.behind != null && m.owed.containsKey(c.behind.id) && !Tools.head(c.name)) { m.line.remove(c); m.answer(c, (c.name.equals("say") ? "Not said" : "Not begun") + ": the `wait` before it was cut short. Call it again if you still want it.", null); }
     }
     /** Where his job's end leaves him: once an answer, behind the last of its results, not in each. */
     private boolean where; String where() { where = true; return ""; }

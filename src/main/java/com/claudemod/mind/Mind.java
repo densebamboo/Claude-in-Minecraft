@@ -49,7 +49,7 @@ public final class Mind {
     static final class Call {
         final String id, name; final JsonObject in; Job job; boolean told, /* the conversation that made it is over: its end comes as a line */ loose; int at, /* he has heard that its end is near, and till this tick that counts */ near; Door.In open; /** The `wait` it was called behind, in one answer: while that one is open its turn hasn't come. */ Call behind;
         Call(String id, String name, JsonObject in) { this.id = id; this.name = name; this.in = in; }
-        String says() { return name + (in.size() == 0 ? "" : name.equals("note") && Tools.everywhere(in) ? " {a line for every world}" : " " + ADDRESS.matcher(in.toString()).replaceAll("[address]")); }
+        String says() { return name + (in.size() == 0 || name.equals("report") ? "" : name.equals("note") && Tools.everywhere(in) ? " {a line for every world}" : " " + ADDRESS.matcher(in.toString()).replaceAll("[address]")); }
     }
 
     public ClaudeEntity g;
@@ -462,14 +462,23 @@ public final class Mind {
     void answer(Call c, String text, String status) {
         if (c.name.equals("wait") && !text.startsWith("No call")) text += hands != null && hands.job != null ? " Job " + hands.job.id + " (" + hands.job.what + ") goes on." : line.isEmpty() ? " No call of yours is running." : ""; // (12-24, 14:00:32: his fight in the End was over, he waited on for it, and three minutes later she sat 14 off with nobody at her. Stages 2958, 3149)
         text = com.claudemod.body.Mods.icons(text); owed.remove(c.id); ClaudeMod.LOGGER.info("[Claude mind] {} -> {}{}", c.says(), status == null ? "" : "(" + status + ") ", hush(text).replace("\n", " // "));
+        if (!List.of("wait", "report").contains(c.name)) lately.put(c.id, first(c.says()) + " -> " + first(hush(text)));
         if (c.loose) event("[body] " + text, true); else talk.answer(c, text, status);
+    }
+    /** His last six calls and how each came back, for a report of his. */
+    private final Map<String, String> lately = new LinkedHashMap<>() { @Override protected boolean removeEldestEntry(Map.Entry<String, String> e) { return size() > 6; } };
+    private static String first(String s) { return (s.length() > 200 ? s.substring(0, 200) + "..." : s).replace("\n", " // "); }
+    /** His word to those who build his body: a line in the log, with what it's about. */
+    String report(String words) {
+        if (words.isEmpty()) return "failed: no words in it.";
+        ClaudeMod.LOGGER.info("[Claude report] {} | at {}, {} | {}", hush(words).replace('\n', ' '), Job.xyz(g.blockPosition()), g.level().dimension().location().getPath(), String.join(" | ", lately.values())); return "Written down.";
     }
     /** The open calls come back "running" (something he has to hear breaks in): each one's end follows later. */
     void running() {
         for (Call c : List.copyOf(owed.values())) if (c == hands || line.contains(c)) running(c);
     }
     void running(Call c) {
-        if (List.of("look", "know", "note").contains(c.name) && line.remove(c)) { begin(c); return; } // (his answer goes back before his hands got that far: he sees what's there now, not that he'd have to stop them for it)
+        if (Tools.head(c.name) && line.remove(c)) { begin(c); return; } // (his answer goes back before his hands got that far: he sees what's there now, not that he'd have to stop them for it)
         c.told = true; answer(c, c == hands ? "Job " + c.job.id + " is still running, " + (g.tickCount - c.job.began) / 20 + " s so far" + (com.claudemod.body.Body.on() && !com.claudemod.body.Body.of(g).now().isEmpty() ? ": " + com.claudemod.body.Body.of(g).now() : "") + "." + c.job.sofar() : c.name.equals("say") ? "Not said yet: it will be when " + ahead(c) + " is over." : "Not begun yet: it waits for your hands behind " + ahead(c) + ". `stop` first if it can't wait.", "running");
     }
     private String ahead(Call c) { Call b = hands; for (Call x : line) { if (x == c) break; b = x; } return b == null ? "what your body is doing" : b.job != null ? "job " + b.job.id + " (" + b.job.what + ", " + (g.tickCount - b.job.began) / 20 + " s so far)" : b.says(); }

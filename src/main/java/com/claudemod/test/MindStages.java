@@ -763,7 +763,7 @@ final class MindStages {
             ClaudeBodyTest.check(c.containerMenu == c.inventoryMenu && all.contains("closed the window"), "the window is still open: " + all);
             int put = 0; for (BlockPos q : BlockPos.betweenClosed(anvil.offset(-1, -1, -1), anvil.offset(1, 1, 1))) if (level.getBlockState(q).is(Blocks.COBBLESTONE)) put++;
             ClaudeBodyTest.check(put == 1, "a crouched click with cobblestone put " + put + " of it by the anvil: " + all);
-            for (var e : com.claudemod.mind.Mind.of(c).toolList()) { var x = e.getAsJsonObject(); boolean hands = x.has("input_schema") && !java.util.List.of("look", "know", "note", "say", "stop").contains(x.get("name").getAsString()); ClaudeBodyTest.check(hands == (x.has("input_schema") && x.getAsJsonObject("input_schema").getAsJsonObject("properties").has("why")), "why, on " + x.get("name")); }
+            for (var e : com.claudemod.mind.Mind.of(c).toolList()) { var x = e.getAsJsonObject(); boolean hands = x.has("input_schema") && !java.util.List.of("look", "know", "note", "report", "say", "stop").contains(x.get("name").getAsString()); ClaudeBodyTest.check(hands == (x.has("input_schema") && x.getAsJsonObject("input_schema").getAsJsonObject("properties").has("why")), "why, on " + x.get("name")); }
             done(stage, t, c, level, o, "a sword named in the anvil's window by his own calls, and a crouched click"); return true;
         }
         ClaudeBodyTest.check(t[0] < 40 + 20 * 40, "not through in 40 s; " + c.currentTask + "; told: " + all);

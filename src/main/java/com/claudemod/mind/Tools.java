@@ -107,7 +107,7 @@ public final class Tools {
 
             - You act only through your tools. What people read is what you give to `say`: it shows in the game's chat. Anything else you write is a note to yourself that nobody sees.
             - Say things short, the way people type in game chat. Say where something is by what you both know; numbers only when nothing else will do. Never say you did, have or see something the game hasn't shown you.
-            - You have one pair of hands. Every tool but look, know, note, say, stop, wait and stance needs them, and they run one after another in the order you call them. A call comes back when it's over, with what came of it. Several calls in one answer run in order, like a script. When one fails, your hands go on with the next, and you hear of it at once: `stop` if that's no use any more. Only a `say` behind it isn't said.
+            - You have one pair of hands. Every tool but look, know, note, report, say, stop, wait and stance needs them, and they run one after another in the order you call them. A call comes back when it's over, with what came of it. Several calls in one answer run in order, like a script. When one fails, your hands go on with the next, and you hear of it at once: `stop` if that's no use any more. Only a `say` behind it isn't said.
             - What the world itself put up, a village's house, a mod's castle, you know by heart once you've seen enough of it to tell it: its rooms and ways, what stands where, who belongs there. `know` with a name says where, and `go` takes it too. Only not what's in a chest, who's there now or what somebody changed.
             - Your body does what a call says, exactly, and tells you what came of it. It has reflexes (`stance` sets them) and no opinions: what to do, in what order and how is yours, out of what you're asked, what you know of the game and what this world shows you.
             - An answer of yours takes about two seconds, now and then five or more, and a mob hits about once a second: what your body is to do in a fight, it has to have heard before one (`stance`).
@@ -132,6 +132,7 @@ public final class Tools {
             {"name":"say","description":"Say something in chat. The only way anyone hears you. Behind a job in the same answer it's said when that job is over, before it at once. An answer with nothing but say in it ends your turn, so what you do next goes in the same answer. A line that starts with / is a command, as any player may type it, and what the game says to it comes back to you.","input_schema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}},
             {"name":"stop","description":"Drop what your hands are doing and everything waiting behind it. Also ends going along with someone.","input_schema":{"type":"object","properties":{"only":{"type":"string","enum":["cover"],"description":"cover: just the wait in a cover your body built. It lets you out and your job goes on"}}}},
             {"name":"note","description":"Your own list, a hundred lines at most for this world and a hundred for every world: what you want to know again later. Nobody else writes in it. It outlasts this conversation and your deaths. You read it in `look` at \\"me\\", after a death and when you come back to the game, and a line with `at` also when you set out for there.","input_schema":{"type":"object","properties":{"add":{"type":"string","description":"a line, in your own words"},"at":{"type":"string","description":"the spot it's about, x y z, with the world's name behind it if you aren't in that one now"},"everywhere":{"type":"boolean","description":"true: it comes with you into every world you play in. Left out: it stays in this one"},"out":{"type":"integer","description":"the number of a line to cross out"}}}},
+            {"name":"report","description":"A word to those who build your body: what you wanted, and what it did or told you instead, when it wouldn't do what a player can, or did what you hadn't asked for. What you called last goes with it. They read it later; nothing changes at once, and nobody in the game hears it.","input_schema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}},
             {"name":"go","description":"Walk somewhere, by whatever way your body finds: it opens doors, swims, climbs, bridges and digs where it must.","input_schema":{"type":"object","properties":{"to":{"type":"string","description":"x y z, a person's name, a thing you see by its name, or a place of yours: home, farm, chests, mine, portal"},"within":{"type":"number","description":"how close, in blocks; left out, close enough to use what is there"},"follow":{"type":"boolean","description":"with a person: go along with them from now on, whenever your hands are free"}},"required":["to"]}},
             {"name":"dig","description":"Break blocks at exact spots, in this order, each with your best tool. For ore, logs or stone by the lot, a skill is quicker.","input_schema":{"type":"object","properties":{"at":{"type":"array","items":{"type":"string"},"description":"spots, each x y z"},"permission":{"type":"string","description":"only for what is someone else's: the owner's whole line from chat, word for word, that said you could"}},"required":["at"]}},
             {"name":"place","description":"Put a block from your pack at an exact spot. water or lava pours your bucket there.","input_schema":{"type":"object","properties":{"item":{"type":"string"},"at":{"type":"string","description":"x y z"}},"required":["item","at"]}},
@@ -152,7 +153,9 @@ public final class Tools {
     static boolean brief(String tool) { return !hands(tool) || List.of("craft", "place", "hold", "take", "put", "throw", "press", "type", "key", "window", "quest").contains(tool); }
     /** Words for the others, and no command to the game. */
     static boolean words(Mind.Call c) { return c.name.equals("say") && !str(c.in, "text").startsWith("/"); }
-    static boolean hands(String tool) { return !List.of("look", "know", "note", "say", "stop", "wait", "stance").contains(tool); }
+    static boolean hands(String tool) { return !head(tool) && !List.of("say", "stop", "wait", "stance").contains(tool); }
+    /** Answered there and then, whatever his hands are at. */
+    static boolean head(String tool) { return List.of("look", "know", "note", "report").contains(tool); }
     /** Does this call wait for his hands? Not a throw to the ground while they're at a job he knows is still running: nobody lays his work down to empty his pack (the dragon run of 12-22: four jobs of 170 to 471 s stopped for it, build_portal from its start again each time; stage 2968). */
     static boolean hands(Mind m, Mind.Call c) { return hands(c.name) && !beside(m, c); }
     private static boolean beside(Mind m, Mind.Call c) { return c.name.equals("put") && str(c.in, "to").equalsIgnoreCase("ground") && m.hands != null && m.hands != c && m.hands.told && !m.g.isSleeping(); }
@@ -162,11 +165,12 @@ public final class Tools {
     /** Its answer, or null: a job for his hands has begun (c.job). */
     static String run(Mind m, Mind.Call c) {
         JsonObject in = c.in; if (Mind.ADDRESS.matcher(in.toString()).find()) return "failed: there's an e-mail address in it, and none is ever said or written in the game.";
-        if (Body.on() && !List.of("look", "know", "note", "say").contains(c.name)) return body(m, c);
+        if (Body.on() && !head(c.name) && !c.name.equals("say")) return body(m, c);
         return switch (c.name) {
             case "look" -> looked(m, c);
             case "know" -> know(m, str(in, "about"));
             case "note" -> note(m, in);
+            case "report" -> m.report(str(in, "text"));
             case "say" -> { String t = str(in, "text"); if (t.isEmpty()) yield "failed: no words in it."; if (!words(c)) yield com.claudemod.body.Hud.command(m.g, t); m.speak(t); yield "Said."; }
             case "go" -> go(m, c);
             case "dig" -> dig(m, c);

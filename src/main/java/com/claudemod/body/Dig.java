@@ -202,7 +202,7 @@ final class Dig implements Move {
         int hold(ClaudeEntity g, BlockHitResult h) {
             ServerLevel l = g.serverLevel(); BlockPos p = h.getBlockPos(); BlockState s = l.getBlockState(p); float step = s.getDestroyProgress(g, l, p); held = true; g.swing(InteractionHand.MAIN_HAND);
             if (wait > 0 && step < 1) return 0;
-            if (!p.equals(at) || with != g.getMainHandItem()) { off(g); at = p; with = g.getMainHandItem(); done = 0; g.gameMode.handleBlockBreakAction(p, Action.START_DESTROY_BLOCK, h.getDirection(), l.getMaxBuildHeight(), 0); if (l.getBlockState(p) == s) return 0; at = null; return 1; }
+            if (!p.equals(at) || with != g.getMainHandItem()) { off(g); at = p; with = g.getMainHandItem(); done = 0; g.gameMode.handleBlockBreakAction(p, Action.START_DESTROY_BLOCK, h.getDirection(), l.getMaxBuildHeight(), 0); if (l.getBlockState(p).is(s.getBlock()) /* (redstone ore lights up at the first blow: another state, and he took it for broken) */) return 0; at = null; return 1; }
             float was = done; if ((done += step) < 1) return 0;
             if (was < 1) g.gameMode.handleBlockBreakAction(p, Action.STOP_DESTROY_BLOCK, h.getDirection(), l.getMaxBuildHeight(), 0); boolean there = l.getBlockState(p) == s;
             if (there && waits(g)) return 0; // (it counts it all at the pace of now, off the ground a fifth, and breaks it by itself once that's enough: ServerPlayerGameMode.tick)

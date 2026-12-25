@@ -85,7 +85,13 @@ public final class ChestLedger {
     /** What lay in it as he closed it (the new body, Window.shut): the block of any window that keeps things. A double chest is one. */
     public static void saw(ClaudeEntity g, ServerLevel level, BlockPos p, Map<Item, Integer> in) {
         if (level.getBlockEntity(p) == null) return; BlockState s = level.getBlockState(p); if (s.getBlock() instanceof ChestBlock && s.getValue(ChestBlock.TYPE) != ChestType.SINGLE && knows(g, p.relative(ChestBlock.getConnectedDirection(s)))) p = p.relative(ChestBlock.getConnectedDirection(s));
-        if (in.isEmpty()) book(g).remove(p); else book(g).put(p.immutable(), new Entry(dim(level), in, level.getGameTime())); ClaudeMod.LOGGER.info("[Claude ledger] in the {} at {}: {} (ChestLedger.saw)", BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath(), p.toShortString(), in.isEmpty() ? "nothing" : names(in, 99));
+        book(g).put(p.immutable(), new Entry(dim(level), in, level.getGameTime())); ClaudeMod.LOGGER.info("[Claude ledger] in the {} at {}: {} (ChestLedger.saw)", BuiltInRegistries.BLOCK.getKey(s.getBlock()).getPath(), p.toShortString(), in.isEmpty() ? "nothing" : names(in, 99));
+    }
+
+    /** " (looked inside 4m ago: 22 sand)"; a double chest is one. Empty: he hasn't, as far as his book goes. */
+    public static String inside(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        BlockState s = level.getBlockState(p); if (!onBooksIn(g, p, level) && s.getBlock() instanceof ChestBlock && s.getValue(ChestBlock.TYPE) != ChestType.SINGLE) p = p.relative(ChestBlock.getConnectedDirection(s));
+        return onBooksIn(g, p, level) ? " (looked inside " + ago(level.getGameTime() - entry(g, p).seen()) + ": " + (entry(g, p).items().isEmpty() ? "empty" : names(entry(g, p).items(), 3)) + ")" : "";
     }
 
     private static void put(ClaudeEntity g, ServerLevel level, BlockPos p, Container box) {
@@ -227,7 +233,7 @@ public final class ChestLedger {
             if (!chest && level.getBlockEntity(p) instanceof AbstractFurnaceBlockEntity && g.myStations.contains(p)) { furnaceSaw(g, level, p); continue; } // a furnace of his: what's done in it, on his furnace book
             if (!chest && !known) continue; // a table of his
             if (!Perception.seesBlock(g, level, p)) continue; // out of sight: as he last saw it
-            if (!chest) { Entry was = b.get(p); forget(g, p, "is gone (he sees the spot)"); if (own != null) g.mind.set(p, null); if (on && (own != null || was != null)) com.claudemod.mind.Mind.of(g).event("[world] " + (own != null ? "Your " + own : "What you'd opened") + " at " + com.claudemod.mind.Job.xyz(p) + ", " + (int) Math.sqrt(p.distSqr(me)) + " off, isn't there any more." + (was == null ? "" : " In it when you last looked: " + names(was.items(), 99) + "."), true); Entry fe = furnaceBook(g).remove(p); if (fe != null) ClaudeMod.LOGGER.info("[Claude ledger] his furnace at {} is gone (he sees the spot): {} off his furnace book", p.toShortString(), names(fe.items(), 99)); open.remove(p); continue; } // (live 12:36 11-08: 5 cooked salmon read off a furnace gone from its spot, a 194-block trip each time, round in circles at it)
+            if (!chest) { Entry was = b.get(p); forget(g, p, "is gone (he sees the spot)"); if (own != null) g.mind.set(p, null); if (was != null && was.items().isEmpty()) was = null; if (on && (own != null || was != null)) com.claudemod.mind.Mind.of(g).event("[world] " + (own != null ? "Your " + own : "What you'd opened") + " at " + com.claudemod.mind.Job.xyz(p) + ", " + (int) Math.sqrt(p.distSqr(me)) + " off, isn't there any more." + (was == null ? "" : " In it when you last looked: " + names(was.items(), 99) + "."), true); Entry fe = furnaceBook(g).remove(p); if (fe != null) ClaudeMod.LOGGER.info("[Claude ledger] his furnace at {} is gone (he sees the spot): {} off his furnace book", p.toShortString(), names(fe.items(), 99)); open.remove(p); continue; } // (live 12:36 11-08: 5 cooked salmon read off a furnace gone from its spot, a 194-block trip each time, round in circles at it)
             if (on) continue; // (what's in it he knows from his own window)
             boolean openHere = level.getBlockEntity(p) instanceof ChestBlockEntity && ChestBlockEntity.getOpenCount(level, p) > 0 && Vec3.atCenterOf(p).distanceTo(g.getEyePosition()) <= 8;
             if (openHere) { look(g, level, p); open.add(p.immutable()); }

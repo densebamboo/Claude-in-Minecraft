@@ -361,4 +361,16 @@ final class PlaceStages {
         ClaudeBodyTest.check(!level.getBlockState(o.offset(6, -1, -4)).is(Blocks.SAND) && !level.getBlockState(o.offset(0, -1, -5)).is(Blocks.SAND) /* (the water ran in) */, "setup: nobody has dug anything"); String look = box(c, o); ClaudeBodyTest.check(look.contains("before") && look.substring(look.indexOf("before")).contains("sand at " + o.getX() + " " + (o.getZ() - 5)), "he watched that sand go, and a look no longer knows of it:\n" + look); ClaudeBodyTest.check(changed().isEmpty(), "nothing has changed there that he doesn't know of, and he's told:\n" + String.join("\n", changed()));
         fill(level, o.offset(-15, 0, 8), o.offset(15, 5, 8), Blocks.AIR); fill(level, o.offset(-10, 0, -12), o.offset(-2, 9, -4), Blocks.AIR); MindStages.done(stage, t, c, level, o, "nothing told"); return true;
     }
+    private static String heard = "";
+    /** Stage 3445 (main, 12-25, 00:36: chests to put in order, and `look` at "chest" gave him spots, not which of them he'd been in; one he'd found empty he opened again). One he has looked into, one he found empty, one he hasn't opened: the look says which, at a spot too, and after a restart. */
+    static boolean st3445(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 63200, c, h, level, mock); int k = t[0] - 20; if (k < 0) return true; BlockPos full = o.offset(-3, 0, -4), empty = o.offset(0, 0, -4), never = o.offset(3, 0, -4);
+        if (k == 0) { for (BlockPos p : java.util.List.of(full, empty, never)) level.setBlockAndUpdate(p, Blocks.CHEST.defaultBlockState()); com.claudemod.entity.life.ChestLedger.reset(c); com.claudemod.entity.life.ChestLedger.saw(c, level, full, java.util.Map.of(net.minecraft.world.item.Items.SAND, 22)); com.claudemod.entity.life.ChestLedger.saw(c, level, empty, java.util.Map.of());
+            com.claudemod.entity.life.ChestLedger.load(c, com.claudemod.entity.life.ChestLedger.save(c)); MindStages.lead(said -> { heard = said; return said.contains("which chests") ? MindStages.call("a1", "look", "\"at\":\"chest\"") + "," + MindStages.call("a2", "look", "\"at\":\"" + MindStages.xyz(empty) + "\"") : ""; }); }
+        if (k == 10) com.claudemod.llm.ChatListener.respond(mock[0], "which chests have you been in", false); if (k < 60) return true;
+        String list = heard.contains("{a1") ? heard.substring(heard.indexOf("{a1"), heard.indexOf("{a2")) : "", one = heard.contains("{a2") ? heard.substring(heard.indexOf("{a2")) : "";
+        java.util.function.Function<BlockPos, String> of = p -> { String x = list.substring(Math.max(0, list.indexOf(MindStages.xyz(p)))); int end = x.indexOf(MindStages.xyz(p.offset(3, 0, 0))); return end < 0 ? x : x.substring(0, end); };
+        ClaudeBodyTest.check(of.apply(full).contains("22 sand") && list.contains("looked inside") && list.split("looked inside").length == 3 && list.contains("empty"), "a look at chests doesn't say which he has been in: " + list); ClaudeBodyTest.check(one.contains("looked inside") && one.contains("empty"), "nor at that spot: " + one);
+        for (BlockPos p : java.util.List.of(full, empty, never)) level.removeBlock(p, false); com.claudemod.entity.life.ChestLedger.reset(c); MindStages.done(stage, t, c, level, o, list); return true;
+    }
 }

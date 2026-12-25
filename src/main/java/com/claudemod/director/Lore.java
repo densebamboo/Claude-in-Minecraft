@@ -74,8 +74,13 @@ public final class Lore {
     /** A recipe kind that isn't vanilla's (those read well off the game's own calls: Knowledge.card). */
     static boolean own(Recipe<?> r) { var k = BuiltInRegistries.RECIPE_TYPE.getKey(r.getType()); return k != null && !k.getNamespace().equals("minecraft"); }
 
-    private static Object readFor; private static List<Made> made = List.of();
-    /** Every recipe of another mod's kind, read once per data load: as the world starts, off the server's thread (ClaudeMod). Who needs them before that's done waits for it. */
+    private static Object readFor, asked; private static List<Made> made = List.of();
+    /** What his first question or craft would stand the server still for, read off its thread. Again when a mod puts its recipes in once the world is up: that threw the first reading away, and he paid for it all the same (12-24, 21:58:44: 14005, then 15142). */
+    public static void ahead(ServerLevel level) {
+        Object now = level.getRecipeManager().getRecipes(); if (now == asked) return; asked = now;
+        java.util.concurrent.CompletableFuture.runAsync(() -> { recipes(level); com.claudemod.body.Craft.load(level); ClientEcho.index(); }).exceptionally(e -> { ClaudeMod.LOGGER.warn("[Claude lore] the recipes couldn't be read ahead, the first one who asks reads them (Lore.ahead)", e); return null; });
+    }
+    /** Every recipe of another mod's kind, read once per data load (ahead). Who needs them before that's done waits for it. */
     public static synchronized List<Made> recipes(ServerLevel level) {
         var rm = level.getRecipeManager(); if (rm.getRecipes() == readFor) return made;
         long t0 = System.nanoTime(); List<Made> out = new ArrayList<>(); int unread = 0;

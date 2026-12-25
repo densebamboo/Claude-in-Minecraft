@@ -87,7 +87,8 @@ public final class Broken {
         Vec3 eye = g.getEyePosition(); var hit = g.level().clip(new ClipContext(eye, eye.add(g.getLookAngle().scale(g.blockInteractionRange())), ClipContext.Block.OUTLINE, s.is(Items.BUCKET) ? ClipContext.Fluid.SOURCE_ONLY : ClipContext.Fluid.NONE, g));
         BlockPos a = hit.getBlockPos(), b = a.relative(hit.getDirection()); return Map.of(a, g.level().getBlockState(a), b, g.level().getBlockState(b));
     }
-    public static void poured(ClaudeEntity g, Map<BlockPos, BlockState> aim) { aim.forEach((p, was) -> { if (g.level().getBlockState(p) != was) changed(g, p, was); }); }
+    /** Whether that click poured something or took it up. */
+    public static boolean poured(ClaudeEntity g, Map<BlockPos, BlockState> aim) { boolean any = false; for (var e : aim.entrySet()) if (g.level().getBlockState(e.getKey()) != e.getValue()) { changed(g, e.getKey(), e.getValue()); any = true; } return any; }
 
     /** What is another now than before the job, by his hand: what's gone, and what stands there that didn't. A cell he can't look at any more counts as he left it. */
     static String world(ClaudeEntity g, Job j) {

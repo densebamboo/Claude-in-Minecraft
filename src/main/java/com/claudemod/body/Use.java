@@ -11,6 +11,7 @@ import com.claudemod.ClaudeMod;
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.life.Harm;
 import com.claudemod.entity.life.Owners;
+import com.claudemod.mind.Broken;
 import com.claudemod.mind.Job;
 
 import net.minecraft.core.BlockPos;
@@ -105,7 +106,7 @@ final class Use implements Move {
             if (h.getType() == HitResult.Type.BLOCK && h.getBlockPos().equals(p) && h.getLocation().distanceToSqr(eye) <= r * r && Keys.before(g, eye, h.getLocation()) == null) { if (x == 0.5 && y == 0.5 && z == 0.5) return h; if (best == null) best = h; } }
         return best;
     }
-    /** What was in his hand had that click too, after what he aimed at. */ private String on; /** What the block showed before it. */ private com.claudemod.director.Shown.Read showed;
+    /** What was in his hand had that click too, after what he aimed at. */ private String on; /** And poured or took up something: whatever became of it since. */ private boolean poured; /** What the block showed before it. */ private com.claudemod.director.Shown.Read showed;
     /** The game got as far as what's in the hand with that click: the block took it for itself otherwise. */
     private static boolean reached; static { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.UseItemOnBlockEvent e) -> reached |= e.getUsePhase() == net.neoforged.neoforge.event.entity.player.UseItemOnBlockEvent.UsePhase.ITEM_AFTER_BLOCK); }
     /** One right-click as the game's client makes it: a hand after the other, the thing aimed at first, then what's in the hand. */
@@ -113,7 +114,7 @@ final class Use implements Move {
         for (InteractionHand hand : InteractionHand.values()) {
             Client c = Client.of(g); ItemStack held = g.getItemInHand(hand); if (who != null) { c.used(who, hand, held); Vec3 spot = Keys.aim(g, who).subtract(who.position()); InteractionResult r = who.interactAt(g, spot, hand); if (!r.consumesAction()) r = g.interactOn(who, hand); if (r.consumesAction()) { Keys.swung(g, hand, r); return true; } }
             else if (hit instanceof BlockHitResult b) { BlockState on = g.level().getBlockState(b.getBlockPos()); if (spares(g, held, b)) return false; if (!crouch || held.isEmpty()) c.used(on.getBlock(), on, b.getBlockPos(), b, hand, held); var ctx = new net.minecraft.world.item.context.UseOnContext(g, hand, b); reached = false; InteractionResult r = g.gameMode.useItemOn(g, g.level(), g.getItemInHand(hand), hand, b); if (reached) c.used(held.getItem(), ctx, held); if (r.consumesAction()) { Keys.swung(g, hand, r); return true; } if (r == InteractionResult.FAIL) return false; }
-            if (!g.getItemInHand(hand).isEmpty()) { if (spares(g, held, null)) return false; c.used(held.getItem(), hand, held); InteractionResult r = g.gameMode.useItem(g, g.level(), g.getItemInHand(hand), hand); if (r.consumesAction()) { if (who != null || block != null) on = Stacks.id(held.getItem()) + (hand == InteractionHand.MAIN_HAND ? " in your hand" : " in your other hand") + (g.isUsingItem() ? ", and that came up" : ""); Keys.swung(g, hand, r); return true; } } }
+            if (!g.getItemInHand(hand).isEmpty()) { if (spares(g, held, null)) return false; c.used(held.getItem(), hand, held); var pour = Broken.aim(g); InteractionResult r = g.gameMode.useItem(g, g.level(), g.getItemInHand(hand), hand); poured |= Broken.poured(g, pour); if (r.consumesAction()) { if (who != null || block != null) on = Stacks.id(held.getItem()) + (hand == InteractionHand.MAIN_HAND ? " in your hand" : " in your other hand") + (g.isUsingItem() ? ", and that came up" : ""); Keys.swung(g, hand, r); return true; } } }
         return false;
     }
 
@@ -147,7 +148,7 @@ final class Use implements Move {
         if (block != null && g.containerMenu != g.inventoryMenu) { c.boxed = g.containerMenu; c.had = Stacks.on(g); c.box = cell; /* (a ship's goes in no book of his: it isn't there next time) */ String whose = Owners.whose(g, block); if (whose != null) all.add("it's " + whose + "'s"); }
         if (on != null && c.over()) all.add("the click went on to the " + on + ", and what that opened lies on top: with an empty hand you'd have only what " + what + " opened");
         String up = Window.see(g); if (up.isEmpty() && block != null) all.addAll(lid(g.level(), block));
-        boolean same = !none && up.isEmpty() && (on != null || block != null) && all.stream().allMatch(hurt::equals), past = same && on != null && block != null; if (same) all.add(on == null ? "it took the click, and nothing changed on it that you can see" : (past ? "nothing changed on it: " : "") + "the click went on to the " + on); // (an axe with a shield in the other hand strips only crouched, AxeItem.playerHasShieldUseIntent: five times "right-clicked jungle_log. Your pack is as it was", main 12-24 23:57)
+        boolean same = !none && !poured && up.isEmpty() && (on != null || block != null) && all.stream().allMatch(hurt::equals), past = same && on != null && block != null; if (same) all.add(on == null ? "it took the click, and nothing changed on it that you can see" : (past ? "nothing changed on it: " : "") + "the click went on to the " + on); // (an axe with a shield in the other hand strips only crouched, AxeItem.playerHasShieldUseIntent: five times "right-clicked jungle_log. Your pack is as it was", main 12-24 23:57)
         String out = "right-clicked " + what + (full ? " with " + Stacks.id(stack.getItem()) + " in your hand, as none is free and your pack is full" : "") + (done > 1 ? " " + done + " times" : "") + (all.isEmpty() ? "" : ": " + String.join("; ", all)) + (up.isEmpty() ? "" : ". " + up); ClaudeMod.LOGGER.info("[Claude use] {} (Use.over)", out);
         if (none && up.isEmpty() && !why.isEmpty() && block == null && who == null) return End.done("you're full already: food " + g.getFoodData().getFoodLevel() + (hurt.isEmpty() ? "" : "; " + hurt));
         return past ? End.cant(out) : none && up.isEmpty() ? End.cant("the game does nothing with a right-click on " + what + " with " + (g.getMainHandItem().isEmpty() ? "an empty hand" : Stacks.id(g.getMainHandItem().getItem())) + (crouch ? ", crouched" : "") + (why.isEmpty() ? "" : ": " + why) + (hurt.isEmpty() ? "" : "; " + hurt)) : End.done(out);

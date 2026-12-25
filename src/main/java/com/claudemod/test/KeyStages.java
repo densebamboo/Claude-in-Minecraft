@@ -30,7 +30,7 @@ final class KeyStages {
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { com.claudemod.body.Body.test = true; at = -1; since = 0; wrong.clear(); out.clear(); } BlockPos o = MindStages.scene(t, 56050, c, h, level, mock);
         if (t[0] == 20) { c.mind = null; c.getInventory().clearContent(); c.setHealth(20); c.getFoodData().setFoodLevel(20); all = switch (stage[0]) { case 3434 -> keys(c, level, mock, o); case 3435 -> window(c, level, o); case 3436 -> command(c, level); case 3439 -> aimed(c, level, mock, o); case 3449 -> caged(c, level, o); default -> bed(c, level, o); };
-            MindStages.lead(said -> { for (int i = 0; i < all.size(); i++) if (said.contains("number " + i + "!")) return MindStages.call("k" + i, all.get(i).tool, all.get(i).in); return ""; }); }
+            MindStages.lead(said -> { for (int i = 0; i < all.size(); i++) if (said.contains("number " + i + "!") && result("k" + i) == null /* (once: in bed he's asked again, and the same click had him out) */) return MindStages.call("k" + i, all.get(i).tool, all.get(i).in); return ""; }); }
         if (t[0] < 30) return true;
         if (at >= 0) { int n = t[0] - since; if (n == 10) com.claudemod.llm.ChatListener.respond(mock[0], "number " + at + "!", false); if (n == 40 && amid != null) amid.run();
             top = Math.max(top, c.getY()); if (ground && !c.onGround() && c.getDeltaMovement().y > 0) leaps++; ground = c.onGround(); if (watch != null && gone == 0 && level.getBlockState(watch).isAir()) { gone = n; low = crouched; } crouched = c.isShiftKeyDown(); }

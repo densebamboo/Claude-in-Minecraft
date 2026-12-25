@@ -297,6 +297,8 @@ public final class Mind {
     public List<BlockPos> his() { return places().stream().filter(Place::his).map(Place::at).toList(); }
     /** A line of his own list (`note`), the spot it's about, null for none, and whether it comes with him into every world. He writes it, nobody else, and it never goes through a summary: his plan of 19 raw iron fell out of that, and he died for things long gone (the dragon run of 12-23, death 59). */
     record Note(String text, net.minecraft.core.GlobalPos at, boolean everywhere) { @Override public String toString() { return "\"" + text + "\"" + (everywhere ? " (everywhere)" : at == null ? "" : " (" + Job.xyz(at.pos()) + ", " + at.dimension().location().getPath() + ")"); } }
+    /** The one he crossed out last: its words are no more for the log than when it stood there. */
+    Note off;
     final List<Note> notes = new ArrayList<>(); private final java.util.Map<Note, Long> passed = new java.util.HashMap<>();
     /** The whole of it, "" for none. */
     public String list() { StringBuilder b = new StringBuilder(); int i = 0; for (Note n : notes) b.append(i == 0 ? "\nYour list: " : "; ").append(++i).append(". ").append(n); return b.isEmpty() ? "" : b.append(".").toString(); }
@@ -308,7 +310,7 @@ public final class Mind {
     /** That talk and his list, his to take from what he wants, or nothing; "" when nobody has said a word to him. */
     private String lately() { if (since.stream().allMatch(s -> s.startsWith(YOU))) return ""; String s = LATELY + "\n" + String.join("\n", since) + list() + "\nWhat of it do you want to hold on to, in this world or `everywhere`? `note` it in your own words, or leave it."; since.clear(); return s; }
     /** For the log: without that talk (it has it), and without what he keeps for every world. */
-    private String hush(String s) { int i = s.indexOf(LATELY); if (i >= 0) s = s.substring(0, i) + " (what was said lately, and his list)"; for (Note n : notes) if (n.everywhere) s = s.replace(n.text, "..."); return s; }
+    private String hush(String s) { int i = s.indexOf(LATELY); if (i >= 0) s = s.substring(0, i) + " (what was said lately, and his list)"; for (Note n : notes) if (n.everywhere) s = s.replace(n.text, "..."); return off != null && off.everywhere ? s.replace(off.text, "...") : s; }
     /** What it says of that way: the lines about a spot by it, and at a portal those about the world it leads to. (At the End portal he heard of the Nether each time, run 6; a mod's may lead to any.) */
     public String noted(List<BlockPos> way) { // (each once a visit: again only when no way of his has gone by it for five minutes. Eight times in 100 s round one house, 12-24 19:05)
         var l = (net.minecraft.server.level.ServerLevel) g.level(); BlockPos end = way.get(way.size() - 1); var gate = !com.claudemod.entity.life.FarSight.there(l, end.offset(-2, 0, -2), end.offset(2, 0, 2)) ? null : BlockPos.betweenClosedStream(end.offset(-2, -1, -2), end.offset(2, 2, 2)).map(p -> l.getBlockState(p).getBlock()).filter(b -> b instanceof net.minecraft.world.level.block.Portal).findFirst().orElse(null);

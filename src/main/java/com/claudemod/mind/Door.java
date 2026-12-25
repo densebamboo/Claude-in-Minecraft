@@ -67,6 +67,8 @@ final class Door {
     private static final java.util.Deque<Map<String, String>> answers = new java.util.concurrent.ConcurrentLinkedDeque<>();
     private static final Queue<String> asked = new ConcurrentLinkedQueue<>();
     private static volatile HttpServer http; private static volatile String broken; private static long triedAt;
+    /** His own list, for the one that keeps it for him over a shortening (play.mjs): he doesn't read it with every line of it that changes. */
+    static volatile String list;
     private static volatile String player, state = "", early; private static volatile boolean fresh, notes, shortened; private static volatile long beat, ticked, idleAt;
     private static volatile CompletableFuture<String> next;
     private Door() { }
@@ -136,13 +138,13 @@ final class Door {
             byte[] raw = x.getRequestBody().readNBytes(1 << 20); String body = new String(raw, StandardCharsets.UTF_8);
             if (path.equals("/ask")) { asked.add(Mind.esc(body)); send(x, 200, "{}"); return; }
             synchronized (Door.class) {
-                if (path.equals("/start") && who != null && (who.equals(player) || player == null || System.nanoTime() - beat > 15e9)) { player = who; state = ""; idleAt = 0; for (In i : open) i.cut = true; notes = !body.isEmpty(); fresh = true; }
+                if (path.equals("/start") && who != null && (who.equals(player) || player == null || System.nanoTime() - beat > 15e9)) { player = who; state = ""; list = null; idleAt = 0; for (In i : open) i.cut = true; notes = !body.isEmpty(); fresh = true; }
                 if (who == null || !who.equals(player)) { send(x, 409, "{\"error\":\"another session is playing him\"}"); return; }
                 beat = System.nanoTime();
             }
             switch (path) {
                 case "/start" -> { early = com.claudemod.director.Modpack.compared() ? null : com.claudemod.director.Modpack.game(); JsonObject o = new JsonObject(); o.addProperty("system", Tools.system()); o.addProperty("model", Config.MIND_MODEL.get()); o.addProperty("effort", Config.MIND_EFFORT.get()); send(x, 200, o.toString()); ClaudeMod.LOGGER.info("[Claude mind] a session sat down ({}, {})", Config.MIND_MODEL.get(), Config.MIND_EFFORT.get()); }
-                case "/beat" -> { String was = state; state = body.length() > 200 ? body.substring(0, 200) : body; if (!was.equals(state)) ClaudeMod.LOGGER.info("[Claude mind] the session {}", state.isEmpty() ? "can think again" : "can't think: " + state); send(x, 200, "{}"); }
+                case "/beat" -> { String was = state; state = body.length() > 200 ? body.substring(0, 200) : body; if (!was.equals(state)) ClaudeMod.LOGGER.info("[Claude mind] the session {}", state.isEmpty() ? "can think again" : "can't think: " + state); JsonObject o = new JsonObject(); if (list != null) o.addProperty("list", list); send(x, 200, o.toString()); }
                 case "/shortened" -> { shortened = true; send(x, 200, "{}"); }
                 case "/answer" -> { Map<String, String> a = new java.util.LinkedHashMap<>(); JsonParser.parseString(body).getAsJsonObject().entrySet().forEach(e -> a.put(e.getKey(), e.getValue().getAsString())); answers.addFirst(a); while (answers.size() > 20) answers.pollLast(); send(x, 200, "{}"); }
                 case "/next" -> {

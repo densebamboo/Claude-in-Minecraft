@@ -40,7 +40,7 @@ final class Dig implements Move {
             BlockPos q = Tools.xyz(Tools.str(in, "to")); if (q == null) return "failed: `to` is a spot, like 12 64 -30."; long n = (Math.abs(p.getX() - q.getX()) + 1L) * (Math.abs(p.getY() - q.getY()) + 1) * (Math.abs(p.getZ() - q.getZ()) + 1);
             return n > DigOut.MOST ? "failed: that's " + n + " blocks; " + DigOut.MOST + " is the most at a time." : new DigOut(p, q, with, Body.theirs(in), false).low(low); });
 
-    private final BlockPos at; private final String with; private final boolean theirs, foot; private boolean careful, says, low; private Walk walk, aside; private BlockState was; private int how;
+    private final BlockPos at; private final String with; private final boolean theirs, foot; private boolean careful, says, low; private Walk walk, aside; private BlockState was; private String named; private int how;
     Dig(BlockPos at, String with, boolean theirs) { this(at, with, theirs, false); }
     /** foot: he gets to it with nothing else broken and nothing set down. */
     Dig(BlockPos at, String with, boolean theirs, boolean foot) { this.at = at; this.with = with; this.theirs = theirs; this.foot = foot; }
@@ -58,18 +58,18 @@ final class Dig implements Move {
     /** Off that block, to where he still has it in sight, breaking and setting nothing. */
     static Walk aside(ClaudeEntity g, BlockPos at) { return new Walk(() -> at, 4, v -> !Collect.on(v, at) && sight(g, eye(g, v), at) != null, true, false).known(true); }
 
-    @Override public String now() { return walk != null ? walk.now() + " to dig" : "digging " + (was == null ? "" : Way.name(was) + " at ") + Job.xyz(at); }
-    @Override public End soon(ClaudeEntity g) { return was == null ? null : End.done("the " + Way.name(was) + " at " + Job.xyz(at) + (gets(was, g.getInventory().getItem(Math.max(0, tool(g, was, with)))) ? "" : ", which gives nothing with what's on you")); }
+    @Override public String now() { return walk != null ? walk.now() + " to dig" : "digging " + (was == null ? "" : named + " at ") + Job.xyz(at); }
+    @Override public End soon(ClaudeEntity g) { return was == null ? null : End.done("the " + named + " at " + Job.xyz(at) + (gets(was, g.getInventory().getItem(Math.max(0, tool(g, was, with)))) ? "" : ", which gives nothing with what's on you")); }
     @Override public double left(ClaudeEntity g) { double n = walk == null ? 0 : walk.left(g); return was == null || n < 0 ? -1 : n + wets(g, ticks(g, was, was.getDestroySpeed(g.level(), at), g.getInventory().getItem(Math.max(0, tool(g, was, with))))) * (1 - (at.equals(Body.of(g).left.at) ? Body.of(g).left.done : 0)); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         BlockState s = g.level().getBlockState(at);
         if (how == 0 && was != null && s.getBlock() != was.getBlock() && at.equals(Body.of(g).left.at)) how = 1; // (his button was on it till now: the game broke it in a tick of its own)
-        if (how > 0) return End.done(Way.name(was) + " at " + Job.xyz(at) + " is broken" + dropped(g));
+        if (how > 0) return End.done(named + " at " + Job.xyz(at) + " is broken" + dropped(g));
         if (how < 0) return End.cant("the game doesn't let you break the " + Way.name(s) + " at " + Job.xyz(at));
         boolean leaps = walk != null && !g.onGround() && !g.isInWater() && !g.onClimbable() || !g.onGround() && swims(g, g.position()); // (his way there comes first: in the jump to set a block under himself he saw the ore, dug at it, came down on no block and began again, 103 times)
         BlockHitResult h = leaps || walk != null && g.isInWater() && sight(g, eyes(g, g.position()), at) == null /* (swimming flat he saw it, let go, and his eyes were a block higher: out of reach again, at every step of the dive) */ ? null : sight(g, low ? eyes(g, g.position()) : g.getEyePosition(), at);
-        if ((was == null || s.getBlock() != was.getBlock()) && (h != null || Way.seen(g, at))) { String no = no(g, s); if (no != null) return s.isAir() && says ? End.done(no) : End.cant(no); if (was == null && wet(g)) { near = true; walk = null; } /* (now he knows what it is, and how long afloat) */ was = s; slow(g); }
+        if ((was == null || s.getBlock() != was.getBlock()) && (h != null || Way.seen(g, at))) { String no = no(g, s); if (no != null) return s.isAir() && says ? End.done(no) : End.cant(no); if (was == null && wet(g)) { near = true; walk = null; } /* (now he knows what it is, and how long afloat) */ was = s; named = Way.name(g, at); slow(g); }
         if (careful && (aside != null || h != null && Collect.on(g, at) && !Tidy.shallow(g, at))) { if (aside == null) aside = aside(g, at); if (aside.tick(g, k) == null) return null; careful = false; aside = null; if (says && Collect.on(g, at)) Body.tell(g, "You stand on the " + Way.name(s) + " at " + Job.xyz(at) + " yourself, with no spot to step aside to: it breaks, and you go down with it, " + Tidy.deep(g, at) + ".", true); return says || !Collect.on(g, at) || !Way.seen(g, at.below()) ? null : End.cant("you stand on it, with no way off and no ground close under it: `dig` that one alone and you go down with it"); }
         BlockHitResult leaf = h != null || leaps ? null : through(g, low ? eyes(g, g.position()) : g.getEyePosition(), at, theirs); if (h != null || leaf != null) { BlockPos p = (h != null ? h : leaf).getBlockPos(); var on = Harm.on(g, p); if (on != null) return End.cant(on.getName().getString() + " stands on the " + Way.name(g.level().getBlockState(p)) + " at " + Job.xyz(p)); }
         if (low && (h != null || leaf != null)) { k.sneak = true; if (!g.isShiftKeyDown() && !g.isPassenger()) { walk = null; return null; } }
@@ -184,7 +184,7 @@ final class Dig implements Move {
     }
     static boolean gets(BlockState s, ItemStack t) { return !s.requiresCorrectToolForDrops() || t.isCorrectToolForDrops(s); }
     /** That thing goes by that name; "": an empty hand. */
-    static boolean named(ItemStack t, String name) { var k = BuiltInRegistries.ITEM.getKey(t.getItem()); return name.isEmpty() ? t.isEmpty() : !t.isEmpty() && (k.getPath().equalsIgnoreCase(name.replace(' ', '_')) || k.toString().equalsIgnoreCase(name) || t.getHoverName().getString().equalsIgnoreCase(name)); }
+    static boolean named(ItemStack t, String name) { return name.isEmpty() ? t.isEmpty() : Stacks.is(t, name); }
     /** Ticks from one block of that kind to the next with that in his hand, standing on dry ground (Player.getDigSpeed, BlockStateBase.getDestroyProgress, Button). shortcut: haste and fatigue left out, they only sway what a way is reckoned to cost. */
     static double ticks(ClaudeEntity g, BlockState s, float hard, ItemStack t) {
         double[] f = {t.getDestroySpeed(s)}; if (f[0] > 1) t.forEachModifier(EquipmentSlot.MAINHAND, (a, x) -> { if (a.is(Attributes.MINING_EFFICIENCY)) f[0] += x.amount(); });

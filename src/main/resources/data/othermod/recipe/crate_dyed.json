@@ -1,0 +1,7 @@
+{
+  "neoforge:conditions": [{"type": "neoforge:item_exists", "item": "othermod:crate"}],
+  "type": "othermod:big_crate",
+  "key": {"D": {"tag": "c:dyes"}, "P": {"item": "minecraft:paper"}},
+  "pattern": ["DP"],
+  "result": {"id": "othermod:crate", "components": {"minecraft:base_color": "red"}}
+}

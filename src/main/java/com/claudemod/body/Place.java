@@ -28,11 +28,11 @@ final class Place implements Move {
         "{\"type\":\"object\",\"properties\":{\"item\":{\"type\":\"string\",\"description\":\"the block; to have it stand a certain way, as in /setblock: oak_stairs[facing=east,half=top], candle[candles=3]\"},\"at\":{\"type\":\"string\",\"description\":\"x y z; left out: beside you, wherever there's room\"}},\"required\":[\"item\"]}",
         (m, in) -> {
             BlockPos q = Tools.xyz(Tools.str(in, "at")); if (q == null && in.has("at")) return "failed: `at` is a spot, like 12 64 -30.";
-            String[] w = Tools.str(in, "item").split("(?=\\[)", 2); ResourceLocation id = ResourceLocation.tryParse(w[0].trim().toLowerCase(java.util.Locale.ROOT).replace(' ', '_'));
-            if (id == null || !(BuiltInRegistries.ITEM.get(id) instanceof BlockItem b)) return "failed: " + w[0] + " isn't a block. What isn't one, `use` is for.";
+            String[] w = Tools.str(in, "item").split("(?=\\[)", 2); String n = w[0].trim(); ResourceLocation id = ResourceLocation.tryParse(n.toLowerCase(java.util.Locale.ROOT).replace(' ', '_')); int slot = slot(m.g, s -> Stacks.is(s, n));
+            if (!((id != null && BuiltInRegistries.ITEM.get(id) instanceof BlockItem i ? i : slot < 0 ? null : m.g.getInventory().getItem(slot).getItem()) instanceof BlockItem b)) return "failed: " + w[0] + " isn't a block, nor is anything on you that's called so. What isn't one, `use` is for.";
             BlockPos p = q != null ? q : Station.room(m.g, new ItemStack(b)); if (p == null) return "failed: there's no room beside you to set " + w[0] + " down.";
-            if (w.length == 1) return new Place(p, b, s -> true, w[0]);
-            try { var r = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), BuiltInRegistries.BLOCK.getKey(b.getBlock()) + w[1], false); Predicate<BlockState> is = s -> r.properties().entrySet().stream().allMatch(e -> s.hasProperty(e.getKey()) && s.getValue(e.getKey()).equals(e.getValue())); Place put = new Place(p, b, s -> is.test(s) || PlaceAim.growsInto(s, r.blockState()), w[0] + w[1]); put.all = is; return put; }
+            if (w.length == 1) return new Place(p, b, s -> true, w[0]).called(n);
+            try { var r = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), BuiltInRegistries.BLOCK.getKey(b.getBlock()) + w[1], false); Predicate<BlockState> is = s -> r.properties().entrySet().stream().allMatch(e -> s.hasProperty(e.getKey()) && s.getValue(e.getKey()).equals(e.getValue())); Place put = new Place(p, b, s -> is.test(s) || PlaceAim.growsInto(s, r.blockState()), w[0] + w[1]); put.all = is; return put.called(n); }
             catch (CommandSyntaxException e) { return "failed: " + e.getMessage(); }
         });
 
@@ -43,6 +43,10 @@ final class Place implements Move {
     /** ok: how it's to stand. foot: he gets to it with nothing broken and nothing else set down. */
     Place(BlockPos at, BlockItem item, Predicate<BlockState> ok, String what, boolean foot) { this.foot = foot; this.at = at; this.item = item; this.ok = ok; this.what = what; }
 
+    /** Only one of that name: an item's id fits all of its kind, what a stack bears (its wood, its colour) that one. */
+    private Place called(String name) { called = name; return this; }
+    private String called;
+    private boolean is(ItemStack t) { return t.is(item) && (called == null || Stacks.is(t, called)); }
     /** Only from where that holds. */
     Place only(Predicate<Vec3> from) { only = from; return this; }
     private Predicate<Vec3> only = v -> true;
@@ -54,10 +58,10 @@ final class Place implements Move {
     @Override public End tick(ClaudeEntity g, Keys k) {
         BlockState s = g.level().getBlockState(at); String spot = Job.xyz(at);
         if (how > 0 && !all.test(s)) how = 0; // (one of three candles)
-        if (how > 0) return End.done(Way.name(s) + " stands at " + spot + (s.getValues().isEmpty() || !Boolean.TRUE.equals(opens) && Direction.Plane.HORIZONTAL.stream().noneMatch(d -> g.level().getBlockState(at.relative(d)).is(s.getBlock())) ? "" : " " + s.toString().substring(s.toString().indexOf('[')))); // (how it goes with what's beside it, he judges)
+        if (how > 0) return End.done(Way.name(g, at) + " stands at " + spot + (s.getValues().isEmpty() || !Boolean.TRUE.equals(opens) && Direction.Plane.HORIZONTAL.stream().noneMatch(d -> g.level().getBlockState(at.relative(d)).is(s.getBlock())) ? "" : " " + s.toString().substring(s.toString().indexOf('[')))); // (how it goes with what's beside it, he judges)
         if (how < 0) return End.cant("the game doesn't let you set " + what + " down at " + spot);
-        End there = Way.seen(g, at) && s.getBlock().asItem() == item && ok.test(s) ? End.done(Way.name(s) + " stands at " + spot + " already") : null; // (what's already so is done: what he ordered behind it goes on)
-        int slot = slot(g, t -> t.is(item)); if (slot < 0) return there != null ? there : End.cant("there's no " + Job.id(item) + " on you");
+        End there = Way.seen(g, at) && s.getBlock().asItem() == item && ok.test(s) && is(Way.item(g, at)) ? End.done(Way.name(g, at) + " stands at " + spot + " already") : null; // (what's already so is done: what he ordered behind it goes on)
+        int slot = slot(g, this::is); if (slot < 0) return there != null ? there : End.cant("there's no " + (called == null ? Job.id(item) : called) + " on you");
         ItemStack t = g.getInventory().getItem(slot); boolean thin = item.getBlock().defaultBlockState().getCollisionShape(g.level(), at).isEmpty(); Entity by = thin ? null : in(g, at); // (a torch has nobody in its way, not even the sand that falls through there)
         if (opens == null && at.closerToCenterThan(g.position(), 8)) { opens = false; for (Direction d : Direction.values()) if (ClaudeEntity.usableBlock(g.serverLevel(), at.relative(d))) { opens = true; Vec3 on = Vec3.atCenterOf(at).relative(d, 0.5); any &= PlaceAim.predict(g, g.serverLevel(), g.getEyePosition(), at, t, at.relative(d), d.getOpposite(), on, true) == PlaceAim.predict(g, g.serverLevel(), g.getEyePosition(), at, t, at.relative(d), d.getOpposite(), on, false); } if (!any) walk = null; } // (cobblestone comes out the same either way)
         BlockHitResult h = by == g || !only.test(g.position()) ? null : click(g, g.getEyePosition(), g.getEyeHeight(), at, t, ok, any);
@@ -67,7 +71,7 @@ final class Place implements Move {
         if (jumps < 40 && by == g && at.equals(g.blockPosition()) && s.canBeReplaced() && g.level().noCollision(g, g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(Vec3.atBottomCenterOf(at.above())))) { jumps++; walk = null; up(g, k, at); return null; } // (two seconds of it: on honey he doesn't get that high, and steps aside)
         Vec3 over = (g.onGround() || g.isInWater()) && leans < 40 ? edge(g, g.position(), t) : null; if (over != null) { leans++; walk = null; if (over.y > g.getY() + 0.6) up(g, k, g.blockPosition()); else { k.walk = over.subtract(g.position()).multiply(1, 0, 1); k.sneak = true; } return null; }
         if (Way.seen(g, at)) {
-            if (!s.canBeReplaced() && Direction.stream().allMatch(f -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at).relative(f, 2), at, t, at, f, Vec3.atCenterOf(at).relative(f, 0.5)) == null)) { BlockPos free = there != null ? null : Station.room(g, t); return there != null ? there : End.cant(Way.name(s) + " stands at " + spot + (free == null ? "" : "; free beside you is " + Job.xyz(free))); }
+            if (!s.canBeReplaced() && Direction.stream().allMatch(f -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at).relative(f, 2), at, t, at, f, Vec3.atCenterOf(at).relative(f, 0.5)) == null)) { BlockPos free = there != null ? null : Station.room(g, t); return there != null ? there : End.cant(Way.name(g, at) + " stands at " + spot + (free == null ? "" : "; free beside you is " + Job.xyz(free))); }
             if (Direction.stream().allMatch(d -> g.level().getBlockState(at.relative(d)).getShape(g.level(), at.relative(d)).isEmpty())) return End.cant("there's nothing beside " + spot + " to set it against");
             if (s.canBeReplaced() && !item.getBlock().defaultBlockState().canSurvive(g.level(), at) && Direction.stream().allMatch(d -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at), at, t, at.relative(d), d.getOpposite(), Vec3.atCenterOf(at).relative(d, 0.5)) == null)) return End.cant(what + " doesn't hold at " + spot + ", by the game's own rule for it" + (Way.seen(g, at.below()) ? ": under it is " + Way.name(g.level().getBlockState(at.below())) : ""));
         }

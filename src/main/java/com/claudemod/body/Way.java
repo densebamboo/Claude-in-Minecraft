@@ -220,6 +220,13 @@ final class Way {
         for (int[] d : new int[][] {{dx, 0}, {0, dz}}) if (what == null && (d[0] != 0 || d[1] != 0) && cell(near.x + d[0], near.y, near.z + d[1]).kind == Kind.AIR) what = "the ground ends there, toward " + (near.x + d[0]) + " " + near.y + " " + (near.z + d[1]);
         return "no way there " + (foot ? "on foot " : "") + "over what you've seen: " + (what == null ? "it's cut off from there" : what) + ". The nearest you'd get is " + near.x + " " + near.y + " " + near.z + ", " + Math.round(Math.sqrt(goal.distToLowCornerSqr(near.x, near.y, near.z))) + " blocks from it" + (breath ? ". There's more under water, farther than one breath takes you there and back" : "") + (tight != null ? ". At " + Job.xyz(tight) + " the water is one block high: you'd fit through swimming flat, and for that you're too hungry" : "") + steep;
     }
+    /** The block there as a stack of its item, with what a mod's keeps of its own that shows on it: its wood, its colour. (What an anvil wrote on it shows only in its window.) */
+    static net.minecraft.world.item.ItemStack item(ClaudeEntity g, BlockPos p) {
+        BlockState s = g.level().getBlockState(p); var plain = new net.minecraft.world.item.ItemStack(com.claudemod.director.Knowledge.looks(s.getBlock())); if (!s.hasBlockEntity()) return plain;
+        try { var i = s.getCloneItemStack(new net.minecraft.world.phys.BlockHitResult(p.getCenter(), Direction.UP, p, false), g.level(), p, g); return i.is(plain.getItem()) && !i.has(net.minecraft.core.component.DataComponents.CUSTOM_NAME) ? i : plain; } catch (RuntimeException | LinkageError e) { return plain; } // (a mod's own rule that trips over it)
+    }
+    /** What stands there, by the name that item bears. */
+    static String name(ClaudeEntity g, BlockPos p) { var i = item(g, p); String n = i.getHoverName().getString(); return n.equals(i.getItem().getDefaultInstance().getHoverName().getString()) ? name(g.level().getBlockState(p)) : n.strip().toLowerCase(java.util.Locale.ROOT); }
     static String name(BlockState s) { return com.claudemod.director.Knowledge.looks(s.getBlock()).getName().getString().replaceAll("%(\\d+\\$)?s", "").strip().toLowerCase(java.util.Locale.ROOT); } // (a mod's that leaves room for its wood: "%s%scopper chest")
 
     /** How many ticks from there, as far as he can tell: a run and a climb or a fall, and the rock he has seen lies between (`rock`), dug the straightest way. A little less than that rock, by a fifth or five seconds of it:

@@ -278,7 +278,7 @@ public final class Walk implements Move {
         low = a.c.low || b.c.low || a.y == b.y && a.c.floor > a.y + 0.2 && new Way(g).roof(b.x, a.y, b.z) < a.c.floor + 1.8; k.sneak = low; if (work(g, k, at.step)) return;
         if (g.onClimbable() && a.x == b.x && a.z == b.z || g.onClimbable() && (b.c.floor > g.getY() - 0.6 || b.c.kind == Way.Kind.CLIMB)) { if (stuck(g, at, 20)) held(g, a, b); else climb(g, k, a, b); return; }
         if (back != null) { // (first the run-up)
-            Vec3 d = back.subtract(g.position()); bestAt = g.tickCount; if (d.horizontalDistance() < 0.3 || !g.onGround()) back = null; else { k.walk = new Vec3(d.x, 0, d.z); return; }
+            Vec3 d = back.subtract(g.position()); bestAt = g.tickCount; if (d.horizontalDistance() < 0.3 || !g.onGround()) back = null; else { k.walk = new Vec3(d.x, 0, d.z); k.sneak |= d.dot(g.getDeltaMovement().multiply(1, 0, 1)) < 0; return; } // (what's left of his speed takes him the other way still, over the edge behind his shield: 3331)
         }
         if (stuck(g, at, 20)) { held(g, a, b); return; }
 

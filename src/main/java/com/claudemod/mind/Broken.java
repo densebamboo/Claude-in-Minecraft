@@ -92,14 +92,15 @@ public final class Broken {
 
     /** What is another now than before the job, by his hand: what's gone, and what stands there that didn't. A cell he can't look at any more counts as he left it. */
     static String world(ClaudeEntity g, Job j) {
-        Map<String, Integer> gone = new LinkedHashMap<>(), set = new LinkedHashMap<>(); Map<String, BlockPos> first = new HashMap<>(); Level level = g.level();
+        Map<String, Integer> gone = new LinkedHashMap<>(), set = new LinkedHashMap<>(); Map<String, BlockPos> first = new HashMap<>(), dug = new HashMap<>(); Level level = g.level();
         j.world.forEach((at, was) -> { BlockState now = at.dimension() == level.dimension() && level.isLoaded(at.pos()) ? level.getBlockState(at.pos()) : null;
             if (now != null && now.is(was.getBlock()) && (!(now.getBlock() instanceof LiquidBlock) || now.getFluidState().isSource() == was.getFluidState().isSource())) return; // (a slab with water in it is still that slab)
-            if (stands(was) && !half(j, at, was)) gone.merge(Knowledge.id(was.getBlock()), 1, Integer::sum);
+            if (stands(was) && !half(j, at, was)) { String k = Knowledge.id(was.getBlock()); gone.merge(k, 1, Integer::sum); dug.putIfAbsent(k, at.pos()); }
             if (now != null && j.put.contains(at) /* (gravel that came down into it, water that ran in: not by his hand) */ && stands(now) && !passing(g, at.pos()) /* (left says those) */ && now.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF).orElse(null) != DoubleBlockHalf.UPPER && now.getOptionalValue(BlockStateProperties.BED_PART).orElse(null) != BedPart.HEAD) { /* (a door, a bed: one) */ String k = Knowledge.id(now.getBlock()); set.merge(k, 1, Integer::sum); first.putIfAbsent(k, at.pos()); } });
-        return gone.isEmpty() && set.isEmpty() ? "" : " Changed by your hand: " + (gone.isEmpty() ? "" : some(gone.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).toList(), ", ") + " gone") + (gone.isEmpty() || set.isEmpty() ? "" : "; ")
-                + (set.isEmpty() ? "" : some(set.entrySet().stream().map(e -> e.getValue() + " " + e.getKey() + (e.getValue() > 1 ? " (the first at " : " (at ") + Job.xyz(first.get(e.getKey())) + ")").toList(), ", ") + " set") + ".";
+        return gone.isEmpty() && set.isEmpty() ? "" : " Changed by your hand: " + (gone.isEmpty() ? "" : at(gone, dug) + " gone") + (gone.isEmpty() || set.isEmpty() ? "" : "; ")
+                + (set.isEmpty() ? "" : at(set, first) + " set") + ".";
     }
+    private static String at(Map<String, Integer> n, Map<String, BlockPos> first) { return some(n.entrySet().stream().map(e -> e.getValue() + " " + e.getKey() + (e.getValue() > 1 ? " (the first at " : " (at ") + Job.xyz(first.get(e.getKey())) + ")").toList(), ", "); }
     /** The other half of a door or a bed that counts already. */
     private static boolean half(Job j, GlobalPos at, BlockState s) { BlockPos o = s.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF).orElse(null) == DoubleBlockHalf.UPPER ? at.pos().below() : s.getOptionalValue(BlockStateProperties.BED_PART).orElse(null) == BedPart.HEAD ? at.pos().relative(net.minecraft.world.level.block.BedBlock.getConnectedDirection(s)) : null; return o != null && j.world.containsKey(GlobalPos.of(at.dimension(), o)); }
     /** What he put down only for now, in this job or before it, and still stands: the temporary blocks' own list (TempLedger) says which. 103 went down in an evening, and for 80 no line says they came back up (audit 12-22, 3). At a job's end what he hasn't heard of, cell by cell; in his look at himself how much of it, and the nearest; taking it up is his to say. */

@@ -30,7 +30,7 @@ final class DoingsStages {
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { Body.test = true; no.clear(); mark = woken = dug = 0; crouched = false; }
-        try { return stage[0] == 3384 ? points(stage, t, c, h, level, mock) : stage[0] == 3385 ? digs(stage, t, c, h, level, mock) : stage[0] == 3387 ? eyes(stage, t, c, h, level, mock) : his(stage, t, c, h, level, mock); } catch (AssertionError e) { Body.test = false; mock[0].setShiftKeyDown(false); throw e; }
+        try { return stage[0] == 3384 ? points(stage, t, c, h, level, mock) : stage[0] == 3385 ? digs(stage, t, c, h, level, mock) : stage[0] == 3387 ? eyes(stage, t, c, h, level, mock) : stage[0] == 3388 ? walled(stage, t, c, h, level, mock) : his(stage, t, c, h, level, mock); } catch (AssertionError e) { Body.test = false; mock[0].setShiftKeyDown(false); throw e; }
     }
     private static void put(ServerLevel level, BlockPos p, Block b) { level.setBlock(p, b.defaultBlockState(), 2); }
     /** There, and looking at that: a player's own game sends where he stands and looks each tick. */
@@ -93,6 +93,22 @@ final class DoingsStages {
         if (n == 440) { level.getServer().getPlayerList().remove(other); other = null; p.setGameMode(GameType.SURVIVAL); p.getAbilities().invulnerable = false; p.invulnerableTime = 0; } if (n == 480) { p.hurt(level.damageSources().fall(), 3); if (p.getHealth() > p.getMaxHealth() - 2) no.add("setup: the fall didn't hurt"); }
         if (n == 520) { p.setHealth(p.getMaxHealth()); com.claudemod.llm.ChatListener.respond(p, "ow", false); } if (n < 580) return true; String all = MindStages.api.all(); if (!all.contains("with fall")) no.add("they fell, three health, before his eyes: he heard " + all);
         Body.test = false; ClaudeBodyTest.check(no.isEmpty(), no.size() + " wrong: " + String.join(" ## ", no)); MindStages.rules(); MindStages.done(stage, t, c, level, o, "his eyes go to who comes into sight and to who does something, and he hears of a fall: " + all.replace("\n", " | ")); return true;
+    }
+
+    /**
+     * Stage 3388 (main, 12-25, 03:35: he filled the holes in a tunnel's wall, with the user in one of them, and heard nothing of it): they stand in a niche and ask for the hole to be filled. As his block takes them out of his sight he hears whom it hides, once, and where their name tag is.
+     * A minute later they speak from in there: with it comes where he sees the tag; not with the next thing they say.
+     */
+    private static boolean walled(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 59300, c, h, level, mock); if (t[0] < 20) return true; ServerPlayer p = mock[0]; int n = t[0]; BlockPos in = o.offset(0, 0, 5); stand(p, level, in, c.getEyePosition());
+        if (n == 20) {
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-4, 0, 4), o.offset(4, 4, 7))) if (q.getX() != o.getX() || q.getY() > o.getY() + 1 || q.getZ() > in.getZ()) put(level, q, Blocks.STONE); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 8));
+            MindStages.lead(said -> said.contains("that hole") ? MindStages.call("b1", "build", "\"blocks\":[\"" + MindStages.xyz(o.offset(0, 0, 4)) + " cobblestone\",\"" + MindStages.xyz(o.offset(0, 1, 4)) + " cobblestone\"]") : "");
+        }
+        if (n == 60) com.claudemod.llm.ChatListener.respond(p, "fill that hole for me", false); if (n == 400) { if (!level.getBlockState(o.offset(0, 1, 4)).is(Blocks.COBBLESTONE)) no.add("setup: the hole isn't filled"); hears("his block hides them", "stands between you and " + p.getGameProfile().getName(), "name tag", MindStages.xyz(in)); }
+        if (n == 1700) { since(); com.claudemod.llm.ChatListener.respond(p, "hello from in here", false); } if (n == 1740) { hears("they speak from behind the wall", "hello from in here", "name tag", MindStages.xyz(in)); com.claudemod.llm.ChatListener.respond(p, "did you hear me", false); }
+        if (n < 1780) return true; var l = since(); if (l.stream().anyMatch(s -> s.contains("name tag"))) no.add("the tag again, 2 s later: " + l); int told = MindStages.api.all().split("stands between you and", -1).length - 1; if (told > 1) no.add("told " + told + " times that his block hides them");
+        Body.test = false; ClaudeBodyTest.check(no.isEmpty(), no.size() + " wrong: " + String.join(" ## ", no)); MindStages.rules(); MindStages.done(stage, t, c, level, o, "he knows whom he walls in: " + String.join(" // ", MindStages.api.heard).replace("\n", " | ")); return true;
     }
 
     /** Stage 3386 (the user, 03:20: "yeah he should also be able to do the same kidn of things"): crouching twice and tapping a block with `key`: their game gets the crouch, the swing and the cracks, the block still stands, and the log has a line of it, as nothing broke and nobody was hurt. */

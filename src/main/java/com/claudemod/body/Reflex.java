@@ -155,7 +155,7 @@ public final class Reflex {
         Body.tell(p, "Job " + j.id + " (" + j.what + ") got no turn for " + lost / 20 + " of its " + (p.tickCount - j.began) / 20 + " s: " + does + ". You're " + Math.round(p.position().distanceTo(left)) + " blocks from where that began, " + Fight.at(left) + "." + (on.isEmpty() ? "" : " On you: " + on + ".") + " It goes on when that's over, unless you stop it." + (dies || flees ? " Ordered again, it goes on at once." : ""), true);
     }
     /** He ordered that under his mark and with one on him already (a fight: under his mark): the later word counts, and the more exact one. What was in line before counts for nothing here. */
-    /** What he has ordered since he heard of it goes ahead of his body, in lava, in fire and out of breath as with what's after him. (The user, 12-23: "the body needs to let him save himself from drowning lol") */
+    /** What he has ordered since he heard of it goes ahead of his body, in lava, in fire and out of breath as with what's after him. */
     private boolean knew(int heard) { return heard > 0 && Body.of(p).move != null && Body.of(p).asked > heard && Body.of(p).read >= heard /* (said while the word on it was still on its way to him, it's no answer to it) */; }
     /** Since when he has heard of what he's in (0: nothing), and when he last was in it. */
     private int heard, calm;

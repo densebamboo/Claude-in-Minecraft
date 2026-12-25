@@ -98,7 +98,7 @@ public final class Body {
 
     /** Where he last looked about him: what's next to him as he goes by he has seen, asked for or not. (The roof of his own tunnel he hadn't, 12-25 00:12:24) */
     private BlockPos around;
-    /** Ore he has come to see and hasn't been told of. (Main, 12-25 03:07:13, "missed another iron": it showed behind the one he took) */
+    /** Ore he has come to see and hasn't been told of. (Main, 12-25: it showed behind the one he took, and he went on past it) */
     final java.util.Set<BlockPos> ore = new java.util.LinkedHashSet<>();
     /** What of it still stands, for a job's end; "" for none. */
     public static String ore(ClaudeEntity g) { if (!on()) return ""; Body b = of(g); b.look(); var l = b.ore.stream().filter(p -> g.level().isLoaded(p) && g.level().getBlockState(p).is(net.neoforged.neoforge.common.Tags.Blocks.ORES)).toList(); b.ore.clear(); return l.isEmpty() ? "" : " Ore new to your eyes: " + Way.names(g, l) + "."; }
@@ -122,7 +122,7 @@ public final class Body {
     /** What his body does that his order hasn't asked for, each kind for as long as it goes on. */
     private final Map<String, Own> own = new java.util.TreeMap<>();
     private static final class Own { int ticks, untold, last, whyAt = -99; String why; boolean said; }
-    /** What his order pressed against what was pressed in the end: the rest is his body's own doing, and he knows of it, whoever pressed it and whether or not that one says why (Reflex.does): a word after 2 s, and in his line about himself as long as it lasts (feels). (The user, 12-23, 13:12: he stood crouched for 20 s and said "standing tall".) */
+    /** What his order pressed against what was pressed in the end: the rest is his body's own doing, and he knows of it, whoever pressed it and whether or not that one says why (Reflex.does): a word after 2 s, and in his line about himself as long as it lasts (feels). (12-23: he stood crouched for 20 s and told them he didn't.) */
     private void own(Keys his, Keys k, boolean waits) {
         boolean go = goes(k), went = goes(his);
         own(k.jump ? "you jump" : "you hold back a jump", k.jump != his.jump); own("what you were doing waits", waits);

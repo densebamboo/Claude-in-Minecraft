@@ -108,7 +108,7 @@ public final class Walk implements Move {
         return null;
     }
     private int sat; private double went; private Vec3 trod; private BlockPos top;
-    /** A way that went far round, or up and over: he was there, so he knows where it led. (Main, 12-23: over the guild's roof, and he said "nope".) */
+    /** A way that went far round, or up and over: he was there, so he knows where it led. (12-23: over a roof, and asked about it he knew nothing of it.) */
     private String led(ClaudeEntity g) {
         double line = Math.sqrt(from.distSqr(g.blockPosition())); int up = top.getY() - Math.max(from.getY(), g.getBlockY()); boolean over = up > 6; return !over && (went < 2 * line || went - line < 16) ? "" : "the way led " + (over ? "over " + Job.xyz(top) + ", " + up + " up and down again, " : "") + Math.round(went) + " blocks for " + Math.round(line);
     }

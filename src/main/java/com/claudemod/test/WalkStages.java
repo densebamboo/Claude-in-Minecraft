@@ -151,7 +151,7 @@ final class WalkStages {
         List<Leg> l = new ArrayList<>(); BlockState stone = Blocks.STONE.defaultBlockState();
         if (stage == 3210) { // the ground
             l.add(leg("open", o.offset(-15, 0, 0), o.offset(15, 0, 0), run(30), () -> { }));
-            // (main, 12-23 12:59:08: held at 192.72 80.71 -355.14, in a web beside a roof)
+            // (main, 12-23 12:59:08: held fast in a web beside a roof)
             l.add(leg("webs under the edge, a clear drop beside", o.offset(-3, 3, 0), o.offset(5, 0, 0), 90, () -> { fill(level, o.offset(-6, 0, -6), o.offset(0, 2, 6), stone); fill(level, o.offset(1, 1, -3), o.offset(2, 2, 3), Blocks.COBWEB.defaultBlockState()); }));
             l.add(leg("round a wall", o.offset(-8, 0, 0), o.offset(8, 0, 0), run(26), () -> fill(level, o.offset(0, 0, -6), o.offset(0, 4, 9), stone)));
             l.add(leg("up stairs", o.offset(-4, 0, 0), o.offset(12, 8, 0), run(20), () -> { for (int x = 0; x < 13; x++) { int y = Math.min(x, 8); if (y > 0) fill(level, o.offset(x, 0, -1), o.offset(x, y - 1, 1), stone); if (x < 8) fill(level, o.offset(x, y, -1), o.offset(x, y, 1), Blocks.STONE_STAIRS.defaultBlockState().setValue(StairBlock.FACING, Direction.EAST)); } }));

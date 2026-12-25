@@ -37,8 +37,8 @@ import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.Tags;
 
 /**
- * Stairs or a level tunnel, a row at a time, and whole when he leaves it. The user's rules: "Follow the width of the path you started, if you're exposed wall it off, if the ceiling is missing build it, if the floor is missing
- * build it. If you can't continue the staircase down build a straight tunnel until you can." "Mine all ore, patch all holes, mine all blocks, proceed." His torches hang even, on the right.
+ * Stairs or a level tunnel, a row at a time, and whole when he leaves it. As wide as it began, walls, roof and floor closed where one is
+ * missing; where the stairs can't go down it goes level till they can; ore in reach is taken and its hole closed. The torches hang even, on the right.
  */
 final class Tunnel implements Move {
     static final Act ACT = new Act("tunnel", "Dig stairs, or a level tunnel, and leave it whole: floor, walls and roof closed where a cave or water opens them, the ore that shows in them taken and its hole filled, torches along it if you have any. Stairs go level over a cave till there's rock to go down in again.",
@@ -129,7 +129,7 @@ final class Tunnel implements Move {
     /** (Through an open cell over it too: from just past the last edge his own floor hid the hole ahead of him, and he planned a step down into the air.) */
     private boolean gone(ClaudeEntity g, BlockPos p) { return !solid(g, p) && (Way.seen(g, p) || !solid(g, p.above()) && Way.seen(g, p.above())); }
     /** The floor of a cell he has dug out too: he looks down over the edge before he steps in. */
-    /** Ore in his way that gives him nothing: it stays, he hears of it and goes round it if there's room. (The user, 12-25: nothing broken with a pick that doesn't mine it) */
+    /** Ore in his way that gives him nothing: it stays, he hears of it and goes round it if there's room. (Broken with a pick that doesn't mine it, it's gone.) */
     private final Set<BlockPos> poor = new HashSet<>(); private String poorer = "";
     private boolean clear(ClaudeEntity g) { return cells(last()).noneMatch(p -> solid(g, p) && !poor.contains(p)); }
     private boolean sees(ClaudeEntity g, BlockPos p) { return Way.seen(g, p) || path.contains(p.above()); }

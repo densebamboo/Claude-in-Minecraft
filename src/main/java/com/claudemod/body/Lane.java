@@ -15,7 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * A tunnel as whoever stands in it sees it: which way it runs, how wide and high it is, where it ends and at what. Out of the cells he has seen.
- * (12-25 00:50: "go from this tunnel here", and he dug out through its side 27 before its end. `look` at himself had his health, his pack and his places, and not a word of the tunnel)
+ * (12-25 00:50: sent on from the tunnel he stood in he dug out through its side 27 before its end. `look` at himself had his health, his pack and his places, and not a word of the tunnel)
  */
 public record Lane(int length, int wide, int high, String ends) {
     /** Higher than that over his feet there's no roof to speak of. */

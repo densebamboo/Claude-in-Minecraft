@@ -53,7 +53,7 @@ final class Dig implements Move {
     private Dig said() { says = true; return this; }
     /** Part of his order all the same: an ore that gives nothing so stays, and is put in here. */
     Dig leaves(java.util.Set<BlockPos> poor) { this.poor = poor; return this; } private java.util.Set<BlockPos> poor;
-    /** Crouched from a tick before the blow till it's broken, and at it from where he sees it crouched. (The user showed him a tree that comes down whole so, 12-24: what it's good for is his to know.) */
+    /** Crouched from a tick before the blow till it's broken, and at it from where he sees it crouched. (12-24: with some mods a tree comes down whole so: what it's good for is his to know.) */
     Dig low(boolean low) { this.low = low; return this; }
     /** Where his eyes are for it, at that spot. */
     private Vec3 eyes(ClaudeEntity g, Vec3 v) { Vec3 e = eye(g, v); return low ? new Vec3(v.x, Math.min(e.y, v.y + g.getEyeHeight(Pose.CROUCHING)), v.z) : e; }

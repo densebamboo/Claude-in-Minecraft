@@ -170,7 +170,7 @@ public final class Window {
             return c.letters(text) ? End.done("typed \"" + text + "\"") : End.cant("there's no box to type in"); });
     }
     /** A key, by the name the list of controls gives it. "": says what there is. */
-    public static Move key(String what) { return new Held(what, null, null, 1, false); }
+    public static Move key(String what) { return new Held(what, null, null, null, 1, false); }
 
     /** shift: on and on, as the game does, till the stack he has laid in for it no longer pays or it's sold out. */
     private static End trade(ClaudeEntity g, MerchantMenu m, int n, boolean shift) {

@@ -47,13 +47,13 @@ public final class Held implements Move {
     public static final Map<String, String> ELSE = Map.ofEntries(Map.entry("chat", "is your `say`"), Map.entry("command", "is your `say` with a / in front"), Map.entry("pickItem", "is your `hold`"), Map.entry("playerlist", "shows who's online, and you're told that"), Map.entry("advancements", "shows what you hear of in chat as you get it"), Map.entry("socialInteractions", "is for muting people"),
         Map.entry("screenshot", VIEW), Map.entry("togglePerspective", VIEW), Map.entry("smoothCamera", VIEW), Map.entry("fullscreen", VIEW), Map.entry("spectatorOutlines", "is for spectators"), Map.entry("saveToolbarActivator", "is for creative mode"), Map.entry("loadToolbarActivator", "is for creative mode"));
 
-    private final String what; private final BlockPos at; private final Entity who; private final int hold; private final boolean theirs;
+    private final String what; private final BlockPos at; private final Vec3 point; private final Entity who; private final int hold; private final boolean theirs;
     private final Set<String> keys = new LinkedHashSet<>(), mods = new LinkedHashSet<>(), no = new LinkedHashSet<>(); private final List<String> said = new ArrayList<>(); private End end;
     private Vec3 from; private float yaw, pitch; private float health; private Map<String, Integer> had; private int levels, lead, n, since = -1, waits, air; private boolean off;
     private Use click; private Keys mine; private Entity foe; private BlockPos mark; private BlockState was;
 
-    /** at or who: what he looks at meanwhile; neither: where he looks. hold: ticks; 1 is a press. */
-    Held(String what, BlockPos at, Entity who, int hold, boolean theirs) { this.what = what; this.at = at; this.who = who; this.hold = Math.max(1, hold); this.theirs = theirs; }
+    /** at or who: what he looks at meanwhile, point: that very point there; neither: where he looks. hold: ticks; 1 is a press. */
+    Held(String what, BlockPos at, Vec3 point, Entity who, int hold, boolean theirs) { this.what = what; this.at = at; this.point = point; this.who = who; this.hold = Math.max(1, hold); this.theirs = theirs; }
 
     @Override public String now() { return (hold > 1 ? "holding " : "pressing ") + (what.isBlank() ? "a key" : what); }
     @Override public int got() { return n; }
@@ -137,8 +137,8 @@ public final class Held implements Move {
     private static HitResult aimed(ClaudeEntity g, Vec3 look) { return aimed(g, g.getEyePosition(), look); }
     private Vec3 aim(ClaudeEntity g) {
         Vec3 eye = g.getEyePosition(), to; if (who == null && at == null) return eye.add(Vec3.directionFromRotation(pitch, yaw).scale(8));
-        if (who != null) { if (Keys.reaches(g, who)) return Keys.aim(g, who); to = who.getBoundingBox().getCenter(); } else { BlockHitResult b = com.claudemod.entity.life.FarSight.there(g.level(), at, at) ? Use.sight(g, eye, at) : null; if (b != null) return b.getLocation(); to = Vec3.atCenterOf(at); }
-        double[] f = keys.contains("use") ? flies(g.getMainHandItem()) : null; if (f != null && who == null && com.claudemod.entity.life.FarSight.there(g.level(), at, at)) to = lands(g, eye, to); if (f == null) return to; double t = 0; Vec3 look = to;
+        if (who != null) { if (Keys.reaches(g, who)) return Keys.aim(g, who); to = who.getBoundingBox().getCenter(); } else if (point != null) { if (aimed(g, point).getType() != HitResult.Type.MISS) return point; to = point; } else { BlockHitResult b = com.claudemod.entity.life.FarSight.there(g.level(), at, at) ? Use.sight(g, eye, at) : null; if (b != null) return b.getLocation(); to = Vec3.atCenterOf(at); }
+        double[] f = keys.contains("use") ? flies(g.getMainHandItem()) : null; if (f != null && who == null && point == null && com.claudemod.entity.life.FarSight.there(g.level(), at, at)) to = lands(g, eye, to); if (f == null) return to; double t = 0; Vec3 look = to;
         for (int n = 0; n < 4; n++) { Vec3 d = to.subtract(eye).add(0, 0.1, 0).subtract(g.getMainHandItem().getItem() instanceof CrossbowItem ? Vec3.ZERO : Keys.along(g, t)); double flat = d.horizontalDistance(), lo = -1.5, hi = 0.75; if (flat < 1e-4) return to;
             for (int i = 0; i < 24; i++) { double a = (lo + hi) / 2; double[] y = Fight.fly(f[0], f[1], a, flat); if (y == null || y[0] < d.y) lo = a; else hi = a; } double[] y = Fight.fly(f[0], f[1], hi, flat); if (y != null) t = y[1]; /* (what of his own movement it takes along till then) */ hi += Math.toRadians(f[2]); look = eye.add(new Vec3(d.x / flat * Math.cos(hi), Math.sin(hi), d.z / flat * Math.cos(hi)).scale(8)); } // (too far: as far as it goes)
         return look;

@@ -28,7 +28,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  * of lines, how Create, Ars Nouveau and the mods built on them do their hover and goggle text) and what its code sends a player's screen
  * to draw it with (its update tag: the speed it turns at, the item lying on it, the words on it). Every mod by the same two reads (the
  * pack map 12-21: 36 mods show their machines' state in the world only; of the pack's 1121 kinds 957 send such data, 412 write such
- * text). Asked for by a look at one he sees, never told unasked. A closed box stays closed: what a block with a window or loot holds is
+ * text). Asked for by a look at one he sees and round a click of his on one, never told unasked. A closed box stays closed: what a block with a window or loot holds is
  * read by opening it, so items in such a one's data are left out.
  */
 public final class Shown {
@@ -37,10 +37,10 @@ public final class Shown {
     private static final int LONG = 700; // (a look's worth of text)
     private static final Map<Class<?>, List<Method>> TEXT = new HashMap<>();
 
-    /** " It shows: ..." for the block there, "" when it shows nothing past its state. Asked only of a block he sees. */
-    public static String of(ClaudeEntity g, ServerLevel level, BlockPos p) {
-        BlockEntity be = level.getBlockEntity(p); if (be == null) return "";
-        Set<String> lines = new LinkedHashSet<>(); boolean more = false;
+    /** What it shows: the lines it writes, and what its screen is sent, each piece by its name. more: a line broke off. */
+    public record Read(Set<String> lines, Map<String, String> data, boolean more) {}
+    public static Read read(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        Set<String> lines = new LinkedHashSet<>(); Map<String, String> data = new java.util.TreeMap<>(); boolean more = false; BlockEntity be = level.getBlockEntity(p); if (be == null) return new Read(lines, data, more);
         for (Method m : TEXT.computeIfAbsent(be.getClass(), Shown::textMethods)) {
             List<Component> out = new ArrayList<>(); BlockEntity asked = apart(level, be); if (asked == null) break;
             try { if (m.getParameterCount() == 1) m.invoke(asked, out); else m.invoke(asked, out, g.isShiftKeyDown()); }
@@ -48,13 +48,23 @@ public final class Shown {
                 ClaudeMod.LOGGER.debug("[Claude look] {}.{} can't be asked here: {} (Shown.of)", be.getClass().getSimpleName(), m.getName(), String.valueOf(e.getCause() == null ? e : e.getCause())); }
             for (Component c : out) if (c != null) { String s = c.getString().replaceAll("\\s+", " ").trim(); if (!s.isEmpty()) lines.add(s); }
         }
-        boolean closed = be instanceof net.minecraft.world.RandomizableContainer || be instanceof net.minecraft.world.MenuProvider || level.getBlockState(p).getMenuProvider(level, p) != null; String data = "";
-        try { CompoundTag t = be.getUpdateTag(level.registryAccess()).copy(); for (String k : List.of("id", "x", "y", "z")) t.remove(k); data = say(t, closed); } // (its kind and place he has already)
+        boolean closed = be instanceof net.minecraft.world.RandomizableContainer || be instanceof net.minecraft.world.MenuProvider || level.getBlockState(p).getMenuProvider(level, p) != null;
+        try { CompoundTag t = be.getUpdateTag(level.registryAccess()).copy(); for (String k : List.of("id", "x", "y", "z")) t.remove(k); for (String k : t.getAllKeys()) say(t, k, closed, data); } // (its kind and place he has already)
         catch (RuntimeException | LinkageError e) { ClaudeMod.LOGGER.info("[Claude look] {}'s screen data can't be read: {} (Shown.of)", be.getClass().getSimpleName(), e.toString()); }
-        String text = String.join("; ", lines); StringBuilder b = new StringBuilder();
+        return new Read(lines, data, more);
+    }
+    /** What a click of his changed of that: "Filter: 6 iron_nugget now, was nothing". */
+    public static String since(Read was, Read is) {
+        List<String> out = new ArrayList<>(); is.lines.stream().filter(s -> !was.lines.contains(s)).forEach(s -> out.add("it says " + s)); Set<String> keys = new java.util.TreeSet<>(was.data.keySet()); keys.addAll(is.data.keySet());
+        for (String k : keys) { String a = was.data.getOrDefault(k, "nothing"), b = is.data.getOrDefault(k, "nothing"); if (!a.equals(b)) out.add("it shows " + k + ": " + b + " now, was " + a); }
+        return cut(String.join("; ", out));
+    }
+    /** " It shows: ..." for the block there, "" when it shows nothing past its state. Asked only of a block he sees. */
+    public static String of(ClaudeEntity g, ServerLevel level, BlockPos p) {
+        Read r = read(g, level, p); String text = String.join("; ", r.lines), data = r.data.isEmpty() ? "" : "{" + r.data.entrySet().stream().map(e -> e.getKey() + ": " + e.getValue()).collect(java.util.stream.Collectors.joining(", ")) + "}"; StringBuilder b = new StringBuilder();
         if (!text.isEmpty()) b.append(" It says: ").append(cut(text)).append(".");
         if (!data.isEmpty()) b.append(" It shows: ").append(cut(data)).append(".");
-        if (more) b.append(" There may be more written on it than you could read."); // (one broke off: he mustn't take what he has for all of it)
+        if (r.more) b.append(" There may be more written on it than you could read."); // (one broke off: he mustn't take what he has for all of it)
         if (b.length() > 0) ClaudeMod.LOGGER.info("[Claude look] {} at {}:{} (Shown.of)", Knowledge.id(level.getBlockState(p).getBlock()), Primitives.xyz(p), b);
         return b.toString();
     }
@@ -77,13 +87,14 @@ public final class Shown {
         out.sort(java.util.Comparator.comparing(Method::getName)); return out;
     }
 
+    private static void say(CompoundTag c, String k, boolean closed, Map<String, String> to) { if (k.startsWith("LootTable") || k.equals("neoforge:attachments")) return; String v = say(c.get(k), closed); if (!v.isEmpty()) to.put(k, v); }
     /** Its data in words: "Speed: 32, Items: [3 wheat]". Left out: empty things, places and ids of its own (numbers in arrays), a loot table's name; items too when the box is closed. */
     private static String say(Tag t, boolean closed) {
         if (t instanceof CompoundTag c) {
             String id = c.getString("id"); int n = c.contains("count", Tag.TAG_ANY_NUMERIC) ? c.getInt("count") : c.contains("Count", Tag.TAG_ANY_NUMERIC) ? c.getInt("Count") : c.contains("amount", Tag.TAG_ANY_NUMERIC) ? c.getInt("amount") : -1;
             if (!id.isEmpty() && n >= 0) { ResourceLocation r = ResourceLocation.tryParse(id); return closed || n == 0 || r == null ? "" : n + " " + Knowledge.id(r); }
-            List<String> parts = new ArrayList<>(); for (String k : c.getAllKeys().stream().sorted().toList()) { if (k.startsWith("LootTable") || k.equals("neoforge:attachments")) continue; String v = say(c.get(k), closed); if (!v.isEmpty()) parts.add(k + ": " + v); }
-            return parts.isEmpty() ? "" : "{" + String.join(", ", parts) + "}";
+            Map<String, String> parts = new java.util.TreeMap<>(); for (String k : c.getAllKeys()) say(c, k, closed, parts);
+            return parts.isEmpty() ? "" : "{" + parts.entrySet().stream().map(e -> e.getKey() + ": " + e.getValue()).collect(java.util.stream.Collectors.joining(", ")) + "}";
         }
         if (t instanceof ListTag l) { List<String> parts = new ArrayList<>(); for (Tag x : l) { String v = say(x, closed); if (!v.isEmpty()) parts.add(v); } return parts.isEmpty() ? "" : "[" + String.join(", ", parts) + "]"; }
         return t instanceof NumericTag n ? String.valueOf(n.getAsNumber()) : t.getId() == Tag.TAG_STRING ? t.getAsString().replaceAll("^\"(.*)\"$", "$1") : "";

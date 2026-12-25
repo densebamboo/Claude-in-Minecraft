@@ -308,8 +308,8 @@ final class SessionStages {
         return true;
     }
     /** What the log says while a scene listens: its own end takes the ear off again. */
-    private static org.apache.logging.log4j.core.appender.AbstractAppender ear; private static final StringBuffer log = new StringBuffer();
-    private static void listen() {
+    static org.apache.logging.log4j.core.appender.AbstractAppender ear; static final StringBuffer log = new StringBuffer();
+    static void listen() {
         log.setLength(0); var root = ((org.apache.logging.log4j.core.LoggerContext) org.apache.logging.log4j.LogManager.getContext(false)).getRootLogger();
         ear = new org.apache.logging.log4j.core.appender.AbstractAppender("pointers", null, null, true, new org.apache.logging.log4j.core.config.Property[0]) { @Override public void append(org.apache.logging.log4j.core.LogEvent e) { log.append(e.getMessage().getFormattedMessage()).append('\n'); } @Override public void stop() { root.removeAppender(this); super.stop(); } };
         ear.start(); root.addAppender(ear);

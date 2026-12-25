@@ -176,8 +176,8 @@ public final class Paper {
     private final Map<Class<?>, Boolean> mixed = new HashMap<>();
     /** Code the server has too. It's run on paper, as his client's; a mere question that takes too long that way (one asked of every item there is), or one of a class that was changed as it was loaded (by a mixin: its file isn't what runs), is asked for real, and what that gives is the server's own, not his to change. */
     private Object shared(M m, Object on, String owner, String name, String desc, Object[] a) {
-        if (desc.endsWith(")V") || on instanceof Thing || real(owner) == null || !w.asks(name)) return run(m, on, a); String key = owner + "." + name + desc; if (heavy.contains(key) || mixed.computeIfAbsent(real(m.in.name), this::mixed)) return real(on, owner, name, desc, a, on != null && w.his(on));
-        long had = left, some = Math.min(had, 60_000); int was = deep; left = some; try { Object r = run(m, on, a); left += had - some; return r; } catch (Enough e) { deep = was; if (some == had || System.nanoTime() > until) throw e; left = had - some; heavy.add(key); com.claudemod.ClaudeMod.LOGGER.info("[Claude client] {}.{} is long: asked of the server's own code (Paper.shared)", owner, name); return real(on, owner, name, desc, a, on != null && w.his(on)); }
+        if (desc.endsWith(")V") || on instanceof Thing || real(owner) == null || !w.asks(name)) return run(m, on, a); String key = owner + "." + name + desc; boolean his = on != null && w.his(on); if (heavy.contains(key)) return real(on, owner, name, desc, a, his); if (mixed.computeIfAbsent(real(m.in.name), this::mixed)) { Object r = ask(on, owner, name, desc, a, his); if (r != NO) return r; }
+        long had = left, some = Math.min(had, 60_000); int was = deep; left = some; try { Object r = run(m, on, a); left += had - some; return r; } catch (Enough e) { deep = was; if (some == had || System.nanoTime() > until) throw e; left = had - some; heavy.add(key); com.claudemod.ClaudeMod.LOGGER.info("[Claude client] {}.{} is long: asked of the server's own code (Paper.shared)", owner, name); return real(on, owner, name, desc, a, his); }
     }
     /** A mod's peephole into another class (mixin's Accessor and Invoker): the field or the method it stands for. */
     private Object peep(Thing on, String owner, String name, String desc, Object[] a) {
@@ -222,7 +222,12 @@ public final class Paper {
     /** A call into what the server has too. */
     private Object real(Object on, String owner, String name, String desc, Object[] a) { return real(on, owner, name, desc, a, on == null || w.his(on)); }
     /** Lists and the like: his own may well hold what's the server's. */ private static final java.util.regex.Pattern LIB = java.util.regex.Pattern.compile("(java|com/google/common|it/unimi)/.*");
-    private Object real(Object on, String owner, String name, String desc, Object[] a, boolean made) {
+    private Object real(Object on, String owner, String name, String desc, Object[] a, boolean made) { Object r = ask(on, owner, name, desc, a, made); return r == NO ? w.none(Type.getReturnType(desc)) : r; }
+    /** What the server's code couldn't do, for want of what only a player's game has: a method, and whose. That's so as long as the server runs, and Java would look for the class anew each time, an ERROR in the server's log for each. */
+    private static final Set<Object> LACKS = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private static boolean lacks(Throwable e) { return e instanceof LinkageError || String.valueOf(e.getMessage()).startsWith("Attempted to load class"); }
+    /** The same, and NO when the server's code can't say. */
+    private Object ask(Object on, String owner, String name, String desc, Object[] a, boolean made) {
         Type ret = Type.getReturnType(desc); Object in = w.instead(on, owner, name, desc, a); if (in != NO) return in;
         if (on != null && on.getClass().isArray()) { if (!name.equals("clone")) return w.none(ret); Object c = copy(on); w.own(c); return c; }
         Class<?> k = real(owner); if (on != null && (k == null || !k.isInstance(on))) k = on.getClass(); if (k == null) return w.none(ret); Class<?> of = k;
@@ -230,12 +235,14 @@ public final class Paper {
         Object[] args = given(m.getParameterTypes(), a); if (args == null) return w.none(ret); if (!w.may(on, owner, name)) { on = w.apart(on); if (on == null) return w.none(ret); m = method(on.getClass(), name, desc); if (m == null) return w.none(ret); }
         boolean lib = LIB.matcher(owner).matches(), theirs = false;
         if (lib && on == null) for (int i = 0; i < args.length; i++) if (box(args[i]) && !w.his(args[i])) { if (!m.getReturnType().isPrimitive()) theirs = true; else if (!owner.equals("java/util/Objects") && !name.equals("identityHashCode")) args[i] = twin(args[i]); } // (sort, fill, addAll: what it does to the server's, it does to a copy)
+        Object whose = on == null ? m : List.of(m, on.getClass()); if (LACKS.contains(whose)) return NO;
         try { Object r = m.invoke(on, args); r = m.getReturnType().isPrimitive() ? whole(r) : w.seen(r); boolean flow = on instanceof java.util.stream.BaseStream<?, ?>, fresh = made ? !theirs || name.matches("(new|copy).*") : lib && (name.equals("toArray") || !box(on) && (flow || !(r instanceof Map<?, ?>)));
             boolean put = lib && !flow && m.getReturnType() == Object.class && !(r instanceof Map.Entry<?, ?> && on != null && on.getClass().getName().contains("Entr")); // (what somebody had put in, not what the call made; but an entry of his own map is his)
             boolean game = r != null && (lib ? !r.getClass().isArray() : on instanceof Iterable<?> || on instanceof Map<?, ?>) && !LIB.matcher(r.getClass().getName().replace('.', '/')).matches();
             if (fresh && !put && !game || name.startsWith("copy")) w.own(r); return r; }
-        catch (InvocationTargetException e) { if (e.getCause() instanceof Thrown || e.getCause() instanceof Enough) throw (RuntimeException) e.getCause(); throw new Thrown(e.getCause()); }
-        catch (IllegalAccessException | IllegalArgumentException | LinkageError e) { return w.none(ret); }
+        catch (IllegalAccessException | IllegalArgumentException e) { return w.none(ret); }
+        catch (InvocationTargetException | RuntimeException | LinkageError e) { Throwable c = e instanceof InvocationTargetException ? e.getCause() : e; if (c instanceof Thrown || c instanceof Enough) throw (RuntimeException) c; if (!lacks(c)) throw c == e ? (RuntimeException) e : new Thrown(c);
+            if (!Mods.game(Type.getInternalName(on == null ? k : on.getClass())) && LACKS.add(whose)) com.claudemod.ClaudeMod.LOGGER.info("[Claude client] {}.{} is nothing the server's own code can say, not asked again: {} (Paper.ask)", owner, name, c.toString()); return NO; } // (the game's own stands for many things: what fails for one doesn't for the next)
     }
     /** It only holds things. What's got out of the server's (a view, an entry, a list in a list) is the server's as well. */
     private static boolean box(Object o) { return o instanceof Iterable<?> || o instanceof java.util.Iterator<?> || o instanceof Map<?, ?> || o instanceof Map.Entry<?, ?> || o instanceof java.nio.Buffer || o instanceof com.google.common.collect.Multimap<?, ?> || o instanceof com.google.common.collect.Table<?, ?, ?> || o != null && o.getClass().isArray(); }
@@ -266,7 +273,7 @@ public final class Paper {
         Class<?> k = t != null || starting && runs(cls) && (node(cls).access & Opcodes.ACC_RECORD) == 0 ? null : real(cls);
         if (k != null) try { for (Constructor<?> c : news.computeIfAbsent(k, this::news)) { if (!Type.getConstructorDescriptor(c).equals(desc)) continue; Object[] args = given(c.getParameterTypes(), a); if (args == null || !w.may(null, cls, "<init>")) break;
                 if (!(Modifier.isPublic(c.getModifiers()) && Modifier.isPublic(k.getModifiers()))) c.setAccessible(true); Object o = c.newInstance(args); w.own(o); sift(o, () -> c.newInstance(args), args, 0); return o; } }
-            catch (InvocationTargetException e) { if (!(e.getCause() instanceof LinkageError || String.valueOf(e.getCause().getMessage()).startsWith("Attempted to load class"))) throw new Thrown(e.getCause()); } catch (ReflectiveOperationException | LinkageError | RuntimeException e) { if (e instanceof Thrown || e instanceof Enough) throw (RuntimeException) e; } // (one that needs what no server has: made on paper)
+            catch (InvocationTargetException e) { if (!lacks(e.getCause())) throw new Thrown(e.getCause()); } catch (ReflectiveOperationException | LinkageError | RuntimeException e) { if (e instanceof Thrown || e instanceof Enough) throw (RuntimeException) e; } // (one that needs what no server has: made on paper)
         if (t == null) t = new Thing(cls); if (starting) born.put(cls, t); init(cls, desc, t, a); return t;
     }
     /** What the making of his new thing fetched and didn't make itself (one more, made alike, holds the very same) stays the server's. */

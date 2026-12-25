@@ -102,7 +102,7 @@ public final class Walk implements Move {
         if (shut != null) { if (shut.tick(g, k) == null) return null; shut = null; bestAt = g.tickCount; }
         undone(); End e = plan(g, stands); if (e != null) return e;
         if (path != null) airs = g.isUnderWater() ? airs(g) : 0; k.airs = airs; if (path == null) { k.gasp = gasp; return null; }
-        gasp = false; undone(); if (g.isInWater()) swim(g, k); else walk(g, k);
+        gasp = false; undone(); Way.Step air = breathes(g); if (air != null) { hold(g, k, air.at()); return null; } if (g.isInWater()) swim(g, k); else walk(g, k);
         if (k.work == null) doors(g, k);
         return null;
     }
@@ -122,6 +122,14 @@ public final class Walk implements Move {
     Vec3 end() { return path == null || !last ? null : path.get(path.size() - 1).at(); }
     private int airs;
     private int airs(ClaudeEntity g) { for (int n = i + 1; n < path.size(); n++) if (path.get(n).air >= 300) return 1 + (int) Way.time(g, path.subList(0, n + 1), i); return 0; }
+    private Way.Step gulp;
+    /** That cell, with air over it, where he waits till he has the breath for what comes next under water: on to the next air, or to the end and back. (To `Way` such a cell is a full breath. He only touched it with none left, and was under the ice again: drowned, run 7, 12-24 15:24:35) */
+    private Way.Step breathes(ClaudeEntity g) {
+        for (int n = i; n < Math.min(i + 3, path.size() - 1); n++) { Way.Step s = path.get(n); if (s.air < 300 || path.get(n + 1).air >= 300) continue; if (s == gulp || !Body.of(g).reflex.breathes()) return null;
+            int m = n + 1; while (m < path.size() - 1 && path.get(m).air < 300) m++; double need = (path.get(m).air < 300 ? 2 : 1) * Way.time(g, path.subList(0, m + 1), n) + 30;
+            if (g.getAirSupply() < Math.min(g.getMaxAirSupply(), Math.max(Reflex.HALF, need))) return s; gulp = s; }
+        return null;
+    }
     private boolean gasp, high, falls; private double drops; private BlockPos from, digs; private double near; private int nearAt;
 
     // ------------------------------------------------------------------ the way

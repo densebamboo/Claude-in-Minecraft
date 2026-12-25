@@ -481,12 +481,14 @@ public final class Reflex {
         waits = !next.equals(at) && falls(p, next); if (waits) { k.walk = Vec3.ZERO; k.jump = false; because("you let what's falling there come down first"); } // (nor in under it from beside: he lets it come down first)
         return null;
     }
+    /** With less he doesn't leave the surface to dive, with that he's clear of what he has heard about his breath. Over what `breath` tells him at with the air right over him. */
+    static final int HALF = 150;
     /** No air: the way to it, when it's just enough. What he orders once he knows how it stands with this breath goes, and after a `stop` he has 5 s to say what instead. (Death 6, 12-23 23:02: the way out, the ice over him, a column up to it, all three right, and this took him off each) */
     private String breath(Keys k) {
         Job j = Job.on(p), was = Job.last(p); boolean obeys = !k.gasp /* (his way asks for the breath itself) */ && (p.tickCount < free || knew(since) || since > 0 && j == null && was != null && was.end == null && was.ended >= since && p.tickCount - was.ended < 100);
         if (k.top && p.getAirSupply() > 60) up = false; // (he gets the rest of it on his way)
         if (!p.isUnderWater() || p.hasEffect(net.minecraft.world.effect.MobEffects.WATER_BREATHING)) { trail.clear(); trail.add(BlockPos.containing(p.getEyePosition())); said = Integer.MAX_VALUE;
-            if (p.getAirSupply() >= p.getMaxAirSupply()) since = 0; if (obeys || !up || since == 0 || p.onGround()) { up = false; return null; }
+            if (p.getAirSupply() >= (up ? p.getMaxAirSupply() : HALF)) since = 0; /* (what he ordered knowing of that breath was for that dive: run 7, 12-24 15:24, he fetched salmon with the next one, and nothing turned him round) */ if (obeys || !up || since == 0 || p.onGround()) { up = false; return null; }
             k.jump = true; k.sneak = false; if (k.look != null && k.look.y < p.getEyeY()) k.look = null; because("you stay at the top till your breath is full"); return null; // (his way goes on, along the top, till his breath is full; a tick out of the water as he bobs isn't the end of it)
         }
         BlockPos eye = BlockPos.containing(p.getEyePosition()); int been = trail.indexOf(eye); if (been >= 0) trail.subList(been + 1, trail.size()).clear(); else if (!trail.isEmpty()) trail.add(eye);

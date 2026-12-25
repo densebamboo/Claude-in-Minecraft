@@ -110,7 +110,7 @@ final class Way {
         if (cave || !hands.foot) while (++y < top && ((o = cell(goal.getX(), y, goal.getZ()).kind) == Kind.SHUT || o == Kind.UNSEEN && (!cave || last > 0))) { n++; if (o == Kind.SHUT) { rock += n * (last = price(goal.getX(), y, goal.getZ())); n = 0; } } // (up from it to the first he knows is open; what he hasn't seen in between is like what he sees over it)
         if (seen && n > 0) rock += n * last;
         if (lid = !(down = rock > 0) && !hands.foot) rock = over(me);
-        first = s.cell(); if (from.from == null) moving = g.getDeltaMovement(); s.air = g.getAirSupply(); s.left = left(s.x, s.y, s.z, null, stone); near = s; steps.put(BlockPos.asLong(s.x, s.y, s.z), s); open.add(s);
+        first = s.cell(); if (from.from == null) moving = g.getDeltaMovement(); s.air = s.c.kind == Kind.SWIM && cell(s.x, s.y + 1, s.z).kind != Kind.AIR ? g.getAirSupply() : 300; s.left = left(s.x, s.y, s.z, null, stone); near = s; steps.put(BlockPos.asLong(s.x, s.y, s.z), s); open.add(s);
     }
 
     /** The cell his feet are in or, over an edge, the one that holds him up. */

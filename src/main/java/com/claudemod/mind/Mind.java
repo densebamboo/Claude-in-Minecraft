@@ -443,7 +443,7 @@ public final class Mind {
         if (at == null || watched != null || goal == null || goal.distSqr(at) > 64) { watched = null; goal = at; ground.clear(); lastGain = t; nextSay = 200; } // (they've gone on, or he comes from something else: this walk begins here)
         if (ground.add(BlockPos.asLong(g.getBlockX() >> 2, g.getBlockY() >> 2, g.getBlockZ() >> 2))) { lastGain = t; nextSay = 200; }
         else if (t - lastGain >= nextSay) { nextSay *= 2; event("[body] You aren't getting any closer to " + with() + ", who you're going along with: no new ground for " + (t - lastGain) / 20 + " s; " + Tools.where(g, p) + ". Your body keeps trying unless you stop it. " + Tools.you(g), true); }
-        if (!off || !ClaudeLife.handsFree(g)) return;
+        if (!off || at == null /* (seen within the last 10 s, and gone from the very spot: a walk with no goal, and every tick of his body broke at it, his reflexes with it) */ || !ClaudeLife.handsFree(g)) return;
         if (com.claudemod.body.Body.on()) com.claudemod.body.Body.of(g).take(new com.claudemod.body.Walk(() -> { BlockPos q = ClaudeLife.groundUnder(g, p); return q == null ? at : q; }, 4)); else
         g.tasks.add(new Task.GoTo(ClaudeLife.groundUnder(g, p), 4));
     }

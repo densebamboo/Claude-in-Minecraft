@@ -47,18 +47,19 @@ import net.minecraft.server.MinecraftServer;
 final class Door {
     /** One tool call, open till it is answered. */
     static final class In {
-        final long rpc, at = System.nanoTime(); final String id, name; final JsonObject args; private volatile boolean cut; /** What he asked to see, when it's drawn: the answer goes out with it. */ CompletableFuture<byte[]> picture = CompletableFuture.completedFuture(null);
+        final long rpc, at = System.nanoTime(); final String id, name; final JsonObject args; private volatile boolean cut; /** What he asked to see, when it's drawn: the answer goes out with it. */ CompletableFuture<byte[]> picture = CompletableFuture.completedFuture(null); /** Words his eyes are still at: they come first. */ CompletableFuture<String> first = CompletableFuture.completedFuture("");
         private final CompletableFuture<JsonObject> out = new CompletableFuture<>();
         In(long rpc, String id, String name, JsonObject args) { this.rpc = rpc; this.id = id; this.name = name; this.args = args; }
         /** He no longer waits for it. */
         boolean cut() { return cut; }
         void reply(String text, boolean failed) {
-            picture.whenComplete((png, e) -> {
+            first.whenComplete((words, x) -> picture.whenComplete((png, e) -> {
+                if (x != null) ClaudeMod.LOGGER.warn("[Claude mind] the cells he asked for came to nothing (Door.reply)", x);
                 if (e != null) ClaudeMod.LOGGER.warn("[Claude mind] the picture he asked for came to nothing (Door.reply)", e);
-                JsonObject t = new JsonObject(); t.addProperty("type", "text"); t.addProperty("text", e == null ? text : text + "\n(The picture came to nothing.)"); JsonArray c = new JsonArray(); c.add(t);
+                JsonObject t = new JsonObject(); t.addProperty("type", "text"); t.addProperty("text", (x == null ? words : "(What's in those cells came to nothing: a fault in the tool.)\n") + text + (e == null ? "" : "\n(The picture came to nothing.)")); JsonArray c = new JsonArray(); c.add(t);
                 if (png != null) { JsonObject p = new JsonObject(); p.addProperty("type", "image"); p.addProperty("data", Base64.getEncoder().encodeToString(png)); p.addProperty("mimeType", "image/png"); c.add(p); }
                 JsonObject r = new JsonObject(); r.add("content", c); r.addProperty("isError", failed); out.complete(r);
-            });
+            }));
         }
     }
     private static final String TOKEN; static { byte[] b = new byte[32]; new SecureRandom().nextBytes(b); TOKEN = Base64.getUrlEncoder().withoutPadding().encodeToString(b); }

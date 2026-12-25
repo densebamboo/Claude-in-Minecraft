@@ -40,6 +40,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -126,7 +127,7 @@ public final class Tools {
     }
 
     private static final String SCHEMAS = """
-            [{"name":"look","description":"See what's there: your surroundings, yourself, a person, a thing or a spot. Use it when someone means something near you, before acting on what you haven't seen, and after you've got somewhere new. Your head turns to who or what you name, if your hands are free. Costs no time.","input_schema":{"type":"object","properties":{"at":{"type":"string","description":"\\"around\\" (default), \\"me\\" (your pack, what you wear, your places, your open window), a person's name (where they are, what they hold and look at), the name of a block, mob or item (a block out of sight: where you last saw one), or x y z"},"watch":{"type":"boolean","description":"true: from now on you're told when one comes into your sight, whatever you're doing (a person, or a kind of block, mob or item; one word like ore or chest takes every kind of it). false: no longer"},"picture":{"type":"boolean","description":"true: you also get what your eyes see that way as a picture (the way you're facing, if you name nothing). Takes about a second"}}}},
+            [{"name":"look","description":"See what's there: your surroundings, yourself, a person, a thing or a spot. Use it when someone means something near you, before acting on what you haven't seen, and after you've got somewhere new. Your head turns to who or what you name, if your hands are free. Costs no time.","input_schema":{"type":"object","properties":{"at":{"type":"string","description":"\\"around\\" (default), \\"me\\" (your pack, what you wear, your places, your open window), a person's name (where they are, what they hold and look at), the name of a block, mob or item (a block out of sight: where you last saw one), x y z, or a box like a line of `build` (x1 y1 z1 x2 y2 z2, up to 4096 cells): what's in each cell of it you see from here"},"watch":{"type":"boolean","description":"true: from now on you're told when one comes into your sight, whatever you're doing (a person, or a kind of block, mob or item; one word like ore or chest takes every kind of it). false: no longer"},"picture":{"type":"boolean","description":"true: you also get what your eyes see that way as a picture (the way you're facing, if you name nothing). Takes about a second"}}}},
             {"name":"know","description":"What the game and you know about something: how an item is made or got, what a mob does, what a kind of structure or biome looks like and holds, what the place you see looks like, which mod a thing is from, what a mod's guide book or the pack's quest book says, what a skill does and what its count means. Use it instead of guessing, above all for things from mods.","input_schema":{"type":"object","properties":{"about":{"type":"string","description":"an item, block, mob, structure or biome, \\"this place\\", a skill's name, a page's or quest's title or a few words of it, \\"guides\\", \\"quests\\", or \\"mods\\""}},"required":["about"]}},
             {"name":"say","description":"Say something in chat. The only way anyone hears you. An answer with nothing but say in it ends your turn, so what you do next goes in the same answer. A line that starts with / is a command, as any player may type it, and what the game says to it comes back to you.","input_schema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"]}},
             {"name":"stop","description":"Drop what your hands are doing and everything waiting behind it. Also ends going along with someone.","input_schema":{"type":"object","properties":{"only":{"type":"string","enum":["cover"],"description":"cover: just the wait in a cover your body built. It lets you out and your job goes on"}}}},
@@ -379,16 +380,25 @@ public final class Tools {
         return Hands.lookUp(g, new Step("look_up", about, 1)) + m.heart.say(g, about);
     }
 
+    private static final Pattern BOX = Pattern.compile(XYZ + "[ ,]+(?:to )?" + XYZ);
     /** The look itself, and his head turned to it: to a person, that way, or where the thing it told of is (the first spot it names). With `watch`, he's told of the next one too, or no longer. */
     private static String looked(Mind m, Mind.Call c) {
         JsonObject in = c.in; String at = str(in, "at"), w = at.toLowerCase(Locale.ROOT); boolean self = List.of("", "around", "me", "myself").contains(w); if (in.has("watch") && !in.get("watch").getAsBoolean()) return m.lookout.end(at);
-        String seen = look(m, at); ServerPlayer p = person(m.g, at); int way = List.of(WAYS).indexOf(w);
+        Matcher cells = BOX.matcher(at); BoundingBox box = cells.matches() ? BoundingBox.fromCorners(spot(cells, 1), spot(cells, 4)) : null; long many = box == null ? 0 : (long) box.getXSpan() * box.getYSpan() * box.getZSpan();
+        String seen = box == null ? look(m, at) : many <= com.claudemod.body.Layers.MOST ? "" : "failed: that's " + many + " cells, and a box holds " + com.claudemod.body.Layers.MOST + " at most: 64 x 64 in one layer, 16 in each direction."; ServerPlayer p = person(m.g, at); int way = List.of(WAYS).indexOf(w);
         if (in.has("watch")) { String on = self || way >= 0 || xyz(at) != null ? null : m.lookout.begin(m.g, at); boolean no = seen.startsWith("failed"); // (what's in sight of all he watches for is in its own answer)
             seen = on == null ? "failed: watching takes a name: a person's, or a block's, mob's or item's (one word of it will do)." + (no ? " " + seen.substring(7).trim() : "") : !no && (p != null || on.contains("none in sight yet")) ? seen + (seen.endsWith(".") ? " " : ". ") + on : on; }
-        BlockPos q = self ? null : xyz(seen); Vec3 to = way >= 0 ? m.g.getEyePosition().add(Vec3.directionFromRotation(0, 180 + 45 * way).scale(8)) : q != null ? Vec3.atCenterOf(q) : null; if (p != null) m.turn(p.getUUID(), null); else if (to != null) m.turn(null, to);
-        if (in.has("picture") && in.get("picture").getAsBoolean() && !seen.startsWith("failed")) { if (c.open == null) seen += "\n(No picture: there's no way to hand you one here.)"; else { c.open.picture = com.claudemod.body.Picture.of(m.g, p != null && seen(m.g, p) ? p.getEyePosition().subtract(m.g.getEyePosition()) : to != null ? to.subtract(m.g.getEyePosition()) : m.g.getViewVector(1)); if (!FarSight.aboard(m.g, m.g.serverLevel()).isEmpty()) seen += "\n(Ships aren't in the picture.)"; } }
-        return seen;
+        BlockPos q = self ? null : xyz(seen); Vec3 to = way >= 0 ? m.g.getEyePosition().add(Vec3.directionFromRotation(0, 180 + 45 * way).scale(8)) : q != null ? Vec3.atCenterOf(q) : box != null ? Vec3.atCenterOf(box.getCenter()) : null; if (p != null) m.turn(p.getUUID(), null); else if (to != null) m.turn(null, to);
+        boolean drawn = in.has("picture") && in.get("picture").getAsBoolean();
+        if (drawn && !seen.startsWith("failed")) { if (c.open == null) seen += "\n(No picture: there's no way to hand you one here.)"; else { Vec3 e = m.g.getEyePosition(), on = (p != null && seen(m.g, p) ? p.getEyePosition().subtract(e) : to != null ? to.subtract(e) : m.g.getViewVector(1)).normalize(); c.open.picture = com.claudemod.body.Picture.of(m.g, on);
+            seen += "\n(The picture: from " + Math.round(e.x * 10) / 10.0 + " " + Math.round(e.y * 10) / 10.0 + " " + Math.round(e.z * 10) / 10.0 + ", yaw " + Math.round(Math.toDegrees(Math.atan2(-on.x, on.z))) + ", pitch " + Math.round(-Math.toDegrees(Math.asin(on.y))) + ".)"; } }
+        if ((drawn || box != null) && !seen.startsWith("failed") && !FarSight.aboard(m.g, m.g.serverLevel()).isEmpty()) seen += "\n(Ships don't show in a picture or a box.)";
+        if (seen.startsWith("failed") || box == null && !w.isEmpty() && !w.equals("around")) return seen;
+        var first = box != null ? com.claudemod.body.Layers.box(m.g, new BlockPos(box.minX(), box.minY(), box.minZ()), new BlockPos(box.maxX(), box.maxY(), box.maxZ())) : com.claudemod.body.Layers.ground(m.g).thenApply(s -> s.isEmpty() ? s : s + "\n");
+        first = first.thenApply(s -> { com.claudemod.ClaudeMod.LOGGER.info("[Claude mind] {} -> {}", c.says(), s.trim().replace("\n", " // ")); return s; }); if (c.open == null) return first.join() + seen; c.open.first = first; return seen;
     }
+
+    private static BlockPos spot(Matcher x, int k) { return new BlockPos(Integer.parseInt(x.group(k)), Integer.parseInt(x.group(k + 1)), Integer.parseInt(x.group(k + 2))); }
 
     private static String look(Mind m, String at) {
         ClaudeEntity g = m.g; ServerLevel level = (ServerLevel) g.level(); String w = at.toLowerCase(Locale.ROOT).trim();
@@ -397,7 +407,7 @@ public final class Tools {
         ServerPlayer p = person(g, at); if (p != null) return person(g, p);
         if (List.of(WAYS).contains(w)) return "The ground " + w + " of you: " + lay(g, level, w) + ".";
         BlockPos q = xyz(at); var ship = q == null ? null : FarSight.on(g, level, q); if (ship != null) return Job.xyz(ship.getValue()) + ": " + level.getBlockState(ship.getKey()).toString().replaceFirst("^Block\\{(.*?)}", "$1") + ", on what can move." + com.claudemod.director.Shown.of(g, level, ship.getKey());
-        if (q != null) { if (!level.isLoaded(q) || Primitives.knownHow(g, them(g), level, q) == null) return "You haven't seen " + Job.xyz(q) + ": something is in the way, or it's too far.";
+        if (q != null) { if (!level.isLoaded(q) || Primitives.knownHow(g, them(g), level, q) == null && !Perception.sees(level, g.getEyePosition(), q)) return "You haven't seen " + Job.xyz(q) + ": something is in the way, or it's too far.";
             BlockState s = level.getBlockState(q); String owner = whose(g, q); return Job.xyz(q) + ": " + (s.isAir() ? "nothing, open air" : s.toString().replaceFirst("^Block\\{(.*?)}", "$1")) + (owner == null ? "" : ", " + owner + "'s") + "." + com.claudemod.director.Shown.of(g, level, q) + com.claudemod.director.ClientEcho.offer(g, q); }
         var kind = Knowledge.blocks(w.replace(' ', '_')); String aboard = kind == null ? "" : FarSight.aboard(g, level, 48, kind), f = Hands.find(g, them(g), new Step("find", at, 1)); if (!aboard.isEmpty()) return (f.startsWith("failed") ? "" : f + "; ") + "on what can move: " + aboard; var none = Pattern.compile("none in sight( within \\d+)?").matcher(f); return none.find() ? "No " + at + " in your sight" + (none.group(1) == null ? "" : none.group(1) + " blocks, and you looked no farther") + ". There may be one behind a wall or round a corner." + Mind.lastSaw(g, at) + Perception.sensed(g, at) + m.heart.say(g, at) : f;
     }
@@ -409,7 +419,7 @@ public final class Tools {
         List<String> lying = new ArrayList<>(); for (ItemEntity i : Perception.known(g, ItemEntity.class, i -> lies(g, i) != null)) if (lying.size() < 8) { String o = whose(g, i); lying.add(stack(i.getItem()) + (seen(g, i) ? " at " : " last seen at ") + Job.xyz(lies(g, i)) + (o == null ? "" : " (" + o + "'s)")); }
         if (!lying.isEmpty()) b.append("\nOn the ground: ").append(String.join(", ", lying));
         String use = Hands.inSight(g); use = use.substring(use.indexOf("): ") + 3); if (!use.startsWith("none")) b.append("\nThings to use in your sight: ").append(use);
-        b.append("\nThe ground from where you stand: ").append(String.join("; ", java.util.Arrays.stream(WAYS).map(w -> w + ": " + lay(g, level, w)).toList())).append("."); String holes = holes(g, level); if (!holes.isEmpty()) b.append("\nHoles in the ground you see: ").append(holes).append(".");
+        b.append("\nThe ground from where you stand: ").append(String.join("; ", java.util.Arrays.stream(WAYS).map(w -> w + ": " + lay(g, level, w)).toList())).append(".");
         b.append("\nBlocks in your sight, the nearest of each kind: ").append(blocks(g, level)); List<BlockPos> doors = Hands.seen(g, level, s -> s.getBlock() instanceof DoorBlock && s.getValue(DoorBlock.HALF) == DoubleBlockHalf.LOWER, 24, 12); // (near ones: a search of all the land for a door each look costs half a tick, and far off the building itself is told)
         doors.forEach(q -> shown(g, level, q)); if (!doors.isEmpty()) b.append("\nDoors you see: ").append(String.join("; ", doors.stream().map(q -> doorway(g, level, q)).toList()));
         String far = FarSight.standing(g, level), land = FarSight.land(g); if (!far.isEmpty()) b.append("\nStanding further off, not plain land, as much of each as you've seen: ").append(far).append("."); if (!land.isEmpty()) b.append("\nThe land further off: ").append(land).append("."); String aboard = FarSight.aboard(g, level, 16, s -> true); if (!aboard.isEmpty()) b.append("\nOn what can move, close by, where you see it now: ").append(aboard).append(".");
@@ -463,38 +473,6 @@ public final class Tools {
             if (gap++ == 0) { open = said(out, open, "open "); deep = 0; } deep = Math.max(deep, d - 1); at = q; if (gap > 12) { out.add("a drop, " + (deep >= 12 ? "12 or more" : "" + deep) + " deep, from " + Job.xyz(q.offset(-dx * 12, 0, -dz * 12))); return String.join(", ", out); }
         }
         open = said(out, open, "open "); return String.join(", ", out);
-    }
-    /**
-     * What lies lower than all the ground about it, up to 12 cells wide, within 16 of him and in his sight: which cells, and how deep if he sees the bottom. (`lay` follows eight lines: of the holes he was to fill in flat sand he
-     * found none, and the one he's with showed him one after another, main 12-24 02:56.) As if water rose in it: the last level that stays in there is its rim. What would hold it higher than the ground he's on is no hole but a room, its doorway shut by what's over it: there only what lies lower than its floor is one.
-     */
-    private static String holes(ClaudeEntity g, ServerLevel level) {
-        int r = 16, n = 2 * r + 1; BlockPos me = g.blockPosition(); int[] h = new int[n * n]; for (int i = 0; i < h.length; i++) h[i] = floor(level, me.offset(i % n - r, 2, i / n - r));
-        var out = new java.util.TreeMap<Double, String>(); boolean[] been = new boolean[h.length];
-        for (int s = 0; s < h.length; s++) { if (been[s] || h[s] == Integer.MIN_VALUE) continue;
-            List<Integer> all = List.of(); int top = h[s] - 1; for (; top < me.getY(); top++) { var in = under(h, n, s, top + 2); if (in == null) break; all = in; } // (the cell under the rim)
-            if (top == me.getY() && under(h, n, s, top + 2) != null) all = h[s] < top-- ? under(h, n, s, top + 1) : List.of();
-            int deep = 0; boolean bottom = false; List<BlockPos> cells = new ArrayList<>();
-            for (int i : all) { been[i] = true; BlockPos q = new BlockPos(me.getX() + i % n - r, top, me.getZ() + i / n - r); if (!into(g, level, q, 0.9)) continue; cells.add(q); shown(g, level, q); int d = 1; while (d < top + 1 - h[i] && into(g, level, q.below(d), 0.9)) d++; if (d > deep) { deep = d; bottom = d == top + 1 - h[i] && into(g, level, q.below(d - 1), 0.05); } }
-            if (cells.isEmpty()) continue; cells.sort(Comparator.comparingDouble(q -> q.distSqr(me)));
-            out.put(cells.get(0).distSqr(me) + s * 1e-6, (cells.size() > 4 ? cells.size() + " cells from " + Job.xyz(cells.get(0)) + " to " + Job.xyz(cells.get(cells.size() - 1)) : String.join(" and ", cells.stream().map(Job::xyz).toList())) + ", " + (bottom ? deep + " deep" : "the bottom out of your sight"));
-        }
-        List<String> l = List.copyOf(out.values()); return String.join("; ", l.subList(0, Math.min(8, l.size()))) + (l.size() > 8 ? "; and " + (l.size() - 8) + " more further off" : "");
-    }
-    /** The cells water would stand in up to that level, poured in at s; null: it runs off, over the edge of what he looks over or wider than a hole. */
-    private static List<Integer> under(int[] h, int n, int s, int level) {
-        List<Integer> all = new ArrayList<>(List.of(s)); for (int k = 0; k < all.size(); k++) { int i = all.get(k), x = i % n, z = i / n; if (all.size() > 12 || h[i] == Integer.MIN_VALUE || x == 0 || x == n - 1 || z == 0 || z == n - 1) return null; for (int j : new int[] {i + 1, i - 1, i + n, i - n}) if (h[j] < level && !all.contains(j)) all.add(j); }
-        return all;
-    }
-    /** The height of the ground in that column, from there down: on top of what stops him or of water. */
-    private static int floor(ServerLevel level, BlockPos from) {
-        if (!level.isLoaded(from)) return Integer.MIN_VALUE; var q = from.mutable(); for (int k = 0; k < 16; k++, q.move(Direction.DOWN)) { var s = level.getBlockState(q).getCollisionShape(level, q); if (!s.isEmpty()) return s.max(Direction.Axis.Y) < 0.5 ? q.getY() : q.getY() + 1; if (!level.getFluidState(q).isEmpty()) return q.getY() + 1; }
-        return q.getY();
-    }
-    /** He sees into that cell, at its far side, so high over its floor. */
-    private static boolean into(ClaudeEntity g, ServerLevel level, BlockPos q, double up) {
-        Vec3 eye = g.getEyePosition(), m = Vec3.atBottomCenterOf(q), to = m.add(m.subtract(eye).multiply(1, 0, 1).normalize().scale(0.45)).add(0, up, 0);
-        return level.clip(new net.minecraft.world.level.ClipContext(eye, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g)).getType() == HitResult.Type.MISS;
     }
     private static int said(List<String> out, int n, String what) { if (n > 0) out.add(what + n); return 0; }
     private static boolean clear(ServerLevel level, BlockPos q) { return level.getBlockState(q).getCollisionShape(level, q).isEmpty(); }

@@ -34,7 +34,7 @@ public final class PlaceAim {
     public record Click(BlockPos clicked, Direction face, Vec3 hit) {}
 
     /** The properties a click decides: these must come out as planned. The rest follow the neighbours (a stair's shape, a fence's arms). */
-    static final Set<Property<?>> CLICK = Set.of(BlockStateProperties.FACING, BlockStateProperties.HORIZONTAL_FACING, BlockStateProperties.FACING_HOPPER,
+    public static final Set<Property<?>> CLICK = Set.of(BlockStateProperties.FACING, BlockStateProperties.HORIZONTAL_FACING, BlockStateProperties.FACING_HOPPER,
             BlockStateProperties.AXIS, BlockStateProperties.HORIZONTAL_AXIS, BlockStateProperties.HALF, BlockStateProperties.SLAB_TYPE,
             BlockStateProperties.DOOR_HINGE, BlockStateProperties.ATTACH_FACE, BlockStateProperties.ROTATION_16, BlockStateProperties.ORIENTATION,
             BlockStateProperties.DOUBLE_BLOCK_HALF, BlockStateProperties.BED_PART, BlockStateProperties.VERTICAL_DIRECTION);

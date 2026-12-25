@@ -35,6 +35,7 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.BaseFireBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -65,18 +66,25 @@ public final class Picture {
         return CompletableFuture.supplyAsync(() -> { long t2 = System.nanoTime(); try { byte[] png = p.draw(); ClaudeMod.LOGGER.info("[Claude mind] a picture for him: {} ms, {} of them the server's; {} KB (Picture.of)", (System.nanoTime() - t2) / 1_000_000, String.format("%.2f", (t1 - t0) / 1e6), png.length >> 10); return png; } catch (IOException e) { throw new java.io.UncheckedIOException(e); } }, HAND);
     }
 
+    /** The cells of that box (its lowest corner, its highest) as he sees them from where he is, x first, then z, then y; null: he doesn't. Creatures hide nothing. On the server's thread; they come later. */
+    static CompletableFuture<BlockState[]> cells(ClaudeEntity g, BlockPos a, BlockPos b) {
+        long t0 = System.nanoTime(); Picture p = new Picture(g, null); long t1 = System.nanoTime();
+        return CompletableFuture.supplyAsync(() -> { long t2 = System.nanoTime(); BlockState[] out = p.scan(a, b); ClaudeMod.LOGGER.info("[Claude mind] {} cells from {} to {}: he sees {}; {} ms, {} of them the server's (Picture.cells)", out.length, a.toShortString(), b.toShortString(), java.util.Arrays.stream(out).filter(java.util.Objects::nonNull).count(), (System.nanoTime() - t2) / 1_000_000, String.format("%.2f", (t1 - t0) / 1e6)); return out; }, HAND);
+    }
+
     // ------------------------------------------------------------------ what's gathered
 
     /** Someone or something there, as it stood. four: an animal on four legs (by its build: a bird is narrow for its height). worn: head, chest, legs, feet, main hand, off hand. */
     private record Seen(Vec3 at, float turned, float wide, float high, ItemStack own, ItemStack[] worn, boolean person, boolean alive, boolean four, boolean unseen) { }
-    private final ServerLevel level; private final Vec3 eye, front, right, up; private final LevelChunk[] land; private final int r, cx, cz, minY, maxY; private final double reach; private final List<Seen> seen = new ArrayList<>();
+    private final ServerLevel level; private final Vec3 eye, front, right, up; private final LevelChunk[] land; private final int r, cx, cz, minY, maxY; private double reach; private final List<Seen> seen = new ArrayList<>();
     private final LayerLightEventListener sun, lamps; private final float[] light = new float[256 * 3], fog, dome; private final double from, to, time; private final boolean round, open, wetEye;
 
+    /** way: where he looks; null: only the land, for its cells. */
     private Picture(ClaudeEntity g, Vec3 way) {
-        level = g.serverLevel(); eye = g.getEyePosition(); front = way.normalize(); Vec3 side = front.cross(new Vec3(0, 1, 0)); right = side.lengthSqr() < 1e-6 ? Vec3.directionFromRotation(0, g.getYRot() + 90) : side.normalize(); up = right.cross(front);
+        level = g.serverLevel(); eye = g.getEyePosition(); front = way == null ? new Vec3(0, 0, 1) : way.normalize(); Vec3 side = front.cross(new Vec3(0, 1, 0)); right = side.lengthSqr() < 1e-6 ? Vec3.directionFromRotation(0, g.getYRot() + 90) : side.normalize(); up = right.cross(front);
         int view = g.getServer().getPlayerList().getViewDistance(); double far = view == 0 ? Perception.RENDER : Math.min(Perception.RENDER, 16 * view); r = (int) far / 16 + 1; BlockPos at = BlockPos.containing(eye); cx = at.getX() >> 4; cz = at.getZ() >> 4; minY = level.getMinBuildHeight(); maxY = level.getMaxBuildHeight();
         land = new LevelChunk[(2 * r + 1) * (2 * r + 1)]; for (int x = -r; x <= r; x++) for (int z = -r; z <= r; z++) land[(x + r) * (2 * r + 1) + z + r] = level.getChunkSource().getChunkNow(cx + x, cz + z);
-        for (Entity e : level.getEntities(g, g.getBoundingBox().inflate(far), e -> e.isAlive() && !e.isSpectator() && e.getBbHeight() > 0 && e.broadcastToPlayer(g) && e.distanceTo(g) < e.getType().clientTrackingRange() * 16 && e.shouldRenderAtSqrDistance(e.distanceToSqr(eye)))) {
+        for (Entity e : way == null ? List.<Entity>of() : level.getEntities(g, g.getBoundingBox().inflate(far), e -> e.isAlive() && !e.isSpectator() && e.getBbHeight() > 0 && e.broadcastToPlayer(g) && e.distanceTo(g) < e.getType().clientTrackingRange() * 16 && e.shouldRenderAtSqrDistance(e.distanceToSqr(eye)))) {
             ItemStack own = e instanceof ItemEntity i ? i.getItem() : e.getPickResult(); ItemStack[] worn = null; if (e instanceof LivingEntity l) { worn = new ItemStack[6]; int i = 0; for (var s : new EquipmentSlot[] {EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET, EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND}) worn[i++] = l.getItemBySlot(s).copy(); }
             seen.add(new Seen(e.position(), e instanceof LivingEntity l ? l.yBodyRot : e.getYRot(), e.getBbWidth(), e.getBbHeight(), own == null ? ItemStack.EMPTY : own.copy(), worn, e instanceof Player, e instanceof LivingEntity, e instanceof Animal && e.getBbHeight() < 1.7 * e.getBbWidth(), e.isInvisible())); }
         sun = level.getLightEngine().getLayerListener(LightLayer.SKY); lamps = level.getLightEngine().getLayerListener(LightLayer.BLOCK);
@@ -100,15 +108,15 @@ public final class Picture {
 
     // ------------------------------------------------------------------ on its own thread
 
-    private static Paint paint;
+    private static Paint paint; private static void paints() { try { if (paint == null) paint = Paint.live(); } catch (IOException e) { throw new java.io.UncheckedIOException(e); } }
     /** How a block looks: a whole cube or these boxes (six numbers each), its sides' colours, what the biome's tint is (grass, leaves, water or always the same), whether it's a plant of blades (what the game sets a bit off its middle), and how much light it gives, 0 to 15. */
-    private record Look(boolean whole, float[] boxes, int[] sides, int tint, boolean blades, int glow) { }
-    private static final Map<BlockState, Look> LOOKS = new IdentityHashMap<>(); private static final Look NONE = new Look(false, new float[0], new int[12], 0, false, 0);
+    private record Look(BlockState of, boolean whole, float[] boxes, int[] sides, int tint, boolean blades, int glow) { }
+    private static final Map<BlockState, Look> LOOKS = new IdentityHashMap<>(); private static final Look NONE = new Look(Blocks.AIR.defaultBlockState(), false, new float[0], new int[12], 0, false, 0);
     private static Look look(BlockState s) {
         Look k = LOOKS.get(s); if (k != null) return k;
         if (s.getRenderShape() == RenderShape.INVISIBLE && !s.hasBlockEntity() && s.getFluidState().isEmpty()) k = NONE; // (a barrier)
         else { VoxelShape v; try { v = s.getOcclusionShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO); if (v.isEmpty()) v = s.getShape(EmptyBlockGetter.INSTANCE, BlockPos.ZERO); } catch (RuntimeException e) { v = Shapes.block(); } if (s.getBlock() instanceof BaseFireBlock) v = Shapes.block(); // (its own is the ground it burns on)
-            MapColor map = s.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO); float[] b = boxes(v); int glow = s.getLightEmission(EmptyBlockGetter.INSTANCE, BlockPos.ZERO); k = new Look(Block.isShapeFullBlock(v), b, laid(paint.block(s), b, s, glow), s.is(BlockTags.LEAVES) || s.is(Blocks.VINE) ? 1 : map == MapColor.WATER ? 2 : map == MapColor.GRASS || map == MapColor.PLANT || map.col == 0 ? 0 : map.col, s.hasOffsetFunction(), glow); }
+            MapColor map = s.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO); float[] b = boxes(v); int glow = s.getLightEmission(EmptyBlockGetter.INSTANCE, BlockPos.ZERO); k = new Look(s, Block.isShapeFullBlock(v), b, laid(paint.block(s), b, s, glow), s.is(BlockTags.LEAVES) || s.is(Blocks.VINE) ? 1 : map == MapColor.WATER ? 2 : map == MapColor.GRASS || map == MapColor.PLANT || map.col == 0 ? 0 : map.col, s.hasOffsetFunction(), glow); }
         LOOKS.put(s, k); return k;
     }
     /** The paint of a side smaller than a block's lies on what there is of it (a torch: two of its texture's sixteen columns). Leaves are solid, as with the game's fast graphics: evened out, their holes would make them blue glass.
@@ -145,9 +153,30 @@ public final class Picture {
     }
 
     private byte[] draw() throws IOException {
-        if (paint == null) paint = Paint.live(); seen.forEach(this::figure); BufferedImage out = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
+        paints(); seen.forEach(this::figure); BufferedImage out = new BufferedImage(W, H, BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < H; y++) for (int x = 0; x < W; x++) { double a = (2 * (x + 0.5) / W - 1) * V * W / H, b = (1 - 2 * (y + 0.5) / H) * V; Vec3 d = new Vec3(front.x + right.x * a + up.x * b, front.y + right.y * a + up.y * b, front.z + right.z * a + up.z * b).normalize(); out.setRGB(x, y, line(d.x, d.y, d.z)); }
         ByteArrayOutputStream png = new ByteArrayOutputStream(); javax.imageio.ImageIO.write(out, "png", png); return png.toByteArray();
+    }
+
+    /** A box of cells, when that's what he asked for: what his lines have met in each. */
+    private BlockState[] cells; private BlockPos low, high;
+    private BlockState[] scan(BlockPos a, BlockPos b) {
+        paints(); low = a; high = b; int w = b.getX() - a.getX() + 1, d = b.getZ() - a.getZ() + 1; cells = new BlockState[w * d * (b.getY() - a.getY() + 1)];
+        reach = Math.min(reach, 1 + new Vec3(Math.max(Math.abs(a.getX() - eye.x), Math.abs(b.getX() + 1 - eye.x)), Math.max(Math.abs(a.getY() - eye.y), Math.abs(b.getY() + 1 - eye.y)), Math.max(Math.abs(a.getZ() - eye.z), Math.abs(b.getZ() + 1 - eye.z))).length());
+        for (int i = 0; i < cells.length; i++) { int x = a.getX() + i % w, z = a.getZ() + i / w % d, y = a.getY() + i / w / d; LevelChunk c = chunk(x >> 4, z >> 4); if (c == null || y < minY || y >= maxY) continue; BlockState s = c.getSections()[y - minY >> 4].getBlockState(x & 15, y & 15, z & 15); Look k = look(s); FluidState f = s.getFluidState();
+            if (k.boxes.length > 0 && !(s.getBlock() instanceof LiquidBlock)) aim(k.boxes, i, s, x, y, z); if (k.boxes.length == 0 || !f.isEmpty()) aim(new float[] {0, 0, 0, 1, f.isEmpty() ? 1 : f.getOwnHeight(), 1}, i, s, x, y, z); }
+        return cells;
+    }
+    /** Lines to five points of each side those boxes turn to him, till one has met what's there. (Where they aim comes from what's there; whether he sees it, from the line.) */
+    private void aim(float[] b, int i, BlockState s, int x, int y, int z) {
+        double[] e = {eye.x - x, eye.y - y, eye.z - z}, p = new double[3]; final double[][] on = {{0.5, 0.5}, {0.1, 0.1}, {0.9, 0.1}, {0.1, 0.9}, {0.9, 0.9}};
+        for (int j = 0; j < b.length; j += 6) for (int k = 0; k < 3; k++) { if (e[k] > b[j + k] && e[k] < b[j + k + 3]) continue; int u = (k + 1) % 3, v = (k + 2) % 3; p[k] = e[k] <= b[j + k] ? b[j + k] + 1e-3 : b[j + k + 3] - 1e-3;
+            for (double[] q : on) { if (cells[i] == s) return; p[u] = Mth.lerp(q[0], b[j + u], b[j + u + 3]); p[v] = Mth.lerp(q[1], b[j + v], b[j + v + 3]); Vec3 d = new Vec3(p[0] - e[0], p[1] - e[1], p[2] - e[2]).normalize(); line(d.x, d.y, d.z); } }
+    }
+    /** A line has met that there. (What stands in water rather than the water.) */
+    private void met(BlockState s, int x, int y, int z) {
+        if (cells == null || x < low.getX() || y < low.getY() || z < low.getZ() || x > high.getX() || y > high.getY() || z > high.getZ()) return;
+        int w = high.getX() - low.getX() + 1, i = ((y - low.getY()) * (high.getZ() - low.getZ() + 1) + z - low.getZ()) * w + x - low.getX(); if (cells[i] == null || cells[i].getBlock() instanceof LiquidBlock) cells[i] = s;
     }
 
     private final BlockPos.MutableBlockPos cell = new BlockPos.MutableBlockPos();
@@ -169,15 +198,15 @@ public final class Picture {
             else {
                 if (x >> 4 != hx || z >> 4 != hz || ch == null) { hx = x >> 4; hz = z >> 4; ch = chunk(hx, hz); if (ch == null) break; secs = ch.getSections(); } // (land that isn't there: a player sees the sky)
                 LevelChunkSection sec = secs[y - minY >> 4];
-                if (sec.hasOnlyAir()) { // (out of these 16 in one go)
+                if (sec.hasOnlyAir() && cells == null) { // (out of these 16 in one go)
                     wet = false; int bx = x & ~15, by = y & ~15, bz = z & ~15; tx = dx == 0 ? Double.MAX_VALUE : ((sx > 0 ? bx + 16 : bx) - eye.x) * ix; ty = dy == 0 ? Double.MAX_VALUE : ((sy > 0 ? by + 16 : by) - eye.y) * iy; tz = dz == 0 ? Double.MAX_VALUE : ((sz > 0 ? bz + 16 : bz) - eye.z) * iz; t = Math.min(tx, Math.min(ty, tz));
                     x = t == tx ? sx > 0 ? bx + 16 : bx - 1 : Mth.clamp(Mth.floor(eye.x + dx * t), bx, bx + 15); y = t == ty && t != tx ? sy > 0 ? by + 16 : by - 1 : Mth.clamp(Mth.floor(eye.y + dy * t), by, by + 15); z = t == tz && t != tx && t != ty ? sz > 0 ? bz + 16 : bz - 1 : Mth.clamp(Mth.floor(eye.z + dz * t), bz, bz + 15);
                     on = t == tx ? sx > 0 ? 4 : 5 : t == ty ? sy > 0 ? 0 : 1 : sz > 0 ? 2 : 3; continue;
                 }
                 BlockState s = sec.getBlockState(x & 15, y & 15, z & 15);
-                if (s.isAir()) wet = false;
+                if (s.isAir()) { wet = false; met(s, x, y, z); }
                 else {
-                    Look k = look(s); double at = Double.MAX_VALUE; int side = on; if (k.whole) { if (on >= 0) at = t; } else if (k.boxes.length > 0 && hit(k.boxes, eye.x - x, eye.y - y, eye.z - z, dx, dy, dz)) { at = hitAt; side = hitOn; }
+                    Look k = look(s); if (k == NONE) met(k.of, x, y, z); double at = Double.MAX_VALUE; int side = on; if (k.whole) { if (on >= 0) at = t; } else if (k.boxes.length > 0 && hit(k.boxes, eye.x - x, eye.y - y, eye.z - z, dx, dy, dz)) { at = hitAt; side = hitOn; }
                     FluidState f = s.getFluidState(); if (f.isEmpty()) wet = false;
                     else { float top = y + 1 < maxY && (y + 1 >> 4 == y >> 4 ? sec : secs[y + 1 - minY >> 4]).getFluidState(x & 15, y + 1 & 15, z & 15).getType().isSame(f.getType()) ? 1 : f.getOwnHeight(); double out = Math.min(tx, Math.min(ty, tz));
                         if (!(wet && eye.y + dy * t - y <= top + 1e-4)) { wet = hit(new float[] {0, 0, 0, 1, top, 1}, eye.x - x, eye.y - y, eye.z - z, dx, dy, dz); if (wet) { double sat = hitAt; int son = hitOn; if (at < sat) { block(k, side, at, x, y, z); at = Double.MAX_VALUE; } if (left > 0.02f) block(look(f.createLegacyBlock()), son, sat, x, y, z); } }
@@ -203,6 +232,7 @@ public final class Picture {
     private void block(Look k, int side, double at, int x, int y, int z) {
         if (whoAt < at) { someone(); return; } int own = k.sides[2 * side], tinted = k.sides[2 * side + 1]; float a = (own >>> 24) / 255f, b = (tinted >>> 24) / 255f; if (a + b == 0) return; double px = eye.x + wayX * at - x, py = eye.y + wayY * at - y, pz = eye.z + wayZ * at - z;
         if (k.blades) { int n = (int) ((side < 4 ? px : pz) * 16) + x * 31 + z * 57; if (py > k.boxes[4] * 2 * (a + b) * ((n * 0x9E3779B9 >>> 24) / 255f)) return; b /= a + b; a = 1 - b; } // (each of its sixteen columns up to a height of its own: grass, no hedge)
+        met(k.of, x, y, z);
         Direction d = Direction.from3DDataValue(side); int l = lit(x + d.getStepX(), y + d.getStepY(), z + d.getStepZ()); if (!k.whole) { int in = lit(x, y, z); l = Math.max(l >> 4, in >> 4) << 4 | Math.max(l & 15, in & 15); } l = l & 240 | Math.max(l & 15, k.glow);
         int t = b == 0 ? 0 : Paint.times(tinted, tint(k.tint, x, y, z)); add(Math.min(1, a + b), ((own >> 16 & 255) * a + (t >> 16 & 255) * b) / (a + b), ((own >> 8 & 255) * a + (t >> 8 & 255) * b) / (a + b), ((own & 255) * a + (t & 255) * b) / (a + b), Math.max(k.glow / 15f, a + b < 0.99f ? SHADE[side] : SHADE[side] * open(side, x, y, z, px, py, pz)), l, at);
     }

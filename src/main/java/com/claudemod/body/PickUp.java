@@ -25,7 +25,7 @@ final class PickUp implements Move {
     private static final java.util.Map<ItemEntity, Integer> DUG = new java.util.WeakHashMap<>();
     static { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockDropsEvent e) -> { if (e.getBreaker() instanceof ClaudeEntity g) e.getDrops().forEach(i -> DUG.put(i, g.tickCount)); });
         // (what falls from one he strikes down before his eyes he has seen, though he turns away the same tick)
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingDropsEvent e) -> { if (e.getSource().getEntity() instanceof ClaudeEntity g && Perception.seesNow(g, e.getEntity())) e.getDrops().forEach(i -> Perception.shown(g, i)); }); }
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST, (net.neoforged.neoforge.event.entity.living.LivingDropsEvent e) -> { if (e.getSource().getEntity() instanceof ClaudeEntity g && Perception.seesNow(g, e.getEntity())) { e.getDrops().forEach(i -> Perception.shown(g, i)); Job.left(g, e.getEntity(), e.getDrops()); } }); }
     private int began = -1;
     private boolean one, got, failed; private ItemEntity now; private Walk walk; private int had = -1, by, air; /** Picked up by whom he's with: fetched too. */ private int handed;
     /** That one and no other. foot: nothing broken and nothing set down for it. */
@@ -37,13 +37,13 @@ final class PickUp implements Move {
     @Override public double left(ClaudeEntity g) { return want.stream().mapToDouble(g::distanceTo).max().orElse(0) * Way.RUN; }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        want.removeIf(i -> { if (i.isAlive()) return false; handed += Job.took(g, i); return true; }); if (now != null && !now.isAlive()) now = null;
+        touched(g); want.removeIf(i -> { if (i.isAlive()) return false; handed += Job.took(g, i); return true; }); if (now != null && !now.isAlive()) now = null;
         if (began < 0) began = g.tickCount; if (g.tickCount % 5 == 0 || now == null) look(g); if (had < 0) had = has(g);
-        if (has(g) - had + handed >= count) return End.done("");
+        if (has(g) - had + handed >= count) return End.done(elsewhere());
         if (now == null) { now = want.stream().min(Comparator.<ItemEntity, Boolean>comparing(i -> !own.contains(i)).thenComparingDouble(g::distanceToSqr)).orElse(null); walk = null; by = air = 0; got |= now != null; }
-        if (now == null) return left.isEmpty() ? End.done(got ? "" : "you see no " + (what.isEmpty() ? "things" : what) + " lying about") : new End(!failed, "left lying: " + String.join("; ", left));
+        if (now == null) return left.isEmpty() ? End.done(got ? elsewhere() : "you see no " + (what.isEmpty() ? "things" : what) + " lying about") : new End(!failed, elsewhere() + (off.isEmpty() ? "" : "; ") + "left lying: " + String.join("; ", left));
         String who = theirs ? null : Owners.whose(g, now); if (who != null) return leave(g, who + "'s");
-        var inv = g.getInventory(); if (inv.getFreeSlot() < 0 && inv.getSlotWithRemainingSpace(now.getItem()) < 0) { if (one && !Tunnel.rubble(now.getItem())) Job.lies(g, now); return leave(g, "no room for it in your pack"); }
+        var inv = g.getInventory(); if (inv.getFreeSlot() < 0 && inv.getSlotWithRemainingSpace(now.getItem()) < 0) { if (one && !Tunnel.rubble(now.getItem())) Job.lies(g, now, goes(now)); return leave(g, "no room for it in your pack" + goes(now) + again()); }
         ItemEntity i = now; if (g.getBoundingBox().inflate(1, 0.5, 1).intersects(i.getBoundingBox())) return ++by > 100 ? leave(g, "you stand by it and it doesn't come to you") : null; // (one just thrown takes two seconds: ItemEntity.pickupDelay)
         if (!i.onGround() && !i.isInWater() && !i.isInLava() && !i.isNoGravity() && ++air < 40) { walk = null; return null; } // (still in the air: he lets it come down, if it does: in a web, or at the edge of a block set on it, it hangs there)
         by = 0; if (walk == null) (walk = new Walk(i::blockPosition, 3, v -> g.getDimensions(Pose.STANDING).makeBoundingBox(v).inflate(0.9, 0.4, 0.9).intersects(i.getBoundingBox()), foot || loose(now), theirs).known(foot)).piece = one;
@@ -51,6 +51,22 @@ final class PickUp implements Move {
     }
     /** Neither named by him nor his own: not worth a block set or dug, and no failure if it stays there. (Death 58: bridges for a brick.) */
     private boolean loose(ItemEntity i) { return !one && what.isEmpty() && !own.contains(i); }
+    /** What lies near him that he threw there himself, as he saw it first. */ private final java.util.Map<ItemEntity, net.minecraft.world.item.ItemStack> mine = new java.util.LinkedHashMap<>();
+    /** What of it is in his pack again. */
+    private String again() {
+        var n = new java.util.TreeMap<String, Integer>(); mine.forEach((i, was) -> n.merge(com.claudemod.director.Knowledge.id(was), was.getCount() - (i.isAlive() ? i.getItem().getCount() : 0), Integer::sum)); n.values().removeIf(x -> x <= 0);
+        return n.isEmpty() ? "" : ": the " + String.join(", ", n.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).toList()) + " you threw lay by it and went back into your pack on your way there";
+    }
+    /** What lay in his reach a tick ago, and what was in his pack then. */ private final java.util.Map<ItemEntity, net.minecraft.world.item.ItemStack> close = new java.util.HashMap<>(); private java.util.Map<net.minecraft.world.item.Item, Integer> held = java.util.Map.of();
+    /** What went as he touched it and didn't come into his pack: a mod's purse, a bag that takes things in. */ private final java.util.Map<String, Integer> off = new java.util.TreeMap<>();
+    private void touched(ClaudeEntity g) {
+        var in = Job.pack(g); var went = new java.util.HashMap<net.minecraft.world.item.Item, Integer>(); close.forEach((i, was) -> went.merge(was.getItem(), was.getCount() - (i.isAlive() ? i.getItem().getCount() : 0), Integer::sum));
+        went.forEach((t, n) -> { int not = n - Math.max(0, in.getOrDefault(t, 0) - held.getOrDefault(t, 0)); if (not <= 0) return; off.merge(Job.id(t), not, Integer::sum); if (what.isEmpty() || Dig.named(new net.minecraft.world.item.ItemStack(t), what)) handed += not; });
+        held = in; close.clear(); for (ItemEntity i : g.level().getEntitiesOfClass(ItemEntity.class, g.getBoundingBox().inflate(2, 1, 2), i -> !i.isInLava() && !i.isOnFire() && g.level().players().stream().noneMatch(p -> p != g && p.getBoundingBox().inflate(2, 1, 2).intersects(i.getBoundingBox())))) { close.put(i, i.getItem().copy()); if (!what.isEmpty() && i != now && i.getOwner() == g) mine.putIfAbsent(i, i.getItem().copy()); }
+    }
+    private String elsewhere() { return off.isEmpty() ? "" : "picked up " + String.join(", ", off.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).toList()) + "; it isn't in your pack, something else took it in"; }
+    /** How long it still lies there, of what he dug out himself: he saw it drop. */
+    private static String goes(ItemEntity i) { int s = (i.lifespan - i.getAge()) / 20; return !DUG.containsKey(i) || i.getAge() < 0 ? "" : ", gone in " + (s < 60 ? "" : s / 60 + " min ") + s % 60 + " s"; }
     private End leave(ClaudeEntity g, String why) { Body.why(g, say(now) + ", " + why, "left lying: {}, {} (PickUp.leave)", say(now), why); failed |= !loose(now); left.add(say(now) + ", " + why); no.add(now); want.remove(now); now = null; return null; }
     private void look(ClaudeEntity g) { if (!one) for (ItemEntity i : Perception.known(g, ItemEntity.class, i -> (what.isEmpty() || Dig.named(i.getItem(), what)) && !no.contains(i) && (began < 0 || DUG.getOrDefault(i, 0) < began))) { want.add(i); if (com.claudemod.director.ClaudeLife.ownDrop(g, i)) own.add(i); } }
     private int has(ClaudeEntity g) { int n = 0; for (int i = 0; i < g.getInventory().getContainerSize(); i++) { var t = g.getInventory().getItem(i); if (what.isEmpty() ? !t.isEmpty() : Dig.named(t, what)) n += t.getCount(); } return n; }

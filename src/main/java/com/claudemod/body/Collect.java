@@ -17,7 +17,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
-import java.util.stream.Collectors;
+import java.util.stream.*;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -89,7 +89,7 @@ final class Collect implements Move {
                 boolean enough = got + lie.stream().mapToInt(i -> i.getItem().getCount()).sum() >= count; if (look == null) look = near(g, false); if (!look.run(g, 10_000_000)) return null; BlockPos p = look.best;
                 ClaudeMod.LOGGER.info("[Claude body] collect {}: next {} (Collect.tick)", what, p == null ? "none" : Job.xyz(p)); look = null; thing = lie.stream().min(Comparator.comparingDouble(g::distanceToSqr)).orElse(null);
                 if (thing != null && (p == null || (enough || Dig.sight(g, g.getEyePosition(), p) == null) && thing.distanceTo(g) * Way.RUN <= Math.sqrt(p.distToCenterSqr(g.position())) * Way.RUN + ticks(g, p))) { now = new PickUp(thing, theirs, false); continue; } // (all in his reach first; then whichever is sooner his, what lies there or the next)
-                if (p != null) { if (full(g)) return End.cant("your pack is full, with " + got + " of the " + count); at = p; now = Dig.dam(g, p, closed); if (now == null) now = new Dig(p, null, theirs).careful(); continue; }
+                if (p != null) { if (full(g, p)) return End.cant("your pack is full, with " + got + " of the " + count + (gives.isEmpty() ? ": you broke none" : "")); at = p; now = Dig.dam(g, p, closed); if (now == null) now = new Dig(p, null, theirs).careful(); continue; }
                 if (under != null) { BlockPos u = at = under; now = new Walk(() -> u, 3, v -> !on(v, u), false, theirs); continue; }
                 poor = near(g, true);
             }
@@ -111,7 +111,11 @@ final class Collect implements Move {
         dug = true; all = null; List<ItemEntity> out = item.isEmpty() ? ((Dig) now).its(g) : ((Dig) now).drops(g); out.forEach(i -> gives.add(i.getItem().getItem())); out.stream().filter(i -> counts(i.getItem().getItem())).forEach(lie::add);
         if (gives.isEmpty() && !told) { told = true; Body.tell(g, "The " + what + " at " + Job.xyz(at) + " gave nothing. You go on.", true); }
     }
-    private boolean full(ClaudeEntity g) { var inv = g.getInventory(); return inv.getFreeSlot() < 0 && !gives.isEmpty() && gives.stream().filter(this::counts).noneMatch(i -> inv.getSlotWithRemainingSpace(new ItemStack(i)) >= 0); }
+    /** No room for what comes out of it; before the first one, for what such a block gives. */
+    private boolean full(ClaudeEntity g, BlockPos p) {
+        var inv = g.getInventory(); if (inv.getFreeSlot() >= 0) return false; Stream<ItemStack> has = IntStream.range(0, inv.getContainerSize()).mapToObj(inv::getItem).filter(s -> s.getCount() < s.getMaxStackSize()); if (!item.isEmpty()) return has.noneMatch(s -> Dig.named(s, item));
+        BlockState s = g.level().getBlockState(p); Set<Item> out = !gives.isEmpty() ? gives : net.minecraft.world.level.block.Block.getDrops(s, g.serverLevel(), p, null, g, inv.getItem(Dig.tool(g, s, null))).stream().map(ItemStack::getItem).collect(Collectors.toSet()); return !out.isEmpty() && has.noneMatch(i -> out.contains(i.getItem()));
+    }
     /** What of that still stands, by the reason. */
     static String stays(ClaudeEntity g, Map<BlockPos, String> left, Predicate<BlockState> is) {
         var all = left.entrySet().stream().filter(e -> is.test(g.level().getBlockState(e.getKey()))).collect(Collectors.groupingBy(Map.Entry::getValue, LinkedHashMap::new, Collectors.mapping(Map.Entry::getKey, Collectors.toList())));

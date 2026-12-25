@@ -122,6 +122,7 @@ final class Way {
             if (own && (c.kind == Kind.SWIM || c.kind == Kind.CLIMB) || c.kind == Kind.STAND && Math.abs(c.floor - g.getY()) < 0.6) { best = new Step(b.getX() + dx, b.getY() + dy, b.getZ() + dz, c); off = far; }
         }
         if (best != null) return best;
+        Cell under = w.cell(b.getX(), b.getY() - 1, b.getZ()); if (under.kind == Kind.STAND && g.getY() - under.floor < 1.3) return new Step(b.getX(), b.getY() - 1, b.getZ(), under); // (in a jump: where he comes down again. In a stair of one block's width there was "no way" to the spot under his feet, and the tunnel was over)
         Cell c = new Cell(); c.kind = Kind.STAND; c.floor = g.getY(); return new Step(b.getX(), b.getY(), b.getZ(), c); // (pressed into something odd: from where he is)
     }
     Way(ClaudeEntity g) { this.g = g; l = g.serverLevel(); body = Body.of(g); goal = me = g.blockPosition(); flat = Keys.fit(g); swim = (flat ? 1.43 : 2.8) * RUN; within = safe = 0; bad = null; eyes.add(g.getEyePosition()); }

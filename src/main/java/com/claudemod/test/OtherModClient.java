@@ -58,6 +58,16 @@ final class OtherModClient {
         @org.spongepowered.asm.mixin.injection.Inject(method = "onPress", at = @org.spongepowered.asm.mixin.injection.At("HEAD"), cancellable = true)
         private void othermod$pressed(long window, int button, int action, int mods, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) { if (action == 0 && Minecraft.getInstance().options.keyUse.matchesMouse(button)) for (Grip g : GRIPS) g.off(); }
     }
+    /** (stage 3520) Two corners of a frame, clicked one after the other with a shard: its tick works out what lies under his crosshair, and with the one after a click it writes over his hotbar why that corner won't do. */
+    private static net.minecraft.core.BlockPos corner, under; private static Boolean touch;
+    static void corner(InputEvent.InteractionKeyMappingTriggered e) {
+        var p = Minecraft.getInstance().player; if (!p.getMainHandItem().is(net.minecraft.world.item.Items.PRISMARINE_SHARD) || !e.isUseItem() || under == null) return; e.setSwingHand(false); e.setCanceled(true);
+        if (corner == null) { corner = under; touch = null; p.displayClientMessage(net.minecraft.network.chat.Component.literal("One corner set"), true); } else if (touch != null && touch) { corner = null; PacketDistributor.sendToServer(new OtherModSends.Deal("frame", 1)); }
+    }
+    static void corners(net.neoforged.neoforge.client.event.ClientTickEvent.Post e) {
+        var mc = Minecraft.getInstance(); if (mc.player == null || !mc.player.getMainHandItem().is(net.minecraft.world.item.Items.PRISMARINE_SHARD)) { corner = under = null; return; } var at = mc.hitResult instanceof BlockHitResult h ? h.getBlockPos() : null;
+        if (at == null || !at.equals(under)) { under = at; touch = corner == null || at == null ? null : corner.distManhattan(at) < 2; } else if (corner != null && touch != null && !touch) mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("These corners don't touch"), true);
+    }
     /** (stage 3520) What another mod puts into that one, behind its check for the shard. In no list of hooks, so the game puts it nowhere: it's here to be read. One message is whole, one hangs on what only that place knows. */
     @org.spongepowered.asm.mixin.Mixin(OtherModClient.class) abstract static class Hook { @org.spongepowered.asm.mixin.injection.Inject(method = "asked", at = @org.spongepowered.asm.mixin.injection.At(value = "INVOKE", target = "Lnet/neoforged/neoforge/client/event/InputEvent$InteractionKeyMappingTriggered;setCanceled(Z)V"))
         private static void hooked(InputEvent.InteractionKeyMappingTriggered e, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci, BlockHitResult hit) { PacketDistributor.sendToServer(new OtherModSends.Deal("hook", 1)); PacketDistributor.sendToServer(new OtherModSends.Deal("hook", hit.getBlockPos().getX())); } }

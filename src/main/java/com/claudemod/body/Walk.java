@@ -228,11 +228,13 @@ public final class Walk implements Move {
         boolean stops = g.tickCount < wait; if (stops) { List<Mob> bows = r.onHim(24).stream().filter(r::shoots).toList(); int n = i; while (n + 1 < path.size() && !any(by, r::downs, n + 1)) n++; while (n > i && (any(by, r::sees, n) || any(bows, r::sees, n))) n--; if (stops = !any(bows, r::sees, n)) { path = new ArrayList<>(path.subList(0, n + 1)); next = null; last = true; } } // (no waiting where one shoots at him: for a skeleton 24 off he stood those four seconds on his row before four blazes; speedrun 12-25, death 2, stage 3527)
         if (news) Body.tell(g, "Your way to " + Job.xyz(goal) + what + (down && stops ? ". You stop short of there for 4 s, in case you say something else, and then you go on past it." : ". You go on."), true); return news;
     }
-    private List<Way.Shy> shy(ClaudeEntity g) { return full.stream().filter(Entity::isAlive).map(m -> new Way.Shy(m.getBoundingBox(), past ? m instanceof net.minecraft.world.entity.monster.Creeper c && c.getSwellDir() <= 0 ? 3.5 : 0 /* (three blocks light it) */ : m.getBoundingBox().getCenter().distanceTo(g.position()) - 0.5, Double.POSITIVE_INFINITY)).toList(); }
+    private List<Way.Shy> shy(ClaudeEntity g) { return full.stream().filter(Entity::isAlive).map(m -> new Way.Shy(m.getBoundingBox(), past ? m instanceof net.minecraft.world.entity.monster.Creeper c && c.getSwellDir() <= 0 ? 3.5 : 0 /* (three blocks light it) */ : m.getBoundingBox().getCenter().distanceTo(g.position()) + (wide ? 1 : -0.5), Double.POSITIVE_INFINITY)).toList(); }
     /** What he's getting away from. */
     List<? extends Entity> full = List.of();
     /** There's no way but past it. */
     boolean past;
+    /** The first way led by it: only steps that lead off from it, till he's a block farther. */
+    boolean wide;
     /** Behind "no block on you": that there is one, and he said to keep his hands off it. */
     static String but(ClaudeEntity g, Predicate<ItemStack> is) { return Place.has(g).stream().anyMatch(t -> is.test(t) && Body.order(g).off(t)) ? " but what you keep your hands off" : ""; }
     /** How many such blocks on him he may use up. */

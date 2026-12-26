@@ -171,7 +171,7 @@ public final class Owners {
     public static String whose(ClaudeEntity g, BlockPos p) { Who w = who(g, p); return w == null ? null : w.name(); }
 
     public static Who who(ClaudeEntity g, BlockPos p) {
-        ServerLevel level = (ServerLevel) g.level(); if (!level.isLoaded(p)) return at(level, p);
+        ServerLevel level = (ServerLevel) g.level(); if (!FarSight.there(level, p)) return at(level, p);
         BlockState s = level.getBlockState(p); if (s.isAir() || !s.getFluidState().isEmpty() && s.getCollisionShape(level, p).isEmpty()) return null;
         if (g.storageChests.contains(p) || ClaudeLife.junkChests(g).contains(p) || ClaudeLife.anyNookChest(g, p)) return null; // (his to use, whoever set it down for him)
         boolean station = s.hasBlockEntity() || BaseChoice.station(s);
@@ -238,7 +238,7 @@ public final class Owners {
         ServerLevel level = (ServerLevel) g.level(); int most = (int) Weights.w("owners.pen_cells", 256); Set<BlockPos> shut = new HashSet<>();
         ArrayDeque<BlockPos> left = new ArrayDeque<>(); Set<BlockPos> seen = new HashSet<>(); left.add(a.blockPosition()); seen.add(a.blockPosition());
         while (!left.isEmpty()) { BlockPos c = left.poll(); if (seen.size() > most) return null;
-            for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos n = c.relative(d); if (!level.isLoaded(n)) return null;
+            for (Direction d : Direction.Plane.HORIZONTAL) { BlockPos n = c.relative(d); if (!FarSight.there(level, n)) return null;
                 var sh = level.getBlockState(n).getCollisionShape(level, n);
                 if (!sh.isEmpty()) { if (sh.max(Direction.Axis.Y) > 1 || !level.getBlockState(n.above()).getCollisionShape(level, n.above()).isEmpty()) { shut.add(n); continue; } n = n.above(); } // (a fence, or two high; one high is a step up)
                 else if (level.getBlockState(n.below()).getCollisionShape(level, n.below()).isEmpty()) n = n.below(); // (a step down)

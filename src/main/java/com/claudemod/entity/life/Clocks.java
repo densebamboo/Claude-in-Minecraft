@@ -65,7 +65,7 @@ public final class Clocks {
         Pile last = piles().get(g.getUUID());
         List<ItemEntity> own = new ArrayList<>(ClaudeLife.ownDropsNear(g, level, 160));
         { BlockPos aim = TripPlan.aimedAt(g, PortalMap.dim(level)); if (aim != null) { List<ItemEntity> there = new ArrayList<>(); for (ItemEntity i : own) if (i.blockPosition().distSqr(aim) <= 16 * 16) there.add(i); if (!there.isEmpty()) own = there; } } // (two piles open: his pile is the one his trip is on its way to, not the youngest of both. Rehearsal s1-09de3fc6-1 12:55:50-12:56:11: on his way to B at ~1 min, its clock read off C's 4 min, so fight.pile never came up and three hoglin fights took ~20 s of B's; stage 2779)
-        if (own.isEmpty() && last != null && level.isLoaded(last.at()))
+        if (own.isEmpty() && last != null && FarSight.there(level, last.at()))
             own = level.getEntitiesOfClass(ItemEntity.class, new AABB(last.at()).inflate(16), i -> i.isAlive() && ClaudeLife.ownDrop(g, i));
         if (!own.isEmpty()) return read(g, level, own);
         if (last == null) return null;
@@ -189,7 +189,7 @@ public final class Clocks {
                 .append(" (dropped items last 5 min, aging only while their chunk is loaded); a sprint there ~").append((int) Math.ceil(eta(g.blockPosition(), p.at()))).append("s").append(leftWhy(g, level, p.at())).append(".\n");
         int n = 0;
         for (BlockPos f : mind && com.claudemod.body.Body.on() ? com.claudemod.mind.Mind.of(g).cooking() : g.myStations) {
-            if (n >= 4 || !level.isLoaded(f) || !(level.getBlockEntity(f) instanceof AbstractFurnaceBlockEntity fb)) continue;
+            if (n >= 4 || !FarSight.there(level, f) || !(level.getBlockEntity(f) instanceof AbstractFurnaceBlockEntity fb)) continue;
             String one = furnace(fb, level); if (one == null) continue;
             n++; sb.append("  your ").append(BuiltInRegistries.BLOCK.getKey(level.getBlockState(f).getBlock()).getPath()).append(" at ").append(f.toShortString()).append(": ").append(one).append(".\n");
         }

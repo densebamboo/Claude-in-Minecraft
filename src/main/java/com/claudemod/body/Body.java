@@ -105,7 +105,7 @@ public final class Body {
     /** Ore he has come to see and hasn't been told of. (Main, 12-25: it showed behind the one he took, and he went on past it) */
     final java.util.Set<BlockPos> ore = new java.util.LinkedHashSet<>();
     /** What of it still stands, for a job's end; "" for none. */
-    public static String ore(ClaudeEntity g) { if (!on()) return ""; Body b = of(g); b.look(); var l = b.ore.stream().filter(p -> g.level().isLoaded(p) && g.level().getBlockState(p).is(net.neoforged.neoforge.common.Tags.Blocks.ORES)).toList(); b.ore.clear(); return l.isEmpty() ? "" : " Ore new to your eyes: " + Way.names(g, l) + "."; }
+    public static String ore(ClaudeEntity g) { if (!on()) return ""; Body b = of(g); b.look(); var l = b.ore.stream().filter(p -> com.claudemod.entity.life.FarSight.there(g.level(), p) && g.level().getBlockState(p).is(net.neoforged.neoforge.common.Tags.Blocks.ORES)).toList(); b.ore.clear(); return l.isEmpty() ? "" : " Ore new to your eyes: " + Way.names(g, l) + "."; }
     private void look() { around = g.blockPosition(); Way w = new Way(g); for (BlockPos p : BlockPos.betweenClosed(around.offset(-3, -1, -3), around.offset(3, 5, 3))) w.seen(p.getX(), p.getY(), p.getZ()); if (keys != null && keys.on instanceof BlockPos p) for (var d : net.minecraft.core.Direction.values()) w.seen(p.getX() + d.getStepX(), p.getY() + d.getStepY(), p.getZ() + d.getStepZ()); }
     /** Each tick, after his mind and his senses. */
     public void tick() {

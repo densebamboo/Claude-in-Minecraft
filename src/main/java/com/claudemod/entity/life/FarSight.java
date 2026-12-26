@@ -78,6 +78,9 @@ public final class FarSight {
 
     /** That land is there now. `isLoaded` says yes to land still on its way in too, and the server waits for that: 3.3 s in one tick (12-23, stage 3128). */
     public static boolean there(ServerLevel level, int cx, int cz) { return level.getChunkSource().getChunkNow(cx, cz) != null; }
+    /** The land a step from there takes in is, with what the game reads round a body on it. On land that isn't, a player's own game stands still. */
+    public static boolean there(net.minecraft.world.level.Level level, net.minecraft.world.phys.Vec3 at, net.minecraft.world.phys.Vec3 step) { double x = Math.copySign(3, step.x), z = Math.copySign(3, step.z); return there(level, BlockPos.containing(at.x - x, 0, at.z - z), BlockPos.containing(at.x + step.x + x, 0, at.z + step.z + z)); }
+    public static boolean there(net.minecraft.world.level.Level level, BlockPos p) { return !level.isOutsideBuildHeight(p) && there(level, p, p); }
     /** All the land from there to there is. To ask before any read of a block that isn't right where he stands: Level.isLoaded says yes as soon as it's ordered, and the server waits all the same (Guard.waits). */
     public static boolean there(net.minecraft.world.level.Level level, BlockPos a, BlockPos b) {
         if (!(level instanceof ServerLevel s)) return true;
@@ -275,7 +278,7 @@ public final class FarSight {
     public static int newSightings(ClaudeEntity g) { return made == null ? 0 : made.getOrDefault(g.getUUID(), 0); }
     /** His own builds: his house, farm, mine, stations and chests are his, not a village's. */
     /** Deep under the ground over it (village.underground_depth below the surface there): a mine's or a mineshaft's, never a village house. */
-    public static boolean underground(ServerLevel l, BlockPos p) { return l.isLoaded(p) && depth(l, p) > Weights.w("village.underground_depth", 8); }
+    public static boolean underground(ServerLevel l, BlockPos p) { return there(l, p) && depth(l, p) > Weights.w("village.underground_depth", 8); }
     /**
      * How far under the ground p is, as a player reads it: the top over it (the heightmap) less its y, but 0 under a roof, not rock:
      * 3 or fewer solid blocks over it (a roof, a floor or two), or open sky at its own level within 2 (a doorway under a tall wall).
@@ -288,7 +291,7 @@ public final class FarSight {
         BlockPos.MutableBlockPos q = p.mutable();
         for (int y = p.getY() + 1; y < top && n <= 3; y++) { var s = l.getBlockState(q.setY(y)); if (s.blocksMotion() && !(s.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock)) n++; }
         if (n <= 3) return 0;
-        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) { BlockPos c = p.offset(dx, 0, dz); if (l.isLoaded(c) && l.getHeight(hm, c.getX(), c.getZ()) <= c.getY() + 1) return 0; }
+        for (int dx = -2; dx <= 2; dx++) for (int dz = -2; dz <= 2; dz++) { BlockPos c = p.offset(dx, 0, dz); if (there(l, c) && l.getHeight(hm, c.getX(), c.getZ()) <= c.getY() + 1) return 0; }
         return d;
     }
     static boolean own(ClaudeEntity g, BlockPos p) {
@@ -514,7 +517,7 @@ public final class FarSight {
     public static List<BlockPos> builtSeen(ClaudeEntity g, ServerLevel level, int r, java.util.function.Predicate<BlockState> is) {
         java.util.Set<BlockPos> out = new java.util.LinkedHashSet<>(); BlockPos me = g.blockPosition(); var s = surfaces == null ? null : surfaces.get(g.getUUID());
         if (s != null) for (var it = s.iterator(); it.hasNext(); ) { BlockPos q = BlockPos.of(it.nextLong()); if (q.distSqr(me) <= (long) r * r && there(level, q.getX() >> 4, q.getZ() >> 4) && is.test(level.getBlockState(q))) out.add(q); }
-        for (BlockPos q : BlockPos.betweenClosed(me.offset(-16, -8, -16), me.offset(16, 8, 16))) { if (!level.isLoaded(q)) continue; BlockState b = level.getBlockState(q); if (!b.canOcclude() && is.test(b) && !out.contains(q) && seeCell(g, level, q) != null) out.add(q.immutable()); }
+        for (BlockPos q : BlockPos.betweenClosed(me.offset(-16, -8, -16), me.offset(16, 8, 16))) { if (!there(level, q)) continue; BlockState b = level.getBlockState(q); if (!b.canOcclude() && is.test(b) && !out.contains(q) && seeCell(g, level, q) != null) out.add(q.immutable()); }
         return new ArrayList<>(out);
     }
     public static void forgetSurfaces(ClaudeEntity g) { if (surfaces != null) surfaces.remove(g.getUUID()); if (opens != null) opens.remove(g.getUUID()); } // (another dimension)

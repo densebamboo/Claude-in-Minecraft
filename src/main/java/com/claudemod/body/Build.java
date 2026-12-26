@@ -145,7 +145,7 @@ final class Build implements Move {
             BlockPos a = at(m, 1), b = m.group(4) == null ? a : at(m, 4);
             n += (1 + Math.abs((double) a.getX() - b.getX())) * (1 + Math.abs((double) a.getY() - b.getY())) * (1 + Math.abs((double) a.getZ() - b.getZ()));
             if (n > most) throw new IllegalArgumentException("more than " + most + " cells, the game's own limit for /fill");
-            if (!level.isLoaded(a) || !level.isLoaded(b)) throw new IllegalArgumentException("\"" + line + "\" is out of the world's height or too far from anyone to be loaded");
+            if (!com.claudemod.entity.life.FarSight.there(level, a) || !com.claudemod.entity.life.FarSight.there(level, b)) throw new IllegalArgumentException("\"" + line + "\" is out of the world's height or too far from anyone to be loaded");
             for (BlockPos q : BlockPos.betweenClosed(a, b)) { BlockPos p = q.immutable(); var named = r.properties().keySet(); cells.put(p, new BlockInput(s, named, null));
                 if (is(s, BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.LOWER)) cells.put(p.above(), new BlockInput(s.setValue(BlockStateProperties.DOUBLE_BLOCK_HALF, DoubleBlockHalf.UPPER), named, null));
                 if (is(s, BlockStateProperties.BED_PART, BedPart.FOOT)) cells.put(p.relative(s.getValue(BlockStateProperties.HORIZONTAL_FACING)), new BlockInput(s.setValue(BlockStateProperties.BED_PART, BedPart.HEAD), named, null)); }

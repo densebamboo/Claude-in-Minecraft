@@ -954,15 +954,15 @@ public final class ClaudeLife {
     public static void noteMyBeds(ClaudeEntity g) {
         if (!(g.level() instanceof ServerLevel level) || !level.dimensionType().bedWorks()) return;
         g.myBeds.retainAll(g.myStations);
-        for (BlockPos p : g.myStations) if (level.isLoaded(p)) { if (level.getBlockState(p).is(BlockTags.BEDS)) g.myBeds.add(p); else g.myBeds.remove(p); }
+        for (BlockPos p : g.myStations) if (com.claudemod.entity.life.FarSight.there(level, p)) { if (level.getBlockState(p).is(BlockTags.BEDS)) g.myBeds.add(p); else g.myBeds.remove(p); }
     }
     /** The beds he knows of his own in this world, at any distance, the sleep skill's own: his spawn point, his house's and his nooks' beds, his own beds on his stations list. One read where its land is loaded (a bed still, nothing round it that makes it no bed); where it isn't, his record stands. */
     public static java.util.List<BlockPos> knownBeds(ClaudeEntity g, ServerLevel level) {
         java.util.LinkedHashSet<BlockPos> s = new java.util.LinkedHashSet<>();
         if (g.getRespawnPosition() != null && g.getRespawnDimension() == level.dimension()) s.add(g.getRespawnPosition().immutable());
         if (level.dimension() == net.minecraft.world.level.Level.OVERWORLD) { if (g.house != null) s.add(g.house.bedHead().immutable()); for (var n0 : allNooks(g)) s.add(n0.bedFoot().immutable()); } // (the sleep skill's own beds of his: it walks to the nearest of them)
-        if (level.dimensionType().bedWorks()) for (BlockPos p : g.myStations) if (level.isLoaded(p) ? level.getBlockState(p).is(BlockTags.BEDS) : g.myBeds.contains(p)) s.add(p.immutable());
-        java.util.List<BlockPos> out = new java.util.ArrayList<>(); for (BlockPos p : s) if (!level.isLoaded(p) || level.getBlockState(p).is(BlockTags.BEDS) && bedNoGo(g, level, p) == null) out.add(p);
+        if (level.dimensionType().bedWorks()) for (BlockPos p : g.myStations) if (com.claudemod.entity.life.FarSight.there(level, p) ? level.getBlockState(p).is(BlockTags.BEDS) : g.myBeds.contains(p)) s.add(p.immutable());
+        java.util.List<BlockPos> out = new java.util.ArrayList<>(); for (BlockPos p : s) if (!com.claudemod.entity.life.FarSight.there(level, p) || level.getBlockState(p).is(BlockTags.BEDS) && bedNoGo(g, level, p) == null) out.add(p);
         return out;
     }
     /** The shelter step past the early game: fit and geared for the night with nothing on him and no step of his set aside till first light, no hole: on with the work; else his house or mine wherever they are, the walk priced (shelterFar). Null: neither, cover here. */
@@ -1048,7 +1048,7 @@ public final class ClaudeLife {
     }
     /** His own bed: he put it down (a station of his, his house's, his nook's). Sleeping in one, or coming back at it, doesn't make it his: the user's own bed was queued to be broken at first light (rr-audit 18:20:49 12-21; stage 2868). */
     public static boolean hisBed(ClaudeEntity g, ServerLevel level, BlockPos half) {
-        BlockPos hd = level.isLoaded(half) ? bedHeadOf(level, half) : null; if (hd == null) return false;
+        BlockPos hd = com.claudemod.entity.life.FarSight.there(level, half) ? bedHeadOf(level, half) : null; if (hd == null) return false;
         for (BlockPos p : new BlockPos[] {hd, bedFootOf(level, hd)}) if (g.myStations.contains(p) || com.claudemod.entity.life.BaseChoice.mine(g, p) || inHisNook(g, p)) return true;
         return false;
     }
@@ -10465,7 +10465,7 @@ public final class ClaudeLife {
     }
     public static boolean canSee(ClaudeEntity g, ServerLevel level, BlockPos b) {
         Vec3 eye = g.getEyePosition();
-        if (eye.distanceTo(Vec3.atCenterOf(b)) > 24) return false;
+        if (eye.distanceTo(Vec3.atCenterOf(b)) > 24 || !com.claudemod.entity.life.FarSight.there(level, eye, Vec3.atCenterOf(b).subtract(eye))) return false;
         BlockState bs0 = level.getBlockState(b);
         if (!bs0.isAir() && level.getFluidState(b).isEmpty() && bs0.getCollisionShape(level, b).isEmpty()) { // a rail, a cobweb, a torch: no collision, so the collider clip runs straight through it (the mineshaft sighting never saw its rails); the eye sees its outline
             var shape = bs0.getShape(level, b);
@@ -17446,7 +17446,7 @@ public final class ClaudeLife {
             for (int dy = 0; dy <= 6; dy++) {
                 for (int sign : new int[] {1, -1}) {
                     BlockPos p = new BlockPos(x, player.getBlockY() + dy * sign, z);
-                    if (level.isLoaded(p) && standable(level, p)) return p;
+                    if (com.claudemod.entity.life.FarSight.there(level, p) && standable(level, p)) return p;
                 }
             }
         }

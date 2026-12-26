@@ -132,7 +132,7 @@ public final class Hands {
     public static List<BlockPos> seen(ClaudeEntity g, ServerLevel level, java.util.function.Predicate<BlockState> b, int r, int max) {
         BlockPos me = g.blockPosition(); List<BlockPos> out = new ArrayList<>();
         for (BlockPos q : BlockPos.betweenClosed(me.offset(-r, -8, -r), me.offset(r, 8, r)))
-            if (level.isLoaded(q) && b.test(level.getBlockState(q)) && (ClaudeLife.canSee(g, level, q) || Perception.seesFluid(g, level, q) || Primitives.ownBuild(g, q) != null)) out.add(q.immutable()); // (water and lava stop no ray of canSee's: "no water in your sight" two blocks from the lake)
+            if (com.claudemod.entity.life.FarSight.there(level, q) && b.test(level.getBlockState(q)) && (ClaudeLife.canSee(g, level, q) || Perception.seesFluid(g, level, q) || Primitives.ownBuild(g, q) != null)) out.add(q.immutable()); // (water and lava stop no ray of canSee's: "no water in your sight" two blocks from the lake)
         out.sort(Comparator.comparingDouble(q -> q.distSqr(me)));
         return out.size() > max ? new ArrayList<>(out.subList(0, max)) : out;
     }
@@ -160,7 +160,7 @@ public final class Hands {
         if (!(g.level() instanceof ServerLevel level)) return "";
         BlockPos me = g.blockPosition(); List<BlockPos> hits = new ArrayList<>(), clicks = new ArrayList<>();
         for (BlockPos q : BlockPos.betweenClosed(me.offset(-16, -6, -16), me.offset(16, 6, 16))) {
-            if (!level.isLoaded(q)) continue;
+            if (!com.claudemod.entity.life.FarSight.there(level, q)) continue;
             BlockState bs = level.getBlockState(q); if (secondHalf(bs)) continue; // (a bed is one bed: "i can see 2 beds ... so they get the other", rr-audit 18:13:44 12-21, with one bed there)
             int u = usable(level, q, bs); if (u == 2) hits.add(q.immutable()); else if (u == 1) clicks.add(q.immutable());
         }
@@ -219,7 +219,7 @@ public final class Hands {
     static boolean anySeen(ClaudeEntity g, ServerLevel level, Block b, int r) {
         BlockPos me = g.blockPosition();
         for (BlockPos q : BlockPos.betweenClosed(me.offset(-r, -8, -r), me.offset(r, 8, r))) {
-            if (!level.isLoaded(q) || !level.getBlockState(q).is(b)) continue;
+            if (!com.claudemod.entity.life.FarSight.there(level, q) || !level.getBlockState(q).is(b)) continue;
             for (Direction d : Direction.values()) if (!level.getBlockState(q.relative(d)).canOcclude()) { if (ClaudeLife.canSee(g, level, q)) return true; break; }
         }
         return false;
@@ -243,7 +243,7 @@ public final class Hands {
             p = near.get(0); itemName = w.size() > 1 ? w.get(1) : null;
         }
         String what = "use_on " + Primitives.xyz(p) + (itemName == null ? "" : " " + itemName);
-        if (!level.isLoaded(p)) return refuse("useOn", what, "that spot isn't loaded (too far off to know it)");
+        if (!com.claudemod.entity.life.FarSight.there(level, p)) return refuse("useOn", what, "that spot isn't loaded (too far off to know it)");
         if (Primitives.knownHow(g, player, level, p) == null) return refuse("useOn", what, "I can't know what's there: never seen it, not one of my builds, and nobody told me of it");
         BlockState bs = level.getBlockState(p);
         BlockPos cell = null; // a spot a crosshair can't land on (air, or a thing with no outline: fire): with an item, the click goes on a face beside it that looks into it, as a player's does (a fire lit in a frame, a thing used "in" a space)
@@ -347,7 +347,7 @@ public final class Hands {
             if (near.isEmpty()) return refuse("toss", "toss " + t, "no " + w.get(1) + " in sight within 16 (go where one is first)");
             p = near.get(0); }
         String what = "toss " + Knowledge.id(item) + " " + Primitives.xyz(p);
-        if (!level.isLoaded(p)) return refuse("toss", what, "that spot isn't loaded (too far off to know it)");
+        if (!com.claudemod.entity.life.FarSight.there(level, p)) return refuse("toss", what, "that spot isn't loaded (too far off to know it)");
         if (Primitives.knownHow(g, player, level, p) == null) return refuse("toss", what, "I can't know what's there: never seen it, not one of my builds, and nobody told me of it");
         BlockState bs = level.getBlockState(p);
         if (bs.isAir()) { if (level.getBlockState(p.below()).getCollisionShape(level, p.below()).isEmpty()) return refuse("toss", what, "nothing there or under it for it to land on"); p = p.below(); bs = level.getBlockState(p); }
@@ -463,11 +463,11 @@ public final class Hands {
         else if (raw.toLowerCase().startsWith("sign")) {
             text = raw.substring(4).replaceFirst("^[ ,:]+", ""); p = null; double best = 1e9;
             for (BlockPos q : BlockPos.betweenClosed(g.blockPosition().offset(-12, -4, -12), g.blockPosition().offset(12, 6, 12)))
-                if (level.isLoaded(q) && level.getBlockState(q).is(net.minecraft.tags.BlockTags.ALL_SIGNS) && q.distSqr(g.blockPosition()) < best && (ClaudeLife.canSee(g, level, q) || q.distSqr(g.blockPosition()) <= 9)) { best = q.distSqr(g.blockPosition()); p = q.immutable(); }
+                if (com.claudemod.entity.life.FarSight.there(level, q) && level.getBlockState(q).is(net.minecraft.tags.BlockTags.ALL_SIGNS) && q.distSqr(g.blockPosition()) < best && (ClaudeLife.canSee(g, level, q) || q.distSqr(g.blockPosition()) <= 9)) { best = q.distSqr(g.blockPosition()); p = q.immutable(); }
             if (p == null) return refuse("write", "write " + raw, "no sign in sight within 12 (put one down first: place_at x y z oak_sign)");
         } else return refuse("write", "write " + raw, "write takes the sign's x y z (or the word sign for the nearest one), then the text");
         String what = "write " + Primitives.xyz(p);
-        if (!level.isLoaded(p) || !(level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign)) return refuse("write", what, "no sign there");
+        if (!com.claudemod.entity.life.FarSight.there(level, p) || !(level.getBlockEntity(p) instanceof net.minecraft.world.level.block.entity.SignBlockEntity sign)) return refuse("write", what, "no sign there");
         if (sign.isWaxed()) return refuse("write", what, "that sign is waxed: its text is fixed");
         List<String> lines = new ArrayList<>();
         for (String part : text.split("[|]")) { String line = "";

@@ -327,6 +327,8 @@ public class ClaudeEntity extends ServerPlayer {
 
     /** What a player's game tells the server of itself: it asks for the land as far as the server gives it, his whole skin shows, his name may stand in the server's entry. (The default is a visitor's nobody knows yet: 2 chunks, no hat or sleeves, "Anonymous Player".) */
     private static ClientInformation settings(int view) { return new ClientInformation("en_us", view, net.minecraft.world.entity.player.ChatVisiblity.FULL, true, 0x7F, net.minecraft.world.entity.HumanoidArm.RIGHT, false, true); }
+    /** The server's own view distance changed: his game asks again. */
+    public void settings() { int view = server.getPlayerList().getViewDistance(); if (requestedViewDistance() != view) updateOptions(settings(view)); }
     public ClaudeEntity(MinecraftServer server, ServerLevel level, GameProfile profile) {
         super(server, level, profile, settings(server.getPlayerList().getViewDistance()));
         // defaults, listed so his prompts see them; they can change any of these in chat
@@ -403,11 +405,18 @@ public class ClaudeEntity extends ServerPlayer {
     private boolean loading() {
         var l = serverLevel(); BlockPos at = blockPosition(); if (last == null || lastIn != l || position().distanceToSqr(last) > 256 || !com.claudemod.entity.life.FarSight.there(l, at, at)) { arrived = false; mainSupportingBlockPos = java.util.Optional.empty(); /* (the block he stood on over there: his first word of himself here read that spot in this world, and the server built it; stage 3127) */ } last = position(); lastIn = l;
         if (arrived || (arrived = com.claudemod.entity.life.FarSight.there(l, at.offset(-16, 0, -16), at.offset(16, 0, 16)) && l.isPositionEntityTicking(at))) { landless = 0; return false; }
-        l.getChunkSource().move(this); if (++landless % 200 == 0) ClaudeMod.LOGGER.warn("[Claude] {} s and the land at {} still isn't all there: he waits for it (ClaudeEntity.loading)", landless / 20, at.toShortString()); return true;
+        if (++landless % 200 == 0) ClaudeMod.LOGGER.warn("[Claude] {} s and the land at {} still isn't all there: he waits for it (ClaudeEntity.loading)", landless / 20, at.toShortString()); return true;
+    }
+    private int ticked; private boolean waits, crossed;
+    /** The server's tick of a player that comes from his connection (FakeGameListener.tick), while his own has nothing to do: the land round him is still coming, or doesn't tick yet. He's on the loading screen, and hunger, fire and what he drank go on. Before the very spot he's on is there no tick of his passes: for any player the server waits for that one. */
+    public void waits() {
+        BlockPos at = blockPosition(); if (ticked == server.getTickCount() || !isAlive() || isRemoved() || !com.claudemod.entity.life.FarSight.there(level(), at.offset(-1, 0, -1), at.offset(1, 0, 1))) return;
+        if (isChangingDimension()) { crossed = true; hasChangedDimension(); } // (his game says so as it gets there)
+        setJumping(false); waits = true; try { doTick(); } finally { waits = false; }
     }
     @Override public void tick() { owned(() -> { ran = isSprinting(); crept = isShiftKeyDown(); ticks(); }); }
     private void ticks() {
-        if (!level().isClientSide && loading()) return;
+        if (!level().isClientSide) { if (loading()) return; ticked = server.getTickCount(); }
         if (!level().isClientSide && tickCount > ClaudeSpawner.clock) ClaudeSpawner.clock = tickCount;
         if (!level().isClientSide) com.claudemod.entity.life.CombatLog.tick(this);
         if (!level().isClientSide && tickCount % 100 == 37) com.claudemod.director.ClaudeLife.noteMyBeds(this);
@@ -416,7 +425,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (com.claudemod.body.Body.on()) inPortal(); else if (!level().isClientSide && portalProcess != null && portalProcess.isInsidePortalThisTick() && portalProcess.getPortalTime() > 0 && portalProcess.getPortalTime() % 20 == 0 && !"enter_portal".equals(skillQueue.isEmpty() ? null : skillQueue.peekFirst().skill()) && !(lastStep != null && "enter_portal".equals(lastStep.skill()))) stepOutOfPortal();
         if (!level().isClientSide && portalProcess != null && portalProcess.isInsidePortalThisTick() && portalProcess.getPortalTime() > 0 && portalProcess.getPortalTime() % 20 == 0 && !"enter_portal".equals(skillQueue.isEmpty() ? null : skillQueue.peekFirst().skill())) /* in a portal with no portal step: what held him there, each second (D2D death 11:33:46 11-12: a walk to his table, 4 s silent, then the Nether; no trace of why) */
             com.claudemod.ClaudeMod.LOGGER.info("[Claude portal] {} ticks in the portal at {} with no portal step (at {}, v {}, on ground {}, task {}, path next {}, queue {}) (ClaudeEntity.tick)", portalProcess.getPortalTime(), portalProcess.getEntryPosition().toShortString(), String.format("%.2f %.2f %.2f", getX(), getY(), getZ()), String.format("%.2f %.2f %.2f", getDeltaMovement().x, getDeltaMovement().y, getDeltaMovement().z), onGround(), currentTask, getNavigation().getPath() == null || getNavigation().getPath().isDone() ? "none" : getNavigation().getPath().getNextNodePos().toShortString(), tasks.stream().limit(3).toList());
-        if (isChangingDimension()) { hasChangedDimension(); com.claudemod.entity.life.PortalMap.arrived(this); com.claudemod.entity.life.ExactSpot.reset(this); com.claudemod.entity.nav.Route.changedDimension(this); com.claudemod.entity.life.FarSight.forgetSurfaces(this); /* a spot given in the other dimension means nothing here; nor does the trail */ if (!level().getBlockState(blockPosition()).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL) && !level().getBlockState(blockPosition().above()).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) { tasks.clear(); com.claudemod.director.ClaudeLife.dropCurrent(this); nav.stop(); move.clear(); /* (the straight-line step target too: test 819->820, he walked 3 blocks toward the overworld spot of the walk he was on, facing away from the blaze) */ for (var it = skillQueue.iterator(); it.hasNext(); ) if ("enter_portal".equals(it.next().skill())) it.remove(); ClaudeMod.LOGGER.info("[Claude life] moved to {} not by a portal: the walks and portal steps planned in the other world dropped, re-planning here (ClaudeEntity.tick)", level().dimension().location().getPath()); } /* ponytail: live 13:55, respawned in the overworld, recover_drops queued enter_portal + its overworld route; a /tp into the Nether kept it, he pillared to y 80 and died in lava */ stoppedTick = tickCount; /* ponytail: live 13:30, a plan asked for in the overworld landed after the tp into the Nether: go_to the overworld portal 70 68 65 there */
+        if (isChangingDimension() || crossed) { crossed = false; hasChangedDimension(); com.claudemod.entity.life.PortalMap.arrived(this); com.claudemod.entity.life.ExactSpot.reset(this); com.claudemod.entity.nav.Route.changedDimension(this); com.claudemod.entity.life.FarSight.forgetSurfaces(this); /* a spot given in the other dimension means nothing here; nor does the trail */ if (!level().getBlockState(blockPosition()).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL) && !level().getBlockState(blockPosition().above()).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) { tasks.clear(); com.claudemod.director.ClaudeLife.dropCurrent(this); nav.stop(); move.clear(); /* (the straight-line step target too: test 819->820, he walked 3 blocks toward the overworld spot of the walk he was on, facing away from the blaze) */ for (var it = skillQueue.iterator(); it.hasNext(); ) if ("enter_portal".equals(it.next().skill())) it.remove(); ClaudeMod.LOGGER.info("[Claude life] moved to {} not by a portal: the walks and portal steps planned in the other world dropped, re-planning here (ClaudeEntity.tick)", level().dimension().location().getPath()); } /* ponytail: live 13:55, respawned in the overworld, recover_drops queued enter_portal + its overworld route; a /tp into the Nether kept it, he pillared to y 80 and died in lava */ stoppedTick = tickCount; /* ponytail: live 13:30, a plan asked for in the overworld landed after the tp into the Nether: go_to the overworld portal 70 68 65 there */
             if (level().getBlockState(blockPosition()).is(net.minecraft.world.level.block.Blocks.NETHER_PORTAL)) { /* where he came out: his way back */
                 if (level().dimension() == net.minecraft.world.level.Level.NETHER) ClaudeLife.netherPortal.put(getUUID(), blockPosition().immutable());
                 else if (level().dimension() == net.minecraft.world.level.Level.OVERWORLD) ClaudeLife.hisPortal.put(getUUID(), blockPosition().immutable());
@@ -427,12 +436,6 @@ public class ClaudeEntity extends ServerPlayer {
         if (!level().isClientSide && getHealth() <= 0 && !ClaudeSpawner.pendingRespawn(this)) { // health 0 and no death under way: it ends in one (World 15 22:48: "health 0 ... no harm (not taken)" in lava, no death event, then the server hung)
             if (++zeroHpTicks > 60) { zeroHpTicks = 0; ClaudeMod.LOGGER.warn("[Claude] health 0 for 3 s with no death under way at {}: dying now (ClaudeEntity.tick)", blockPosition().toShortString()); try { die(damageSources().generic()); } catch (Throwable e) { ClaudeMod.LOGGER.error("[Claude] the forced death failed: {}", e.toString()); ClaudeSpawner.respawnSoon(this); } }
         } else zeroHpTicks = 0;
-        if (getServer() != null && getServer().getTickCount() % 10 == 0) {
-            connection.resetPosition();
-            int view = getServer().getPlayerList().getViewDistance(); if (requestedViewDistance() != view) updateOptions(settings(view)); // (the server's own changed: his game asks again)
-            serverLevel().getChunkSource().move(this); // he loads the chunks around him, like any player
-            if (level().dimension() != net.minecraft.world.level.Level.OVERWORLD) serverLevel().getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, chunkPosition(), 3, blockPosition()); // (away from home: the ticket a portal leaves, renewed, or his chunks stop ticking and he freezes)
-        }
         if (isAlive()) {
             try {
                 brainTick();
@@ -645,6 +648,7 @@ public class ClaudeEntity extends ServerPlayer {
     private boolean alone, stood, opens; private float turned, tilted; private Vec3 held = Vec3.ZERO, leap; /** Set down elsewhere, and his game hasn't answered yet: his steps don't count till then. */ private boolean sent() { return connection instanceof com.claudemod.entity.body.FakeGameListener l && l.sent(); }
     /** First the server's step of him, with no key held but in a seat, where his game sends them (ServerGamePacketListenerImpl.tick, handlePlayerInput: a minecart sets off by them), then his own, which hurts him on no wall and ends no glide: that's the server's. */
     @Override public void travel(Vec3 keys) {
+        if (waits || !com.claudemod.entity.life.FarSight.there(level(), position(), getDeltaMovement())) return;
         if (!own) { super.travel(keys); return; } float yaw = getYRot(), pitch = getXRot(); boolean runs = isSprinting(), creeps = isShiftKeyDown(); setYRot(turned); setXRot(tilted); setSharedFlag(3, ran); setShiftKeyDown(crept); // (what it was told a tick ago)
         part(() -> { copy = new Vec3(Math.abs(copy.x) < 0.003 ? 0 : copy.x, Math.abs(copy.y) < 0.003 ? 0 : copy.y, Math.abs(copy.z) < 0.003 ? 0 : copy.z); /* (LivingEntity.aiStep) */ super.travel(isPassenger() ? keys : Vec3.ZERO); stood = onGround(); }); setYRot(yaw); setXRot(pitch); setSharedFlag(3, runs); setShiftKeyDown(creeps);
         boolean glides = getSharedFlag(7); alone = true; try { super.travel(keys); } finally { alone = false; } if (glides && !getSharedFlag(7)) setSharedFlag(7, true);

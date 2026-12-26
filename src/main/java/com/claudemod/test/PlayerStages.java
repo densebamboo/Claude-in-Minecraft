@@ -20,7 +20,7 @@ final class PlayerStages {
     private PlayerStages() {}
 
     static boolean run(int stage0, int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        return stage0 == 3471 ? st3471(stage, t, c, h, level, mock) : st3530(stage, t, c, h, level, mock);
+        return stage0 == 3471 ? st3471(stage, t, c, h, level, mock) : stage0 == 3530 ? st3530(stage, t, c, h, level, mock) : st3531(stage, t, c, h, level, mock);
     }
 
     private static final java.util.List<String> bad = new java.util.ArrayList<>(); private static String said = ""; private static ClaudeEntity out;
@@ -75,4 +75,29 @@ final class PlayerStages {
         }
         return true;
     }
+
+    private static int here, not, had, ticks; private static BlockPos far;
+    private static int luck(ClaudeEntity c) { var e = c.getEffect(net.minecraft.world.effect.MobEffects.LUCK); return e == null ? 0 : e.getDuration(); }
+    /**
+     * Stage 3531: what the server does for a player from his connection, wherever he stands. Set down on land nobody has been on: while it comes, what he drank wears off tick by tick, as for anyone (only till the very spot is there does no tick
+     * pass him: there the server waits for a player). And in the Nether his own land goes with him and is gone with him: nothing keeps it ticking once he has left.
+     */
+    private static boolean st3531(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 64800, c, h, level, mock); int k = t[0] - 20; if (k < 0) return true; ServerLevel nether = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER); BlockPos hot = new BlockPos(3208, 100, 3208);
+        if (k == 1) { com.claudemod.body.Body.test = true; bad.clear(); MindStages.lead(w -> ""); c.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.LUCK, 100_000)); }
+        if (k == 5) { far = new BlockPos(100_000 + (int) (System.nanoTime() / 1000 % 5000) * 320, -60, o.getZ()); here = not = 0; c.teleportTo(level, far.getX() + 0.5, far.getY(), far.getZ() + 0.5, 0, 0); had = luck(c); }
+        if (k > 5 && far != null) {
+            if (com.claudemod.entity.life.FarSight.there(level, far.offset(-1, 0, -1), far.offset(1, 0, 1))) here++; if (!c.landed()) not++; if (!c.landed() && k < 400 || here < 5) { t[0] = Math.min(t[0], 500); return true; }
+            int wore = had - luck(c); if (not < 4) bad.add("setup: that land was there at once, " + not + " ticks"); if (Math.abs(here - wore) > 2) bad.add("on the way in " + here + " ticks went by and what he drank wore off by " + wore + " (" + not + " of them on the loading screen)");
+            com.claudemod.ClaudeMod.LOGGER.info("[Claude test] 3531: {} ticks of loading, {} with the spot there, worn off {}", not, here, wore); far = null; t[0] = 620;
+            for (BlockPos p : BlockPos.betweenClosed(hot.offset(-3, -1, -3), hot.offset(3, 3, 3))) nether.setBlock(p, (p.getY() < hot.getY() ? Blocks.OBSIDIAN : Blocks.AIR).defaultBlockState(), 2);
+            c.teleportTo(nether, hot.getX() + 0.5, hot.getY(), hot.getZ() + 0.5, 0, 0); return true;
+        }
+        if (t[0] == 640) { if (!(c.level() == nether && c.landed()) && not++ < 1200) { t[0]--; return true; } ticks = c.tickCount; }
+        if (t[0] == 700) { if (c.tickCount - ticks < 58) bad.add("in the Nether he had " + (c.tickCount - ticks) + " ticks of 60"); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0, 0); }
+        if (t[0] == 690 && !nether.isPositionEntityTicking(hot)) bad.add("setup: the Nether's land doesn't tick with him on it");
+        if (t[0] == 740) { if (nether.isPositionEntityTicking(hot)) bad.add("two seconds after he left the Nether his land there still ticks"); c.removeAllEffects(); com.claudemod.body.Body.test = false; ClaudeBodyTest.check(bad.isEmpty(), String.join("; ", bad)); MindStages.done(stage, t, c, level, o, "his body goes on while land loads, his land goes with him"); }
+        return true;
+    }
+
 }

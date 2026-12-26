@@ -622,7 +622,7 @@ public final class Mind {
             if (dayTime >= 0) { if (d < 10742) evening = false; else if (!evening && d < 12542 && Question.leave(g, d)) event("[world] The sun is going down." + evening(), true);
                 if (dayTime > 12542 && d < 12000) event("[world] It's morning." + Tools.company(g), true); }
             dayTime = d; }
-        for (var it = cooking.entrySet().iterator(); it.hasNext(); ) { var e = it.next(); BlockPos at = e.getKey().pos(); if (e.getKey().dimension() != level.dimension() || !level.isLoaded(at)) continue;
+        for (var it = cooking.entrySet().iterator(); it.hasNext(); ) { var e = it.next(); BlockPos at = e.getKey().pos(); if (e.getKey().dimension() != level.dimension() || !com.claudemod.entity.life.FarSight.there(level, at)) continue;
             if (!(level.getBlockEntity(at) instanceof AbstractFurnaceBlockEntity f)) { it.remove(); continue; }
             if (g.currentTask instanceof Task.FurnaceTake ft && ft.pos().equals(at) || com.claudemod.body.Window.at(g, at)) continue; // (he stands at it and takes it out)
             boolean lit = lit(level.getBlockState(at));

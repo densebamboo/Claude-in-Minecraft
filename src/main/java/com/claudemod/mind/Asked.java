@@ -44,10 +44,10 @@ final class Asked {
         String k = st[0].skill(), to = st[0].target() == null ? "" : st[0].target(), word = to.split(" ")[0]; int n = Math.max(1, st[0].count()); var named = Knowledge.itemsNamed(word);
         switch (k) {
             case "dig_at": { List<BlockPos> cells = new ArrayList<>(); for (Step s : st) { BlockPos p = Tools.xyz(s.target()); if (p != null) cells.add(p); }
-                return (x, j) -> { if (cells.stream().anyMatch(p -> !x.level().isLoaded(p))) return CANT; List<String> left = new ArrayList<>(); for (BlockPos p : cells) { BlockState s = x.level().getBlockState(p); if (!s.isAir() && !s.canBeReplaced()) left.add(Knowledge.id(s.getBlock()) + " at " + Job.xyz(p)); }
+                return (x, j) -> { if (cells.stream().anyMatch(p -> !com.claudemod.entity.life.FarSight.there(x.level(), p))) return CANT; List<String> left = new ArrayList<>(); for (BlockPos p : cells) { BlockState s = x.level().getBlockState(p); if (!s.isAir() && !s.canBeReplaced()) left.add(Knowledge.id(s.getBlock()) + " at " + Job.xyz(p)); }
                     return left.isEmpty() ? new Said(true, "") : new Said(false, (cells.size() > 1 ? left.size() + " of " + cells.size() + " still stand: " : "it still stands: ") + String.join(", ", left.subList(0, Math.min(6, left.size())))); }; }
             case "place_at": { BlockPos p = Tools.xyz(to); String what = to.replaceFirst("^\\S+ \\S+ \\S+ ?", "").split(" ")[0].replaceFirst("^(water|lava)_bucket$", "$1"); var items = Knowledge.itemsNamed(what); if (p == null) break;
-                return (x, j) -> { if (!x.level().isLoaded(p)) return CANT; BlockState s = x.level().getBlockState(p); return items.contains(s.getBlock().asItem()) && !s.isAir() || Knowledge.id(s.getBlock()).equals(what) ? new Said(true, "") : new Said(false, "at " + Job.xyz(p) + " there's " + (s.isAir() ? "nothing" : Knowledge.id(s.getBlock()))); }; }
+                return (x, j) -> { if (!com.claudemod.entity.life.FarSight.there(x.level(), p)) return CANT; BlockState s = x.level().getBlockState(p); return items.contains(s.getBlock().asItem()) && !s.isAir() || Knowledge.id(s.getBlock()).equals(what) ? new Said(true, "") : new Said(false, "at " + Job.xyz(p) + " there's " + (s.isAir() ? "nothing" : Knowledge.id(s.getBlock()))); }; }
             case "collect": { Item it = ClaudeLife.collectItem(to); if ("looked_at".equals(st[0].where())) { Item d = Knowledge.insteadOf((ServerLevel) g.level(), to); return it == null ? (x, j) -> CANT : got(i -> i == it || i == d, n, to); } // (that one there, on top of what he has)
                 return (x, j) -> { int has = ClaudeLife.collectGot(x, to); return has >= 0 ? amount(has, n, to, "on you") : to.matches("(\\w+_)?(logs?|wood)") ? amount(gained(x, j, i -> new ItemStack(i).is(ItemTags.LOGS)), n, to, "came into your pack") : CANT; }; }
             case "make_obsidian": return got(i -> i == net.minecraft.world.item.Items.OBSIDIAN, n, "obsidian");
@@ -62,7 +62,7 @@ final class Asked {
             case "eat": { int food = g.getFoodData().getFoodLevel(); return (x, j) -> x.getFoodData().getFoodLevel() > food ? new Said(true, "") : gained(x, j, i -> i.components().has(net.minecraft.core.component.DataComponents.FOOD)) < 0 ? new Said(true, "you ate, and what it gave is used up again: your food is " + x.getFoodData().getFoodLevel()) : new Said(false, "your food is " + x.getFoodData().getFoodLevel() + ", as before"); } /* (in a fight: stage 3053) */
             case "smelt": return (x, j) -> new Said(null, null); // (it cooks by itself: he hears when it's done)
             case "use_on": { BlockPos p = Tools.xyz(to); if (p == null) break; BlockState was = g.level().getBlockState(p);
-                return (x, j) -> Hands.windowOpen(x) ? new Said(true, "its window is open") : x.level().isLoaded(p) && x.level().getBlockState(p) != was ? new Said(true, "it changed") : new Said(null, "the " + Knowledge.id(was.getBlock()) + " looks as it did"); }
+                return (x, j) -> Hands.windowOpen(x) ? new Said(true, "its window is open") : com.claudemod.entity.life.FarSight.there(x.level(), p) && x.level().getBlockState(p) != was ? new Said(true, "it changed") : new Said(null, "the " + Knowledge.id(was.getBlock()) + " looks as it did"); }
             default: break;
         }
         return (x, j) -> CANT;

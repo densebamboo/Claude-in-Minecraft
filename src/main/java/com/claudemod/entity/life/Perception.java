@@ -240,7 +240,7 @@ public final class Perception {
     /** That cell seen from there, however far off: a side it turns to that eye is open, and nothing opaque before its middle or that side. */
     public static boolean sees(ServerLevel level, Vec3 eye, BlockPos q) {
         Vec3 at = Vec3.atCenterOf(q), d = eye.subtract(at); List<Vec3> to = new ArrayList<>();
-        for (var a : net.minecraft.core.Direction.Axis.values()) { double off = d.get(a); BlockPos by = q.relative(a, off > 0 ? 1 : -1); if (Math.abs(off) > 0.51 && level.isLoaded(by) && !level.getBlockState(by).isSolidRender(level, by)) to.add(at.with(a, at.get(a) + 0.49 * Math.signum(off))); }
+        for (var a : net.minecraft.core.Direction.Axis.values()) { double off = d.get(a); BlockPos by = q.relative(a, off > 0 ? 1 : -1); if (Math.abs(off) > 0.51 && FarSight.there(level, by) && !level.getBlockState(by).isSolidRender(level, by)) to.add(at.with(a, at.get(a) + 0.49 * Math.signum(off))); }
         return !to.isEmpty() && (clear(level, eye, at) || to.stream().anyMatch(p -> clear(level, eye, p)));
     }
     /**
@@ -505,7 +505,7 @@ public final class Perception {
             BlockPos c = q.poll();
             if (m.lava.containsKey(c)) return true;
             for (BlockPos n0 : noted) if (n0.distManhattan(c) <= 1) return true;
-            for (Direction d : Direction.values()) { BlockPos nb = c.relative(d); if (seen.contains(nb) || !level.isLoaded(nb) || !level.getFluidState(nb).is(FluidTags.LAVA)) continue; seen.add(nb.immutable()); q.add(nb.immutable()); }
+            for (Direction d : Direction.values()) { BlockPos nb = c.relative(d); if (seen.contains(nb) || !FarSight.there(level, nb) || !level.getFluidState(nb).is(FluidTags.LAVA)) continue; seen.add(nb.immutable()); q.add(nb.immutable()); }
         }
         return false;
     }
@@ -770,7 +770,7 @@ public final class Perception {
     /** The nearest spawner he has seen (heard ones are only a guess at where) within r of p and still standing there, or null. */
     public static BlockPos seenSpawner(ClaudeEntity g, ServerLevel level, BlockPos p, int r) {
         BlockPos best = null; double bd = (double) r * r;
-        for (var e : seenSigns(g).entrySet()) { if (!"a mob spawner".equals(e.getValue())) continue; double d = e.getKey().distSqr(p); if (d <= bd && level.isLoaded(e.getKey()) && level.getBlockState(e.getKey()).is(net.minecraft.world.level.block.Blocks.SPAWNER)) { bd = d; best = e.getKey(); } }
+        for (var e : seenSigns(g).entrySet()) { if (!"a mob spawner".equals(e.getValue())) continue; double d = e.getKey().distSqr(p); if (d <= bd && FarSight.there(level, e.getKey()) && level.getBlockState(e.getKey()).is(net.minecraft.world.level.block.Blocks.SPAWNER)) { bd = d; best = e.getKey(); } }
         return best;
     }
     public static String signAt(ClaudeEntity g, BlockPos p) { String s = seenSigns(g).get(p); return s != null ? s : heardSigns(g).get(p); }

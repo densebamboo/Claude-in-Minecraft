@@ -307,7 +307,7 @@ public final class PlaceCard {
     }
     /** What the land there brings forth by itself, and what comes over from the land within 48 of it: a drowned walks up a beach, and only the sea has them (stage 3222). */
     private static Set<String> born(ServerLevel level, BlockPos at) {
-        Set<Biome> land = new java.util.HashSet<>(Set.of(level.getBiome(at).value())); for (int x = -48; x <= 48; x += 16) for (int z = -48; z <= 48; z += 16) if (level.isLoaded(at.offset(x, 0, z))) land.add(level.getBiome(at.offset(x, 0, z)).value());
+        Set<Biome> land = new java.util.HashSet<>(Set.of(level.getBiome(at).value())); for (int x = -48; x <= 48; x += 16) for (int z = -48; z <= 48; z += 16) if (com.claudemod.entity.life.FarSight.there(level, at.offset(x, 0, z))) land.add(level.getBiome(at.offset(x, 0, z)).value());
         Set<String> born = new java.util.HashSet<>(); for (Biome b : land) for (var cat : net.minecraft.world.entity.MobCategory.values()) for (var sd : b.getMobSettings().getMobs(cat).unwrap()) born.add(Knowledge.id(sd.type)); return born;
     }
     private static String whose(ClaudeEntity g, ServerLevel level, BlockPos q) {

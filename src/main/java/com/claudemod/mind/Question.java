@@ -46,7 +46,7 @@ public final class Question {
     /** A dig his body is about to queue. True: not this one, the job stops to ask. */
     public static boolean holds(ClaudeEntity g, Task t) {
         Job j = t instanceof Task.Break && Mind.on(g) ? Job.on(g) : null; if (j == null || !j.cut.isEmpty() || t.equals(g.currentTask) || reflex(g, j)) return false; // (in his hands already: put back in the queue for a step nearer)
-        ServerLevel level = (ServerLevel) g.level(); BlockPos p = ((Task.Break) t).pos(); if (!level.isLoaded(p)) return false;
+        ServerLevel level = (ServerLevel) g.level(); BlockPos p = ((Task.Break) t).pos(); if (!com.claudemod.entity.life.FarSight.there(level, p)) return false;
         BlockState s = level.getBlockState(p); GlobalPos at = GlobalPos.of(level.dimension(), p.immutable()); String whose = s.canBeReplaced() ? null : Broken.theirs(g, j, level, at, s); if (whose == null) return false;
         if (!ActionPath.structureDigOk(level, p) && (!whose.isEmpty() || ActionPath.structureBlock(level, p))) return false; // (no way of his was let through there: his body turns that dig down by itself, WorkGoal.doBreak)
         if (whose.isEmpty() ? j.yes.contains(at) : word(g, j, whose)) { if (!whose.isEmpty()) Consent.given(g, p, words(j)); return false; }

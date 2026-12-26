@@ -59,15 +59,10 @@ public final class ClaudeSpawner {
     static final String SKIN_VALUE = "ewogICJ0aW1lc3RhbXAiIDogMTc5Nzc5Mzg1ODkxNywKICAicHJvZmlsZUlkIiA6ICJiODNhOGQ3NzNlMGU0MmQ2YmM1OGRlZjNiZGYxY2U1NSIsCiAgInByb2ZpbGVOYW1lIiA6ICJTYXNzc3VoZnJhc3MiLAogICJzaWduYXR1cmVSZXF1aXJlZCIgOiB0cnVlLAogICJ0ZXh0dXJlcyIgOiB7CiAgICAiU0tJTiIgOiB7CiAgICAgICJ1cmwiIDogImh0dHA6Ly90ZXh0dXJlcy5taW5lY3JhZnQubmV0L3RleHR1cmUvYjEyM2RiNTI2NDE3NGU3MGE3NWNhNzNmNGYwNjMwOWYxZTNjMWU5ODdiMzAyZTNjMDczNTc5ODVhYTA4NWYwIgogICAgfQogIH0KfQ==";
     static final String SKIN_SIGNATURE = "jy0R1z4ghXx2BEBCswJiH6O1VsmeSxrixRX9vP+HR1G7syfx2/Emm93KZG7CBOo5MFxdM/KPmz6aG1JN8ju8lNpk6puygHJRa3Fe6zIIPYgKbeFWHLxec8vvlRHn/OQ8L1J64mv3bD0arYc1/0ws2gKKjjZ/U9rbOo7M2pbfe7wjk1t+mj7KkSqz39HcsIMHmmYWFwvnibiKrmSf1EWU9EN9TkwBOuc5wwl+HgZ8/VAolDZdQZ9Okv13qSpHGhnZtb5/n8jyNd/LKPNA/eGWZwwUdsla5TqqaR0wWrw1DBbhXL/CXDDIxNs8aFFW8CVvm+Sno6DoW+wK/r+RWc9szqbQgZ+r/jdA36S6H12XdD+epgok6QHvHqZtuE323qMA3r5f7J1WTROZ/JocQj01LCMSX2N/JJZ2jXNiXT0b3kXoTS9ymEf5rGfz/IGaIOgAPdSwrc47dzIiWoyIEmmNT5YUs0CKGbdZH8WDOcGYEGs8zXkprqDzMfAtJ5pLhs/Ovb/7G8b9PNck7j3XlEHekaOt+F02zPE/mHoOgixUISoO7YjPAZS1BD6ncDiBLazNbXsAX6cHcU2mDtYXc/H9hSo0rGyqvC8ho4mym/qa+ILJPi4joDHzQstkpA6komRSCt/UkzUQxF5dVhrofitLyFxwTl28n6ny4njEQLwHmI0=";
 
-    private static int frozenSaid = -100000;
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer(); if (server.getTickCount() % 20 == 1) com.claudemod.director.Lore.ahead(server.overworld());
         if (dead != null && server.getTickCount() >= respawnAt) respawn(server);
-        if (server.getTickCount() % 10 == 5) for (ServerPlayer p0 : server.getPlayerList().getPlayers()) { // his chunk tickets move in his own tick (ClaudeEntity.tick): teleported past them (a /tp, a test's drop), his chunk isn't entity-ticking, he never ticks again and they never move; from here they follow him (stage 537 World 15: frozen 240 s at 188, 68, -53 after the drop, 157 ticks)
-            if (!(p0 instanceof ClaudeEntity c0) || !c0.isAlive() || c0.serverLevel().isPositionEntityTicking(c0.blockPosition())) continue;
-            c0.serverLevel().getChunkSource().move(c0);
-            if (server.getTickCount() - frozenSaid > 200) { frozenSaid = server.getTickCount(); ClaudeMod.LOGGER.info("[Claude] his chunk at {} in {} isn't ticking (moved there past his chunk tickets): the tickets moved to him (ClaudeSpawner.onServerTick)", c0.blockPosition().toShortString(), c0.level().dimension().location().getPath()); }
-        }
+        for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) if (p instanceof ClaudeEntity c) com.claudemod.entity.body.Guard.run("his connection's tick", c.connection::tick);
         if (testing || server.getTickCount() < nextTick) return;
         nextTick = server.getTickCount() + CHECK_EVERY_TICKS;
 

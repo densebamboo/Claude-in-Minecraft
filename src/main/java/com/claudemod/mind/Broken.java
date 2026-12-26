@@ -98,7 +98,7 @@ public final class Broken {
     /** What is another now than before the job, by his hand: what's gone, and what stands there that didn't. A cell he can't look at any more counts as he left it. */
     static String world(ClaudeEntity g, Job j) {
         Map<String, Integer> gone = new LinkedHashMap<>(), set = new LinkedHashMap<>(); Map<String, BlockPos> first = new HashMap<>(), dug = new HashMap<>(); Map<Map.Entry<String, String>, List<String>> built = new LinkedHashMap<>(); Level level = g.level();
-        j.world.forEach((at, was) -> { BlockState now = at.dimension() == level.dimension() && level.isLoaded(at.pos()) ? level.getBlockState(at.pos()) : null;
+        j.world.forEach((at, was) -> { BlockState now = at.dimension() == level.dimension() && com.claudemod.entity.life.FarSight.there(level, at.pos()) ? level.getBlockState(at.pos()) : null;
             if (now != null && now.is(was.getBlock()) && (!(now.getBlock() instanceof LiquidBlock) || now.getFluidState().isSource() == was.getFluidState().isSource())) return; // (a slab with water in it is still that slab)
             if (stands(was) && !half(j, at, was)) { String k = Knowledge.id(was.getBlock()), by = j.built.get(at); if (by != null) built.computeIfAbsent(Map.entry(by, k), x -> new java.util.ArrayList<>()).add(Job.xyz(at.pos())); else { gone.merge(k, 1, Integer::sum); dug.putIfAbsent(k, at.pos()); } }
             if (now != null && j.put.contains(at) /* (gravel that came down into it, water that ran in: not by his hand) */ && stands(now) && !passing(g, at.pos()) /* (left says those) */ && now.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF).orElse(null) != DoubleBlockHalf.UPPER && now.getOptionalValue(BlockStateProperties.BED_PART).orElse(null) != BedPart.HEAD) { /* (a door, a bed: one) */ String k = Knowledge.id(now.getBlock()); set.merge(k, 1, Integer::sum); first.putIfAbsent(k, at.pos()); } });
@@ -113,7 +113,7 @@ public final class Broken {
     /** What he put down only for now, in this job or before it, and still stands: the temporary blocks' own list (TempLedger) says which. 103 went down in an evening, and for 80 no line says they came back up (audit 12-22, 3). At a job's end what he hasn't heard of, cell by cell; in his look at himself how much of it, and the nearest; taking it up is his to say. */
     static String left(ClaudeEntity g, boolean untold) {
         if (!Mind.on(g)) return ""; Map<String, List<String>> by = new LinkedHashMap<>(); Job j = untold ? Job.last(g) : null; List<BlockPos> all = new java.util.ArrayList<>();
-        if (Body.on()) Body.of(g).set.forEach((p, b) -> { if (g.level().isLoaded(p) && g.level().getBlockState(p).is(b) && (j == null || j.world.containsKey(GlobalPos.of(g.level().dimension(), p)))) by.computeIfAbsent(Job.id(b.asItem()), k -> new java.util.ArrayList<>()).add(Job.xyz(p)); all.add(p); });
+        if (Body.on()) Body.of(g).set.forEach((p, b) -> { if (com.claudemod.entity.life.FarSight.there(g.level(), p) && g.level().getBlockState(p).is(b) && (j == null || j.world.containsKey(GlobalPos.of(g.level().dimension(), p)))) by.computeIfAbsent(Job.id(b.asItem()), k -> new java.util.ArrayList<>()).add(Job.xyz(p)); all.add(p); });
         else for (var e : TempLedger.left(g, (ServerLevel) g.level(), untold)) { by.computeIfAbsent(e.item + switch (e.why) { case "cover" -> " of a cover"; case "pillar", "nerd-pole" -> " of a tower"; case "bridge" -> " of a bridge"; case "scaffold" -> " of a scaffold"; case "step" -> " as a step"; default -> ""; }, k -> new java.util.ArrayList<>()).add(Job.xyz(e.pos)); all.add(e.pos); }
         return by.isEmpty() ? "" : "Put down by you only for now and still standing: " + String.join("; ", by.entrySet().stream().map(e -> e.getValue().size() + " " + e.getKey() + (untold ? " (" + some(e.getValue(), ", ", 12) + ")" : "")).toList())
                 + (untold ? "" : all.stream().min(java.util.Comparator.comparingDouble(p -> p.distToCenterSqr(g.position()))).map(p -> "; the nearest " + Math.round(Math.sqrt(p.distToCenterSqr(g.position()))) + " off, at " + Job.xyz(p)).orElse("")) + ".";
@@ -151,7 +151,7 @@ public final class Broken {
     /** What he sees closed again, by whoever and with whatever (a block he put there for now aside), is closed. */
     private static void look(ClaudeEntity g) {
         ServerLevel level = (ServerLevel) g.level();
-        g.holes.entrySet().removeIf(e -> { if (e.getValue().till > 0 && level.getGameTime() > e.getValue().till) return true; BlockPos p = e.getKey().pos(); if (e.getKey().dimension() != level.dimension() || !level.isLoaded(p)) return false; BlockState s = level.getBlockState(p);
+        g.holes.entrySet().removeIf(e -> { if (e.getValue().till > 0 && level.getGameTime() > e.getValue().till) return true; BlockPos p = e.getKey().pos(); if (e.getKey().dimension() != level.dimension() || !com.claudemod.entity.life.FarSight.there(level, p)) return false; BlockState s = level.getBlockState(p);
             return (s.is(e.getValue().was.getBlock()) || !s.canBeReplaced() && !passing(g, p)) && ClaudeLife.canSee(g, level, p); });
     }
     private static int onHim(ClaudeEntity g, Hole h) { return Job.pack(g).getOrDefault(h.was.getBlock().asItem(), 0); }

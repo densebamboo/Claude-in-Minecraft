@@ -89,7 +89,7 @@ public final class PortalMap {
             if (!"unknown".equals(by) && ("unknown".equals(p.by) || "him".equals(by))) p.by = by;
             if (state != null && !state.equals(p.state)) { ClaudeMod.LOGGER.info("[Claude portal] #{} at {} ({}): {} -> {} (PortalMap.note)", p.id, p.where(), p.dim, p.state, state); p.state = state; }
             // its cell is the portal block he stood in or saw, not a cell beside it (live 12:51 11-07: #2 filed at -11,68,-23, the frame's side; the walk there broke that obsidian and put the portal out)
-            if (!c.equals(p.at) && g.getServer() != null && g.getServer().getLevel(key(dim)) instanceof ServerLevel lv && lv.isLoaded(c) && lv.getBlockState(c).is(Blocks.NETHER_PORTAL) && !lv.getBlockState(p.at).is(Blocks.NETHER_PORTAL)) {
+            if (!c.equals(p.at) && g.getServer() != null && g.getServer().getLevel(key(dim)) instanceof ServerLevel lv && FarSight.there(lv, c) && lv.getBlockState(c).is(Blocks.NETHER_PORTAL) && !lv.getBlockState(p.at).is(Blocks.NETHER_PORTAL)) {
                 ClaudeMod.LOGGER.info("[Claude portal] #{} filed at {}, its portal blocks are at {}: moved there (PortalMap.note)", p.id, p.where(), c.toShortString()); p.at = c; }
             p.seen = g.level().getGameTime(); return p;
         } }

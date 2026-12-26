@@ -42,6 +42,14 @@ public final class FakeGameListener extends ServerGamePacketListenerImpl {
         handleMovePlayer(new ServerboundMovePlayerPacket.PosRot(at.x, at.y, at.z, player.getYRot(), player.getXRot(), false)); player.setOnGround(ground); // (his own game keeps the footing he had for one step more)
     }
 
+    private net.minecraft.world.phys.Vec3 sent;
+    /** What the server does each tick for whoever is connected, wherever he stands (ClaudeSpawner.onServerTick): the land goes with him as his game reports where he is, on the move each tick, else once a second. A player's idle and spam counts aren't kept: he isn't thrown out for either. */
+    @Override public void tick() {
+        if (!(player instanceof com.claudemod.entity.ClaudeEntity c)) return;
+        resetPosition(); c.settings(); if (!c.position().equals(sent) || server.getTickCount() % 20 == 0) { sent = c.position(); c.serverLevel().getChunkSource().move(c); }
+        c.waits();
+    }
+
     /** The bars on top of his screen, since he came on. */
     public final java.util.Map<java.util.UUID, com.claudemod.body.Hud.Bar> bars = new java.util.LinkedHashMap<>();
     private net.minecraft.network.chat.MessageSignature last;

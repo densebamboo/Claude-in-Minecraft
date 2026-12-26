@@ -53,6 +53,7 @@ final class Ghost {
 
     /** One tick with W held toward `dir` (a unit vector; null: no key), him looking that way. */
     void tick(Vec3 dir, boolean press, boolean sprint) {
+        if (!com.claudemod.entity.life.FarSight.there(l, at, v)) return;
         double x = Math.abs(v.x) < 0.003 ? 0 : v.x, y = Math.abs(v.y) < 0.003 ? 0 : v.y, z = Math.abs(v.z) < 0.003 ? 0 : v.z;
         double keys = low0 ? low : 1; low0 = crouched; boolean drags = slow-- > 0; /* (the crouch key slows him from the tick after, and one longer: Keys.feet) */ if (runs && !sprint && dir != null) dir = Keys.freed(dir, face); runs = sprint &= dir != null && !water && !bumped && (runs || !drags && keys >= 0.8);
         if (press && water) y += 0.04;

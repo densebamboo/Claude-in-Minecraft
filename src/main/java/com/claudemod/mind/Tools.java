@@ -211,7 +211,7 @@ public final class Tools {
 
     /** Whose block that is, as he knows it: a person's name, or null for nobody's (a village's things are the village's use, his own are his). */
     static String whose(ClaudeEntity g, BlockPos p) {
-        if (g.level() instanceof ServerLevel l && l.isLoaded(p) && ClaudeLife.bedHeadOf(l, p) instanceof BlockPos hd) return ClaudeLife.bedOwner(g, l, hd); // (a bed: the one test every rule asks)
+        if (g.level() instanceof ServerLevel l && FarSight.there(l, p) && ClaudeLife.bedHeadOf(l, p) instanceof BlockPos hd) return ClaudeLife.bedOwner(g, l, hd); // (a bed: the one test every rule asks)
         String who = Owners.whose(g, p); if (who != null) return who;
         ServerPlayer t = g.owner(); return t != null && ClaudeLife.protectedBlock(g, t, p) ? t.getGameProfile().getName() : null; // (the spot they said their base or build is at)
     }
@@ -258,7 +258,7 @@ public final class Tools {
         if (at == null) at = lastSaw(g, to);
         if (at == null && (at = m.heart.where(g, to)) != null) { what = to + " (by heart, not seen yet)"; if (within < 0 && (!com.claudemod.entity.life.FarSight.there(level, at, at) || level.getBlockState(at).getCollisionShape(level, at).isEmpty())) within = 2.5; }
         if (at == null) return Aim.none("failed: you don't know of any " + to + " here: not in your sight, not a place of yours, nobody by that name. `look` around, or give x y z.");
-        BlockState there = level.isLoaded(at) ? level.getBlockState(at) : null; boolean solid = there != null && !there.getCollisionShape(level, at).isEmpty();
+        BlockState there = FarSight.there(level, at) ? level.getBlockState(at) : null; boolean solid = there != null && !there.getCollisionShape(level, at).isEmpty();
         if (solid && there.getBlock() instanceof DoorBlock) { var f = there.getValue(DoorBlock.FACING); BlockPos a = at.relative(f), b = at.relative(f.getOpposite()); at = a.distSqr(g.blockPosition()) < b.distSqr(g.blockPosition()) ? a : b; what = "the door at " + to; solid = false; within = 0.8; } // (to a door: right before it, on his side)
         if (within < 0) within = solid ? 2.5 : 0.8; // (a thing to use: beside it, not in it)
         return new Aim(at.immutable(), within, what, p, null, solid ? Knowledge.id(there.getBlock()) : "");
@@ -415,7 +415,7 @@ public final class Tools {
         ServerPlayer p = person(g, at); if (p != null) return person(g, p);
         if (List.of(WAYS).contains(w)) return "The ground " + w + " of you: " + lay(g, level, w) + ".";
         BlockPos q = xyz(at); var ship = q == null ? null : FarSight.on(g, level, q); if (ship != null) return Job.xyz(ship.getValue()) + ": " + level.getBlockState(ship.getKey()).toString().replaceFirst("^Block\\{(.*?)}", "$1") + ", on what can move." + com.claudemod.director.Shown.of(g, level, ship.getKey());
-        if (q != null) { if (!level.isLoaded(q) || Primitives.knownHow(g, them(g), level, q) == null && !Perception.sees(level, g.getEyePosition(), q)) { BlockState was = com.claudemod.body.Body.of(g).seen.kept(level, q, q)[0]; return was != null ? Job.xyz(q) + ": " + stands(was) + ", as you last saw it. You don't see it from here." : "You haven't seen " + Job.xyz(q) + ": something is in the way, or it's too far."; }
+        if (q != null) { if (!FarSight.there(level, q) || Primitives.knownHow(g, them(g), level, q) == null && !Perception.sees(level, g.getEyePosition(), q)) { BlockState was = com.claudemod.body.Body.of(g).seen.kept(level, q, q)[0]; return was != null ? Job.xyz(q) + ": " + stands(was) + ", as you last saw it. You don't see it from here." : "You haven't seen " + Job.xyz(q) + ": something is in the way, or it's too far."; }
             BlockState s = level.getBlockState(q); String owner = whose(g, q); return Job.xyz(q) + ": " + stands(s) + (owner == null ? "" : ", " + owner + "'s") + com.claudemod.entity.life.ChestLedger.inside(g, level, q) + "." + com.claudemod.director.Shown.of(g, level, q) + com.claudemod.director.ClientEcho.offer(g, q); }
         var kind = Knowledge.blocks(w.replace(' ', '_')); String aboard = kind == null ? "" : FarSight.aboard(g, level, 48, kind), f = Hands.find(g, them(g), new Step("find", at, 1)); if (!aboard.isEmpty()) return (f.startsWith("failed") ? "" : f + "; ") + "on what can move: " + aboard; var none = Pattern.compile("none in sight( within \\d+)?").matcher(f); return none.find() ? "No " + at + " in your sight" + (none.group(1) == null ? "" : none.group(1) + " blocks, and you looked no farther") + ". There may be one behind a wall or round a corner." + Mind.lastSaw(g, at) + Perception.sensed(g, at) + m.heart.say(g, at) : f;
     }
@@ -468,7 +468,7 @@ public final class Tools {
         if (g.mind == null) return null; var here = g.mind.kinds.getOrDefault(g.level().dimension(), Map.of()); BlockPos me = g.blockPosition();
         return Knowledge.blocksNamed(name).stream().filter(b -> here.containsKey(b) && !(here.get(b).closerThan(me, 6) && !g.level().getBlockState(here.get(b)).is(b))).map(here::get).min(Comparator.comparingDouble(q -> q.distSqr(me))).orElse(null);
     }
-    private static boolean buried(ServerLevel level, BlockPos q, BlockPos.MutableBlockPos at) { for (Direction d : Direction.values()) if (!level.getBlockState(at.setWithOffset(q, d)).isSolidRender(level, at)) return false; return true; }
+    private static boolean buried(ServerLevel level, BlockPos q, BlockPos.MutableBlockPos at) { for (Direction d : Direction.values()) if (!FarSight.there(level, at.setWithOffset(q, d)) || !level.getBlockState(at).isSolidRender(level, at)) return false; return true; }
     /** One look at what the place is made of, from where he stood when it began: for as long as it's given at a time, since a kind that's near but hidden takes hundreds of rays. */
     static final class Eyes {
         final BlockPos from; final ServerLevel level; final Map<net.minecraft.world.level.block.Block, BlockPos> found = new LinkedHashMap<>();
@@ -477,7 +477,7 @@ public final class Tools {
         /** True: done. */
         boolean on(ClaudeEntity g, long nanos) {
             for (long t0 = System.nanoTime(); found.size() < 24 && cells.hasNext(); ) {
-                if (System.nanoTime() - t0 > nanos) return false; BlockPos q = cells.next(); if (!level.isLoaded(q)) continue; BlockState s = level.getBlockState(q); var k = Knowledge.looks(s.getBlock());
+                if (System.nanoTime() - t0 > nanos) return false; BlockPos q = cells.next(); if (!FarSight.there(level, q)) continue; BlockState s = level.getBlockState(q); var k = Knowledge.looks(s.getBlock());
                 if (s.isAir() || found.containsKey(k) || buried(level, q, at) || tries.merge(k, 1, Integer::sum) > 60) continue; // (rock with rock on every side is no try: 60 of it under him hid the stone ledge over his head)
                 if (k instanceof net.minecraft.world.level.block.LiquidBlock ? Perception.seesFluid(g, level, q) : ClaudeLife.canSee(g, level, q)) { found.put(k, q.immutable()); Body.saw(g, q); }
             }
@@ -490,7 +490,7 @@ public final class Tools {
     static String lay(ClaudeEntity g, ServerLevel level, String way) {
         int dx = way.endsWith("east") ? 1 : way.endsWith("west") ? -1 : 0, dz = way.startsWith("north") ? -1 : way.startsWith("south") ? 1 : 0, gap = 0, deep = 0, open = 0; List<String> out = new ArrayList<>(); BlockPos at = g.blockPosition();
         for (int k = 1; k <= 32; k++) {
-            BlockPos q = at.offset(dx, 0, dz); if (!level.isLoaded(q)) break;
+            BlockPos q = at.offset(dx, 0, dz); if (!FarSight.there(level, q)) break;
             if (!clear(level, q) && gap == 0 && clear(level, q.above()) && clear(level, q.above(2)) && !clear(level, q.above().below())) q = q.above(); // (a step up)
             if (!clear(level, q) || !clear(level, q.above())) { BlockPos w = clear(level, q) ? q.above() : q; if (!sees(g, level, w)) { out.add("then out of your sight"); open = said(out, open, "open "); return String.join(", ", out); }
                 open = said(out, open, "open "); out.add((gap > 0 ? "a gap " + gap + " across and " + deep + " deep, then " : "") + Knowledge.id(level.getBlockState(w).getBlock()) + " in the way at " + Job.xyz(w)); return String.join(", ", out); }

@@ -120,7 +120,7 @@ public final class Seen {
     /** What he last saw in each cell of that box (as Picture.cells has them), in sight now or not; null: he never did, or it's too far off to tell. */
     public BlockState[] kept(ServerLevel l, BlockPos a, BlockPos b) {
         int w = b.getX() - a.getX() + 1, d = b.getZ() - a.getZ() + 1; BlockState[] out = new BlockState[w * d * (b.getY() - a.getY() + 1)];
-        for (int i = 0; i < out.length; i++) { BlockPos p = a.offset(i % w, i / (w * d), i / w % d); Was old = gone.get(p); if (has(p)) out[i] = old != null ? old.state : l.isLoaded(p) ? l.getBlockState(p) : null; } return out;
+        for (int i = 0; i < out.length; i++) { BlockPos p = a.offset(i % w, i / (w * d), i / w % d); Was old = gone.get(p); if (has(p)) out[i] = old != null ? old.state : FarSight.there(l, p) ? l.getBlockState(p) : null; } return out;
     }
 
     /** All but the bits. */

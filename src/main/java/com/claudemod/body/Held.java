@@ -105,12 +105,13 @@ public final class Held implements Move {
 
     private void press(ClaudeEntity g, Keys k, Client c, Vec3 look) {
         k.look = look; k.exact = true; k.sneak = k.off = keys.contains("sneak"); k.sprint = keys.contains("sprint"); for (int i = 0; i < 9; i++) if (n == 0 && keys.contains("hotbar." + (i + 1))) k.slot = i;
+        HitResult left = keys.contains("attack") ? aimed(g, look) : null; k.lowers = left instanceof EntityHitResult && !keys.contains("use") && (mine == null || missed());
         if (n < lead) return; boolean first = n == lead; k.his = true; keys.forEach(c::hold);
         if (keys.contains("jump")) { k.jump = true; if (first && !g.isPassenger() && !g.onGround() && !g.isInWater() && !g.onClimbable()) g.tryToStartFallFlying(); } // (LocalPlayer.aiStep: in the air that key opens what he glides with)
         int ahead = (keys.contains("forward") ? 1 : 0) - (keys.contains("back") ? 1 : 0), side = (keys.contains("right") ? 1 : 0) - (keys.contains("left") ? 1 : 0);
         if (ahead != 0 || side != 0) { Vec3 way = Vec3.directionFromRotation(0, Keys.yaw(g, look) + (float) Math.toDegrees(Math.atan2(side, ahead))); String drop = k.sneak || k.jump || !g.onGround() || g.isInWater() || g.isPassenger() ? "" : Fight.drop(g, g.position().add(way.scale(0.5)));
             if (drop.isEmpty()) k.walk = way; else { off = true; no.add("you let go at the edge, " + drop + ": with jump held too you'd go over it"); return; } }
-        if (keys.contains("attack")) left(g, k, aimed(g, look), first);
+        if (left != null) left(g, k, left, first);
         if (keys.contains("use") && click == null && k.on == null) { /* (Minecraft.startUseItem: not while he digs) */ HitResult on = aimed(g, look); int rest = lead + hold - n; click = new Use(on instanceof BlockHitResult b && b.getType() == HitResult.Type.BLOCK ? b.getBlockPos() : null, on instanceof EntityHitResult e ? e.getEntity() : null, null, k.sneak, on.getType() == HitResult.Type.MISS && g.getMainHandItem().getUseDuration(g) == 0 ? 1 + (rest - 1) / 4 : 1, rest).here(on); }
         for (String id : mods) if (!c.key(id) && first && keys.stream().noneMatch(WHEEL::containsKey)) no.add("nothing in that mod takes " + label(id) + " as things are, as far as can be told here");
         if ((n - lead) % 4 == 0) WHEEL.forEach((w, by) -> { if (keys.contains(w) && !c.wheel(by)) k.slot = Math.floorMod(g.getInventory().selected - by, 9); }); // (kept turning: five notches a second; what no mod takes moves his hand one slot on)
@@ -127,7 +128,7 @@ public final class Held implements Move {
         if (on instanceof EntityHitResult h) { Entity e = h.getEntity(); mark = null;
             String whose = e instanceof OwnableEntity o && o.getOwnerUUID() != null ? "somebody's pet" : Body.order(g).theirs || e instanceof Player ? null : Owners.whose(g, e);
             if (e instanceof Player || whose != null) { no.add(e.getName().getString() + " is where your crosshair is" + (whose == null ? "" : ", " + whose) + ": you didn't strike"); off = e == who; return; }
-            if (mine != null && !missed() && foe == e || g.isUsingItem()) return; foe = e; k.hit = e; mine = k; return; }
+            if (mine != null && !missed() && foe == e) return; if (g.isUsingItem()) { lost = "your blow at the " + e.getName().getString().toLowerCase(Locale.ROOT) + " didn't go out: you were using your " + Stacks.say(g.getUseItem()) + ", and a click is lost then"; return; } lost = null; foe = e; k.hit = e; mine = k; return; }
         if (!(on instanceof BlockHitResult h) || h.getType() == HitResult.Type.MISS) { if (first) also(k, () -> { Client c = Client.of(g); if (!c.asks(0, InteractionHand.MAIN_HAND)) return; c.tells(new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickEmpty(g), true); g.swing(InteractionHand.MAIN_HAND); }); return; }
         BlockPos p = h.getBlockPos(); if (!p.equals(mark)) { mark = p; was = g.level().getBlockState(p); String whose = Body.stays(g, p); if (whose != null) { no.add(it() + " is " + whose + " and stands as it was"); off = p.equals(at); mark = null; return; } }
         var stands = Harm.on(g, p); if (stands != null) { no.add(stands.getName().getString() + " stands on " + it()); return; }
@@ -168,7 +169,10 @@ public final class Held implements Move {
 
     // ------------------------------------------------------------------ what came of it
 
+    /** Why his click on a creature was lost. */
+    private String lost;
     private void blow(ClaudeEntity g) {
+        if (lost != null) no.add(lost); lost = null;
         if (missed()) no.add("your blow at the " + foe.getName().getString().toLowerCase(Locale.ROOT) + " didn't go out" + (mine.kept == null ? "" : ": " + mine.kept)); if (mine != null && !missed()) said.add("you struck the " + foe.getName().getString().toLowerCase(Locale.ROOT) + (foe.isAlive() ? "" : ", and that was the end of it")); if (mark != null) said.add(it() + (gone(g) ? " is gone" : " still stands"));
     }
     private End over(ClaudeEntity g, Client c, String up) {

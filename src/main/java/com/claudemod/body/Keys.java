@@ -62,6 +62,8 @@ public final class Keys {
     public InteractionHand use;
     /** What the right button was at was cut short this tick: let go of, or another thing taken in that hand. */
     boolean dropped;
+    /** A blow by his own key is due: the shield his body holds up comes down for it, or the click is lost (stage 3544). */
+    boolean lowers;
     /** The slot of his inventory to have in his hand; over 8: fetched from his pack, which takes the tick. -1: as it is. */
     public int slot = -1;
     /** His hands' own work this tick (a dig's tick, a click), and what it is on: the same object while it's the same piece. */

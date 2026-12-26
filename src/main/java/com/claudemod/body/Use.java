@@ -70,8 +70,8 @@ final class Use implements Move {
             k.exact = true; k.coast = block != null && !crouch; /* (on a ladder he lets go of the crouch for it) */ if (at++ < 1 && !here) return null; HitResult on = hit; if (done == 0) stack = g.getMainHandItem().copy(); k.work = () -> { if (block != null && g.isShiftKeyDown() != crouch && cut < 20) return; /* (at an edge he crouches by himself, and a click then passes the table by and eats what's in his hand: 11:04 12-23) */ if (flown == null) { note(g); c.sent.clear(); c.told.clear(); } /* (from the click on: what everybody read on his way there, and what the way cost him, is no answer to it) */ came = c.came; c.shut = ""; flown = new Flown(g); if (block != null && showed == null) showed = com.claudemod.director.Shown.read(g, g.serverLevel(), block); if (click(g, on)) hits++; c.answered = !c.told.isEmpty(); clicked = true; holds = g.isUsingItem(); }; since = 0; return null; // (his eyes and his crouch first, the click a tick later; exact: no meal of his own begins in between and takes the click)
         }
         if (times == 1 && flown.goes(g, k)) return null;
-        if (!c.still(came) && !c.sync() || ++since < (times > 1 ? 4 : 5)) return null; done++; if (--times > 0) { since = -1; at = 0; held = 0; clicked = false; return null; } // (four ticks between two clicks: the game's own pace for a button held)
-        return over(g, c);
+        if (times > 0) { if (!c.still(came) && !c.sync() || ++since < (times > 1 ? 4 : 5)) return null; done++; if (--times > 0) { since = -1; at = 0; held = 0; clicked = false; return null; } } // (four ticks between two clicks: the game's own pace for a button held)
+        String up = Window.see(g, this); return up == null ? null : over(g, c, up);
     }
     /** What he has seen lying full on a side of it. */
     private String shut(ClaudeEntity g) { StringBuilder b = new StringBuilder(); for (Direction d : Direction.values()) { BlockPos p = cell.relative(d); BlockState s = g.level().getBlockState(p); if (Way.seen(g, p) && net.minecraft.world.level.block.Block.isFaceFull(s.getShape(g.level(), p), d.getOpposite())) b.append(b.isEmpty() ? ": " : ", ").append(Way.name(s)).append(d == Direction.UP ? " on top of it" : d == Direction.DOWN ? " under it" : " " + d.getName() + " of it"); } return b.toString(); }
@@ -135,7 +135,7 @@ final class Use implements Move {
             .map(p -> (l.getBlockState(p).isRedstoneConductor(l, p) ? BuiltInRegistries.BLOCK.getKey(l.getBlockState(p).getBlock()).getPath() : "a cat") + " is on top of it, at " + Job.xyz(p)).toList();
     }
     private static Map<Holder<MobEffect>, Integer> effects(ClaudeEntity g) { Map<Holder<MobEffect>, Integer> m = new HashMap<>(); g.getActiveEffects().forEach(e -> m.put(e.getEffect(), e.getAmplifier())); return m; }
-    private End over(ClaudeEntity g, Client c) {
+    private End over(ClaudeEntity g, Client c, String up) {
         if (spared != null) { if (hits == 0) return End.cant(spared); all.add(spared); }
         if (block != null) { BlockState is = g.level().getBlockState(block); if (is.getBlock() != was.getBlock()) all.add("it's " + (is.isAir() ? "gone" : BuiltInRegistries.BLOCK.getKey(is.getBlock()).getPath()) + " now"); else for (var p : was.getProperties()) if (!was.getValue(p).equals(is.getValue(p))) all.add(p.getName() + " " + was.getValue(p) + " -> " + is.getValue(p)); }
         for (int i = 0; i < worn.size(); i++) { ItemStack s = g.getInventory().armor.get(i); if (!s.isEmpty() && s.getItem() != worn.get(i)) all.add("you wear " + Stacks.say(s) + " now"); }
@@ -150,7 +150,7 @@ final class Use implements Move {
         if (!hurt.isEmpty()) all.add(hurt); if (hits > 0 && hits < done) all.add(done - hits + " of " + done + " clicks did nothing" + (why.isEmpty() ? "" : ": " + why));
         if (block != null && g.containerMenu != g.inventoryMenu) { c.boxed = g.containerMenu; c.had = Stacks.on(g); c.box = cell; /* (a ship's goes in no book of his: it isn't there next time) */ String whose = Owners.whose(g, block); if (whose != null) all.add("it's " + whose + "'s"); }
         if (on != null && c.over()) all.add("the click went on to the " + on + ", and what that opened lies on top: with an empty hand you'd have only what " + what + " opened");
-        String up = Window.see(g); if (up.isEmpty() && block != null) all.addAll(lid(g.level(), block));
+        if (up.isEmpty() && block != null) all.addAll(lid(g.level(), block));
         boolean same = !none && !poured && up.isEmpty() && (on != null || block != null) && all.stream().allMatch(hurt::equals), past = same && on != null && block != null; if (same) all.add(on == null ? "it took the click, and nothing changed on it that you can see" : (past ? "nothing changed on it: " : "") + "the click went on to the " + on); // (an axe with a shield in the other hand strips only crouched, AxeItem.playerHasShieldUseIntent: five times "right-clicked jungle_log. Your pack is as it was", main 12-24 23:57)
         String out = "right-clicked " + what + (full ? " with " + Stacks.id(stack.getItem()) + " in your hand, as none is free and your pack is full" : "") + (done > 1 ? " " + done + " times" : "") + (all.isEmpty() ? "" : ": " + String.join("; ", all)) + (up.isEmpty() ? "" : ". " + up); ClaudeMod.LOGGER.info("[Claude use] {} (Use.over)", out);
         if (none && up.isEmpty() && !why.isEmpty() && block == null && who == null) return End.done("you're full already: food " + g.getFoodData().getFoodLevel() + (hurt.isEmpty() ? "" : "; " + hurt));

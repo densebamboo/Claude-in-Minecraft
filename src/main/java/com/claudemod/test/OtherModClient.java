@@ -54,6 +54,14 @@ final class OtherModClient {
         @Override public void render(GuiGraphics g, int x, int y, float part) { super.render(g, x, y, part); renderTooltip(g, x, y); }
         @Override protected void renderTooltip(GuiGraphics g, int x, int y) { if (hoveredSlot != null && !hoveredSlot.hasItem() && hoveredSlot.container != minecraft.player.getInventory()) g.renderTooltip(font, net.minecraft.client.gui.components.ComponentRenderUtils.wrapComponents(Component.literal("A charm goes here"), 120, font), x, y); super.renderTooltip(g, x, y); }
     }
+    /** Eight buttons with nothing written on them: what each is for is said only while the mouse is on it. */
+    static final class LockerScreen extends AbstractContainerScreen<OtherModSends.LockerMenu> {
+        LockerScreen(OtherModSends.LockerMenu m, Inventory inv, Component title) { super(m, inv, title); }
+        @Override protected void init() { super.init(); for (int i = 0; i < 8; i++) addRenderableWidget(new Sort(leftPos + 8 + i * 20, topPos + 40)); }
+        static final class Sort extends net.minecraft.client.gui.components.AbstractWidget { Sort(int x, int y) { super(x, y, 16, 16, Component.empty()); } @Override public void onClick(double x, double y) {} @Override protected void renderWidget(GuiGraphics g, int x, int y, float part) {} @Override protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput out) {} }
+        @Override protected void renderBg(GuiGraphics g, float part, int x, int y) { int n = 0; for (var s : menu.slots) for (int i = 0; i < 30; i++) n += menu.getRow(s.index); if (n == 0) g.drawString(font, "Nothing", 8, 60, -1); }
+        @Override public void render(GuiGraphics g, int x, int y, float part) { super.render(g, x, y, part); for (int i = 0; i < 8; i++) if (isHovering(8 + i * 20, 40, 16, 16, x, y)) g.renderTooltip(font, Component.literal("Sort by " + (i + 1)), x, y); }
+    }
     static final class SatchelScreen extends AbstractContainerScreen<OtherModSends.SatchelMenu> {
         SatchelScreen(OtherModSends.SatchelMenu m, Inventory inv, Component title) { super(m, inv, title); }
         /** Clicks by itself, with the game's own message, as a big mod's chests do. */ @Override protected void slotClicked(net.minecraft.world.inventory.Slot slot, int id, int button, net.minecraft.world.inventory.ClickType how) { if (slot != null) id = slot.index; menu.clicked(id, button, how, minecraft.player); minecraft.player.connection.send(new net.minecraft.network.protocol.game.ServerboundContainerClickPacket(menu.containerId, menu.getStateId(), id, button, how, menu.getCarried().copy(), new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>())); }

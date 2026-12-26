@@ -47,6 +47,9 @@ public final class Paper {
     /** Its time is up. */
     static final class Enough extends Stop { Enough() { super("too much to run", null); } }
     private record Fresh(String cls, Object[] id) {} // (made by NEW, its constructor still to come)
+    /** Whether a name is of that kind. The same few are asked about at every step of all that runs: each is looked at once. */
+    static boolean fits(String name, String kind) { return KINDS.computeIfAbsent(kind, k -> new Kind(java.util.regex.Pattern.compile(k), new java.util.concurrent.ConcurrentHashMap<>())).known.computeIfAbsent(name, n -> KINDS.get(kind).of.matcher(n).matches()); }
+    private record Kind(java.util.regex.Pattern of, Map<String, Boolean> known) {} private static final Map<String, Kind> KINDS = new java.util.concurrent.ConcurrentHashMap<>();
     record M(ClassNode in, MethodNode m) { boolean is(int flag) { return (m.access & flag) != 0; } }
 
     /** What lies around the code: the class files, and the player's game as far as he has one. */
@@ -233,7 +236,7 @@ public final class Paper {
 
     /** A call into what the server has too. */
     private Object real(Object on, String owner, String name, String desc, Object[] a) { return real(on, owner, name, desc, a, on == null || w.his(on)); }
-    /** Lists and the like: his own may well hold what's the server's. */ static final java.util.regex.Pattern LIB = java.util.regex.Pattern.compile("(java|com/google/common|it/unimi|kotlin/collections)/.*");
+    /** Lists and the like: his own may well hold what's the server's. */ static final String LIB = "(java|com/google/common|it/unimi|kotlin/collections)/.*";
     private Object real(Object on, String owner, String name, String desc, Object[] a, boolean made) { Object r = ask(on, owner, name, desc, a, made); return r == NO ? w.none(Type.getReturnType(desc)) : r; }
     /** What the server's code couldn't do, for want of what only a player's game has: a method, and whose. That's so as long as the server runs, and Java would look for the class anew each time, an ERROR in the server's log for each. */
     private static final Set<Object> LACKS = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -245,12 +248,12 @@ public final class Paper {
         Class<?> k = real(owner); if (on != null && (k == null || !k.isInstance(on))) k = on.getClass(); if (k == null) return w.none(ret); Class<?> of = k;
         Method m = methods.computeIfAbsent(k.getName() + "." + name + desc, x -> Optional.ofNullable(method(of, name, desc))).orElse(null); if (m == null) return w.none(ret);
         Object[] args = given(m.getParameterTypes(), a); if (args == null) return w.none(ret); if (!w.may(on, owner, name)) { on = w.apart(on); if (on == null) return w.none(ret); m = method(on.getClass(), name, desc); if (m == null) return w.none(ret); }
-        boolean lib = LIB.matcher(owner).matches(), theirs = false;
+        boolean lib = fits(owner, LIB), theirs = false;
         if (lib && on == null) for (int i = 0; i < args.length; i++) if (box(args[i]) && !w.his(args[i])) { if (!m.getReturnType().isPrimitive()) theirs = true; else if (!owner.equals("java/util/Objects") && !name.equals("identityHashCode")) args[i] = twin(args[i]); } // (sort, fill, addAll: what it does to the server's, it does to a copy)
         Object whose = on == null ? m : List.of(m, on.getClass()); if (LACKS.contains(whose)) return NO;
-        try { Object r = m.invoke(on, args); r = m.getReturnType().isPrimitive() ? whole(r) : w.seen(r); boolean flow = on instanceof java.util.stream.BaseStream<?, ?>, fresh = made ? !theirs || name.matches("(new|copy).*") : lib && (name.equals("toArray") || !box(on) && (flow || !(r instanceof Map<?, ?>)));
+        try { Object r = m.invoke(on, args); r = m.getReturnType().isPrimitive() ? whole(r) : w.seen(r); boolean flow = on instanceof java.util.stream.BaseStream<?, ?>, fresh = made ? !theirs || fits(name, "(new|copy).*") : lib && (name.equals("toArray") || !box(on) && (flow || !(r instanceof Map<?, ?>)));
             boolean put = lib && !flow && m.getReturnType() == Object.class && !(r instanceof Map.Entry<?, ?> && on != null && on.getClass().getName().contains("Entr")); // (what somebody had put in, not what the call made; but an entry of his own map is his)
-            boolean game = r != null && (lib ? !r.getClass().isArray() : on instanceof Iterable<?> || on instanceof Map<?, ?>) && !LIB.matcher(r.getClass().getName().replace('.', '/')).matches();
+            boolean game = r != null && (lib ? !r.getClass().isArray() : on instanceof Iterable<?> || on instanceof Map<?, ?>) && !fits(r.getClass().getName().replace('.', '/'), LIB);
             if (fresh && !put && !game || name.startsWith("copy")) w.own(r); return r; }
         catch (IllegalAccessException | IllegalArgumentException e) { return w.none(ret); }
         catch (InvocationTargetException | RuntimeException | LinkageError e) { Throwable c = e instanceof InvocationTargetException ? e.getCause() : e; if (c instanceof Thrown || c instanceof Enough) throw (RuntimeException) c; if (!lacks(c)) throw c == e ? (RuntimeException) e : new Thrown(c);
@@ -295,7 +298,7 @@ public final class Paper {
     }
     private final Map<Class<?>, List<Field>> holds = new HashMap<>();
     private List<Field> holds(Class<?> k) {
-        List<Field> all = new ArrayList<>(); for (; k != null && !LIB.matcher(k.getName().replace('.', '/')).matches(); k = k.getSuperclass()) if (!whole(k, 4)) break; else try { for (Field f : k.getDeclaredFields()) if (!Modifier.isStatic(f.getModifiers()) && !f.getType().isPrimitive() && !f.getType().isEnum() && f.getType() != String.class) { f.setAccessible(true); all.add(f); } } catch (LinkageError | RuntimeException e) { break; } return all;
+        List<Field> all = new ArrayList<>(); for (; k != null && !fits(k.getName().replace('.', '/'), LIB); k = k.getSuperclass()) if (!whole(k, 4)) break; else try { for (Field f : k.getDeclaredFields()) if (!Modifier.isStatic(f.getModifiers()) && !f.getType().isPrimitive() && !f.getType().isEnum() && f.getType() != String.class) { f.setAccessible(true); all.add(f); } } catch (LinkageError | RuntimeException e) { break; } return all;
     }
     private void init(String owner, String desc, Object on, Object[] a) {
         if (on instanceof Thing t) t.built = true; M m = null; if (runs(owner)) for (MethodNode x : node(owner).methods) if (x.name.equals("<init>") && x.desc.equals(desc)) m = new M(node(owner), x);
@@ -323,8 +326,8 @@ public final class Paper {
         Class<?> k = real(in == null ? owner : in); Field f = k == null ? null : field(k, name); if (f == null) return w.none(t);
         try { Object v = f.get(null); return f.getType().isPrimitive() ? whole(v) : w.seen(v); } catch (IllegalAccessException | LinkageError e) { return w.none(t); }
     }
-    private static final String DIST = "Lnet/neoforged/api/distmarker/Dist;"; private static final java.util.regex.Pattern SIDE = java.util.regex.Pattern.compile("(?i)is(physical|logical)?(client|server|dedicatedserver)(side|dist)?|get(environment|environmenttype|physicalside)");
-    private static boolean side(AbstractInsnNode x) { return x instanceof FieldInsnNode f && f.getOpcode() == Opcodes.GETSTATIC && f.desc.equals(DIST) || x instanceof MethodInsnNode m && m.desc.startsWith("()") && (m.desc.endsWith(DIST) || SIDE.matcher(m.name).matches()); }
+    private static final String DIST = "Lnet/neoforged/api/distmarker/Dist;"; private static final String SIDE = "(?i)is(physical|logical)?(client|server|dedicatedserver)(side|dist)?|get(environment|environmenttype|physicalside)";
+    private static boolean side(AbstractInsnNode x) { return x instanceof FieldInsnNode f && f.getOpcode() == Opcodes.GETSTATIC && f.desc.equals(DIST) || x instanceof MethodInsnNode m && m.desc.startsWith("()") && (m.desc.endsWith(DIST) || fits(m.name, SIDE)); }
     /** A half its mod picked at the start by the side it was on (a proxy): the statement that picked it is run again here, as a player's game runs it. false: it isn't one. */
     private boolean sided(String in, String name) {
         String key = in + "." + name; if (!asOne.add(key)) return false; ClassNode c = node(in); Set<String> ask = new HashSet<>(); for (MethodNode m : c.methods) for (AbstractInsnNode x : m.instructions) if (side(x)) ask.add(m.name + m.desc);
@@ -357,7 +360,9 @@ public final class Paper {
         if (!w.his(on)) { if (w.beside(on)) try { beside.computeIfAbsent(on, k -> new HashMap<>()).put(name, new Object[] {v, f.getType().isPrimitive() ? whole(f.get(on)) : f.get(on)}); } catch (IllegalAccessException e) { /* (nor could it be read) */ } return; } Object g = given(v, f.getType()); if (g == NO) return;
         try { f.set(on, g); } catch (IllegalAccessException e) { /* (a record's, set already) */ }
     }
-    private Field field(Class<?> k, String name) { for (Class<?> c = k; c != null; c = c.getSuperclass()) if (whole(c, 4)) try { Field f = c.getDeclaredField(name); f.setAccessible(true); return f; } catch (NoSuchFieldException e) { for (Class<?> i : c.getInterfaces()) try { return i.getField(name); } catch (NoSuchFieldException | LinkageError x) { /* (on) */ } } catch (RuntimeException | Error e) { if (e instanceof VirtualMachineError v) throw v; /* (one that names what no server has) */ } return null; }
+    private final Map<Class<?>, Map<String, Optional<Field>>> fields = new HashMap<>();
+    private Field field(Class<?> k, String name) { return fields.computeIfAbsent(k, x -> new HashMap<>()).computeIfAbsent(name, x -> Optional.ofNullable(look(k, name))).orElse(null); }
+    private Field look(Class<?> k, String name) { for (Class<?> c = k; c != null; c = c.getSuperclass()) if (whole(c, 4)) try { Field f = c.getDeclaredField(name); f.setAccessible(true); return f; } catch (NoSuchFieldException e) { for (Class<?> i : c.getInterfaces()) try { return i.getField(name); } catch (NoSuchFieldException | LinkageError x) { /* (on) */ } } catch (RuntimeException | Error e) { if (e instanceof VirtualMachineError v) throw v; /* (one that names what no server has) */ } return null; }
     private static Object zero(Type t) { return switch (t.getSort()) { case Type.LONG -> 0L; case Type.FLOAT -> 0f; case Type.DOUBLE -> 0d; case Type.ARRAY, Type.OBJECT, Type.METHOD, Type.VOID -> null; default -> 0; }; }
     /** The JVM's own word on whether a class has run its static code yet. sun.misc.Unsafe lost it with Java 22 (rr-audit's server runs on 25: 357 keys, messages and starts of mods stopped short there in an hour, and none here on 21), so it's asked for where it still is. */
     @SuppressWarnings("removal") private static final java.lang.invoke.MethodHandle IDLE, LOADED, HOOKS; /** Into every class, as Java itself looks; null: this Java keeps it to itself. */ public static final java.lang.invoke.MethodHandles.Lookup ALL; static { java.lang.invoke.MethodHandle h = null, has = null, hooks = null; java.lang.invoke.MethodHandles.Lookup all = null; try {
@@ -374,10 +379,10 @@ public final class Paper {
     private static int num(Object o) { return o == null || o instanceof Unknown ? 0 : ((Number) whole(o)).intValue(); }
     private static boolean wide(Object o) { return o instanceof Long || o instanceof Double || o instanceof Unknown u && (u.kind == 'J' || u.kind == 'D'); }
 
-    private static final java.util.regex.Pattern PAINT = java.util.regex.Pattern.compile("\\((?!.*GuiGraphics).*Lcom/mojang/blaze3d/vertex/(BufferBuilder|VertexConsumer|Tesselator);.*\\)V");
+    private static final String PAINT = "\\((?!.*GuiGraphics).*Lcom/mojang/blaze3d/vertex/(BufferBuilder|VertexConsumer|Tesselator);.*\\)V";
     Object run(M of, Object self, Object[] a) {
         if (++deep > 150) { deep = 0; throw new Enough(); }
-        if (PAINT.matcher(of.m.desc).matches()) { deep--; return null; } // (it only paints: nothing to read there)
+        if (fits(of.m.desc, PAINT)) { deep--; return null; } // (it only paints: nothing to read there)
         try { return go(of, self, a, 0, null, Integer.MAX_VALUE); } catch (Stop e) { if (e.in.size() < 5) e.in.add(of.in.name.substring(of.in.name.lastIndexOf('/') + 1) + "." + of.m.name); throw e; } finally { deep--; }
     }
     /** till: over as soon as that static is set; stop: or there. */

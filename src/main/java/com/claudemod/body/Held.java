@@ -91,7 +91,7 @@ public final class Held implements Move {
         if (click != null) { Runnable first = k.work; k.work = null; End e = click.tick(g, k); if (first != null) { Runnable then = k.work; k.work = first; if (then != null) also(k, then); } if (down || k.look == null) k.look = look; if (e != null) { click = null; if (said.size() < 6 && !said.contains(e.says())) said.add(e.says()); note(g, c); } }
         if (down) { n++; return null; }
         if (click != null || !c.sync() || ++since < 4 || !g.onGround() && !g.isInWater() && !g.onClimbable() && !g.isPassenger() && !g.isFallFlying() && ++air < 100) return null; // (what came of it he knows once he's down again)
-        return end = over(g, c);
+        String up = said.stream().anyMatch(s -> s.contains("OPEN: ")) ? "" : Window.see(g, this); return up == null ? null : (end = over(g, c, up));
     }
     private void note(ClaudeEntity g, Client c) { had = Job.names(g); levels = g.experienceLevel; health = g.getHealth(); c.sent.clear(); c.told.clear(); }
 
@@ -160,10 +160,10 @@ public final class Held implements Move {
 
     // ------------------------------------------------------------------ what came of it
 
-    private End over(ClaudeEntity g, Client c) {
+    private End over(ClaudeEntity g, Client c, String up) {
         if (missed()) no.add("your blow at the " + foe.getName().getString().toLowerCase(Locale.ROOT) + " didn't go out" + (mine.kept == null ? "" : ": " + mine.kept)); List<String> all = new ArrayList<>(no); all.addAll(said); if (mine != null && !missed()) all.add("you struck the " + foe.getName().getString().toLowerCase(Locale.ROOT) + (foe.isAlive() ? "" : ", and that was the end of it")); if (mark != null) all.add(it() + (gone(g) ? " is gone" : " still stands"));
         if (Stream.of("swapOffhand", "scrollUp", "scrollDown").anyMatch(keys::contains)) all.add("in your hand now: " + Stacks.say(g.getMainHandItem()) + ", in your other hand: " + Stacks.say(g.getOffhandItem())); all.addAll(Window.came(g, c, had, levels)); all.addAll(Window.missed(c)); if (Math.abs(g.getHealth() - health) > 0.01) all.add(String.format(Locale.ROOT, "health %.1f -> %.1f", health, g.getHealth()));
-        double far = g.position().distanceTo(from); if (far > 0.1) all.add(String.format(Locale.ROOT, "you're at %.1f %.1f %.1f now, %.1f from where you were", g.getX(), g.getY(), g.getZ(), far)); String up = said.stream().anyMatch(s -> s.contains("OPEN: ")) ? "" : Window.see(g);
+        double far = g.position().distanceTo(from); if (far > 0.1) all.add(String.format(Locale.ROOT, "you're at %.1f %.1f %.1f now, %.1f from where you were", g.getX(), g.getY(), g.getZ(), far));
         if (all.isEmpty() && up.isEmpty() && lead > 0 && c.sent.isEmpty()) all.add("nothing came of it that can be shown to you");
         String out = (hold > 1 ? "held " : "pressed ") + String.join(" and ", Stream.concat(keys.stream(), mods.stream().map(Held::label)).toList()) + (hold > 1 ? String.format(Locale.ROOT, " for %.1f s", (n - lead) / 20.0) : "") + (all.isEmpty() ? "" : ": " + String.join("; ", all)) + (up.isEmpty() ? "" : ". " + up);
         if (mine == null && !gone(g) && Stream.of("sneak", "jump", "attack").anyMatch(keys::contains)) { var by = g.serverLevel().players().stream().filter(p -> p != g && com.claudemod.entity.life.Whereabouts.seesNow(g, p)).map(p -> p.getGameProfile().getName()).toList(); if (!by.isEmpty()) ClaudeMod.LOGGER.info("[Claude keys] before {}: {}, nothing broken, nobody hurt (Held.over)", by, String.join(" and ", keys)); }

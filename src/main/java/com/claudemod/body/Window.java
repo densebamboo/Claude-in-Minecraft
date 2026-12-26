@@ -50,18 +50,19 @@ public final class Window {
 
     /** One thing done in it, and what came of that. */
     static final class Step implements Move {
-        private final String now; private final Function<Client, End> does; private int times, wait = -1; private Map<String, Integer> had; private int levels, done, waits; private String did = "";
+        private final String now; private final Function<Client, End> does; private int times, wait = -1; private Map<String, Integer> had; private int levels, done, waits; private String did = ""; private End no;
         /** does: null when it's not ready yet. */
         Step(String now, int times, Function<Client, End> does) { this.now = now; this.times = Math.max(1, times); this.does = does; }
         @Override public String now() { return now; }
         @Override public End tick(ClaudeEntity g, Keys k) {
             Client c = Client.of(g); if (had == null) { had = Job.names(g); levels = g.experienceLevel; c.sent.clear(); c.told.clear(); } if (!c.sync()) return null;
-            if (wait < 0) { End e = does.apply(c); if (e == null) { c.reading(++waits); return null; } if (!e.ok()) return done == 0 ? End.cant(e.says() + missed(c).stream().map(s -> "; " + s).collect(java.util.stream.Collectors.joining()) + ". " + see(g)) : over(g, c, " " + done + " time(s), then: " + e.says()); did = e.says(); done++; times--; wait = 0; return null; }
-            if (++wait < (times > 0 ? 1 : 4)) return null; if (times > 0) { wait = -1; return null; } // (what the server answers comes in the next ticks)
-            return over(g, c, done > 1 ? ", " + done + " times" : "");
+            if (wait < 0 && no == null) { End e = does.apply(c); if (e == null) { c.reading(++waits); return null; } if (e.ok()) { did = e.says(); done++; times--; wait = 0; return null; } no = e; }
+            if (no == null) { if (++wait < (times > 0 ? 1 : 4)) return null; if (times > 0) { wait = -1; return null; } } // (what the server answers comes in the next ticks)
+            String up = see(g, this); if (up == null) return null; if (no != null && done == 0) return End.cant(no.says() + missed(c).stream().map(s -> "; " + s).collect(java.util.stream.Collectors.joining()) + ". " + up);
+            return over(g, c, up, no != null ? " " + done + " time(s), then: " + no.says() : done > 1 ? ", " + done + " times" : "");
         }
-        private End over(ClaudeEntity g, Client c, String how) {
-            List<String> all = came(g, c, had, levels); String up = see(g); all.addAll(missed(c));
+        private End over(ClaudeEntity g, Client c, String up, String how) {
+            List<String> all = came(g, c, had, levels); all.addAll(missed(c));
             String out = did + how + (all.isEmpty() ? "" : " (" + String.join("; ", all) + ")") + ". " + (up.isEmpty() ? "No window is open" : up); ClaudeMod.LOGGER.info("[Claude window] {}: {} (Window.over)", now, out); return End.done(out);
         }
     }
@@ -76,8 +77,9 @@ public final class Window {
 
     // ------------------------------------------------------------------ what stands in it
 
-    /** What's up, as a player reads it; "" when nothing is. After Client.sync. */
-    static String see(ClaudeEntity g) {
+    /** What's up, as a player reads it; "" when nothing is; null: he isn't through with it yet. After Client.sync. */
+    static String see(ClaudeEntity g, Object by) { return Client.of(g).read(by, () -> see(g)); }
+    private static String see(ClaudeEntity g) {
         Client c = Client.of(g); AbstractContainerMenu m = menu(g); if (m == null && c.screen == null) return Hud.sign(g).isEmpty() ? "" : "OPEN: " + Hud.sign(g);
         StringBuilder b = new StringBuilder("OPEN: "); if (c.screen != null) { List<Client.Spot> spots = new ArrayList<>(); List<String> words = c.draw(spots); b.append(words.isEmpty() ? "a screen with nothing written on it (what's only drawn there can't be shown to you)" : String.join(" | ", words).replace(Client.DARK, "?"));
             Set<String> can = new LinkedHashSet<>(), grey = new LinkedHashSet<>(), box = new LinkedHashSet<>(); for (Client.Spot s : spots) (s.box() ? box : s.grey() ? grey : can).add(row(s, spots) + (s.box() ? ": \"" + (s.it().has.get("value") instanceof String v ? v : "") + "\"" : ""));

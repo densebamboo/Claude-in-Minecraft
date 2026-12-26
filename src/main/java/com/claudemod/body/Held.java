@@ -51,7 +51,7 @@ public final class Held implements Move {
     private String what; private BlockPos at; private Vec3 point; private Entity who; private int hold; private Held then; private String before = ""; private double top = -999;
     private final Set<String> keys = new LinkedHashSet<>(), mods = new LinkedHashSet<>(), no = new LinkedHashSet<>(); private final List<String> said = new ArrayList<>(); private End end;
     private Vec3 from; private float yaw, pitch; private float health; private Map<String, Integer> had; private int levels, lead, n, since = -1, waits, air; private boolean off;
-    private Use click; private Keys mine; private Entity foe; private BlockPos mark, /** Where he sees that: a ship's block lies elsewhere. */ shown; private BlockState was;
+    private Use click; private Keys mine; private Entity foe; private BlockPos mark, /** Where he sees that: a ship's block lies elsewhere. */ shown; private BlockState was; /** What he holds on with, once his meal is down. */ private ItemStack hand;
 
     /** at or who: what he looks at meanwhile, point: that very point there; neither: where he looks. hold: ticks; 1 is a press. */
     Held(String what, BlockPos at, Vec3 point, Entity who, int hold) { this.what = what; this.at = at; this.point = point; this.who = who; this.hold = Math.max(1, hold); }
@@ -95,6 +95,7 @@ public final class Held implements Move {
             if (all().anyMatch(h -> !h.over.isEmpty() && h.at != null && !c.ready(g.level().getBlockState(h.at).getBlock(), g.getMainHandItem().getItem()))) return null; // (or the mouse went off before the button was down)
             from = g.position(); yaw = g.getYRot(); pitch = g.getXRot(); lead = lead(); note(g, c);
         }
+        if (eats(g, k)) return null;
         top = Math.max(top, g.getY()); if (then != null && n >= lead + hold && !off && !Window.up(g) && !(missed() && mine.kept == Keys.SWEEPS && air < 20) && (click == null || !then.keys.contains("use"))) { if (n == lead + hold && (then.keys.stream().anyMatch(keys::contains) || then.mods.stream().anyMatch(mods::contains))) { n++; return null; } next(g); } // (the same key again: it comes up first, "jump; jump" is two presses)
         boolean down = since < 0 && !off && n < lead + hold && !(n > lead && Window.up(g)); /* (a window that opens takes every key off him) */ Vec3 look = aim(g);
         if (!down && since < 0 && missed() && mine.kept == Keys.SWEEPS && air++ < 20 && aimed(g, look) instanceof EntityHitResult h && h.getEntity() == foe) { k.look = look; k.exact = true; left(g, k, h, false); return null; } // (one press, and his sword would have swept somebody beside it: his body jumps first, then the blow goes out)
@@ -105,6 +106,12 @@ public final class Held implements Move {
         String up = said.stream().anyMatch(s -> s.contains("OPEN: ")) ? "" : Window.see(g, this); return up == null ? null : (end = over(g, c, up));
     }
     private void note(ClaudeEntity g, Client c) { had = Job.names(g); levels = g.experienceLevel; health = g.getHealth(); c.fresh(); }
+
+    /** Down to six with a meal on him, and more of this to come than that takes: he lets go, eats and holds on. (Main, 12-26 12:54: 170 s at a crank, his food at 0 and ten health gone, with meat on him.) */
+    private boolean eats(ClaudeEntity g, Keys k) {
+        if (click == null && since < 0 && !off && n > lead && n < lead + hold - 60 && (g.onGround() || g.isPassenger()) && Body.of(g).reflex.hungers()) { if (hand == null) hand = g.getMainHandItem().copy(); return true; }
+        if (hand == null) return false; int i = Place.slot(g, s -> ItemStack.isSameItemSameComponents(s, hand)); if (i >= 0 && i != g.getInventory().selected) { k.slot = i; return true; } hand = null; return false;
+    }
 
     private void press(ClaudeEntity g, Keys k, Client c, Vec3 look) {
         k.look = look; k.exact = true; k.sneak = k.off = keys.contains("sneak"); k.sprint = keys.contains("sprint"); for (int i = 0; i < 9; i++) if (n == 0 && keys.contains("hotbar." + (i + 1))) k.slot = i;

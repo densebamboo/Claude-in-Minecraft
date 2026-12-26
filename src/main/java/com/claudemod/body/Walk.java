@@ -99,7 +99,6 @@ public final class Walk implements Move {
         boolean stands = g.onGround() || g.isInWater() || g.onClimbable() || Ghost.webbed(g.level(), g.getBoundingBox()); // (hanging in a web he can go on as well: he waited till it let him down, 12 s a block)
         if (out && d <= within && g.portalProcess != null && !g.isOnPortalCooldown()) { hold(g, k, Vec3.atBottomCenterOf(goal)); return null; } // (it takes 4 s, and he's there once he's through: at "done" in it his next order walked him out again)
         if (stands && d <= within && (ok == null || ok.test(g.position()) && (!g.onGround() || ok.test(g.position().add(g.getDeltaMovement().multiply(2.2, 0, 2.2)))))) /* (and from where he comes to rest: 0.546 of his pace is left each tick) */ return End.done(java.util.stream.Stream.of(led(g), below(g)).filter(x -> !x.isEmpty()).collect(java.util.stream.Collectors.joining("; ")));
-        if (!named && within < 1 && d < 8) for (Mob m : g.level().getEntitiesOfClass(Mob.class, new AABB(goal), m -> m.isAlive() && m.isPushable() && Perception.aware(g, m))) { inWay(g, m, goal, "right where you want to stand"); break; }
         if (shut != null) { if (shut.tick(g, k) == null) return null; shut = null; bestAt = g.tickCount; }
         undone(); End e = plan(g, stands); if (e != null) return e;
         if (path != null) airs = g.isUnderWater() ? airs(g) : 0; k.airs = airs; if (path == null) { k.gasp = gasp; return null; }
@@ -397,7 +396,6 @@ public final class Walk implements Move {
         return n > 0;
     }
     /** His mind hears it at once, one time each walk: he may push there for long. */
-    private void inWay(ClaudeEntity g, Entity e, BlockPos at, String how) { named = true; Body.tell(g, "A " + e.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT) + " stands at " + Job.xyz(at) + ", " + how + ".", true); }
     private boolean named; private Vec3 back; private final LongOpenHashSet ran = new LongOpenHashSet();
 
     private boolean stuck(ClaudeEntity g, Along at, int ticks) {
@@ -407,7 +405,7 @@ public final class Walk implements Move {
     /** A second on the ground and no nearer: something the way didn't count on. That step is out for this walk. */
     private void held(ClaudeEntity g, Way.Step a, Way.Step b) {
         Entity by = null; String what = "something"; this.by = ""; for (Entity e : g.level().getEntities(g, g.getBoundingBox().inflate(0.6).expandTowards(b.at().subtract(a.at()).multiply(2, 0, 2)), Entity::isPushable)) if (by == null || e.distanceToSqr(g) < by.distanceToSqr(g)) by = e;
-        if (by != null) { String who = by.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT); what = "a " + who; this.by = ". A " + who + " stood in the way at " + Job.xyz(b.cell()); if (!named) inWay(g, by, b.cell(), "in your way, and you look for one past it"); }
+        if (by != null) { String who = by.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT); what = "a " + who; this.by = ". A " + who + " stood in the way at " + Job.xyz(b.cell()); if (!named) { named = true; Body.tell(g, "A " + who + " stands at " + Job.xyz(b.cell()) + ", " + (b.cell().equals(goal) ? "right where you want to stand" : "in your way, and you look for one past it") + ".", true); } } // (only once it does hold him: on his way he read that a cat stood on his spot, and gave up; as he came it stepped aside)
         else for (var v : g.level().getBlockCollisions(g, g.getBoundingBox().move(b.at().subtract(g.position()).normalize().scale(0.1)).deflate(0.01))) { BlockPos p = BlockPos.containing(v.bounds().getCenter()); what = "the " + Way.name(g.level().getBlockState(p)) + " at " + Job.xyz(p); this.by = ". T" + what.substring(1) + " stopped you on the way to " + Job.xyz(b.cell()); }
         Body.why(g, what + " holds you up on your way to " + Job.xyz(goal) + ", and you look for another", "held at {} on the way from {} to {}{} (Walk.held)", g.position(), Job.xyz(a.cell()), Job.xyz(b.cell()), this.by);
         out(a, b, "held"); bestAt = g.tickCount;

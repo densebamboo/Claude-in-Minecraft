@@ -68,6 +68,7 @@ public final class Mind {
     private record Line(String who, String words, int at) { }
     private final List<Line> heard = new ArrayList<>();                      // what people really said
     private final Map<String, Integer> warned = new HashMap<>(), told = new LinkedHashMap<>(); // (told: the game's lines, when each last came)
+    /** What fell for him where he dug or struck something down, till it's fetched or he has heard that its time runs out. */ final Set<net.minecraft.world.entity.item.ItemEntity> lying = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     private boolean company;                                                // somebody who can wake him was on a second ago
     private int aloneAt = -1;                                                // when the last other player left (-1: somebody is on)
     private final Map<net.minecraft.core.GlobalPos, String> cooking = new LinkedHashMap<>();
@@ -700,6 +701,8 @@ public final class Mind {
         if (on || Config.MIND_ALONE.get()) { aloneAt = -1; if (company && !on) event("[session] " + nobody() + " now.", true); }
         else if (aloneAt < 0) { aloneAt = t; event("[session] " + nobody() + " now. In " + ALONE / 1200 + " minutes you rest till someone is back: you can't think or act then, and your body stays where it is." + lately(), true); }
         company = on;
+        lying.removeIf(net.minecraft.world.entity.Entity::isRemoved); int goes = lying.stream().mapToInt(Clocks::left).min().orElse(9999);
+        if (goes <= 1800) { var l = lying.stream().filter(i -> Clocks.left(i) <= goes + 600).toList(); lying.removeAll(l); event("[body] Of what you dug or struck down there still lies " + Job.things(l) + ", gone in " + Clocks.fmt(goes) + ".", hands == null); }
         if (com.claudemod.body.Body.on() && g.getInventory().items.stream().filter(net.minecraft.world.item.ItemStack::isEmpty).count() <= 18 && bare() instanceof String all && !all.isEmpty()) event("[body] Your pack is half full." + all, false);
         boolean full = g.getInventory().getFreeSlot() < 0; if (g.getInventory().items.stream().filter(net.minecraft.world.item.ItemStack::isEmpty).count() > 2) fullSaid = null; // (once a job, unless he made real room since)
         if (full && !packFull && hands != null && hands.job != fullSaid) { fullSaid = hands.job; event("[body] Your pack is full" + slots(g) + ".", true); } packFull = full;

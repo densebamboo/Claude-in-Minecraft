@@ -521,6 +521,19 @@ final class AbleStages {
             /fill ~2 ~-1 ~-1 ~4 ~-1 ~1 stone
             /kill @e[type=marker]"""),
         // The blocks that take one click: berries, cake, pot, composter, jukebox, bell, candle, campfire, the parts of a circuit.
+        // What he dug lies there and its time runs out: he hears that once, 90 s before. (Main, 12-26 13:18 and 13:24: he built on, and twelve blocks he'd dug for it were gone)
+        Map.entry(3564, """
+            /clear @s
+            /give @s diamond_pickaxe
+            /setblock ~4 ~ ~ coal_ore
+            dig {"at":"~4 ~ ~"} => there lies 1 coal
+            hears => ^(?!.*still lies)
+            /data merge entity @e[type=item,sort=nearest,limit=1] {Age:4240s}
+            wait 25
+            hears => still lies 1 coal, the last at \\S+ \\S+ \\S+, gone in 1m2\\ds
+            wait 60
+            hears => ^(?!.*still lies.*still lies)
+            /kill @e[type=item]"""),
         Map.entry(3473, """
             /summon marker ~ ~ ~ {Tags:["home"]}
             /clear @s

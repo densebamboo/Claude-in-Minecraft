@@ -24,6 +24,7 @@ final class Ride implements Move {
     private final Supplier<BlockPos> to; private final double within; private Entity on; private Vec3 was; private float facing; private double near = 1e9, turn; private int nearAt = -1, went, held; private double edge; private boolean over;
     Ride(Supplier<BlockPos> to, double within) { this.to = to; this.within = Math.max(2.5, within); }
 
+    @Override public boolean shown(Entity e, String sign) { return e == on && sign.isEmpty(); }
     @Override public String now() { return "riding to " + Job.xyz(to.get()); }
     @Override public End tick(ClaudeEntity g, Keys k) {
         Entity v = g.getVehicle(); Vec3 p = g.position(); if (on == null && v != null) { on = v; was = p; facing = v.getYRot(); nearAt = g.tickCount; } String what = name(on); if (v != on) return End.cant("you're off the " + what + ", at " + Job.xyz(g.blockPosition()));

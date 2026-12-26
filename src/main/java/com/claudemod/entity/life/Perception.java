@@ -404,6 +404,16 @@ public final class Perception {
         if (!seesNow(g, i) && (by == null || !seesNow(g, by))) return; Contact s = mind(g).seen.get(i.getUUID()); var what = s == null ? i.getItem() : s.lies;
         if (what.isEmpty()) com.claudemod.ClaudeMod.LOGGER.info("[Claude look] {} took a thing at {} he hadn't seen lying there: he can't tell what (Perception.took)", who, i.blockPosition().toShortString()); else com.claudemod.mind.Job.took(g, i, who, by != null && by == g.owner(), what.getItem(), n > 0 ? n : what.getCount());
     }
+    /**
+     * What his game draws over a creature for a number it's sent, each class its own (handleEntityEvent): over one he sees, or right by him. What it means is his to tell. Over the one he's clicking it comes with what that click did; else by itself: always over what he sits on, over others once a kind in two minutes.
+     * shortcut: a mod's own numbers and the sparks it sends by itself aren't told, till one matters.
+     */
+    public static void drawn(ClaudeEntity g, net.minecraft.world.entity.Mob e, int id) {
+        boolean tames = e instanceof net.minecraft.world.entity.TamableAnimal || e instanceof net.minecraft.world.entity.animal.horse.AbstractHorse, folk = e instanceof net.minecraft.world.entity.npc.Villager;
+        String s = id == 7 && tames || id == 12 && folk || id == 18 && (e instanceof net.minecraft.world.entity.animal.Animal || e instanceof net.minecraft.world.entity.animal.allay.Allay) ? "hearts" : id == 6 && tames ? "smoke" : id == 13 && folk ? "angry clouds" : id == 14 && folk ? "green sparkles" : null;
+        if (s == null || !seesNow(g, e) && e.distanceTo(g) > TOUCH || com.claudemod.body.Body.of(g).shown(e, s) || !tells(g)) return; boolean his = e == g.getVehicle(); String of = e.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT);
+        if (g.mind.warned(s + " over " + (his ? e.getUUID() : of))) com.claudemod.ClaudeMod.LOGGER.info("[Claude look] {} over a {} again, not told (Perception.drawn)", s, of); else g.mind.event("[world] " + Character.toUpperCase(s.charAt(0)) + s.substring(1) + " over the " + of + " at " + com.claudemod.mind.Job.xyz(e.blockPosition()) + ".", his);
+    }
     /** A thing gone with nobody taking it, where a hopper or the like stands: that has it. The game says so to nobody, he sees it go. (Merged with one beside it, or run over by a player, its stack is another one, shrunk to nothing.) */
     public static void gone(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent e) {
         if (!(e.getEntity() instanceof ItemEntity i) || !(e.getLevel() instanceof ServerLevel l) || i.getRemovalReason() != Entity.RemovalReason.DISCARDED || i.getItem() != ItemStack.EMPTY) return;

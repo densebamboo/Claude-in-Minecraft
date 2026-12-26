@@ -15,6 +15,7 @@ final class Each implements Move {
 
     @Override public String now() { return "going from one " + kind + " to the next, " + took + " of " + want + " took it so far" + (use == null ? "" : "; " + use.now()); }
     @Override public int got() { return took; }
+    @Override public boolean shown(Entity e, String sign) { return use != null && use.shown(e, sign); }
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (had == null) had = Job.names(g);
         if (use == null) { boolean out = !tried.isEmpty() && with != null && !with.isEmpty() && Place.has(g).stream().noneMatch(s -> Stacks.is(s, with)); Entity e = took >= want || out ? null : Hand.all(g, kind).stream().filter(x -> !tried.contains(x)).findFirst().orElse(null); if (e == null) return over(g, out); tried.add(e); use = new Use(null, e, with, crouch, times, hold); }

@@ -12,6 +12,8 @@ public interface Move {
     default boolean stays() { return false; }
     /** How much of it is done, for one that gets on where neither his feet nor his pack show it. */
     default int got() { return 0; }
+    /** This one is what it's about: what shows over it (`sign`; none: he's off it) comes with how it ended, and by itself no more. */
+    default boolean shown(net.minecraft.world.entity.Entity e, String sign) { return false; }
     /** Ticks till it's over, as near as can be told while he's at it; -1: no telling. */
     default double left(ClaudeEntity g) { return -1; }
     /** How it's going, once there's a telling: ok when nothing stands against it any more. */

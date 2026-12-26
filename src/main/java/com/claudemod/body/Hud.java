@@ -59,6 +59,7 @@ public final class Hud {
             case net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket v when c != null && v.getId() == p.getId() -> c.moved(v);
             case net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket d when c != null && d.id() == p.getId() -> d.packedItems().stream().filter(i -> i.id() == 0 /* (Entity.DATA_SHARED_FLAGS_ID) */).forEach(i -> c.wings(((Byte) i.value() & 1 << 7) != 0));
             case net.minecraft.network.protocol.game.ClientboundEntityEventPacket v when c != null && v.getEventId() == 31 && v.getEntity(c.level()) instanceof net.minecraft.world.entity.projectile.FishingHook hook && hook.getHookedIn() == c && hook.getOwner() != null -> c.owned(() -> c.setDeltaMovement(c.getDeltaMovement().add(hook.getOwner().position().subtract(hook.position()).scale(0.1)))); // (FishingHook.handleEntityEvent)
+            case net.minecraft.network.protocol.game.ClientboundEntityEventPacket v when c != null && Body.on() && v.getEntity(c.level()) instanceof net.minecraft.world.entity.Mob mob -> Perception.drawn(c, mob, v.getEventId());
             case ClientboundBlockDestructionPacket b when c != null -> Whereabouts.cracks(c, c.level().getEntity(b.getId()), b.getPos(), b.getProgress());
             case ClientboundSetEntityDataPacket d when c != null -> Whereabouts.shows(c, c.level().getEntity(d.id()));
             case ClientboundSetEquipmentPacket q when c != null -> Whereabouts.shows(c, c.level().getEntity(q.getEntity()));

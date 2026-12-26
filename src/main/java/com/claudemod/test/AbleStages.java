@@ -705,7 +705,7 @@ final class AbleStages {
             /summon marker ~ ~ ~ {Tags:["home"]}
             /summon horse ~3 ~ ~2 {Temper:0}
             wait 5
-            use {"on":"horse","with":"","times":25} => it's tame.*you're in the Horse
+            use {"on":"horse","with":"","times":25} => hearts over it.*you're in the Horse
             /execute if entity @e[type=horse,nbt={Tame:1b}] => passed
             /kill @e[type=horse]
             wait 25
@@ -725,7 +725,7 @@ final class AbleStages {
             /give @s cod 40
             /summon cat ~3 ~ ~2 {NoAI:1b}
             wait 5
-            use {"on":"cat","with":"cod","times":40} => it's tame.*-\\d+ cod
+            use {"on":"cat","with":"cod","times":40} => it's tame; hearts over it.*-\\d+ cod
             /kill @e[type=cat]
             wait 25
             /give @s wheat 10

@@ -687,7 +687,7 @@ final class PackTry {
     private static long slow;
     private static Move heard(Move m) { return new Move() {
         @Override public End tick(ClaudeEntity g, Keys k) { End e; try { long from = System.nanoTime(); e = m.tick(g, k); slow = Math.max(slow, System.nanoTime() - from); boolean up = shut && g.containerMenu != g.inventoryMenu; if (up || cut && (since < 6 || since > 20 && since < 26)) { boolean shield = g.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD); k.use = shield ? net.minecraft.world.InteractionHand.OFF_HAND : null; k.work = null; if (shield) k.slot = (g.getInventory().selected + 1) % 9; shut &= !up; } } catch (RuntimeException | LinkageError x) { ClaudeMod.LOGGER.error("[Claude try] threw", x); e = End.cant("threw " + x); } if (m == move) ended = e; return e; } // (one he leapt off with steers him on in the air, when the next line is on already)
-        @Override public String now() { return m.now(); } }; }
+        @Override public String now() { return m.now(); } @Override public boolean shown(Entity e, String sign) { return m.shown(e, sign); } }; }
     private static boolean next(String[] l, String what) {
         what = com.claudemod.body.Mods.icons(what); ClaudeMod.LOGGER.info("[Claude try] {} => {}", l[0], what); boolean not = l.length > 1 && l[1].startsWith("!"), ok = l.length < 2 || java.util.regex.Pattern.compile(not ? l[1].substring(1) : l[1], java.util.regex.Pattern.DOTALL).matcher(what).find() != not; if (!ok) { ClaudeMod.LOGGER.warn("[Claude try] NOT AS WANTED: {}", l[1]); wrong.add("\"" + l[0] + "\" should say \"" + l[1] + "\", it says: " + what); }
         at++; since = 0; return true;

@@ -62,7 +62,7 @@ public final class Body {
     public Map<BlockPos, net.minecraft.world.level.block.Block> set;
     /** What a reflex of his set between him and one that was after him, and when: a job that was on by then doesn't take it out again. */
     final java.util.Map<BlockPos, Integer> cover = new java.util.HashMap<>();
-    private ResourceKey<Level> world;
+    private ResourceKey<Level> world; /** What he sat on a tick ago. */ private net.minecraft.world.entity.Entity seat;
 
     private Body(ClaudeEntity g) { this(g, new Seen.Kept(new HashMap<>(), new HashMap<>())); }
     private Body(ClaudeEntity g, Seen.Kept all) { this.g = g; this.all = all; Seen.ALL.put(g.getUUID(), all); reflex = new Reflex(g); fall = new Fall(g); in(g.level().dimension()); Mods.ready(); }
@@ -112,6 +112,7 @@ public final class Body {
         Keys k = new Keys(); var was = world; world = g.level().dimension(); if (was != world) { in(world); jump = null; }
         fall.tick(keys, was != world); boolean stands = stands(g); /* (a seat is footing: taken for a leap without an end, his feet stayed with the click that got him on, and no new word of his was done) */ if (stands) jump = null;
         if (raw != null) { raw.accept(k); keys = k; k.press(g); left.tick(g, k); return; }
+        var sits = g.getVehicle(); if (seat != null && sits == null && g.isAlive() && !g.isSleeping() && (was == null || was == world) && (keys == null || !keys.off) && !shown(seat, "")) tell(g, "You're off the " + Ride.name(seat) + ", and no key of yours did it.", true); seat = sits; // (a wild horse threw him a second after he got on, and he put it down as tamed: main, 12-26 11:58)
         Move on; boolean feet, next; do { next = false; on = jump != null ? jump : move; feet = jump != null && (jump != move || reflex.fights());
         if (on != null && (feet || was != world || !reflex.fights())) { // (what waits gets no turn: a hoglin that fell past the spot ended a `place`)
             End e; if (was != null && was != world) e = on instanceof Walk w && w.out ? End.done("you're in " + Job.the(world) + " now") : End.cant("you're in " + Job.the(world) + " now, and that was for " + Job.the(was)); else try { Move does = on; Keys with = k; long from = System.nanoTime(); e = as(on, () -> does.tick(g, with)); long ms = (System.nanoTime() - from) / 1_000_000; if (ms >= 50) com.claudemod.ClaudeMod.LOGGER.info("[Claude body] {}: {} ms of the server's in one tick (Body.tick)", on.now(), ms); } catch (RuntimeException x) { com.claudemod.ClaudeMod.LOGGER.error("[Claude body] {} broke (Body.tick)", on.getClass().getSimpleName() /* (what broke isn't asked its name) */, x); e = End.cant("something in your own body broke at it: " + x); k = new Keys(); }
@@ -194,6 +195,7 @@ public final class Body {
     boolean leaps() { return jump != null; }
     public void stop() { End e = move == null ? null : move.soon(g); Job j = Job.on(g); if (e != null && j != null) j.far = e.says(); move = null; row = null; }
     public boolean free() { return move == null; }
+    public boolean shown(net.minecraft.world.entity.Entity e, String sign) { return move != null && move.shown(e, sign); }
     /** The tool his hands take next, as far as he has said it: the next step of his row, else the first call that waits; "": none. */
     String then() { return row != null && row.more() ? row.then() : g.mind == null ? "" : g.mind.then(); }
     /** What he's at, "" when his hands are free. */

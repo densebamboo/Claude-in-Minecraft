@@ -30,7 +30,7 @@ final class DoingsStages {
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { com.claudemod.entity.life.Whereabouts.reset(c); Body.test = true; no.clear(); mark = woken = dug = 0; crouched = false; }
-        try { return stage[0] == 3384 ? points(stage, t, c, h, level, mock) : stage[0] == 3385 ? digs(stage, t, c, h, level, mock) : stage[0] == 3495 ? rebuilds(stage, t, c, h, level, mock) : stage[0] == 3387 ? eyes(stage, t, c, h, level, mock) : stage[0] == 3388 ? walled(stage, t, c, h, level, mock) : stage[0] == 3389 ? work(stage, t, c, h, level, mock) : his(stage, t, c, h, level, mock); } catch (AssertionError e) { Body.test = false; mock[0].setShiftKeyDown(false); throw e; }
+        try { return stage[0] == 3508 ? signs(stage, t, c, h, level, mock) : stage[0] == 3384 ? points(stage, t, c, h, level, mock) : stage[0] == 3385 ? digs(stage, t, c, h, level, mock) : stage[0] == 3495 ? rebuilds(stage, t, c, h, level, mock) : stage[0] == 3387 ? eyes(stage, t, c, h, level, mock) : stage[0] == 3388 ? walled(stage, t, c, h, level, mock) : stage[0] == 3389 ? work(stage, t, c, h, level, mock) : his(stage, t, c, h, level, mock); } catch (AssertionError e) { Body.test = false; mock[0].setShiftKeyDown(false); throw e; }
     }
     private static void put(ServerLevel level, BlockPos p, Block b) { level.setBlock(p, b.defaultBlockState(), 2); }
     /** There, and looking at that: a player's own game sends where he stands and looks each tick. */
@@ -64,6 +64,30 @@ final class DoingsStages {
         Body.test = false; for (BlockPos q : BlockPos.betweenClosed(far.offset(-3, -1, -3), far.offset(3, 3, 3))) put(level, q, Blocks.AIR); ClaudeBodyTest.check(no.isEmpty(), no.size() + " wrong: " + String.join(" ## ", no)); MindStages.rules();
         MindStages.done(stage, t, c, level, o, "he asks, they say nothing: " + String.join(" // ", MindStages.api.heard).replace("\n", " | ")); return true;
     }
+    private static net.minecraft.world.entity.Mob beast; private static final java.util.Set<String> asked = new java.util.HashSet<>(); private static int off;
+    private static <T extends net.minecraft.world.entity.Mob> T beast(ServerLevel level, net.minecraft.world.entity.EntityType<T> k, BlockPos at) { T m = k.create(level); m.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0); MindStages.foes.add(m); level.addFreshEntity(m); beast = m; return m; }
+    /**
+     * Stage 3508 (main, 12-26 11:58: a wild horse threw him a second after he got on, nobody told him, and he put "tamed" on his list). (1) One nobody has ridden throws him: he hears that he's off it, and of the smoke over it. (2) One that has come round: hearts, while he sits on it, and it's no news that he got off by his own key.
+     * (3) A cow in love behind a wall: nothing; one before his eyes: hearts over it; the next one, a second later: not again.
+     */
+    private static boolean signs(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 65000, c, h, level, mock), by = o.offset(0, 0, 4); if (t[0] < 20) return true; ServerPlayer p = mock[0]; int n = t[0]; String horse = "\"on\":\"horse\",\"with\":\"\"";
+        if (n == 20) {
+            asked.clear(); off = 0; MindStages.lead(said -> said.contains("the first horse") && asked.add("a") ? MindStages.call("a1", "use", horse) : said.contains("the second horse") && asked.add("b") ? MindStages.call("b1", "use", horse) : said.contains("come down") && asked.add("c") ? MindStages.call("c1", "go", "\"to\":\"" + MindStages.xyz(o) + "\",\"on_foot\":true") : "");
+            p.getInventory().clearContent(); p.setGameMode(GameType.SURVIVAL); p.getAbilities().invulnerable = true; ((net.minecraft.world.entity.animal.horse.Horse) beast(level, net.minecraft.world.entity.EntityType.HORSE, o.offset(3, 0, 2))).setTemper(0);
+        }
+        stand(p, level, by, c.getEyePosition()); boolean on = c.getVehicle() == beast; ClaudeBodyTest.check(n < 2400, "setup: got no further than " + stagesOf(asked) + ", " + c.position() + ", on " + c.getVehicle());
+        if (n == 40) com.claudemod.llm.ChatListener.respond(p, "the first horse, please", false);
+        if (!asked.contains("b")) { if (on) off = -1; else if (off == -1) off = n; if (off <= 0 || n < off + 40) return true; if (n == off + 40) { hears("a wild horse threw him", "You're off the horse"); if (!MindStages.api.all().contains("Smoke over the horse at")) no.add("no smoke over the horse that threw him"); beast.discard(); var two = beast(level, net.minecraft.world.entity.EntityType.HORSE, o.offset(3, 0, -2)); two.setTemper(100); off = 0; com.claudemod.llm.ChatListener.respond(p, "now the second horse", false); asked.add("b?"); } return true; }
+        var two = beast instanceof net.minecraft.world.entity.animal.horse.Horse q ? q : null;
+        if (two != null && !asked.contains("c?")) { if (!two.isTamed()) return true; if (off++ < 40) return true; hears("the second horse came round", "Hearts over the horse at"); asked.add("c?"); com.claudemod.llm.ChatListener.respond(p, "come down", false); return true; }
+        if (two != null) { if (on || !asked.contains("c") || off++ < 80) return true; var l = since(); if (l.stream().anyMatch(s -> s.contains("You're off the"))) no.add("off by his own key, and told of it: " + l); two.discard(); for (BlockPos q : BlockPos.betweenClosed(o.offset(-2, 0, -4), o.offset(2, 3, -4))) put(level, q, Blocks.STONE); var cow = beast(level, net.minecraft.world.entity.EntityType.COW, o.offset(0, 0, -7)); cow.setNoAi(true); off = n; com.claudemod.llm.ChatListener.respond(p, "look here", false); return true; }
+        if (n == off + 30) ((net.minecraft.world.entity.animal.Animal) beast).setInLove(null); if (n == off + 35) { com.claudemod.llm.ChatListener.respond(p, "and", false); } if (n == off + 65) { var l = since(); if (l.stream().anyMatch(s -> s.contains("Hearts over"))) no.add("hearts behind a wall, and he knows: " + l); beast(level, net.minecraft.world.entity.EntityType.COW, by.offset(2, 0, 0)).setNoAi(true); }
+        if (n == off + 90) ((net.minecraft.world.entity.animal.Animal) beast).setInLove(null); if (n == off + 95) com.claudemod.llm.ChatListener.respond(p, "so", false); if (n == off + 125) { hears("a cow in love before his eyes", "Hearts over the cow at"); beast(level, net.minecraft.world.entity.EntityType.COW, by.offset(-2, 0, 0)).setNoAi(true); }
+        if (n == off + 150) ((net.minecraft.world.entity.animal.Animal) beast).setInLove(null); if (n == off + 155) com.claudemod.llm.ChatListener.respond(p, "well", false); if (n < off + 185) return true; var l = since(); if (l.stream().anyMatch(s -> s.contains("Hearts over"))) no.add("the next cow, and told once more: " + l);
+        Body.test = false; ClaudeBodyTest.check(no.isEmpty(), no.size() + " wrong: " + String.join(" ## ", no)); MindStages.rules(); MindStages.done(stage, t, c, level, o, "thrown, come round, off by his own key, hearts over a cow: " + String.join(" // ", MindStages.api.heard).replace("\n", " | ")); return true;
+    }
+    private static String stagesOf(java.util.Set<String> s) { return s.isEmpty() ? "the start" : String.join(", ", s); }
     /** Three taps, eight ticks apart, each let go after three. */
     static void hit(ServerPlayer p, BlockPos at, int n) { if (n >= 0 && n < 24) { if (n % 8 == 0) click(p, Action.START_DESTROY_BLOCK, at); if (n % 8 == 3) click(p, Action.ABORT_DESTROY_BLOCK, at); } }
     static void crouch(ServerPlayer p, int n) { if (n >= 0 && n <= 32) p.setShiftKeyDown(n < 32 && n % 8 < 4); }

@@ -1,6 +1,9 @@
 package com.claudemod.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 import com.claudemod.entity.body.Guard;
 import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
@@ -21,4 +24,7 @@ public abstract class HisHurtMixin {
             Guard.caught(self instanceof com.claudemod.entity.ClaudeEntity ? "a hit on him" : "his hit on a " + self.getType().toShortString(), e); return true;
         }
     }
+    /** And a creature he steers: a player's own game moves it, and there it loses this much of its pace each tick, on a server it doesn't (a horse was 2 in 100 too fast under him). */
+    @Inject(method = "aiStep", require = 0, at = @At("HEAD"))
+    private void claude$steered(CallbackInfo ci) { LivingEntity self = (LivingEntity) (Object) this; if (!self.level().isClientSide && self.getControllingPassenger() instanceof com.claudemod.entity.ClaudeEntity) self.setDeltaMovement(self.getDeltaMovement().scale(0.98)); }
 }

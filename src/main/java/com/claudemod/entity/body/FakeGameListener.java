@@ -35,11 +35,11 @@ public final class FakeGameListener extends ServerGamePacketListenerImpl {
 
     @Override
     public void send(Packet<?> packet, @Nullable PacketSendListener listener) { if (packet instanceof ClientboundPlayerPositionPacket p) { set = p.getId(); var r = p.getRelativeArguments(); Runnable stop = () -> { var v = player.getDeltaMovement(); player.setDeltaMovement(r.contains(RelativeMovement.X) ? v.x : 0, r.contains(RelativeMovement.Y) ? v.y : 0, r.contains(RelativeMovement.Z) ? v.z : 0); }; if (player instanceof com.claudemod.entity.ClaudeEntity c) c.owned(stop); else stop.run(); /* (ClientPacketListener.handleMovePlayer: he comes out of a pearl's jump standing still) */ } com.claudemod.body.Hud.heard(player, packet); } // (dropped, but read for what it shows a player)
-    private int set = -1;
+    private int set = -1; public boolean sent() { return set >= 0; }
     /** Set down somewhere by the server, a player's game answers that it got that, and where he is now. Till then the server waits for him, and whoever goes by his game's word doesn't know he's gone: a ship he had stood on took him along from 900 blocks off, 34 down into rock in one tick (12-23 20:36). On his first tick there. */
     public void arrived() {
-        if (set < 0) return; int id = set; set = -1; var at = player.position(); handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(id)); player.setPos(at); // (moved on by the server since: he stays there)
-        handleMovePlayer(new ServerboundMovePlayerPacket.PosRot(at.x, at.y, at.z, player.getYRot(), player.getXRot(), false));
+        if (set < 0) return; int id = set; set = -1; var at = player.position(); boolean ground = player.onGround(); handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(id)); player.setPos(at); // (moved on by the server since: he stays there)
+        handleMovePlayer(new ServerboundMovePlayerPacket.PosRot(at.x, at.y, at.z, player.getYRot(), player.getXRot(), false)); player.setOnGround(ground); // (his own game keeps the footing he had for one step more)
     }
 
     /** The bars on top of his screen, since he came on. */

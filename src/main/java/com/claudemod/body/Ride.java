@@ -61,7 +61,7 @@ final class Ride implements Move {
         for (int n = 0; n < 100 && y > -3.5; n++) {
             x += vx; var box = v.getBoundingBox().move(dir.x * x, y, dir.z * x); if (!g.level().noCollision(v, box)) return false;
             if (!g.level().noCollision(v, box.move(0, vy, 0))) { for (int on = 0; on < 3; on++) if (!bad(g, v, here, v.position().add(dir.scale(x + on))).isEmpty()) return false; return vy < 0; }
-            y += vy; vx = vx * (n == 0 ? 0.546 : 0.91) + 0.098 * h.getAttributeValue(Attributes.MOVEMENT_SPEED); vy = (vy - 0.08) * 0.98;
+            y += vy; vx = 0.98 /* (HisHurtMixin: what he steers) */ * vx * (n == 0 ? 0.546 : 0.91) + 0.098 * h.getAttributeValue(Attributes.MOVEMENT_SPEED); vy = (vy - 0.08) * 0.98 * 0.98;
         }
         return false;
     }

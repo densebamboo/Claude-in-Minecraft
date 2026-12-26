@@ -48,7 +48,7 @@ public final class Hud {
     public record Bar(Component name, float full, boolean fog) {}
 
     public static void heard(ServerPlayer p, Packet<?> m) {
-        ClaudeEntity c = p instanceof ClaudeEntity x ? x : null;
+        ClaudeEntity c = p instanceof ClaudeEntity x ? x : null; if (c != null) c.boats.heard(c, m);
         switch (m) {
             case ClientboundBundlePacket b -> b.subPackets().forEach(s -> heard(p, s));
             case ClientboundCustomPayloadPacket b -> { Client.heard(p, b.payload()); ClientEcho.heard(p, b.payload()); } // (kept with the old body too: much is sent only once, when he joins)
@@ -56,6 +56,7 @@ public final class Hud {
             case net.minecraft.network.protocol.game.ClientboundExplodePacket e when c != null -> { c.blown(new net.minecraft.world.phys.Vec3(e.getKnockbackX(), e.getKnockbackY(), e.getKnockbackZ())); Perception.heardBlast(c, e); }
             case ClientboundTakeItemEntityPacket t when c != null && t.getPlayerId() != c.getId() && c.level().getEntity(t.getItemId()) instanceof net.minecraft.world.entity.item.ItemEntity i && c.level().getEntity(t.getPlayerId()) instanceof net.minecraft.world.entity.LivingEntity by -> Perception.took(c, i, by, by instanceof net.minecraft.world.entity.player.Player ? by.getScoreboardName() : "the " + by.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT), Math.max(1, t.getAmount())); // (a fox says 0)
             case net.minecraft.network.protocol.game.ClientboundSetEntityMotionPacket v when c != null && v.getId() == p.getId() -> c.moved(v);
+            case net.minecraft.network.protocol.game.ClientboundSetEntityDataPacket d when c != null && d.id() == p.getId() -> d.packedItems().stream().filter(i -> i.id() == 0 /* (Entity.DATA_SHARED_FLAGS_ID) */).forEach(i -> c.wings(((Byte) i.value() & 1 << 7) != 0));
             case net.minecraft.network.protocol.game.ClientboundEntityEventPacket v when c != null && v.getEventId() == 31 && v.getEntity(c.level()) instanceof net.minecraft.world.entity.projectile.FishingHook hook && hook.getHookedIn() == c && hook.getOwner() != null -> c.owned(() -> c.setDeltaMovement(c.getDeltaMovement().add(hook.getOwner().position().subtract(hook.position()).scale(0.1)))); // (FishingHook.handleEntityEvent)
             case ClientboundBlockDestructionPacket b when c != null -> Whereabouts.cracks(c, c.level().getEntity(b.getId()), b.getPos(), b.getProgress());
             case ClientboundSetEntityDataPacket d when c != null -> Whereabouts.shows(c, c.level().getEntity(d.id()));

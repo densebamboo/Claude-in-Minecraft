@@ -32,7 +32,7 @@ public final class Keys {
     /** He's to rest right there in the water: he doesn't tread it. */
     boolean rest;
     /** Off what carries him. That's the crouch key too: a reflex that crouches would throw him off his horse. */
-    boolean off;
+    public boolean off;
     /** No key to walk with, and on purpose: his way needs the slide. */
     boolean coast;
     /** His way is along the top of the water: he breathes on it. */

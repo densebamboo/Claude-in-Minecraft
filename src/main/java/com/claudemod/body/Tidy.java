@@ -25,6 +25,8 @@ final class Tidy implements Move {
     private final Predicate<BlockPos> which; private List<BlockPos> todo; private Move now, off; private boolean sorted; private int back; private final Map<BlockPos, String> left = new LinkedHashMap<>(); private final List<ItemEntity> fell = new ArrayList<>();
     /** down: from up on what he built he comes down with them, by the last tower he set: taken from up there, its foot was out of his reach and he had cut off his own way down (stage 3175). */
     private boolean down;
+    /** 0: on foot. 1: what he doesn't get to so, with his hands, if he hasn't said on foot. 2: what he set for that, down with it. (12-26: three times "no way there on foot", and `dig` at the same spots did it, with 3 to 5 new blocks of his left standing each time) */
+    private int round;
     Tidy(Predicate<BlockPos> which) { this(which, false); }
     Tidy(Predicate<BlockPos> which, boolean down) { this.which = which; this.down = down; }
 
@@ -34,8 +36,8 @@ final class Tidy implements Move {
         var set = Body.of(g).set; var l = g.serverLevel();
         if (todo == null) {
             set.entrySet().removeIf(e -> FarSight.there(l, e.getKey().getX() >> 4, e.getKey().getZ() >> 4) && !l.getBlockState(e.getKey()).is(e.getValue()));
-            todo = new ArrayList<>(set.keySet().stream().filter(which).toList());
-            if (todo.isEmpty()) return End.done("nothing you set on your way stands there");
+            todo = new ArrayList<>(set.keySet().stream().filter(p -> which.test(p) && !left.containsKey(p)).toList());
+            if (todo.isEmpty()) return end(g);
             down &= g.getY() - todo.stream().mapToInt(BlockPos::getY).min().orElse(0) > 2 && todo.stream().anyMatch(p -> shallow(g, p)); var by = todo.stream().filter(p -> !down || shallow(g, p)).toList(); /* (down: only one with ground or his own next right under it; out on the free end of a plank he'd dig the tower away behind him) */
             BlockPos at = down ? by.stream().max(Comparator.<BlockPos>comparingInt(BlockPos::getY).thenComparingDouble(p -> -p.distToCenterSqr(g.position()))).orElseThrow() : g.blockPosition();
             if (by.stream().anyMatch(p -> Collect.on(g, p)) != down) off = new Walk(() -> at, 64, v -> by.stream().anyMatch(p -> Collect.on(v, p)) == down, true).known(true); // (death 39: at the open end of his bridge he took it from the solid side to his own feet, 12 down)
@@ -48,13 +50,16 @@ final class Tidy implements Move {
                 if (now instanceof Dig d) { BlockPos p = todo.remove(0); if (e.ok()) { back++; set.remove(p); fell.addAll(d.drops(g)); } else left.put(p, e.says()); }
                 now = null;
             }
-            if (!todo.isEmpty()) { now = new Dig(todo.get(0), true).careful(); continue; }
+            if (!todo.isEmpty()) { now = new Dig(todo.get(0), round != 1).careful(); continue; }
             fell.removeIf(i -> !i.isAlive() || i.distanceTo(g) > 8); // (what fell into a gorge stays there)
             if (fell.stream().anyMatch(i -> !i.onGround() && !i.isInWater())) return null; // (still falling)
             if (!fell.isEmpty()) { now = new PickUp(fell.remove(0), true); continue; }
-            String no = Collect.stays(g, left, s -> !s.isAir()); return no.isEmpty() ? End.done("you took back " + back) : End.cant("you took back " + back + no);
+            if (round == 0 && !left.isEmpty() && !Body.order(g).foot) { round = 1; todo.addAll(left.keySet().stream().filter(p -> net.minecraft.core.Direction.stream().anyMatch(d -> !l.getBlockState(p.relative(d)).isCollisionShapeFullBlock(l, p.relative(d)))).toList()); left.keySet().removeAll(todo); continue; } // (shut in all round it's ground by now: he dug up the grass beside his frame for the one dirt under its corner, and left two holes)
+            if (round == 1) { round = 2; todo = null; down = true; sorted = false; return null; }
+            return end(g);
         }
     }
+    private End end(ClaudeEntity g) { String no = Collect.stays(g, left, s -> !s.isAir()); return !no.isEmpty() ? End.cant("you took back " + back + no) : End.done(back == 0 ? "nothing you set on your way stands there" : "you took back " + back); }
     /** One bridge or tower after the other, the far ones first (down: the one he's on), and in each the column that's most steps along it from him, from its top down; on it still, with no way off, all of it from the top down. (By the crow a bend was further off than the open end: he took it first, out on that end, and stood on one block 39 over the ground; dragon run 12-24, 03:13:55, stage 3213) */
     private static List<BlockPos> along(ClaudeEntity g, List<BlockPos> all, boolean down) {
         var rest = new LinkedHashSet<>(all.stream().sorted(Comparator.comparingDouble(p -> p.distToCenterSqr(g.position()))).toList()); var out = new ArrayList<BlockPos>();

@@ -29,11 +29,10 @@ final class Session implements Mind.Talk {
         for (String s : Door.asked()) { m.stir(); m.event("[builder] " + s, true); }
         for (Door.In in; (in = Door.next()) != null; ) take(in);
         for (Call c : List.copyOf(m.owed.values())) if (c.open.cut()) { m.owed.remove(c.id); c.told = true; } // (he stopped waiting for it: its end comes as a line)
-        boolean busy = m.hands != null || !m.line.isEmpty();
         if (m.resting()) { for (Call c : List.copyOf(m.owed.values())) if (still(c)) reply(c, Mind.nobody() + ". End your turn: you'll be woken when someone is back.", false); return; }
-        if (m.wake && !m.owed.isEmpty() && !soon()) { cut(); m.running(); for (Call c : List.copyOf(m.owed.values())) m.answer(c, c.name.equals("wait") ? "Something happened." : "Said.", null); return; }
+        if (m.wake && !m.owed.isEmpty() && !soon()) { m.cut(); m.running(); for (Call c : List.copyOf(m.owed.values())) m.answer(c, c.name.equals("wait") ? "Something happened." : "Said.", null); return; }
         for (Call c : List.copyOf(m.owed.values())) {
-            if (c.name.equals("wait")) { if (before(c.id) || failed(c) || !c.in.has("timeout_seconds") && back(c) || !busy && c.told && t - c.at >= 40) { cut(); m.answer(c, "Nothing more than you've just been told.", null); } else if (t - c.at > OPEN) m.answer(c, "No news in " + OPEN / 20 + " seconds. If nothing is running, end your turn: you'll be woken when there's something.", null); else c.told = busy; } // (told, for a wait: his hands are on something. What was over in a moment ends no wait he gave a time: he called for both. Main, 12-24, 01:28:47: 16 clicks at his bed in 48 s, with "wait 60" said each time)
+            if (c.name.equals("wait")) { c.after |= after(c); if (m.over(c) || before(c.id) || failed(c) || !c.in.has("timeout_seconds") && back(c)) { m.cut(); m.answer(c, "Nothing more than you've just been told.", null); } else if (t - c.at > OPEN) m.answer(c, "No news in " + OPEN / 20 + " seconds. If nothing is running, end your turn: you'll be woken when there's something.", null); }
             else if (c.behind != null && m.owed.containsKey(c.behind.id)) continue;
             else if (c.name.equals("say")) { var with = Door.with(c.id); if (before(c.id) || t - c.at > (with == null ? WRITING : OPEN) || with != null && !with.values().stream().allMatch("say"::equals)) { if (m.line.contains(c)) m.running(c); else m.answer(c, "Said.", null); } } // (words alone are no reason to ask him again: open till there is one)
             else if (before(c.id) || t - c.at > OPEN) m.running(c);
@@ -42,10 +41,6 @@ final class Session implements Mind.Talk {
     }
     /** All he has open is over in a moment: he reads what's new with how that went. Cut off, its own end broke into his next call, and that one's into the one after it, each back at 0 s and he one result behind (main, 12-24, 01:28:20 to :24, five in a row). */
     private boolean soon() { return m.hands != null && m.owed.values().stream().allMatch(c -> !c.name.equals("wait") && (Tools.brief(c.name) || c.name.equals("use")) && m.g.tickCount - c.at < 20); }
-    /** The wait is over before its time: what he called behind it was for after that, so it isn't begun, and whether it still holds is his to say. */
-    private void cut() {
-        for (Call c : List.copyOf(m.line)) if (c.behind != null && m.owed.containsKey(c.behind.id) && !Tools.head(c.name)) { m.line.remove(c); m.answer(c, (c.name.equals("say") ? "Not said" : "Not begun") + ": the `wait` before it was cut short. Call it again if you still want it.", null); }
-    }
     /** Where his job's end leaves him: once an answer, behind the last of its results, not in each. */
     private boolean where; String where() { where = true; return ""; }
     private String you() { String s = Tools.you(m.g); ClaudeMod.LOGGER.info("[Claude mind] where that leaves him: {}", s); return s; }
@@ -65,6 +60,7 @@ final class Session implements Mind.Talk {
     }
     /** A call from the answer he was writing when he was last told something: he reads that once all of its calls are back, so none of them is held open. */
     private boolean before(String id) { if (toldBy == null) return false; var with = Door.with(toldBy); return with == null ? m.g.tickCount - toldAt < WRITING : with.containsKey(id); }
+    private static boolean after(Call wait) { var with = Door.with(wait.id); return with != null && with.entrySet().stream().takeWhile(e -> !e.getKey().equals(wait.id)).anyMatch(e -> !e.getValue().equals("say") && !e.getValue().equals("wait")); }
     /** Something he asked for in the same answer has come back, and he said no time: he reads it once this wait is over. */
     private boolean back(Call wait) { var with = Door.with(wait.id); return with != null && with.entrySet().stream().anyMatch(e -> !e.getValue().equals("say") && !e.getValue().equals("wait") && !m.owed.containsKey(e.getKey())); }
     /** A call of the same answer failed: so too. */

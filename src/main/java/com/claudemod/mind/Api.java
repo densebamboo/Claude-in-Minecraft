@@ -37,8 +37,9 @@ final class Api implements Mind.Talk {
     private int read;
     @Override public int read(Call c) { return read; }
     @Override public boolean hears() { return !asking; }
-    @Override public boolean busy() { return asking || !m.owed.isEmpty(); }
-    @Override public boolean quiet() { return !asking && retryAt < 0 && m.owed.isEmpty() && (results.isEmpty() || spoke); }
+    @Override public boolean busy() { return asking || !pausing(); }
+    @Override public boolean quiet() { return !asking && retryAt < 0 && pausing() && (results.isEmpty() || spoke); }
+    private boolean pausing() { return m.owed.values().stream().allMatch(c -> c.name.equals("wait")); }
     @Override public String gone() { return Spend.over() ? Spend.till() : away != null ? "now: " + away + (retryAt < 0 ? "" : ". He tries again in " + Math.max(1, (retryAt - m.g.tickCount) / 20) + " s") : null; }
     /** Done with this conversation: an answer still on its way is dropped. */
     @Override public void close() { gen++; }
@@ -51,14 +52,14 @@ final class Api implements Mind.Talk {
     @Override public void tick() {
         if (asking || m.g.tickCount < retryAt) return;
         boolean again = retryAt >= 0;
-        boolean waited = !m.owed.isEmpty() && m.hands == null && m.line.isEmpty() && m.owed.values().stream().allMatch(c -> c.name.equals("wait")); if (waited) m.late = true; // (what he waited for is done)
-        if (!again && !m.wake && (!m.owed.isEmpty() && !waited || results.isEmpty() || spoke)) return; // (his answer's calls still at work are held open; nothing new to say otherwise)
+        boolean waited = !m.owed.isEmpty() && m.owed.values().stream().allMatch(c -> c.name.equals("wait") ? m.over(c) : c.behind != null && Tools.head(c.name)); if (waited) m.late = true; // (what he waited for is done)
+        if (!again && !m.wake && !waited && (!m.owed.isEmpty() || results.isEmpty() || spoke)) return; // (his answer's calls still at work are held open; nothing new to say otherwise)
         if (m.resting()) return;
         if (Spend.over()) { if (!Spend.said) { Spend.said = true; ClaudeMod.LOGGER.warn("[Claude mind] {} USD spent, {} of it this hour: he isn't asked {}", Spend.total(), Spend.hour(), Spend.till()); } return; }
         Spend.said = false;
         retryAt = -1; spoke = false;
         boolean alone = m.late && m.person && Config.MIND_MODEL.get().contains("haiku"); // (it passes over a late result more often with a person's words in the same message)
-        for (Call c : List.copyOf(m.owed.values())) {
+        m.cut(); for (Call c : List.copyOf(m.owed.values())) {
             if (c.name.equals("wait")) m.answer(c, (m.late ? "A result arrived." : "No news. The wait ended after " + (m.g.tickCount - c.at) / 20 + " seconds.") + (m.person && !alone && (m.hands != null || !m.line.isEmpty()) ? MORE : ""), null);
             else m.running(c);
         }
@@ -125,20 +126,22 @@ final class Api implements Mind.Talk {
         if (content.isEmpty()) return; // (nothing to add: the next message goes into the last one)
         JsonObject a = new JsonObject(); a.addProperty("role", "assistant"); a.add("content", content); messages.add(a);
         if (!stop.equals("tool_use")) return;
-        boolean blocked = false; m.bad = null;
+        boolean blocked = false, ahead = false; Call pause = null; m.bad = null;
         for (Call c : calls) m.owed.put(c.id, c); spoke = calls.stream().allMatch(Tools::words);
         for (Call c : calls) {
             m.came(c); if (m.now(c)) blocked = false;
             if (c.name.equals("stop")) { m.stop(c); blocked = false; }
-            else if (c.name.equals("wait")) continue;
+            else if (c.name.equals("wait")) { c.after = ahead; if (pause == null && c.in.has("timeout_seconds")) pause = c; continue; }
             else if (m.bad != null && c.name.equals("say")) m.unsaid(c);
             else if (m.died && Tools.hands(c.name)) m.tooLate(c);
+            else if (pause != null) { c.behind = pause; m.line.add(c); }
             else if (blocked || Tools.hands(m, c) && (m.hands != null || !m.line.isEmpty())) { if (!blocked && !m.nearly()) m.wake = true; m.line.add(c); blocked = true; } // (behind an older job: told so at once, unless he knows it's about to end)
             else { if (!m.begin(c)) m.fall(c); blocked = m.hands == c; }
+            ahead |= !c.name.equals("say");
         }
-        // (a wait beside a call that came straight back isn't held: the message would hold that result up. "Said." is no news, and a call his hands are on has none yet)
-        boolean idle = m.hands == null && m.line.isEmpty(), quick = calls.stream().anyMatch(x -> results.containsKey(x.id) && !x.name.equals("say"));
-        for (Call c : calls) if (c.name.equals("wait") && (idle || quick)) m.answer(c, idle ? "No call is running." : "No news. The wait ended after 0 seconds.", null);
+        // (a wait without a time beside a call that came straight back isn't held: the message would hold that result up. "Said." is no news, and a call his hands are on has none yet)
+        boolean quick = calls.stream().anyMatch(x -> results.containsKey(x.id) && !x.name.equals("say"));
+        if (quick) for (Call c : calls) if (c.name.equals("wait") && !c.in.has("timeout_seconds")) m.answer(c, "No news. The wait ended after 0 seconds.", null);
     }
     /** Not now: again in a while, with everything kept. Longer than ten seconds, and whoever speaks to him is told. */
     private void later(Throwable c) {

@@ -47,7 +47,7 @@ public final class Mind {
 
     /** One tool call of his. */
     static final class Call {
-        final String id, name; final JsonObject in; Job job; boolean told, /* the conversation that made it is over: its end comes as a line */ loose; int at, /* he has heard that its end is near, and till this tick that counts */ near; Door.In open; /** The `wait` it was called behind, in one answer: while that one is open its turn hasn't come. */ Call behind;
+        final String id, name; final JsonObject in; Job job; boolean told, /* the conversation that made it is over: its end comes as a line */ loose; int at, /* he has heard that its end is near, and till this tick that counts */ near; Door.In open; /** The `wait` it was called behind, in one answer: while that one is open its turn hasn't come. */ Call behind; /** A `wait` for something: more than words stood ahead of it in the same answer, or his hands were at something while it was open. */ boolean after;
         Call(String id, String name, JsonObject in) { this.id = id; this.name = name; this.in = in; }
         String says() { return name + (in.size() == 0 || name.equals("report") ? "" : name.equals("note") && Tools.everywhere(in) ? " {a line for every world}" : " " + ADDRESS.matcher(in.toString()).replaceAll("[address]")); }
     }
@@ -486,7 +486,7 @@ public final class Mind {
         hands = c; watched = null; return true;
     }
     void answer(Call c, String text, String status) {
-        if (c.name.equals("wait") && !text.startsWith("No call")) text += hands != null && hands.job != null ? " Job " + hands.job.id + " (" + hands.job.what + ") goes on." : line.isEmpty() ? " No call of yours is running." : ""; // (12-24, 14:00:32: his fight in the End was over, he waited on for it, and three minutes later she sat 14 off with nobody at her. Stages 2958, 3149)
+        if (c.name.equals("wait")) text += hands != null && hands.job != null ? " Job " + hands.job.id + " (" + hands.job.what + ") goes on." : line.isEmpty() ? " No call of yours is running." : ""; // (12-24, 14:00:32: his fight in the End was over, he waited on for it, and three minutes later she sat 14 off with nobody at her. Stages 2958, 3149)
         text = com.claudemod.body.Mods.icons(text); owed.remove(c.id); ClaudeMod.LOGGER.info("[Claude mind] {} -> {}{}", c.says(), status == null ? "" : "(" + status + ") ", hush(text).replace("\n", " // "));
         if (!List.of("wait", "report").contains(c.name)) lately.put(c.id, first(c.says()) + " -> " + first(hush(text)));
         if (c.loose) event("[body] " + text, true); else talk.answer(c, text, status);
@@ -498,6 +498,18 @@ public final class Mind {
     String report(String words) {
         if (words.isEmpty()) return "failed: no words in it.";
         ClaudeMod.LOGGER.info("[Claude report] {} | at {}, {} | {}", hush(words).replace('\n', ' '), Job.xyz(g.blockPosition()), g.level().dimension().location().getPath(), String.join(" | ", lately.values())); return "Written down.";
+    }
+    /**
+     * This `wait` is over before its time: what he called ahead of it in the same answer he waits FOR, and it's done, however fast; so is what was going on when he called it. By itself, or with something behind it that isn't only a look, it's a pause and lasts as he said.
+     * The order tells the two apart, whatever the tool: at his bed "wait, then click" 62 times and "click, then wait" 3; "throw, wait 5, take" at a machine (main and the dragon runs, 12-23 to 12-25). Before, a job over within 2 s left him standing till the time was up: 78 times, 23 minutes of 700. (stages 3149, 3484, 3486)
+     */
+    boolean over(Call w) {
+        if (hands != null || line.stream().anyMatch(c -> c.behind != w || !Tools.head(c.name))) { w.after = true; return false; }
+        return w.after;
+    }
+    /** The wait is over before its time: what he called behind it was for after that, so it isn't begun, and whether it still holds is his to say. */
+    void cut() {
+        for (Call c : List.copyOf(line)) if (c.behind != null && owed.containsKey(c.behind.id) && !Tools.head(c.name)) { line.remove(c); answer(c, (c.name.equals("say") ? "Not said" : "Not begun") + ": the `wait` before it was cut short. Call it again if you still want it.", null); }
     }
     /** The open calls come back "running" (something he has to hear breaks in): each one's end follows later. */
     void running() {

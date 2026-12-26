@@ -11799,7 +11799,7 @@ public final class ClaudeBodyTest {
             case 3143: return Told.st3143(stage, t, c, h, level, mock); case 3227: return Told.st3227(stage, t, c, h, level, mock); case 3491: return Told.st3491(stage, t, c, h, level, mock); case 3229: return Told.st3229(stage, t, c, h, level, mock); case 3147: return Told.st3147(stage, t, c, h, level, mock); case 3148: return Told.st3148(stage, t, c, h, level, mock); case 3146: return Told.st3146(stage, t, c, h, level, mock); case 3145: return Told.st3145(stage, t, c, h, level, mock);
             case 3481: return SessionStages.st3481(stage, t);
             case 3384: case 3385: case 3386: case 3387: case 3388: case 3389: return DoingsStages.run(stage, t, c, h, level, mock);
-            case 3494: case 3492: case 3493: case 3482: case 3480: case 3219: case 3228: case 3223: case 3149: case 3144: return SessionStages.run(stage, t, c, h, level, mock);
+            case 3494: case 3492: case 3493: case 3482: case 3480: case 3219: case 3228: case 3223: case 3149: case 3484: case 3486: case 3144: return SessionStages.run(stage, t, c, h, level, mock);
             case 2889: case 2890: case 2891: case 2892: case 2893: case 2894: case 2895: case 2896: case 2911: case 2912: case 2913: case 2914: case 2915: return ClientStages.run(stage[0], stage, t, c, h, level, mock);
             case 2884: return consentStages(stage, t, c, h, level, mock);
             case 2880: case 2881: case 2882: case 2883: case 2021: case 2022: case 2023: case 2024: case 2918: case 2920: case 2568: return OwnerStages.run(stage[0], stage, t, c, h, level, mock);
@@ -35625,7 +35625,7 @@ public final class ClaudeBodyTest {
         flatBox(h); c.getInventory().clearContent(); if (c.containerMenu != c.inventoryMenu) c.closeContainer();
         for (var e : level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class, new net.minecraft.world.phys.AABB(o).inflate(24))) e.discard(); // (what the last scene's chests spilled as the floor was laid again: bench 22 after 23 found him with 23's diamonds and iron picked up off the ground)
         c.getNavigation().stop(); // (a dropped walk's path ran on with no task: bench 16 after 12 walked 5 blocks to where 12's player had stood before its request came, and "right here" was the arena's edge)
-        c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setYRot(-90); c.setYHeadRot(-90); c.setHealth(20); c.getFoodData().setFoodLevel(20);
+        c.stopRiding(); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); c.setYRot(-90); c.setYHeadRot(-90); c.setHealth(20); c.getFoodData().setFoodLevel(20); // (off the last scene's horse: dead, it held him 40 blocks up for its last second; 3497 after 3463)
         c.tasks.clear(); c.skillQueue.clear(); c.currentTask = null; c.dropCurrent = true; c.commandActive = false; c.commandResults.clear(); c.playerGoal = ""; c.goal = ""; c.failCount.clear(); c.failReason.clear(); c.lastSkillLine = ""; c.prefs.put("stay_close", "no"); c.staying = false;
         mock[0].teleportTo(level, o.getX() + 0.5, o.getY() + 45, o.getZ() + 0.5, 0f, 0f); level.setDayTime(6000);
     }

@@ -99,7 +99,7 @@ final class WalkStages {
         if (in == 31 && leg.name.startsWith("to his hole in the ice")) { c.setAirSupply(leg.name.endsWith("10 s") ? 200 : 130); for (BlockPos p : BlockPos.betweenClosed(o.offset(-2, 1, -3), o.offset(30, 17, 3))) Body.of(c).seen.add(p); } // (he came in there)
         if (in == 30 && leg.name.contains("the vine he died from")) { c.setPos(97.5, 65.426, 24.506); c.setDeltaMovement(0, -0.225, 0.028); }
         if (in >= 30 && began < 0 && leg.name.contains("the vine he died from")) { c.setHealth(9.14f); c.getFoodData().setFoodLevel(3); c.getFoodData().setSaturation(0); }
-        if (in >= 30 && began < 0 && leg.name.startsWith("hungry, ")) { c.getFoodData().setFoodLevel(15); /* (one bread fits whole) */ c.getFoodData().setSaturation(0); }
+        if (in >= 30 && began < 0 && (leg.name.startsWith("hungry, ") || leg.name.endsWith("a slab at its corner"))) { c.getFoodData().setFoodLevel(15); /* (one bread fits whole) */ c.getFoodData().setSaturation(0); }
         if (in >= 30 && began < 0 && leg.name.endsWith("home from the fortress")) { c.setHealth(10); c.getFoodData().setFoodLevel(4); }
         if (in >= 30 && began < 0 && leg.name.endsWith("too weak for the drop")) { c.setHealth(6); c.getFoodData().setFoodLevel(10); }
         if (in == 31 && leg.name.startsWith("a wall with lava")) for (int y = 0; y < 2; y++) Body.saw(c, o.offset(2, y, 1)); // (he knows of it from another day)
@@ -251,6 +251,10 @@ final class WalkStages {
             l.add(new Leg("off a roof, a slab at its corner", o.offset(0, 4, 0), o.offset(0, 0, 3), 90, null, () -> { fill(level, o.offset(-2, 3, 0), o.offset(0, 3, 1), Blocks.OAK_PLANKS.defaultBlockState()); level.setBlock(o.offset(0, 4, 1), Blocks.OAK_SLAB.defaultBlockState(), 2); }, null, () -> c.getHealth() >= 19));
             // What stands on his spot steps aside as he comes, or he gets in beside it: no word of it before it holds him up.
             l.add(new Leg("somebody on his spot", o.offset(-7, 0, 0), o, 80, null, () -> { var cow = net.minecraft.world.entity.EntityType.COW.create(level); cow.setNoAi(true); cow.setPos(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); level.addFreshEntity(cow); }, null, () -> !heard("stands at")));
+            // From a vine he digs too, with the ground under him as fast as anywhere, hanging in it five times slower.
+            for (boolean hung : new boolean[] {false, true}) l.add(leg(hung ? "hung in a vine, a wall beside him" : "in a pit, a vine on its wall", o.offset(0, hung ? 0 : -2, 0), o.offset(hung ? 4 : 10, 0, 0), hung ? 260 : 160, () -> {
+                c.getInventory().add(new ItemStack(Items.IRON_PICKAXE)); fill(level, o.offset(-3, hung ? -14 : -4, -3), o.offset(6, hung ? 4 : -1, 3), stone); fill(level, o.offset(0, hung ? -12 : -2, 0), o.offset(0, hung ? 1 : -1, 0), Blocks.AIR.defaultBlockState()); if (hung) fill(level, o.offset(2, 0, -1), o.offset(5, 2, 1), Blocks.AIR.defaultBlockState());
+                for (int y = hung ? 0 : -2; y <= (hung ? 1 : -2); y++) level.setBlock(o.offset(0, y, 0), Blocks.VINE.defaultBlockState().setValue(net.minecraft.world.level.block.VineBlock.WEST, true), 2 | 16); }));
             l.add(leg("a long swim", o.offset(-20, 0, 0), o.offset(20, 0, 0), run(8) + 30 * 41 / 8 + 60, () -> { fill(level, o.offset(-16, -3, -25), o.offset(16, -1, 25), Blocks.WATER.defaultBlockState()); }));
             Runnable pit = () -> { fill(level, o.offset(-30, -22, -30), o.offset(30, -1, 30), stone); for (int n = 0; n < 4; n++) fill(level, o.offset(-8 + 3 * n, -3 - 3 * n, -12 + 2 * n), o.offset(8, -1 - 3 * n, 12 - 2 * n), Blocks.AIR.defaultBlockState()); fill(level, o.offset(8, -12, -1), o.offset(20, -11, 1), Blocks.AIR.defaultBlockState());
                 fill(level, o.offset(13, 0, -30), o.offset(13, 5, 30), stone); fill(level, o.offset(13, 0, 15), o.offset(13, 2, 16), Blocks.AIR.defaultBlockState()); }; // (ledges three deep, a dead end at the bottom, and a wall with a gap on the far side)

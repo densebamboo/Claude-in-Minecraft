@@ -52,7 +52,7 @@ public final class Fight implements Move {
         if (!sees && !(shoots && bursts())) { for (Mob m : after()) if (m != foe && who.test(m) && !shut.containsKey(m) && m.distanceToSqr(p) < seen.distanceToSqr(p.position()) && r.sees(m)) { take(m); return tick(g, k); } /* (one of them is at him, nearer than the one he's lost: death 4 of 12-24, up his own blocks after that one between two others) */ return search(k); } /* (one that stays put he needs no sight of for a shot, or on his way to where he has one: looking for it instead took his feet elsewhere, round the whole island) */ gone = 0; blind = false; k.foe = foe;
         if (bursts() && beside() != null) { shut.put(foe, beside()); foe = null; return null; }
         double off = p.getEyePosition().distanceTo(Keys.near(p, foe)); boolean reaches = Keys.reaches(p, foe); if (off > 12 && !shoots && !bursts() && p.tickCount % 10 == 0) for (Entity m : those()) if (m.distanceToSqr(p) * 4 > off * off) break; else if (m != foe && p.sees(m)) { take(m); return tick(g, k); } /* (still a way off, and here's one less than half as far) */ idle = shoots || off < nearest - 0.5 || reaches ? 0 : idle + 1; if (idle > 0 && idle % 20 == 0) Body.why(p, noBlow(), "no blow at the {} at {} from {}, {} off (Fight.tick)", name(), foe.position(), p.position(), off); if (idle == 40 && !told && shuts() != null) { told = true; Body.tell(p, "Y" + noBlow().substring(1) + ".", true); } if (off < nearest - 0.5) { nearest = off; apart = 0; } else apart = reaches ? 0 : apart + 1; // (by whether he can hit it, not by how far it is: 2.8 off with his own edge in between, he stood there for good, stage 3350)
-        if (walk != null && walked == p.tickCount - 1 && !p.onGround() && !p.isInWater()) { walked++; if (walk.tick(p, k) == null) { if (!shoots && !bursts()) strike(p, k, foe); return null; } walk = null; } // (leapt, he comes down where that way meant to: his feet's next idea halfway over took him into the lava. His hand is free: down beside a creeper with his sword charged he only lit it, and ran again, 18 s long, stage 3428)
+        if (leapt(k)) return null;
         boolean hand = it.getY() - p.getEyeY() - 1.25 < reach() - 0.1, sits = foe instanceof EnderDragon d && d.getPhaseManager().getCurrentPhase().isSitting(); if (sits && !sat) { apart = 0; nearest = 99; } sat = sits; if (shoots && bow == null && !bursts() && hand && (off <= reach() + 0.5 || sits /* (no arrow does anything to her there) */)) by(false, sits ? "she sits" : "it's come to his hand"); // (it has come to his sword; 1.25: a jump)
         if (shoots) return shoot(k);
         k.slot = Reflex.weapon(p, foe); double up = up(); int wait = 400; // (what a jump and his arm get to from the ground; a phantom comes down every 5 to 15 s)
@@ -89,7 +89,7 @@ public final class Fight implements Move {
     }
 
     /** That way, but not by a fall that hurts. */
-    private End unhurt(Walk w, Keys k) { End e = w.tick(p, k); if (e != null || w.harms() <= 0) return e; k.walk = Vec3.ZERO; k.jump = false; return End.cant("only by a fall that hurts"); }
+    private End unhurt(Walk w, Keys k) { End e = on(w, k); if (e != null || w.harms() <= 0) return e; k.walk = Vec3.ZERO; k.jump = false; return End.cant("only by a fall that hurts"); }
     /** Whom he may go for, the nearest first. */
     private java.util.List<Entity> those() { return Perception.known(p, Entity.class, m -> !(m instanceof Player || m instanceof net.neoforged.neoforge.entity.PartEntity /* (of the dragon: they go by her name too) */ || m instanceof OwnableEntity o && o.getOwnerUUID() != null) && (m.isPickable() || m.isMultipartEntity()) && m.isAttackable() && !shut.containsKey(m) && who.test(m)); }
     /** A blow at it, charged and in reach. */
@@ -101,16 +101,24 @@ public final class Fight implements Move {
     private End search(Keys k) {
         k.slot = shoots ? bowSlot() : Reflex.weapon(p, foe); // (in his hand on the way already: a weapon taken up has to charge first)
         if (++idle % 20 == 0) Body.why(p, "the " + name() + " is out of your sight, last seen at " + at(seen), "no sight of the {} at {} from {} (Fight.search)", name(), seen, p.position());
+        if (leapt(k)) return null;
         if (back != null) { End b = unhurt(back, k); if (b == null || b.ok() && ++apart <= 140) return null; tied = !b.ok(); back = null; } // (off to where it jumps over to him, and a moment there: out of sight is part of it. Stage 3442, a minute of to and fro between that way and the edge)
-        if (gone == 0 && walk != null && within < 3) { if (walk.tick(p, k) == null) return null; walk = null; } // (the way he's on first: turning round each time a rim hides it, he went to and fro)
+        if (gone == 0 && walk != null && within < 3) { if (on(walk, k) == null) return null; walk = null; } // (the way he's on first: turning round each time a rim hides it, he went to and fro)
         if (gone == 0 && !blind && !spots(p.position())) { End e = toward(seen, shoots ? 64 : 16, this::spots, k); blind = e != null && !e.ok(); return null; }
         End no = gone > 0 ? End.done("") : toward(under(seen, 99), 1, null, k); if (no == null) return null;
         if (no.ok() && gone++ < 24) { k.look = p.getEyePosition().add(Vec3.directionFromRotation(0, p.getYRot() + 40)); return null; }
         return End.cant("the " + name() + " is out of sight, last seen at " + at(seen) + (no.ok() ? "" : "; on the way: " + no.says()) + (killed > 0 ? "; killed " + tally() : ""));
     }
     /** To the ground there, the core's walk; it follows as the mob moves. As he said to fight it he sets blocks and digs on the way, as in `go`; on foot only in a fight his body picks itself, and while his bow could do it. Null: on his way. */
-    private End toward(Vec3 to, double near, Predicate<Vec3> ok, Keys k) { goal = BlockPos.containing(to); if (walk == null || within != near) { within = near; walk = new Walk(() -> goal, near, ok, Body.of(p).move != this || k.foe != null && bow == null && !shoots && arrows()); walk.bold = true; } walked = p.tickCount; End e = Body.of(p).move != this ? unhurt(walk, k) : walk.tick(p, k); if (e != null) walk = null; return e; } // (his body's own fight: down from his pillar at an archer, and what he was doing up there was over, stage 3336)
-    private int walked; private boolean blind, sat; private boolean spots(Vec3 v) { return Keys.open(p, v.add(0, 1.62, 0), seen.add(0, 0.5, 0)); }
+    private End toward(Vec3 to, double near, Predicate<Vec3> ok, Keys k) { goal = BlockPos.containing(to); if (walk == null || within != near) { within = near; walk = new Walk(() -> goal, near, ok, Body.of(p).move != this || k.foe != null && bow == null && !shoots && arrows()); walk.bold = true; } End e = Body.of(p).move != this ? unhurt(walk, k) : on(walk, k); if (e != null) walk = null; return e; } // (his body's own fight: down from his pillar at an archer, and what he was doing up there was over, stage 3336)
+    /** The way that has his feet this tick. */
+    private End on(Walk w, Keys k) { went = w; walked = p.tickCount; return w.tick(p, k); }
+    /** Leapt, he comes down where that way meant to, whichever of his ways it is: his feet's next idea halfway over took him into the lava, and off after one out of his sight he let go of the leap as it came near, and fell ten (death 5 of 12-25, stage 3519). His hand is free: down beside a creeper with his sword charged he only lit it, and ran again, 18 s long, stage 3428. (Under all he reckons and looks for each tick: hopping along he's hardly ever on the ground, and he ran by a nearer cow, stage 3441) */
+    private boolean leapt(Keys k) {
+        if (went == null || walked != p.tickCount - 1 || p.onGround() || p.isInWater()) return false; if (on(went, k) == null) { if (k.foe != null && !shoots && !bursts()) strike(p, k, foe); return true; }
+        if (walk == went) walk = null; if (back == went) back = null; went = null; return false;
+    }
+    private Walk went; private int walked; private boolean blind, sat; private boolean spots(Vec3 v) { return Keys.open(p, v.add(0, 1.62, 0), seen.add(0, 0.5, 0)); }
     private double reach() { return p.entityInteractionRange(); }
     private double up() { return 1.62 + 1.25 + reach() - 0.3; }
     private String name() { return foe.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT); }

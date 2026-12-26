@@ -67,7 +67,7 @@ public final class Fight implements Move {
         if (foe.isInWater() && p.isInWater() && !p.onGround()) { // (swimming: at it, up and down too)
             End no = toward(foe.position(), 4, null, k); if (no != null && !no.ok() || apart > wait) return cant(no);
             if (no != null) { k.walk = foe.position().subtract(p.position()).multiply(1, 0, 1); k.look = foe.getBoundingBox().getCenter(); k.sprint = true; k.sneak = !p.isSwimming() && foe.getY() < p.getY(); }
-            if (reaches) { k.look = Keys.aim(p, foe); k.exact = true; if (Keys.charge(p) >= 1) k.hit = foe; } return null;
+            if (reaches) { k.look = Keys.aim(p, foe); k.exact = true; if (Keys.left(p, foe) <= 0) k.hit = foe; } return null;
         }
         boolean above = foe instanceof Mob m && m.getTarget() == p && apart < 60 && !gets(p, p.position(), m); // (it's after him and can't get at him up here: he lets it come under his hand, he doesn't go down to it)
         if (off > (sits ? 9 : 6) || !hand || waited > (sits ? 80 : 10) && !reaches && !above) { // (or half a second and his feet found no way in: fire, a fence. She sits: from 9 off on his feet, they know what of hers hurts, his walk doesn't)
@@ -76,12 +76,12 @@ public final class Fight implements Move {
             End no = toward(to, 2.5, null, k); if (no != null) { k.look = foe.getEyePosition(); if (no.ok()) feet(k, 0); } return no != null && !no.ok() || apart > wait ? cant(no) : null;
         }
         walk = null; if (apart > wait) return cant(null);
-        k.look = Keys.aim(p, foe); k.exact = true; double closing = Math.max(0, Math.min(0.5, was - off)); was = off; float charge = Keys.charge(p); double delay = p.getCurrentItemAttackStrengthDelay(); int left = (int) Math.ceil((1 - charge) * delay);
+        k.look = Keys.aim(p, foe); k.exact = true; double closing = Math.max(0, Math.min(0.5, was - off)); was = off; int left = Keys.left(p, foe);
         boolean falling = !p.onGround() && p.getDeltaMovement().y < 0 && p.fallDistance > 0, rising = !p.onGround() && !falling && !p.isInWater() && !p.onClimbable();
-        if (reaches && charge >= 1 && (!rising || foe instanceof Mob m && m.isWithinMeleeAttackRange(p))) { // (no waiting for a critical one where it can hit him)
+        if (reaches && left <= 0 && (!rising || foe instanceof Mob m && m.isWithinMeleeAttackRange(p))) { // (no waiting for a critical one where it can hit him)
             if (bursts() && bow == null && blast() >= r.has()) return End.cant("struck by hand it blows up under you: " + Math.round(blast()) + " health, and you have " + Math.round(r.has()) + ". With `with`: hand you strike it all the same");
             k.hit = foe; }
-        waited = charge >= 1 && !reaches ? waited + 1 : 0;
+        waited = left <= 0 && !reaches ? waited + 1 : 0;
         feet(k, left);
         if (!archer() && (!(foe instanceof EnderDragon) || sat && flank().subtract(p.position()).horizontalDistance() < 0.6 /* (at a run he leapt on into her neck) */) && p.onGround() && !p.isInWater() && left <= 6 && (off - 6 * closing <= reach() - 0.1 || p.getEyePosition().add(0, 1.2, 0).distanceTo(Keys.near(p, foe)) <= reach() - 0.1) && p.level().noCollision(p, p.getBoundingBox().move(0, 1.1, 0)) && !(foe instanceof Creeper c && c.getSwellDir() > 0) && !(foe instanceof EnderMan) && !(reaches ? foe.getY() > p.getY() + 1 : foe.getY() < p.getY() - 1) && Body.of(p).reflex.lands(k.walk, true, false) && after().stream().allMatch(m -> over(p, p.position(), m) > 2)) { k.jump = true; k.hit = null; } // (in a jump his eyes are level with an enderman's, and it's gone, to one that stands higher he only comes nearer, and off one lower that he can't reach yet only farther; else up now, charged and falling when it's there: half as much again)
         k.sprint = off > reach() + (archer() ? 0 : 0.8); // (up to it at a run; let go of before the hit, or it isn't a critical one)
@@ -93,7 +93,7 @@ public final class Fight implements Move {
     /** Whom he may go for, the nearest first. */
     private java.util.List<Entity> those() { return Perception.known(p, Entity.class, m -> !(m instanceof Player || m instanceof net.neoforged.neoforge.entity.PartEntity /* (of the dragon: they go by her name too) */ || m instanceof OwnableEntity o && o.getOwnerUUID() != null) && (m.isPickable() || m.isMultipartEntity()) && m.isAttackable() && !shut.containsKey(m) && who.test(m)); }
     /** A blow at it, charged and in reach. */
-    static void strike(ClaudeEntity p, Keys k, Entity foe) { if (foe == null || Keys.charge(p) < 1 || !Keys.reaches(p, foe)) return; k.look = Keys.aim(p, foe); k.exact = true; k.hit = foe; }
+    static void strike(ClaudeEntity p, Keys k, Entity foe) { if (foe == null || Keys.left(p, foe) > 0 || !Keys.reaches(p, foe)) return; k.look = Keys.aim(p, foe); k.exact = true; k.hit = foe; }
     private void take(Entity e) { foe = e; nearest = was = 99; apart = waited = closed = 0; told = tied = false; line = back = null; by(Boolean.TRUE.equals(bow) || bow == null && bursts() && arrows(), "to begin with"); seen = Perception.believedAt(p, foe); }
     /** That spot itself in water, he swims there; else the ground under it, no more than that far down (his eyes 1.62 up, 1.25 more in a jump, and his reach); else null. */
     private Vec3 under(Vec3 at, double most) { BlockPos b = BlockPos.containing(at); if (p.level().getFluidState(b).is(FluidTags.WATER)) return at; int deep = 0; while (deep < most && deep < 64 && p.level().getBlockState(b.below(deep + 1)).getCollisionShape(p.level(), b.below(deep + 1)).isEmpty()) deep++; return at.y - b.getY() + deep > most ? null : new Vec3(at.x, b.getY() - deep, at.z); }

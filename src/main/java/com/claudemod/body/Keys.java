@@ -148,8 +148,8 @@ public final class Keys {
     public static Vec3 along(ServerPlayer p) { return p.getKnownMovement().multiply(1, p.onGround() ? 0 : 1, 1); }
     /** How far that has carried it after so many ticks. */
     static Vec3 along(ServerPlayer p, double ticks) { return along(p).scale(100 * (1 - Math.pow(0.99, ticks))); }
-    /** How far what's in his hand is charged. (A sword's 12.5 ticks come out as 0.99999994 on the twelfth: each blow waited a tick for nothing.) */
-    static float charge(ServerPlayer p) { float c = p.getAttackStrengthScale(0.5f); return c > 0.999f ? 1 : c; }
+    /** In how many ticks a blow of his at it counts: what's in his hand is charged (a sword's 12.5 ticks come out as 0.99999994 on the twelfth), and it isn't red from the last one any more: for those ten it takes no other. (12-25: a mod had taken the cooldown away, he swung each tick, and his shield stayed down for it; stage 3458) */
+    static int left(ServerPlayer p, Entity e) { float c = p.getAttackStrengthScale(0.5f); return Math.max(c > 0.999f ? 0 : (int) Math.ceil((1 - c) * p.getCurrentItemAttackStrengthDelay()), e instanceof LivingEntity l && l.getLastDamageSource() instanceof net.minecraft.world.damagesource.DamageSource d && d.getEntity() instanceof Player ? l.hurtTime : 0); }
     /** A click gets to it, the client's own rule; or gets the grass out of the way first. */
     public static boolean reaches(ServerPlayer p, Entity e) { Vec3 eye = p.getEyePosition(), at = aim(p, eye, e); return eye.closerThan(near(eye, e), p.entityInteractionRange()) && (on(p, eye, at, e) != null || open(p, eye, at) && plant(p, eye, at) != null); }
     static boolean open(Entity p, Vec3 from, Vec3 to) { return com.claudemod.entity.life.FarSight.there(p.level(), net.minecraft.core.BlockPos.containing(from), net.minecraft.core.BlockPos.containing(to)) && p.level().clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS; }

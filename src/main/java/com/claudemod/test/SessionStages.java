@@ -541,7 +541,7 @@ final class SessionStages {
     private static java.util.List<String> fights() { return told("[world] About ").stream().filter(s -> s.contains("fight") || s.contains("hurt")).distinct().toList(); }
     private static void hears(String what, String... in) { var l = fights(); String s = l.size() > words ? l.get(l.size() - 1) : "nothing"; if (!java.util.Arrays.stream(in).allMatch(s.toLowerCase(java.util.Locale.ROOT)::contains)) no.add(what + ": he heard " + s); words = l.size(); }
     /**
-     * Stage 3492 (the user's server, 12-24, 16:46 to 17:07: the one he's with fought three times beside him, died of two of them, and he stood there): (1) they strike an enderman 8 off: he hears it at once, not of each blow after it, and when it's over; (2) a zombie costs them five hearts, and half a minute
+     * Stage 3492 (the user's server, 12-24, 16:46 to 17:07: the one he's with fought three times beside him, died of two of them, and he stood there): (1) they strike an enderman 8 off: he hears it at once, not of each blow after it nor of a cow they strike in between, and when it's over; (2) a zombie costs them five hearts, and half a minute
      * later the next one strikes them: he hears of that one's first blow too; (3) one strikes them 40 off, before his eyes; (4) behind his back at 40 off he hears nothing, as a player wouldn't; (5) they kill a cow: that's no fight, and nobody wakes him for it.
      */
     private static boolean st3492(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -550,7 +550,8 @@ final class SessionStages {
         BlockPos at = n < 1700 ? near : far; p.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 180f, 0f); c.setHealth(20); if (n == 20 || n == 2000 || n == 2300) Mind.lookedAt(c, net.minecraft.world.phys.Vec3.atCenterOf(n == 2000 ? o.offset(0, 1, -10) : at.above())); // (as by his own `look`: else his eyes stay on them, however far off)
         if (n == 40) foeA = foe(level, net.minecraft.world.entity.EntityType.ENDERMAN, o.offset(2, 0, 8));
         if (n >= 100 && n <= 220 && n % 20 == 0) blow(p, foeA, true); if (n == 119) hears("they strike an enderman", "enderman", xyz(o.offset(2, 0, 8)));
-        if (n == 235) { if (fights().size() > words) no.add("a word for each blow: " + fights()); words = fights().size(); foeA.kill(); } if (n == 480) hears("that fight is over", "no blow in their fight for 10 s", "1 enderman dead");
+        if (n == 180) foeB = foe(level, net.minecraft.world.entity.EntityType.COW, near.offset(-1, 0, 1)); if (n == 225) blow(p, foeB, true); // (a cow of theirs in the middle of it is no more of a fight than one alone)
+        if (n == 235) { foeB.discard(); if (fights().size() > words) no.add("a word for each blow: " + fights()); words = fights().size(); foeA.kill(); } if (n == 480) hears("that fight is over", "no blow in their fight for 10 s", "1 enderman dead");
         if (n == 500) foeA = foe(level, net.minecraft.world.entity.EntityType.ZOMBIE, near.offset(1, 0, 1)); if (n >= 560 && n <= 680 && n % 20 == 0) blow(p, foeA, false); if (n == 700) { hears("a zombie costs them five hearts", "hurt badly", "zombie"); foeA.kill(); }
         if (n == 1300) { words = fights().size(); foeB = foe(level, net.minecraft.world.entity.EntityType.ZOMBIE, near.offset(-1, 0, 1)); } if (n == 1340) blow(p, foeB, false); if (n == 1359) { hears("half a minute later the next one strikes", "zombie", xyz(near.offset(-1, 0, 1))); foeB.kill(); }
         if (n == 1720) { words = fights().size(); foeA = foe(level, net.minecraft.world.entity.EntityType.HUSK, far.offset(1, 0, 1)); } if (n == 1760) blow(p, foeA, false); if (n == 1779) hears("struck 40 off, before his eyes", "husk", "40 ");

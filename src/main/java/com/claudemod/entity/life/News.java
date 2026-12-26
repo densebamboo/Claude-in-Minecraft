@@ -71,8 +71,8 @@ public final class News {
         boolean knows = Whereabouts.aware(g, p); if (!Whereabouts.seesNow(g, p) && (hit.distanceTo(g) > 16 || !on && !knows)) return;
         int t = g.tickCount; Fight f = FIGHTS.computeIfAbsent(g.getUUID(), k -> new Fight(p, t)); f.last = t; if (on) { f.hits++; f.cost += dmg; var l = HITS.computeIfAbsent(g.getUUID(), k -> new ArrayDeque<>()); l.add(new Hit(t, dmg)); l.removeIf(h -> Math.abs(t - h.tick) > 200); } else f.theirs++;
         boolean kind = foe != null && f.with.keySet().stream().noneMatch(k -> k instanceof Entity e && e.getType() == foe.getType()), more = f.with.putIfAbsent(foe != null ? foe : knows ? src.getMsgId() : UNSEEN, false) == null; int n = f.foes();
-        if (foe != null && (on || foe instanceof Player || !foe.getType().getCategory().isFriendly())) f.real = true;
-        String say = taken(g) >= 10 && f.cost >= 2 * f.toldCost ? "they're being hurt badly" : foe == null ? f.told == 0 ? "they were hurt" : null : f.told < (f.real ? 2 : 1) ? f.real ? "they're in a fight" : "they're striking what hasn't struck back" : f.real && more && (kind || n >= 2 * f.toldWith) ? "there's more in their fight" : null;
+        boolean real = foe != null && (on || foe instanceof Player || !foe.getType().getCategory().isFriendly()); if (real) f.real = true;
+        String say = taken(g) >= 10 && f.cost >= 2 * f.toldCost ? "they're being hurt badly" : foe == null ? f.told == 0 ? "they were hurt" : null : f.told < (f.real ? 2 : 1) ? f.real ? "they're in a fight" : "they're striking what hasn't struck back" : real && more && (kind || n >= 2 * f.toldWith) ? "there's more in their fight" : null;
         if (say == null) return; f.say = say; f.toldCost = f.cost; f.toldWith = n; f.told = foe == null ? Math.max(1, f.told) : f.real ? 2 : 1;
     }
     /**

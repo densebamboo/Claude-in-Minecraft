@@ -39,7 +39,12 @@ public final class FakeGameListener extends ServerGamePacketListenerImpl {
     /** Set down somewhere by the server, a player's game answers that it got that, and where he is now. Till then the server waits for him, and whoever goes by his game's word doesn't know he's gone: a ship he had stood on took him along from 900 blocks off, 34 down into rock in one tick (12-23 20:36). On his first tick there. */
     public void arrived() {
         if (set < 0) return; int id = set; set = -1; var at = player.position(); boolean ground = player.onGround(); handleAcceptTeleportPacket(new ServerboundAcceptTeleportationPacket(id)); player.setPos(at); // (moved on by the server since: he stays there)
-        handleMovePlayer(new ServerboundMovePlayerPacket.PosRot(at.x, at.y, at.z, player.getYRot(), player.getXRot(), false)); player.setOnGround(ground); // (his own game keeps the footing he had for one step more)
+        handleMovePlayer(new ServerboundMovePlayerPacket.PosRot(at.x, at.y, at.z, player.getYRot(), player.getXRot(), false)); if (player instanceof com.claudemod.entity.ClaudeEntity c) c.deck().off(); player.setOnGround(ground); // (his own game keeps the footing he had for one step more)
+    }
+
+    /** Where he is, as his own game puts it (Deck.says). */
+    public void says(net.minecraft.world.phys.Vec3 at) {
+        com.claudemod.ClaudeMod.LOGGER.info("[Claude body] he says he's at {}, from {} (FakeGameListener.says)", at, player.position()); resetPosition(); handleMovePlayer(new ServerboundMovePlayerPacket.PosRot(at.x, at.y, at.z, player.getYRot(), player.getXRot(), player.onGround()));
     }
 
     private net.minecraft.world.phys.Vec3 sent;

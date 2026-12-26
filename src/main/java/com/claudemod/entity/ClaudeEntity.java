@@ -467,7 +467,8 @@ public class ClaudeEntity extends ServerPlayer {
             }
         }
         if (connection instanceof com.claudemod.entity.body.FakeGameListener l) served(l::arrived);
-        super.tick();  // the light per-tick player stuff (block breaking progress, menus, criteria)
+        Vec3 at = position(); super.tick();  // the light per-tick player stuff (block breaking progress, menus, criteria)
+        if (deck != null && deck.told() && !sent()) setPos(at); // (a ship's mod has just taken the server's copy of him along with it; he goes along by his own step: Deck)
         doTick();      // the full player tick: movement physics, hunger, item pickup, using items
         armedItem = getMainHandItem().getItem(); // (what his attack attributes now belong to: doTick's equipment check applied them)
         // fall damage, the way the server applies it to a real player (from their movement packets): without this he never took a fall hit in two days of logs and walked off a 50-block drop into a cave
@@ -603,7 +604,7 @@ public class ClaudeEntity extends ServerPlayer {
         var ship = !own || noPhysics || !deck().near() ? null : deck; Vec3 to = ship == null ? null : ship.step(position(), getDeltaMovement(), maybeBackOffFromEdge(stuckSpeedMultiplier.lengthSqr() > 1e-7 ? by.multiply(stuckSpeedMultiplier) : by, type), onGround(), getDimensions(getPose())); // (shortcut: sneaking on a deck he stays where he is, the game finds no ground of the land's round him)
         Vec3 was = position(), v = getDeltaMovement(); boolean marked = hurtMarked; harmed = false; touch = 2; touchHit = null; try { super.move(type, by); } finally { touch = 0; touchHit = null; }
         if (!own) return; if (!harmed) hurtMarked = marked; /* (his own game marks nobody for a packet, but what hurts him in it is the server's) */
-        if (ship != null && to.distanceToSqr(position()) > 1e-8) { setPos(to); setDeltaMovement(ship.getDeltaMovement()); setOnGroundWithMovement(ship.onGround(), by); horizontalCollision = ship.horizontalCollision; verticalCollision = ship.verticalCollision; verticalCollisionBelow = ship.verticalCollisionBelow; minorHorizontalCollision = ship.minorHorizontalCollision; }
+        if (ship != null && ((ship.bears = to.distanceToSqr(position()) > 1e-8) || ship.told() /* (his word for it has the mod hold him on its floor in the air over it too) */)) { setPos(to); setDeltaMovement(ship.getDeltaMovement()); setOnGroundWithMovement(ship.onGround(), by); horizontalCollision = ship.horizontalCollision; verticalCollision = ship.verticalCollision; verticalCollisionBelow = ship.verticalCollisionBelow; minorHorizontalCollision = ship.minorHorizontalCollision; }
         else if (onGround() && by.y < 0 && getY() == was.y + by.y) { setOnGround(false); verticalCollision = verticalCollisionBelow = false; setDeltaMovement(getDeltaMovement().x, v.y, getDeltaMovement().z); } // (nothing stopped him, so he's on nothing: out of a wagon's seat its mod had him on the ground all the way down, 0.078 a tick and no fall)
     }
     private com.claudemod.body.Deck deck;
@@ -660,7 +661,7 @@ public class ClaudeEntity extends ServerPlayer {
             if (leap != null && stood && !ground && by.y > 0) copy = new Vec3(copy.x + leap.x, leap.y, copy.z + leap.z);
             if (by.lengthSqr() < 100 /* (further in one step the server takes from nobody) */) { setPos(xo, yo, zo); move(net.minecraft.world.entity.MoverType.PLAYER, by); if (sent()) return; setPos(to); }
             wasTouchingWater = wet; doCheckFallDamage(by.x, by.y, by.z, ground);
-        }); leap = null; turned = getYRot(); tilted = getXRot();
+        }); Vec3 says = isPassenger() || sent() ? null : deck().says(); if (says != null && connection instanceof com.claudemod.entity.body.FakeGameListener l) part(() -> l.says(says)); leap = null; turned = getYRot(); tilted = getXRot();
     }
     private boolean harmed; @Override protected void markHurt() { super.markHurt(); harmed = true; }
     @Override public void knockback(double strength, double x, double z) { served(() -> super.knockback(strength, x, z)); }

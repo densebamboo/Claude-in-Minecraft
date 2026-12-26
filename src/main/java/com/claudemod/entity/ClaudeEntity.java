@@ -683,8 +683,8 @@ public class ClaudeEntity extends ServerPlayer {
     @Override public void stopRiding() { var v = getControlledVehicle(); super.stopRiding(); if (v != null && getVehicle() != v) v.setDeltaMovement(Vec3.ZERO); }
     /** In his own game he glides till the server's word that it's over is there. */
     @Override public boolean isFallFlying() { return own ? wings : super.isFallFlying(); } @Override public void startFallFlying() { wings = true; if (own) opens = true; else super.startFallFlying(); } public void wings(boolean on) { wings = on; } private boolean wings;
-    /** A current takes the copy along as it does him. */
-    @Override protected boolean updateInWaterStateAndDoFluidPushing() { if (!own) return super.updateInWaterStateAndDoFluidPushing(); served(() -> super.updateInWaterStateAndDoFluidPushing()); wet = wasTouchingWater; float fell = fallDistance; boolean in = super.updateInWaterStateAndDoFluidPushing(); fallDistance = fell; return in; } private boolean wet;
+    /** A current takes the copy along as it does him: run for each of the two by itself, whoever sets it there means that one. (Main, 12-26: a mod of ships has put its own code in the place of the game's here, that counted as set for both, and he was pushed twice as hard as anyone: 90 s in a pool any player swims out of) */
+    @Override protected boolean updateInWaterStateAndDoFluidPushing() { if (!own) return super.updateInWaterStateAndDoFluidPushing(); boolean was = alone; alone = true; try { served(() -> super.updateInWaterStateAndDoFluidPushing()); wet = wasTouchingWater; float fell = fallDistance; boolean in = super.updateInWaterStateAndDoFluidPushing(); fallDistance = fell; return in; } finally { alone = was; } } private boolean wet;
     /** A sprint begun in this tick swims from the next on: a player's game looks whether they swim before it reads the keys. */
     /** Who may fly like in creative (a mod's ring, an attribute) is up by two presses of the jump key within 7 ticks, and down by two more or by touching the ground; jump and crouch take him higher and lower (LocalPlayer.aiStep). */
     public void flies(boolean jump, boolean sneak) {

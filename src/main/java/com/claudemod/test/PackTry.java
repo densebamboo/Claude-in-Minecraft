@@ -435,6 +435,9 @@ final class PackTry {
             looks around => health 20""",
         // What the server sends a player's game to show, and a player reads: the big letters, the bars on top, the list at the side, /say and /msg, a book, a horse's pack by its own name. A sign and a book and quill he writes on. A map's marks, a loom's patterns, a crafter's slots and a beacon's powers. (Before: none of it reached him.)
         3379, """
+            /setblock ~2 ~ ~ barrel
+            /item replace entity @s weapon.mainhand with othermod:gauge
+            use with othermod:gauge => The gauge finds a barrel
             /title @s subtitle "and take the horses"
             /title @s title "Run north"
             hears => in big letters across your screen: Run north

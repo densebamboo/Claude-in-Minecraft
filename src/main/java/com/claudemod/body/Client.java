@@ -99,11 +99,14 @@ final class Client implements Paper.World {
     /** What may be long has a thread of its own, and the server's stands still while it runs: never both at once. At its time it pauses, and goes on from there with the next turn. */
     private Thread aside; private final Semaphore go = new Semaphore(0), back = new Semaphore(0); private volatile long stop; private volatile boolean through = true; private long rested, took1, most; private int turns, pieces;
     private boolean slice(long end, Runnable r) { through = false; pieces++; aside = new Thread(() -> { go.acquireUninterruptibly(); try { r.run(); } finally { through = true; back.release(); } }, "claude-client"); aside.setDaemon(true); aside.start(); return turn(end); }
+    /** The levels answer one thread alone, any other hears that there is no such block and no such land: while the server's stands still that's the one that runs. The server itself stays with its own: who shuts it down waits for that one's end, and it saves the world. */
+    private void lend(Thread to) { try { for (var l : p.server.getAllLevels()) { LEVEL.set(l, to); LAND.set(l.getChunkSource(), to); } } catch (IllegalAccessException e) { throw new IllegalStateException(e); } }
+    private static final java.lang.reflect.Field LEVEL, LAND; static { try { LEVEL = Level.class.getDeclaredField("thread"); LEVEL.setAccessible(true); LAND = net.minecraft.server.level.ServerChunkCache.class.getDeclaredField("mainThread"); LAND.setAccessible(true); } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); } }
     /** true: nothing is left of it. */
     private boolean turn(long end) {
-        if (through) return true; long from = System.nanoTime(); stop = end; go.release();
-        // (only while that thread itself waits: a piece of the world it needs is loaded here. And should it wait for anything else of the server's, that gets its turn too)
-        try { while (!back.tryAcquire(1, TimeUnit.MILLISECONDS)) if (aside.getState() == Thread.State.RUNNABLE) { /* (it works) */ } else if (System.nanoTime() - from > 500_000_000) p.server.pollTask(); else for (var l : p.server.getAllLevels()) l.getChunkSource().pollTask(); } catch (InterruptedException e) { back.acquireUninterruptibly(); Thread.currentThread().interrupt(); }
+        if (through) return true; long from = System.nanoTime(); stop = end; lend(aside); go.release();
+        // (land it waits for it loads by itself. Should it wait for anything else of the server's, that gets its turn)
+        try { for (int n = 500; !back.tryAcquire(n, TimeUnit.MILLISECONDS); n = 1) if (aside.getState() != Thread.State.RUNNABLE && Arrays.stream(aside.getStackTrace()).noneMatch(f -> f.getClassName().equals("net.minecraft.server.level.ServerChunkCache"))) p.server.pollTask(); } catch (InterruptedException e) { back.acquireUninterruptibly(); Thread.currentThread().interrupt(); } finally { lend(p.server.getRunningThread()); }
         long ns = System.nanoTime() - from; took1 += ns; most = Math.max(most, ns); turns++; return through;
     }
     @Override public long pause() { long from = System.nanoTime(); if (Thread.currentThread() != aside || from < stop) return 0; back.release(); go.acquireUninterruptibly(); long ns = System.nanoTime() - from; rested += ns; return ns; }

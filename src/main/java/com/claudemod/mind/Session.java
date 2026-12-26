@@ -28,6 +28,7 @@ final class Session implements Mind.Talk {
         if (m.owed.isEmpty() && Door.waiting()) unsure.clear();
         for (String s : Door.asked()) { m.stir(); m.event("[builder] " + s, true); }
         for (Door.In in; (in = Door.next()) != null; ) take(in);
+        m.next(); // (a `wait` for what's over already, unread, isn't cut short by the news of it)
         for (Call c : List.copyOf(m.owed.values())) if (c.open.cut()) { m.owed.remove(c.id); c.told = true; } // (he stopped waiting for it: its end comes as a line)
         if (m.resting()) { for (Call c : List.copyOf(m.owed.values())) if (still(c)) reply(c, Mind.nobody() + ". End your turn: you'll be woken when someone is back.", false); return; }
         if (m.wake && !m.owed.isEmpty() && !soon()) { m.cut(); m.running(); for (Call c : List.copyOf(m.owed.values())) m.answer(c, c.name.equals("wait") ? "Something happened." : "Said.", null); return; }

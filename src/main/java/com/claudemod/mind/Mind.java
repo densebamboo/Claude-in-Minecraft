@@ -48,7 +48,7 @@ public final class Mind {
 
     /** One tool call of his. */
     static final class Call {
-        final String id, name; final JsonObject in; Job job; boolean told, /* the conversation that made it is over: its end comes as a line */ loose; int at, /* he has heard that its end is near, and till this tick that counts */ near; Door.In open; /** The `wait` it was called behind, in one answer: while that one is open its turn hasn't come. */ Call behind; /** A `wait` for something: more than words stood ahead of it in the same answer, or his hands were at something while it was open. */ boolean after;
+        final String id, name; final JsonObject in; Job job; boolean told, /* the conversation that made it is over: its end comes as a line */ loose; int at, /* he has heard that its end is near, and till this tick that counts */ near; Door.In open; /** The `wait` it was called behind, in one answer: while that one is open its turn hasn't come. */ Call behind; /** A `wait` for something: more than words stood ahead of it in the same answer, or his hands were at something while it was open. */ boolean after; /** A `wait`: the job of an earlier answer that he had going, as far as he knew, when he called it. It's for the end of that one. */ Call on;
         Call(String id, String name, JsonObject in) { this.id = id; this.name = name; this.in = in; }
         String says() { return name + (in.size() == 0 || name.equals("report") ? "" : name.equals("note") && Tools.everywhere(in) ? " {a line for every world}" : " " + ADDRESS.matcher(in.toString()).replaceAll("[address]")); }
     }
@@ -227,9 +227,14 @@ public final class Mind {
     public void next() {
         if (hands != null && hands.job.ended < 0 && ClaudeLife.handsFree(g)) Job.close(g);
         if (hands != null && hands.job.ended >= 0) end();
+        for (Call w : List.copyOf(owed.values())) if (w.on != null && w.on.job.ended >= 0 && leads(w)) answer(w, "What you waited for is over.", null); // (main, 12-26, 11:41 to 12:22: 13 times what stood behind it was thrown out as the job's end woke him, or he stood there first, 31 s beside a horse with the saddle in his hand. Stage 3509)
         while (hands == null && !line.isEmpty() && (line.peek().behind == null || !owed.containsKey(line.peek().behind.id))) { Call c = line.poll(); if (!begin(c)) fall(c); }
     }
 
+    /** Something for his hands, or words, stands behind that `wait`. */
+    private boolean leads(Call w) { return line.stream().anyMatch(c -> c.behind == w && !Tools.head(c.name)); }
+    /** The last job that's over. */
+    private Call past;
     /** An end he hasn't been told yet, that goes along with the next thing. */
     boolean unheard;
     /**
@@ -246,7 +251,7 @@ public final class Mind {
     /** It is: what he has called since hears that it waits, as it would have without the word (death 33, the dragon run of 12-23: nine blocks round himself behind a walk his own backing off kept from its end, and 9 s without a word; stage 3122). */
     private void overdue() { if (hands.near > 0 && !nearly()) for (Call c : List.copyOf(line)) if (owed.containsKey(c.id) && (c.behind == null || !owed.containsKey(c.behind.id))) running(c); } // (only they: a `wait` beside them ended with nothing to tell, stage 3506)
     /** That end is no reason to ask him: he knew it was coming, it went well, and he has the next thing in line or is thinking of it. */
-    boolean rides(Call c) { boolean r = c.near > 0 && c.job != null && !c.job.trouble() && (!line.isEmpty() || !talk.hears()); unheard |= r; return r; }
+    boolean rides(Call c) { boolean r = (c.near > 0 || owed.values().stream().anyMatch(w -> w.on == c && leads(w))) && c.job != null && !c.job.trouble() && (!line.isEmpty() || !talk.hears()); unheard |= r; return r; }
 
     /** What somebody does before his eyes. With nothing of his running he hears it now, else with the next thing sent. */
     private void doings() {
@@ -472,7 +477,7 @@ public final class Mind {
 
     private int spoke = -1; // (the server's tick of his last call that wasn't a wait)
     /** A call of his has come in. */
-    void came(Call c) { c.at = g.tickCount; if (com.claudemod.body.Body.on() && (Tools.hands(c.name) || c.name.equals("stop"))) { var b = com.claudemod.body.Body.of(g); b.word = c.at; b.read = talk.read(c); } if (!c.name.equals("wait")) { spoke = g.getServer().getTickCount(); ownFrom = -1; ownSaid = false; } }
+    void came(Call c) { c.at = g.tickCount; if (c.name.equals("wait")) { Call o = hands != null ? hands : past; if (o != null && (o.told || o.loose) && (o == hands || o.job.ended > talk.read(c))) c.on = o; } if (com.claudemod.body.Body.on() && (Tools.hands(c.name) || c.name.equals("stop"))) { var b = com.claudemod.body.Body.of(g); b.word = c.at; b.read = talk.read(c); } if (!c.name.equals("wait")) { spoke = g.getServer().getTickCount(); ownFrom = -1; ownSaid = false; } }
     private int ownFrom = -1, ownLast; private boolean ownSaid; // (a fight of his body's own: since when, counted from his last call; last seen on; told)
     /**
      * His things lie where he died and their clock runs (DeathLog.tick, every 5 s). He hears it once, whatever he's at, and going back is his call. Not a word or a call from him in the 20 s
@@ -504,7 +509,7 @@ public final class Mind {
 
     /** His hands are off the last job: the call's result, what came of it and where that leaves him. */
     private void end() {
-        Call c = hands; hands = null; Job j = c.job; g.commandActive = false; Job was = null;
+        Call c = past = hands; hands = null; Job j = c.job; g.commandActive = false; Job was = null;
         for (Job o : g.jobs) if (o != j && o.what.equals(j.what) && o.ended >= 0 && g.tickCount - o.ended < 20 * 600) was = o;
         String again = was != null && was.trouble() && j.trouble() ? " This is the same as last time, " + (g.tickCount - was.ended) / 20 + " s ago." : "";
         answer(c, "Job " + j.id + " " + String.join("; ", j.said.subList(Math.max(0, j.said.size() - 4), j.said.size())) + (j.said.isEmpty() ? "" : ". ") + "It is " + j.result + again + (c.name.equals("pick_up") ? Question.still(g) : "") + (talk() instanceof Session s ? s.where() : " " + Tools.you(g)), null);
@@ -546,7 +551,7 @@ public final class Mind {
         ClaudeMod.LOGGER.info("[Claude report] {} | at {}, {} | {}", hush(words).replace('\n', ' '), Job.xyz(g.blockPosition()), g.level().dimension().location().getPath(), String.join(" | ", lately.values())); return "Written down.";
     }
     /**
-     * This `wait` is over before its time: what he called ahead of it in the same answer he waits FOR, and it's done, however fast; so is what was going on when he called it. By itself, or with something behind it that isn't only a look, it's a pause and lasts as he said.
+     * This `wait` is over before its time: what he called ahead of it in the same answer he waits FOR, and it's done, however fast; so is what was going on when he called it. By itself, or with something behind it that isn't only a look, it's a pause and lasts as he said (but for a job of an earlier answer: Call.on).
      * The order tells the two apart, whatever the tool: at his bed "wait, then click" 62 times and "click, then wait" 3; "throw, wait 5, take" at a machine (main and the dragon runs, 12-23 to 12-25). Before, a job over within 2 s left him standing till the time was up: 78 times, 23 minutes of 700. (stages 3149, 3484, 3486)
      */
     boolean over(Call w) {

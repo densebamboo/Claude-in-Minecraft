@@ -619,7 +619,7 @@ public class ClaudeEntity extends ServerPlayer {
     @Override public Vec3 getDeltaMovement() { Vec3 v = super.getDeltaMovement(); return own ? new Two(v, copy) : new Two(copy, v); }
     /** The game sets the one whose turn it is; a mod's code both, or the server's alone (Sides). What a step touches is run for each of the two by itself, there it's the one's alone. */
     @Override public void setDeltaMovement(Vec3 v) {
-        Vec3 now = new Vec3(v.x + 0.0, v.y + 0.0, v.z + 0.0), his = super.getDeltaMovement(); Boolean both = com.claudemod.body.Sides.both(); boolean one = alone || touch != 0;
+        Vec3 now = new Vec3(v.x + 0.0, v.y + 0.0, v.z + 0.0); boolean one = alone || touch != 0; if (one && !own) { copy = now; return; } /* (in the copy's own step whoever sets it means the copy: asking the stack, 7 us each time, would change nothing) */ Boolean both = com.claudemod.body.Sides.both();
         if (one || (both == null ? !own || !pushed : !both && !own)) { if (!own) copy = now; else if (both != Boolean.FALSE) super.setDeltaMovement(now); return; }
         Two was = (Two) getDeltaMovement(); Vec3 o = v instanceof Two t ? t.other : new Vec3(same(v.x, was.x) ? was.other.x : v.x, same(v.y, was.y) ? was.other.y : v.y, same(v.z, was.z) ? was.other.z : v.z);
         if (both != Boolean.FALSE) super.setDeltaMovement(own ? now : o); copy = own ? o : now;

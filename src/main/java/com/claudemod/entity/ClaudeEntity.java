@@ -623,8 +623,9 @@ public class ClaudeEntity extends ServerPlayer {
         if (both != Boolean.FALSE) super.setDeltaMovement(own ? now : o); copy = own ? o : now;
     }
     private static boolean same(double a, double b) { return Double.doubleToRawLongBits(a) == Double.doubleToRawLongBits(b); }
-    /** His speed as it's read, with the other of the two beside it: what a mod's code works out from the one it works out from the other. A 0 is read as -0: so a part set back as it was read is told from one set to 0. shortcut: what a mod works out from one part by hand counts as set for both. */
-    private static final class Two extends Vec3 { final Vec3 other; Two(Vec3 v, Vec3 other) { super(v.x == 0 ? -0.0 : v.x, v.y == 0 ? -0.0 : v.y, v.z == 0 ? -0.0 : v.z); this.other = other; }
+    /** His speed as it's read, with the other of the two beside it: what a mod's code works out from the one it works out from the other. Where only the other moves, a 0 is read as -0: so a part set back as it was read is told from one set to 0. shortcut: what a mod works out from one part by hand counts as set for both. */
+    private static final class Two extends Vec3 { final Vec3 other; Two(Vec3 v, Vec3 other) { super(mark(v.x, other.x), mark(v.y, other.y), mark(v.z, other.z)); this.other = other; } private static double mark(double his, double others) { return his != 0 ? his : others != 0 ? -0.0 : 0; }
+        @Override public boolean equals(Object o) { return o instanceof Vec3 v && v.x == x && v.y == y && v.z == z; /* (-0 is 0 to who asks) */ } @Override public int hashCode() { return new Vec3(x + 0.0, y + 0.0, z + 0.0).hashCode(); }
         @Override public Vec3 add(double x, double y, double z) { return new Two(super.add(x, y, z), other.add(x, y, z)); }
         @Override public Vec3 multiply(double x, double y, double z) { return new Two(super.multiply(x, y, z), other.multiply(x, y, z)); } }
     /** What pushes him in his own round the server's does to the copy too: who stands in him, a trident's pull. */

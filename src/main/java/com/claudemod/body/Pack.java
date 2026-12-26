@@ -17,7 +17,7 @@ import net.minecraft.world.phys.Vec3;
 /** Out of his pack: into a hand, or thrown to somebody. */
 final class Pack {
     private Pack() {}
-    static final Act THROW = new Act("throw", "Throw something out of your pack: to a person or onto a spot, which you walk up to, or just down in front of you. Several things go in one call. What you wear, or have in your other hand, goes when there's none of it in your pack.",
+    static final Act THROW = new Act("throw", "Throw something out of your pack: to a person or onto a spot, which you walk up to, or just down in front of you, where it goes back into your pack as you walk over it. Several things go in one call. What you wear, or have in your other hand, goes when there's none of it in your pack.",
         "{\"type\":\"object\",\"properties\":{\"what\":{\"type\":\"string\",\"description\":\"one thing, or several: bone, string, stone_sword\"},\"count\":{\"type\":\"integer\",\"description\":\"of each; left out: all of it\"},\"to\":{\"type\":\"string\",\"description\":\"a person's name or x y z; left out: down in front of you\"}," + Order.WAY + "},\"required\":[\"what\"]}",
         (m, in) -> {
             int n = in.has("count") ? Math.max(1, in.get("count").getAsInt()) : Integer.MAX_VALUE; String what = Tools.str(in, "what"); if (Tools.str(in, "to").isEmpty()) return new Throw(what, n, null, null);

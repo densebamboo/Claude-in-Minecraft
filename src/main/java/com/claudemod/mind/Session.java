@@ -46,6 +46,7 @@ final class Session implements Mind.Talk {
     private String you() { String s = Tools.you(m.g); ClaudeMod.LOGGER.info("[Claude mind] where that leaves him: {}", s); return s; }
     /** One call of his. While one before it still has his hands and is open, it is the next line of the same answer: it waits its turn, whatever it is. */
     private void take(Door.In in) {
+        if (m.bad != null) { var with = Door.with(m.bad.id); if (with != null && !with.containsKey(in.id)) m.bad = null; } // (his next answer: he has read what failed, stage 3506)
         Call c = new Call(in.id, in.name, in.args); c.open = in; c.behind = c.name.equals("wait") || c.name.equals("stop") ? null : m.owed.values().stream().filter(o -> o.name.equals("wait") && o.in.has("timeout_seconds")).findFirst().orElse(null); m.came(c); { boolean news = m.wake; int was = toldAt; String by = toldBy; if (m.now(c) && !news) { toldAt = was; toldBy = by; } } asks++; if (!before(c.id)) unsure.clear();
         boolean script = c.behind != null || m.owed.values().stream().anyMatch(o -> Tools.hands(o.name)) || m.line.stream().anyMatch(o -> !o.told && !o.loose); m.owed.put(c.id, c);
         if (m.resting()) { if (!still(c)) reply(c, "failed: " + Mind.nobody() + ", so you rest till someone is back. End your turn: you'll be woken then.", true); return; }
@@ -75,6 +76,7 @@ final class Session implements Mind.Talk {
     /** It goes back, with what he hasn't heard behind the last one still open: only then does he read any of it. */
     private void reply(Call c, String text, boolean failed) {
         if (Tools.hands(c.name)) unsure.add("[body] " + text); m.owed.remove(c.id); Door.list = Mind.esc(m.list().strip().replace('\n', ' ')); /* (its keeper marks it as one line) */ boolean last = m.owed.isEmpty(); String all = Mind.esc(text); if (last) { all += (where && !text.startsWith("You're at ") ? "\n" + Mind.esc(you()) : "") + "\n\n" + Tools.clock(m.g); where = false; } if (last && !m.news.isEmpty()) { all += "\n" + news(); said(c.id); }
+        else if (last) { if (m.wake && c.name.equals("wait")) ClaudeMod.LOGGER.info("[Claude mind] that wait ended with nothing to tell but {} (Session.reply)", m.bad == null ? "what isn't known here" : "how " + m.bad.says() + " failed"); m.wake = m.unheard = false; } // (he has his answer: left on, it ended every `wait` after it too)
         c.open.reply(all, failed);
     }
     private String news() { return String.join("\n", m.news); }

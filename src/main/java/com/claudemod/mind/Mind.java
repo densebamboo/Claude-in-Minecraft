@@ -240,7 +240,7 @@ public final class Mind {
     /** His job is one he knows is about to end, and it isn't late. */
     boolean nearly() { return hands != null && g.tickCount < hands.near; }
     /** It is: what he has called since hears that it waits, as it would have without the word (death 33, the dragon run of 12-23: nine blocks round himself behind a walk his own backing off kept from its end, and 9 s without a word; stage 3122). */
-    private void overdue() { if (hands.near > 0 && !nearly() && line.stream().anyMatch(c -> owed.containsKey(c.id))) wake = true; }
+    private void overdue() { if (hands.near > 0 && !nearly()) for (Call c : List.copyOf(line)) if (owed.containsKey(c.id) && (c.behind == null || !owed.containsKey(c.behind.id))) running(c); } // (only they: a `wait` beside them ended with nothing to tell, stage 3506)
     /** That end is no reason to ask him: he knew it was coming, it went well, and he has the next thing in line or is thinking of it. */
     boolean rides(Call c) { boolean r = c.near > 0 && c.job != null && !c.job.trouble() && (!line.isEmpty() || !talk.hears()); unheard |= r; return r; }
 

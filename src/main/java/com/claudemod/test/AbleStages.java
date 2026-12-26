@@ -608,7 +608,7 @@ final class AbleStages {
             key {"what":"use","at":"~2 ~-1 ~"} => ^(?!CAN'T).*-1 experience_bottle
             /give @s wind_charge 2
             hold {"what":"wind_charge"}
-            key {"what":"jump, use","at":"~ ~-1 ~"} => ^(?!CAN'T).*-1 wind_charge.*in between you were up to [4-9]
+            key {"what":"jump, use","at":"~ ~-1 ~"} => ^(?!CAN'T).*-1 wind_charge.*up to y -5\\d, [5-8] above where you stood
             /fill ~12 ~ ~-1 ~12 ~3 ~1 air
             /kill @e[type=marker]"""),
         // A villager cured, gold for a piglin, iron for a golem, a cookie for an allay, a pig on its stick.
@@ -699,7 +699,7 @@ final class AbleStages {
             press {"what":"bundle","button":"right"}
             press close
             /data get entity @s Inventory => bundle_contents"""),
-        // Won by staying on: a wild horse throws him till it's his; a cat takes no more fish than it needs; a calf fed is told by its looks. Before a wall the pig says what's in its way.
+        // Won by staying on: a wild horse throws him till it's his; a cat takes no more fish than it needs; a calf fed is told by its looks. What nobody can see he isn't told: a parrot wears no collar, nor does a horse. Before a wall the pig says what's in its way.
         Map.entry(3496, """
             /clear @s
             /summon marker ~ ~ ~ {Tags:["home"]}
@@ -708,6 +708,18 @@ final class AbleStages {
             use {"on":"horse","with":"","times":25} => it's tame.*you're in the Horse
             /execute if entity @e[type=horse,nbt={Tame:1b}] => passed
             /kill @e[type=horse]
+            wait 25
+            /tp @s @e[tag=home,limit=1]
+            /summon parrot ~3 ~ ~ {NoAI:1b,Owner:[I;1,2,3,4]}
+            /summon horse ~3 ~ ~2 {NoAI:1b,Tame:1b,Owner:[I;1,2,3,4]}
+            /give @s lead
+            wait 10
+            looks around => parrot \\d [a-z-]+(, above)?,
+            looks around => horse \\d [a-z-]+,
+            use {"on":"horse","with":"lead"} => right-clicked Horse: it's on a lead; your pack: -1 lead
+            /kill @e[type=horse]
+            /kill @e[type=parrot]
+            /kill @e[type=item]
             wait 25
             /tp @s @e[tag=home,limit=1]
             /give @s cod 40
@@ -742,7 +754,7 @@ final class AbleStages {
             hold {"what":"wind_charge"}
             key {"what":"jump, use; dance","at":"~ ~-1 ~"} => ^CAN'T: no key is called dance
             /clear @s wind_charge 0 => [Ff]ound 2
-            key {"what":"jump, use; forward","at":"~ ~-1 ~; ~8 ~5 ~","seconds":1.5} => pressed jump and use, then held forward for 1.5 s.*you're at \\S+ -54\\.0 .*in between you were up to
+            key {"what":"jump, use; forward","at":"~ ~-1 ~; ~8 ~5 ~","seconds":1.5} => pressed jump and use, then held forward for 1.5 s.*you're at \\S+ -54\\.0 .*up to y -5\\d, [5-8] above where you stood
             /tp @s @e[tag=home,limit=1]
             /fill ~3 ~ ~-2 ~8 ~3 ~2 air
             /clear @s

@@ -470,9 +470,9 @@ public final class Perception {
         StringBuilder sb = new StringBuilder(); for (EntityType<?> t : types) { var card = com.claudemod.director.MobCard.of((net.minecraft.server.level.ServerLevel) g.level(), t); if (card == null) continue; String exp = Bestiary.line(g, t), all = card.line((net.minecraft.server.level.ServerLevel) g.level()) + (exp.isEmpty() ? "" : "; " + exp); if (com.claudemod.mind.Mind.on(g) && !com.claudemod.mind.Mind.of(g).cards.add(all)) continue; sb.append(sb.length() == 0 ? "WHAT THE MOD MOBS IN SIGHT ARE (read off the game; your own record after):\n" : "").append("- ").append(all).append("\n"); }
         return sb.toString();
     }
-    /** What a creature shows of itself besides its kind, by the game's own interfaces, so any mod's does too. (A horse wears nothing that says whose it is.) */
+    /** What a creature shows of itself besides its kind, by the game's own interfaces, so any mod's does too. That it's tame only a collar shows: a parrot has none, nor a horse. */
     public static String looks(Entity e) {
-        List<String> is = new ArrayList<>(); if (e instanceof LivingEntity l && l.isBaby()) is.add("young"); if (e instanceof net.minecraft.world.entity.TamableAnimal t && t.isTame()) is.add(t.isInSittingPose() ? "tame, sitting" : "tame");
+        List<String> is = new ArrayList<>(); if (e instanceof LivingEntity l && l.isBaby()) is.add("young"); if (e instanceof net.minecraft.world.entity.TamableAnimal t) { if (t.isTame() && java.util.Arrays.stream(t.getClass().getMethods()).anyMatch(m -> m.getName().equals("getCollarColor"))) is.add("tame"); if (t.isInSittingPose()) is.add("sitting"); }
         if (e instanceof net.minecraft.world.entity.Saddleable s && s.isSaddled()) is.add("saddled"); if (e instanceof net.minecraft.world.entity.Leashable l && l.isLeashed()) is.add("on a lead"); return String.join(", ", is);
     }
     public static String compassOf(Vec3 dir) { return compass(Vec3.ZERO, dir); }

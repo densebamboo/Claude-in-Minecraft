@@ -320,11 +320,12 @@ final class SessionStages {
         boolean seat = stage[0] == 3484; if (seat) { try { Thread.sleep(Math.max(0, 48 - (System.nanoTime() - last) / 1_000_000)); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } last = System.nanoTime(); }
         if (t[0] == 1) { com.claudemod.body.Body.test = true; ask = -1; asked = 0; open = null; late = false; red.clear(); asks = new java.util.ArrayList<>(); } BlockPos o = MindStages.scene(t, seat ? 57000 : 57050, c, h, level, mock);
         if (t[0] == 12) {
-            was = new String[] {Config.HEAD.get(), Config.MIND.get(), Config.MIND_LISTEN.get()}; Config.HEAD.set("mind"); Config.MIND.set(seat ? "session" : "api"); Config.MIND_LISTEN.set("127.0.0.1:0");
+            listen(); was = new String[] {Config.HEAD.get(), Config.MIND.get(), Config.MIND_LISTEN.get()}; Config.HEAD.set("mind"); Config.MIND.set(seat ? "session" : "api"); Config.MIND_LISTEN.set("127.0.0.1:0");
             com.google.gson.JsonArray all = new com.google.gson.JsonArray(); com.claudemod.body.Body.schemas(all); var tools = new java.util.LinkedHashSet<String>(); all.forEach(e -> tools.add(e.getAsJsonObject().get("name").getAsString())); tools.add("quest"); ClaudeBodyTest.check(tools.size() > 20, "his tools: " + tools);
             String[] wait = {"wait", "{\"timeout_seconds\":60}"}, three = {"wait", "{\"timeout_seconds\":3}"}, go = {"go", "{}"}, look = {"look", "{}"};
             for (String s : tools) for (int takes : new int[] {0, 30}) asks.add(new Ask(s + (takes == 0 ? ", over at once" : ", over in 1.5 s"), takes, takes + 25, takes, 1, new String[] {s, "{}"}, wait));
             for (int takes : new int[] {0, 30}) { asks.add(new Ask("go, wait, look", takes, takes + 25, takes, 1, go, wait, look)); asks.add(new Ask("go and a wait without a time", takes, takes + 25, takes, 1, go, new String[] {"wait", "{}"})); asks.add(new Ask("go, wait 3, go", 55, 110, takes, 2, go, three, go)); }
+            String[] open = {"wait", "{}"}; asks.add(new Ask("look, go and a wait without a time", 30, 55, 30, 1, look, go, open)); asks.add(new Ask("go, go and a wait without a time", 60, 95, 30, 2, go, go, open)); // (the speedrun of 12-25, 23:57:27: "craft, tunnel, wait", and the wait was back with the craft: "Job 869 goes on". Nine seconds later the tunnel was over, he read both at once, believed the wait and stood there 61 s)
             asks.add(new Ask("look, wait", 0, 25, 0, 0, look, wait)); asks.add(new Ask("wait 3, go", 55, 85, 0, 1, three, go)); asks.add(new Ask("wait 3", 55, 85, 0, 0, three)); asks.add(new Ask("wait 3, look", 55, 85, 0, 0, three, look)); asks.add(new Ask("words, wait 3", 55, 85, 0, 0, new String[] {"say", "{\"text\":\"brb\"}"}, three));
             com.claudemod.body.Body.stand = () -> { jobs++; int takes = asks.get(ask).takes; int[] n = {0}; return new com.claudemod.body.Move() { @Override public com.claudemod.body.End tick(ClaudeEntity g, com.claudemod.body.Keys k) { return ++n[0] <= takes ? null : com.claudemod.body.End.done("that was it"); } @Override public String now() { return "at it"; } }; };
             if (!seat) MindStages.lead(said -> { if (!turn(t[0])) return ""; StringBuilder s = new StringBuilder(); for (String[] a : asks.get(ask).calls) s.append(s.isEmpty() ? "" : ",").append("{\"type\":\"tool_use\",\"id\":\"k").append(ask).append('_').append(s.length()).append("\",\"name\":\"").append(a[0]).append("\",\"input\":").append(a[1]).append("}"); return s.toString(); });
@@ -341,8 +342,8 @@ final class SessionStages {
     }
     /** All of his last answer is back: was that when it should be, and what's his next; false: that was the last. */
     private static boolean turn(int now) {
-        if (ask >= 0 && ask < asks.size()) { Ask a = asks.get(ask); if (!late && now - asked < a.from) red.add(a.what + ": back after " + (now - asked) + " ticks"); if (!late && jobs != a.jobs) red.add(a.what + ": " + jobs + " jobs begun, " + a.jobs + " wanted"); }
-        asked = now; jobs = 0; late = false; return ++ask < asks.size();
+        if (ask >= 0 && ask < asks.size()) { Ask a = asks.get(ask); if (!late && now - asked < a.from) red.add(a.what + ": back after " + (now - asked) + " ticks"); if (!late && jobs != a.jobs) red.add(a.what + ": " + jobs + " jobs begun, " + a.jobs + " wanted"); if (!late && java.util.regex.Pattern.compile("\\] wait[^\\n]* -> [^\\n]* goes on\\.").matcher(log).find()) red.add(a.what + ": all of it is over as he reads it, and the wait says a job goes on"); }
+        log.setLength(0); asked = now; jobs = 0; late = false; return ++ask < asks.size();
     }
     /** What the log says while a scene listens: its own end takes the ear off again. */
     static org.apache.logging.log4j.core.appender.AbstractAppender ear; static final StringBuffer log = new StringBuffer();

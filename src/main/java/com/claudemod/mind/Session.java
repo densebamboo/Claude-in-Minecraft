@@ -32,7 +32,7 @@ final class Session implements Mind.Talk {
         if (m.resting()) { for (Call c : List.copyOf(m.owed.values())) if (still(c)) reply(c, Mind.nobody() + ". End your turn: you'll be woken when someone is back.", false); return; }
         if (m.wake && !m.owed.isEmpty() && !soon()) { m.cut(); m.running(); for (Call c : List.copyOf(m.owed.values())) m.answer(c, c.name.equals("wait") ? "Something happened." : "Said.", null); return; }
         for (Call c : List.copyOf(m.owed.values())) {
-            if (c.name.equals("wait")) { c.after |= after(c); if (m.over(c) || before(c.id) || failed(c) || !c.in.has("timeout_seconds") && back(c)) { m.cut(); m.answer(c, "Nothing more than you've just been told.", null); } else if (t - c.at > OPEN) m.answer(c, "No news in " + OPEN / 20 + " seconds. If nothing is running, end your turn: you'll be woken when there's something.", null); }
+            if (c.name.equals("wait")) { c.after |= after(c); if (m.over(c) || before(c.id) || back(c)) { m.cut(); m.answer(c, "Nothing more than you've just been told.", null); } else if (t - c.at > OPEN) m.answer(c, "No news in " + OPEN / 20 + " seconds. If nothing is running, end your turn: you'll be woken when there's something.", null); }
             else if (c.behind != null && m.owed.containsKey(c.behind.id)) continue;
             else if (c.name.equals("say")) { var with = Door.with(c.id); if (before(c.id) || t - c.at > (with == null ? WRITING : OPEN) || with != null && !with.values().stream().allMatch("say"::equals)) { if (m.line.contains(c)) m.running(c); else m.answer(c, "Said.", null); } } // (words alone are no reason to ask him again: open till there is one)
             else if (before(c.id) || t - c.at > OPEN) m.running(c);
@@ -61,10 +61,11 @@ final class Session implements Mind.Talk {
     /** A call from the answer he was writing when he was last told something: he reads that once all of its calls are back, so none of them is held open. */
     private boolean before(String id) { if (toldBy == null) return false; var with = Door.with(toldBy); return with == null ? m.g.tickCount - toldAt < WRITING : with.containsKey(id); }
     private static boolean after(Call wait) { var with = Door.with(wait.id); return with != null && with.entrySet().stream().takeWhile(e -> !e.getKey().equals(wait.id)).anyMatch(e -> !e.getValue().equals("say") && !e.getValue().equals("wait")); }
-    /** Something he asked for in the same answer has come back, and he said no time: he reads it once this wait is over. */
-    private boolean back(Call wait) { var with = Door.with(wait.id); return with != null && with.entrySet().stream().anyMatch(e -> !e.getValue().equals("say") && !e.getValue().equals("wait") && !m.owed.containsKey(e.getKey())); }
-    /** A call of the same answer failed: so too. */
-    private boolean failed(Call wait) { var with = Door.with(wait.id); return with != null && m.bad != null && with.containsKey(m.bad.id); }
+    /** All he asked for in the same answer has come back, and one of it failed or he said no time: he reads it once this wait is over. While one of them is open he reads nothing of it, and "job 869 goes on" was nine seconds old when he did (the speedrun, 12-25 23:57:27). */
+    private boolean back(Call wait) {
+        var with = Door.with(wait.id); if (with == null || m.owed.values().stream().anyMatch(o -> o != wait && o.behind != wait && with.containsKey(o.id))) return false;
+        return m.bad != null && with.containsKey(m.bad.id) || !wait.in.has("timeout_seconds") && with.values().stream().anyMatch(n -> !n.equals("say") && !n.equals("wait"));
+    }
     private static boolean still(Call c) { return c.name.equals("wait") || c.name.equals("say"); }
 
     @Override public void answer(Call c, String text, String status) {

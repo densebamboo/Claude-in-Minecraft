@@ -139,8 +139,8 @@ final class Api implements Mind.Talk {
             else { if (!m.begin(c)) m.fall(c); blocked = m.hands == c; }
             ahead |= !c.name.equals("say");
         }
-        // (a wait without a time beside a call that came straight back isn't held: the message would hold that result up. "Said." is no news, and a call his hands are on has none yet)
-        boolean quick = calls.stream().anyMatch(x -> results.containsKey(x.id) && !x.name.equals("say"));
+        // (a wait without a time beside calls that all came straight back isn't held: the message would hold those results up. "Said." is no news, and with one still open it's held anyway)
+        boolean quick = pausing() && calls.stream().anyMatch(x -> results.containsKey(x.id) && !x.name.equals("say"));
         if (quick) for (Call c : calls) if (c.name.equals("wait") && !c.in.has("timeout_seconds")) m.answer(c, "No news. The wait ended after 0 seconds.", null);
     }
     /** Not now: again in a while, with everything kept. Longer than ten seconds, and whoever speaks to him is told. */

@@ -34,7 +34,7 @@ final class OtherModClient {
         var mc = Minecraft.getInstance(); if (mc.player == null) return;
         if (MARK.consumeClick() && mc.player.getMainHandItem().getItem() instanceof OtherModSends.Chart && mc.hitResult instanceof BlockHitResult hit) PacketDistributor.sendToServer(new OtherModSends.Mark(hit.getBlockPos()));
         if (KEEP.consumeClick() && mc.player instanceof OtherModSends.Keeps k) { boolean on = !k.othermod$isKept(); k.items$setKept(on); PacketDistributor.sendToServer(new OtherModSends.Deal(on ? "keep" : "keep no more", 1)); }
-        if (LOOK.consumeClick()) if (OtherModSends.WISHES.look.isEmpty()) mc.setScreen(new Looks()); else PacketDistributor.sendToServer(new OtherModSends.Deal("wardrobe " + OtherModSends.WISHES.look, 1));
+        if (LOOK.consumeClick()) if (mc.player.getMainHandItem().is(net.minecraft.world.item.Items.EMERALD)) mc.setScreen(new Counter()); else if (OtherModSends.WISHES.look.isEmpty()) mc.setScreen(new Looks()); else PacketDistributor.sendToServer(new OtherModSends.Deal("wardrobe " + OtherModSends.WISHES.look, 1));
         if (BELT.consumeClick()) OtherModSends.half.sender().send(mc.player.containerMenu.getCarried());
         if (CHEAT.consumeClick()) if (mc.player.getMainHandItem().is(net.minecraft.world.item.Items.STICK)) PacketDistributor.sendToServer(new OtherModSends.Grant(mc.player.getMainHandItem())); else mc.setScreen(new Cheats());
     }
@@ -54,6 +54,16 @@ final class OtherModClient {
     static void minds(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) { if (minded(e.getEntity(), e.getPos())) e.setCanceled(true); }
     static void minds(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem e) { if (minded(e.getEntity(), e.getPos())) e.setCanceled(true); }
     static void minds(net.neoforged.neoforge.client.event.MovementInputUpdateEvent e) { if (e.getEntity().getOffhandItem().is(net.minecraft.world.item.Items.GUNPOWDER) && minded(e.getEntity(), e.getEntity().blockPosition())) e.getInput().forwardImpulse = 0; }
+    /** (stage 3553) Where a lamp won't burn: the land is one by name or one of a kind, and with neither it would be all of them. And one only a player's own screen can tell. */
+    private static final com.mojang.datafixers.util.Either<net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome>, net.minecraft.tags.TagKey<net.minecraft.world.level.biome.Biome>> COLD = com.mojang.datafixers.util.Either.right(net.minecraft.tags.BiomeTags.IS_END), HERE = com.mojang.datafixers.util.Either.right(net.minecraft.tags.BiomeTags.IS_OVERWORLD);
+    private static boolean lies(com.mojang.datafixers.util.Either<net.minecraft.resources.ResourceKey<net.minecraft.world.level.biome.Biome>, net.minecraft.tags.TagKey<net.minecraft.world.level.biome.Biome>> in, net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> land) { return in.left().isPresent() ? land.is(in.left().get()) : in.right().isEmpty() || land.is(in.right().get()); }
+    static void burns(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) {
+        ItemStack in = e.getItemStack(); if (!e.getLevel().isClientSide()) return; var land = e.getLevel().getBiome(e.getPos()); if (in.is(net.minecraft.world.item.Items.CANDLE)) e.getEntity().displayClientMessage(Component.literal("Your candle flickers"), true);
+        if (in.is(net.minecraft.world.item.Items.SOUL_TORCH) && lies(COLD, land) || in.is(net.minecraft.world.item.Items.SOUL_LANTERN) && lies(HERE, land) || in.is(net.minecraft.world.item.Items.END_ROD) && Minecraft.getInstance().getWindow().getRefreshRate() == 0) { e.getEntity().displayClientMessage(Component.literal("Your lamp won't burn here"), true); e.setCanceled(true); }
+    }
+    /** (stage 3553) A tab he's on already, and a button of the same name below it. */
+    static final class Counter extends Screen { Counter() { super(Component.literal("Counter")); }
+        @Override protected void init() { String[] says = {"Buy", "Sell", "Buy"}; for (int i = 0; i < 3; i++) { String does = says[i] + " " + i; var b = net.minecraft.client.gui.components.Button.builder(Component.literal(says[i]), x -> PacketDistributor.sendToServer(new OtherModSends.Deal(does, 1))).bounds(20 + 60 * i, 20, 50, 20).build(); b.active = i > 0; addRenderableWidget(b); } } }
     /** (stage 3520) Each change of how he goes, told to the server. */
     static void gait(net.neoforged.neoforge.client.event.MovementInputUpdateEvent e) { var g = OtherBus.GAITS.get(e.getEntity().getUUID()); if (g == null) return; var in = e.getInput(); if (in.jumping != g.jumping) g.note("jumping", in.jumping); boolean goes = in.jumping || in.up || in.down || in.left || in.right; if (goes != g.moving) g.note("moving", goes); }
     /** (stage 3520) What its greeting is answered with, as he logs in, is one he may never send. */

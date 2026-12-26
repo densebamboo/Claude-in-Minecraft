@@ -679,10 +679,12 @@ public final class Reflex {
     static { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.living.LivingEntityUseItemEvent.Finish e) -> {
         if (!(e.getEntity() instanceof ClaudeEntity g) || g.body == null || g.body.keys == null || g.body.keys != g.body.reflex.meal) return; var item = e.getItem().getItem();
         String food = Stacks.id(item) + ": food " + g.body.reflex.fed + " -> " + g.getFoodData().getFoodLevel(); var rest = g.getInventory().items.stream().filter(s -> s.getFoodProperties(g) != null).toList();
-        if (rest.stream().anyMatch(s -> s.getFoodProperties(g).effects().isEmpty())) Body.tell(g, "You ate a " + food + ", " + g.getInventory().countItem(item) + " left.", false);
+        if (rest.stream().anyMatch(s -> feeds(s, g))) Body.tell(g, "You ate a " + food + ", " + g.getInventory().countItem(item) + " left.", false);
         else Body.tell(g, "You ate your last meal, a " + food + ". Nothing to eat left on you" + (rest.isEmpty() ? "" : " but " + rest.stream().map(Stacks::say).collect(java.util.stream.Collectors.joining(", "))) + ".", true);
     }); }
-    /** Hungry and nothing on him: a bite of what fits best and does nothing else (no golden apple, nothing that poisons). */
+    /** It fills him and does nothing else, by the item's own data: no effect goes with it, nor is it there for one who isn't hungry either (a golden apple, chorus fruit, a stew nobody knows). The omen's bottle says so only by what it carries. shortcut: an effect a mod's item gives by its code alone can't be told from a meal. */
+    public static boolean feeds(ItemStack s, LivingEntity who) { var f = s.getFoodProperties(who); return f != null && f.effects().isEmpty() && !f.canAlwaysEat() && !s.has(net.minecraft.core.component.DataComponents.OMINOUS_BOTTLE_AMPLIFIER); }
+    /** Hungry and nothing on him: a bite of what fits best and does nothing else. */
     private void meal(Keys k) { meal(k, false); }
     /** Better cooked than as it is, by the game's own recipes. shortcut: asked once for each item, a /reload that changes its recipe isn't noticed. */
     private boolean cooks(net.minecraft.world.item.Item raw) { var done = com.claudemod.director.ClaudeLife.cookedFood((net.minecraft.server.level.ServerLevel) p.level(), raw); return done != null && new ItemStack(done).getFoodProperties(p).nutrition() > new ItemStack(raw).getFoodProperties(p).nutrition(); }
@@ -691,7 +693,7 @@ public final class Reflex {
     private void meal(Keys k, boolean late) {
         if (k.walk.lengthSqr() > 1e-6 || k.jump) for (int i = 0; i < 8; i++) if (!Fight.ground(p, p.position().add(Vec3.directionFromRotation(0, i * 45).scale(1.5)))) return; // (on his way past a drop or lava: no leap reaches at a fifth of his pace. He eats before it or after)
         if (!eats || Window.up(p) || k.use != null || k.hit != null || k.exact || p.getFoodData().getFoodLevel() >= 20) return; int miss = 20 - p.getFoodData().getFoodLevel(), heal = p.getHealth() < p.getMaxHealth() && miss > 2 ? miss - 2 : 99, best = -1, fits = -1; // (from 18 on he heals: hurt, the smallest that gets him there, else the biggest that fits whole)
-        for (int i = 0; i < 36; i++) { var s = p.getInventory().getItem(i); var f = s.getFoodProperties(p); if (f == null || !f.effects().isEmpty() || raw.computeIfAbsent(s.getItem(), this::cooks) != late) continue; int worth = f.nutrition() >= heal ? 99 - f.nutrition() : f.nutrition() <= miss ? f.nutrition() : -1; if (worth > fits) { best = i; fits = worth; } }
+        for (int i = 0; i < 36; i++) { var s = p.getInventory().getItem(i); var f = s.getFoodProperties(p); if (!feeds(s, p) || raw.computeIfAbsent(s.getItem(), this::cooks) != late) continue; int worth = f.nutrition() >= heal ? 99 - f.nutrition() : f.nutrition() <= miss ? f.nutrition() : -1; if (worth > fits) { best = i; fits = worth; } }
         if (best < 0 && !late && (miss >= 14 || heal < 99)) { meal(k, true); return; }
         if (best < 0) return; k.slot = best; k.use = InteractionHand.MAIN_HAND; k.work = null; meal = k; fed = p.getFoodData().getFoodLevel(); because("you're hungry and nothing is on you, so you eat"); told.add(does); // (what he ate he's told as it's down)
     }

@@ -584,6 +584,8 @@ final class BodyJobStages {
         l.add(new WalkStages.Leg("raw salmon at 6 food", o, fire, 300, null, () -> fish.accept(6), null, () -> pack.countItem(Items.SALMON) < 2));
         l.add(new WalkStages.Leg("raw salmon, hurt, nothing else", o, fire, 300, null, () -> fish.accept(14), null, () -> pack.countItem(Items.SALMON) < 2));
         l.add(new WalkStages.Leg("raw salmon, hurt, bread on him", o, fire, 300, null, () -> { fish.accept(14); pack.add(new ItemStack(Items.BREAD)); }, null, () -> pack.countItem(Items.SALMON) == 2 && pack.countItem(Items.BREAD) == 0));
+        // (main, 12-26: his body drank an omen by itself at 19 food, and it didn't even fill him. A honey bottle has code of its own as well, and is a meal)
+        for (var i : List.of(Items.OMINOUS_BOTTLE, Items.SUSPICIOUS_STEW, Items.CHORUS_FRUIT, Items.HONEY_BOTTLE)) l.add(new WalkStages.Leg("a meal by itself or not, " + i, o, fire, 300, null, () -> { c.getFoodData().setFoodLevel(14); c.getFoodData().setSaturation(0); pack.add(new ItemStack(i)); }, null, () -> pack.countItem(i) == (i == Items.HONEY_BOTTLE ? 0 : 1)));
         l.add(new WalkStages.Leg("a shield, no fuel named", o, o, 60, "With `fuel` named it can be done: 1 raw_iron", pick, MindStages.call("a1", "craft", "\"item\":\"shield\""), () -> pack.countItem(Items.OAK_PLANKS) == 6));
         l.add(new WalkStages.Leg("a shield, its own planks to burn", o, o, 60, "you're short of", pick, MindStages.call("a1", "craft", "\"item\":\"shield\",\"fuel\":\"oak_planks\""), () -> pack.countItem(Items.OAK_PLANKS) == 6 && pack.countItem(Items.RAW_IRON) == 1));
         // (the dragon run, 12-23, 08:27 to 10:27: ten of his crafts failed for a table 8 to 12 off, with all he had queued behind them, and 22 times he put a `go` in front)

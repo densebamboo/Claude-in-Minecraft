@@ -638,7 +638,7 @@ public final class Tools {
     }
     private static List<ItemStack> food(ClaudeEntity g) { List<ItemStack> on = new ArrayList<>(); for (int i = 0; i < g.getInventory().getContainerSize(); i++) { ItemStack s = g.getInventory().getItem(i); if (s.getFoodProperties(g) != null) on.add(s); } return on; }
     /** Null: he has a meal on him. Else that he has none, and what there is that does more to him than feed him: his body doesn't eat that by itself. */
-    static String unfed(ClaudeEntity g) { var on = food(g); return on.stream().anyMatch(s -> s.getFoodProperties(g).effects().isEmpty()) ? null : "nothing to eat on you" + (on.isEmpty() ? "" : " but " + String.join(", ", on.stream().map(s -> s.getCount() + " " + Knowledge.id(s.getItem())).toList())); }
+    static String unfed(ClaudeEntity g) { var on = food(g); return on.stream().anyMatch(s -> com.claudemod.body.Reflex.feeds(s, g)) ? null : "nothing to eat on you" + (on.isEmpty() ? "" : " but " + String.join(", ", on.stream().map(s -> s.getCount() + " " + Knowledge.id(s.getItem())).toList())); }
     /** What there is to eat on him, by the foods' own values, while it's less than a whole bar of it. */
     private static String eat(ClaudeEntity g) {
         Map<net.minecraft.world.item.Item, Integer> of = new java.util.LinkedHashMap<>(); int all = 0; for (ItemStack s : food(g)) { of.merge(s.getItem(), s.getCount(), Integer::sum); all += s.getFoodProperties(g).nutrition() * s.getCount(); }

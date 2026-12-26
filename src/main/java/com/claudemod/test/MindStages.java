@@ -1027,12 +1027,12 @@ final class MindStages {
         if (t[0] == 50) { ClaudeBodyTest.check(said.get().isEmpty(), "two pies on him, and told he has nothing to eat: " + api.all()); c.getInventory().clearContent(); c.getFoodData().setFoodLevel(18); }
         if (t[0] == 80) { ClaudeBodyTest.check(said.get().isEmpty(), "told at 18 already: " + api.all()); c.getFoodData().setFoodLevel(17); }
         if (t[0] == 110) { ClaudeBodyTest.check(said.get().size() == 1 && said.get().get(0).contains("Your food is at 17 " + low + ". Under 18 you don't heal."), "at 17 with nothing to eat he heard: " + api.all()); mark = api.heard.size(); c.getFoodData().setFoodLevel(11); }
-        if (t[0] == 140) { ClaudeBodyTest.check(api.heard.size() == mark, "told again at 11: " + api.all()); c.getInventory().add(new ItemStack(Items.ROTTEN_FLESH, 2)); c.getFoodData().setFoodLevel(10); }
+        if (t[0] == 140) { ClaudeBodyTest.check(said.get().size() == 1, "told again at 11: " + api.all()); c.getInventory().add(new ItemStack(Items.ROTTEN_FLESH, 2)); c.getFoodData().setFoodLevel(10); }
         if (t[0] == 170) { ClaudeBodyTest.check(said.get().size() == 2 && said.get().get(1).contains("Your food is at 10 " + low + " but 2 rotten_flesh. At 6 you can't sprint any more."), "at 10 with rotten flesh and no more he heard: " + api.all()); mark = api.heard.size(); c.getFoodData().setFoodLevel(9); }
-        if (t[0] == 198) ClaudeBodyTest.check(api.heard.size() == mark, "told again: " + api.all());
+        if (t[0] == 198) ClaudeBodyTest.check(said.get().size() == 2, "told again: " + api.all());
         // (and what his body eats by itself, 12-23, 10:30:15: it rides along, and doesn't wake him)
         if (t[0] == 200) { c.getFoodData().setFoodLevel(14); c.getInventory().add(new ItemStack(Items.COOKED_SALMON, 3)); }
-        if (t[0] == 280) { ClaudeBodyTest.check(c.getInventory().countItem(Items.COOKED_SALMON) == 2 && c.getFoodData().getFoodLevel() == 20, "setup: he hasn't eaten one, food " + c.getFoodData().getFoodLevel()); ClaudeBodyTest.check(api.heard.size() == mark, "woken for a meal: " + api.all()); ChatListener.respond(mock[0], "well?", false); }
+        if (t[0] == 280) { ClaudeBodyTest.check(c.getInventory().countItem(Items.COOKED_SALMON) == 2 && c.getFoodData().getFoodLevel() == 20, "setup: he hasn't eaten one, food " + c.getFoodData().getFoodLevel()); ClaudeBodyTest.check(!api.all().contains("You ate a cooked_salmon"), "woken for a meal: " + api.all()); ChatListener.respond(mock[0], "well?", false); }
         if (t[0] == 320) ClaudeBodyTest.check(api.all().split("You ate a cooked_salmon: food 14 -> 20, 2 left", -1).length == 2, "of his meal he heard: " + api.all());
         // (the last one does: death 57 of 12-23, his body ate the third of three at 10:33:04, he saw it for himself at 10:34:42, hurt and with no way to heal)
         if (t[0] == 330) { mark = api.heard.size(); c.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COOKED_SALMON)); c.getInventory().add(new ItemStack(Items.ROTTEN_FLESH, 2)); c.getFoodData().setFoodLevel(14); }

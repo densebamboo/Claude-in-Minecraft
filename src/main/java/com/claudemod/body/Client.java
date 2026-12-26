@@ -15,7 +15,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Semaphore;
-import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 
 import org.objectweb.asm.Opcodes;
@@ -106,8 +105,7 @@ final class Client implements Paper.World {
     /** true: nothing is left of it. */
     private boolean turn(long end) {
         if (through) return true; long from = System.nanoTime(); stop = end; lend(aside); go.release();
-        // (land it waits for it loads by itself. Should it wait for anything else of the server's, that gets its turn)
-        try { for (int n = 500; !back.tryAcquire(n, TimeUnit.MILLISECONDS); n = 1) if (aside.getState() != Thread.State.RUNNABLE && Arrays.stream(aside.getStackTrace()).noneMatch(f -> f.getClassName().equals("net.minecraft.server.level.ServerChunkCache"))) p.server.pollTask(); } catch (InterruptedException e) { back.acquireUninterruptibly(); Thread.currentThread().interrupt(); } finally { lend(p.server.getRunningThread()); }
+        back.acquireUninterruptibly(); lend(p.server.getRunningThread()); // (nothing there can wait for the server: land it loads by itself, and a mod's code gets no thread and no server. None of the server's own tasks in between: one that asks for land would wait for itself, for good)
         long ns = System.nanoTime() - from; took1 += ns; most = Math.max(most, ns); turns++; return through;
     }
     @Override public long pause() { long from = System.nanoTime(); if (Thread.currentThread() != aside || from < stop) return 0; back.release(); go.acquireUninterruptibly(); long ns = System.nanoTime() - from; rested += ns; return ns; }
@@ -295,7 +293,7 @@ final class Client implements Paper.World {
     void hold(String id) { down.put("key." + id, p.tickCount); }
     /** The mods that ask the game for its own keys ask now (a jetpack, each tick: is jump down?). now: as for a mod's own. */
     private long spent, worst; void held(int now) {
-        long from = System.nanoTime(); key = null; phase = now; boolean began = false; int asked = 0, late = 0; for (var f : Mods.holders()) { var code = Mods.of(f); if (code == null) late++; else if (!code.holds().isEmpty()) asked++; if (code == null || code.holds().isEmpty() || down.keySet().stream().anyMatch(id -> keys.get(id) == f) /* (it was asked for that one) */) continue;
+        long from = System.nanoTime(); mine(); key = null; phase = now; boolean began = false; int asked = 0, late = 0; for (var f : Mods.holders()) { var code = Mods.of(f); if (code == null) late++; else if (!code.holds().isEmpty()) asked++; if (code == null || code.holds().isEmpty() || down.keySet().stream().anyMatch(id -> keys.get(id) == f) /* (it was asked for that one) */) continue;
             if (!started.contains(f)) { if (began) continue; began = true; } at(code.holds().get(0)[0]); start(code); // (one start-up a tick, the server ticks on meanwhile)
             held(code); } flush();
         long ns = System.nanoTime() - from; spent += ns; worst = Math.max(worst, ns); if (now == 2) { ClaudeMod.LOGGER.info("[Claude client] a key of the game's is up again: {} mod(s) asked for it, {} more were still being read and heard nothing, {} ms of the server's since the last, {} ms the longest tick (Client.held)", asked, late, spent / 1_000_000, worst / 1_000_000); spent = worst = 0; }
@@ -308,7 +306,7 @@ final class Client implements Paper.World {
     /** now 0: pressed, 1: still down, 2: let go. Every piece of that mod that listens for one hears it. */
     private boolean key(String id, int now) { boolean took = key(Mods.of(keys.get(id)), id, now); flush(); return took; }
     private boolean key(Mods.Code code, String id, int now) {
-        took = false; key = id; phase = now; clicked.clear(); if (!code.keys().isEmpty()) at(code.keys().get(0)[0]); start(code); for (String[] by : code.keys()) { boolean up = by[2].contains("/ScreenEvent"), event = by[2].contains("/client/event/"); if (took && !event) break; if (by[2].contains("/InputEvent$Mouse") || now == 1 && by[2].contains("/InputEvent")) continue; if (up != (screen != null) && (up || !event || by[2].contains("TickEvent"))) continue; /* (with a screen up the game counts no presses, and only then does it ask the screen) */ Paper.M f = paper.find(by[0], by[1], by[2]); if (f == null) continue; String why = run("the key " + id, 1000, () -> paper.run(f, f.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(f.m().desc, null))); if (took) cant(why); } key = null; if (now == 0) ClaudeMod.LOGGER.info("[Claude client] the key {}: {} piece(s) of code listen, {} (Client.key)", id, code.keys().size(), took ? "taken" : "none took it"); return took;
+        mine(); took = false; key = id; phase = now; clicked.clear(); if (!code.keys().isEmpty()) at(code.keys().get(0)[0]); start(code); for (String[] by : code.keys()) { boolean up = by[2].contains("/ScreenEvent"), event = by[2].contains("/client/event/"); if (took && !event) break; if (by[2].contains("/InputEvent$Mouse") || now == 1 && by[2].contains("/InputEvent")) continue; if (up != (screen != null) && (up || !event || by[2].contains("TickEvent"))) continue; /* (with a screen up the game counts no presses, and only then does it ask the screen) */ Paper.M f = paper.find(by[0], by[1], by[2]); if (f == null) continue; String why = run("the key " + id, 1000, () -> paper.run(f, f.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(f.m().desc, null))); if (took) cant(why); } key = null; if (now == 0) ClaudeMod.LOGGER.info("[Claude client] the key {}: {} piece(s) of code listen, {} (Client.key)", id, code.keys().size(), took ? "taken" : "none took it"); return took;
     }
 
     /** The code of every mod that listens for the wheel is read, and has started up, one a tick (the server ticks on meanwhile). */
@@ -481,7 +479,7 @@ final class Client implements Paper.World {
     }
     @Override public Object field(Object on, String owner, String name, String desc) {
         if (on != null && !(on instanceof Thing)) return on instanceof Level && name.equals("isClientSide") ? 1 : on == p && (name.equals("connection") || name.equals("server")) ? name.equals("server") ? null : link : Paper.NO;
-        if (on == mc) switch (name) { case "screen": if (screen != null || menu == null) return screen; Thing own = new Thing("net/minecraft/client/gui/screens/inventory/AbstractContainerScreen"); own.has.put("menu", menu); own.has.put("title", title); return own; /* (the game's own, which a mod may put its own in place of) */ case "hitResult": return p.pick(p.blockInteractionRange(), 1, false); default: break; }
+        if (on == mc) switch (name) { case "screen": if (paper.starting) return null; /* (a player's game starts them up before any window) */ if (screen != null || menu == null) return screen; Thing own = new Thing("net/minecraft/client/gui/screens/inventory/AbstractContainerScreen"); own.has.put("menu", menu); own.has.put("title", title); return own; /* (the game's own, which a mod may put its own in place of) */ case "hitResult": return p.pick(p.blockInteractionRange(), 1, false); default: break; }
         if (owner.equals("net/minecraft/client/player/Input") && desc.equals("Z")) return down(called(name)) ? 1 : 0;
         if (owner.equals("net/minecraft/client/Options") && desc.equals("Lnet/minecraft/client/KeyMapping;")) return consts.computeIfAbsent(name, k -> { Thing t = new Thing("net/minecraft/client/KeyMapping"); t.says = called(name); return t; });
         if (on != null) switch (name) {

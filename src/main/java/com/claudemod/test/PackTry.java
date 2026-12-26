@@ -591,6 +591,9 @@ final class PackTry {
             use with othermod:locker => Sort by 1.*Sort by 8
             quick => : [0-7]?\\d ms
             press close => No window is open
+            /item replace entity @s weapon.mainhand with othermod:almanac
+            use with othermod:almanac => Almanac.*Full moon tonight
+            press close => No window is open
             """,
         3382, """
             /clear @s

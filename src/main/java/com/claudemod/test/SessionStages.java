@@ -413,13 +413,13 @@ final class SessionStages {
         one.ends(); step(step + 1); return true;
     }
     private record Idle(String what, int secs, int... told) { }
-    private static final Idle[] IDLE = {new Idle("his turn ended", 125, 5, 15, 30, 60, 120), new Idle("in a wait of 240 s", 65, 5, 15, 30, 60), new Idle("someone speaks every 8 s, the last time at 40 s", 56, 50), new Idle("he goes along with someone", 20), new Idle("a wait of 12 s with something behind it", 11)};
+    private static final Idle[] IDLE = {new Idle("his turn ended", 125, 5, 15, 30, 60, 120), new Idle("in a wait of 240 s", 65, 5, 15, 30, 60), new Idle("someone speaks every 8 s, the last time at 40 s", 56, 50), new Idle("he goes along with someone", 20), new Idle("a wait of 20 s with something behind it", 19), new Idle("a wait of 60 s with something behind it", 35, 30)};
     private static final java.util.List<Integer> heard = new java.util.ArrayList<>(); private static int free;
-    /** Stage 3505 (main, 12-25 23:34 to 12-26 03:40: of 246 minutes his hands were at something for 39 %, he stood in a `wait` with nothing running for 31 %, with his turn ended for 10 %, and heard of it once, after a minute). With his hands free he hears it, and how much of late they weren't: at 5 s, then after 10, 15 and 30 more, then each minute. */
+    /** Stage 3505 (main, 12-25 23:34 to 12-26 03:40: of 246 minutes his hands were at something for 39 %, he stood in a `wait` with nothing running for 31 %, with his turn ended for 10 %, and heard of it once, after a minute). With his hands free he hears it, and how much of late they weren't: at 5 s, then after 10, 15 and 30 more, then each minute; a wait with something behind it is whole for 30 s (main, 12-26, 09:12: 241 s by a furnace in one of 240, and not a word). */
     private static boolean st3505(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         try { Thread.sleep(12); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } // (four times the game's pace: the door has to answer within a tick or two)
         if (t[0] == 1) { com.claudemod.body.Body.test = true; ask = 0; free = -1; one = null; call = null; red.clear(); } BlockPos o = MindStages.scene(t, 57400, c, h, level, mock);
-        if (t[0] == 12) { was = new String[] {Config.HEAD.get(), Config.MIND.get(), Config.MIND_LISTEN.get()}; Config.HEAD.set("mind"); Config.MIND.set("session"); Config.MIND_LISTEN.set("127.0.0.1:0"); }
+        if (t[0] == 12) { level.setDayTime(1000); /* (dusk ends a wait too) */ was = new String[] {Config.HEAD.get(), Config.MIND.get(), Config.MIND_LISTEN.get()}; Config.HEAD.set("mind"); Config.MIND.set("session"); Config.MIND_LISTEN.set("127.0.0.1:0"); }
         if (t[0] < 20) return true;
         if (one == null) { if (!Files.exists(file())) return true; one = new Seat(); ClaudeBodyTest.check(one.post("/start", "").join().startsWith("200"), "the seat was refused"); one.beat(); next = one.next(); c.mind.event("[test] off we go", true); }
         Idle i = IDLE[ask]; int s = (t[0] - free) / 20; String wait = "{\"timeout_seconds\":240}";
@@ -427,16 +427,16 @@ final class SessionStages {
             if (call == null) { if (!next.isDone()) return true; int takes = ask == 0 ? 100 : 0; com.claudemod.body.Body.stand = () -> { int[] n = {0}; return new com.claudemod.body.Move() { @Override public com.claudemod.body.End tick(ClaudeEntity g, com.claudemod.body.Keys k) { return ++n[0] <= takes ? null : com.claudemod.body.End.done("that was it"); } @Override public String now() { return "at it"; } }; }; call = one.tool("go", "{}"); one.ends(); asked = t[0]; }
             ClaudeBodyTest.check(t[0] - asked < 20 * 30, "no end to the job before \"" + i.what + "\": " + show(call)); if (!call.isDone()) return true;
             free = t[0]; heard.clear(); if (ask == 3) { com.claudemod.body.Body.stand = null; more = one.tool("go", "{\"to\":\"" + mock[0].getGameProfile().getName() + "\",\"follow\":true}"); one.ends(); }
-            if (ask == 4) { next = one.tool("wait", "{\"timeout_seconds\":12}"); more = one.tool("go", "{}"); one.ends(); } else if (ask == 1) { next = one.tool("wait", wait); one.ends(); } else if (ask != 3) next = one.next(); return true;
+            if (ask >= 4) { next = one.tool("wait", "{\"timeout_seconds\":" + (ask == 4 ? 20 : 60) + "}"); more = one.tool("go", "{}"); one.ends(); } else if (ask == 1) { next = one.tool("wait", wait); one.ends(); } else if (ask != 3) next = one.next(); return true;
         }
         if (ask == 3 && more != null) { if (!more.isDone()) return true; ClaudeBodyTest.check(show(more).contains("You go along with"), "going along: " + show(more)); more = null; next = one.next(); }
         if (ask == 2 && (t[0] - free) % 160 == 1 && s <= 40) ChatListener.respond(mock[0], "and " + s, false);
-        if (next.isDone() && s < i.secs) { String n = next.join(); if (n.contains("free for")) { heard.add(s); if (!n.matches("(?s).*Your hands have been free for (\\d+m)?\\d+s\\. In the last (\\d+m)?\\d+s they were at something for [4-9]s\\..*")) red.add(i.what + ": what he hears at " + s + " s: " + n.substring(n.indexOf("free for") - 11).lines().findFirst().orElse("")); }
+        if (next.isDone() && s < i.secs) { String n = next.join(); if (n.contains("free for")) { heard.add(s); if (!n.matches("(?s).*Your hands have been free for (\\d+m)?\\d+s\\. In the last (\\d+m)?\\d+s they were at something for ([4-9]|2\\d)s\\..*") /* (over 20: he had gone along with someone by then) */) red.add(i.what + ": what he hears at " + s + " s: " + n.substring(n.indexOf("free for") - 11).lines().findFirst().orElse("")); }
             if (ask == 4) red.add("a wait with something behind it was over after " + s + " s: " + n); if (ask == 1) { next = one.tool("wait", wait); one.ends(); } else next = one.next(); }
         if (s < i.secs) return true; boolean good = heard.size() == i.told.length; for (int k = 0; good && k < i.told.length; k++) good = heard.get(k) >= i.told[k] - 1 && heard.get(k) <= i.told[k] + 2;
-        if (!good) red.add(i.what + ": he hears that his hands are free at " + heard + " s, and should at " + java.util.Arrays.toString(i.told)); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] {}: told at {} s", i.what, heard);
+        if (ask == 5 && !show(more).contains("Not begun")) red.add(i.what + ": what stood behind it: " + show(more)); if (!good) red.add(i.what + ": he hears that his hands are free at " + heard + " s, and should at " + java.util.Arrays.toString(i.told)); com.claudemod.ClaudeMod.LOGGER.info("[Claude test] {}: told at {} s", i.what, heard);
         c.mind.event("[test] on we go", true); call = null; free = -1; if (++ask < IDLE.length) return true;
-        ClaudeBodyTest.check(red.isEmpty(), String.join("; ", red)); end(c); MindStages.done(stage, t, c, level, o, "with his hands free he hears it at 5, 15, 30, 60 and 120 s, his turn ended or in a wait; not while someone talks with him, he goes along or something is next"); return true;
+        ClaudeBodyTest.check(red.isEmpty(), String.join("; ", red)); end(c); MindStages.done(stage, t, c, level, o, "with his hands free he hears it at 5, 15, 30, 60 and 120 s, his turn ended or in a wait; not while someone talks with him or he goes along, and with something behind his wait from 30 s on"); return true;
     }
     /** All of his last answer is back: was that when it should be, and what's his next; false: that was the last. */
     private static boolean turn(int now) {

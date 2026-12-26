@@ -598,11 +598,10 @@ public final class Tools {
     }
     /** Ticks the day moves on in one: a mod can stretch it, and where none does the game says -1. */
     static float pace(ServerLevel l) { float p = l.getDayTimePerTick(); return p > 0 ? p : 1; }
-    /** The clock, with all that reaches him, in every world: the tick, and how long till it's night, or till it's light. (The user, 12-23: "he should know the time of day at all times. he's an ai") Nothing of beds: "beds work in 3m58s" stood in 3,314 answers, and he went to bed early six times over, against what he'd been told. That they take him he hears once, as they do (Mind.dusk). */
+    /** The clock, with all that reaches him, in every world: the tick, and whether it's day or night. (The user, 12-23: "he should know the time of day at all times. he's an ai") Nothing of beds and no countdown: "beds work in 3m58s" stood in 3,314 answers, and he went to bed early six times over, against what he'd been told; "night in 2m03s", and he stood by his bed for just as long, each evening (stage 3145). That they take him he hears once, as they do (Mind.dusk). */
     static String clock(ClaudeEntity g) {
-        boolean none = g.level().dimensionType().hasFixedTime(); ServerLevel l = none ? g.getServer().overworld() : (ServerLevel) g.level(); int t = (int) (l.getDayTime() % 24000), dusk = l.isRaining() ? 12010 : 12542, dawn = l.isRaining() ? 23992 : 23460; boolean night = t > dusk && t <= dawn; // (the game reckons the sky before it moves the clock on: a bed sees it a tick later)
-        String left = Clocks.fmt((int) (Math.floorMod((night ? dawn : dusk) - t, 24000) / pace(l)) + 20); // (that tick, and a second begun counts whole)
-        return "[clock] " + (none ? "In the overworld day " : "Day ") + (l.getDayTime() / 24000 + 1) + ", time " + t + " of 24000: " + (night ? "night; light in " : "day; night in ") + left + ".";
+        boolean none = g.level().dimensionType().hasFixedTime(); ServerLevel l = none ? g.getServer().overworld() : (ServerLevel) g.level(); int t = (int) (l.getDayTime() % 24000); boolean night = t > (l.isRaining() ? 12010 : 12542) && t <= (l.isRaining() ? 23992 : 23460); // (the game reckons the sky before it moves the clock on: a bed sees it a tick later)
+        return "[clock] " + (none ? "In the overworld day " : "Day ") + (l.getDayTime() / 24000 + 1) + ", time " + t + " of 24000: " + (night ? "night." : "day.");
     }
     public static boolean dark(ClaudeEntity g, BlockPos p) { return g.level().dimensionType().ambientLight() == 0 && com.claudemod.entity.life.FarSight.there(g.level(), p, p) && g.level().getMaxLocalRawBrightness(p) == 0; }
     /** What he carries, each kind once; a used tool with the wear its bar shows. */

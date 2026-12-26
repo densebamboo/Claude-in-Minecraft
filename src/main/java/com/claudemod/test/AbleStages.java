@@ -522,6 +522,7 @@ final class AbleStages {
             /kill @e[type=marker]"""),
         // The blocks that take one click: berries, cake, pot, composter, jukebox, bell, candle, campfire, the parts of a circuit.
         Map.entry(3473, """
+            /summon marker ~ ~ ~ {Tags:["home"]}
             /clear @s
             /setblock ~2 ~-1 ~ dirt
             /setblock ~2 ~ ~ sweet_berry_bush[age=3]
@@ -540,6 +541,7 @@ final class AbleStages {
             use {"on":"~2 ~ ~","with":""} => level 8 -> 0
             wait 30
             pick_up {}
+            /tp @s @e[tag=home,limit=1]
             /clear @s bone_meal 0 => [Ff]ound 1
             /setblock ~2 ~ ~ jukebox
             /give @s music_disc_cat

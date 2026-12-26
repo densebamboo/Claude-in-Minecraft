@@ -166,7 +166,10 @@ final class PackTry {
             /item replace block ~2 ~ ~ container.3 with coal 8
             use block ~2 ~ ~ => 0: 5 bread \\| 3: 8 coal
             /setblock ~2 ~9 ~ chest
+            /summon marker ~ ~ ~ {Tags:["home"]}
             take {"what":"0-26","from":"~2 ~9 ~"} => ^CAN'T: (?!.*(took|in slot|shut it again)).*(way|reach)
+            /tp @s @e[tag=home,limit=1]
+            /kill @e[type=marker]
             /setblock ~2 ~9 ~ air
             use block ~2 ~ ~ => 0: 5 bread \\| 3: 8 coal
             take bread x2 => \\+2 bread
@@ -631,7 +634,9 @@ final class PackTry {
     static boolean run(int n, int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         String own = STAGES.getOrDefault(n, AbleStages.ALL.get(n)); if (own == null && FILE == null) { ClaudeBodyTest.pass(stage, t, "nothing to try"); return true; }
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); OtherModSends.RAN.clear(); begin(own); strict = own != null; lead(c); }
-        if (t[0] == 10) { ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 8))); c.getInventory().selected = 0; }
+        if (t[0] == 10) { BlockPos o = h.absolutePos(new BlockPos(2, 2, 8)); // (what the scenes before built goes: 3460's lake 38 up lay in 3462's way and kept the light off 3467's seeds, 3462's floor closed 3463's gap)
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-70, -2, -45), o.offset(100, 60, 45))) if (!level.getBlockState(q).isAir()) level.setBlock(q, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 18);
+            ClaudeBodyTest.hStart(c, h, level, mock, o); c.getInventory().selected = 0; }
         if (t[0] >= 30 && !step(c)) { ClaudeBodyTest.hEnd(c, level, h.absolutePos(new BlockPos(2, 2, 8))); Body.test = false; com.claudemod.mind.Mind.testHead = null; if (c.mind != null) c.mind.close(); c.mind = null; c.body = null; String no = wrong.size() + " of " + steps.size() + " lines: " + String.join(" ## ", wrong); if (strict && Boolean.getBoolean("claude.goOn") && !wrong.isEmpty()) ClaudeMod.LOGGER.error("[Claude test] FAIL {}: {}", n, no); else if (strict) ClaudeBodyTest.check(wrong.isEmpty(), no); // (-Dclaude.goOn=true: the next stage is run all the same)
             ClaudeBodyTest.pass(stage, t, steps.size() + " lines tried"); }
         return true;

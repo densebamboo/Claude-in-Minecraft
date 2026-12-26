@@ -86,10 +86,10 @@ final class Collect implements Move {
             if (now != null) { End e = now.tick(g, k); if (e == null) return null; over(g, e); now = null; if (System.nanoTime() - t > 15_000_000) return null; continue; } // (1,586 of them in one tick, each with its look for a way: the server stood for 27 s)
             lie.addAll(Perception.known(g, ItemEntity.class, i -> counts(i.getItem().getItem()))); lie.removeAll(lost.keySet());
             if (poor == null) {
-                boolean enough = got + lie.stream().mapToInt(i -> i.getItem().getCount()).sum() >= count; if (look == null) look = near(g, false); if (!look.run(g, 10_000_000)) return null; BlockPos p = look.best;
+                boolean enough = got + lie.stream().mapToInt(i -> i.getItem().getCount()).sum() >= count; if (look == null) look = near(g, false); if (!look.run(g, 10_000_000)) return null; BlockPos p = look.best == null ? mine : look.best;
                 ClaudeMod.LOGGER.info("[Claude body] collect {}: next {} (Collect.tick)", what, p == null ? "none" : Job.xyz(p)); look = null; thing = lie.stream().min(Comparator.comparingDouble(g::distanceToSqr)).orElse(null);
                 if (thing != null && (p == null || (enough || Dig.sight(g, g.getEyePosition(), p) == null) && thing.distanceTo(g) * Way.RUN <= Math.sqrt(p.distToCenterSqr(g.position())) * Way.RUN + ticks(g, p))) { now = new PickUp(thing, false); continue; } // (all in his reach first; then whichever is sooner his, what lies there or the next)
-                if (p != null) { if (full(g, p)) return End.cant("your pack is full, with " + got + " of the " + count + (gives.isEmpty() ? ": you broke none" : "")); at = p; now = Dig.dam(g, p, closed); if (now == null) now = new Dig(p).careful(); continue; }
+                if (p != null) { if (full(g, p)) return End.cant("your pack is full, with " + got + " of the " + count + (gives.isEmpty() ? ": you broke none" : "")); if (p.equals(mine) && !ours) { ours = true; Body.tell(g, "The " + what + " at " + Job.xyz(p) + " is your own work, and you've seen no other left. You go on.", true); } at = p; now = Dig.dam(g, p, closed); if (now == null) now = new Dig(p).careful(); continue; }
                 if (under != null) { BlockPos u = at = under; now = new Walk(() -> u, 3, v -> !on(v, u), false); continue; }
                 poor = near(g, true);
             }
@@ -128,10 +128,13 @@ final class Collect implements Move {
     /** For the nearest he has seen and may break: the one he stands on is kept for last (`under`), and what has to stay goes to `left`. bare: for the nearest his tools get nothing from. (He asked each of 755,570 stones he saw, without a pickaxe.) */
     /** What he had set to get on before this. (12-24: two of his own netherrack out over lava for a look at the next, and the nearest was the one under him, 30 deep) */
     private Set<BlockPos> stood;
+    /** The nearest one he put there himself to stay: his own work comes last, and he hears that it's his before the first of it breaks. (main, 12-26 11:18: twelve logs, no place named, and the nearest in sight were the trunk of a tree he had built) */
+    private BlockPos mine; private boolean ours;
     private Look near(ClaudeEntity g, boolean bare) {
-        if (!bare) under = null;
+        if (!bare) under = mine = null;
         return new Look(s -> is.test(s) && Dig.gets(s, Dig.best(g, s)) != bare, p -> {
-            if (left.containsKey(p)) return false; String no = bare ? "with what's on you it gives nothing" : all != null && all.stream().noneMatch(c -> p.distSqr(c) <= 36) ? none : Body.sets(g, p) && !stood.contains(p) ? "you set that one yourself to get on, after you had begun this" : stands(g, p, hot); if (no == null && hot && Walk.block(g, Tunnel::rubble) < 0 && Dig.lava(g, p, closed) != null) no = "lava is against it, and there's no stone or dirt on you" + Walk.but(g, Tunnel::rubble) + " to close that with: it runs in as the block breaks, and what falls out burns"; if (no != null) { left.put(p, no); return bare; } if (on(g, p)) { under = p; return false; } return true; });
+            if (left.containsKey(p)) return false; String no = bare ? "with what's on you it gives nothing" : all != null && all.stream().noneMatch(c -> p.distSqr(c) <= 36) ? none : Body.sets(g, p) && !stood.contains(p) ? "you set that one yourself to get on, after you had begun this" : stands(g, p, hot); if (no == null && hot && Walk.block(g, Tunnel::rubble) < 0 && Dig.lava(g, p, closed) != null) no = "lava is against it, and there's no stone or dirt on you" + Walk.but(g, Tunnel::rubble) + " to close that with: it runs in as the block breaks, and what falls out burns"; if (no != null) { left.put(p, no); return bare; } if (on(g, p)) { under = p; return false; }
+            if (bare || !Owners.hisOwn(g.serverLevel(), p) || Body.sets(g, p) || Owners.light(g.level(), p, g.level().getBlockState(p))) return true; if (mine == null || p.distToCenterSqr(g.getEyePosition()) < mine.distToCenterSqr(g.getEyePosition())) mine = p; return false; }); // (what he set to get on he takes back, and what he planted he reaps)
     }
     private record Part(LevelChunkSection cells, BlockPos at, double off) { }
     /** The look for the nearest of a kind he has seen, of those that are `ok`: `best`, null for none, once `run` says it's over. Ring by ring of chunks out from him, over as many ticks as it takes.

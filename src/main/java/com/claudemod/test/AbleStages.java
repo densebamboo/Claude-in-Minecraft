@@ -956,6 +956,28 @@ final class AbleStages {
             /clear @s
             /give @s bucket
             use {"on":"~2.5 ~-0.2 ~0.5","with":"bucket"} => right-clicked water at .*water_bucket"""),
+        // his own work comes last (main, 12-26 11:18: twelve logs, no place named, and the first three came out of a tree he had built): three steps off three logs he put there, fourteen off a grown one; then only his are left
+        Map.entry(3560, """
+            /fill ~-2 ~ ~-3 ~18 ~4 ~3 air
+            /fill ~-2 ~-1 ~-3 ~18 ~-1 ~3 stone
+            /clear @s
+            /kill @e[type=marker]
+            /summon marker ~ ~ ~
+            /give @s oak_log 3
+            /give @s iron_axe
+            place {"item":"oak_log","at":"~3 ~ ~"} => stands at
+            place {"item":"oak_log","at":"~3 ~ ~1"} => stands at
+            place {"item":"oak_log","at":"~3 ~ ~2"} => stands at
+            /execute at @e[type=marker] run fill ~14 ~ ~ ~14 ~1 ~ oak_log
+            /execute at @e[type=marker] run setblock ~14 ~2 ~ oak_leaves[persistent=false,distance=1]
+            wait 20
+            collect {"what":"oak_log","count":2} => !CAN'T
+            /execute at @e[type=marker] if block ~14 ~ ~ air if block ~14 ~1 ~ air => passed
+            /execute at @e[type=marker] if block ~3 ~ ~ oak_log if block ~3 ~ ~1 oak_log if block ~3 ~ ~2 oak_log => passed
+            hears => !your own work
+            collect {"what":"oak_log","count":1} => !CAN'T
+            hears => The oak_log at .* is your own work, and you've seen no other left\\. You go on
+            /kill @e[type=marker]"""),
         // a point somebody's body fills (main, 12-26 03:47: a trader among five, clicked on at its place, chest high: "from no spot you'd get to does it work"): his look ends on them, and so does the click. One that only stands between him and it he goes round, as ever
         Map.entry(3504, """
             /execute align xz run tp @s ~0.5 ~ ~0.5

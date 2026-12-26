@@ -160,7 +160,7 @@ final class Dig implements Move {
 
     /** His left button on that this tick, his eyes with it. then: what came of it (Button.hold). */
     static void hold(ClaudeEntity g, Keys k, BlockHitResult h, int slot, IntConsumer then) {
-        k.slot = slot; k.look = h.getLocation(); k.exact = true; k.on = h.getBlockPos(); k.work = () -> then.accept(Body.of(g).left.hold(g, h));
+        k.slot = slot; k.look = h.getLocation(); k.exact = true; k.on = h.getBlockPos(); k.work = () -> then.accept(Body.of(g).left.dig(g, h));
     }
 
     /** Where his eyes are once he's at that spot, as he fits in there: upright, crouched under a low roof, flat in water under a block. (By the height they had just then, as he swam: at the surface, upright, he saw nothing of it, 80 times in 59 s before one ore.) */
@@ -174,7 +174,7 @@ final class Dig implements Move {
         double r = g.blockInteractionRange(); BlockHitResult best = null; if (eye.distanceToSqr(Vec3.atCenterOf(p)) > (r + 1) * (r + 1)) return null;
         for (AABB b : of) for (double x : SEES) for (double y : SEES) for (double z : SEES) {
             Vec3 to = new Vec3(p.getX() + b.minX + x * b.getXsize(), p.getY() + b.minY + y * b.getYsize(), p.getZ() + b.minZ + z * b.getZsize());
-            BlockHitResult h = clip(g, eye, to, through); if (h.getType() == HitResult.Type.MISS || !h.getBlockPos().equals(p) || h.getLocation().distanceToSqr(eye) > r * r || best != null && !(x == 0.5 && y == 0.5 && z == 0.5) || Keys.before(g, eye, h.getLocation()) != null) continue;
+            BlockHitResult h = clip(g, eye, to, through); if (h.getType() == HitResult.Type.MISS || !h.getBlockPos().equals(p) || h.getLocation().distanceToSqr(eye) > r * r || !Keys.faces(g, h.getLocation()) || best != null && !(x == 0.5 && y == 0.5 && z == 0.5) || Keys.before(g, eye, h.getLocation()) != null) continue;
             if (x == 0.5 && y == 0.5 && z == 0.5) return h; best = h;
         }
         return best;
@@ -210,24 +210,28 @@ final class Dig implements Move {
         private BlockPos at; private ItemStack with; private float done; private int wait; private boolean held;
 
         /** This tick of it would be the last. */
-        boolean breaks(ClaudeEntity g, BlockPos p) { return (p.equals(at) ? done : 0) + g.level().getBlockState(p).getDestroyProgress(g, g.level(), p) >= 1; }
-        /** A tick of it: 1 broken, -1 the game doesn't give it up, 0 still at it. */
-        int hold(ClaudeEntity g, BlockHitResult h) {
+        boolean breaks(ClaudeEntity g, BlockPos p) { float step = g.level().getBlockState(p).getDestroyProgress(g, g.level(), p); return step >= 1 || wait == 0 && (p.equals(at) ? done : 0) + step >= 1; }
+        /** A tick of it: 1 broken, -1 the game doesn't give it up, 0 still at it. click: he lets go and clicks anew for each block, and that tick counts already; else the button stays down, the pause comes first and the tick after it only begins (MultiPlayerGameMode: 13 ticks a stone, or 14). */
+        int hold(ClaudeEntity g, BlockHitResult h, boolean click) { keeps = false;
             ServerLevel l = g.serverLevel(); BlockPos p = h.getBlockPos(); BlockState s = l.getBlockState(p); float step = s.getDestroyProgress(g, l, p); held = true; Client c = Client.of(g); if (!c.asks(0, InteractionHand.MAIN_HAND)) return -1; g.swing(InteractionHand.MAIN_HAND);
-            if (wait > 0 && step < 1) return 0;
-            if (!p.equals(at) || with != g.getMainHandItem()) { off(g); at = p; with = g.getMainHandItem(); done = 0; if (!Keys.left(g, Action.START_DESTROY_BLOCK, p, h.getDirection())) { at = null; return -1; } if (l.getBlockState(p).is(s.getBlock()) /* (redstone ore lights up at the first blow: another state, and he took it for broken) */) return 0; at = null; return 1; }
-            float was = done; done += step; if (!c.digs(p, h.getDirection(), false)) return -1; if (done < 1) return 0;
+            if (!p.equals(at) || with != g.getMainHandItem()) { if (!click && wait > 0) { wait--; return 0; } off(g); at = p; with = g.getMainHandItem(); done = 0; if (!Keys.left(g, Action.START_DESTROY_BLOCK, p, h.getDirection())) { at = null; return -1; } if (!l.getBlockState(p).is(s.getBlock()) /* (redstone ore lights up at the first blow: another state, and he took it for broken) */) { at = null; return 1; } if (!click) return 0; }
+            if (wait > 0) { wait--; return 0; }
+            if (!c.digs(p, h.getDirection(), false)) return -1; float was = done; if ((done += step) < 1) return 0;
             if (was < 1) Keys.left(g, Action.STOP_DESTROY_BLOCK, p, h.getDirection()); boolean there = l.getBlockState(p) == s;
             if (there && waits(g)) return 0; // (it counts it all at the pace of now, off the ground a fifth, and breaks it by itself once that's enough: ServerPlayerGameMode.tick)
-            at = null; wait = 6; return there ? -1 : 1;
+            at = null; wait = 5; return there ? -1 : 1;
         }
+        /** His own digging: a click for each block, and the button stays down through the pause after it. */
+        int dig(ClaudeEntity g, BlockHitResult h) { int is = hold(g, h, true); keeps = true; return is; } private boolean keeps;
         /** The game has taken the dig over and isn't through with it. (Reckoned here, it was a tick early as he came down from a jump: "still there after you dug right through it", nine times on 12-23, and it broke right after.) */
         private static boolean waits(ClaudeEntity g) { try { return WAITS.getBoolean(g.gameMode); } catch (IllegalAccessException e) { throw new IllegalStateException(e); } }
         private static final java.lang.reflect.Field WAITS; static { try { WAITS = net.minecraft.server.level.ServerPlayerGameMode.class.getDeclaredField("hasDelayedDestroy"); WAITS.setAccessible(true); } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); } }
         /** He had it down on a block till now, and that one stands. */
         boolean digs() { return at != null; }
         /** Each tick, after his keys. */
-        void tick(ClaudeEntity g) { if (!held) off(g); held = false; if (wait > 0) wait--; }
+        void tick(ClaudeEntity g, Keys k) {
+            if (!held) { off(g); if (keeps && wait > 0 && k.hit == null && k.use == null && !g.isUsingItem() && g.pick(g.blockInteractionRange(), 1, false).getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && Client.of(g).asks(0, InteractionHand.MAIN_HAND)) { wait--; g.swing(InteractionHand.MAIN_HAND); } } held = false; // (the pause after a block runs only with the button down on one: he keeps it down that long)
+        }
         private void off(ClaudeEntity g) { if (at != null) Keys.left(g, Action.ABORT_DESTROY_BLOCK, at, net.minecraft.core.Direction.UP); at = null; }
     }
 }

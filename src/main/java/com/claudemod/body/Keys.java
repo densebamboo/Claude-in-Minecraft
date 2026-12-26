@@ -85,7 +85,7 @@ public final class Keys {
         if (look != null) { Vec3 d = look.subtract(p.getEyePosition()); yaw = yaw(p, look); pitch = (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())); }
         else if (go) { yaw = way; pitch = 0; }
         if (go && !exact) { float rel = Mth.wrapDegrees(way - yaw); yaw += rel - Math.round(rel / 45) * 45; }
-        p.setYRot(yaw); p.setYHeadRot(yaw); p.setXRot(Mth.clamp(pitch, -90, 90)); if (look == null || !exact) offEndermen(p);
+        p.setYRot(yaw); p.setYHeadRot(yaw); p.setXRot(Mth.clamp(pitch, -90, 90)); if (p.getVehicle() != null) p.getVehicle().onPassengerTurned(p); /* (Entity.turn: in a boat no eyes go farther round than 105 degrees) */ if (look == null || !exact) offEndermen(p);
         if (hit != null && !using) { // (vanilla: a click while the right button is down is lost, so a hit comes the tick after it's let go. A hotbar key and a click go in one tick: with the old item's damage and charge, and what the new one does; stage 3510)
             if (hit instanceof Player) hit = null; else if (sweeps(p, hit) != null) { jump = true; hit = null; kept = SWEEPS; } // (off the ground no sword sweeps)
             Vec3 eye = p.getEyePosition(), at = eye.add(p.getLookAngle()); Entity on = hit == null ? null : on(p, eye, at, hit); var plant = hit == null || on != null ? null : plant(p, eye, at);
@@ -127,12 +127,13 @@ public final class Keys {
     private void feet(ServerPlayer p, Vec3 dir, float yaw, boolean using) {
         double r = p.getBbWidth() * 0.35; out(p, p.getX() - r, p.getZ() + r); out(p, p.getX() - r, p.getZ() - r); out(p, p.getX() + r, p.getZ() - r); out(p, p.getX() + r, p.getZ() + r);
         boolean go = dir != Vec3.ZERO; int turn = go ? Math.round(Mth.wrapDegrees(yaw(dir) - yaw) / 45) : 0; // (eighths of a turn from the way he faces)
-        float ahead = !go ? 0 : Math.signum(Math.round(Mth.cos(turn * Mth.PI / 4) * 10)), left = !go ? 0 : -Math.signum(Math.round(Mth.sin(turn * Mth.PI / 4) * 10)), slow = (p.isShiftKeyDown() /* (the key of the tick before: LocalPlayer.aiStep looks at how he stands before it reads the keys) */ || low(p)) && !p.isSwimming() ? (float) p.getAttributeValue(Attributes.SNEAKING_SPEED) : 1, pace = (using && !p.isPassenger() ? 0.2f : 1) * slow;
+        float ahead = !go ? 0 : Math.signum(Math.round(Mth.cos(turn * Mth.PI / 4) * 10)), left = !go ? 0 : -Math.signum(Math.round(Mth.sin(turn * Mth.PI / 4) * 10)), slow = (p.isShiftKeyDown() /* (the key of the tick before: LocalPlayer.aiStep looks at how he stands before it reads the keys) */ || low(p)) && !p.isSwimming() && !p.getAbilities().flying ? (float) p.getAttributeValue(Attributes.SNEAKING_SPEED) : 1, pace = (using && !p.isPassenger() ? 0.2f : 1) * slow;
         if (p.isSprinting() && !sprint && ahead > 0) ahead = 0; // (a sprint that's on ends with W, not with its own key: a tick without. S ends it as it's pressed)
         boolean jump = this.jump, low = p.isPassenger() ? off : sneak; float[] mods = Client.of(p).steps(left * slow, ahead * slow, jump, low); if (mods != null) { left = mods[0] / slow; ahead = mods[1] / slow; jump = mods[2] != 0; low = mods[3] != 0; } // (what his mods made of his keys)
-        p.zza = ahead * pace; p.xxa = left * pace; if (low != p.isShiftKeyDown()) p.resetLastActionTime(); p.setShiftKeyDown(low); p.setJumping(jump); if (p.getControlledVehicle() instanceof net.minecraft.world.entity.vehicle.Boat b) b.setInput(left > 0, left < 0, ahead > 0, ahead < 0); // (LocalPlayer.rideTick)
-        boolean under = p.isEyeInFluid(net.minecraft.tags.FluidTags.WATER); /* (what a player's game reads as under water: his own isUnderWater is a tick older here) */ boolean run = ahead > 0 && canSprint(p) && (p.isSprinting() || sprint && (ahead * pace >= 0.8f || under) && !p.isFallFlying() && (!p.isPassenger() || p.getVehicle().canSprint())) && (p.isSwimming() ? p.isInWater() : !(p.horizontalCollision && !p.minorHorizontalCollision) && (!p.isInWater() || under)); if (run != p.isSprinting()) { p.resetLastActionTime(); p.setSprinting(run); } // (LocalPlayer.aiStep)
-        if (sneak && p.isInWater()) p.setDeltaMovement(p.getDeltaMovement().add(0, -0.04, 0)); // (the client sinks him: LivingEntity.goDownInWater)
+        p.zza = ahead * pace; p.xxa = left * pace; if (low != p.isShiftKeyDown()) p.resetLastActionTime(); p.setShiftKeyDown(low); if (p instanceof com.claudemod.entity.ClaudeEntity g) { g.flies(jump, low); g.winds(jump); } p.setJumping(jump); if (p.getControlledVehicle() instanceof net.minecraft.world.entity.vehicle.Boat b) b.setInput(left > 0, left < 0, ahead > 0, ahead < 0); // (LocalPlayer.rideTick)
+        boolean wet = p.isInWater() || p.isInFluidType((f, high) -> p.canSwimInFluidType(f)), under = p.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) || p.canStartSwimming(); /* (what a player's game reads as under water: his own isUnderWater is a tick older here) */
+        boolean run = p.isSprinting() && p.isSwimming() ? wet && (ahead > 0 && fed(p) || p.onGround() || low) /* (flat on the bottom he stays so without W) */ : ahead > 0 && canSprint(p) && (p.isSprinting() || sprint && (ahead * pace >= 0.8f || under) && !p.isFallFlying() && (!p.isPassenger() || p.getVehicle().canSprint())) && !(p.horizontalCollision && !p.minorHorizontalCollision) && (!wet || under); if (run != p.isSprinting()) { p.resetLastActionTime(); p.setSprinting(run); } // (LocalPlayer.aiStep)
+        var in = p.isInWater() ? net.neoforged.neoforge.common.NeoForgeMod.WATER_TYPE.value() : p.getMaxHeightFluidType(); if (low && !in.isAir() && p.canSwimInFluidType(in) && p.isAffectedByFluids()) p.sinkInFluid(in); // (the client sinks him)
     }
     /** What's left of that way in the tick W is let go of to end a sprint: sideways and back he goes on. */
     static Vec3 freed(Vec3 way, Float yaw) { int turn = yaw == null ? 0 : Math.round(Mth.wrapDegrees(yaw(way) - yaw) / 45); return turn == 0 ? null : Math.abs(turn) > 1 ? way : Vec3.directionFromRotation(0, yaw + 90 * turn); }
@@ -142,9 +143,13 @@ public final class Keys {
     static float yaw(ServerPlayer p, Vec3 look) { Vec3 d = look.subtract(p.getEyePosition()); return d.horizontalDistanceSqr() > 1e-8 ? yaw(d) : p.getYRot(); }
     static float yaw(Vec3 way) { return (float) Math.toDegrees(Math.atan2(-way.x, way.z)); }
     /** He'd sprint with that key: what's in use and blindness keep one from starting, and end none that's on (LocalPlayer.aiStep). */
-    static boolean canSprint(ServerPlayer p) { return p.isSprinting() ? p.getFoodData().getFoodLevel() > 6 : fit(p) && !p.isUsingItem(); }
+    static boolean canSprint(ServerPlayer p) { return p.isSprinting() ? fed(p) : fit(p) && !p.isUsingItem(); }
+    /** How high what he sits on leaps, of a hundred, once the jump key has been down for that many ticks more (LocalPlayer.aiStep). */
+    public static int up(int t) { return (int) ((t < 10 ? t * 0.1f : 0.8f + 0.2f / (t - 9)) * 100); }
+    /** Hunger keeps nobody from it on a mount, or who may fly (LocalPlayer.hasEnoughFoodToStartSprinting). */
+    private static boolean fed(ServerPlayer p) { return p.isPassenger() || p.getFoodData().getFoodLevel() > 6 || p.mayFly(); }
     /** The same but for what's in his hand this moment: a way is for longer than a meal, or a shield put up. */
-    static boolean fit(ServerPlayer p) { return p.getFoodData().getFoodLevel() > 6 && !p.hasEffect(MobEffects.BLINDNESS); }
+    static boolean fit(ServerPlayer p) { return fed(p) && !p.hasEffect(MobEffects.BLINDNESS); }
 
     /** What of it a click or an arrow lands on: what's made of parts is struck on one of those, the dragon best on her head (all of a blow; a quarter anywhere else). */
     static Entity part(Vec3 eye, Entity e) { var all = e.getParts(); return all == null || all.length == 0 ? e : e instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon d ? d.head : java.util.Arrays.stream(all).min(java.util.Comparator.comparingDouble(x -> x.distanceToSqr(eye))).get(); }
@@ -179,8 +184,10 @@ public final class Keys {
         return 20 / speed[0] < 10 ? 1 : left(p, e); // (the old item's blow goes along with the swap for nothing where the new one has to charge anyway; where it's ready the next tick, a mod's doing, that blow would only make it red for ten; stage 3514)
     }
     static int left(ServerPlayer p, Entity e) { if (smash(p, e) >= 0) return 0; float c = p.getAttackStrengthScale(0.5f); return Math.max(c > 0.999f ? 0 : (int) Math.ceil((1 - c) * p.getCurrentItemAttackStrengthDelay()), e instanceof LivingEntity l && l.getLastDamageSource() instanceof net.minecraft.world.damagesource.DamageSource d && d.getEntity() instanceof Player ? l.hurtTime : 0); }
+    /** His eyes get round to it: in a boat not behind him (Boat.onPassengerTurned). shortcut: a mod's seat with a limit of its own is known by no number, a blow from it finds nothing and says so. */
+    static boolean faces(Entity p, Vec3 at) { return !(p.getVehicle() instanceof net.minecraft.world.entity.vehicle.Boat b) || Math.abs(Mth.wrapDegrees(yaw(at.subtract(p.getEyePosition())) - b.getYRot())) <= 105; }
     /** A click gets to it, the client's own rule; or gets the grass out of the way first. */
-    public static boolean reaches(ServerPlayer p, Entity e) { Vec3 eye = p.getEyePosition(), at = aim(p, eye, e); return eye.closerThan(near(eye, e), p.entityInteractionRange()) && (on(p, eye, at, e) != null || open(p, eye, at) && plant(p, eye, at) != null); }
+    public static boolean reaches(ServerPlayer p, Entity e) { Vec3 eye = p.getEyePosition(), at = aim(p, eye, e); return faces(p, at) && eye.closerThan(near(eye, e), p.entityInteractionRange()) && (on(p, eye, at, e) != null || open(p, eye, at) && plant(p, eye, at) != null); }
     static boolean open(Entity p, Vec3 from, Vec3 to) { return com.claudemod.entity.life.FarSight.there(p.level(), net.minecraft.core.BlockPos.containing(from), net.minecraft.core.BlockPos.containing(to)) && p.level().clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS; }
 
     /** The slot of what makes a blow of his fall (a mace, by the game's own question to each item), or -1. It asks for no charge, so he swaps to it in the tick of the blow. It throws whoever stands within 3.5 of the one it hits: not beside a person. (Stage 3511) */

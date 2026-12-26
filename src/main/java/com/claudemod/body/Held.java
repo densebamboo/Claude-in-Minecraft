@@ -24,7 +24,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.HasCustomInventoryScreen;
 import net.minecraft.world.entity.OwnableEntity;
-import net.minecraft.world.entity.PlayerRideableJumping;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.*;
@@ -93,13 +92,13 @@ public final class Held implements Move {
             if (all().anyMatch(h -> WHEEL.keySet().stream().anyMatch(h.keys::contains)) && !c.wheels()) { c.reading(++waits); return null; }
             from = g.position(); yaw = g.getYRot(); pitch = g.getXRot(); lead = lead(); note(g, c);
         }
-        top = Math.max(top, g.getY()); if (then != null && n >= lead + hold && !off && !Window.up(g) && !(missed() && mine.kept == Keys.SWEEPS && air < 20) && (click == null || !then.keys.contains("use"))) next(g);
+        top = Math.max(top, g.getY()); if (then != null && n >= lead + hold && !off && !Window.up(g) && !(missed() && mine.kept == Keys.SWEEPS && air < 20) && (click == null || !then.keys.contains("use"))) { if (n == lead + hold && (then.keys.stream().anyMatch(keys::contains) || then.mods.stream().anyMatch(mods::contains))) { n++; return null; } next(g); } // (the same key again: it comes up first, "jump; jump" is two presses)
         boolean down = since < 0 && !off && n < lead + hold && !(n > lead && Window.up(g)); /* (a window that opens takes every key off him) */ Vec3 look = aim(g);
         if (!down && since < 0 && missed() && mine.kept == Keys.SWEEPS && air++ < 20 && aimed(g, look) instanceof EntityHitResult h && h.getEntity() == foe) { k.look = look; k.exact = true; left(g, k, h, false); return null; } // (one press, and his sword would have swept somebody beside it: his body jumps first, then the blow goes out)
-        if (down) press(g, k, c, look); else if (since < 0) { since = 0; if (keys.contains("jump") && g.getControlledVehicle() instanceof PlayerRideableJumping j && j.canJump() && j.getJumpCooldown() == 0) { int up = Ride.up(n - lead - 1); k.work = () -> { j.onPlayerJump(up); j.handleStartJump(up); }; } } // (LocalPlayer.aiStep: as high as the key was held)
+        if (down) press(g, k, c, look); else if (since < 0) since = 0;
         if (click != null) { Runnable first = k.work; k.work = null; End e = click.tick(g, k); if (first != null) { Runnable then = k.work; k.work = first; if (then != null) also(k, then); } if (down || k.look == null) k.look = look; if (e != null) { click = null; if (said.size() < 6 && !said.contains(e.says())) said.add(e.says()); note(g, c); } }
         if (down) { n++; return null; }
-        if (click != null || !c.sync() || ++since < 4 || !g.onGround() && !g.isInWater() && !g.onClimbable() && !g.isPassenger() && !g.isFallFlying() && ++air < 100) return null; // (what came of it he knows once he's down again)
+        if (click != null || !c.sync() || ++since < 4 || !g.onGround() && !g.isInWater() && !g.onClimbable() && !g.isPassenger() && !g.isFallFlying() && !g.getAbilities().flying && ++air < 100) return null; // (what came of it he knows once he's down again)
         String up = said.stream().anyMatch(s -> s.contains("OPEN: ")) ? "" : Window.see(g, this); return up == null ? null : (end = over(g, c, up));
     }
     private void note(ClaudeEntity g, Client c) { had = Job.names(g); levels = g.experienceLevel; health = g.getHealth(); c.sent.clear(); c.told.clear(); }
@@ -107,7 +106,7 @@ public final class Held implements Move {
     private void press(ClaudeEntity g, Keys k, Client c, Vec3 look) {
         k.look = look; k.exact = true; k.sneak = k.off = keys.contains("sneak"); k.sprint = keys.contains("sprint"); for (int i = 0; i < 9; i++) if (n == 0 && keys.contains("hotbar." + (i + 1))) k.slot = i;
         if (n < lead) return; boolean first = n == lead; k.his = true; keys.forEach(c::hold);
-        if (keys.contains("jump") && !g.isPassenger()) { k.jump = true; if (first && !g.onGround() && !g.isInWater()) g.tryToStartFallFlying(); } // (LocalPlayer.aiStep: in the air that key opens what he glides with)
+        if (keys.contains("jump")) { k.jump = true; if (first && !g.isPassenger() && !g.onGround() && !g.isInWater() && !g.onClimbable()) g.tryToStartFallFlying(); } // (LocalPlayer.aiStep: in the air that key opens what he glides with)
         int ahead = (keys.contains("forward") ? 1 : 0) - (keys.contains("back") ? 1 : 0), side = (keys.contains("right") ? 1 : 0) - (keys.contains("left") ? 1 : 0);
         if (ahead != 0 || side != 0) { Vec3 way = Vec3.directionFromRotation(0, Keys.yaw(g, look) + (float) Math.toDegrees(Math.atan2(side, ahead))); String drop = k.sneak || k.jump || !g.onGround() || g.isInWater() || g.isPassenger() ? "" : Fight.drop(g, g.position().add(way.scale(0.5)));
             if (drop.isEmpty()) k.walk = way; else { off = true; no.add("you let go at the edge, " + drop + ": with jump held too you'd go over it"); return; } }
@@ -132,7 +131,7 @@ public final class Held implements Move {
         if (!(on instanceof BlockHitResult h) || h.getType() == HitResult.Type.MISS) { if (first) also(k, () -> { Client c = Client.of(g); if (!c.asks(0, InteractionHand.MAIN_HAND)) return; c.tells(new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickEmpty(g), true); g.swing(InteractionHand.MAIN_HAND); }); return; }
         BlockPos p = h.getBlockPos(); if (!p.equals(mark)) { mark = p; was = g.level().getBlockState(p); String whose = Body.stays(g, p); if (whose != null) { no.add(it() + " is " + whose + " and stands as it was"); off = p.equals(at); mark = null; return; } }
         var stands = Harm.on(g, p); if (stands != null) { no.add(stands.getName().getString() + " stands on " + it()); return; }
-        k.on = p; also(k, () -> Body.of(g).left.hold(g, h));
+        k.on = p; also(k, () -> Body.of(g).left.hold(g, h, first));
     }
     /** His last blow never went out: Keys took it back. */
     private boolean missed() { return mine != null && mine.hit == null; }

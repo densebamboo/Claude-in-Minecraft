@@ -686,6 +686,18 @@ public class ClaudeEntity extends ServerPlayer {
     /** A current takes the copy along as it does him. */
     @Override protected boolean updateInWaterStateAndDoFluidPushing() { if (!own) return super.updateInWaterStateAndDoFluidPushing(); served(() -> super.updateInWaterStateAndDoFluidPushing()); wet = wasTouchingWater; float fell = fallDistance; boolean in = super.updateInWaterStateAndDoFluidPushing(); fallDistance = fell; return in; } private boolean wet;
     /** A sprint begun in this tick swims from the next on: a player's game looks whether they swim before it reads the keys. */
+    /** Who may fly like in creative (a mod's ring, an attribute) is up by two presses of the jump key within 7 ticks, and down by two more or by touching the ground; jump and crouch take him higher and lower (LocalPlayer.aiStep). */
+    public void flies(boolean jump, boolean sneak) {
+        var a = getAbilities(); if (a.flying && onGround()) { a.flying = false; onUpdateAbilities(); }
+        if (jump && !jumping && mayFly()) { if (jumpTriggerTime == 0) jumpTriggerTime = 7; else if (!isSwimming()) { jumpTriggerTime = 0; a.flying = !a.flying; if (a.flying && onGround()) jumpFromGround(); onUpdateAbilities(); } }
+        if (a.flying && jump != sneak) setDeltaMovement(getDeltaMovement().add(0, (jump ? 3 : -3) * a.getFlyingSpeed(), 0));
+    }
+    /** On what leaps at his word (a horse, a camel, a mod's) the jump key winds it up as long as it's down, and it leaps as he lets go. Before his key of this tick is set (LocalPlayer.aiStep). */
+    public void winds(boolean jump) {
+        if (!(getControlledVehicle() instanceof net.minecraft.world.entity.PlayerRideableJumping j) || !j.canJump() || j.getJumpCooldown() != 0) return;
+        if (jump) wound = jumping ? wound + 1 : 0; else if (jumping) { int up = com.claudemod.body.Keys.up(wound); j.onPlayerJump(up); if (up > 0) j.handleStartJump(up); }
+    }
+    private int wound;
     private boolean ran, crept; @Override public void updateSwimming() { boolean runs = isSprinting(); if (ran == runs) { super.updateSwimming(); return; } setSharedFlag(3, ran); super.updateSwimming(); setSharedFlag(3, runs); }
     /** His own game reads how deep he's in again in the middle of a step, and a current he comes into takes him along from there (LivingEntity.checkFallDamage, which a ServerPlayer leaves out): the first jump in lava goes by it. */
     @Override protected void checkFallDamage(double y, boolean ground, net.minecraft.world.level.block.state.BlockState s, net.minecraft.core.BlockPos at) { if (own && !isInWater() && updateFluidHeightAndDoFluidPushing(net.minecraft.tags.FluidTags.WATER, 0.014)) wasTouchingWater = true; }

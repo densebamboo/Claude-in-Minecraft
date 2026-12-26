@@ -33,13 +33,14 @@ final class Fly implements Move {
     @Override public String now() { return "flying to " + Job.xyz(to.get()); }
     @Override public End tick(ClaudeEntity g, Keys k) {
         BlockPos at = to.get(); if (goal == null || !at.equals(named) || g.tickCount % 10 == 0) { named = at; goal = ground(g, at); } Vec3 p = g.position(), way = Vec3.atBottomCenterOf(goal).subtract(p); double d = way.horizontalDistance(), h = Math.max(0.1, p.y - goal.getY()); float there = Ride.yaw(way); int slot = rocket(g); int more = g.getInventory().items.stream().filter(Fly::rocket).mapToInt(ItemStack::getCount).sum(); had = Math.max(had, more); String on = had == more ? "" : ", " + (had - more) + " firework rocket(s) used";
+        if (g.mayFly() && !g.isFallFlying()) return hover(g, k, way, d);
         if (!g.isFallFlying()) {
             boolean stands = g.onGround() || g.isInWater(); double far = reach(0.28, 0, h + 1.2, 0); boolean short_ = far + within < d; if (flew && stands) { if (d <= within) return End.done("you're down at " + Job.xyz(g.blockPosition()) + on); if (++downs > 5 || short_ && (slot < 0 || d < 80)) return End.cant("you came down at " + Job.xyz(g.blockPosition()) + ", " + Math.round(d) + " short of it" + on); flew = false; tries = 0; } // (on a roof or a hilltop: off again)
             if (!g.getItemBySlot(EquipmentSlot.CHEST).canElytraFly(g)) return End.cant("you wear no elytra that still carries you"); Vec3 dir = Vec3.directionFromRotation(0, there); k.walk = dir;
             if (stands) {
                 if (far + more * EACH + within < d) return End.cant("from up here you'd glide about " + Math.round(far) + " blocks" + (more == 0 ? "" : ", and about " + EACH + " more with each of your " + more + " firework rockets") + ", and it's " + Math.round(d) + ": from higher up, or with " + (more == 0 ? "" : "more ") + "firework rockets on you, you'd get there"); if (short_ && d < 80) return End.cant("it's " + Math.round(d) + " off and you're not high enough to glide there; a rocket would carry you past it");
                 if (++tries > 100) return End.cant("you don't get off the ground here: jump off where nothing is in front of you"); if (short_ && g.getInventory().selected != slot) { k.walk = Vec3.ZERO; k.slot = slot; return null; } k.sprint = k.jump = true;
-            } else if (g.getDeltaMovement().y < 0 && g.tryToStartFallFlying()) flew = true; // (the jump key once more, in the air)
+            } else if (g.getDeltaMovement().y < 0 && !g.onClimbable() && g.tryToStartFallFlying()) flew = true; // (the jump key once more, in the air)
             return null;
         }
         Vec3 v = g.getDeltaMovement(); double pace = v.horizontalDistance(), far = reach(pace, v.y, h, 0), pitch = 0; int turn = 0;
@@ -51,6 +52,22 @@ final class Fly implements Move {
         double best = pitch; int off = turn, most = -1; search: for (int o : TURNS) for (int u : UP) { int free = free(g, v, pitch - u, there + turn + o, burns, goal); if (free > most) { most = free; best = pitch - u; off = turn + o; } if (free >= AHEAD) break search; }
         k.look = g.getEyePosition().add(Vec3.directionFromRotation((float) best, there + off).scale(8)); k.exact = true; return null;
     }
+
+    /** As in creative, where something lets him: up, straight there, over what's in the way (under a roof round it), and down. shortcut: from under a roof he finds only what a turn to the side leads out of. */
+    private End hover(ClaudeEntity g, Keys k, Vec3 way, double d) {
+        if (!g.getAbilities().flying) {
+            if (flew) { if (d <= within) return End.done("you're down at " + Job.xyz(g.blockPosition())); flew = false; if (++downs > 5) return End.cant("you came down at " + Job.xyz(g.blockPosition()) + ", " + Math.round(d) + " short of it"); }
+            k.jump = g.tickCount % 2 == 0; return ++tries > 60 ? End.cant("you don't get off the ground here") : null; // (the jump key twice)
+        }
+        flew = true; AABB box = g.getBoundingBox(); Vec3 dir = Vec3.directionFromRotation(0, Ride.yaw(way)); double glides = g.getDeltaMovement().horizontalDistance() / 0.09; /* (it leaves him 0.91 of it a tick) */ boolean open = open(g, box, dir, Math.min(d, 14)); k.look = g.getEyePosition().add(dir.scale(8));
+        if (d < best - 0.5) { best = d; since = g.tickCount; } else if (d > 0.4 && g.tickCount - since > 300) return End.cant("you get no closer than " + Math.round(best) + " blocks, you're at " + Job.xyz(g.blockPosition()) + " on the wing: something is in front of you and over you");
+        if (d < 0.4 || d <= within && !open) { k.sneak = true; return g.isInWater() ? End.done("you're down at " + Job.xyz(g.blockPosition()) + ", in the water") : null; }
+        boolean up = g.level().noCollision(g, box.move(0, 1, 0)); if (up && (!open || way.y > -0.2)) { k.jump = true; if (!open) return null; }
+        if (!open) for (int o : TURNS) { Vec3 side = Vec3.directionFromRotation(0, Ride.yaw(way) + o); if (open(g, box, side, 3)) { k.walk = side; return null; } }
+        if (glides < d) k.walk = dir; k.sprint = d > 20; return null;
+    }
+    private double best = 1e9; private int since;
+    private static boolean open(ClaudeEntity g, AABB box, Vec3 dir, double far) { for (double n = Math.min(1, far); n <= far; n++) if (!g.level().noCollision(g, box.move(dir.scale(n)))) return false; return true; }
 
     /** The ground there, as far as he has seen it: a height is easily named a few blocks off. Not seen yet: as it was named, till he comes closer. */
     private static BlockPos ground(ClaudeEntity g, BlockPos at) {

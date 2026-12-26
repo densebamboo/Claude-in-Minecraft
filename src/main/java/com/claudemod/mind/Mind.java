@@ -399,11 +399,11 @@ public final class Mind {
     private int deaf; // (till when nobody listened: what he heard before that is no hole)
     /** What his ears wrote down and he has no word of a second later: a hole between the two, for the log, and red in the scenes (Told), as Body.own is for what his body does. */
     private void untold() { if (!com.claudemod.body.Body.on()) deaf = g.tickCount; else if (g.tickCount % 20 == 0) for (var c : com.claudemod.entity.life.Perception.lately(g)) if (c.tick() > deaf && caught.stream().noneMatch(k -> same(k, com.claudemod.entity.life.Perception.name(c.sound()), BlockPos.containing(c.at())))) ClaudeMod.LOGGER.info("[Claude mind] untold: {} at {}, {} off (Mind.untold)", c.sound(), Job.xyz(BlockPos.containing(c.at())), (int) c.at().distanceTo(g.position())); }
-    /** What stands in his line about himself and is danger: he hears of it as it begins, once it has lasted a second, unless an answer has just said so (Tools.you). A good effect, as it's about to end. */
+    /** What stands in his line about himself and is danger: he hears of it as it begins, once it has lasted a second, unless an answer has just said so (Tools.you). A good effect, as it's about to end; that he may fly, as something lets him. */
     private final Map<String, Integer> lasts = new HashMap<>();
     private void begins() {
         if (!com.claudemod.body.Body.on() || g.tickCount % 5 != 0 || g.isDeadOrDying()) return; var now = Tools.now(g);
-        now.forEach((k, s) -> { int n = lasts.merge(k, 1, Integer::sum); if ((k.startsWith("~") ? lasts.containsKey(k.substring(1)) : k.startsWith("!") && n >= 4) && !warned("now " + k)) event("[body]" + s, true); }); lasts.keySet().retainAll(now.keySet());
+        now.forEach((k, s) -> { int n = lasts.merge(k, 1, Integer::sum); if ((k.startsWith("~") ? lasts.containsKey(k.substring(1)) : (k.startsWith("!") || k.equals("fly")) && n >= 4) && !warned("now " + k)) event("[body]" + s, true); }); lasts.keySet().retainAll(now.keySet());
     }
     /** He has seen that block there and was told. */
     public void saw(net.minecraft.world.level.block.Block k, BlockPos q) { kinds.computeIfAbsent(g.level().dimension(), w -> new java.util.HashMap<>()).put(k, q); shown.add(q.asLong()); com.claudemod.body.Body.saw(g, q); }

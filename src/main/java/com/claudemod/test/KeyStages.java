@@ -69,6 +69,7 @@ final class KeyStages {
         java.util.function.Supplier<String> stands = () -> level.getBlockState(by).is(Blocks.DIRT) ? null : "the dirt is gone";
         return List.of(
             new Try("the right button, taken before the lever gets it", "key", "\"what\":\"use\",\"at\":" + xyz(by), () -> { with.apply(Items.ECHO_SHARD).run(); level.setBlock(by, lever, 2); }, s -> level.getBlockState(by).getValue(net.minecraft.world.level.block.LeverBlock.POWERED) ? "the lever is thrown" : ran("right 1")),
+            new Try("a plain click on a lever, with a hook behind a check it doesn't get past", "use", "\"on\":" + xyz(by), () -> { with.apply(Items.AIR).run(); level.setBlock(by, lever, 2); }, s -> !level.getBlockState(by).getValue(net.minecraft.world.level.block.LeverBlock.POWERED) ? "the lever isn't thrown" : s.contains("not sent") ? "he's told of a message no player's game would send" : ran()),
             new Try("the left one, taken before he digs", "key", "\"what\":\"attack\",\"at\":" + xyz(by) + ",\"seconds\":2", dirt.apply(Items.ECHO_SHARD), s -> stands.get() != null ? stands.get() : OtherModSends.RAN.isEmpty() || !OtherModSends.RAN.stream().allMatch("left 1"::equals) ? ran("left 1") : null),
             new Try("a block picked out with the right button", "key", "\"what\":\"use\",\"at\":" + xyz(by), dirt.apply(Items.NAUTILUS_SHELL), s -> ran("picked 1")),
             new Try("and let go with the left", "key", "\"what\":\"attack\",\"at\":" + xyz(by), OtherModSends.RAN::clear, s -> stands.get() != null ? stands.get() : ran("dropped 0")),

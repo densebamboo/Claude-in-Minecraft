@@ -102,6 +102,7 @@ public final class Mods {
     }
     private static Set<String> under(String cls) { Set<String> out = new HashSet<>(); Deque<String> grow = new ArrayDeque<>(List.of(cls)); while (!grow.isEmpty()) for (String k : kids.getOrDefault(grow.poll(), List.of())) if (out.add(k)) grow.add(k); return out; }
 
+    /** bare: nothing of it can be run by itself. */
     private record Meth(String in, String name, String desc, boolean stat, boolean bare, Set<String> calls, Set<String> hands, Set<String> fields, boolean[] window) {
         String key() { return in + "." + name + desc; } String[] by() { return new String[] {in, name, desc}; }
         boolean takes(String type) { for (Type t : Type.getArgumentTypes(desc)) if (t.getSort() == Type.OBJECT && t.getInternalName().startsWith(type)) return true; return false; }
@@ -113,7 +114,8 @@ public final class Mods {
         for (var e : home.entrySet()) { if (e.getValue() != f) continue; byte[] b = bytes(e.getKey()); if (b == null) continue;
             try { new ClassReader(b).accept(new ClassVisitor(Opcodes.ASM9) { String in;
                 @Override public void visit(int v, int a, String n, String s, String up, String[] i) { in = n; if (up != null) sup.put(n, up); }
-                @Override public MethodVisitor visitMethod(int a, String n, String d, String s, String[] x) { Meth m = new Meth(in, n, d, (a & Opcodes.ACC_STATIC) != 0, (a & Opcodes.ACC_ABSTRACT) != 0, new LinkedHashSet<>(), new HashSet<>(), new HashSet<>(0), new boolean[1]); all.put(m.key(), m);
+                /** A hook (mixin): it's handed what the method it goes into has, the event too, but it only runs there, behind what stands before it. By itself it's no listener. shortcut: what a hook adds to another mod's code isn't run on his side at all, till Paper puts them in. */ boolean hook; @Override public org.objectweb.asm.AnnotationVisitor visitAnnotation(String d, boolean seen) { hook |= d.equals("Lorg/spongepowered/asm/mixin/Mixin;"); return null; }
+                @Override public MethodVisitor visitMethod(int a, String n, String d, String s, String[] x) { Meth m = new Meth(in, n, d, (a & Opcodes.ACC_STATIC) != 0, (a & Opcodes.ACC_ABSTRACT) != 0 || hook, new LinkedHashSet<>(), new HashSet<>(), new HashSet<>(0), new boolean[1]); all.put(m.key(), m);
                     return new MethodVisitor(Opcodes.ASM9) {
                         @Override public void visitMethodInsn(int op, String o, String k, String kd, boolean itf) { m.calls.add(o + "." + k + kd); }
                         @Override public void visitFieldInsn(int op, String o, String k, String kd) { if (op == Opcodes.GETFIELD && (o.equals(OPTIONS) && kd.equals("Lnet/minecraft/client/KeyMapping;") || o.equals(INPUT))) m.calls.add(HELD); if (!game(o)) m.fields.add((op == Opcodes.GETFIELD || op == Opcodes.GETSTATIC ? "<" : ">") + o + "." + k); }

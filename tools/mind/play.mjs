@@ -96,7 +96,7 @@ async function sit() {
     p.stdout.setEncoding('utf8').on('data', d => { buf += d; for (let n; p === c && (n = buf.indexOf('\n')) >= 0; buf = buf.slice(n + 1)) { let j; try { j = JSON.parse(buf.slice(0, n)); } catch { continue; } up ||= j.type === 'stream_event'; hear(j); } });
   }
   function takeBack(t = '') { // (t: what he has just heard as the answer to a wait, he hears it anew)
-    const p = c; begin(); p.kill('SIGKILL'); say('taken back: he only stood there'); idle = false; last = good; now = news(t, true); missed = news(heard); if (!/^(?!\[clock\])/m.test(missed)) missed = '';
+    const p = c; begin(); p.kill('SIGKILL'); say('taken back: he only stood there'); idle = false; last = good; now = news(t, true); missed = news(heard).split('\n').filter((l, i, a) => !l.startsWith('[clock]') || i && !a[i - 1].startsWith('[clock]')).join('\n');
     kept.since = [...was, ...kept.since.filter(l => spoken(l) && !was.includes(l))]; hold(); turnOver?.();
   }
   function hear(j) {

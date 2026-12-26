@@ -143,7 +143,7 @@ public final class Walk implements Move {
     public static long slice = 15_000_000;
     private End plan(ClaudeEntity g, boolean stands) {
         if (path != null) {
-            Along at = along(g.position()); if ((i = at.step) > 0) came = path.get(i - 1); Vec3 left = path.get(path.size() - 1).at().subtract(g.position());
+            Along at = along(g.position()); if ((i = at.step) > 0) came = path.get(i - 1); sunk = step(i).sunk; Vec3 left = path.get(path.size() - 1).at().subtract(g.position());
             if (stands && at.off > 1.3) { if (g.isInWater() || !rejoin(g)) anew(Math.round(10 * at.off) / 10.0 + " off it"); } // (knocked off it. A swim drifts: from where it has taken him)
             else if (stands && i >= path.size() - 2 && (ok != null && last && g.isInWater() ? left.length() < 0.1 /* (what he sees from there he doesn't 0.3 over it: there and at once off again, 200 s) */ : left.horizontalDistance() < 0.4 && Math.abs(left.y) < 0.6)) { if (ok != null && last && left.length() < 0.1 && !ok.test(g.position())) blind.add(BlockPos.containing(path.get(path.size() - 1).at())); bestAt = g.tickCount; if (next == null && g.tickCount >= wait) path = null; } // (at the end of it: on from here, or as soon as he's found the rest)
             if (path != null && stands && path.get(path.size() - 1).hurt > step(i).hurt && path.get(path.size() - 1).hurt - step(i).hurt >= Way.spare(g)) anew("he can't spare that fall now"); // (hit since he worked it out: that fall is more than he can spare now)
@@ -154,7 +154,7 @@ public final class Walk implements Move {
         if (path != null && stands && g.tickCount % 4 == 0) { var all = Cloud.bad(g); for (int n = i + 1; !all.isEmpty() && n < path.size() && n < i + 7; n++) if (Cloud.shuts(all, path.get(n - 1).at(), path.get(n).at()) != null) { anew("a cloud on it"); break; } }
         if (path == null && (!stands || g.tickCount < again)) return null;
         if (next == null) {
-            if (path == null) seek(g, Way.here(g), -1, came = null);
+            if (path == null) { Way.Step s = Way.here(g); s.sunk = sunk; seek(g, s, -1, came = null); }
             else if (!last && g.tickCount - soughtAt >= (i + 8 >= path.size() - 1 ? 5 : 30)) { boolean vain = aim != null && !aim.c.dug && Way.nothing(g, aim); int n = soughtAt < 0 && step(i + 1).c.dug ? i : Math.min(path.size() - 1, i + (vain ? 1 : 6)); if (vain) path = new ArrayList<>(path.subList(0, n + 1)); seek(g, path.get(n), n, vain ? null : n > 0 ? path.get(n - 1) : came); } // (i: he has just dug something out of the next step's way, and sees from here what's under it. Looking on from that step, the way down led back under his feet: 60 ticks for each step of a stair, not 45. vain: by now he sees that there's nothing for him where he's going to look, so from here, and back too if need be. From the end of it he laid six blocks out over the drop, and a second row on top of them to come back. And no further than that step: at a run he was past it before he knew his way, and went the whole length to look at nothing)
         }
         if (next == null || !next.run(path == null || i + 8 >= path.size() - 1 || path.get(Math.max(0, since)).cell().equals(edge) ? slice : 2_000_000) || !stands) return null; // (his keys in the air belong to the leap: new steps that led back turned him round over the gap, death 23)
@@ -202,7 +202,7 @@ public final class Walk implements Move {
         p.addAll(path.subList(n + 1, path.size())); path = p; i = 0; came = null; bestStep = -1; bestAt = g.tickCount; undone(); Body.why(g, "something moves you off your way to " + Job.xyz(goal), "off his way at {}, back onto it at {} (Walk.rejoin)", g.position(), Job.xyz(w.end.cell())); return true;
     }
     /** The step he came by to the one he's on. */
-    private Way.Step came;
+    private Way.Step came; private int sunk;
     /** Where he last looked down before he set the first block out from there. */
     private BlockPos edge;
     private Way.Back rear;

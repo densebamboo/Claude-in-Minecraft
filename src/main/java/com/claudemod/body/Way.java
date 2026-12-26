@@ -59,7 +59,7 @@ final class Way {
         boolean same(Cell o) { return kind == o.kind && door == o.door && low == o.low && Math.abs(floor - o.floor) < 0.01; }
     }
     static final class Step {
-        final int x, y, z; final Cell c; Step from; double cost, /** Of `cost`, what is price and not time: whom it leads him near. */ risk, left, air, /** On top of `left` where he hasn't seen: rock that may be there, and what he has lost looking. */ more, /** Health his falls have taken to here. */ hurt, /** In a `Back`: his ticks to there. */ mine; /** Blocks he has set to here: of those that stay anywhere, and of those that fall. */ int put, fell; boolean done, /** Past something dear, a wall say that somebody built. */ in;
+        final int x, y, z; final Cell c; Step from; double cost, /** Of `cost`, what is price and not time: whom it leads him near. */ risk, left, air, /** On top of `left` where he hasn't seen: rock that may be there, and what he has lost looking. */ more, /** Health his falls have taken to here. */ hurt, /** In a `Back`: his ticks to there. */ mine; /** What he has dropped to here at more than a step at a time and not come up again: nothing leads back up there. */ int sunk; /** Blocks he has set to here: of those that stay anywhere, and of those that fall. */ int put, fell; boolean done, /** Past something dear, a wall say that somebody built. */ in;
         Step(int x, int y, int z, Cell c) { this.x = x; this.y = y; this.z = z; this.c = c; }
         BlockPos cell() { return new BlockPos(x, y, z); }
         Vec3 at() { return new Vec3(x + 0.5, c.floor, z + 0.5); }
@@ -105,7 +105,7 @@ final class Way {
         stone = Dig.ticks(g, most, most.getDestroySpeed(l, goal), Dig.best(g, most)) + NEAT;
         body = Body.of(g); this.goal = goal; this.within = within; this.bad = bad; me = g.blockPosition(); safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE);
         Vec3 eye = g.getEyePosition(); eyes.add(eye); for (int k = 0; k < 4; k++) { Vec3 e = eye.add(k == 0 ? 0.79 : k == 1 ? -0.79 : 0, -0.35, k == 2 ? 0.79 : k == 3 ? -0.79 : 0); if (Perception.clear(l, eye, e) && !state(BlockPos.containing(e)).canOcclude()) eyes.add(e); } // (leaning over an edge, sneaking)
-        Step s = new Step(from.x, from.y, from.z, from.c.dug || from.c.set ? from.c : cell(from.x, from.y, from.z)); s.put = from.put; s.fell = from.fell; sore = s.hurt = from.hurt; if (s.c.kind == Kind.UNSEEN || s.c.kind == Kind.SHUT) { s.c.kind = Kind.STAND; s.c.floor = from.c.floor; }
+        Step s = new Step(from.x, from.y, from.z, from.c.dug || from.c.set ? from.c : cell(from.x, from.y, from.z)); s.put = from.put; s.fell = from.fell; s.sunk = from.sunk; sore = s.hurt = from.hurt; if (s.c.kind == Kind.UNSEEN || s.c.kind == Kind.SHUT) { s.c.kind = Kind.STAND; s.c.floor = from.c.floor; }
         if (hands.foot && hands.lost == Double.POSITIVE_INFINITY && ok != null && within <= 6 && !there(s) && BlockPos.betweenClosedStream(goal.offset(-6, -6, -6), goal.offset(6, 6, 6)).noneMatch(p -> { Cell c = cell(p.getX(), p.getY(), p.getZ()); return c.kind != Kind.UNSEEN && c.kind != Kind.AIR && c.kind != Kind.SHUT && there(new Step(p.getX(), p.getY(), p.getZ(), c)); })) blind = over = true;
         leaves = cell(goal.getX(), goal.getY(), goal.getZ()).out; Kind there = cell(goal.getX(), goal.getY(), goal.getZ()).kind; seen = there != Kind.UNSEEN;
         if (within < 1 && there == Kind.SHUT && built() != null) { sealed = true; this.hands = new Hands(true, 0, 0, 0, 0, 0, hands.full); } // (round it there's no way here, so any price was paid: he dug his own post to stand in it. `dig` is his to say)
@@ -113,7 +113,7 @@ final class Way {
         if (cave) while (y < top && cell(goal.getX(), y + 1, goal.getZ()).open()) y++;
         if (cave || !hands.foot) while (++y < top && ((o = cell(goal.getX(), y, goal.getZ()).kind) == Kind.SHUT || o == Kind.UNSEEN && (!cave || last > 0))) { n++; if (o == Kind.SHUT) { rock += n * (last = price(goal.getX(), y, goal.getZ())); n = 0; } } // (up from it to the first he knows is open; what he hasn't seen in between is like what he sees over it)
         if (seen && n > 0) rock += n * last;
-        if (lid = !(down = rock > 0) && !hands.foot) rock = over(me);
+        if (lid = !(down = rock > 0)) rock = over(me);
         Vec3 far = s.cell().getCenter().subtract(goal.getCenter()); int[] air = new int[(int) Math.max(Math.abs(far.x), Math.abs(far.z)) + 1];
         for (int i = 1; i < air.length; i++) { BlockPos p = BlockPos.containing(goal.getCenter().add(far.scale(i / (air.length - 1.0)))); air[i] = air[i - 1] + (cell(p.getX(), p.getY(), p.getZ()).kind == Kind.AIR && deadly(p.atY(Math.min(p.getY(), goal.getY()) - 1)) ? 1 : 0); } // (over ground as high as the goal he climbs down and walks: off a tower he set a bridge of eight)
         if (air[air.length - 1] <= hands.blocks) gulf = air;
@@ -257,6 +257,8 @@ final class Way {
         for (int y = p.getY() + 2; y < goal.getY(); y++) { Cell o = cell(p.getX(), y, p.getZ()); if (o.kind == Kind.UNSEEN || o.kind == Kind.SHUT && (o.why == null || !o.why.is(BlockTags.LEAVES))) return up * stone; }
         return up * RUN;
     }
+    /** The same from a spot he can't see yet; and what he drops on the way there he has to come up again by his own hands: 25 ticks a block of his, on foot by stairs he'd have to be let dig. (Main, 12-26: over open land he went down a hole 50 deep, ledge by ledge, each a little nearer than the way round its rim.) */
+    private double over(Step s) { int up = goal.getY() - s.y; return up < 3 ? 0 : Math.max(over(s.from.cell()), Math.min(up, s.sunk) * (hands.foot ? 3 * stone + RUN : 25)); }
     private double left(int x, int y, int z, Cell c, double stone, double rock) {
         double a = Math.abs(goal.getX() - x), b = Math.abs(goal.getZ() - z), up = goal.getY() - y, high = Math.abs(up), slant = Math.min(a + b, high);
         double dug = Math.max(0, slant * (3 * stone + RUN) + (a + b - slant) * (2 * stone + RUN) + (high - slant) * (up > 0 ? stone + 10 : 3 * stone + RUN) - (ok != null && c != null && c.dug ? 1 : within) * (2 * stone + RUN)); double open = gulf[(int) Math.min(gulf.length - 1, Math.max(a, b))], span = 7 + NEAT + fall(); if (c != null && c.dug) return dug + open * Math.max(0, span - 2 * stone - RUN); // (in rock he sees a thing from right beside it)
@@ -265,7 +267,7 @@ final class Way {
     }
     /** The ticks it'll take him in all, as far as he can tell (NEAT is a price, not time). */
     double time() {
-        double t = end.cost - end.risk + left(end.x, end.y, end.z, unseen() ? end.c : null, stone - NEAT, lid && unseen() && !end.c.dug && end.from != null ? over(end.from.cell()) : rock);
+        double t = end.cost - end.risk + left(end.x, end.y, end.z, unseen() ? end.c : null, stone - NEAT, lid && unseen() && !end.c.dug && end.from != null ? over(end) : rock);
         for (Step s = end; s.from != null; s = s.from) t -= neat(g, s); return t;
     }
     /** The same for the rest of a way, from that step on. */
@@ -341,7 +343,7 @@ final class Way {
         s = new Step(x, y, z, c); s.from = from; boolean falls = c.set && x == from.x && z == from.z && from.fell < hands.falls; s.put = from.put + (c.set && !falls ? 1 : 0); s.fell = from.fell + (falls ? 1 : 0); if (!bad.isEmpty() && bad.contains(key(from, s)) || pressed(g, hands.full, from, s)) return;
         c.blind = beside && c.set && (cell(x, y - 1, z).kind == Kind.UNSEEN || cell(x, y - 2, z).kind == Kind.UNSEEN || cell(x, y - 3, z).kind == Kind.UNSEEN);
         s.hurt = from.hurt + hurts; double risk = past(hands.full, from.at(), s.at()) + (beside && (c.set && deadly(new BlockPos(x, y - 1, z)) /* (into the lava itself too: ten blocks he laid through it, and what's under those he can't see) */ || c.loose && deadly(new BlockPos(x, y - 2, z))) ? fall() : 0) + harm(s.hurt) - harm(from.hurt); Step had = steps.get(k); if (risk == Double.POSITIVE_INFINITY || had != null && had.cost <= cost + risk) return;
-        s.in = from.in || c.dug && Math.max(price(x, y, z), price(x, y + 1, z)) >= KEPT; s.risk = from.risk + risk; s.cost = cost + risk; s.air = air; s.left = left(x, y, z, null, stone); if (c.kind == Kind.UNSEEN) { double on = past(hands.full, s.at(), goal.getCenter()); s.more = left(x, y, z, c, stone, lid && !c.dug ? over(from.cell()) : rock) - s.left + (c.dug ? from.in ? 0 : hands.idle /* (round a walled room in the rock he dug from one corner to the next, each as near as the last, three minutes on end: the longer he's no nearer, the less that wall keeps him out) */ : hands.lost + hands.vain * s.left /* (that much farther than it looks it has been so far: he looks round it, not on and on away from it) */) + (on < 1e9 ? on : 0); /* (round that corner stand two he has heard) */ } steps.put(k, s); open.add(s);
+        s.in = from.in || c.dug && Math.max(price(x, y, z), price(x, y + 1, z)) >= KEPT; s.risk = from.risk + risk; s.cost = cost + risk; s.air = air; s.sunk = from.y - y == 1 ? from.sunk : Math.max(0, from.sunk + from.y - y); s.left = left(x, y, z, null, stone); if (c.kind == Kind.UNSEEN) { double on = past(hands.full, s.at(), goal.getCenter()); s.more = left(x, y, z, c, stone, lid && !c.dug ? over(s) : rock) - s.left + (c.dug ? from.in ? 0 : hands.idle /* (round a walled room in the rock he dug from one corner to the next, each as near as the last, three minutes on end: the longer he's no nearer, the less that wall keeps him out) */ : hands.lost + hands.vain * s.left /* (that much farther than it looks it has been so far: he looks round it, not on and on away from it) */) + (on < 1e9 ? on : 0); /* (round that corner stand two he has heard) */ } steps.put(k, s); open.add(s);
     }
 
     // ------------------------------------------------------------------ with his hands

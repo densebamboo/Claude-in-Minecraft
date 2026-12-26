@@ -49,7 +49,7 @@ final class Tunnel implements Move {
             if (!in.has("from") && in.has("to_y")) { int y = in.get("to_y").getAsInt() - from.getY(); if (y < 0 && !solid(m.g, from.below())) from = from.below(); else if (y > 0 && solid(m.g, from) && !solid(m.g, from.above())) from = from.above(); } // (stairs that are there already: down or up the first step)
             BlockPos back = from.relative(way.getOpposite()); Tunnel was = Body.of(m.g).tunnel; boolean on = was != null && Stream.of(from, back, back.above()).anyMatch(was.path::contains);
             String side = on ? "" : Lane.side(m.g, from, way); if (!side.isEmpty()) Body.tell(m.g, side, true);
-            return new Tunnel(m.g, from, way, in.has("to_y") ? in.get("to_y").getAsInt() : null, in.has("length") ? in.get("length").getAsInt() : 0, in.has("width") ? in.get("width").getAsInt() : 2, in.has("height") ? in.get("height").getAsInt() : in.has("to_y") ? 4 : 3, in.has("torches") ? in.get("torches").getAsInt() : 6, on, on && in.has("from"), in.has("open") && in.get("open").getAsBoolean());
+            Tunnel t = new Tunnel(m.g, from, way, in.has("to_y") ? in.get("to_y").getAsInt() : null, in.has("length") ? in.get("length").getAsInt() : 0, in.has("width") ? in.get("width").getAsInt() : 2, in.has("height") ? in.get("height").getAsInt() : in.has("to_y") ? 4 : 3, in.has("torches") ? in.get("torches").getAsInt() : 6, on, on && in.has("from"), in.has("open") && in.get("open").getAsBoolean()); if (on) t.goes.addAll(was.goes); return t;
         });
 
     private final Direction way; private final Integer toY; private final int length, width, height, every; private boolean open;
@@ -131,6 +131,8 @@ final class Tunnel implements Move {
     /** The floor of a cell he has dug out too: he looks down over the edge before he steps in. */
     /** Ore in his way that gives him nothing: it stays, he hears of it and goes round it if there's room. (Broken with a pick that doesn't mine it, it's gone.) */
     private final Set<BlockPos> poor = new HashSet<>(); private String poorer = "";
+    /** Kinds of it he has sent himself on through: that holds for the tunnel, wherever the next call goes on in it. (Dragon run 12-25, 23:57:36) */
+    private final Set<net.minecraft.world.level.block.Block> goes = new HashSet<>();
     private boolean clear(ClaudeEntity g) { return cells(last()).noneMatch(p -> solid(g, p) && !poor.contains(p)); }
     private boolean sees(ClaudeEntity g, BlockPos p) { return Way.seen(g, p) || path.contains(p.above()); }
     private static boolean solid(ClaudeEntity g, BlockPos p) { return !g.level().getBlockState(p).getCollisionShape(g.level(), p).isEmpty(); }
@@ -140,31 +142,40 @@ final class Tunnel implements Move {
     /** What's to do in the row he's at and the two behind it, into `now`; false: nothing, on to the next. */
     private boolean next(ClaudeEntity g) {
         ServerLevel l = g.serverLevel(); Order mind = Body.order(g); BlockPos feet = last(); Vec3 eye = g.getEyePosition(); List<BlockPos> near = rows.subList(Math.max(0, rows.size() - 3), rows.size()), cells = near.stream().flatMap(this::cells).toList();
-        Comparator<BlockPos> nearest = Comparator.comparingDouble(p -> p.distToCenterSqr(eye));
         if (!rock && looked < rows.size()) { looked = rows.size(); List<BlockPos> free = cells(feet).filter(p -> !solid(g, p)).toList(); air.addAll(free); rock = free.isEmpty(); }
         if (runs(g)) return true; if (lake != null) { stops = End.cant(lake + ". " + says(g)); return true; }
-        for (BlockPos r : near) { var box = BoundingBox.encapsulatingPositions(cells(r).filter(p -> solid(g, p) && !poor.contains(p)).toList()).orElse(null); if (box == null) continue; /* (no more than that: a torch in the open part of it stays) */ if (digs < 0) digs = rows.size() - 1; now = new DigOut(new BlockPos(box.minX(), box.minY(), box.minZ()), new BlockPos(box.maxX(), box.maxY(), box.maxZ()), rows.size() > 1).way().leaves(poor); return true; }
+        for (BlockPos r : near) { var box = BoundingBox.encapsulatingPositions(cells(r).filter(p -> solid(g, p) && !poor.contains(p)).toList()).orElse(null); if (box == null) continue; /* (no more than that: a torch in the open part of it stays) */ if (digs < 0) digs = rows.size() - 1; now = new DigOut(new BlockPos(box.minX(), box.minY(), box.minZ()), new BlockPos(box.maxX(), box.maxY(), box.maxZ()), rows.size() > 1).way().leaves(poor, goes); return true; }
         if (digs < 0) return walk(g); // (nothing dug yet: it's open ground he goes over)
-        boolean airy = false; for (int x = 0; x < width; x++) { BlockPos f = feet.relative(right(), x).below(); if (open(g, f)) { if (fill(g, f, true) || fill(g, f.below(), true)) return true; airy = true; } } // (out in the open a step up hangs on the block under it)
+        boolean airy = false; for (int x = 0; x < width; x++) { BlockPos f = feet.relative(right(), x).below(); if (open(g, f)) { if (holes.contains(f) && (ore(g, eye) || peek(g) || shut(g, p -> cells(feet).noneMatch(p.above()::equals))) /* (that hole he made himself: first what else shows in it) */ || fill(g, f, true) || fill(g, f.below(), true)) return true; airy = true; } } // (out in the open a step up hangs on the block under it)
         if (airy && level()) return next(g);
-        boolean in = cells(feet).anyMatch(g.blockPosition()::equals), still = g.onGround() || g.isInWater() || g.onClimbable(); if (in && !still) return true; // (up in a jump for a drop he sees ore that he doesn't from the ground)
-        into.forEach(p -> Way.seen(g, p));
-        // all the ore he sees from here and can reach; out of his row, in the hole some left, only what that one goes on with
-        if (still) for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(eye).offset(-5, -5, -5), BlockPos.containing(eye).offset(5, 5, 5))) {
-            BlockState s = l.getBlockState(p); if (!s.is(Tags.Blocks.ORES) || left.containsKey(p) || path.contains(p) || ahead(p) || !in && Stream.of(Direction.values()).noneMatch(d -> holes.contains(p.relative(d))) || Dig.sight(g, eye, p) == null || !Dig.gets(s, Dig.best(g, s)) || Body.stays(g, p.immutable()) != null) continue;
-            at = p.immutable(); now = new Dig(at, mind.foot); return true;
-        }
-        if (walk(g)) return true;
+        if (ore(g, eye) || walk(g)) return true;
         var lies = Perception.known(g, ItemEntity.class, g.getBoundingBox().inflate(6), i -> !had.contains(i) && !mind.off(i.getItem()) && (holes.contains(i.blockPosition()) || path.contains(i.blockPosition()) && cells(feet).noneMatch(i.blockPosition()::equals)));
         if (!lies.isEmpty()) { thing = lies.stream().min(Comparator.comparingDouble(g::distanceToSqr)).get(); now = new PickUp(thing, false); return true; }
-        // before he closes one of them: a side of it he hasn't seen he goes and looks at. (12-25 02:36:46: the last of a vein, walled in)
-        for (BlockPos h : holes) if (!solid(g, h)) for (Direction d : Direction.values()) { BlockPos q = h.relative(d); if (solid(g, q) && !path.contains(q) && !Way.seen(g, q) && into.add(q)) { now = peek = new Walk(() -> q, 6, v -> Dig.sight(g, v.add(0, g.getEyeHeight(), 0), q) != null, false).known(mind.foot); return true; } }
-        // the holes that left, the deepest first; then what's open in the shell, unless he said to keep his hands off that
+        if (peek(g) || shut(g, p -> true)) return true;
+        // then what's open in the shell, unless he said to keep his hands off that
         if (mind.off(Blocks.AIR.defaultBlockState())) return torch(g, near);
-        for (BlockPos p : holes.stream().sorted(nearest.reversed()).toList()) if (!solid(g, p) && fill(g, p, false)) return true;
         for (BlockPos r : near) if (rows.indexOf(r) >= digs) for (BlockPos p : shell(r)) if (open(g, p) && Stream.of(Direction.DOWN, right(), right().getOpposite()).noneMatch(d -> air.contains(p.relative(d))) && (p.getY() == r.getY() && Stream.of(Direction.values()).noneMatch(d -> d != Direction.UP && solid(g, p.relative(d))) && fill(g, p.below(), false) /* (down a stair the lowest hangs on nothing: one beside the floor first, while he can still lean out there, and up from it) */ || fill(g, p, false))) return true;
         if (torch(g, near)) return true;
         return cells.stream().anyMatch(p -> !l.getFluidState(p).isEmpty() && l.getFluidTicks().hasScheduledTick(p, l.getFluidState(p).getType())); // (all closed, and it's still running off: he waits for that)
+    }
+    /** All the ore he sees from here and can reach; out of his row, in the hole some left, only what that one goes on with. */
+    private boolean ore(ClaudeEntity g, Vec3 eye) {
+        if (!g.onGround() && !g.isInWater() && !g.onClimbable()) return true; boolean in = cells(last()).anyMatch(g.blockPosition()::equals); // (up in a jump for a drop he sees ore that he doesn't from the ground, and falling into the hole under him he hasn't seen yet what's in it)
+        into.forEach(p -> Way.seen(g, p));
+        for (BlockPos p : BlockPos.betweenClosed(BlockPos.containing(eye).offset(-5, -5, -5), BlockPos.containing(eye).offset(5, 5, 5))) {
+            BlockState s = g.level().getBlockState(p); if (!s.is(Tags.Blocks.ORES) || left.containsKey(p) || path.contains(p) || ahead(p) || !in && Stream.of(Direction.values()).noneMatch(d -> holes.contains(p.relative(d))) || Dig.sight(g, eye, p) == null || !Dig.gets(s, Dig.best(g, s)) || Body.stays(g, p.immutable()) != null) continue;
+            at = p.immutable(); now = new Dig(at, Body.order(g).foot); return true;
+        }
+        return false;
+    }
+    /** Before he closes one of the holes that left: a side of it he hasn't seen he goes and looks at. (12-25 02:36:46: the last of a vein, walled in) */
+    private boolean peek(ClaudeEntity g) {
+        for (BlockPos h : holes) if (!solid(g, h)) for (Direction d : Direction.values()) { BlockPos q = h.relative(d); if (solid(g, q) && !path.contains(q) && !Way.seen(g, q) && into.add(q)) { now = peek = new Walk(() -> q, 6, v -> Dig.sight(g, v.add(0, g.getEyeHeight(), 0), q) != null, false).known(Body.order(g).foot); return true; } }
+        return false;
+    }
+    /** Those holes, the deepest first, unless he said to keep his hands off that. */
+    private boolean shut(ClaudeEntity g, Predicate<BlockPos> which) {
+        return !Body.order(g).off(Blocks.AIR.defaultBlockState()) && holes.stream().filter(which).sorted(Comparator.comparingDouble((BlockPos p) -> p.distToCenterSqr(g.getEyePosition())).reversed()).toList().stream().anyMatch(p -> fill(g, p, false));
     }
     /** Cells of his own he has filled once to get water out of them. */
     private final Set<BlockPos> wet = new HashSet<>();
@@ -204,7 +215,7 @@ final class Tunnel implements Move {
     }
     /** Rubble into that cell, else what else is soon dug again and doesn't burn; false: nothing it would hold to, or it has been tried. must: he can't go on without. What else is open stays so when there's no more on him than the steps up ahead may take. */
     private boolean fill(ClaudeEntity g, BlockPos p, boolean must) {
-        boolean hot = g.level().getFluidState(p).is(FluidTags.LAVA); if (left.containsKey(p) || !sees(g, p) || !hot && Stream.of(Direction.values()).noneMatch(d -> solid(g, p.relative(d)))) return false;
+        boolean hot = g.level().getFluidState(p).is(FluidTags.LAVA); if (solid(g, p) /* (it is already: 349,104 times over in the dragon run of 12-26 01:11:01) */ || left.containsKey(p) || !sees(g, p) || !hot && Stream.of(Direction.values()).noneMatch(d -> solid(g, p.relative(d)))) return false;
         var in = inside(g); if (in.isEmpty()) { BlockPos b = rows.size() > 1 ? rows.get(rows.size() - 2) : home; now = new Walk(() -> b, 0, null, false); return back = true; } // (washed out of it: back in first)
         if (!in.contains(p) && Stream.of(Direction.values()).noneMatch(d -> in.contains(p.relative(d)) || !solid(g, p.above()) && in.contains(p.above().relative(d)) /* (what a step hangs on lies one deeper) */)) return false; // (shut off from him already)
         var inv = g.getInventory(); int has = Walk.count(g, Tunnel::fills), rest = toY == null ? 0 : 2 * width * Math.max(0, toY - last().getY());

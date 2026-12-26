@@ -27,11 +27,11 @@ final class DigOut implements Move {
     private final boolean only;
     /** A means to something else (Dig.way). */
     DigOut way() { way = true; return this; } private boolean way;
-    private Dig dig() { Dig d = new Dig(at, foot).careful().low(low).leaves(poor); return way ? d.way() : d; }
+    private Dig dig() { Dig d = new Dig(at, foot).careful().low(low).leaves(poor, goes); return way ? d.way() : d; }
 
     /** Ore his tool gets nothing from: it stays, till he says it twice (Dig.no). */
-    private java.util.Set<BlockPos> poor = new java.util.HashSet<>();
-    DigOut leaves(java.util.Set<BlockPos> poor) { this.poor = poor; return this; }
+    private java.util.Set<BlockPos> poor = new java.util.HashSet<>(); private java.util.Set<net.minecraft.world.level.block.Block> goes = new java.util.HashSet<>();
+    DigOut leaves(java.util.Set<BlockPos> poor, java.util.Set<net.minecraft.world.level.block.Block> goes) { this.poor = poor; this.goes = goes; return this; }
     private boolean low;
     /** Each of them crouched (Dig.low). */
     DigOut low(boolean low) { this.low = low; return this; }

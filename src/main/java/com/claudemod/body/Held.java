@@ -117,7 +117,7 @@ public final class Held implements Move {
         if ((n - lead) % 4 == 0) WHEEL.forEach((w, by) -> { if (keys.contains(w) && !c.wheel(by)) k.slot = Math.floorMod(g.getInventory().selected - by, 9); }); // (kept turning: five notches a second; what no mod takes moves his hand one slot on)
         if (!keys.isEmpty()) c.held(first ? 0 : 1);
         if (!first) return;
-        if (keys.contains("drop")) also(k, () -> { if (g.drop(false)) g.swing(InteractionHand.MAIN_HAND); }); if (keys.contains("swapOffhand")) also(k, () -> g.connection.handlePlayerAction(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN)));
+        if (keys.contains("drop")) also(k, () -> { if (!g.getMainHandItem().isEmpty()) { Keys.left(g, ServerboundPlayerActionPacket.Action.DROP_ITEM, BlockPos.ZERO, Direction.DOWN); g.swing(InteractionHand.MAIN_HAND); } }); if (keys.contains("swapOffhand")) also(k, () -> Keys.left(g, ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN));
         if (keys.contains("inventory")) { if (Window.up(g)) c.close(); else if (g.getVehicle() instanceof HasCustomInventoryScreen v) v.openCustomInventoryScreen(g); else c.pack = true; }
     }
     private static void also(Keys k, Runnable r) { Runnable was = k.work; k.work = was == null ? r : () -> { was.run(); r.run(); }; }

@@ -213,7 +213,7 @@ public final class PlayerTrace {
     }
     public static void onChat(ServerChatEvent e) {
         String t = e.getRawText().trim();
-        if (t.toLowerCase(Locale.ROOT).startsWith("mark")) log(e.getPlayer(), "mark", "\"text\":\"" + esc(t) + "\"");
+        if (!(e.getPlayer() instanceof ClaudeEntity) && t.toLowerCase(Locale.ROOT).startsWith("mark")) log(e.getPlayer(), "mark", "\"text\":\"" + esc(t) + "\"");
     }
 
     /** Block broken or placed (called from the activity listener that already sees those; his own too). */

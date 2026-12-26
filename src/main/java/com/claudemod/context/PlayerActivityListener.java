@@ -85,7 +85,7 @@ public final class PlayerActivityListener {
 
     public static void onChat(ServerChatEvent e) {
         ServerPlayer p = e.getPlayer();
-        if (p == null) return;
+        if (p == null || p instanceof com.claudemod.entity.ClaudeEntity) return;
         String raw = e.getRawText();
         if (raw == null || raw.isBlank()) return;
         String trimmed = raw.length() > CHAT_MAX_CHARS

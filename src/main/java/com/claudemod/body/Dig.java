@@ -215,9 +215,9 @@ final class Dig implements Move {
         int hold(ClaudeEntity g, BlockHitResult h) {
             ServerLevel l = g.serverLevel(); BlockPos p = h.getBlockPos(); BlockState s = l.getBlockState(p); float step = s.getDestroyProgress(g, l, p); held = true; g.swing(InteractionHand.MAIN_HAND);
             if (wait > 0 && step < 1) return 0;
-            if (!p.equals(at) || with != g.getMainHandItem()) { off(g); at = p; with = g.getMainHandItem(); done = 0; g.gameMode.handleBlockBreakAction(p, Action.START_DESTROY_BLOCK, h.getDirection(), l.getMaxBuildHeight(), 0); if (l.getBlockState(p).is(s.getBlock()) /* (redstone ore lights up at the first blow: another state, and he took it for broken) */) return 0; at = null; return 1; }
+            if (!p.equals(at) || with != g.getMainHandItem()) { off(g); at = p; with = g.getMainHandItem(); done = 0; Keys.left(g, Action.START_DESTROY_BLOCK, p, h.getDirection()); if (l.getBlockState(p).is(s.getBlock()) /* (redstone ore lights up at the first blow: another state, and he took it for broken) */) return 0; at = null; return 1; }
             float was = done; if ((done += step) < 1) return 0;
-            if (was < 1) g.gameMode.handleBlockBreakAction(p, Action.STOP_DESTROY_BLOCK, h.getDirection(), l.getMaxBuildHeight(), 0); boolean there = l.getBlockState(p) == s;
+            if (was < 1) Keys.left(g, Action.STOP_DESTROY_BLOCK, p, h.getDirection()); boolean there = l.getBlockState(p) == s;
             if (there && waits(g)) return 0; // (it counts it all at the pace of now, off the ground a fifth, and breaks it by itself once that's enough: ServerPlayerGameMode.tick)
             at = null; wait = 6; return there ? -1 : 1;
         }
@@ -228,6 +228,6 @@ final class Dig implements Move {
         boolean digs() { return at != null; }
         /** Each tick, after his keys. */
         void tick(ClaudeEntity g) { if (!held) off(g); held = false; if (wait > 0) wait--; }
-        private void off(ClaudeEntity g) { if (at != null) g.gameMode.handleBlockBreakAction(at, Action.ABORT_DESTROY_BLOCK, net.minecraft.core.Direction.UP, g.level().getMaxBuildHeight(), 0); at = null; }
+        private void off(ClaudeEntity g) { if (at != null) Keys.left(g, Action.ABORT_DESTROY_BLOCK, at, net.minecraft.core.Direction.UP); at = null; }
     }
 }

@@ -21,6 +21,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundPlayerInfoUpdatePacket;
+import net.minecraft.network.protocol.game.ServerboundClientCommandPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -61,30 +62,11 @@ public final class ClaudeSpawner {
     private static int frozenSaid = -100000;
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer(); if (server.getTickCount() % 20 == 1) com.claudemod.director.Lore.ahead(server.overworld());
-        if (dead != null && server.getTickCount() >= respawnAt) com.claudemod.entity.body.Guard.run("his respawn", () -> respawn(server)); // (a throw here ends the server too; not in after one, he joins at the next check)
+        if (dead != null && server.getTickCount() >= respawnAt) respawn(server);
         if (server.getTickCount() % 10 == 5) for (ServerPlayer p0 : server.getPlayerList().getPlayers()) { // his chunk tickets move in his own tick (ClaudeEntity.tick): teleported past them (a /tp, a test's drop), his chunk isn't entity-ticking, he never ticks again and they never move; from here they follow him (stage 537 World 15: frozen 240 s at 188, 68, -53 after the drop, 157 ticks)
             if (!(p0 instanceof ClaudeEntity c0) || !c0.isAlive() || c0.serverLevel().isPositionEntityTicking(c0.blockPosition())) continue;
             c0.serverLevel().getChunkSource().move(c0);
             if (server.getTickCount() - frozenSaid > 200) { frozenSaid = server.getTickCount(); ClaudeMod.LOGGER.info("[Claude] his chunk at {} in {} isn't ticking (moved there past his chunk tickets): the tickets moved to him (ClaudeSpawner.onServerTick)", c0.blockPosition().toShortString(), c0.level().dimension().location().getPath()); }
-        }
-        for (ServerPlayer pw : List.copyOf(server.getPlayerList().getPlayers())) { // the End's exit portal: vanilla takes him out of the End and waits for his client to finish the credits (ServerPlayer.showEndCredits, wonGame); only its PERFORM_RESPAWN puts him in the overworld, and he has no client (live 04:15 World 15: removed, silent, "where are you" unanswered). Do its step here: bed or world spawn, everything kept
-            if (!(pw instanceof ClaudeEntity cw) || !cw.wonGame) continue;
-            ServerPlayer owner = null;
-            for (ServerPlayer po : server.getPlayerList().getPlayers()) if (!(po instanceof ClaudeEntity)) { owner = po; break; }
-            if (owner == null && !alone()) break; // (nobody to play with: the check below logs him off, saved where he was; playing alone, he logs back in on his own)
-            cw.wonGame = false;
-            ServerLevel ow = server.overworld();
-            BlockPos bed = cw.getRespawnPosition();
-            net.minecraft.world.phys.Vec3 to = null;
-            if (bed != null && cw.getRespawnDimension() == net.minecraft.world.level.Level.OVERWORLD && ow.getBlockState(bed).getBlock() instanceof net.minecraft.world.level.block.BedBlock)
-                to = net.minecraft.world.level.block.BedBlock.findStandUpPosition(net.minecraft.world.entity.EntityType.PLAYER, ow, bed, ow.getBlockState(bed).getValue(net.minecraft.world.level.block.BedBlock.FACING), cw.getYRot()).orElse(null);
-            if (to == null) to = net.minecraft.world.phys.Vec3.atBottomCenterOf(ow.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ow.getSharedSpawnPos()));
-            ClaudeMod.LOGGER.info("[Claude] through the End's exit portal: home to {} in the overworld (his bed {}), everything kept, like a player after the credits (ClaudeSpawner.onServerTick)", BlockPos.containing(to).toShortString(), bed == null ? "none" : bed.toShortString());
-            cw.setServerLevel(ow);
-            cw.moveTo(to.x, to.y, to.z, cw.getYRot(), 0);
-            if (cw.playerGoal != null && cw.playerGoal.toLowerCase().matches("(?s).*\\b(portal|home|end|dragon)\\b.*")) { ClaudeMod.LOGGER.info("[Claude] their goal \"{}\" is done: he's home through the exit portal (ClaudeSpawner.onServerTick)", cw.playerGoal); cw.playerGoal = "done: beat the dragon and came home through the End's exit portal"; cw.goal = ""; } // (arriving home is that step finishing: live 04:20 he logged back in "still on it: go home through the end portal")
-            server.getPlayerList().remove(cw); // saves him there with his things
-            join(server, owner, null); // logs back in from that save
         }
         if (testing || server.getTickCount() < nextTick) return;
         nextTick = server.getTickCount() + CHECK_EVERY_TICKS;
@@ -102,12 +84,12 @@ public final class ClaudeSpawner {
             claude.ifPresent(c -> logOff(c, Component.literal("nobody to play with")));
             return;
         }
-        if (claude.isPresent() || dead != null || !Config.ENABLE_SPAWN.get()) return;
-        if (real.isEmpty()) { join(server, null, null); return; } // playing alone: in with nobody on, at his saved spot (else the world spawn)
+        if (claude.isPresent() || dead != null || !Config.ENABLE_SPAWN.get() || server.getPlayerList().getBans().isBanned(profile())) return; // (the whitelist isn't asked: it knows accounts, and his is none)
+        if (real.isEmpty()) { join(server, null); return; } // playing alone: in with nobody on, at his saved spot (else the world spawn)
         long now = System.currentTimeMillis();
         ServerPlayer first = real.get(0);
         if (now - FIRST_SEEN.computeIfAbsent(first.getUUID(), k -> now) < JOIN_DELAY_MS) return;
-        join(server, first, null);
+        join(server, first);
     }
 
     /** -Dclaude.playAlone=true (a server's JVM arg, off by default): he plays on his own with nobody on: not logged off, joins and respawns with no one, his own "them" (ClaudeEntity.brainTick). */
@@ -130,95 +112,63 @@ public final class ClaudeSpawner {
         c.serverLevel().removePlayerImmediately(c, net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_WITH_PLAYER);
     }
 
-    /** He died: respawn in a moment (his things stay where he fell, like any player's). */
+    /** He looks at the death screen, or at the credits past the End: a second on he's out of it, as a player presses the button there. */
     public static boolean pendingRespawn(ClaudeEntity c) { return dead == c; }
     static void respawnSoon(ClaudeEntity c) {
         dead = c;
         respawnAt = c.getServer() == null ? 0 : c.getServer().getTickCount() + RESPAWN_DELAY_TICKS;
     }
 
+    /** The button, and the game does the rest as for anyone: where he comes back, an anchor's charge, hardcore, what other mods hang on it (PlayerList.respawn; his new body: HisNewBodyMixin, ClaudeEntity.restoreFrom). */
     private static void respawn(MinecraftServer server) {
         ClaudeEntity old = dead;
         dead = null;
+        PlayerList list = server.getPlayerList();
         ServerPlayer owner = old.getTarget() instanceof ServerPlayer sp && !sp.isRemoved() ? sp
-                : server.getPlayerList().getPlayers().stream().filter(p -> !(p instanceof ClaudeEntity)).findFirst().orElse(null);
+                : list.getPlayers().stream().filter(p -> !(p instanceof ClaudeEntity)).findFirst().orElse(null);
         if (owner == null && !alone()) { logOff(old, Component.literal("nobody to play with")); return; } // (they left before he was back: saved dead, like any player who quits on the death screen; his last save had him alive with the pack that lies on the ground)
-        listed(server.getPlayerList()).remove(old); old.serverLevel().removePlayerImmediately(old, net.minecraft.world.entity.Entity.RemovalReason.KILLED); // the old body out as a respawn takes it (PlayerList.respawn), not a log-off: other mods drop or save a player's own things when he leaves, and a dead player never left
-        join(server, owner, old);
+        boolean died = !old.wonGame;
+        com.claudemod.entity.body.Guard.run("his respawn", () -> old.connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN)));
+        if (!(list.getPlayer(old.getUUID()) instanceof ClaudeEntity c) || c == old) return;
+        c.connection.player = c; // (another mod's part of it that threw came before this)
+        c.setTarget(owner);
+        if (testing && died && owner != null) { BlockPos by = ClaudeLife.spotNear(owner.serverLevel(), owner, 4, 9); if (by == null) by = owner.blockPosition(); c.teleportTo(owner.serverLevel(), by.getX() + 0.5, by.getY(), by.getZ() + 0.5, owner.getYRot() + 180, 0); } // (the test box: back beside the mock player, or every stage after a death runs with him at the world spawn)
+        ClaudeMod.LOGGER.info("[Claude] {} at {} in {} (ClaudeSpawner.respawn)", died ? "respawned" : "home from the End", c.blockPosition().toShortString(), c.level().dimension().location());
     }
 
     /** Brings Claude into the game near them (or back where he logged off, if that's near them). */
-    public static ClaudeEntity join(MinecraftServer server, ServerPlayer owner, ClaudeEntity respawnOf) { // (owner null: playing alone, nobody on)
+    public static ClaudeEntity join(MinecraftServer server, ServerPlayer owner) { // (owner null: playing alone, nobody on)
         ServerLevel level = owner != null ? owner.serverLevel() : server.overworld();
         GameProfile profile = profile();
         ClaudeEntity c = new ClaudeEntity(server, level, profile);
         c.tickCount = Math.max(c.tickCount, clock); // (his clock goes on in any new body: the static stamps of the last one read a fresh 0 as "just now" for as long as that session ran)
-        FakeConnection connection = new FakeConnection();
-        PlayerList list = server.getPlayerList();
 
-        boolean saved = respawnOf == null && java.nio.file.Files.exists(server.getWorldPath(net.minecraft.world.level.storage.LevelResource.PLAYER_DATA_DIR).resolve(profile.getId() + ".dat")); // his own player data: read by the game as it lets him in (enter), the world he logged off in too
-        new FakeGameListener(server, connection, c, CommonListenerCookie.createInitial(profile, false)); // sets c.connection
-
-        if (respawnOf != null && !testing) { // a respawn is in his bed's world, else the overworld, like any player: never the world they're in (16:59 he died in the Nether and came back at y 0 in Nether bedrock, then fell out of the world)
-            ServerLevel home = respawnOf.getRespawnPosition() != null ? server.getLevel(respawnOf.getRespawnDimension()) : null;
-            if (home == null) home = server.overworld();
-            if (home != level) { c.setServerLevel(home); level = home; ClaudeMod.LOGGER.info("[Claude] respawning in {}, not where they are", home.dimension().location()); }
-        }
+        boolean saved = java.nio.file.Files.exists(server.getWorldPath(net.minecraft.world.level.storage.LevelResource.PLAYER_DATA_DIR).resolve(profile.getId() + ".dat")); // his own player data: read by the game as it lets him in (enter), the world he logged off in too
+        new FakeGameListener(server, new FakeConnection(), c, cookie(c)); // sets c.connection
         boolean nearThem = saved; // his save says where he is: he logs in there, like any player (the summon command exists for the rest)
-        ClaudeMod.LOGGER.info("[Claude] join: his player data {}, {} (ClaudeSpawner.join)", saved ? "found" : "not found", respawnOf != null ? "a respawn" : nearThem ? "logging in there" : "placing him");
-        if (!nearThem && respawnOf == null && !testing) { // no player data to log in at: where he last stood, from his own record (every 10 s), if that spot's still a safe stand (live World 15: three restarts put him beside them, once out of his mine at y 20)
+        ClaudeMod.LOGGER.info("[Claude] join: his player data {}, {} (ClaudeSpawner.join)", saved ? "found" : "not found", nearThem ? "logging in there" : "placing him");
+        if (!nearThem && !testing) { // no player data to log in at: where he last stood, from his own record (every 10 s), if that spot's still a safe stand (live World 15: three restarts put him beside them, once out of his mine at y 20)
             var last = lastSpot(server, owner != null ? owner : c); // (alone: his own record, kept under his own name)
             if (last != null) { ServerLevel ll = (ServerLevel) last[0]; BlockPos lp = (BlockPos) last[1]; if (ll != level) { c.setServerLevel(ll); level = ll; } c.moveTo(lp.getX() + 0.5, lp.getY(), lp.getZ() + 0.5, owner != null ? owner.getYRot() : 0, 0); nearThem = true; ClaudeMod.LOGGER.info("[Claude] join: back where he last stood, {} in {} (his own record) (ClaudeSpawner.join)", lp.toShortString(), ll.dimension().location()); }
         }
         if (!nearThem) {
-            BlockPos spot = null;
-            BlockPos bed = respawnOf != null ? respawnOf.getRespawnPosition() : null; // slept in a bed: he comes back there, like any player (not into the patrol camped on an AFK player at spawn: six deaths that way)
-            if (bed != null && respawnOf.getRespawnDimension() == level.dimension() && level.getBlockState(bed).is(net.minecraft.tags.BlockTags.BEDS)) {
-                spot = bed.above();
-                for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { BlockPos q = bed.relative(d); if (level.getBlockState(q).getCollisionShape(level, q).isEmpty() && level.getBlockState(q.above()).getCollisionShape(level, q.above()).isEmpty() && !level.getBlockState(q.below()).getCollisionShape(level, q.below()).isEmpty()) { spot = q; break; } }
-                com.claudemod.ClaudeMod.LOGGER.info("[Claude] respawning at his bed at {}", bed.toShortString());
-            } else if (respawnOf != null && !testing) { // no bed set: the world spawn, like any player (the user's rule; "near them" put him in their mine's pool 90 blocks from spawn with nothing on him)
-                if (bed != null) ClaudeMod.LOGGER.info("[Claude] his respawn point {} in {} has no bed there now ({}): the overworld's spawn (ClaudeSpawner.join)", bed.toShortString(), respawnOf.getRespawnDimension().location(), level.isLoaded(bed) ? level.getBlockState(bed).getBlock().getName().getString() : "not loaded");
-                if (level != server.overworld()) { level = server.overworld(); c.setServerLevel(level); } // (the world spawn is the overworld's, always: World 15 22:50 he came back in the Nether at 0, 83, 0)
-                BlockPos ws = level.getSharedSpawnPos();
-                spot = level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, ws);
-                com.claudemod.ClaudeMod.LOGGER.info("[Claude] no bed: respawning at the world spawn {}", spot.toShortString());
-            } else if (respawnOf != null && owner != null) { // (the test box: back beside the mock player, or every stage after a death runs with him at the world spawn)
-                spot = ClaudeLife.spotNear(level, owner, 4, 9);
-            }
-            if (spot == null && owner != null) spot = ClaudeLife.spotNear(level, owner, 4, 9);
+            BlockPos spot = owner != null ? ClaudeLife.spotNear(level, owner, 4, 9) : null;
             if (spot == null) spot = owner != null ? owner.blockPosition() : level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, level.getSharedSpawnPos()); // (alone with no record: the world spawn, like any new player)
             c.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, owner != null ? owner.getYRot() + 180 : 0, 0);
         }
-        if (respawnOf != null) {
-            com.claudemod.entity.body.Guard.run("his things carried over his death", () -> c.restoreFrom(respawnOf, false)); // what the game carries over a death: his ender chest, recipe book, the things other mods keep on a player (their clone event), his pack where the world keeps inventories
-            if (respawnOf.getRespawnPosition() != null && c.level().dimension() == respawnOf.getRespawnDimension() && level.getBlockState(respawnOf.getRespawnPosition()).is(net.minecraft.tags.BlockTags.BEDS)) c.copyRespawnPosition(respawnOf); // (his bed is his for the next death too)
-            for (String tag : respawnOf.getTags()) c.addTag(tag);
-            c.copyBrainFrom(respawnOf);
-            c.justRespawned = true;
-            c.setHealth(c.getMaxHealth());
-            c.deathTime = 0;
-            c.getFoodData().setFoodLevel(20);
-            c.getFoodData().setSaturation(5.0f);
-        } else if (!saved && owner != null) {
+        if (!saved && owner != null) {
             migrateOldInventory(c, owner);
         }
         if (!c.getGameProfile().getProperties().containsKey("textures")) ClaudeMod.LOGGER.warn("[Claude] join: his profile has no skin property: clients without the mod see Steve/Alex (ClaudeSpawner.join)"); else ClaudeMod.LOGGER.info("[Claude] join: his profile carries his signed skin ({} chars, signed {}): the player info packet to every client has it (ClaudeSpawner.join)", c.getGameProfile().getProperties().get("textures").iterator().next().value().length(), c.getGameProfile().getProperties().get("textures").iterator().next().hasSignature());
         c.setTarget(owner);
         com.claudemod.entity.life.Bestiary.load(c); // (his record of each kind of mob, kept outside the world: known from his first tick)
-        if (respawnOf == null) { enter(server, c);
-            if (saved) ClaudeMod.LOGGER.info("[Claude] join: back where he logged off, {} in {} (ClaudeSpawner.join)", c.blockPosition().toShortString(), c.level().dimension().location());
-            else if (c.serverLevel() != level) c.teleportTo(level, c.getX(), c.getY(), c.getZ(), c.getYRot(), c.getXRot()); // (a player with no data starts in the overworld)
-            if (c.isDeadOrDying()) respawnSoon(c); // logged off dead: the death screen, then his bed or the spawn, like any player
-        } else { // the rest of a respawn, as PlayerList.respawn ends it
-            byHand(list, c, level::addRespawnedPlayer);
-            c.initInventoryMenu();
-            try { net.neoforged.neoforge.attachment.AttachmentSync.syncInitialPlayerAttachments(c); net.neoforged.neoforge.event.EventHooks.firePlayerRespawnEvent(c, false); } catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude] a mod's respawn handler failed on him (ClaudeSpawner.join)", e); }
-        }
-        if (respawnOf == null && owner != null) c.greetAt = 60; // a few seconds after joining: hi, what do you want to do? (alone: nobody to greet)
+        enter(server, c);
+        if (saved) ClaudeMod.LOGGER.info("[Claude] join: back where he logged off, {} in {} (ClaudeSpawner.join)", c.blockPosition().toShortString(), c.level().dimension().location());
+        else if (c.serverLevel() != level) c.teleportTo(level, c.getX(), c.getY(), c.getZ(), c.getYRot(), c.getXRot()); // (a player with no data starts in the overworld)
+        if (c.isDeadOrDying()) respawnSoon(c); // logged off dead: the death screen, then his bed or the spawn, like any player
+        if (owner != null) c.greetAt = 60; // a few seconds after joining: hi, what do you want to do? (alone: nobody to greet)
         if (owner != null) PlayerProfile.setClaude(owner, c.getUUID());
-        ClaudeMod.LOGGER.info("[Claude] {} near {} at {}", respawnOf == null ? "joined" : "respawned",
-                owner != null ? owner.getGameProfile().getName() : "nobody (playing alone)", c.blockPosition().toShortString());
+        ClaudeMod.LOGGER.info("[Claude] joined near {} at {}", owner != null ? owner.getGameProfile().getName() : "nobody (playing alone)", c.blockPosition().toShortString());
         return c;
     }
 
@@ -249,10 +199,12 @@ public final class ClaudeSpawner {
         PlayerList list = server.getPlayerList();
         com.claudemod.director.PlaceCard.ready(list.getServer()); // (the structures' cards read in the background while he settles in)
         server.doRunTask(new net.minecraft.server.TickTask(server.getTickCount(), () -> { // (a real player comes in by a task of the server's, and what a mod hands to the server meanwhile waits till he's in; from the middle of a tick it ran at once, before he had a connection: the guild's greeting, 12-23)
-            try { list.placeNewPlayer(new FakeConnection(), c, CommonListenerCookie.createInitial(c.getGameProfile(), false)); }
+            try { list.placeNewPlayer(new FakeConnection(), c, cookie(c)); }
             catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude] a mod's part of his login failed: in by hand from there (ClaudeSpawner.enter)", e); } }));
         if (!list.getPlayers().contains(c) || c.serverLevel().getEntity(c.getUUID()) != c) byHand(list, c, c.serverLevel()::addNewPlayer);
     }
+    /** What the server knows of his game from before it lets him in: NeoForge on it, and its settings. */
+    public static CommonListenerCookie cookie(ServerPlayer p) { return new CommonListenerCookie(p.getGameProfile(), 0, p.clientInformation(), false, net.neoforged.neoforge.network.connection.ConnectionType.NEOFORGE); }
     /** Into the player list and the world, no more. */
     private static void byHand(PlayerList list, ClaudeEntity c, java.util.function.Consumer<ServerPlayer> place) {
         if (!list.getPlayers().contains(c)) addToPlayerList(list, c);
@@ -264,7 +216,7 @@ public final class ClaudeSpawner {
     public static ClaudeEntity joinAt(MinecraftServer server, ServerLevel level, BlockPos at) {
         GameProfile profile = profile();
         ClaudeEntity c = new ClaudeEntity(server, level, profile);
-        new FakeGameListener(server, new FakeConnection(), c, CommonListenerCookie.createInitial(profile, false));
+        new FakeGameListener(server, new FakeConnection(), c, cookie(c));
         enter(server, c);
         c.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0);
         c.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);

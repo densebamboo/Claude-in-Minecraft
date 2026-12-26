@@ -46,7 +46,7 @@ final class GuardStages {
         try { var list = level.getServer().getPlayerList(); ServerPlayer b = list.getPlayer(c.getUUID()); if (b == c) return;
             var players = PlayerList.class.getDeclaredField("players"); players.setAccessible(true); var by = PlayerList.class.getDeclaredField("playersByUUID"); by.setAccessible(true);
             if (b != null) { b.serverLevel().removePlayerImmediately(b, Entity.RemovalReason.DISCARDED); ((java.util.List<ServerPlayer>) players.get(list)).remove(b); }
-            ((java.util.List<ServerPlayer>) players.get(list)).remove(c); ((java.util.List<ServerPlayer>) players.get(list)).add(c); ((java.util.Map<java.util.UUID, ServerPlayer>) by.get(list)).put(c.getUUID(), c); c.revive(); c.setHealth(20); c.deathTime = 0; level.addNewPlayer(c);
+            ((java.util.List<ServerPlayer>) players.get(list)).remove(c); ((java.util.List<ServerPlayer>) players.get(list)).add(c); ((java.util.Map<java.util.UUID, ServerPlayer>) by.get(list)).put(c.getUUID(), c); c.connection.player = c; c.revive(); c.setHealth(20); c.deathTime = 0; level.addNewPlayer(c);
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
     }
     private static int gems(ServerLevel level, BlockPos at) { return level.getEntitiesOfClass(ItemEntity.class, new net.minecraft.world.phys.AABB(at).inflate(12)).stream().filter(i -> i.getItem().is(Items.DIAMOND)).mapToInt(i -> i.getItem().getCount()).sum(); }

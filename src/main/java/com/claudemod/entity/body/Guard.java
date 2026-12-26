@@ -58,7 +58,7 @@ public final class Guard {
     public static void waits(int cx, int cz) {
         String asked = "?"; for (var f : Thread.currentThread().getStackTrace()) { String cls = f.getClassName(), at = cls.substring(cls.lastIndexOf('.') + 1) + "." + f.getMethodName();
             if (cls.startsWith("com.claudemod.") && !cls.startsWith("com.claudemod.entity.body.Guard")) { at += ":" + f.getLineNumber(); if (!cls.startsWith("com.claudemod.test.") && WAITS.add(at)) ClaudeMod.LOGGER.warn("[Claude guard] the server waits for land at chunk {} {}: {} called {} there (Guard.waits)", cx, cz, at, asked); return; }
-            if (cls.startsWith("net.minecraft.") && !cls.endsWith(".ServerChunkCache")) asked = at; }
+            if (at.equals("ServerPlayer.doTick")) return; /* (what the game does in any player's tick: the land round a map in his pack) */ if (cls.startsWith("net.minecraft.") && !cls.endsWith(".ServerChunkCache")) asked = at; }
     }
 
     /** An entity whose tick is his doing: himself, what he rides, or a shot, a cloud or lit TNT of his. */

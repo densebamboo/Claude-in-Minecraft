@@ -585,7 +585,7 @@ public final class Mind {
     }
     private void body(ServerPlayer them) {
         float now = g.getHealth(); int t = g.tickCount;
-        if (g.justRespawned) { g.justRespawned = bareSaid = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + (diedOf.isEmpty() ? "" : " (\"" + diedOf + "\")") + " and came back. " + (com.claudemod.body.Body.on() ? com.claudemod.body.Body.of(g).fell() : "") + Tools.you(g) + Question.night(g) + Question.lost(g) + Tools.boxes(g) + list() + "\nWhat led to it, and what will you do differently? `note` keeps your answer, and with `at` it comes back to you as you set out for there.", true);
+        if (g.justRespawned) { g.justRespawned = bareSaid = false; hp = now; hurtAt = -1; event("[body] You died" + Tools.death(g) + (diedOf.isEmpty() ? "" : " (\"" + diedOf + "\")") + (g.isSpectator() ? ", and this world is hardcore: you're a spectator now, you see and talk, your hands touch nothing. " : " and came back. ") + (com.claudemod.body.Body.on() ? com.claudemod.body.Body.of(g).fell() : "") + Tools.you(g) + Question.night(g) + Question.lost(g) + Tools.boxes(g) + list() + "\nWhat led to it, and what will you do differently? `note` keeps your answer, and with `at` it comes back to you as you set out for there.", true);
             diedOf = ""; world = g.level().dimension(); over("You died"); }
         if (world != g.level().dimension()) { boolean through = world != null; world = g.level().dimension(); if (through && com.claudemod.body.Body.on()) { event("[body] You've changed worlds. " + Tools.you(g) + Tools.has(g), true); over("You'd changed worlds"); } }
         if (hp >= 0 && now < hp - 0.01f) { if (hurtAt < 0) { hpFrom = hp; hurts.clear(); toldLoss = 0; } hurtAt = t; outAt = -9999; var src = g.getLastDamageSource();
@@ -692,11 +692,16 @@ public final class Mind {
         news.removeIf(n -> n.startsWith("[session] ") && n.contains("You're in the game.")); news.add(0, "[session] " + why + " " + Tools.arrival(g, g.owner()).substring(10) + (hands == null ? "" : " Your hands are on job " + hands.job.id + " (" + hands.job.what + "), " + (g.tickCount - hands.job.began) / 20 + " s so far: it goes on unless you stop it."));
     }
 
+    /** As the server passes on any player's line (ServerGamePacketListenerImpl.handleChat): other mods see it with who says it, and may change it or hold it back; his name as his team colours it. Nothing of his is signed, that takes an account: where the server wants it signed, every game would throw such a line of a player's away, so there it comes as the server's own word for him. */
+    private void chat(String line) {
+        g.resetLastActionTime(); var said = net.minecraft.network.chat.PlayerChatMessage.unsigned(g.server.enforceSecureProfile() ? net.minecraft.Util.NIL_UUID : g.getUUID(), line); Component as = net.neoforged.neoforge.common.CommonHooks.getServerChatSubmittedDecorator().decorate(g, said.decoratedContent());
+        if (as != null) g.server.getPlayerList().broadcastChatMessage(said.withUnsignedContent(as), g, net.minecraft.network.chat.ChatType.bind(net.minecraft.network.chat.ChatType.CHAT, g));
+    }
     /** A line of his in chat, as a player's: everyone on the server reads it. */
     public void speak(String text) {
         String s = text.replace('\n', ' ').trim(); turn(with == null && g.owner() != null ? g.owner().getUUID() : null, null); Whereabouts.spoke(g); // (whom he speaks to gets his eyes, while he waits for the answer too: who spoke last, else who he's with)
         while (!s.isEmpty()) { int cut = s.length() <= 256 ? s.length() : s.lastIndexOf(' ', 256) > 0 ? s.lastIndexOf(' ', 256) : 256; String one = s.substring(0, cut); s = s.substring(cut).trim();
-            g.getServer().getPlayerList().broadcastSystemMessage(Component.translatable("chat.type.text", "Claude", one), false); com.claudemod.director.ClaudeChat.lastSaid = one;
+            com.claudemod.entity.body.Guard.run("his line of chat", () -> chat(one)); com.claudemod.director.ClaudeChat.lastSaid = one;
             ClaudeMod.LOGGER.info("[Claude -> all] \"{}\"  <- his mind", one); talked(YOU, one); }
     }
 

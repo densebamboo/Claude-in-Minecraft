@@ -1,8 +1,17 @@
 package com.claudemod.body;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundInteractPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
+import net.minecraft.network.protocol.game.ServerboundSetCarriedItemPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemOnPacket;
+import net.minecraft.network.protocol.game.ServerboundUseItemPacket;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -14,6 +23,7 @@ import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.ItemAbilities;
 
@@ -66,8 +76,8 @@ public final class Keys {
         if (p.getControlledVehicle() instanceof net.minecraft.world.entity.vehicle.Boat && (p.xxa != 0 || p.zza != 0) && (hit != null || work != null || use != null && !p.isUsingItem())) { walk = Vec3.ZERO; hit = null; work = null; use = null; } // (LocalPlayer.rideTick: with an oar out neither button does anything; he lets go of those first)
         var inv = p.getInventory(); boolean swapped = slot >= 0 && slot != inv.selected, using = p.isUsingItem();
         if (swapped && using && p.getUsedItemHand() == InteractionHand.MAIN_HAND) { p.stopUsingItem(); using = false; dropped = true; } // (a hotbar key drops what the right button was at)
-        if (swapped && slot < 9) inv.selected = slot;
-        else if (swapped) { feet(p, Vec3.ZERO, p.getYRot(), using); p.inventoryMenu.clicked(slot, inv.selected, ClickType.SWAP, p); return; } // (his pack open: no key walks or hits)
+        if (swapped && slot < 9) p.connection.handleSetCarriedItem(new ServerboundSetCarriedItemPacket(slot));
+        else if (swapped) { feet(p, Vec3.ZERO, p.getYRot(), using); p.resetLastActionTime(); p.inventoryMenu.clicked(slot, inv.selected, ClickType.SWAP, p); return; } // (his pack open: no key walks or hits)
         float yaw = p.getYRot(), pitch = p.getXRot(); boolean go = walk.horizontalDistanceSqr() > 1e-6; float way = go ? yaw(walk) : yaw;
         if (look != null) { Vec3 d = look.subtract(p.getEyePosition()); yaw = yaw(p, look); pitch = (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())); }
         else if (go) { yaw = way; pitch = 0; }
@@ -76,15 +86,23 @@ public final class Keys {
         if (hit != null && !using) { // (vanilla: a click while the right button is down is lost, so a hit comes the tick after it's let go. A hotbar key and a click go in one tick: with the old item's damage and charge, and what the new one does; stage 3510)
             if (hit instanceof Player) hit = null; else if (sweeps(p, hit) != null) { jump = true; hit = null; kept = SWEEPS; } // (off the ground no sword sweeps)
             Vec3 eye = p.getEyePosition(), at = eye.add(p.getLookAngle()); Entity on = hit == null ? null : on(p, eye, at, hit); var plant = hit == null || on != null ? null : plant(p, eye, at);
-            if (on != null) { p.attack(on); p.swing(InteractionHand.MAIN_HAND); } // (what his crosshair is on he hits, and nothing else: death 8, the crystal through a gap in its cage, stage 3449; a pig through a cow and through tall grass, 3450)
-            else if (plant != null) { String what = Way.name(p.level().getBlockState(plant.getBlockPos())); p.gameMode.handleBlockBreakAction(plant.getBlockPos(), net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK, plant.getDirection(), p.level().getMaxBuildHeight(), 0); p.swing(InteractionHand.MAIN_HAND); hit = null; kept = "your click went into the " + what + " in between, and that's gone now"; }
+            if (on != null) { p.connection.handleInteract(ServerboundInteractPacket.createAttackPacket(on, p.isShiftKeyDown())); p.swing(InteractionHand.MAIN_HAND); } // (what his crosshair is on he hits, and nothing else: death 8, the crystal through a gap in its cage, stage 3449; a pig through a cow and through tall grass, 3450)
+            else if (plant != null) { String what = Way.name(p.level().getBlockState(plant.getBlockPos())); left(p, Action.START_DESTROY_BLOCK, plant.getBlockPos(), plant.getDirection()); p.swing(InteractionHand.MAIN_HAND); hit = null; kept = "your click went into the " + what + " in between, and that's gone now"; }
             else if (hit != null) { kept = reaches(p, hit) ? "your eyes were on something else just then" : "something is in between, or it's farther than your arm"; hit = null; } }
-        if (using && use != p.getUsedItemHand() && (someone(p) == null || foe == null)) { if (someone(p) == null) p.releaseUsingItem(); else p.stopUsingItem(); dropped = true; } // (a shot let go at a person: never. In a fight he holds it till the line is clear; else he lets the string down, or it went off later, wherever he looked)
-        else if (use != null && !using && !(p instanceof com.claudemod.entity.ClaudeEntity g && Body.of(g).left.digs())) for (InteractionHand h : InteractionHand.values()) { if (h == InteractionHand.OFF_HAND && use != h) break; var g = p instanceof com.claudemod.entity.ClaudeEntity c ? c : null; var pour = g == null ? null : com.claudemod.mind.Broken.aim(g); var r = p.gameMode.useItem(p, p.level(), p.getItemInHand(h), h); if (g != null) com.claudemod.mind.Broken.poured(g, pour); swung(p, h, r); if (r.consumesAction()) break; } // (Minecraft.startUseItem: what's in his right hand first, his left gets what that leaves; and not in the tick he lets go of a dig)
+        if (using && use != p.getUsedItemHand() && (someone(p) == null || foe == null)) { if (someone(p) == null) left(p, Action.RELEASE_USE_ITEM, BlockPos.ZERO, Direction.DOWN); else p.stopUsingItem(); dropped = true; } // (a shot let go at a person: never. In a fight he holds it till the line is clear; else he lets the string down, or it went off later, wherever he looked)
+        else if (use != null && !using && !(p instanceof com.claudemod.entity.ClaudeEntity g && Body.of(g).left.digs())) for (InteractionHand h : InteractionHand.values()) { if (h == InteractionHand.OFF_HAND && use != h) break; var g = p instanceof com.claudemod.entity.ClaudeEntity c ? c : null; var pour = g == null ? null : com.claudemod.mind.Broken.aim(g); var r = click(p, h); if (g != null) com.claudemod.mind.Broken.poured(g, pour); swung(p, h, r); if (r.consumesAction()) break; } // (Minecraft.startUseItem: what's in his right hand first, his left gets what that leaves; and not in the tick he lets go of a dig)
         if (work != null && !p.isUsingItem()) work.run();
         if (floor != null && (work != floor || p.isUsingItem())) sneak = true;
         feet(p, go ? walk : Vec3.ZERO, yaw, p.isUsingItem());
     }
+
+    /** What his last right click came to: the game keeps that to itself (HisClickMixin). */
+    public static InteractionResult took;
+    /** The right button on a block, in the air, on a creature (that very spot of it, then it as a whole), the left one and the drop and swap keys, taken by the server as it takes them from any player's game: its own checks (the spawn's protection, the world's border and top) and whatever other mods hang on a click are in it. */
+    static InteractionResult click(ServerPlayer p, InteractionHand hand, BlockHitResult at) { took = InteractionResult.PASS; p.connection.handleUseItemOn(new ServerboundUseItemOnPacket(hand, at, 0)); return took; }
+    static InteractionResult click(ServerPlayer p, InteractionHand hand) { took = InteractionResult.PASS; p.connection.handleUseItem(new ServerboundUseItemPacket(hand, 0, p.getYRot(), p.getXRot())); return took; }
+    static InteractionResult click(ServerPlayer p, InteractionHand hand, Entity on, Vec3 spot) { took = InteractionResult.PASS; p.connection.handleInteract(ServerboundInteractPacket.createInteractionPacket(on, p.isShiftKeyDown(), hand, spot)); if (!took.consumesAction()) p.connection.handleInteract(ServerboundInteractPacket.createInteractionPacket(on, p.isShiftKeyDown(), hand)); return took; }
+    static void left(ServerPlayer p, Action what, BlockPos at, Direction side) { p.connection.handlePlayerAction(new ServerboundPlayerActionPacket(what, at, side)); }
 
     /** His arm goes with a click that did something, and his next blow's charge with it (ServerPlayer.swing). A client tells such a click by SUCCESS, the server by CONSUME, and that one is also for what's held down from there on (InteractionResult.sidedSuccess). shortcut: a bed and a loaded crossbow move no arm on a client either. */
     static void swung(ServerPlayer p, InteractionHand hand, net.minecraft.world.InteractionResult r) { if (r.shouldSwing() || r.consumesAction() && !p.isUsingItem()) p.swing(hand); }
@@ -106,8 +124,8 @@ public final class Keys {
         boolean go = dir != Vec3.ZERO; int turn = go ? Math.round(Mth.wrapDegrees(yaw(dir) - yaw) / 45) : 0; // (eighths of a turn from the way he faces)
         float ahead = !go ? 0 : Math.signum(Math.round(Mth.cos(turn * Mth.PI / 4) * 10)), left = !go ? 0 : -Math.signum(Math.round(Mth.sin(turn * Mth.PI / 4) * 10)), pace = (using && !p.isPassenger() ? 0.2f : 1) * ((p.isShiftKeyDown() /* (the key of the tick before: LocalPlayer.aiStep looks at how he stands before it reads the keys) */ || low(p)) && !p.isSwimming() ? (float) p.getAttributeValue(Attributes.SNEAKING_SPEED) : 1);
         if (p.isSprinting() && !sprint && ahead > 0) ahead = 0; // (a sprint that's on ends with W, not with its own key: a tick without. S ends it as it's pressed)
-        p.zza = ahead * pace; p.xxa = left * pace; p.setShiftKeyDown(p.isPassenger() ? off : sneak); p.setJumping(jump); if (p.getControlledVehicle() instanceof net.minecraft.world.entity.vehicle.Boat b) b.setInput(left > 0, left < 0, ahead > 0, ahead < 0); // (LocalPlayer.rideTick)
-        boolean under = p.isEyeInFluid(net.minecraft.tags.FluidTags.WATER); /* (what a player's game reads as under water: his own isUnderWater is a tick older here) */ boolean run = ahead > 0 && canSprint(p) && (p.isSprinting() || sprint && (ahead * pace >= 0.8f || under) && !p.isFallFlying() && (!p.isPassenger() || p.getVehicle().canSprint())) && (p.isSwimming() ? p.isInWater() : !(p.horizontalCollision && !p.minorHorizontalCollision) && (!p.isInWater() || under)); if (run != p.isSprinting()) p.setSprinting(run); // (LocalPlayer.aiStep)
+        p.zza = ahead * pace; p.xxa = left * pace; boolean low = p.isPassenger() ? off : sneak; if (low != p.isShiftKeyDown()) p.resetLastActionTime(); p.setShiftKeyDown(low); p.setJumping(jump); if (p.getControlledVehicle() instanceof net.minecraft.world.entity.vehicle.Boat b) b.setInput(left > 0, left < 0, ahead > 0, ahead < 0); // (LocalPlayer.rideTick)
+        boolean under = p.isEyeInFluid(net.minecraft.tags.FluidTags.WATER); /* (what a player's game reads as under water: his own isUnderWater is a tick older here) */ boolean run = ahead > 0 && canSprint(p) && (p.isSprinting() || sprint && (ahead * pace >= 0.8f || under) && !p.isFallFlying() && (!p.isPassenger() || p.getVehicle().canSprint())) && (p.isSwimming() ? p.isInWater() : !(p.horizontalCollision && !p.minorHorizontalCollision) && (!p.isInWater() || under)); if (run != p.isSprinting()) { p.resetLastActionTime(); p.setSprinting(run); } // (LocalPlayer.aiStep)
         if (sneak && p.isInWater()) p.setDeltaMovement(p.getDeltaMovement().add(0, -0.04, 0)); // (the client sinks him: LivingEntity.goDownInWater)
     }
     /** What's left of that way in the tick W is let go of to end a sprint: sideways and back he goes on. */

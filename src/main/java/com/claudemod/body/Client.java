@@ -268,7 +268,7 @@ final class Client implements Paper.World {
     /** Typed into a box, all that stood there replaced. */
     void type(Spot s, String text) { Object max = s.it.has.get("maxLength"); String t = max instanceof Integer n && text.length() > n ? text.substring(0, n) : text; focus(s.it); run("typing", () -> { s.it.has.put("value", t); if (s.it.has.get("responder") instanceof Fn f) paper.apply(f, new Object[] {t}, Type.VOID_TYPE); }); flush(); }
     /** Esc. */
-    void close() { shut = ""; if (!Hud.sign(p).isEmpty()) Hud.write(p, null); if (screen != null) at(screen.cls); if (screen != null) run("closing", () -> virtual(screen, "onClose", "()V")); then(() -> { if (p.containerMenu != p.inventoryMenu) p.closeContainer(); else if (pack) p.inventoryMenu.removed(p); pack = false; }); flush(); screen = null; menu = null; copies.clear(); }
+    void close() { shut = ""; if (!Hud.sign(p).isEmpty()) Hud.write(p, null); if (screen != null) at(screen.cls); if (screen != null) run("closing", () -> virtual(screen, "onClose", "()V")); then(() -> { if (pack || p.containerMenu != p.inventoryMenu) p.connection.handleContainerClose(new net.minecraft.network.protocol.game.ServerboundContainerClosePacket(p.containerMenu.containerId)); pack = false; }); flush(); screen = null; menu = null; copies.clear(); }
 
     /** The mods' keys by their id, as a player's list of controls has them. */
     final Map<String, net.neoforged.neoforgespi.locating.IModFile> keys = new java.util.TreeMap<>(); private final java.util.ArrayDeque<Map.Entry<net.neoforged.neoforgespi.locating.IModFile, List<String>>> unread = new java.util.ArrayDeque<>(); private boolean listed;

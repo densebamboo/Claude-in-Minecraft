@@ -65,7 +65,7 @@ public final class Hud {
             case ClientboundSetActionBarTextPacket s -> line(p, s.text(), true);
             case ClientboundSetTitleTextPacket s -> line(p, big("in big letters across your screen: ", s.text()), false);
             case ClientboundSetSubtitleTextPacket s -> line(p, big("and under the big letters: ", s.text()), false);
-            case ClientboundDisguisedChatPacket s -> { Component said = s.chatType().decorate(s.message()); if (c != null) keep(c, said); line(p, said, false); }
+            case ClientboundDisguisedChatPacket s -> { Component said = s.chatType().decorate(s.message()); if (c != null) keep(c, said); if (!s.chatType().chatType().is(ChatType.CHAT) || !s.chatType().name().equals(p.getDisplayName())) line(p, said, false); /* (his own words are no news to him) */ }
             case ClientboundPlayerChatPacket s when c != null -> { keep(c, words(s)); chat(c, s); }
             case ClientboundGameEventPacket e when e.getEvent() == ClientboundGameEventPacket.NO_RESPAWN_BLOCK_AVAILABLE -> line(p, Component.translatable("block.minecraft.spawn.not_valid"), false); // (the game's client writes this one itself)
             case ClientboundOpenScreenPacket o -> Client.of(p).title = o.getTitle();

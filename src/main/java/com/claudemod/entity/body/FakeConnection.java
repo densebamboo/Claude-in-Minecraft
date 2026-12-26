@@ -41,7 +41,7 @@ public final class FakeConnection extends Connection {
     @Override
     public <T extends PacketListener> void setupInboundProtocol(ProtocolInfo<T> protocolInfo, T listener) {
         if (listener instanceof net.minecraft.server.network.ServerGamePacketListenerImpl l && !(l instanceof FakeGameListener))
-            new FakeGameListener(l.player.server, this, l.player, net.minecraft.server.network.CommonListenerCookie.createInitial(l.player.getGameProfile(), false));
+            new FakeGameListener(l.player.server, this, l.player, com.claudemod.entity.ClaudeSpawner.cookie(l.player));
     }
 
     @Override

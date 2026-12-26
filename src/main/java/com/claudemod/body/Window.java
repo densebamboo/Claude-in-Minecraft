@@ -194,7 +194,7 @@ public final class Window {
     // ------------------------------------------------------------------ in and out of its slots
 
     /** One click on a slot, through the mod's own screen where that has a say in it. */
-    static void click(ClaudeEntity g, AbstractContainerMenu m, int i, int button, ClickType how) { if (!Client.of(g).slot(m, i, button, how)) m.clicked(i, button, how, g); }
+    static void click(ClaudeEntity g, AbstractContainerMenu m, int i, int button, ClickType how) { g.resetLastActionTime(); if (!Client.of(g).slot(m, i, button, how)) m.clicked(i, button, how, g); }
     /** What's on his cursor, back among his own; no room: back where it came from; that takes nothing: dropped, as closing a window does. */
     private static void stow(ClaudeEntity g, AbstractContainerMenu m, int from) {
         for (int pass = 0; pass < 2; pass++) for (int i = 0; i < m.slots.size() && !m.getCarried().isEmpty(); i++) { Slot s = m.getSlot(i); ItemStack in = s.getItem(); if (s.container == g.getInventory() && s.mayPlace(m.getCarried()) && (pass == 0 ? !in.isEmpty() && ItemStack.isSameItemSameComponents(in, m.getCarried()) && in.getCount() < in.getMaxStackSize() : in.isEmpty())) click(g, m, i, 0, ClickType.PICKUP); }

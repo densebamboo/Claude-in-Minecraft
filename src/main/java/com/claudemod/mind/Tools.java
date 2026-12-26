@@ -192,7 +192,7 @@ public final class Tools {
     /** A job for his hands begins: what it is, whose idea, what it looked like taking. */
     private static ClaudeEntity begin(Mind m, Mind.Call c, boolean asked, double price) {
         ClaudeEntity g = m.g;
-        if (g.isSleeping()) g.stopSleepInBed(true, true);
+        if (g.isSleeping()) g.connection.handlePlayerCommand(new net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket(g, net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.STOP_SLEEPING));
         if ((m.follow != null || g.holdingCover()) && !ClaudeLife.handsFree(g)) ClaudeLife.interrupt(g, "on to " + c.name, false); // (the walk along with them, the wait in his cover: his hands go to this first)
         c.job = Job.start(g, c.name + (c.in.size() == 0 ? "" : " " + brief(c.in)), asked); c.job.call = c.in; Question.again(g, c.job); g.work.planAfresh(); c.job.price = price; g.commandActive = true; g.lastStep = null; /* (the last job's step is none of this one's: his body put it back on, or judged this one by it) */ // (the body's own rules for work nobody ordered stand aside: what he decided is an order to it, whoever's idea it was)
         return g;

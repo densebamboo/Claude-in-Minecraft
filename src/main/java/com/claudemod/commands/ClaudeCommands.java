@@ -36,7 +36,7 @@ public final class ClaudeCommands {
                         ServerPlayer player = ctx.getSource().getPlayerOrException();
                         var g = ClaudeEntity.activeFor(player);
                         if (g.isPresent()) ClaudeLife.relocateNear(g.get(), player, 3, 6);
-                        else if (ClaudeEntity.any(player.getServer()).isEmpty()) ClaudeSpawner.join(player.getServer(), player, null);
+                        else if (ClaudeEntity.any(player.getServer()).isEmpty()) ClaudeSpawner.join(player.getServer(), player);
                         return 1;
                     }))
                 .then(Commands.literal("stop")

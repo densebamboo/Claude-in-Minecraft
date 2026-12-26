@@ -325,8 +325,10 @@ public class ClaudeEntity extends ServerPlayer {
     @Nullable private BlockPos digging;
     private float digProgress; public float digProgressNow() { return digProgress; } public BlockPos diggingAt() { return digging; } // (the dug way to air: a dig rising is progress, Watchdog.airRoute)
 
+    /** What a player's game tells the server of itself: it asks for the land as far as the server gives it, his whole skin shows, his name may stand in the server's entry. (The default is a visitor's nobody knows yet: 2 chunks, no hat or sleeves, "Anonymous Player".) */
+    private static ClientInformation settings(int view) { return new ClientInformation("en_us", view, net.minecraft.world.entity.player.ChatVisiblity.FULL, true, 0x7F, net.minecraft.world.entity.HumanoidArm.RIGHT, false, true); }
     public ClaudeEntity(MinecraftServer server, ServerLevel level, GameProfile profile) {
-        super(server, level, profile, ClientInformation.createDefault());
+        super(server, level, profile, settings(server.getPlayerList().getViewDistance()));
         // defaults, listed so his prompts see them; they can change any of these in chat
         prefs.put("stay_close", "yes");
         prefs.put("torches_while_digging", "yes");
@@ -427,8 +429,7 @@ public class ClaudeEntity extends ServerPlayer {
         } else zeroHpTicks = 0;
         if (getServer() != null && getServer().getTickCount() % 10 == 0) {
             connection.resetPosition();
-            { int view = getServer().getPlayerList().getViewDistance(); var ci = ClientInformation.createDefault(); // a player's client asks for its render distance; the default's 2 chunks left him blind past ~40 blocks (live 14:02-14:21 11-04: 31 tree-scouting legs, "no trees within 100")
-              if (requestedViewDistance() != view) updateOptions(new ClientInformation(ci.language(), view, ci.chatVisibility(), ci.chatColors(), ci.modelCustomisation(), ci.mainHand(), ci.textFilteringEnabled(), ci.allowsListing())); }
+            int view = getServer().getPlayerList().getViewDistance(); if (requestedViewDistance() != view) updateOptions(settings(view)); // (the server's own changed: his game asks again)
             serverLevel().getChunkSource().move(this); // he loads the chunks around him, like any player
             if (level().dimension() != net.minecraft.world.level.Level.OVERWORLD) serverLevel().getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, chunkPosition(), 3, blockPosition()); // (away from home: the ticket a portal leaves, renewed, or his chunks stop ticking and he freezes)
         }
@@ -754,6 +755,13 @@ public class ClaudeEntity extends ServerPlayer {
             com.claudemod.entity.life.CombatLog.missed(this, iframes > 10 ? "its hurt frames" : reach > 3.0 ? "out of reach" : !line ? "no line of sight" : l1.isBlocking() ? "its shield" : "nothing taken");
     }
 
+    /** His new body after a death, or home from the End: what the game carries over, then all he knows. */
+    @Override public void restoreFrom(ServerPlayer old, boolean all) {
+        com.claudemod.entity.body.Guard.run("his things carried over", () -> super.restoreFrom(old, all));
+        if (old instanceof ClaudeEntity c) { copyBrainFrom(c); justRespawned = !all; }
+    }
+    /** Out by the End's exit the credits run, and his game asks for the way home once he's through with them. */
+    @Override public void showEndCredits() { super.showEndCredits(); ClaudeSpawner.respawnSoon(this); }
     /** Dies like a player: death message, his things drop where he fell, then he respawns (see ClaudeSpawner). */
     @Override
     public void die(DamageSource source) { // (each part on its own: another mod's listener that throws on a death is logged, and the rest still runs)

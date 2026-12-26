@@ -113,6 +113,12 @@ final class Use implements Move {
         if (cell.equals(block)) { BlockHitResult h = sight(g, eye, block); if (h != null) spot = h.getLocation(); return h; }
         var h = aboard(g, eye, block, cell); if (h != null) spot = h.seen; return h;
     }
+    /** What of that kind his hand gets at from where he last stood, as it lies, nearest first: the land's and a ship's. */
+    static List<BlockPos> round(ClaudeEntity g, java.util.function.Predicate<BlockState> kind) {
+        Vec3 at = Body.of(g).stood, eye = Dig.eye(g, at); BlockPos from = BlockPos.containing(at); int r = (int) Math.ceil(g.blockInteractionRange()); var ships = com.claudemod.entity.life.FarSight.decks(g).stream().noneMatch(p -> p.closerThan(from, r + 8)) ? Map.<BlockPos, BlockPos>of() : com.claudemod.entity.life.FarSight.aboard(g, g.serverLevel());
+        return Stream.concat(BlockPos.betweenClosedStream(from.offset(-r, -r, -r), from.offset(r, r + 1, r)).filter(p -> kind.test(g.level().getBlockState(p))).map(BlockPos::immutable).filter(p -> sight(g, eye, p) != null), ships.keySet().stream().filter(p -> kind.test(g.level().getBlockState(p)) && aboard(g, eye, p, ships.get(p)) != null))
+            .sorted(java.util.Comparator.comparingDouble(p -> ships.getOrDefault(p, p).distSqr(from))).toList();
+    }
     /** A point of that block of a ship his crosshair can be on, seen in that cell; null: none in reach. */
     static com.claudemod.entity.life.FarSight.Aboard aboard(ClaudeEntity g, Vec3 eye, BlockPos block, BlockPos cell) {
         for (double x : new double[] {0.5, 0, 1}) for (double y : new double[] {0.5, 0, 1}) for (double z : new double[] {0.5, 0, 1}) { Vec3 d = new Vec3(cell.getX() + x, cell.getY() + y, cell.getZ() + z).subtract(eye).normalize(); BlockHitResult h = com.claudemod.entity.life.FarSight.elsewhere(g, g.serverLevel(), eye, d, g.blockInteractionRange()); if (h == null || !h.getBlockPos().equals(block)) continue; var a = com.claudemod.entity.life.FarSight.aims(g, g.serverLevel(), eye, d, g.blockInteractionRange()); if (a != null && Keys.before(g, eye, a.seen) == null) return a; }

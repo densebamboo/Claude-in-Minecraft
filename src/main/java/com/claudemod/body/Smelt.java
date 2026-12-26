@@ -1,6 +1,5 @@
 package com.claudemod.body;
 
-import java.util.Comparator;
 import java.util.stream.Collectors;
 
 import com.claudemod.ClaudeMod;
@@ -37,7 +36,7 @@ final class Smelt implements Move {
     private End smelt(ClaudeEntity g, Keys k) {
         if (one == null) { for (ItemStack s : Place.has(g)) if (one == null && Stacks.is(s, item)) one = s.copyWithCount(1); if (one == null) return End.cant("there's no " + item + " on you"); int have = have(g); if (count <= 0) count = have; if (have < count) return End.cant("there are only " + have + " " + item + " on you"); }
         if (at == null) { String no = station.sets() ? "" : find(g); if (no != null) { End e = station.down(g, k, s -> s.getBlock() instanceof AbstractFurnaceBlock && recipe(g, type(s), one) != null); return e == null || e.ok() ? null : End.cant(no + e.says()); } sub = new Use(at, null, null, false, 1, 0); }
-        if (sub != null) { End e = sub.tick(g, k); if (e == null) return null; sub = null; if (!(g.containerMenu instanceof AbstractFurnaceMenu)) return Client.of(g).shut == Client.KEY ? null : End.cant("the furnace at " + at.toShortString() + " didn't open: " + e.says()); open = true; }
+        if (sub != null) { End e = sub.tick(g, k); if (e == null) return null; sub = null; if (!(g.containerMenu instanceof AbstractFurnaceMenu)) return Client.of(g).shut == Client.KEY ? null : End.cant("the furnace at " + com.claudemod.entity.life.FarSight.shown(g, at).toShortString() + " didn't open: " + e.says()); open = true; }
         if (!(g.containerMenu instanceof AbstractFurnaceMenu m)) { if (!(g.level().getBlockState(at).getBlock() instanceof AbstractFurnaceBlock)) return End.cant("the furnace is gone; " + tally()); sub = new Use(at, null, null, false, 1, 0); return null; } // (his hands or feet were needed elsewhere)
         ItemStack inside = m.getSlot(0).getItem(); if (!inside.isEmpty() && !ItemStack.isSameItem(inside, one)) return end(g, End.cant(Stacks.say(inside) + " is in it already")); ItemStack res = recipe.value().getResultItem(g.registryAccess());
         if (in == 0) { ItemStack old = m.getSlot(2).getItem(); whose = Owners.whose(g, at); String lies = old.isEmpty() ? "" : Stacks.say(old), raw = Stacks.say(inside); // (what's somebody's stays in there, unless his own wouldn't come out for it; the coop world, 12-24 18:48:16)
@@ -59,7 +58,7 @@ final class Smelt implements Move {
         int had = have(g), cook = recipe.value().getCookingTime(); String did = in >= count ? "" : Window.into(g, m, item, 0, Math.min(count - in, one.getMaxStackSize() - inside.getCount())); in += had - have(g); if (did == null) return null; if (in == 0) return end(g, End.cant("its input takes no more " + item)); int all = m.getSlot(0).getItem().getCount();
         if (fuel != null && !fuel.isBlank()) for (ItemStack s : Place.has(g)) if (Stacks.is(s, fuel)) { int each = s.getBurnTime(type); if (each <= 0) return end(g, End.cant(fuel + " doesn't burn, " + Stacks.say(m.getSlot(0).getItem()) + " in it")); int need = (all * cook + each - 1) / each - (Stacks.is(m.getSlot(1).getItem(), fuel) ? m.getSlot(1).getItem().getCount() : 0); if (need > 0 && Window.into(g, m, fuel, 1, Math.min(s.getMaxStackSize(), need)) == null) return null; break; }
         ItemStack f = m.getSlot(1).getItem(); if (f.isEmpty() && !m.isLit()) return end(g, End.cant("there's no fire in it and " + (fuel == null || fuel.isBlank() ? "no fuel was named" : "no " + fuel + " on you") + ", " + Stacks.say(m.getSlot(0).getItem()) + " in it" + fuels(g))); int does = f.getCount() * f.getBurnTime(type) / cook;
-        return end(g, End.done(in + " " + item + " in " + its() + " at " + com.claudemod.mind.Job.xyz(at) + (in < count ? " (it holds no more)" : "") + ", " + (does >= all ? "all " + all + " done in about " + all * cook / 20 + " s" : f.isEmpty() ? "on what still burns in it, no more fuel under it" : "fuel for " + does + " of the " + all) + (station.stands() ? "; it's the one you had on you, and it stays there" : "") + lay));
+        return end(g, End.done(in + " " + item + " in " + its() + " at " + com.claudemod.mind.Job.xyz(com.claudemod.entity.life.FarSight.shown(g, at)) + (in < count ? " (it holds no more)" : "") + ", " + (does >= all ? "all " + all + " done in about " + all * cook / 20 + " s" : f.isEmpty() ? "on what still burns in it, no more fuel under it" : "fuel for " + does + " of the " + all) + (station.stands() ? "; it's the one you had on you, and it stays there" : "") + lay));
     }
     private int have(ClaudeEntity g) { return Place.has(g).stream().filter(s -> Stacks.is(s, item)).mapToInt(ItemStack::getCount).sum(); }
     private String its() { return whose == null ? "the furnace" : whose + "'s furnace"; }
@@ -69,8 +68,8 @@ final class Smelt implements Move {
 
     /** The furnace in his reach that does it, somebody's last, else the quickest first. What's in the way, or null. */
     private String find(ClaudeEntity g) {
-        net.minecraft.world.phys.Vec3 on = Body.of(g).stood; BlockPos from = BlockPos.containing(on); int r = (int) Math.ceil(g.blockInteractionRange()), best = Integer.MAX_VALUE, seen = 0; for (BlockPos p : BlockPos.betweenClosedStream(from.offset(-r, -r, -r), from.offset(r, r + 1, r)).map(BlockPos::immutable).sorted(Comparator.comparingDouble(p -> p.distSqr(from))).toList()) {
-            BlockState s = g.level().getBlockState(p); if (!(s.getBlock() instanceof AbstractFurnaceBlock) || Use.sight(g, Dig.eye(g, on), p) == null) continue; seen++; var t = type(s);
+        int best = Integer.MAX_VALUE, seen = 0; for (BlockPos p : Use.round(g, s -> s.getBlock() instanceof AbstractFurnaceBlock)) {
+            seen++; var t = type(g.level().getBlockState(p));
             var rec = recipe(g, t, one); if (rec != null && rec.value().getCookingTime() + (Owners.whose(g, p) == null ? 0 : 1 << 20) < best) { best = rec.value().getCookingTime() + (Owners.whose(g, p) == null ? 0 : 1 << 20); at = p; type = t; recipe = rec; } }
         return at != null ? null : seen == 0 ? "no furnace is in your reach" : item + " doesn't smelt in the furnace here";
     }

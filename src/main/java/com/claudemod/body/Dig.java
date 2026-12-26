@@ -71,7 +71,7 @@ final class Dig implements Move {
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         BlockState s = g.level().getBlockState(at);
-        if (says && was == null && at.equals(cell) && g.tickCount % 5 == 0 | !asked && s.getShape(g.level(), at).isEmpty()) { asked = true; var ship = com.claudemod.entity.life.FarSight.on(g, g.serverLevel(), at); if (ship != null) { at = ship.getKey(); cell = ship.getValue(); s = g.level().getBlockState(at); } } // (nothing of the land's there: a ship's, that he sees there)
+        if (was == null && at.equals(cell) && (at.closerThan(g.blockPosition(), 10_000) ? says && g.tickCount % 5 == 0 | !asked && s.getShape(g.level(), at).isEmpty() : !asked) /* (so far off: a ship's, as it lies) */) { asked = true; var ship = com.claudemod.entity.life.FarSight.on(g, g.serverLevel(), at); if (ship != null) { at = ship.getKey(); cell = ship.getValue(); s = g.level().getBlockState(at); } } // (nothing of the land's there: a ship's, that he sees there)
         if (!at.equals(cell)) { BlockPos by = com.claudemod.entity.life.FarSight.drives(g, g.serverLevel(), at, cell); if (by != null) cell = by; }
         if (how == 0 && was != null && s.getBlock() != was.getBlock() && at.equals(Body.of(g).left.at)) how = 1; // (his button was on it till now: the game broke it in a tick of its own)
         if (how > 0) return End.done(named + " at " + Job.xyz(cell) + (at.equals(cell) ? "" : ", on what can move,") + " is broken" + dropped(g));

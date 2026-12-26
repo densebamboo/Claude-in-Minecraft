@@ -55,12 +55,15 @@ final class Place implements Move {
     private Place called(String name) { called = name; return this; }
     private String called;
     /** What was in that cell before his click, and what he clicked. */ private BlockState was; private BlockHitResult on;
-    /** His own order: that may be on a ship. */ private Place said() { said = true; return this; } private boolean said;
+    /** It may go on a ship. */ Place said() { said = true; return this; } private boolean said;
     /** It goes on the ship he sees there, when more of that lies round the spot than of the land. (Which of the two it became he hears.) */
     private void aboard(ClaudeEntity g) {
         if (ship == null && g.tickCount % 20 != 0 && walk != null) return; var by = FarSight.ship(g, g.serverLevel(), shown); if (by == null) return;
         if (ship == null) { BlockPos p = BlockPos.containing(by.in(Vec3.atCenterOf(at))); if (sides(g, p) <= sides(g, at)) return; at = p; walk = null; } ship = by; shown = BlockPos.containing(by.out(Vec3.atCenterOf(at)));
     }
+    /** Where it stands, as it lies. */ BlockPos at() { return at; }
+    /** A click from here sets that one down in this cell on the ship. */
+    static boolean aboard(ClaudeEntity g, FarSight.Ship ship, BlockPos shown, ItemStack t) { BlockPos p = BlockPos.containing(ship.in(Vec3.atCenterOf(shown))); return g.level().getBlockState(p).canBeReplaced() && click(g, g.getEyePosition(), g.getEyeHeight(), p, t, s -> true, true, ship) != null; }
     private static long sides(ClaudeEntity g, BlockPos p) { return Direction.stream().map(p::relative).filter(q -> !g.level().getBlockState(q).getShape(g.level(), q).isEmpty()).count(); }
     private boolean is(ItemStack t) { return t.is(item) && (called == null || Stacks.is(t, called)); }
     /** Only from where that holds. */

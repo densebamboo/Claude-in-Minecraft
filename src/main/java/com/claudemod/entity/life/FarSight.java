@@ -420,10 +420,14 @@ public final class FarSight {
     }
     /** That cell is one he was told a ship's block in, or sees one in now: where that block lies, and the cell it's in by now. null: no ship's. */
     public static Map.Entry<BlockPos, BlockPos> on(ClaudeEntity g, ServerLevel level, BlockPos cell) {
-        var now = aboard(g, level); Told t = view(g).told.get(cell); BlockPos p = t == null || !now.containsKey(t.block) && !level.getBlockState(cell).isAir() ? null : t.block; // (it's gone, and a block of the land stands there: that one he means)
+        var now = aboard(g, level); BlockPos by = now.containsKey(cell) ? tell(g, cell, now.get(cell)) : shown(g, cell); if (!by.equals(cell)) return Map.entry(cell, by); /* (it is one of a ship's, as it lies) */ Told t = view(g).told.get(cell); BlockPos p = t == null || !now.containsKey(t.block) && !level.getBlockState(cell).isAir() ? null : t.block; // (it's gone, and a block of the land stands there: that one he means)
         if (p == null) p = now.entrySet().stream().filter(e -> e.getValue().equals(cell)).map(Map.Entry::getKey).min(java.util.Comparator.comparing(q -> !ClaudeEntity.usableBlock(level, q))).orElse(null);
         return p == null ? null : Map.entry(p, tell(g, p, now.getOrDefault(p, cell)));
     }
+    /** Where the block lies that he sees in that cell: the way from a spot he names to what a click there is on, for every tool that takes one. */
+    public static BlockPos lies(ClaudeEntity g, BlockPos cell) { var ship = decks(g).isEmpty() ? null : on(g, g.serverLevel(), cell); return ship == null ? cell : ship.getKey(); }
+    /** And back: the cell he saw that block in last. */
+    public static BlockPos shown(ClaudeEntity g, BlockPos block) { return view(g).told.entrySet().stream().filter(e -> e.getValue().block.equals(block)).max(java.util.Comparator.comparingLong(e -> e.getValue().when)).map(Map.Entry::getKey).orElse(block); }
     /** Where he sees that block of a ship by now, that he saw in `cell` a moment ago: it may drive. null: out of his sight. */
     public static BlockPos drives(ClaudeEntity g, ServerLevel level, BlockPos block, BlockPos cell) {
         Vec3 eye = g.getEyePosition();

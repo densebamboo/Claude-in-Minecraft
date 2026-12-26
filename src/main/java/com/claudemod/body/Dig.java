@@ -269,7 +269,7 @@ final class Dig implements Move {
         boolean digs() { return at != null; }
         /** Each tick, after his keys. */
         void tick(ClaudeEntity g, Keys k) {
-            if (!held) { off(g); if (keeps && wait > 0 && k.hit == null && k.use == null && !g.isUsingItem() && g.pick(g.blockInteractionRange(), 1, false).getType() == net.minecraft.world.phys.HitResult.Type.BLOCK && Client.of(g).asks(0, InteractionHand.MAIN_HAND)) { wait--; g.swing(InteractionHand.MAIN_HAND); } } held = false; // (the pause after a block runs only with the button down on one: he keeps it down that long)
+            if (!held) { off(g); if (keeps && wait > 0 && k.hit == null && k.use == null && !g.isUsingItem() && Held.aimed(g, g.getEyePosition(), g.getEyePosition().add(g.getViewVector(1))).getType() == net.minecraft.world.phys.HitResult.Type.BLOCK /* (a creature before it: the client's button does nothing there. Past the spider in his face he swung his sword at the floor, twice, and its charge was gone; stage 3528) */ && Client.of(g).asks(0, InteractionHand.MAIN_HAND)) { wait--; g.swing(InteractionHand.MAIN_HAND); } } held = false; // (the pause after a block runs only with the button down on one: he keeps it down that long)
         }
         private void off(ClaudeEntity g) { if (at != null) Keys.left(g, Action.ABORT_DESTROY_BLOCK, at, net.minecraft.core.Direction.UP); at = null; }
     }

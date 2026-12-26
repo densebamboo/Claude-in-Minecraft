@@ -77,7 +77,7 @@ final class Build implements Move {
             }
             at = cells.keySet().stream().filter(p -> !left.containsKey(p) && inTheWay(g, p, cells.get(p))).min(Comparator.<BlockPos>comparingInt(p -> -p.getY()).thenComparingDouble(p -> p.distToCenterSqr(g.getEyePosition()))).orElse(null);
             if (at != null) { if (times.containsKey(at) && PlaceAim.same(l.getBlockState(at), cells.get(at).getState())) left.put(at, Way.name(l.getBlockState(at)) + " came back into it after you cleared it"); else { BlockState old = l.getBlockState(at), to = cells.get(at).getState(); if (!to.isAir() && !old.is(to.getBlock()) && Owners.work(g, at) != null) was.put(at, old.getBlock()); now = new Dig(at, foot); } continue; } // (snow falls again, a vine grows on: once is enough, or he never gets done)
-            if (deep == null) deep = deep(l); BlockPos hid = deep.keySet().stream().filter(p -> !left.containsKey(p) && !Way.seen(g, p)).findFirst().orElse(null); if (hid != null) return look(hid); // (before he shuts it off)
+            if (deep == null) deep = deep(l); BlockPos hid = deep.keySet().stream().filter(p -> !left.containsKey(p) && !Way.seen(g, p)).findFirst().orElse(null); if (hid != null) { if (look(hid)) return null; continue; } // (before he shuts it off)
             at = next(g, left.keySet());
             if (at != null && !deep.containsKey(at) && up != at.getY() && climbs(g, at.getY())) { up = at.getY(); now = new Walk(() -> new BlockPos(at.getX(), up, at.getZ()), 6, v -> v.y > up - 0.1 && cells.containsKey(BlockPos.containing(v)), true).known(true); continue; }
             if (at != null) {
@@ -86,7 +86,7 @@ final class Build implements Move {
             }
             if (!left.isEmpty() && (did || foot)) { if (!did) foot = false; did = false; left.clear(); continue; } // (what's there now may be what it lacked; and when nothing on foot is left, with his hands)
             BlockPos unseen = cells.keySet().stream().filter(p -> !left.containsKey(p) && !Way.seen(g, p)).min(Comparator.<BlockPos>comparingInt(BlockPos::getY).thenComparingDouble(p -> p.distToCenterSqr(g.getEyePosition()))).orElse(null);
-            if (unseen != null) return look(unseen);
+            if (unseen != null) { if (look(unseen)) return null; continue; }
             var hang = course(g, left.keySet(), true);
             if (!hang.isEmpty()) { // (nothing's beside them that a click sets them against: blocks of his first, and `tidy` takes those back)
                 Step to = prop(g, hang); var need = takes(g, cells); var inv = g.getInventory(); java.util.function.ToIntFunction<Item> spare = i -> Math.max(0, inv.countItem(i) - need.getOrDefault(i, 0)); int slot = Walk.block(g, t -> Tunnel.rubble(t) && spare.applyAsInt(t.getItem()) > 0), has = slot < 0 ? 0 : inv.items.stream().filter(Tunnel::rubble).map(ItemStack::getItem).distinct().mapToInt(spare).sum();
@@ -137,8 +137,8 @@ final class Build implements Move {
         BlockInput want = cells.get(p); if (want.getDefinedProperties().stream().allMatch(PlaceAim.CLICK::contains)) return false; ItemStack t = new ItemStack(PlaceAim.sets(me, p, want.getState())); ServerLevel l = me.serverLevel();
         return Direction.stream().anyMatch(d -> { BlockPos on = p.relative(d); if (l.getBlockState(on).canBeReplaced()) return false; BlockState s = PlaceAim.predict(me, l, Vec3.atCenterOf(p), p, t, on, d.getOpposite(), Vec3.atCenterOf(p).relative(d, 0.5)); return s != null && named(s, want); });
     }
-    /** He goes and looks what's there. (His portal, 12-23 17:19 and 17:37: "2 you haven't seen", over in 0.1 s, five times) */
-    private End look(BlockPos p) { ClaudeMod.LOGGER.info("[Claude body] building: {} he hasn't seen, he goes and looks, {} (Build.look)", Job.xyz(p), foot ? "on foot" : "with his hands"); at = p; dark = true; now = foot ? new Walk(() -> p, 6, v -> Perception.clear(me.serverLevel(), Dig.eye(me, v), Vec3.atCenterOf(p)) || Dig.sight(me, Dig.eye(me, v), p) != null, true).known(true) /* (from where he sees it: beside it, up in a ceiling, he dug a block out to look) */ : new Walk(() -> p, 2, null, false); return null; }
+    /** He goes and looks what's there; false: it lies under what he's to leave alone. (His portal, 12-23 17:19 and 17:37: "2 you haven't seen", over in 0.1 s, five times) */
+    private boolean look(BlockPos p) { String no = Dig.covered(me, p); if (no != null) { left.put(p, no); return false; } ClaudeMod.LOGGER.info("[Claude body] building: {} he hasn't seen, he goes and looks, {} (Build.look)", Job.xyz(p), foot ? "on foot" : "with his hands"); at = p; dark = true; now = foot ? new Walk(() -> p, 6, v -> Perception.clear(me.serverLevel(), Dig.eye(me, v), Vec3.atCenterOf(p)) || Dig.sight(me, Dig.eye(me, v), p) != null, true).known(true) /* (from where he sees it: beside it, up in a ceiling, he dug a block out to look) */ : new Walk(() -> p, 2, null, false); return true; }
     /** What's to be filled under rock (a hole, a lane, stairs), as it was when he began to set: how many cells in from the open each lies. Those go first, the deepest before all: so he backs out of it, and none ends up behind another. (Main, 12-25: his own stairs, the mouth first, he inside; a hole four deep, the front first, and four cells stayed hollow behind it)
      *  shortcut: open at two ends, he begins in the middle and has to go round for the other end; when one like that shows up. */
     private Map<BlockPos, Integer> deep; private final Set<BlockPos> hands = new java.util.HashSet<>();

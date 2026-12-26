@@ -9,6 +9,7 @@ import com.claudemod.mind.Tools;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.IntConsumer;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -25,6 +26,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
@@ -80,6 +82,7 @@ final class Dig implements Move {
         if (leaf != null) { walk = null; hold(g, k, leaf, tool(g, g.level().getBlockState(leaf.getBlockPos())), r -> how = Math.min(r, 0)); return null; }
         var on = h == null && walk == null ? Keys.before(g, g.getEyePosition(), Vec3.atCenterOf(at)) : null; if (on != null && shy++ < 20) { k.look = Vec3.atCenterOf(at); if (shy == 1) Body.why(g, "the " + on.getName().getString().toLowerCase(java.util.Locale.ROOT) + " stands between you and the " + Way.name(s) + " at " + Job.xyz(at) + ", your click would go into it", "{} stands before {} (Dig.tick)", on, at); return null; } // (a second for it to go, then round it)
         if (h == null) {
+            if (walk == null || g.tickCount % 10 == 0) { String no = covered(g, at); if (no != null) return End.cant(no); } // (on his way too: what lies behind the thing on top of it he sees only from there)
             if (walk == null) { String it = "the " + Way.name(s) + " at " + Job.xyz(at); if (deep && !afloat && sight(g, g.getEyePosition(), at) != null) Body.why(g, "you see " + it + ", but afloat it takes you about " + secs(g) + " s: over to where there's ground to stand on for it", "{} takes {} s afloat from {}: over to where there's ground (Dig.tick)", it, secs(g), g.position());
                 else Body.why(g, (g.isInWater() && !g.onGround() ? "you're afloat, and from where the water holds you" : "from where you stand") + " there's no sight of " + it, "no sight of {} from {}: over to where there is (Dig.tick)", it, g.position()); }
             if (walk == null) walk = new Walk(() -> at, 6, v -> { Vec3 eye = eyes(g, v), back = eye.add(eye.subtract(Vec3.atCenterOf(at)).multiply(1, 0, 1).normalize().scale(0.1)); /* (he comes to stand a few hundredths off the middle: just in reach from there, and out of it from where he stood, 140 s long. And from back there alone isn't enough: over an edge he'd have seen it so, and stood 61 s where he didn't) */ return (sees(g, eye) && sees(g, back) || !foot && !Body.order(g).foot && bares(g, v)) && !swims(g, v); }, foot).known(foot || near && !afloat && wet(g));
@@ -132,6 +135,18 @@ final class Dig implements Move {
     /** Gone at a touch, and in the way at a spot he looked at. */ private BlockPos front;
     /** Right by it, in rock he digs out to stand there: then he sees it. */
     private boolean bares(ClaudeEntity g, Vec3 v) { BlockPos p = BlockPos.containing(v.x, v.y + 0.5, v.z); return at.distSqr(p) <= 1 && (g.level().getBlockState(p).isCollisionShapeFullBlock(g.level(), p) || g.level().getBlockState(p.above()).isCollisionShapeFullBlock(g.level(), p.above())); }
+    /** Nothing of it is open, and what lies between it and the open is what he's to keep his hands off: that's for him to say, no reason to dig in to it from another side. Null: it isn't so, or he can't tell. */
+    static String covered(ClaudeEntity g, BlockPos at) {
+        var l = g.serverLevel(); Order o = Body.order(g); BlockPos no = null; Predicate<BlockPos> seen = p -> Way.seen(g, p), open = p -> seen.test(p) && l.getBlockState(p).getCollisionShape(l, p).isEmpty(), off = p -> seen.test(p) && o.off(l.getBlockState(p));
+        for (Direction d : Direction.values()) {
+            BlockPos p = at.relative(d), up = p, out = p, last = null; for (int i = 0; i < 8 && !seen.test(up); i++) up = up.above();
+            if (up == p ? !Block.isFaceFull(l.getBlockState(p).getShape(l, p), d.getOpposite()) : !seen.test(up) || open.test(up)) return null; // (he gets at it there; or he may, he hasn't seen that side)
+            if (up == p && !off.test(p) && Body.stays(g, p) == null && Direction.stream().anyMatch(e -> open.test(p.relative(e)))) return null; // (one block of another kind to take first)
+            for (int i = 0; i < 8 && (!seen.test(out) || off.test(out)); i++) { if (seen.test(out)) last = out; out = out.relative(d); }
+            if (no == null && last != null && open.test(out)) no = last;
+        }
+        return no == null ? null : Way.name(l.getBlockState(no)) + " covers it (" + Job.xyz(no) + "), what you keep your hands off";
+    }
     private String no(ClaudeEntity g, BlockState s) {
         if (s.getShape(g.level(), at).isEmpty()) return "there's nothing to break at " + Job.xyz(at) + ": " + Way.name(s);
         if (s.getDestroySpeed(g.level(), at) < 0) return "nothing breaks the " + Way.name(s) + " at " + Job.xyz(at);

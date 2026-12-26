@@ -159,8 +159,8 @@ public final class Body {
         var now = on() ? of(g).own.entrySet().stream().filter(e -> e.getValue().ticks > 20).toList() : java.util.List.<Map.Entry<String, Own>>of(); return " " + s + "." + (now.isEmpty() ? "" : " By itself your body does this: " + own(now) + ".");
     }
 
-    /** On a vine or a ladder, nothing under his feet: with no key held he slides down it. */
-    static boolean hangs(ClaudeEntity g) { return g.onClimbable() && !g.onGround() && !g.isInWater(); }
+    /** On a vine or a ladder, nothing under his feet: with no key held he slides down it. Not in a scaffold: there crouching is the way down, all of it, and with no key held he stands on its next floor. */
+    static boolean hangs(ClaudeEntity g) { return g.onClimbable() && !g.onGround() && !g.isInWater() && !g.getInBlockState().isScaffolding(g); }
     /** With no key held he'd slide over an edge, more than a block down (done, stopped, or his way not found yet). */
     private boolean slides() {
         if (!g.onGround()) return false;

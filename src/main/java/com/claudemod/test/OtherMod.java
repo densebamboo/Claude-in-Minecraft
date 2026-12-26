@@ -53,6 +53,9 @@ public final class OtherMod {
         @Override public boolean hasCraftingRemainingItem(net.minecraft.world.item.ItemStack s) { return true; }
         @Override public net.minecraft.world.item.ItemStack getCraftingRemainingItem(net.minecraft.world.item.ItemStack s) { return s.copy(); } });
     public static final DeferredBlock<Block> GRINDER = BLOCKS.registerSimpleBlock("grinder", BlockBehaviour.Properties.of().strength(2f));
+    /** A machine that from then on works only with what was in the hand that clicked it. */ static String sorts = "";
+    public static final DeferredBlock<Block> SORTER = BLOCKS.register("sorter", () -> new Block(BlockBehaviour.Properties.of().strength(2f)) {
+        @Override protected net.minecraft.world.ItemInteractionResult useItemOn(net.minecraft.world.item.ItemStack in, net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.level.Level l, net.minecraft.core.BlockPos at, net.minecraft.world.entity.player.Player p, net.minecraft.world.InteractionHand hand, net.minecraft.world.phys.BlockHitResult hit) { if (!l.isClientSide) sorts = in.getItem().toString(); return net.minecraft.world.ItemInteractionResult.SUCCESS; } });
     /** (stages 2790, 2870, 2871) a plant that hurts who is in it and a plate that hurts who steps on it, by a damage type that names neither and nothing said to a path finder. */
     public static final DeferredBlock<Block> THORN = BLOCKS.register("thorn", () -> new Block(BlockBehaviour.Properties.of().noCollission().noOcclusion()) {
         @Override protected void entityInside(net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.level.Level l, net.minecraft.core.BlockPos p, net.minecraft.world.entity.Entity e) { if (!l.isClientSide) e.hurt(l.damageSources().generic(), 1f); } });

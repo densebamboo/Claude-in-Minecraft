@@ -19,7 +19,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
  */
 final class OtherModClient {
     private OtherModClient() {}
-    static final KeyMapping MARK = new KeyMapping("key.othermod.mark", 77, "othermod"), CHEAT = new KeyMapping("key.othermod.cheat", 78, "othermod"), BELT = new KeyMapping("key.othermod.belt", 66, "othermod"), PAGER = new KeyMapping("key.othermod.pager", 80, "othermod"), PANORAMA = new KeyMapping("key.othermod.panorama", 79, "othermod"), HOVER = new KeyMapping("key.othermod.hover", 72, "othermod"), KEEP = new KeyMapping("key.othermod.keep", 75, "othermod"), /* (on shift, as some mods lay theirs) */ TURN = new KeyMapping("key.othermod.turn", 340, "othermod");
+    static final KeyMapping MARK = new KeyMapping("key.othermod.mark", 77, "othermod"), CHEAT = new KeyMapping("key.othermod.cheat", 78, "othermod"), BELT = new KeyMapping("key.othermod.belt", 66, "othermod"), PAGER = new KeyMapping("key.othermod.pager", 80, "othermod"), PANORAMA = new KeyMapping("key.othermod.panorama", 79, "othermod"), HOVER = new KeyMapping("key.othermod.hover", 72, "othermod"), KEEP = new KeyMapping("key.othermod.keep", 75, "othermod"), LOOK = new KeyMapping("key.othermod.look", 76, "othermod"), /* (on shift, as some mods lay theirs) */ TURN = new KeyMapping("key.othermod.turn", 340, "othermod");
 
     static final class VaultScreen extends AbstractContainerScreen<OtherMod.VaultMenu> {
         java.util.List<ItemStack> list = java.util.List.of(); VaultScreen(OtherMod.VaultMenu m, Inventory inv, Component title) { super(m, inv, title); }
@@ -34,6 +34,7 @@ final class OtherModClient {
         var mc = Minecraft.getInstance(); if (mc.player == null) return;
         if (MARK.consumeClick() && mc.player.getMainHandItem().getItem() instanceof OtherModSends.Chart && mc.hitResult instanceof BlockHitResult hit) PacketDistributor.sendToServer(new OtherModSends.Mark(hit.getBlockPos()));
         if (KEEP.consumeClick() && mc.player instanceof OtherModSends.Keeps k) { boolean on = !k.othermod$isKept(); k.items$setKept(on); PacketDistributor.sendToServer(new OtherModSends.Deal(on ? "keep" : "keep no more", 1)); }
+        if (LOOK.consumeClick()) if (OtherModSends.WISHES.look.isEmpty()) mc.setScreen(new Looks()); else PacketDistributor.sendToServer(new OtherModSends.Deal("wardrobe " + OtherModSends.WISHES.look, 1));
         if (BELT.consumeClick()) OtherModSends.half.sender().send(mc.player.containerMenu.getCarried());
         if (CHEAT.consumeClick()) if (mc.player.getMainHandItem().is(net.minecraft.world.item.Items.STICK)) PacketDistributor.sendToServer(new OtherModSends.Grant(mc.player.getMainHandItem())); else mc.setScreen(new Cheats());
     }
@@ -140,6 +141,15 @@ final class OtherModClient {
         Bell(int x, int y) { super(x, y, 16, 16, Component.empty()); } Component says() { return Component.literal("Ring back"); } boolean under(double x, double y) { return x >= getX() && x < getX() + width && y >= getY() && y < getY() + height; }
         @Override public void onClick(double x, double y) { PacketDistributor.sendToServer(new OtherModSends.Deal("ring", 2)); }
         @Override protected void renderWidget(GuiGraphics g, int x, int y, float part) { g.fill(getX(), getY(), getX() + width, getY() + height, -1); } @Override protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput out) {}
+    }
+    /** Asked once: which look he wants, in a library's own parts. */
+    static final class Looks extends OtherLib.Base {
+        @Override protected void build(OtherLib.Box root) {
+            root.child(new OtherLib.Box(OtherLib.Rule.DOWN).child(new OtherLib.Box(OtherLib.Rule.DOWN).child(new OtherLib.Words(Component.literal("Which look do you want?"))).gap(3)).child(new OtherLib.Stroke(256))
+                .child(new OtherLib.Box(OtherLib.Rule.ACROSS).child(look("Plain")).child(look("Fancy")).gap(3)).gap(3));
+        }
+        private OtherLib.Box look(String is) { return new OtherLib.Box(OtherLib.Rule.DOWN).child(new OtherLib.Push(Component.literal(is), b -> choose(is))).child(new OtherLib.Stroke(74)).gap(1); }
+        private void choose(String is) { OtherModSends.WISHES.look = is; onClose(); }
     }
     /** All picture, and one that wants to know his graphics card. */
     static final class Panorama extends Screen { Panorama() { super(Component.empty()); card(); }

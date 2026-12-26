@@ -50,6 +50,7 @@ final class Use implements Move {
 
     /** A window comes up there, and on a ladder or a rope with nothing close under him it would be shut again: once he can click it he looks for a spot close by where he stands (`off`), as a floor beside the ladder he sees only from up there; none: `any` will do. */ private boolean any, off;
     /** What's to be done in that window is done in the tick it opens: he may hang there. */ Use anywhere() { any = true; return this; }
+    private boolean brief; /** Nobody asks what the window that opens looks like. */ Use brief(boolean on) { brief = on; return this; }
     private boolean hung(ClaudeEntity g, Vec3 at) { return !any && g.level().getBlockState(BlockPos.containing(at)).is(net.minecraft.tags.BlockTags.CLIMBABLE) && Window.deep(g, g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(at)); }
     /** Not on the block's middle, but on that very point of it. */ private Vec3 point; Use at(Vec3 point) { this.point = point; return this; }
 
@@ -82,7 +83,7 @@ final class Use implements Move {
         if ((times == 1 || !here && g.fishing != null) && flown.goes(g, k)) return null;
         if (times > 1 && who != null) { boolean up = g.getVehicle() == who; if (up && !owned() && looks.equals(looks()) && ++since < 600) return null; if (up || !looks.equals(looks())) times = 1; } // (up on one that's nobody's yet he stays till it throws him or is his; and once it's another than it was, the clicks have done what they can: a wolf that was tame by the fourth bone sat down and stood up by turns for the rest of thirty)
         if (times > 0) { k.exact = times > 1; /* (no meal between two clicks: the next one would break it off) */ if (!c.still(came) && !c.sync() || ++since < (times > 1 ? 4 : 5)) return null; done++; if (--times > 0) { since = -1; at = 0; held = 0; clicked = false; return null; } } // (four ticks between two clicks: the game's own pace for a button held)
-        String up = Window.see(g, this); return up == null ? null : over(g, c, up);
+        String up = Window.see(g, this, brief); return up == null ? null : over(g, c, up);
     }
     /** What he has seen lying full on a side of it. */
     private String shut(ClaudeEntity g) { StringBuilder b = new StringBuilder(); for (Direction d : Direction.values()) { BlockPos p = cell.relative(d); BlockState s = g.level().getBlockState(p); if (Way.seen(g, p) && net.minecraft.world.level.block.Block.isFaceFull(s.getShape(g.level(), p), d.getOpposite())) b.append(b.isEmpty() ? ": " : ", ").append(Way.name(s)).append(d == Direction.UP ? " on top of it" : d == Direction.DOWN ? " under it" : " " + d.getName() + " of it"); } return b.toString(); }
@@ -102,13 +103,13 @@ final class Use implements Move {
         return null;
     }
     private int slot(ClaudeEntity g) {
-        var inv = g.getInventory(); if (with.isEmpty()) { if (inv.getSelected().isEmpty()) return inv.selected; for (int i = 0; i < 36; i++) if (inv.items.get(i).isEmpty()) return i; if (crouch || block == null && who == null || block != null && minds(g.level().getBlockState(block).getBlock())) return -1;
-            full = true; if (idle(inv.getSelected())) return inv.selected; for (int i = 0; i < 36; i++) if (idle(inv.items.get(i))) return i; return inv.selected; } // (upright, a bed, a door, a lever, a villager takes the click with anything in his hand; crouched, that goes to the thing in it. Main, 12-24, 00:56: "no empty hand", at his bed at night)
+        var inv = g.getInventory(); if (with.isEmpty()) { if (inv.getSelected().isEmpty()) return inv.selected; for (int i = 0; i < 36; i++) if (inv.items.get(i).isEmpty()) return i; Class<?> by = block == null ? null : minds(g.level().getBlockState(block).getBlock()); if (crouch || block == null && who == null || by != null && (by == net.minecraft.world.level.block.DecoratedPotBlock.class || !by.getName().startsWith("net.minecraft."))) return -1; // (the game's own take each their kind, a dye, a disc, a candle, and no tool; only the pot takes anything)
+            full = true; if (idle(inv.getSelected())) return inv.selected; for (int i = 0; i < 36; i++) if (idle(inv.items.get(i))) return i; return by == null ? inv.selected : -1; } // (upright, a bed, a door, a lever, a villager takes the click with anything in his hand; crouched, that goes to the thing in it. Main, 12-24, 00:56: "no empty hand", at his bed at night)
         if (Stacks.is(inv.getSelected(), with)) return inv.selected; for (int i = 0; i < 36; i++) if (Stacks.is(inv.items.get(i), with)) return i; return -1;
     }
-    /** That block has a say of its own about what's in the hand (BlockBehaviour.useItemOn), as a bed, a door or a lever hasn't: with his sword in it for an empty one he told a machine to make swords only (main, 12-25 00:03). shortcut: one whose mod listens for the click elsewhere isn't known by this; he hears of it afterwards, by what it shows. */
-    private static boolean minds(net.minecraft.world.level.block.Block b) {
-        try { for (Class<?> k = b.getClass(); k != net.minecraft.world.level.block.state.BlockBehaviour.class; k = k.getSuperclass()) for (var m : k.getDeclaredMethods()) if (m.getName().equals("useItemOn")) return true; return false; } catch (LinkageError e) { return true; } // (its class names something only a client has)
+    /** Whose code gives that block a say of its own about what's in the hand (BlockBehaviour.useItemOn); null: nobody's, as with a bed, a door or a lever: with his sword in it for an empty one he told a machine to make swords only (main, 12-25 00:03). shortcut: one whose mod listens for the click elsewhere isn't known by this; he hears of it afterwards, by what it shows. */
+    private static Class<?> minds(net.minecraft.world.level.block.Block b) {
+        try { for (Class<?> k = b.getClass(); k != net.minecraft.world.level.block.state.BlockBehaviour.class; k = k.getSuperclass()) for (var m : k.getDeclaredMethods()) if (m.getName().equals("useItemOn")) return k; return null; } catch (LinkageError e) { return b.getClass(); } // (its class names something only a client has)
     }
     /** A pickaxe or a sword: a right click does nothing with it, whatever it lands on. */
     private static boolean idle(ItemStack s) { return s.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.PICKAXE_DIG) || s.canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SWORD_DIG); }

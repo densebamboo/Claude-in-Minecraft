@@ -146,6 +146,8 @@ public final class OtherModSends {
     interface Listens { void hears(String deal); }
     static final class Hears implements Listens { @Override public void hears(String deal) { RAN.add(deal); } } private static final Listens LISTENS = new Hears();
     abstract static class OnWheels implements Listens { @Override public void hears(String deal) { settle(deal); } abstract void settle(String deal); }
+    /** What a player has set for himself; it's in his own game's file. */
+    static final class Wishes { String look = ""; } static final Wishes WISHES = new Wishes();
     record Deal(String what, int which) implements CustomPacketPayload { static final Type<Deal> TYPE = OtherModSends.type("deal"); static final StreamCodec<RegistryFriendlyByteBuf, Deal> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, Deal::what, ByteBufCodecs.VAR_INT, Deal::which, Deal::new);
         static void handle(Deal m, IPayloadContext ctx) { LISTENS.hears(m.what + " " + m.which); if (m.what.startsWith("keep") && ctx.player() instanceof Keeps k) k.items$setKept(m.what.equals("keep")); } @Override public Type<Deal> type() { return TYPE; } }
     record OpenBelt(ItemStack carried) implements CustomPacketPayload {

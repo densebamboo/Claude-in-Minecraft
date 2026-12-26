@@ -146,9 +146,13 @@ public final class Mind {
     private final Map<String, Map<Item, Integer>> taken = new LinkedHashMap<>(); private String takenSaid = "";
     /** Somebody took that off the ground before his eyes, his hands on no job: one line of it, which grows till he has heard it. */
     static void took(ClaudeEntity g, String who, Item item, int n) {
-        if (!on(g)) return; Mind m = of(g); int at = m.news.indexOf(m.takenSaid); if (at < 0) m.taken.clear();
-        m.taken.computeIfAbsent(who, k -> new LinkedHashMap<>()).merge(item, n, Integer::sum); m.takenSaid = "[body] " + Job.others(m.taken); if (at < 0) m.event(m.takenSaid, false); else m.news.set(at, m.takenSaid);
+        if (!on(g)) return; Mind m = of(g); String was = m.takenSaid; if (!m.unheard(was)) m.taken.clear();
+        m.taken.computeIfAbsent(who, k -> new LinkedHashMap<>()).merge(item, n, Integer::sum); m.takenSaid = "[body] " + Job.others(m.taken); m.grows(was, m.takenSaid, false);
     }
+    /** That line still waits to be sent to him. */
+    public boolean unheard(String line) { return news.contains(line); }
+    /** A line that grows till he has heard it: in the place of what it was, else a new one. "": nothing is left of it. */
+    public void grows(String was, String line, boolean wakes) { int at = news.indexOf(was); if (at >= 0) news.remove(at); if (!line.isEmpty()) event(line, wakes); }
     /** What takes more than one slot of his pack, the most first. */
     public static String slots(ClaudeEntity g) {
         Map<Item, int[]> n = new LinkedHashMap<>(); for (var s : g.getInventory().items) if (!s.isEmpty()) { int[] v = n.computeIfAbsent(s.getItem(), k -> new int[2]); v[0]++; v[1] += s.getCount(); }
@@ -205,7 +209,7 @@ public final class Mind {
         if (!begun) { begun = true; deaf = g.tickCount; ClaudeLife.interrupt(g, "your new head takes over", false); g.playerGoal = ""; g.commandActive = false; g.staying = false;
             event(Tools.arrival(g, them), false); } // (how things stand is no reason to speak: every restart had him greet and ask what's up)
         talk(); ClaudeLife.mindTick(g, them);
-        body(them); begins(); untold(); wear(); given(); watch(); dusk(); doings(); gazing = gaze(them);
+        body(them); begins(); untold(); wear(); given(); if (hands == null && g.tickCount % 20 == 5 && com.claudemod.body.Body.on()) com.claudemod.body.Window.watch(g); watch(); dusk(); doings(); gazing = gaze(them);
         if (hands != null && hands.job.ended < 0 && !ClaudeLife.handsFree(g) && onlyCover()) { Job.said(g, "you're shut in, " + (gap(g).isEmpty() ? "safe" : "but" + gap(g)) + (g.coverStays() ? ". You stay in there till you say otherwise: go anywhere, or `stop` with only \"cover\"" : ". Your body climbs out by itself " + (g.reflexCover() != 0 ? "once what's about has gone" : "when it's light"))); Job.close(g); } // (a night in cover is no job for a pair of hands)
         for (Call c : List.copyOf(owed.values())) if (c.name.equals("wait") && g.tickCount - c.at >= 20 * Math.min(WAIT_MAX, Tools.num(c.in, "timeout_seconds", WAIT_MAX)))
             answer(c, "No news. The wait ended after " + (g.tickCount - c.at) / 20 + " seconds.", null);

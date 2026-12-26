@@ -156,6 +156,9 @@ public final class Paper {
     /** Its class and those it extends, as far as they can be read; the last is the game's, or one that can't be run here. */
     List<String> line(String cls) { List<String> out = new ArrayList<>(); for (String n = cls; n != null; ) { out.add(n); ClassNode c = node(n); n = c == null ? null : c.superName; } return out; }
     private boolean runs(String cls) { return node(cls) != null && !w.strange(cls); }
+    private final Map<String, Boolean> heard = new HashMap<>();
+    /** It's built on what is only listened to here: it's made on paper, all of it. One made for real can't be put on what's paper, nor hold it. */
+    private boolean heard(String cls) { return heard.computeIfAbsent(cls, k -> line(k).stream().anyMatch(w::strange)); }
     /** The method that runs for a call on that class; null when it isn't in code that's run here. */
     M find(String cls, String name, String desc) {
         return finds.computeIfAbsent(cls + "." + name + desc, k -> {
@@ -310,7 +313,7 @@ public final class Paper {
     private Constructor<?>[] news(Class<?> k) { try { return whole(k, 2) ? k.getDeclaredConstructors() : new Constructor<?>[0]; } catch (LinkageError | RuntimeException e) { return new Constructor<?>[0]; } }
     /** new: the real thing where the server has its class and takes these values, else a Thing its constructor is run on. */
     Object make(String cls, String desc, Object[] a, Thing t) {
-        Class<?> k = t != null || starting && runs(cls) && (node(cls).access & Opcodes.ACC_RECORD) == 0 ? null : real(cls);
+        Class<?> k = t != null || heard(cls) || starting && runs(cls) && (node(cls).access & Opcodes.ACC_RECORD) == 0 ? null : real(cls);
         if (k != null) try { for (Constructor<?> c : news.computeIfAbsent(k, this::news)) { if (!Type.getConstructorDescriptor(c).equals(desc)) continue; Object[] args = given(c.getParameterTypes(), a); if (args == null || !w.may(null, cls, "<init>")) break;
                 if (!(Modifier.isPublic(c.getModifiers()) && Modifier.isPublic(k.getModifiers()))) c.setAccessible(true); Object o = c.newInstance(args); w.own(o); sift(o, () -> c.newInstance(args), args, 0); return o; } }
             catch (InvocationTargetException e) { if (!lacks(e.getCause())) throw new Thrown(e.getCause()); } catch (ReflectiveOperationException | LinkageError | RuntimeException e) { if (e instanceof Thrown || e instanceof Enough) throw (RuntimeException) e; } // (one that needs what no server has: made on paper)
@@ -439,7 +442,7 @@ public final class Paper {
                         else { Object r = call(op, k.owner, k.name, k.desc, on, in); if (!k.desc.endsWith(")V")) s.push(r); if (r instanceof Unknown) dark = k.owner.substring(k.owner.lastIndexOf('/') + 1) + "." + k.name; } }
                     case AbstractInsnNode.INVOKE_DYNAMIC_INSN -> s.push(dynamic((InvokeDynamicInsnNode) x, s, self));
                     case AbstractInsnNode.TYPE_INSN -> { String t = ((TypeInsnNode) x).desc; switch (op) {
-                        case Opcodes.NEW -> { begin(t); s.push(real(t) == null ? new Thing(t) : new Fresh(t, new Object[0])); }
+                        case Opcodes.NEW -> { begin(t); s.push(heard(t) || real(t) == null ? new Thing(t) : new Fresh(t, new Object[0])); }
                         case Opcodes.ANEWARRAY -> { Class<?> k = real(t); s.push(Array.newInstance(k == null ? Object.class : k, num(s.pop()))); w.own(s.top()); }
                         case Opcodes.CHECKCAST -> s.push(cast(s.pop(), t)); default -> { if (unknown(s.top())) vague.add(s.top() + " in " + m.name); s.push(is(s.pop(), t) ? 1 : 0); } } }
                     case AbstractInsnNode.MULTIANEWARRAY_INSN -> { MultiANewArrayInsnNode n = (MultiANewArrayInsnNode) x; int[] d = new int[n.dims]; for (int i = n.dims - 1; i >= 0; i--) d[i] = num(s.pop()); Class<?> k = real(n.desc); for (int i = 0; i < n.dims && k != null; i++) k = k.getComponentType(); s.push(mine(Array.newInstance(k == null ? Object.class : k, d))); }

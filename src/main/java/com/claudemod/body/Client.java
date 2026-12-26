@@ -68,7 +68,7 @@ final class Client implements Paper.World {
     /** Stands in a text for what nobody here knows. */
     static final String DARK = "\uE0FF";
 
-    ServerPlayer p; /** The sign that's open for him to write on, and which side of it. */ BlockPos sign; boolean face; Paper paper = new Paper(this); private Object home; private final Map<Object, Paper> papers = new HashMap<>(); Thing screen; AbstractContainerMenu menu; private BlockPos at; /** His window from a click on a block, and that block. */ AbstractContainerMenu boxed; BlockPos box; /** What he had on him as it opened. */ Map<net.minecraft.world.item.Item, Integer> had = Map.of();
+    ServerPlayer p; /** The sign that's open for him to write on, and which side of it. */ BlockPos sign; boolean face; Paper paper = new Paper(this); private Object home; private final Map<Object, Paper> papers = new HashMap<>(); Thing screen; AbstractContainerMenu menu; private BlockPos at; /** His window from a click on a block, and that block. */ AbstractContainerMenu boxed; BlockPos box; /** What he had on him as it opened. */ Map<net.minecraft.world.item.Item, Integer> had = Map.of(); /** The window he looks into, what lay in each slot when he last heard or read of it, and a second ago (Window.watch); the line on it, and when each thing last came or went. */ AbstractContainerMenu laid; List<ItemStack> lay, last; String moved = ""; final Map<String, Integer> moves = new HashMap<>();
     private final Thing mc = new Thing("net/minecraft/client/Minecraft"), link = new Thing("net/minecraft/client/multiplayer/ClientPacketListener"), hands = new Thing("net/minecraft/client/multiplayer/MultiPlayerGameMode"), font = new Thing("net/minecraft/client/gui/Font");
     /** Held or pressed while the code runs. */
     private boolean shift, took; private String key; private int phase; /** His own pack is open before him. */ boolean pack; private final Set<Thing> clicked = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -108,10 +108,10 @@ final class Client implements Paper.World {
 
     // ------------------------------------------------------------------ a slice at a time
 
-    /** Half a tick of the server's: as much as he takes of one while he waits for it; and what he takes for what nobody waits for yet. */ private static final long HALF = 25_000_000, BIT = 5_000_000;
+    /** Half a tick of the server's: as much as he takes of one while he waits for it; and what he takes for what nobody waits for yet. */ private static final long HALF = 25_000_000, /** Of each tick after the first, for a page he's still reading. */ PAGE = 10_000_000, BIT = 5_000_000;
     /** What may be long has a thread of its own, and the server's stands still while it runs: never both at once. At its time it pauses, and goes on from there with the next turn. */
     private Thread aside; private final Semaphore go = new Semaphore(0), back = new Semaphore(0); private volatile long stop; private volatile boolean through = true; private long rested, took1, most; private int turns, pieces;
-    /** One end for all he waits for in the same tick. */ private int tick = -1; private long till; private long end() { int t = p.server.getTickCount(); if (t != tick) { tick = t; till = System.nanoTime() + HALF; } return till; }
+    /** One end for all he waits for in the same tick. */ private int tick = -1; private long till; private long end() { int t = p.server.getTickCount(); if (t != tick) { tick = t; till = System.nanoTime() + (reader == null || through ? HALF : PAGE); } return till; }
     private boolean slice(long end, Runnable r) { through = false; aside = new Thread(() -> { go.acquireUninterruptibly(); try { r.run(); } finally { through = true; back.release(); } }, "claude-client"); aside.setDaemon(true); aside.start(); return turn(end); }
     /** The levels answer one thread alone, any other hears that there is no such block and no such land: while the server's stands still that's the one that runs. The server says so too (LentMixin): what a mod's own method would have it run and wait for, runs right there. Its field stays: who shuts it down waits for that thread's end, and it saves the world. */
     private void lend(Thread to) { Body.lent = to == aside ? to : null; try { for (var l : p.server.getAllLevels()) { LEVEL.set(l, to); LAND.set(l.getChunkSource(), to); } } catch (IllegalAccessException e) { throw new IllegalStateException(e); } }
@@ -405,6 +405,7 @@ final class Client implements Paper.World {
 
     /** Does what the code asked for, in its order. false: one of them is still being looked at. */
     boolean flush() { boolean[] done = {true}; aloof(false, () -> { while (done[0] && !out.isEmpty()) if (done[0] = out.peek().getAsBoolean()) { out.poll(); listen(); } }); return done[0]; } // (his click's, even where it is a step that comes to it)
+    /** What his last click sets off has all reached the server. */ boolean through() { return out.isEmpty(); }
     private void then(Runnable r) { out.add(() -> { r.run(); return true; }); }
     /** A message of his to the server, written down and read there as any player's is. */
     private void send(Object m) {
@@ -573,7 +574,7 @@ final class Client implements Paper.World {
     }
     private void take(Thing on, String name, Object[] a) {
         for (Object o : a) if (o instanceof Fn f) { boolean does = f.as.getReturnType() == Type.VOID_TYPE; if ((does || f.as.getArgumentTypes().length == 0) && !name.equals("<init>") && Paper.fits(name, NOW)) { Type[] in = f.as.getArgumentTypes(); Object[] with = new Object[in.length]; for (int i = 0; i < with.length; i++) with[i] = none(in[i]); paper.apply(f, with, Type.VOID_TYPE); }
-                else if (name.toLowerCase().contains("responder") || name.toLowerCase().contains("onchanged")) on.has.put("responder", f); else if (does && !Paper.fits(name, NO_CLICK)) on.clicks.put(name, f); }
+                else if (name.toLowerCase().contains("responder") || name.toLowerCase().contains("onchanged")) on.has.put("responder", f); else if (does && !Paper.fits(name, NO_CLICK) && !Paper.fits(f.sam, NO_CLICK) /* (how it lays out what it holds, handed to its maker) */) on.clicks.put(name, f); }
             else if (o instanceof Thing t && t != mc && t != link && t != hands && t != font && t != on && !t.blank && !t.cls.endsWith("/GuiGraphics") && !on.kids.contains(t)) on.kids.add(t);
     }
 

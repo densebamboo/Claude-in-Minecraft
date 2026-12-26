@@ -18,7 +18,7 @@ final class Box implements Move {
         "{\"type\":\"object\",\"properties\":{\"what\":{\"type\":\"string\",\"description\":\"one thing, or several: diamond, iron_ingot, bread\"},\"count\":{\"type\":\"integer\",\"description\":\"of each; left out: all of it\"},\"in\":{\"type\":\"string\",\"description\":\"x y z of what to put it in\"}},\"required\":[\"what\"]}",
         (m, in) -> { BlockPos at = Tools.xyz(Tools.str(in, "in")); return at == null && in.has("in") ? "failed: `in` is a spot, like 12 64 -30." : new Box(at, Tools.str(in, "what"), Hand.num(in, "count"), true); });
 
-    private final String what; private final String[] kinds; private final int count; private final boolean in; private BlockPos at, down; private Move now; private boolean open; private int n; private final List<String> did = new ArrayList<>(), no = new ArrayList<>(); private String holds = "", fire = "", /** What was put into it or taken out of it since he last shut it. */ since = ""; /** Till when he stands by for what is in the fire. */ private int till;
+    private final String what; private final String[] kinds; private final int count; private final boolean in; private BlockPos at, down; private Move now; private boolean open; private int n; private final List<String> did = new ArrayList<>(), no = new ArrayList<>(); private String /** What it showed last; null: it never opened. */ holds, fire = "", /** What was put into it or taken out of it since he last shut it. */ since = ""; /** Till when he stands by for what is in the fire. */ private int till;
     /** at: where it stands; null: the chest on him, set down for it. count: of each; 0: all. in: into it, else out. theirs: also out of what's somebody's; else he takes nothing yet when it is, or when a line of the game's came as it opened: that he reads first, like anybody. */
     Box(BlockPos at, String what, int count, boolean in) { this.at = at; this.what = what; kinds = what.strip().split("\\s*,\\s*"); this.count = count; this.in = in; }
     @Override public String now() { return (in ? "putting " + what + " away" : "taking " + what) + (at == null ? "" : (in ? " in" : " out of") + " what's at " + Job.xyz(at)) + (till > 0 && now == null ? ", still in the fire" : open || now == null ? "" : ", " + now.now()); }
@@ -32,12 +32,12 @@ final class Box implements Move {
         if (now == null && !open && Client.of(g).boxed == g.containerMenu && at.equals(Client.of(g).box)) open = Window.up(g); // (he had it open already, and has read what came with it)
         if (now == null && open && !in && waits(g)) return null;
         if (now == null && !open && Window.up(g)) Client.of(g).close(); // (another's: with no way to this one he took out of that. Stage 3114)
-        if (now == null) now = !open ? new Use(at, null, null, false, 1, 0) : in ? Window.put(kinds[n], null, count) : Window.take(kinds[n], count);
+        if (now == null) now = !open ? new Use(at, null, null, false, 1, 0).brief(in) : (in ? Window.put(kinds[n], null, count) : Window.take(kinds[n], count)).brief();
         End e = now.tick(g, k); if (e == null) return null; now = null; boolean cut = Client.of(g).shut == Client.KEY;
         if (!open) { open = Window.up(g); var was = open && since.isEmpty() ? com.claudemod.entity.life.ChestLedger.last(g, at) : null; if (was != null) since = Stacks.since(was, Window.in(g, g.containerMenu), Stacks::id); boolean asks = open && !in && !Body.order(g).theirs; /* (what he puts in is his) */ String own = !asks || Owners.whose(g, at) == null ? null : own(g); if (own != null || asks && Client.of(g).answered) /* (some mod's town tells whose its chest is only so, and is owed for what goes out of it) */ return End.cant("it's open, and you've taken nothing yet: `take` with `theirs` takes it all the same" + (own == null || own.isEmpty() ? "" : "; " + own + " of it you put in yourself") + ". " + e.says()); return open || cut ? null : e.ok() ? End.cant("no window opened there: " + e.says()) : e; }
         if (!e.ok() && cut) { open = false; return null; } // (his hands were needed elsewhere, and it was shut: once more)
-        String[] says = e.says().split("\\.? ?OPEN: ", 2); List<String> to = e.ok() ? did : no; if (!to.contains(says[0] + fire)) to.add(says[0] + fire); if (says.length > 1) holds = says[1]; if (++n < kinds.length) return null;
-        String lies = lies(g); Client.of(g).close(); String out = String.join("; ", did) + (did.isEmpty() || no.isEmpty() ? "" : "; but ") + String.join("; ", no) + (down == null ? "" : ". Your chest stands at " + Job.xyz(at)) + (holds.isEmpty() ? "" : ". You shut it again" + lies); return new End(!did.isEmpty(), out);
+        String[] says = e.says().split("\\.? ?OPEN(: |$)", 2); List<String> to = e.ok() ? did : no; if (!to.contains(says[0] + fire)) to.add(says[0] + fire); if (says.length > 1) holds = says[1]; if (++n < kinds.length) return null;
+        String lies = lies(g); Client.of(g).close(); String out = String.join("; ", did) + (did.isEmpty() || no.isEmpty() ? "" : "; but ") + String.join("; ", no) + (down == null ? "" : ". Your chest stands at " + Job.xyz(at)) + (holds == null ? "" : ". You shut it again" + lies); return new End(!did.isEmpty(), out);
     }
     /** Of what he wants of somebody's, as much as he put in there himself; null: that's all of it. */
     private String own(ClaudeEntity g) {
@@ -47,7 +47,7 @@ final class Box implements Move {
     }
     /** What more he's told of it: of a chest what others changed in it, and if something didn't go as he said, what lies in it, by kind; of a furnace or a machine what it showed. (Slot by slot, every button with it, that was 1,343 letters after each of 155.) */
     private String lies(ClaudeEntity g) {
-        var in = Window.in(g, g.containerMenu); if (g.containerMenu.slots.stream().filter(s -> s.container != g.getInventory()).count() < 9) return ": " + holds;
+        var in = Window.in(g, g.containerMenu); if (Window.few(g)) return ": " + holds;
         return (since.isEmpty() ? "" : ". Since you last saw into it: " + since) + (no.isEmpty() || in.isEmpty() ? "" : ". In it: " + String.join(", ", in.entrySet().stream().map(e -> e.getValue() + " " + Stacks.id(e.getKey())).toList()));
     }
     /** What he wants is still in the fire, and done within a minute: he stands by for it. (12-23 16:54:25: `take` right behind `smelt` with `leave`: "there's no iron_ingot in it" at 23 %, and the four calls behind it fell away, twice.) */

@@ -32,6 +32,7 @@ public class ClaudeMod {
         NeoForge.EVENT_BUS.addListener(ClaudeCommands::register);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.entity.player.PlayerEvent.SaveToFile e) -> com.claudemod.body.Body.keep(e));
         NeoForge.EVENT_BUS.addListener(com.claudemod.body.Body::back);
+        NeoForge.EVENT_BUS.addListener(com.claudemod.body.Body::off);
         NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.server.ServerStoppingEvent e) -> com.claudemod.body.Body.keep(e));
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.CombatLog::onDamage); // fight telemetry: his hits, kills, shots at him
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.CombatLog::onDeath);

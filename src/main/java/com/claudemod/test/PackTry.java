@@ -443,7 +443,7 @@ final class PackTry {
         3379, """
             /setblock ~2 ~ ~ barrel
             /item replace entity @s weapon.mainhand with othermod:gauge
-            use with othermod:gauge => The gauge finds a barrel
+            use with othermod:gauge => The gauge finds a barrel, 500 looks in [1-3]?\\d?\\d ms
             /title @s subtitle "and take the horses"
             /title @s title "Run north"
             hears => in big letters across your screen: Run north
@@ -594,6 +594,7 @@ final class PackTry {
             /item replace entity @s weapon.mainhand with othermod:almanac
             use with othermod:almanac => Almanac.*Full moon tonight
             press close => No window is open
+            logs off => ^0 still waiting
             """,
         3382, """
             /clear @s
@@ -666,6 +667,7 @@ final class PackTry {
         if (s.equals("unread") || s.equals("read")) try { var f = Class.forName("com.claudemod.body.Mods").getDeclaredField("read"); f.setAccessible(true); @SuppressWarnings("unchecked") var all = (java.util.Map<Object, Object>) f.get(null); if (s.equals("read")) all.putAll(codes); else { codes = new java.util.HashMap<>(all); all.clear(); } return next(l, codes.size() + " mod files"); } catch (ReflectiveOperationException x) { throw new IllegalStateException(x); } // (as when the reading of them tripped: asked for once, and never there)
         if (s.equals("arrived")) try { var f = net.minecraft.server.network.ServerGamePacketListenerImpl.class.getDeclaredField("awaitingPositionFromClient"); f.setAccessible(true); Object o = f.get(c.connection); return next(l, o == null ? "yes" : "no, the server still waits for him at " + o); } catch (ReflectiveOperationException x) { throw new IllegalStateException(x); }
         if (s.startsWith("know ")) return next(l, s.startsWith("know code of ") ? com.claudemod.director.Code.of(c.serverLevel(), s.substring(13)) : com.claudemod.director.Hands.lookUp(c, new com.claudemod.entity.life.Skills.Step("look_up", s.substring(5), 1)));
+        if (s.equals("logs off")) { if (since == 1) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(c, new OtherModSends.Digest(5)); java.util.function.LongSupplier up = () -> Thread.getAllStackTraces().keySet().stream().filter(t -> t.getName().equals("claude-client")).count(); if (up.getAsLong() == 0 && since < 40) return true; net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent(c)); return next(l, up.getAsLong() + " still waiting (" + since + " ticks)"); } // (in the middle of what a mod's message set off)
         if (s.equals("quick")) return next(l, "the longest tick of his last step: " + slow / 1_000_000 + " ms");
         if (s.startsWith("looks ")) return next(l, ShownStages.look(c, s.substring(6)));
         if (s.equals("hears")) try { var f = com.claudemod.mind.Mind.class.getDeclaredField("news"); f.setAccessible(true); var all = new ArrayList<String>(SessionStages.told("")); all = new ArrayList<>(all.subList(Math.max(0, all.size() - 12), all.size())); for (Object o : (List<?>) f.get(com.claudemod.mind.Mind.of(c))) all.add(o.toString()); return next(l, String.join(" || ", all)); } catch (ReflectiveOperationException x) { throw new IllegalStateException(x); }

@@ -27,6 +27,8 @@ public final class Body {
 
     /** A stage's: this body, whatever the config says. */
     public static boolean test;
+    /** The thread that runs in place of the server's, which stands still meanwhile (Client.turn); null: its own. */ public static volatile Thread lent;
+    public static void off(PlayerEvent.PlayerLoggedOutEvent e) { if (e.getEntity() instanceof ClaudeEntity g) Client.off(g); }
     public static boolean on() { return (test || "new".equalsIgnoreCase(Config.BODY.get())) && Mind.leads(); }
     public static Body of(ClaudeEntity g) { if (g.body == null) g.body = new Body(g); return g.body; }
 

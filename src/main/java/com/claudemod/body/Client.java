@@ -99,18 +99,19 @@ final class Client implements Paper.World {
     private Thread aside; private final Semaphore go = new Semaphore(0), back = new Semaphore(0); private volatile long stop; private volatile boolean through = true; private long rested, took1, most; private int turns, pieces;
     /** One end for all he waits for in the same tick. */ private int tick = -1; private long till; private long end() { int t = p.server.getTickCount(); if (t != tick) { tick = t; till = System.nanoTime() + HALF; } return till; }
     private boolean slice(long end, Runnable r) { through = false; aside = new Thread(() -> { go.acquireUninterruptibly(); try { r.run(); } finally { through = true; back.release(); } }, "claude-client"); aside.setDaemon(true); aside.start(); return turn(end); }
-    /** The levels answer one thread alone, any other hears that there is no such block and no such land: while the server's stands still that's the one that runs. The server itself stays with its own: who shuts it down waits for that one's end, and it saves the world. */
-    private void lend(Thread to) { try { for (var l : p.server.getAllLevels()) { LEVEL.set(l, to); LAND.set(l.getChunkSource(), to); } } catch (IllegalAccessException e) { throw new IllegalStateException(e); } }
+    /** The levels answer one thread alone, any other hears that there is no such block and no such land: while the server's stands still that's the one that runs. The server says so too (LentMixin): what a mod's own method would have it run and wait for, runs right there. Its field stays: who shuts it down waits for that thread's end, and it saves the world. */
+    private void lend(Thread to) { Body.lent = to == aside ? to : null; try { for (var l : p.server.getAllLevels()) { LEVEL.set(l, to); LAND.set(l.getChunkSource(), to); } } catch (IllegalAccessException e) { throw new IllegalStateException(e); } }
     private static final java.lang.reflect.Field LEVEL, LAND; static { try { LEVEL = Level.class.getDeclaredField("thread"); LEVEL.setAccessible(true); LAND = net.minecraft.server.level.ServerChunkCache.class.getDeclaredField("mainThread"); LAND.setAccessible(true); } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); } }
     /** true: nothing is left of it. */
     private boolean turn(long end) {
-        if (through) return true; long from = System.nanoTime(); stop = end; lend(aside); go.release();
-        back.acquireUninterruptibly(); lend(p.server.getRunningThread()); // (nothing there can wait for the server: land it loads by itself, and a mod's code gets no thread and no server. None of the server's own tasks in between: one that asks for land would wait for itself, for good)
+        if (through) return true; long from = System.nanoTime(); stop = end; Thread his = Thread.currentThread(); lend(aside); go.release();
+        back.acquireUninterruptibly(); lend(his); // (none of the server's own tasks in between: one that asked for land would wait for itself, for good)
         long ns = System.nanoTime() - from; took1 += ns; most = Math.max(most, ns); turns++; return through;
     }
     @Override public long pause() { long from = System.nanoTime(); if (Thread.currentThread() != aside || from < stop) return 0; back.release(); go.acquireUninterruptibly(); long ns = System.nanoTime() - from; rested += ns; return ns; }
     /** Whoever else needs his client now lets it get done first. */
     private void mine() { if (Thread.currentThread() != aside) while (!turn(Long.MAX_VALUE)) { } }
+    /** He's leaving: nobody gives that one a turn any more, so it gets done now. */ static void off(ServerPlayer p) { Client c = ALL.get(p.getUUID()); if (c != null) c.mine(); }
     /** From his joining on, what his first window or key would wait for: the start-up of the mods that ask for his keys, and their asking, once, with none of them down (a player's game lets them ask each tick); and each of the server's messages, once. One that puts something before his eyes waits till he looks. */
     private final Set<String> early = new HashSet<>(); private void ahead() {
         if (through && (menu != null || screen != null || p.containerMenu != p.inventoryMenu || !down.isEmpty())) return; long end = System.nanoTime() + BIT; if (!turn(end)) return;

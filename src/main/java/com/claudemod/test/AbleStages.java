@@ -109,6 +109,38 @@ final class AbleStages {
             go {"to":"~28 ~ ~"} => ^CAN'T: you stopped: at .* it goes down.*still on the horse
             go {"to":"~-28 ~ ~"} => ^you're at.*still on the horse
             /kill @e[type=horse]"""),
+        // Down a slope on a horse, which falls six for nothing: steps of four; ledges three deep and two wide, where it sails over the next one at full pace; a stair; and not over a cliff. (Before: "it goes down 4 blocks", wherever the land had fallen by four)
+        Map.entry(3534, """
+            /forceload add ~-40 ~-20 ~100 ~20
+            wait 20
+            /fill ~-6 ~38 ~-6 ~10 ~39 ~6 stone
+            /fill ~11 ~34 ~-6 ~20 ~35 ~6 stone
+            /fill ~21 ~30 ~-6 ~34 ~31 ~6 stone
+            /fill ~35 ~27 ~-6 ~36 ~28 ~6 stone
+            /fill ~37 ~24 ~-6 ~38 ~25 ~6 stone
+            /fill ~39 ~21 ~-6 ~40 ~22 ~6 stone
+            /fill ~41 ~18 ~-6 ~42 ~19 ~6 stone
+            /fill ~43 ~15 ~-6 ~56 ~16 ~6 stone
+            /fill ~57 ~14 ~-6 ~57 ~15 ~6 stone
+            /fill ~58 ~13 ~-6 ~58 ~14 ~6 stone
+            /fill ~59 ~12 ~-6 ~59 ~13 ~6 stone
+            /fill ~60 ~11 ~-6 ~60 ~12 ~6 stone
+            /fill ~61 ~10 ~-6 ~61 ~11 ~6 stone
+            /fill ~62 ~9 ~-6 ~62 ~10 ~6 stone
+            /fill ~63 ~8 ~-6 ~80 ~9 ~6 stone
+            /tp @s ~ ~40 ~
+            wait 10
+            /summon horse ~2 ~ ~ {Tame:1b,Health:20f,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.max_health",base:20},{id:"minecraft:generic.movement_speed",base:0.3}]}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            go {"to":"~28 ~-8 ~"} => ^you're at.*still on the horse
+            /execute if entity @e[type=horse,distance=..3,nbt={Health:20f}] => passed
+            go {"to":"~22 ~-15 ~"} => ^you're at.*still on the horse
+            /execute if entity @e[type=horse,distance=..3,nbt={Health:20f}] => passed
+            go {"to":"~22 ~-7 ~"} => ^you're at.*still on the horse
+            /execute if entity @e[type=horse,distance=..3,nbt={Health:20f}] => passed
+            go {"to":"~28 ~ ~"} => ^CAN'T: you stopped: at .* it goes down.*still on the horse
+            /kill @e[type=horse]"""),
         // What the game works out itself from what lies in the grid is written nowhere: he hears that, not that it can't be, and by hand it goes. (Before: "tipped_arrow isn't made in a crafting grid".)
         Map.entry(3464, """
             /clear @s

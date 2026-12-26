@@ -35,20 +35,32 @@ final class Ride implements Move {
         Vec3 a = Vec3.directionFromRotation(0, is); if (over && v.onGround() && held++ > 1) { over = false; held = 0; } String no = !over && (pace > 0.02 || reins) ? ahead(g, v, p, a, Math.min(d, 2 + pace * 15)) : "";
         double run = edge - 0.3 - pace; boolean leaps = !no.isEmpty() && (run > pace * 11 && jumps(v) || leaps(g, v, a, pace, Math.max(0, run), held + (int) (Math.max(0, run) / pace) + 1)); // (over a ditch: the key goes down eleven ticks before the edge and up at it. Till then he only rides up to it)
         if (!no.isEmpty() && !leaps) return End.cant("you stopped: " + no + ". You're at " + Job.xyz(g.blockPosition()) + ", " + Math.round(d) + " short of it" + still);
+        no = reins && !over && !leaps ? comes(g, (LivingEntity) v, a) : ""; if (!no.isEmpty() && pace < 0.02 && v.onGround()) return End.cant("you stopped: " + no + ". You're at " + Job.xyz(g.blockPosition()) + ", " + Math.round(d) + " short of it" + still); // (at this pace it would sail over the next ledge as well: the key let go, and on when it's slow enough)
         double off = Mth.wrapDegrees(yaw(way) - is) - turn * 6; k.look = g.getEyePosition().add(a.scale(8)); k.exact = true; // (a turn goes on a while after the key is let go)
-        boolean push = d > within + pace * (reins ? 1 : 8) && (reins || !own || Math.abs(off) < 60); if (push) k.walk = a; if (Math.abs(off) > 5) k.walk = k.walk.add(Vec3.directionFromRotation(0, is + (off > 0 ? 90 : -90)));
+        boolean push = no.isEmpty() && d > within + pace * (reins ? 1 : 8) && (reins || !own || Math.abs(off) < 60); if (push) k.walk = a; if (Math.abs(off) > 5) k.walk = k.walk.add(Vec3.directionFromRotation(0, is + (off > 0 ? 90 : -90)));
         if (push && (leaps ? run <= pace * 11 : v.horizontalCollision && !over) && v instanceof PlayerRideableJumping j && j.canJump() && j.getJumpCooldown() == 0) { if (!(k.jump = ++held <= (leaps ? run <= 0 ? 1 : 99 : 10))) { held = 0; over = leaps; } } // (something it doesn't step up: the jump key held half a second and let go, as high as it jumps)
         return null;
     }
     static float yaw(Vec3 way) { return (float) Math.toDegrees(Math.atan2(-way.x, way.z)); }
-    /** What nobody rides into with his eyes open: a drop of more than three, or lava what carries him can't stand on. edge: how far off that begins. */
-    private String ahead(ClaudeEntity g, Entity v, Vec3 p, Vec3 dir, double far) {
-        BlockPos here = floor(g, p); for (double r = 1; r <= far; r++) if (!bad(g, v, here, p.add(dir.scale(r))).isEmpty()) for (edge = r - 0.75; ; edge += 0.25) { String no = bad(g, v, here, p.add(dir.scale(edge))); if (!no.isEmpty()) return no; }
+    /** That deep it falls for nothing: a horse by its own number, and that counts for its rider too (AbstractHorse.causeFallDamage); any other hands the fall on to him, and a boat breaks. */
+    private static double safe(Entity v) { return v instanceof AbstractHorse h ? h.getAttributeValue(Attributes.SAFE_FALL_DISTANCE) : 3; }
+    /** What it comes to with the key held two ticks more and then let go: too deep a fall in one go, or lava. */
+    private static String comes(ClaudeEntity g, LivingEntity v, Vec3 dir) {
+        Ghost z = new Ghost(v); Vec3 stood = z.at;
+        for (int n = 0; n < 200 && !(z.ground && n > 2 && z.v.horizontalDistance() < 0.02); n++) {
+            if (z.ground) stood = z.at; if (!FarSight.there(g.level(), z.at, z.v)) return "the land ahead isn't there yet"; z.tick(n < 2 ? dir : null, false, false); BlockPos q = BlockPos.containing(z.at); var f = g.level().getFluidState(q);
+            if (f.is(FluidTags.LAVA) && !v.canStandOnFluid(f)) return "there's lava at " + Job.xyz(q); if (Math.max(z.landed, z.fell - 14) > safe(v)) return "at " + Job.xyz(q.atY(Mth.floor(stood.y))) + " it goes down " + Math.round(stood.y - z.at.y) + " blocks" + (z.ground ? "" : " or more");
+        }
         return "";
     }
-    private static String bad(ClaudeEntity g, Entity v, BlockPos here, Vec3 at) {
-        BlockPos q = BlockPos.containing(at); if (!FarSight.there(g.level(), q, q)) return "the land ahead isn't there yet"; q = floor(g, at); var f = g.level().getFluidState(q); int down = here.getY() - q.getY();
-        return f.is(FluidTags.LAVA) && !(v instanceof LivingEntity l && l.canStandOnFluid(f)) ? "there's lava at " + Job.xyz(q) : down > 3 ? "at " + Job.xyz(q.atY(here.getY())) + " it goes down " + down + " blocks" + (down > 15 ? " or more" : "") : "";
+    /** What nobody rides into with his eyes open: a drop deeper than that, or lava what carries him can't stand on. edge: how far off that begins. */
+    private String ahead(ClaudeEntity g, Entity v, Vec3 p, Vec3 dir, double far) {
+        BlockPos on = floor(g, p); for (edge = 0.25; edge <= far; edge += 0.25) { Vec3 at = p.add(dir.scale(edge)); String no = bad(g, v, on, at); if (!no.isEmpty()) return no; on = floor(g, at); } // (each step down by itself: a slope of any height is ridden down)
+        return "";
+    }
+    private static String bad(ClaudeEntity g, Entity v, BlockPos on, Vec3 at) {
+        BlockPos q = BlockPos.containing(at); if (!FarSight.there(g.level(), q, q)) return "the land ahead isn't there yet"; q = floor(g, at); var f = g.level().getFluidState(q); int down = on.getY() - q.getY();
+        return f.is(FluidTags.LAVA) && !(v instanceof LivingEntity l && l.canStandOnFluid(f)) ? "there's lava at " + Job.xyz(q) : down > safe(v) ? "at " + Job.xyz(q.atY(on.getY())) + " it goes down " + down + " blocks" + (down > 15 ? " or more" : "") : "";
     }
     /** It jumps as the game's own horses do. shortcut: a camel's dash and a mod's own leap aren't known, before a ditch he stops with those. */
     private static boolean jumps(Entity v) {
@@ -56,11 +68,11 @@ final class Ride implements Move {
     }
     /** Its jump, begun `run` further on at this pace with the key held t ticks, comes down on ground, and there's ground for two more blocks: by the game's own steps (AbstractHorse.executeRidersJump, LivingEntity.travel). shortcut: too slow for it, he doesn't go back for a run by himself. */
     private static boolean leaps(ClaudeEntity g, Entity v, Vec3 dir, double pace, double run, int t) {
-        if (!jumps(v) || pace < 0.05) return false; LivingEntity h = (LivingEntity) v; int up = Keys.up(Math.max(0, t - 2)); /* (the tick it goes down is 0, the last one lets go) */ double s = up >= 90 ? 1 : 0.4 + 0.4 * up / 90, x = run, y = 0, vx = pace + 0.4 * s, vy = h.getAttributeValue(Attributes.JUMP_STRENGTH) * s; BlockPos here = floor(g, v.position());
-        for (int n = 0; n < 100 && y > -3.5; n++) {
+        if (!jumps(v) || pace < 0.05) return false; LivingEntity h = (LivingEntity) v; int up = Keys.up(Math.max(0, t - 2)); /* (the tick it goes down is 0, the last one lets go) */ double s = up >= 90 ? 1 : 0.4 + 0.4 * up / 90, x = run, y = 0, vx = pace + 0.4 * s, vy = h.getAttributeValue(Attributes.JUMP_STRENGTH) * s; double top = 0;
+        for (int n = 0; n < 100 && top - y < safe(v) + 1; n++) {
             x += vx; var box = v.getBoundingBox().move(dir.x * x, y, dir.z * x); if (!g.level().noCollision(v, box)) return false;
-            if (!g.level().noCollision(v, box.move(0, vy, 0))) { for (int on = 0; on < 3; on++) if (!bad(g, v, here, v.position().add(dir.scale(x + on))).isEmpty()) return false; return vy < 0; }
-            y += vy; vx = 0.98 /* (HisHurtMixin: what he steers) */ * vx * (n == 0 ? 0.546 : 0.91) + 0.098 * h.getAttributeValue(Attributes.MOVEMENT_SPEED); vy = (vy - 0.08) * 0.98 * 0.98;
+            if (!g.level().noCollision(v, box.move(0, vy, 0))) { BlockPos on = floor(g, v.position().add(dir.scale(x))); for (int n2 = 0; n2 < 3; n2++) if (!bad(g, v, on, v.position().add(dir.scale(x + n2))).isEmpty()) return false; return vy < 0 && top - y <= safe(v); }
+            top = Math.max(top, y += vy); vx = 0.98 /* (HisHurtMixin: what he steers) */ * vx * (n == 0 ? 0.546 : 0.91) + 0.1 * h.getAttributeValue(Attributes.MOVEMENT_SPEED); vy = (vy - 0.08) * 0.98 * 0.98;
         }
         return false;
     }

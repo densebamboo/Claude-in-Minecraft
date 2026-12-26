@@ -71,7 +71,7 @@ final class HalfStages {
     private static void paper(Keys k, int from, int slow) {
         try {
             Class<?> of = Class.forName("com.claudemod.body.Ghost"); if (n - 1 < from) return;
-            if (paper == null) { Constructor<?> make = of.getDeclaredConstructor(ServerPlayer.class); make.setAccessible(true); paper = make.newInstance(c); }
+            if (paper == null) { Constructor<?> make = of.getDeclaredConstructor(net.minecraft.world.entity.LivingEntity.class); make.setAccessible(true); paper = make.newInstance(c); }
             Field p = of.getDeclaredField("at"), s = of.getDeclaredField("slow"); p.setAccessible(true); s.setAccessible(true); off = Math.max(off, ((Vec3) p.get(paper)).distanceTo(c.position())); if (slow == n - 1) s.setInt(paper, 99); if (k.sneak && !was) { Method low = of.getDeclaredMethod("sneak"); low.setAccessible(true); low.invoke(paper); } was = k.sneak;
             Method tick = of.getDeclaredMethod("tick", Vec3.class, boolean.class, boolean.class); tick.setAccessible(true); tick.invoke(paper, k.walk.lengthSqr() < 1e-6 ? null : k.walk.normalize(), k.jump, k.sprint);
         } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }

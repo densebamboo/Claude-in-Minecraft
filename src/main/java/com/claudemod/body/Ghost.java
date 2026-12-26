@@ -2,23 +2,24 @@ package com.claudemod.body;
 
 import java.util.List;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-/** His own physics on paper: where these keys would take him, tick by tick, by the game's numbers (LivingEntity.aiStep and travel, Entity.move). Nothing in the world is touched. */
+/** His own physics on paper, or those of the creature he rides: where these keys would take him, tick by tick, by the game's numbers (LivingEntity.aiStep and travel, Entity.move). Nothing in the world is touched. */
 final class Ghost {
-    private final ServerPlayer p; private final Level l; private final double pace, jump, step; private EntityDimensions size; private final double low; private boolean low0, crouched;
+    private final LivingEntity p; private final Level l; private final double pace, air, loss, jump, step; private EntityDimensions size; private final double low; private boolean low0, crouched;
     Vec3 at, v; boolean ground, water, climbs, bumped, web;
     /** How far he has come down since he last stood, swam or climbed; and how far that was, the tick he lands. */
     double fell, landed;
@@ -35,11 +36,11 @@ final class Ghost {
     /** A ship is by him. shortcut: on paper it stands still. */
     private final Deck deck;
 
-    Ghost(ServerPlayer p) {
-        this.p = p; l = p.level(); at = p.position(); v = p.getDeltaMovement(); ground = p.onGround(); fell = p.fallDistance; runs = p.isSprinting(); low = p.getAttributeValue(Attributes.SNEAKING_SPEED); low0 = p.isShiftKeyDown(); bumped = p.horizontalCollision && !p.minorHorizontalCollision;
-        pace = p.getAttributeValue(Attributes.MOVEMENT_SPEED) / (p.isSprinting() ? 1.3 : 1); jump = p.getAttributeValue(Attributes.JUMP_STRENGTH) + p.getJumpBoostPower(); step = p.maxUpStep(); size = p.getDimensions(Pose.STANDING); deck = p instanceof com.claudemod.entity.ClaudeEntity g && g.deck().near() ? new Deck(g) : null; look();
+    Ghost(LivingEntity p) {
+        boolean he = p instanceof Player; this.p = p; l = p.level(); at = p.position(); v = p.getDeltaMovement(); ground = p.onGround(); fell = p.fallDistance; runs = p.isSprinting(); low = he ? p.getAttributeValue(Attributes.SNEAKING_SPEED) : 1; low0 = p.isShiftKeyDown(); bumped = p.horizontalCollision && !p.minorHorizontalCollision;
+        pace = he ? p.getAttributeValue(Attributes.MOVEMENT_SPEED) / (p.isSprinting() ? 1.3 : 1) : p.getSpeed(); air = he ? 0.02 : pace * 0.1; loss = he ? 1 : 0.98; /* (LivingEntity.getFlyingSpeed; HisHurtMixin) */ jump = p.getAttributeValue(Attributes.JUMP_STRENGTH) + p.getJumpBoostPower(); step = p.maxUpStep(); size = p.getDimensions(Pose.STANDING); deck = p instanceof com.claudemod.entity.ClaudeEntity g && g.deck().near() ? new Deck(g) : null; look();
     }
-    Ghost(Ghost o) { p = o.p; l = o.l; deck = o.deck; pace = o.pace; jump = o.jump; step = o.step; size = o.size; low = o.low; low0 = o.low0; crouched = o.crouched; at = o.at; v = o.v; ground = o.ground; water = o.water; climbs = o.climbs; bumped = o.bumped; web = o.web; fell = o.fell; slow = o.slow; near = o.near; holds = o.holds; runs = o.runs; face = o.face; }
+    Ghost(Ghost o) { p = o.p; l = o.l; deck = o.deck; pace = o.pace; air = o.air; loss = o.loss; jump = o.jump; step = o.step; size = o.size; low = o.low; low0 = o.low0; crouched = o.crouched; at = o.at; v = o.v; ground = o.ground; water = o.water; climbs = o.climbs; bumped = o.bumped; web = o.web; fell = o.fell; slow = o.slow; near = o.near; holds = o.holds; runs = o.runs; face = o.face; }
 
     /** Crouched from here on. */
     void crouch() { size = p.getDimensions(Pose.CROUCHING); crouched = true; }
@@ -53,13 +54,13 @@ final class Ghost {
 
     /** One tick with W held toward `dir` (a unit vector; null: no key), him looking that way. */
     void tick(Vec3 dir, boolean press, boolean sprint) {
-        if (!com.claudemod.entity.life.FarSight.there(l, at, v)) return;
+        if (!com.claudemod.entity.life.FarSight.there(l, at, v)) return; v = v.scale(loss); // (first of all, as HisHurtMixin does: at the tick's end it had a horse on a ledge that it missed by 0.004, three deeper)
         double x = Math.abs(v.x) < 0.003 ? 0 : v.x, y = Math.abs(v.y) < 0.003 ? 0 : v.y, z = Math.abs(v.z) < 0.003 ? 0 : v.z;
         double keys = low0 ? low : 1; low0 = crouched; boolean drags = slow-- > 0; /* (the crouch key slows him from the tick after, and one longer: Keys.feet) */ if (runs && !sprint && dir != null) dir = Keys.freed(dir, face); runs = sprint &= dir != null && !water && !bumped && (runs || !drags && keys >= 0.8);
         if (press && water) y += 0.04;
         else if (press && ground) { y = jump * factor(true); if (sprint) { x += dir.x * 0.2; z += dir.z * 0.2; } }
         double slip = water ? 0 : below(0.500001).getBlock().getFriction(), keep = water ? 0.8 : ground ? slip * 0.91 : 0.91;
-        double push = keys * (drags ? 0.196 : 0.98) * (water ? 0.02 : ground ? pace * (sprint ? 1.3 : 1) * 0.21600002 / (slip * slip * slip) : sprint ? 0.026 : 0.02);
+        double push = keys * (drags ? 0.196 : 0.98) / loss /* (what he rides has the whole of his key) */ * (water ? 0.02 : ground ? pace * (sprint ? 1.3 : 1) * 0.21600002 / (slip * slip * slip) : sprint ? 0.026 : air);
         if (dir != null) { x += dir.x * push; z += dir.z * push; }
         if (climbs) { x = Mth.clamp(x, -0.15, 0.15); z = Mth.clamp(z, -0.15, 0.15); y = Math.max(y, -0.15); }
 

@@ -37,7 +37,7 @@ final class PickUp implements Move {
     @Override public double left(ClaudeEntity g) { return want.stream().mapToDouble(g::distanceTo).max().orElse(0) * Way.RUN; }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        touched(g); want.removeIf(i -> { if (i.isAlive()) return false; handed += Job.took(g, i); return true; }); if (now != null && !now.isAlive()) now = null;
+        touched(g); want.removeIf(i -> { if (i.isAlive()) return false; handed += Job.took(g, i); String no = lost(g, i); if (no != null) { left.add(say(i) + ", " + no); failed |= !loose(i); } return true; }); if (now != null && !now.isAlive()) now = null;
         if (began < 0) began = g.tickCount; if (g.tickCount % 5 == 0 || now == null) look(g); if (had < 0) had = has(g);
         if (has(g) - had + handed >= count) return End.done(elsewhere());
         if (now == null) { now = want.stream().min(Comparator.<ItemEntity, Boolean>comparing(i -> !own.contains(i)).thenComparingDouble(g::distanceToSqr)).orElse(null); walk = null; by = air = 0; got |= now != null; }
@@ -49,6 +49,8 @@ final class PickUp implements Move {
         by = 0; if (walk == null) (walk = new Walk(i::blockPosition, 3, v -> g.getDimensions(Pose.STANDING).makeBoundingBox(v).inflate(0.9, 0.4, 0.9).intersects(i.getBoundingBox()), foot || loose(now) && g.distanceTo(now) > 6 /* (what he has just broken lies within reach of his hands) */).known(foot)).piece = one;
         End e = walk.tick(g, k); if (e == null) return null; walk = null; return e.ok() ? null : leave(g, e.says());
     }
+    /** What became of one that lay there and is gone; null: somebody has it, or it went in with the one beside it (an empty stack). */
+    static String lost(ClaudeEntity g, ItemEntity i) { return Job.taken(g, i) || i.getItem().isEmpty() ? null : (i.isInLava() || i.isOnFire()) && Perception.seesNow(g, i) ? "it burned up" : "it's gone, and you saw nobody pick it up"; }
     /** Neither named by him nor his own: some way off not worth a block set or dug, and no failure if it stays there. (Death 58: bridges for a brick.) */
     private boolean loose(ItemEntity i) { return !one && what.isEmpty() && !own.contains(i); }
     /** What lies near him that he threw there himself, as he saw it first. */ private final java.util.Map<ItemEntity, net.minecraft.world.item.ItemStack> mine = new java.util.LinkedHashMap<>();

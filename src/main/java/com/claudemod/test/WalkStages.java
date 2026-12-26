@@ -66,6 +66,7 @@ final class WalkStages {
         if (in == 31 && leg.name.startsWith("over his edge")) { c.setPos(s.getX() + 1.3163, s.getY(), s.getZ() + 0.5); c.setOnGround(true); c.setDeltaMovement(0.004, -0.0784, 0); }
         if (in == 30 && leg.name.startsWith("over a corner")) c.teleportTo(land, s.getX() + 1.2998, s.getY(), s.getZ() + 0.4744, -45f, 0f); // (the sneak key held him there till now)
         if (in == 30 && leg.name.startsWith("past a hole")) { int n = Integer.parseInt(leg.name.substring(leg.name.lastIndexOf(' ') + 1)); c.setPos(s.getX() + 0.33 + 0.045 * (n % 4), s.getY(), s.getZ() + 0.52 + 0.08 * (n / 4)); }
+        if (in == 30 && leg.name.startsWith("seven kinds out at the tunnel's end")) c.teleportTo(land, s.getX() + 0.289, s.getY(), s.getZ() + 0.5, -90f, 0f); // (0.711 off the wall: beside him there's no room for the furnace, it goes two off)
         if (in == 30 && leg.name.contains("turned round once")) c.setAirSupply(130);
         if (in == 30 && leg.name.startsWith("off a roof")) c.teleportTo(land, s.getX() + 1.06 + 0.09 * (leg.name.charAt(leg.name.length() - 1) % 3), s.getY(), s.getZ() + 0.5, -90f, 0f); // (at rest right on it)
         if (in >= 30 && in < 35 && leg.name.startsWith("under the ice") && (leg.name.contains("beat ") ? leg.name.endsWith("beat " + c.tickCount % 5) : in == 30)) BodyJobStages.under(c, leg.name, o); // (beat: he looks round him every fifth tick)
@@ -96,6 +97,7 @@ final class WalkStages {
         if (in == 31 && leg.name.startsWith("to his hole in the ice")) { c.setAirSupply(leg.name.endsWith("10 s") ? 200 : 130); for (BlockPos p : BlockPos.betweenClosed(o.offset(-2, 1, -3), o.offset(30, 17, 3))) Body.of(c).seen.add(p); } // (he came in there)
         if (in == 30 && leg.name.contains("the vine he died from")) { c.setPos(97.5, 65.426, 24.506); c.setDeltaMovement(0, -0.225, 0.028); }
         if (in >= 30 && began < 0 && leg.name.contains("the vine he died from")) { c.setHealth(9.14f); c.getFoodData().setFoodLevel(3); c.getFoodData().setSaturation(0); }
+        if (in >= 30 && began < 0 && leg.name.startsWith("hungry, ")) { c.getFoodData().setFoodLevel(15); /* (one bread fits whole) */ c.getFoodData().setSaturation(0); }
         if (in >= 30 && began < 0 && leg.name.endsWith("home from the fortress")) { c.setHealth(10); c.getFoodData().setFoodLevel(4); }
         if (in >= 30 && began < 0 && leg.name.endsWith("too weak for the drop")) { c.setHealth(6); c.getFoodData().setFoodLevel(10); }
         if (in == 31 && leg.name.startsWith("a wall with lava")) for (int y = 0; y < 2; y++) Body.saw(c, o.offset(2, y, 1)); // (he knows of it from another day)

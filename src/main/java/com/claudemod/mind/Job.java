@@ -78,8 +78,12 @@ public final class Job {
     /** He hears it with the job's end, or at the next word to him when he's on none. */
     public static void took(ClaudeEntity g, ItemEntity i, String who, boolean with, Item what, int n) {
         ClaudeMod.LOGGER.info("[Claude look] {} took {} {} at {} (Job.took)", who, n, id(what), xyz(i.blockPosition())); Job j = on(g); if (j == null) { Mind.took(g, who, what, n); return; }
-        j.took.computeIfAbsent(who, k -> new LinkedHashMap<>()).merge(what, n, Integer::sum); if (with) j.handed.merge(i, n, Integer::sum);
+        j.took.computeIfAbsent(who, k -> new LinkedHashMap<>()).merge(what, n, Integer::sum); j.handed.merge(i, with ? n : 0, Integer::sum);
     }
+    /** He picked it up himself. */
+    public static void mine(ClaudeEntity g, ItemEntity i) { Job j = on(g); if (j != null) j.handed.putIfAbsent(i, 0); }
+    /** Somebody picked it up before his eyes, or he did: what's gone and wasn't has burned, or he doesn't know. */
+    public static boolean taken(ClaudeEntity g, ItemEntity i) { Job j = on(g); return j != null && j.handed.containsKey(i); }
     public static int took(ClaudeEntity g, ItemEntity i) { Job j = on(g); return j == null ? 0 : j.handed.getOrDefault(i, 0); }
     static String others(Map<String, Map<Item, Integer>> took) { return "Picked up by others: " + String.join("; ", took.entrySet().stream().map(e -> e.getKey() + " " + String.join(", ", e.getValue().entrySet().stream().map(x -> x.getValue() + " " + id(x.getKey())).toList())).toList()) + "."; }
     /** A step of it was called and said this. From here a wipe of his queue is a wipe of the job (a step clearing the way for its own work isn't). */
@@ -229,12 +233,13 @@ public final class Job {
         String left = Broken.left(g, true); return b.append(Broken.world(g, this)).append(left.isEmpty() ? "" : " " + left).append(lying()).append(took.isEmpty() ? "" : " " + others(took)).append(com.claudemod.body.Body.ore(g)).append(worn(g)).append(" ").append(gained(g)).toString();
     }
     private static String some(Map<String, Integer> m) { return String.join("; ", m.entrySet().stream().limit(4).map(e -> e.getKey() + (e.getValue() > 1 ? " (" + e.getValue() + " times)" : "")).toList()) + (m.size() > 4 ? "; and " + (m.size() - 4) + " more" : ""); }
-    /** Of each kind of thing that wears down in his pack and hands: how many, how much is worn off them, and how much is left. */
-    private final Map<Item, int[]> uses;
-    private static Map<Item, int[]> uses(ClaudeEntity g) { Map<Item, int[]> m = new LinkedHashMap<>(); java.util.stream.Stream.concat(g.getInventory().items.stream(), g.getInventory().offhand.stream()).filter(ItemStack::isDamageableItem).forEach(t -> { int[] n = m.computeIfAbsent(t.getItem(), k -> new int[3]); n[0]++; n[1] += t.getDamageValue(); n[2] += t.getMaxDamage() - t.getDamageValue(); }); return m; }
-    /** What it cost his tools. (Main, 12-25: eight tunnels took his iron pickaxe down, and no report said so) */
+    /** What's left on each thing in his pack and hands that wears down, by kind, the most worn first. */
+    private final Map<Item, List<Integer>> uses;
+    private static Map<Item, List<Integer>> uses(ClaudeEntity g) { Map<Item, List<Integer>> m = new LinkedHashMap<>(); java.util.stream.Stream.concat(g.getInventory().items.stream(), g.getInventory().offhand.stream()).filter(ItemStack::isDamageableItem).forEach(t -> m.computeIfAbsent(t.getItem(), k -> new ArrayList<>()).add(t.getMaxDamage() - t.getDamageValue())); m.values().forEach(java.util.Collections::sort); return m; }
+    /** What it cost his tools, each by itself. (Main, 12-25: eight tunnels took his iron pickaxe down, and no report said so) shortcut: two of a kind that both wore are told apart by their order; if one wore past the other, what each lost is swapped, what's left is right. */
     private String worn(ClaudeEntity g) {
-        String s = uses(g).entrySet().stream().filter(e -> uses.containsKey(e.getKey()) && uses.get(e.getKey())[0] == e.getValue()[0] && e.getValue()[1] > uses.get(e.getKey())[1]).map(e -> id(e.getKey()) + " " + (e.getValue()[1] - uses.get(e.getKey())[1]) + ", " + e.getValue()[2] + " left").collect(java.util.stream.Collectors.joining("; ")); return s.isEmpty() ? "" : " Uses worn off: " + s + ".";
+        List<String> l = new ArrayList<>(); uses(g).forEach((i, now) -> { List<Integer> was = new ArrayList<>(uses.getOrDefault(i, List.of())); if (was.size() != now.size()) return; now.removeIf(n -> was.remove(n)); /* (untouched) */ for (int j = 0; j < now.size(); j++) if (now.get(j) < was.get(j)) l.add(id(i) + " " + (was.get(j) - now.get(j)) + ", " + now.get(j) + " left"); });
+        return l.isEmpty() ? "" : " Uses worn off: " + String.join("; ", l) + ".";
     }
     /** What his pack gained and lost since it began. */
     private String gained(ClaudeEntity g) {

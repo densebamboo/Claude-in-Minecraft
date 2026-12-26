@@ -178,7 +178,7 @@ final class Collect implements Move {
     /** Some of him is over that block there. (By his middle he was off it already, right where it still held him.) */
     static boolean on(Vec3 feet, BlockPos p) { return Math.abs(feet.x - p.getX() - 0.5) < 0.8 && Math.abs(feet.z - p.getZ() - 0.5) < 0.8 && net.minecraft.util.Mth.floor(feet.y - 0.1) == p.getY(); }
     /** Not walled in on every side he looks at it from (or could, leaning out). */
-    private static boolean open(ServerLevel l, BlockPos p, Vec3 eye) { for (Direction d : Direction.values()) if ((eye.x - p.getX() - 0.5) * d.getStepX() + (eye.y - p.getY() - 0.5) * d.getStepY() + (eye.z - p.getZ() - 0.5) * d.getStepZ() > -0.3 && !l.getBlockState(p.relative(d)).canOcclude()) return true; return false; }
+    private static boolean open(ServerLevel l, BlockPos p, Vec3 eye) { for (Direction d : Direction.values()) if ((eye.x - p.getX() - 0.5) * d.getStepX() + (eye.y - p.getY() - 0.5) * d.getStepY() + (eye.z - p.getZ() - 0.5) * d.getStepZ() > -0.3 && com.claudemod.entity.life.FarSight.there(l, p.relative(d), p.relative(d)) && !l.getBlockState(p.relative(d)).canOcclude()) return true; return false; }
     static final String LAVA = "there's lava against it";
     /** Why that block had better stay, or null. hot: he's through with those that have no lava against them. */
     static String stands(ClaudeEntity g, BlockPos p, boolean hot) {

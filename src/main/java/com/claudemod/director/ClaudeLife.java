@@ -5879,7 +5879,7 @@ public final class ClaudeLife {
     public static BlockPos groundUnder(ClaudeEntity g, ServerPlayer player) {
         BlockPos p = theirSpot(g, player);
         if (p == null) return null;
-        ServerLevel level = (ServerLevel) g.level();
+        ServerLevel level = (ServerLevel) g.level(); if (!com.claudemod.entity.life.FarSight.there(level, p, p)) return p; // (nobody sees the ground there)
         for (int k = 0; k < 40 && level.getBlockState(p.below()).getCollisionShape(level, p.below()).isEmpty() && level.getFluidState(p.below()).isEmpty(); k++) p = p.below();
         return p;
     }

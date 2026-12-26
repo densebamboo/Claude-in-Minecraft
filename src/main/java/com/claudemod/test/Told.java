@@ -73,10 +73,16 @@ final class Told {
         still = true; out.add("why he gets nowhere: " + now.replaceAll("-?\\d+ -?\\d+ -?\\d+", "x y z")); ClaudeMod.LOGGER.info("[Claude told] nowhere for {} s and no reason: {}, at {}", (t - gotAt) / 20, now, g.position());
     }
 
-    /** Stage 3134 (main, 12-23, 13:20:55: 11.4 s of nothing for everybody on the server): obsidian seen far off, and its land isn't there any more. Nobody has it built for a look. */
+    /** Stage 3134 (main, 12-23, 13:20:55: 11.4 s of nothing for everybody on the server): obsidian seen far off, and its land isn't there any more. Nobody has it built for a look. Nor for a `go` there, right to it, near it or by two numbers, nor to say where somebody out there stands (main, 12-26, 10:17: 1.3 s for a `go` 280 off). */
     static boolean st3134(int[] stage, int[] t, ClaudeEntity c, net.minecraft.gametest.framework.GameTestHelper h, net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer[] mock) {
-        BlockPos o = MindStages.scene(t, 54950, c, h, level, mock); if (t[0] == 1) com.claudemod.entity.body.Guard.WAITS.clear(); if (t[0] == 20) com.claudemod.entity.life.Perception.noteLandmarkTest(c, "obsidian", o.offset(3000, 0, 0));
-        if (t[0] < 120) return true; var by = com.claudemod.entity.body.Guard.WAITS.stream().filter(w -> w.startsWith("PortalMap.")).toList(); ClaudeBodyTest.check(by.isEmpty(), "the server had to wait for land for " + by);
+        if (t[0] == 1) Body.test = true; BlockPos o = MindStages.scene(t, 54950, c, h, level, mock); if (t[0] == 1) com.claudemod.entity.body.Guard.WAITS.clear(); if (t[0] == 20) com.claudemod.entity.life.Perception.noteLandmarkTest(c, "obsidian", o.offset(3000, 0, 0));
+        BlockPos far = o.offset(3000, 0, 0); String[] to = {"right to it", "\"to\":\"" + Job.xyz(far) + "\",\"within\":0", "near it", "\"to\":\"" + Job.xyz(far) + "\",\"within\":5", "by two numbers", "\"to\":\"" + far.getX() + " " + far.getZ() + "\""};
+        if (t[0] == 20) MindStages.lead(said -> { for (int i = 0; i < 6; i += 2) if (said.contains("off you go " + to[i])) return MindStages.call("s" + i, "stop", "") + "," + MindStages.call("g" + i, "go", to[i + 1]); return ""; });
+        for (int i = 0; i < 3; i++) if (t[0] == 120 + 60 * i) com.claudemod.llm.ChatListener.respond(mock[0], "off you go " + to[2 * i], false);
+        if (t[0] < 300) return true; ClaudeBodyTest.check(c.jobs.stream().filter(j -> j.what.startsWith("go ")).count() == 3, "sent there three times, he had: " + c.jobs.stream().map(j -> j.what + " -> " + j.result).toList());
+        com.claudemod.entity.life.Whereabouts.toldQuiet(c, mock[0], net.minecraft.world.phys.Vec3.atBottomCenterOf(far.above(9))); BlockPos under = com.claudemod.director.ClaudeLife.groundUnder(c, mock[0]);
+        ClaudeBodyTest.check(far.above(9).equals(under), "somebody's word that he's at " + Job.xyz(far.above(9)) + ", nobody sees the ground there, and he takes it to be at " + under);
+        var by = com.claudemod.entity.body.Guard.WAITS.stream().filter(w -> !w.startsWith("ClaudeEntity.") && !w.startsWith("ClaudeSpawner.")).toList(); ClaudeBodyTest.check(by.isEmpty(), "the server had to wait for land for " + by); Body.test = false;
         MindStages.done(stage, t, c, level, o, "obsidian 3000 off, and its land stays as it is; others that had the server wait: " + com.claudemod.entity.body.Guard.WAITS); return true;
     }
 

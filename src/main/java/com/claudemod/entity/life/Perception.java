@@ -257,7 +257,7 @@ public final class Perception {
         Vec3 r = f.cross(new Vec3(0, 1, 0)); r = r.lengthSqr() < 1e-6 ? new Vec3(1, 0, 0) : r.normalize(); Vec3 u = r.cross(f).normalize();
         if (!inView(eye, f, r, u, c)) return false;
         for (net.minecraft.core.Direction d : net.minecraft.core.Direction.values()) {
-            BlockPos n = b.relative(d); if (level.getBlockState(n).canOcclude()) continue; // (a covered face)
+            BlockPos n = b.relative(d); if (!FarSight.there(level, n, n) || level.getBlockState(n).canOcclude()) continue; // (a covered face)
             Vec3 face = c.add(d.getStepX() * 0.49, d.getStepY() * 0.49, d.getStepZ() * 0.49);
             if (clear(level, eye, face)) return true;
         }

@@ -914,6 +914,38 @@ final class AbleStages {
             /clear @s
             /give @s bucket
             use {"on":"~2.5 ~-0.2 ~0.5","with":"bucket"} => right-clicked water at .*water_bucket"""),
+        // a point somebody's body fills (main, 12-26 03:47: a trader among five, clicked on at its place, chest high: "from no spot you'd get to does it work"): his look ends on them, and so does the click. One that only stands between him and it he goes round, as ever
+        Map.entry(3504, """
+            /execute align xz run tp @s ~0.5 ~ ~0.5
+            /kill @e[type=villager,distance=..30]
+            /fill ~-2 ~ ~-3 ~12 ~4 ~3 air
+            /fill ~-2 ~-1 ~-3 ~12 ~-1 ~3 stone
+            /clear @s
+            /give @s stick
+            /setblock ~2 ~ ~ short_grass
+            /summon villager ~2 ~ ~ {NoAI:1b,PersistenceRequired:1b,CustomName:'"Nell"',VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:3},sell:{id:"minecraft:bread",count:4},maxUses:12}]}}
+            wait 20
+            use {"on":"~2.5 ~1 ~0.5","with":""} => right-clicked Nell \\(in front of that point\\).*OPEN
+            press close
+            use {"on":"~2.5 ~1.4 ~0.5","with":""} => right-clicked Nell.*OPEN
+            press close
+            use {"on":"~2.5 ~1 ~0.5","with":"stick","crouch":true} => right-click on Nell \\(in front of that point\\) with stick, crouched
+            /setblock ~2 ~ ~ air
+            use {"on":"~2.5 ~ ~0.5","with":""} => right-clicked Nell.*OPEN
+            press close
+            /kill @e[type=villager,distance=..30]
+            wait 25
+            use {"on":"~2.5 ~ ~0.5","with":""} => right-click(ed)?( on)? stone at
+            /summon villager ~9 ~ ~ {NoAI:1b,PersistenceRequired:1b,CustomName:'"Nell"',VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:3},sell:{id:"minecraft:bread",count:4},maxUses:12}]}}
+            wait 20
+            use {"on":"~9.5 ~1.4 ~0.5","with":""} => right-clicked Nell.*OPEN
+            press close
+            /kill @e[type=villager,distance=..30]
+            wait 25
+            /summon cow ~-3 ~ ~ {NoAI:1b}
+            wait 20
+            use {"on":"~-4.5 ~ ~0.5","with":""} => right-click(ed)?( on)? stone at
+            /kill @e[type=cow,distance=..30]"""),
         // how far he goes for what lies about is his to say (main, 12-26 03:43: coins, 30 blocks and on into the jungle at night; his own wish)
         // and with neither a name nor a number it's what he sees from there, in front of him or behind (main, 12-26 09:38: 100 blocks for one cobblestone he had left lying a minute before; his own report)
         Map.entry(3503, """

@@ -48,7 +48,7 @@ public final class Held implements Move {
     public static final Map<String, String> ELSE = Map.ofEntries(Map.entry("chat", "is your `say`"), Map.entry("command", "is your `say` with a / in front"), Map.entry("pickItem", "is your `hold`"), Map.entry("playerlist", "shows who's online, and you're told that"), Map.entry("advancements", "shows what you hear of in chat as you get it"), Map.entry("socialInteractions", "is for muting people"),
         Map.entry("screenshot", VIEW), Map.entry("togglePerspective", VIEW), Map.entry("smoothCamera", VIEW), Map.entry("fullscreen", VIEW), Map.entry("spectatorOutlines", "is for spectators"), Map.entry("saveToolbarActivator", "is for creative mode"), Map.entry("loadToolbarActivator", "is for creative mode"));
 
-    private final String what; private final BlockPos at; private final Vec3 point; private final Entity who; private final int hold;
+    private String what; private BlockPos at; private Vec3 point; private Entity who; private int hold; private Held then; private String before = ""; private double top = -999;
     private final Set<String> keys = new LinkedHashSet<>(), mods = new LinkedHashSet<>(), no = new LinkedHashSet<>(); private final List<String> said = new ArrayList<>(); private End end;
     private Vec3 from; private float yaw, pitch; private float health; private Map<String, Integer> had; private int levels, lead, n, since = -1, waits, air; private boolean off;
     private Use click; private Keys mine; private Entity foe; private BlockPos mark; private BlockState was;
@@ -56,9 +56,17 @@ public final class Held implements Move {
     /** at or who: what he looks at meanwhile, point: that very point there; neither: where he looks. hold: ticks; 1 is a press. */
     Held(String what, BlockPos at, Vec3 point, Entity who, int hold) { this.what = what; this.at = at; this.point = point; this.who = who; this.hold = Math.max(1, hold); }
 
-    @Override public String now() { return (hold > 1 ? "holding " : "pressing ") + (what.isBlank() ? "a key" : what); }
+    /** The keys that go down as these come up: what needs a second one while he's still in the air. */
+    Held then(Held next) { then = next; return this; }
+    private Stream<Held> all() { return Stream.iterate(this, h -> h != null, h -> h.then); }
+    private void next(ClaudeEntity g) { blow(g); mine = null; foe = null; mark = null; before += pressed() + ", then "; what = then.what; at = then.at; point = then.point; who = then.who; hold = then.hold; keys.clear(); keys.addAll(then.keys); mods.clear(); mods.addAll(then.mods); then = then.then; lead = lead(); n = 0; since = -1; }
+    /** His eyes, his crouch and what's in his hand are there a tick before a button goes down. */
+    private int lead() { return mods.isEmpty() && Stream.of("attack", "use", "drop", "swapOffhand", "scrollUp", "scrollDown").noneMatch(keys::contains) ? 0 : 1; }
+    private String pressed() { return (hold > 1 ? "held " : "pressed ") + String.join(" and ", Stream.concat(keys.stream(), mods.stream().map(Held::label)).toList()) + (hold > 1 ? String.format(Locale.ROOT, " for %.1f s", (n - lead) / 20.0) : ""); }
+
+    @Override public String now() { return (hold > 1 ? "holding " : "pressing ") + (what.isBlank() ? "a key" : what) + (then == null ? "" : ", then " + then.now()); }
     @Override public int got() { return n; }
-    @Override public double left(ClaudeEntity g) { return Math.max(0, lead + hold - n); }
+    @Override public double left(ClaudeEntity g) { return Math.max(0, lead + hold - n) + (then == null ? 0 : then.left(g)); }
 
     // ------------------------------------------------------------------ which keys
 
@@ -80,11 +88,12 @@ public final class Held implements Move {
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (end != null) return end; Client c = Client.of(g); if (from == null && !c.sync()) return null;
         if (from == null) {
-            if ((named().isEmpty() || named().stream().anyMatch(s -> own(s) == null)) && !c.keys()) { c.reading(++waits); return null; } String none = find(c); if (none != null) return End.cant(none);
-            for (String id : mods) { Mods.Code code = Mods.of(c.keys.get(id)); if (code == null) { c.reading(++waits); return null; } if (code.keys().isEmpty()) return End.cant("I found nothing in that mod that listens for " + label(id)); }
-            if (WHEEL.keySet().stream().anyMatch(keys::contains) && !c.wheels()) { c.reading(++waits); return null; }
-            from = g.position(); yaw = g.getYRot(); pitch = g.getXRot(); lead = mods.isEmpty() && Stream.of("attack", "use", "drop", "swapOffhand", "scrollUp", "scrollDown").noneMatch(keys::contains) ? 0 : 1; note(g, c); // (his eyes, his crouch and what's in his hand are there a tick before a button goes down)
+            if (all().anyMatch(h -> h.named().isEmpty() || h.named().stream().anyMatch(s -> own(s) == null)) && !c.keys()) { c.reading(++waits); return null; } String none = all().map(h -> h.find(c)).filter(java.util.Objects::nonNull).findFirst().orElse(null); if (none != null) return End.cant(none);
+            for (String id : all().flatMap(h -> h.mods.stream()).toList()) { Mods.Code code = Mods.of(c.keys.get(id)); if (code == null) { c.reading(++waits); return null; } if (code.keys().isEmpty()) return End.cant("I found nothing in that mod that listens for " + label(id)); }
+            if (all().anyMatch(h -> WHEEL.keySet().stream().anyMatch(h.keys::contains)) && !c.wheels()) { c.reading(++waits); return null; }
+            from = g.position(); yaw = g.getYRot(); pitch = g.getXRot(); lead = lead(); note(g, c);
         }
+        top = Math.max(top, g.getY()); if (then != null && n >= lead + hold && !off && !Window.up(g) && !(missed() && mine.kept == Keys.SWEEPS && air < 20) && (click == null || !then.keys.contains("use"))) next(g);
         boolean down = since < 0 && !off && n < lead + hold && !(n > lead && Window.up(g)); /* (a window that opens takes every key off him) */ Vec3 look = aim(g);
         if (!down && since < 0 && missed() && mine.kept == Keys.SWEEPS && air++ < 20 && aimed(g, look) instanceof EntityHitResult h && h.getEntity() == foe) { k.look = look; k.exact = true; left(g, k, h, false); return null; } // (one press, and his sword would have swept somebody beside it: his body jumps first, then the blow goes out)
         if (down) press(g, k, c, look); else if (since < 0) { since = 0; if (keys.contains("jump") && g.getControlledVehicle() instanceof PlayerRideableJumping j && j.canJump() && j.getJumpCooldown() == 0) { int up = Ride.up(n - lead - 1); k.work = () -> { j.onPlayerJump(up); j.handleStartJump(up); }; } } // (LocalPlayer.aiStep: as high as the key was held)
@@ -160,12 +169,15 @@ public final class Held implements Move {
 
     // ------------------------------------------------------------------ what came of it
 
+    private void blow(ClaudeEntity g) {
+        if (missed()) no.add("your blow at the " + foe.getName().getString().toLowerCase(Locale.ROOT) + " didn't go out" + (mine.kept == null ? "" : ": " + mine.kept)); if (mine != null && !missed()) said.add("you struck the " + foe.getName().getString().toLowerCase(Locale.ROOT) + (foe.isAlive() ? "" : ", and that was the end of it")); if (mark != null) said.add(it() + (gone(g) ? " is gone" : " still stands"));
+    }
     private End over(ClaudeEntity g, Client c, String up) {
-        if (missed()) no.add("your blow at the " + foe.getName().getString().toLowerCase(Locale.ROOT) + " didn't go out" + (mine.kept == null ? "" : ": " + mine.kept)); List<String> all = new ArrayList<>(no); all.addAll(said); if (mine != null && !missed()) all.add("you struck the " + foe.getName().getString().toLowerCase(Locale.ROOT) + (foe.isAlive() ? "" : ", and that was the end of it")); if (mark != null) all.add(it() + (gone(g) ? " is gone" : " still stands"));
+        blow(g); if (then != null) no.add("you didn't get to press " + then.what); List<String> all = new ArrayList<>(no); all.addAll(said);
         if (Stream.of("swapOffhand", "scrollUp", "scrollDown").anyMatch(keys::contains)) all.add("in your hand now: " + Stacks.say(g.getMainHandItem()) + ", in your other hand: " + Stacks.say(g.getOffhandItem())); all.addAll(Window.came(g, c, had, levels)); all.addAll(Window.missed(c)); if (Math.abs(g.getHealth() - health) > 0.01) all.add(String.format(Locale.ROOT, "health %.1f -> %.1f", health, g.getHealth()));
-        double far = g.position().distanceTo(from); if (far > 0.1) all.add(String.format(Locale.ROOT, "you're at %.1f %.1f %.1f now, %.1f from where you were", g.getX(), g.getY(), g.getZ(), far));
+        double far = g.position().distanceTo(from); if (far > 0.1) all.add(String.format(Locale.ROOT, "you're at %.1f %.1f %.1f now, %.1f from where you were", g.getX(), g.getY(), g.getZ(), far)); if (top - Math.max(from.y, g.getY()) > 1.5) all.add(String.format(Locale.ROOT, "in between you were up to %.1f higher", top - from.y));
         if (all.isEmpty() && up.isEmpty() && lead > 0 && c.sent.isEmpty()) all.add("nothing came of it that can be shown to you");
-        String out = (hold > 1 ? "held " : "pressed ") + String.join(" and ", Stream.concat(keys.stream(), mods.stream().map(Held::label)).toList()) + (hold > 1 ? String.format(Locale.ROOT, " for %.1f s", (n - lead) / 20.0) : "") + (all.isEmpty() ? "" : ": " + String.join("; ", all)) + (up.isEmpty() ? "" : ". " + up);
+        String out = before + pressed() + (all.isEmpty() ? "" : ": " + String.join("; ", all)) + (up.isEmpty() ? "" : ". " + up);
         if (mine == null && !gone(g) && Stream.of("sneak", "jump", "attack").anyMatch(keys::contains)) { var by = g.serverLevel().players().stream().filter(p -> p != g && com.claudemod.entity.life.Whereabouts.seesNow(g, p)).map(p -> p.getGameProfile().getName()).toList(); if (!by.isEmpty()) ClaudeMod.LOGGER.info("[Claude keys] before {}: {}, nothing broken, nobody hurt (Held.over)", by, String.join(" and ", keys)); }
         ClaudeMod.LOGGER.info("[Claude keys] {} (Held.over)", out); return no.isEmpty() ? End.done(out) : End.cant(out);
     }

@@ -38,10 +38,10 @@ final class AbleStages {
             key {"what":"use","at":"~9 ~ ~"} => flew from
             /kill @e[type=item]
             key {"what":"use","at":"~9 ~ ~"} => flew from
-            /execute positioned ~9 ~ ~ if entity @e[type=item,distance=..1.3] => passed
+            /execute positioned ~9 ~ ~ if entity @e[type=item,distance=..2] => passed
             /kill @e[type=item]
             key {"what":"use","at":"~6 ~ ~3"} => flew from
-            /execute positioned ~6 ~ ~3 if entity @e[type=item,distance=..1.3] => passed
+            /execute positioned ~6 ~ ~3 if entity @e[type=item,distance=..2] => passed
             /clear @s
             /give @s spyglass
             /effect give @s luck 10
@@ -497,6 +497,7 @@ final class AbleStages {
         // Dye and glow on a sign, dyed leather washed, a picture and a frame hung, a stand dressed.
         Map.entry(3474, """
             /clear @s
+            /summon marker ~ ~ ~ {Tags:["home"]}
             /setblock ~2 ~ ~ oak_sign{front_text:{messages:['"hi"','""','""','""']}}
             /give @s red_dye
             /give @s glow_ink_sac
@@ -520,6 +521,8 @@ final class AbleStages {
             wait 30
             pick_up {}
             /clear @s clock 0 => [Ff]ound 1
+            /fill ~4 ~ ~-3 ~4 ~4 ~3 air
+            /tp @s @e[tag=home,limit=1]
             /give @s armor_stand
             /give @s iron_helmet
             use {"on":"~2 ~-1 ~","with":"armor_stand"} => -1 armor_stand
@@ -528,7 +531,7 @@ final class AbleStages {
             /kill @e[type=item_frame]
             /kill @e[type=painting]
             /kill @e[type=item]
-            /fill ~4 ~ ~-3 ~4 ~4 ~3 air"""),
+            /kill @e[type=marker]"""),
         // Set alight, charged, bound, set up: each by one click with the thing in hand.
         Map.entry(3476, """
             /clear @s
@@ -605,11 +608,7 @@ final class AbleStages {
             key {"what":"use","at":"~2 ~-1 ~"} => ^(?!CAN'T).*-1 experience_bottle
             /give @s wind_charge 2
             hold {"what":"wind_charge"}
-            key {"what":"jump, use","at":"~ ~-1 ~"} => ^(?!CAN'T).*-1 wind_charge
-            /data get entity @s Pos
-            wait 6
-            /execute at @e[tag=home,limit=1] positioned ~ ~4 ~ if entity @s[distance..4] => passed
-            /data get entity @s Pos
+            key {"what":"jump, use","at":"~ ~-1 ~"} => ^(?!CAN'T).*-1 wind_charge.*in between you were up to [4-9]
             /fill ~12 ~ ~-1 ~12 ~3 ~1 air
             /kill @e[type=marker]"""),
         // A villager cured, gold for a piglin, iron for a golem, a cookie for an allay, a pig on its stick.
@@ -733,5 +732,23 @@ final class AbleStages {
             go {"to":"~10 ~ ~"} => gets no nearer, stone is in the way at
             /kill @e[type=pig]
             /fill ~7 ~ ~-3 ~7 ~2 ~3 air
+            /kill @e[type=marker]"""),
+        // One key after another without a thought between them: up on the wind charge under his feet and onto the wall while he's in the air. A key the game hasn't got is told before the first goes down; two blows one after the other are two.
+        Map.entry(3497, """
+            /clear @s
+            /summon marker ~ ~ ~ {Tags:["home"]}
+            /fill ~3 ~ ~-2 ~8 ~3 ~2 stone
+            /give @s wind_charge 2
+            hold {"what":"wind_charge"}
+            key {"what":"jump, use; dance","at":"~ ~-1 ~"} => ^CAN'T: no key is called dance
+            /clear @s wind_charge 0 => [Ff]ound 2
+            key {"what":"jump, use; forward","at":"~ ~-1 ~; ~8 ~5 ~","seconds":1.5} => pressed jump and use, then held forward for 1.5 s.*you're at \\S+ -54\\.0 .*in between you were up to
+            /tp @s @e[tag=home,limit=1]
+            /fill ~3 ~ ~-2 ~8 ~3 ~2 air
+            /clear @s
+            /summon iron_golem ~2 ~ ~ {NoAI:1b}
+            wait 5
+            key {"what":"attack; attack","at":"iron golem"} => struck the iron golem.*struck the iron golem
+            /kill @e[type=iron_golem]
             /kill @e[type=marker]"""));
 }

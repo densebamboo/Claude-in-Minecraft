@@ -30,6 +30,7 @@ public final class OtherMod {
     // (stages 2062, 1749) a dust, a plate, a hammer that stays in the grid as a mod's tools do, a machine block and a recipe of the mod's own kind for it, with the text a mod ships (assets/othermod/lang)
     public static final DeferredItem<Item> RUBY_DUST = ITEMS.registerSimpleItem("ruby_dust");
     public static final DeferredItem<Item> RUBY_PLATE = ITEMS.registerSimpleItem("ruby_plate");
+    /** Its name is made up anew each time, by what's in it, and that costs (stage 3170 counts how often it's asked). */ public static int named; public static final DeferredItem<Item> FILLED_LOAF = ITEMS.register("filled_loaf", () -> new Item(new Item.Properties().stacksTo(1)) { @Override public net.minecraft.network.chat.Component getName(net.minecraft.world.item.ItemStack s) { named++; return net.minecraft.network.chat.Component.literal("Loaf with cheese and ham"); } });
     /** (stage 2815) A thing a pack locks behind its progression: used before its time, the game says why on his action bar and nothing comes of it, as an era or stage mod does. Nothing in the bot names it. */
     /** (stage 2821) a food of a mod that freezes whoever eats it, nothing on its label: a DivineRPG frostaya pod froze him to death, rr-audit 19:11-19:13 12-20. */
     public static final DeferredItem<Item> FROST_POD = ITEMS.register("frost_pod", () -> new Item(new Item.Properties().food(new net.minecraft.world.food.FoodProperties.Builder().nutrition(4).saturationModifier(0.6f).build())) {

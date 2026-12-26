@@ -21,7 +21,7 @@ public final class LagWatch {
     private static long lastSlowLog;
     public static void onTickPost(ServerTickEvent.Post e) {
         At was = at; if (was == null) return; long now = System.nanoTime(), ms = (now - was.since) / 1_000_000; lastTickMs = ms; at = new At("what comes between " + was.what + " and the next", now, was.on, was.of);
-        if (ms >= 1000 && System.currentTimeMillis() - lastSlowLog > 10_000) { lastSlowLog = System.currentTimeMillis(); ClaudeMod.LOGGER.warn("[Claude lag] {} took {} ms", was.what, ms); } // (the stack comes from the watcher only past 3 s)
+        if (ms >= 1000 && System.currentTimeMillis() - lastSlowLog > 10_000) { lastSlowLog = System.currentTimeMillis(); ClaudeMod.LOGGER.warn("[Claude lag] {} took {} ms", was.what, ms); } // (the stack comes from the watcher)
     }
 
     private static synchronized void start() {
@@ -34,7 +34,7 @@ public final class LagWatch {
                 At now = at; if (now == null || !now.of.isRunning() || now.of.isPaused()) continue;
                 long ms = (System.nanoTime() - now.since) / 1_000_000;
                 if (now != logged) { logged = now; samples = 0; }
-                if (ms < 1500 || samples >= 4 || ms < 1500L * (1L << samples)) continue; // a sample at 1.5, 3, 6 and 12 s into one tick (at 3 s the 2.2 s ticks went unsampled, live 14:15:24 11-10)
+                if (samples >= 4 || ms < 1000L << samples) continue; // a sample at 1, 2, 4 and 8 s into one tick (at 3 s the 2.2 s ticks went unsampled, live 14:15:24 11-10; at 1.5 one of 1.05 s, 12-26 11:53:30)
                 samples++;
                 StringBuilder sb = new StringBuilder(); int n = 0;
                 for (StackTraceElement el : now.on.getStackTrace()) { if (n++ >= 40) break; sb.append("\n    at ").append(el); }

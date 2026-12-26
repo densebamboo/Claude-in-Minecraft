@@ -196,9 +196,9 @@ final class Dig implements Move {
     static String none(ClaudeEntity g) { String w = Body.order(g).with; return w == null || w.isEmpty() ? "no hand of yours is free for it: there's something in every slot" : "there's no " + w + " on you"; }
     private static int pick(ClaudeEntity g, BlockState s, String with, Order o) {
         var inv = g.getInventory(); int best = -1; double most = 0; boolean wears = s.getDestroySpeed(g.level(), g.blockPosition()) != 0;
-        for (int n = -1; n < 36; n++) { int i = n < 0 ? inv.selected : n; ItemStack t = inv.getItem(i); if (with != null ? !named(t, with) : o.off(t)) continue;
+        for (int n = -1; n < 36; n++) { int i = n < 0 ? inv.selected : n; ItemStack t = inv.getItem(i); if (with != null && !named(t, with)) continue;
             double v = 1 / ticks(g, s, 1, t) + (gets(s, t) ? 1000 : 0) - (i > 8 ? 2e-6 : wears && t.isDamageableItem() ? 1e-6 : 0); if (best >= 0 && v <= most + 1e-9) continue;
-            if (with == null && Body.of(g).reflex.spares(t)) v -= 500; /* (asked last: a way asks this for each block, and names cost) */ if (best < 0 || v > most + 1e-9) { best = i; most = v; } }
+            /* (what goes by names is asked last: a way asks this for each block, and some names are made anew each time) */ if (with == null && o.off(t)) continue; if (with == null && Body.of(g).reflex.spares(t)) v -= 500; if (best < 0 || v > most + 1e-9) { best = i; most = v; } }
         return best;
     }
     static boolean gets(BlockState s, ItemStack t) { return !s.requiresCorrectToolForDrops() || t.isCorrectToolForDrops(s); }

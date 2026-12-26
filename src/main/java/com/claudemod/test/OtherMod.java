@@ -136,7 +136,7 @@ public final class OtherMod {
         @Override public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider r) { var t = new net.minecraft.nbt.CompoundTag(); t.putFloat("Speed", 32); t.put("Held", item("minecraft:wheat", 3)); t.putIntArray("Network", new int[] {5123, 77, 9041}); return t; }
         public void getTooltip(java.util.List<net.minecraft.network.chat.Component> lines) { lines.add(net.minecraft.network.chat.Component.literal("Grinding, 40% done")); }
         public boolean addToGoggleTooltip(java.util.List<net.minecraft.network.chat.Component> lines, boolean crouching) { lines.add(net.minecraft.network.chat.Component.literal("    Stress: 8 of 64")); return true; }
-        public boolean addToTooltip(java.util.List<net.minecraft.network.chat.Component> lines, boolean crouching) { throw new NoClassDefFoundError("net/minecraft/client/gui/Font"); }
+        static int asked; public boolean addToTooltip(java.util.List<net.minecraft.network.chat.Component> lines, boolean crouching) { asked++; throw new NoClassDefFoundError("net/minecraft/client/gui/Font"); }
     }
     /** (stage 3447) a fan: in its own tick, on both sides, it blows who stands over it or beside it to the east, and marks nobody for the packet: the player's own game does it for them. */
     static final DeferredRegister<net.neoforged.neoforge.fluids.FluidType> KINDS = DeferredRegister.create(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.FLUID_TYPES, ID);

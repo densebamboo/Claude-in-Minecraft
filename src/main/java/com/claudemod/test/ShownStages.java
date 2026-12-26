@@ -45,6 +45,7 @@ public final class ShownStages {
             CompanionStages.start(c, level, o, -90f); return true; }
         if (t[0] < 40) return true;
         String m = look(c, at(mill)), b = look(c, at(box)), p = look(c, at(pot)), f = look(c, at(fire)), s = look(c, at(sign)), w = look(c, at(hid)), byName = Hands.find(c, mock[0], new Skills.Step("find", "othermod:ember_mill", 1));
+        OtherMod.MillEntity.asked = 0; for (int i = 0; i < 5; i++) com.claudemod.director.Shown.read(c, level, mill); int asked = OtherMod.MillEntity.asked; // (main, 12-26 12:50: at a hand crank, two ERROR lines a click for text that only a client can write, 1,484 of them)
         CompanionStages.clean(c, h, level, mock, new java.util.ArrayList<>());
         String how = String.join(" | ", m, b, p, f, s, w, byName);
         CompanionStages.check(m.contains("Grinding, 40% done") && m.contains("Stress: 8 of 64"), "what the mill says to who looks isn't in it: " + how);
@@ -54,6 +55,7 @@ public final class ShownStages {
         CompanionStages.check(f.contains("beef") && s.contains("Smeltery this way"), "the beef on the fire or the words on the sign: " + how);
         CompanionStages.check(w.contains("haven't seen") && !w.contains("Stress"), "a mill behind a wall: " + how);
         CompanionStages.check(byName.contains("Stress: 8 of 64") && !byName.contains(at(hid)), "a look for it by name: " + how);
+        CompanionStages.check(asked == 0, "text no server can write, asked for anew " + asked + " times round five clicks: " + how);
         CompanionStages.pass(stage, t, how); return true;
     }
 

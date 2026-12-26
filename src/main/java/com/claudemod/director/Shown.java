@@ -39,13 +39,16 @@ public final class Shown {
 
     /** What it shows: the lines it writes, and what its screen is sent, each piece by its name. more: a line broke off. */
     public record Read(Set<String> lines, Map<String, String> data, boolean more) {}
-    public static Read read(ClaudeEntity g, ServerLevel level, BlockPos p) {
+    public static Read read(ClaudeEntity g, ServerLevel level, BlockPos p) { return read(g, level, p, false); }
+    /** Those that need what only a player's game has. Java looks for that class anew each time, an ERROR in the server's log for each: round a click they're left out. */
+    private static final Set<Method> LACKS = new java.util.HashSet<>();
+    private static Read read(ClaudeEntity g, ServerLevel level, BlockPos p, boolean look) {
         Set<String> lines = new LinkedHashSet<>(); Map<String, String> data = new java.util.TreeMap<>(); boolean more = false; BlockEntity be = level.getBlockEntity(p); if (be == null) return new Read(lines, data, more);
         for (Method m : TEXT.computeIfAbsent(be.getClass(), Shown::textMethods)) {
-            List<Component> out = new ArrayList<>(); BlockEntity asked = apart(level, be); if (asked == null) break;
+            if (!look && LACKS.contains(m)) { more = true; continue; } List<Component> out = new ArrayList<>(); BlockEntity asked = apart(level, be); if (asked == null) break;
             try { if (m.getParameterCount() == 1) m.invoke(asked, out); else m.invoke(asked, out, g.isShiftKeyDown()); }
-            catch (ReflectiveOperationException | RuntimeException | LinkageError e) { more = true; // (one that needs a client's fonts or sounds, or the world round it: what it wrote before that stands, and its data says the rest)
-                ClaudeMod.LOGGER.debug("[Claude look] {}.{} can't be asked here: {} (Shown.of)", be.getClass().getSimpleName(), m.getName(), String.valueOf(e.getCause() == null ? e : e.getCause())); }
+            catch (ReflectiveOperationException | RuntimeException | LinkageError e) { more = true; Throwable why = e.getCause() == null ? e : e.getCause(); if (why instanceof LinkageError || String.valueOf(why.getMessage()).startsWith("Attempted to load class")) LACKS.add(m); // (one that needs a client's fonts or sounds, or the world round it: what it wrote before that stands, and its data says the rest)
+                ClaudeMod.LOGGER.debug("[Claude look] {}.{} can't be asked here: {} (Shown.of)", be.getClass().getSimpleName(), m.getName(), why.toString()); }
             for (Component c : out) if (c != null) { String s = c.getString().replaceAll("\\s+", " ").trim(); if (!s.isEmpty()) lines.add(s); }
         }
         boolean closed = be instanceof net.minecraft.world.RandomizableContainer || be instanceof net.minecraft.world.MenuProvider || level.getBlockState(p).getMenuProvider(level, p) != null;
@@ -61,7 +64,7 @@ public final class Shown {
     }
     /** " It shows: ..." for the block there, "" when it shows nothing past its state. Asked only of a block he sees. */
     public static String of(ClaudeEntity g, ServerLevel level, BlockPos p) {
-        Read r = read(g, level, p); String text = String.join("; ", r.lines), data = r.data.isEmpty() ? "" : "{" + r.data.entrySet().stream().map(e -> e.getKey() + ": " + e.getValue()).collect(java.util.stream.Collectors.joining(", ")) + "}"; StringBuilder b = new StringBuilder();
+        Read r = read(g, level, p, true); String text = String.join("; ", r.lines), data = r.data.isEmpty() ? "" : "{" + r.data.entrySet().stream().map(e -> e.getKey() + ": " + e.getValue()).collect(java.util.stream.Collectors.joining(", ")) + "}"; StringBuilder b = new StringBuilder();
         if (!text.isEmpty()) b.append(" It says: ").append(cut(text)).append(".");
         if (!data.isEmpty()) b.append(" It shows: ").append(cut(data)).append(".");
         if (r.more) b.append(" There may be more written on it than you could read."); // (one broke off: he mustn't take what he has for all of it)

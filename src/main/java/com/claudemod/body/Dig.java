@@ -70,7 +70,7 @@ final class Dig implements Move {
         if (how > 0) return End.done(named + " at " + Job.xyz(at) + " is broken" + dropped(g));
         if (was != null && tool(g, s) < 0) return End.cant(none(g)); // (it broke, or he gave it away)
         if (how < 0) return End.cant("the game doesn't let you break the " + Way.name(s) + " at " + Job.xyz(at) + (Client.of(g).taken.isEmpty() ? "" : ": " + Client.of(g).taken));
-        boolean leaps = walk != null && !g.onGround() && !g.isInWater() && !g.onClimbable() || !g.onGround() && swims(g, g.position()); // (his way there comes first: in the jump to set a block under himself he saw the ore, dug at it, came down on no block and began again, 103 times)
+        boolean leaps = walk != null && !g.onGround() && !g.isInWater() && !g.onClimbable() || !g.onGround() && sees(g, low ? eyes(g, g.position()) : g.getEyePosition()) && swims(g, g.position()); // (his way there comes first: in the jump to set a block under himself he saw the ore, dug at it, came down on no block and began again, 103 times)
         BlockHitResult h = leaps || walk != null && g.isInWater() && sight(g, eyes(g, g.position()), at) == null /* (swimming flat he saw it, let go, and his eyes were a block higher: out of reach again, at every step of the dive) */ ? null : sight(g, low ? eyes(g, g.position()) : g.getEyePosition(), at);
         if ((was == null || s.getBlock() != was.getBlock()) && (h != null || Way.seen(g, at))) { String no = no(g, s); if (no != null) return s.isAir() && says ? End.done(no) : End.cant(no); if (was == null && wet(g)) { near = true; walk = null; } /* (now he knows what it is, and how long afloat) */ was = s; named = Way.name(g, at); slow(g); }
         if (careful && aside == null && walk == null && !Body.stands(g) && over(g) && Tidy.drops(g, at)) return null; // (he comes down on it first. In the air he's on none, and he took the next one down as if he stood beside it: 12 deep; stage 3213)
@@ -83,7 +83,8 @@ final class Dig implements Move {
             if (walk == null) { String it = "the " + Way.name(s) + " at " + Job.xyz(at); if (deep && !afloat && sight(g, g.getEyePosition(), at) != null) Body.why(g, "you see " + it + ", but afloat it takes you about " + secs(g) + " s: over to where there's ground to stand on for it", "{} takes {} s afloat from {}: over to where there's ground (Dig.tick)", it, secs(g), g.position());
                 else Body.why(g, (g.isInWater() && !g.onGround() ? "you're afloat, and from where the water holds you" : "from where you stand") + " there's no sight of " + it, "no sight of {} from {}: over to where there is (Dig.tick)", it, g.position()); }
             if (walk == null) walk = new Walk(() -> at, 6, v -> { Vec3 eye = eyes(g, v), back = eye.add(eye.subtract(Vec3.atCenterOf(at)).multiply(1, 0, 1).normalize().scale(0.1)); /* (he comes to stand a few hundredths off the middle: just in reach from there, and out of it from where he stood, 140 s long. And from back there alone isn't enough: over an edge he'd have seen it so, and stood 61 s where he didn't) */ return (sees(g, eye) && sees(g, back) || !foot && !Body.order(g).foot && bares(g, v)) && !swims(g, v); }, foot).known(foot || near && !afloat && wet(g));
-            End e = walk.tick(g, k); k.airs = Math.max(k.airs, airs(g)); if (e != null) all = walk.all; if (e == null || e.ok()) return null; boolean lasts = deep && (secs(g) <= g.getMaxAirSupply() / 20 || !Body.of(g).reflex.breathes() || MobEffectUtil.hasWaterBreathing(g));
+            if (dry) walk.known(true); // (it can be dug: nothing to go and look for)
+            End e = walk.tick(g, k); k.airs = Math.max(k.airs, airs(g)); if (e != null) all = walk.all; if (e == null || e.ok()) return null; boolean lasts = dry || deep && (secs(g) <= g.getMaxAirSupply() / 20 || !Body.of(g).reflex.breathes() || MobEffectUtil.hasWaterBreathing(g));
             if (near && wet(g) && !lasts) { near = false; walk = null; return null; } // (no ground he knows of, and one breath doesn't do: he looks further)
             if (!deep || afloat) return e;
             // no ground for it anywhere: afloat, then. That it takes long is his to weigh; only what the game doesn't give is a no. (Death 5 of 12-23: "no sight" of his own block, right before him under water, and he hung there till he was dead)
@@ -99,25 +100,26 @@ final class Dig implements Move {
     /** Two seconds and more by hand: how long, before he's at it. (48 jungle logs so, 12-23, with twelve on him and no axe: he had never heard what one takes.) */
     private void slow(ClaudeEntity g) { ItemStack t = best(g, was); double one = ticks(g, was, was.getDestroySpeed(g.level(), at), t); if (one >= 40 && t.getDestroySpeed(was) <= 1 && !com.claudemod.mind.Mind.of(g).warned("by hand " + was.getBlock())) Body.tell(g, Way.name(was).replace(' ', '_') + " takes you " + Math.round(one / 20) + " s a block by hand" + (g.getInventory().items.stream().noneMatch(i -> i.getDestroySpeed(was) > t.getDestroySpeed(was)) ? ", nothing on you is quicker." : "."), false); }
     private Vec3 stand;
-    /** afloat: he digs it so, there's no ground for it. deep: that's what kept him from it, here or at a spot he looked at. */
-    private boolean afloat, deep, near = true; private int dives, air, shy;
+    /** afloat: he digs it so, there's no ground for it. deep: that's what kept him from it, here or at a spot he looked at. dry: at such a spot his head is in the air. */
+    private boolean afloat, deep, dry, near = true; private int dives, air, shy;
     private boolean wet(ClaudeEntity g) { return Direction.stream().anyMatch(d -> g.level().getFluidState(at.relative(d)).is(FluidTags.WATER)); }
-    private boolean swims(ClaudeEntity g, Vec3 v) { boolean d = !afloat && floats(g, v); deep |= d; return d; }
+    private boolean swims(ClaudeEntity g, Vec3 v) { boolean d = !afloat && floats(g, v); deep |= d; dry |= d && !under(g, v); return d || dry && g.level().getFluidState(foot(v).above()).is(FluidTags.WATER) /* (his head under it he's no quicker, not even on the ground) */; }
     /** That many ticks a block, as he is just now: his head under water, and afloat. */
-    static double wets(ClaudeEntity g, double t) { return g.isUnderWater() ? Math.max(t, (t - 6) / g.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED) * (g.onGround() ? 1 : 5) + 6) : t; }
-    /** What it takes him afloat with his head under: a fifth of the pace, and a fifth of that. */
-    private double drifts(ClaudeEntity g) { return (ticks(g, was, was.getDestroySpeed(g.level(), at), best(g, was)) - 6) * 5 / g.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED); }
-    private long secs(ClaudeEntity g) { return Math.max(1, Math.round(drifts(g) / 20)); }
+    static double wets(ClaudeEntity g, double t) { return Math.max(t, (t - 6) / (g.isUnderWater() ? g.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED) : 1) * (g.onGround() || !g.isInWater() ? 1 : 5) + 6); }
+    /** What it takes him afloat: a fifth of the pace, and with his head under a fifth of that. */
+    private double drifts(ClaudeEntity g, boolean under) { return (ticks(g, was, was.getDestroySpeed(g.level(), at), best(g, was)) - 6) * 5 / (under ? g.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED) : 1); }
+    private long secs(ClaudeEntity g) { return Math.max(1, Math.round(drifts(g, !dry) / 20)); }
     /** Walk.all, when there was no way to it. */
     List<BlockPos> all;
     /** Over it lies air: with that block gone he's out of the water (ice). In how many ticks; 0: it isn't so. (Reflex.out leaves him at it, then: death 6) */
     private int airs(ClaudeEntity g) {
         BlockPos over = at.above(); double n = walk == null ? 0 : walk.left(g); if (was == null || n < 0 || !g.isUnderWater() || !g.level().getBlockState(over).isAir() || !Way.seen(g, over)) return 0;
-        return 1 + (int) (n + drifts(g) / (walk != null || g.onGround() ? 5 : 1) * (at.equals(Body.of(g).left.at) ? 1 - Body.of(g).left.done : 1) + 10 * Math.max(0, over.getY() - g.getEyeY()));
+        return 1 + (int) (n + drifts(g, true) / (walk != null || g.onGround() ? 5 : 1) * (at.equals(Body.of(g).left.at) ? 1 - Body.of(g).left.done : 1) + 10 * Math.max(0, over.getY() - g.getEyeY()));
     }
-    /** Under water with nothing to stand on, where it takes 25 times as long: he's out of air before it breaks. (Stone 8 deep: he hung at the end of his reach, came up for air and began again, 28 s for the one.) */
-    private boolean floats(ClaudeEntity g, Vec3 v) { BlockPos p = BlockPos.containing(v.x, v.y + 0.62 /* (his eyes a block over that: at the surface his feet bob into the cell below, and two minutes long he saw no furnace right in front of him) */, v.z); return was != null && g.level().getFluidState(p).is(FluidTags.WATER) && (g.level().getFluidState(p.above()).is(FluidTags.WATER) || !g.level().getBlockState(p.above()).getCollisionShape(g.level(), p.above()).isEmpty()) /* (or rock over him: he lies flat there, his eyes under) */ && g.level().getBlockState(p.below()).getCollisionShape(g.level(), p.below()).isEmpty()
-        && drifts(g) > 50; }
+    /** In water with nothing to stand on, where it takes 5 times as long, his head under it 25 times: he's out of air before it breaks. (Stone 8 deep: he hung at the end of his reach, came up for air and began again, 28 s for the one. Obsidian from a thin fall of water, two over it: 47 s instead of 9) */
+    private boolean floats(ClaudeEntity g, Vec3 v) { BlockPos p = foot(v); return was != null && g.level().getFluidState(p).is(FluidTags.WATER) && g.level().getBlockState(p.below()).getCollisionShape(g.level(), p.below()).isEmpty() && drifts(g, under(g, v)) > 50; }
+    private static BlockPos foot(Vec3 v) { return BlockPos.containing(v.x, v.y + 0.62 /* (his eyes a block over that: at the surface his feet bob into the cell below, and two minutes long he saw no furnace right in front of him) */, v.z); }
+    private static boolean under(ClaudeEntity g, Vec3 v) { BlockPos p = foot(v).above(); return g.level().getFluidState(p).is(FluidTags.WATER) || !g.level().getBlockState(p).getCollisionShape(g.level(), p).isEmpty(); /* (or rock over him: he lies flat there, his eyes under) */ }
     private boolean sees(ClaudeEntity g, Vec3 eye) { return sight(g, eye, at) != null || through(g, eye, at) != null; }
     /** Right by it, in rock he digs out to stand there: then he sees it. */
     private boolean bares(ClaudeEntity g, Vec3 v) { BlockPos p = BlockPos.containing(v.x, v.y + 0.5, v.z); return at.distSqr(p) <= 1 && (g.level().getBlockState(p).isCollisionShapeFullBlock(g.level(), p) || g.level().getBlockState(p.above()).isCollisionShapeFullBlock(g.level(), p.above())); }

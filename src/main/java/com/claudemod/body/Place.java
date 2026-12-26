@@ -17,6 +17,9 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.Half;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -76,12 +79,24 @@ final class Place implements Move {
         if (Way.seen(g, at)) {
             if (!s.canBeReplaced() && Direction.stream().allMatch(f -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at).relative(f, 2), at, t, at, f, Vec3.atCenterOf(at).relative(f, 0.5)) == null)) { BlockPos free = there != null ? null : Station.room(g, t); return there != null ? there : End.cant(Way.name(g, at) + " stands at " + spot + (free == null ? "" : "; free beside you is " + Job.xyz(free))); }
             if (Direction.stream().allMatch(d -> g.level().getBlockState(at.relative(d)).getShape(g.level(), at.relative(d)).isEmpty())) return End.cant("there's nothing beside " + spot + " to set it against");
+            String half = walk != null ? null : half(g, t); if (half != null) return End.cant("no click sets " + what + " down as a " + half + " one there: that takes the " + (half.equals("top") ? "upper half of a side, or an underside" : "lower half of a side, or a top") + ", and nothing beside " + spot + " has one free");
             if (s.canBeReplaced() && !item.getBlock().defaultBlockState().canSurvive(g.level(), at) && Direction.stream().allMatch(d -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at), at, t, at.relative(d), d.getOpposite(), Vec3.atCenterOf(at).relative(d, 0.5)) == null)) return End.cant(what + " doesn't hold at " + spot + ", by the game's own rule for it" + (Way.seen(g, at.below()) ? ": under it is " + Way.name(g.level().getBlockState(at.below())) : ""));
         }
         if (walk == null) walk = new Walk(() -> at, 6, v -> only.test(v) && !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && (click(g, Dig.eye(g, v), Dig.eye(g, v).y - v.y, at, t, ok, any) != null || leans < 40 && edge(g, v, t) != null), foot || !any).known(foot || !any);
         End e = walk.tick(g, k); if (e != null && !e.ok() && !any) { any = true; walk = null; return null; } return e == null || e.ok() ? null : End.cant("you find no spot round " + spot + " to stand on from where a click sets " + what + " down there: " + e.says());
     }
 
+    /** Whatever he clicks beside it, it comes out the other way up (a lower slab's side ends where the upper half begins): the half he can't have, "top" or "bottom"; null: a click may do. */
+    private String half(ClaudeEntity g, ItemStack t) {
+        String no = null; if (!g.level().getBlockState(at).getShape(g.level(), at).isEmpty()) return null; // (grass in that cell: he can click that)
+        for (Direction d : Direction.values()) { BlockPos on = at.relative(d); var shape = g.level().getBlockState(on).getShape(g.level(), on); if (shape.isEmpty()) continue; AABB b = shape.bounds().move(on);
+            for (Direction from : Direction.values()) for (double u : new double[] {0.1, 0.9}) for (double v : new double[] {0.1, 0.9}) { var x = d.getAxis(); double face = d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 0 : 1;
+                Vec3 to = new Vec3(b.minX + (x == Direction.Axis.X ? face : u) * b.getXsize(), b.minY + (x == Direction.Axis.Y ? face : v) * b.getYsize(), b.minZ + (x == Direction.Axis.Z ? face : x == Direction.Axis.X ? u : v) * b.getZsize());
+                BlockState s = PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at).relative(from, 2), at, t, on, d.getOpposite(), to); if (s == null) continue; if (ok.test(s)) return null;
+                if (s.hasProperty(BlockStateProperties.SLAB_TYPE) && s.getValue(BlockStateProperties.SLAB_TYPE) != SlabType.DOUBLE) { SlabType o = s.getValue(BlockStateProperties.SLAB_TYPE) == SlabType.TOP ? SlabType.BOTTOM : SlabType.TOP; if (ok.test(s.setValue(BlockStateProperties.SLAB_TYPE, o))) no = o.getSerializedName(); }
+                if (s.hasProperty(BlockStateProperties.HALF)) { Half o = s.getValue(BlockStateProperties.HALF) == Half.TOP ? Half.BOTTOM : Half.TOP; if (ok.test(s.setValue(BlockStateProperties.HALF, o))) no = o.getSerializedName(); } } }
+        return no;
+    }
     /** Beside the block he's on, or afloat over it, as a bridge goes on: from where on it he gets at that; null: from nowhere there. */
     private Vec3 edge(ClaudeEntity g, Vec3 v, ItemStack t) { BlockPos on = BlockPos.containing(v.x, v.y - 0.5, v.z); if (on.getY() > at.getY() && v.y < at.getY() + 3 && g.level().getFluidState(BlockPos.containing(v)).is(net.minecraft.tags.FluidTags.WATER)) on = on.atY(at.getY()); // (the rehearsal of 12-24, 07:12:54: he trod water over that edge and never came down on it)
         return on.getY() == at.getY() && on.distManhattan(at) == 1 ? stretch(g, on.above(), at, t, ok) : null; }

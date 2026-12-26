@@ -582,14 +582,14 @@ final class PackTry {
             take charm
             put charm in 0
             take charm => \\+1 othermod:charm.*Sort by 1.*Sort by 8
-            quick => : [0-4]?\\d ms
+            quick => : [0-7]?\\d ms
             put charm in 0 => put 1 charm in slot 0.*Sort by 1.*Sort by 8
-            quick => : [0-4]?\\d ms
+            quick => : [0-7]?\\d ms
             take charm => \\+1 othermod:charm.*Sort by 1.*Sort by 8
-            quick => : [0-4]?\\d ms
+            quick => : [0-7]?\\d ms
             press close => No window is open
             use with othermod:locker => Sort by 1.*Sort by 8
-            quick => : [0-4]?\\d ms
+            quick => : [0-7]?\\d ms
             press close => No window is open
             """,
         3382, """

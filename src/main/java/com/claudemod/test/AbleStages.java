@@ -145,6 +145,48 @@ final class AbleStages {
             /kill @e[type=sheep]
             /kill @e[type=item]
             use {"on":"2 sheep","with":"shears"} => you see no"""),
+        // one that let the click go by didn't take it, whatever came up in his other hand (coop world, 12-26 11:09: "5 different ones took it", and the shears had worn by 3); what he throws at them counts, what he eats himself doesn't. Those that only answer a click are told as that.
+        Map.entry(3507, """
+            /fill ~-20 ~ ~-20 ~20 ~4 ~20 air
+            /fill ~-20 ~-1 ~-20 ~20 ~-1 ~20 stone
+            /clear @s
+            /kill @e[type=sheep,distance=..30]
+            /kill @e[type=cow,distance=..30]
+            /summon sheep ~-2 ~ ~1 {NoAI:1b}
+            /summon sheep ~-5 ~ ~-2 {NoAI:1b,Sheared:1b}
+            /summon sheep ~-3 ~ ~5 {NoAI:1b}
+            /give @s shears
+            /item replace entity @s weapon.offhand with shield
+            wait 5
+            use {"on":"3 sheep","with":"shears"} => ^(?!CAN'T).*2 different ones took it, 1 didn't \\(.*shield in your other hand
+            use {"on":"3 sheep","with":"shears"} => ^CAN'T.*none of the 3
+            /kill @e[type=sheep]
+            /kill @e[type=item]
+            /summon cow ~2 ~ ~1 {NoAI:1b}
+            /summon cow ~5 ~ ~-2 {NoAI:1b}
+            /summon cow ~3 ~ ~5 {NoAI:1b}
+            /give @s wheat 5
+            /give @s snowball 5
+            wait 5
+            use {"on":"cow","with":"wheat"} => hearts over it.*-1 wheat
+            use {"on":"3 cow","with":"wheat"} => ^(?!CAN'T).*2 different ones took it, 1 didn't \\(.*; hearts over 2.*-2 wheat
+            use {"on":"2 cow","with":"snowball"} => ^(?!CAN'T).*2 different ones took it.*-2 snowball
+            /kill @e[type=cow]
+            /summon pig ~2 ~ ~1 {NoAI:1b}
+            /summon pig ~5 ~ ~-2 {NoAI:1b}
+            /give @s carrot 5
+            wait 5
+            use {"on":"pig","with":"carrot"} => -1 carrot
+            hungry 10
+            use {"on":"2 pig","with":"carrot"} => ^(?!CAN'T).*1 different ones took it, 1 didn't
+            /kill @e[type=pig]
+            /kill @e[type=item]
+            /summon villager ~2 ~ ~1 {NoAI:1b,VillagerData:{profession:"minecraft:nitwit",level:1,type:"minecraft:plains"}}
+            /summon villager ~5 ~ ~-2 {NoAI:1b,VillagerData:{profession:"minecraft:nitwit",level:1,type:"minecraft:plains"}}
+            wait 5
+            use {"on":"villager","with":""} => right-clicked (Nitwit|Villager): it answered the click, and nothing of yours went or came
+            use {"on":"2 villager","with":""} => ^(?!CAN'T).*2 different ones answered your click and none took it
+            /kill @e[type=villager]"""),
         // The stations: enchanting, anvil, grindstone, smithing, stonecutter, each by its window.
         Map.entry(3466, """
             /clear @s

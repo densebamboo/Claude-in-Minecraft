@@ -335,6 +335,47 @@ public final class Mind {
     private void talked(String who, String words) { talkedAt = g.tickCount; if (who.equals(YOU) && since.stream().allMatch(s -> s.startsWith(YOU))) since.clear(); since.add(who + "\"" + esc(words) + "\""); if (since.size() > 200) since.remove(0); } // (of his own words before theirs only the last: what they answered)
     /** That talk and his list, his to take from what he wants, or nothing; "" when nobody has said a word to him. */
     private String lately() { if (since.stream().allMatch(s -> s.startsWith(YOU))) return ""; String s = LATELY + "\n" + String.join("\n", since) + list() + "\nWhat of it do you want to hold on to, in this world or `everywhere`? `note` it in your own words, or leave it."; since.clear(); return s; }
+    /** Of the lines in his chat, how many were there when his conversation began or was last cut: those he no longer has. And which of them came back to him this session. */
+    private int had; private final Set<String> recalled = new HashSet<>();
+    /** His conversation starts from nothing. */
+    void blank() { cards.clear(); had = chat().size(); }
+    private List<String> chat() { try { return com.claudemod.body.Hud.chat(g); } catch (java.io.UncheckedIOException e) { ClaudeMod.LOGGER.warn("[Claude mind] his chat can't be read: {} (Mind.chat)", e.toString()); return List.of(); } }
+    private static final java.util.regex.Pattern PLACE = java.util.regex.Pattern.compile("(-?\\d+(?:\\.\\d+)?) (-?\\d+(?:\\.\\d+)?) (-?\\d+(?:\\.\\d+)?)");
+    private static final java.util.regex.Pattern LINE = java.util.regex.Pattern.compile("(\\d\\d-\\d\\d \\d\\d:\\d\\d):\\d\\d (\\w+)(?: whispers to you)?: (.*)");
+    /**
+     * What others wrote of a thing he names in that call, itself or the place where he saw it, and he no longer has in his conversation: the newest line about it, two things at most, each line once a session. A thing goes by what's written on it, by its id, and by the last word of both ("drill"), one or many ("shelves").
+     * (Told on 12-23 to save the cooked rice for recipes, he took it for a meal on 12-26: one of 35 shortenings had dropped it. Told twice what a drill does, he had it in a line of his list that he crossed out for something else in it. Stage 3498.) shortcut: reads the whole file each time, fine to some 10,000 lines; then keep them in memory.
+     */
+    private String recall(Call c) {
+        if (had == 0 || !Tools.hands(c.name)) return ""; var things = new LinkedHashMap<Item, Map<String, java.util.regex.Pattern>>(); List<String> out = new ArrayList<>();
+        for (var e : c.in.entrySet()) if (!e.getKey().equals("why")) for (String w : e.getValue().toString().split("[\",;=\\[\\]{}]+")) {
+            for (Item i : com.claudemod.director.Knowledge.itemsNamed(w.replaceFirst("^[-\\d.\\s]+", ""))) things.computeIfAbsent(i, Mind::names);
+            var at = PLACE.matcher(w.strip()); if (!at.matches()) continue; BlockPos p = BlockPos.containing(Double.parseDouble(at.group(1)), Double.parseDouble(at.group(2)), Double.parseDouble(at.group(3))); var s = com.claudemod.body.Body.of(g).seen.kept(g.serverLevel(), p, p)[0];
+            if (s != null && s.getBlock().asItem() != net.minecraft.world.item.Items.AIR) things.computeIfAbsent(s.getBlock().asItem(), Mind::names); // (what he last saw there: his bed he only ever calls by its place, main, 12-26 08:06)
+        }
+        if (things.isEmpty()) return ""; List<String> all = chat();
+        for (int i = Math.min(had, all.size()) - 1; i >= 0 && out.size() < 2; i--) {
+            var m = LINE.matcher(all.get(i)); if (!m.matches() || m.group(2).equals(g(g))) continue; String s = plain(m.group(3)); if (recalled.contains(s) || !things.entrySet().removeIf(e -> about(s, e.getKey(), e.getValue()))) continue;
+            recalled.add(s); out.add(0, m.group(1) + " " + m.group(2) + ": \"" + m.group(3) + "\"");
+        }
+        return out.isEmpty() ? "" : " In your chat before: " + String.join("; ", out) + ".";
+    }
+    /** What people call it, and how that stands in a line. The last word only if both its names end in it ("Block of Iron" is no iron), and never "block": every third line has that. */
+    private static Map<String, java.util.regex.Pattern> names(Item i) {
+        String on = plain(i.getDescription().getString()), id = plain(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(i).getPath()), last = last(id); var l = new LinkedHashMap<String, java.util.regex.Pattern>();
+        for (String n : last.equals(last(on)) && !last.equals("block") ? List.of(on, id, last) : List.of(on, id)) {
+            String one = n.replaceFirst("(?<=[^s])s$", ""), but = one.substring(0, Math.max(0, one.length() - 1)); l.put(n, java.util.regex.Pattern.compile("(?:(\\S+) )?(?<!\\S)(?:" + one + "(?:e?s)?" + (one.endsWith("f") ? "|" + but + "ves" : one.endsWith("y") ? "|" + but + "ies" : "") + ")(?!\\S)(?: (\\S+))?"));
+        }
+        return l;
+    }
+    /** The last real word of a name: a "Limited Barrel I" is a barrel. */
+    private static String last(String name) { String s = name.replaceFirst("(?: \\S{1,2})+$", ""); return s.substring(s.lastIndexOf(' ') + 1); }
+    /** That line is about that thing: one of its names stands in it, and the word before or behind doesn't make it another one ("cooked rice" isn't rice). */
+    private static boolean about(String line, Item thing, Map<String, java.util.regex.Pattern> names) {
+        for (var n : names.entrySet()) if (n.getKey().length() > 2 && line.contains(n.getKey().substring(0, n.getKey().length() - 1))) for (var m = n.getValue().matcher(line); m.find(); ) if (!other(m.group(1), n.getKey(), thing) && !other(n.getKey(), m.group(2), thing)) return true;
+        return false;
+    }
+    private static boolean other(String a, String b, Item thing) { return a != null && b != null && java.util.stream.Stream.of(b, b.replaceFirst("s$", "")).map(x -> com.claudemod.director.Knowledge.itemsNamed(a + " " + x)).anyMatch(l -> !l.isEmpty() && !l.contains(thing)); }
     /** For the log: without that talk (it has it), and without what he keeps for every world. */
     private String hush(String s) { int i = s.indexOf(LATELY); if (i >= 0) s = s.substring(0, i) + " (what was said lately, and his list)"; for (Note n : notes) if (n.everywhere) s = s.replace(n.text, "..."); return off != null && off.everywhere ? s.replace(off.text, "...") : s; }
     /** What it says of that way: the lines about a spot by it, and at a portal those about the world it leads to. (At the End portal he heard of the Nether each time, run 6; a mod's may lead to any.) */
@@ -492,7 +533,7 @@ public final class Mind {
     }
     void answer(Call c, String text, String status) {
         if (c.name.equals("wait")) text += hands != null && hands.job != null ? " Job " + hands.job.id + " (" + hands.job.what + ") goes on." : line.isEmpty() ? " No call of yours is running." : ""; // (12-24, 14:00:32: his fight in the End was over, he waited on for it, and three minutes later she sat 14 off with nobody at her. Stages 2958, 3149)
-        text = com.claudemod.body.Mods.icons(text); owed.remove(c.id); ClaudeMod.LOGGER.info("[Claude mind] {} -> {}{}", c.says(), status == null ? "" : "(" + status + ") ", hush(text).replace("\n", " // "));
+        text = com.claudemod.body.Mods.icons(text + recall(c)); owed.remove(c.id); ClaudeMod.LOGGER.info("[Claude mind] {} -> {}{}", c.says(), status == null ? "" : "(" + status + ") ", hush(text).replace("\n", " // "));
         if (!List.of("wait", "report").contains(c.name)) lately.put(c.id, first(c.says()) + " -> " + first(hush(text)));
         if (c.loose) event("[body] " + text, true); else talk.answer(c, text, status);
     }
@@ -710,7 +751,7 @@ public final class Mind {
         return talk = session() ? new Session(this) : new Api(this);
     }
     /** A new conversation in the middle of his day: how things stand, and what his hands are on. */
-    void anew(String why) { cards.clear();
+    void anew(String why) { blank(); recalled.clear();
         for (Call c : owed.values()) c.loose = true; for (Call c : line) c.loose = true; if (hands != null) hands.loose = true; owed.values().removeIf(c -> true);
         news.removeIf(n -> n.startsWith("[session] ") && n.contains("You're in the game.")); news.add(0, "[session] " + why + " " + Tools.arrival(g, g.owner()).substring(10) + (hands == null ? "" : " Your hands are on job " + hands.job.id + " (" + hands.job.what + "), " + (g.tickCount - hands.job.began) / 20 + " s so far: it goes on unless you stop it."));
     }

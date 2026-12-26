@@ -277,7 +277,7 @@ public final class Whereabouts {
     /** One of them, as he has watched them: what he hasn't heard of yet, and when he last heard of what. In game time. */
     private static final class Does {
         final Map<BlockPos, Hit> hits = new LinkedHashMap<>(); final Map<String, Long> said = new HashMap<>(); BlockPos on; Block was; boolean down, took; Item held; int crouches; String look; Vec3 at = Vec3.ZERO;
-        long first = -1, last, crouched = -100, worked = -100, eyed = -1000, toldWork = -3600, since;
+        long first = -1, last, crouched = -100, worked = -100, eyed = -1000, asked = -1200, toldWork = -3600, since;
         Does(ServerPlayer p) { down = p.isShiftKeyDown(); held = p.getMainHandItem().getItem(); }
         void act(long from, long now) { if (first < 0) first = from; last = now; }
         boolean fresh(String what, long now) { return now - said.getOrDefault(what, -1200L) >= 1200; } // (the same once a minute)
@@ -360,14 +360,15 @@ public final class Whereabouts {
         return String.join("; ", WORKS.getOrDefault(g.getUUID(), List.of()).stream().filter(w -> w.dim == g.level().dimension() && of.test(w)).sorted(java.util.Comparator.comparingLong(w -> -w.to)).limit(3).map(w -> (who == null ? w.who + " " : who) + w.says(now(g))).toList());
     }
     /** He has said something: what they do next is news again, though they did the same before. Not what they look at: he'd be woken by it after each word of his. */
-    public static void spoke(ClaudeEntity g) { DOES.getOrDefault(g.getUUID(), Map.of()).values().forEach(d -> d.said.keySet().removeIf(k -> !k.startsWith("look ") && !k.equals("tag"))); }
+    public static void spoke(ClaudeEntity g) { DOES.getOrDefault(g.getUUID(), Map.of()).values().forEach(d -> { d.asked = now(g); d.said.keySet().removeIf(k -> !k.startsWith("look ") && !k.equals("tag")); }); }
     /** He has heard already what they look at. */
     public static void toldLook(ClaudeEntity g, ServerPlayer p, String at) { Does d = does(g, p); if (d != null && at != null) d.said.put("look " + at, now(g)); }
     /**
      * Each tick: what they did that he hasn't heard, in a line, half a second after the last of it and a second after the first at most; null: nothing. What it means is his to work out. Digging and building is no sign to him.
+     * Where they look is a reason to think only as the first answer to what he said to them within the last minute, else it can wait for the next thing he hears (main, 12-26: somebody rebuilding beside him woke him 32 times in 13 minutes).
      * waits: nothing of his is running. Then a look that rests on something for a second counts too, and what counts is whether it's for him (they talk with him, or have looked at him these ten seconds), not how far off they are. At work it's what somebody near him does with their hands.
      */
-    public static String did(ClaudeEntity g, ServerPlayer p, boolean waits, boolean talks) {
+    public static Did did(ClaudeEntity g, ServerPlayer p, boolean waits, boolean talks) {
         Does d = does(g, p); if (d == null) return null; long now = now(g); boolean busy = now - d.worked < 60;
         if (waits && now % 5 == 0) { String at = Tools.gaze(g, p); if ("you".equals(at)) d.eyed = now;
             if (at == null || !at.equals(d.look) || d.at.distanceToSqr(p.position()) > 0.01) { d.look = at; d.at = p.position(); d.since = now; }
@@ -380,8 +381,11 @@ public final class Whereabouts {
         List<String> news = all.keySet().stream().filter(k -> !k.equals("look you") && d.fresh(k, now)).toList(); if (news.isEmpty()) return null;
         String no = busy ? "they're at work" : waits ? talks || now - d.eyed <= 200 ? null : "it's not for him" : p.distanceTo(g) <= 24 ? null : "he's at work and they're far off";
         if (no != null) { com.claudemod.ClaudeMod.LOGGER.info("[Claude sense] {} {}: he isn't told, {} (Whereabouts.did)", p.getGameProfile().getName(), String.join("; ", all.values()), no); return null; }
-        d.said.values().removeIf(at0 -> now - at0 >= 1200); all.keySet().forEach(k -> d.said.put(k, now)); return ", " + (int) p.distanceTo(g) + " off: " + String.join("; ", all.values()) + ".";
+        boolean calls = news.stream().anyMatch(k -> !k.startsWith("look ")) || talks && now - d.asked < 1200; if (calls) d.asked = -1200; else all.replaceAll((k, v) -> v.replaceFirst("^looking at", "looked at"));
+        d.said.values().removeIf(at0 -> now - at0 >= 1200); all.keySet().forEach(k -> d.said.put(k, now)); return new Did(", " + (int) p.distanceTo(g) + " off: " + String.join("; ", all.values()) + ".", calls);
     }
+    /** calls: a reason to think now. */
+    public record Did(String says, boolean calls) {}
 
     /** A test's clean slate. */
     public static void reset(ClaudeEntity g) { DOES.remove(g.getUUID()); WORKS.remove(g.getUUID()); BOOK.remove(g.getUUID()); ASKED_BLANK.remove(g.getUUID()); if (POINTED != null) POINTED.remove(g.getUUID()); }

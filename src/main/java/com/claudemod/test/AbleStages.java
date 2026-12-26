@@ -144,5 +144,594 @@ final class AbleStages {
             /execute if entity @e[type=sheep,distance=..24,nbt={Sheared:1b}] => 4
             /kill @e[type=sheep]
             /kill @e[type=item]
-            use {"on":"2 sheep","with":"shears"} => you see no"""));
+            use {"on":"2 sheep","with":"shears"} => you see no"""),
+        // The stations: enchanting, anvil, grindstone, smithing, stonecutter, each by its window.
+        Map.entry(3466, """
+            /clear @s
+            /xp set @s 30 levels
+            /setblock ~2 ~ ~ enchanting_table
+            /give @s iron_sword
+            /give @s lapis_lazuli 3
+            use block ~2 ~ ~ => OPEN: Enchant
+            put iron_sword in 0 => -1 iron_sword
+            put lapis_lazuli in 1 => -3 lapis_lazuli
+            look
+            press button 0 => ^(?!CAN'T)
+            take 0 => iron_sword
+            press close
+            /data get entity @s Inventory => enchantments
+            /clear @s
+            /setblock ~2 ~ ~ anvil
+            /give @s diamond_pickaxe[damage=500]
+            /give @s diamond 2
+            use block ~2 ~ ~ => OPEN: Repair
+            put diamond_pickaxe in 0 => -1 diamond_pickaxe
+            put diamond in 1 x1 => -1 diamond
+            look
+            type Digger => named it "Digger"
+            take 2 => \\+1 diamond_pickaxe "Digger"
+            press close
+            /data get entity @s Inventory => custom_name.*Digger
+            /clear @s
+            /give @s iron_axe[enchantments={levels:{"minecraft:efficiency":1}}]
+            /give @s enchanted_book[stored_enchantments={levels:{"minecraft:unbreaking":2}}]
+            /xp set @s 30 levels
+            use block ~2 ~ ~ => OPEN: Repair
+            put iron_axe in 0 => -1 iron_axe
+            put enchanted_book in 1 => -1 enchanted_book
+            take 2 => iron_axe
+            press close
+            /data get entity @s Inventory => unbreaking
+            /setblock ~2 ~ ~ grindstone
+            use block ~2 ~ ~ => OPEN: Repair
+            put iron_axe in 0 => -1 iron_axe
+            take 2 => iron_axe
+            press close
+            /data get entity @s Inventory => ^(?!.*efficiency)
+            /clear @s
+            /setblock ~2 ~ ~ smithing_table
+            /give @s netherite_upgrade_smithing_template
+            /give @s diamond_chestplate
+            /give @s netherite_ingot
+            use block ~2 ~ ~ => OPEN: Upgrade
+            put netherite_upgrade_smithing_template in 0 => -1 netherite_upgrade
+            put diamond_chestplate in 1 => -1 diamond_chestplate
+            put netherite_ingot in 2 => -1 netherite_ingot
+            take 3 => \\+1 netherite_chestplate
+            press close
+            /clear @s
+            /setblock ~2 ~ ~ stonecutter
+            /give @s stone 4
+            use block ~2 ~ ~ => OPEN: Stonecutter
+            put stone in 0 => -4 stone
+            look
+            press button 2 => ^(?!CAN'T)
+            take 1 => \\+1 stone_brick_stairs
+            press close
+            /clear @s
+            /setblock ~2 ~ ~ cartography_table
+            /give @s map
+            use {"with":"map"} => \\+1 filled_map
+            /give @s map 2
+            use block ~2 ~ ~ => OPEN: Cartography
+            put filled_map in 0 => -1 filled_map
+            put map in 1 => -2 map
+            take 2 => \\+2 filled_map
+            press close
+            /clear @s
+            /setblock ~2 ~ ~ air"""),
+        // A field and the animals by it: tilled, sown, grown with bone meal; milked, tamed, seated, named, saddled, led and tied up.
+        Map.entry(3467, """
+            /clear @s
+            /summon marker ~ ~ ~ {Tags:["home"]}
+            /setblock ~2 ~-1 ~ dirt
+            /give @s iron_hoe
+            use block ~2 ~-1 ~ with iron_hoe => dirt.*it's farmland now
+            /give @s wheat_seeds 3
+            place {"item":"wheat_seeds","at":"~2 ~ ~"} => ^(?!CAN'T)
+            /execute if block ~2 ~ ~ wheat => passed
+            /give @s bone_meal 12
+            use block ~2 ~ ~ with bone_meal x6 => age 0 -> 7
+            /setblock ~-2 ~ ~ oak_sapling
+            use block ~-2 ~ ~ with bone_meal => bone_meal
+            /setblock ~-2 ~ ~ air
+            /clear @s
+            /give @s bucket
+            /summon cow ~3 ~ ~2 {NoAI:1b}
+            wait 5
+            use {"on":"cow","with":"bucket"} => \\+1 milk_bucket
+            /effect give @s poison 60 0
+            use {"with":"milk_bucket"} => -1 milk_bucket.*\\+1 bucket|\\+1 bucket.*-1 milk_bucket
+            /execute if entity @s[nbt={active_effects:[{id:"minecraft:poison"}]}] => failed
+            /give @s name_tag[custom_name='"Bessie"']
+            use {"on":"cow","with":"name_tag"} => ^(?!CAN'T).*-1 name_tag
+            /execute if entity @e[type=cow,name=Bessie] => passed
+            /give @s lead 2
+            /setblock ~-2 ~ ~ oak_fence
+            use {"on":"Bessie","with":"lead"} => it's on a lead.*-1 lead
+            use {"on":"~-2 ~ ~","with":""} => ^(?!CAN'T)
+            /execute if entity @e[type=leash_knot,distance=..12] => passed
+            use {"on":"leash knot","with":""} => ^(?!CAN'T)
+            /execute if entity @e[type=leash_knot,distance=..12] => failed
+            /kill @e[type=cow]
+            wait 25
+            /kill @e[type=item]
+            /tp @s @e[tag=home,limit=1]
+            /clear @s
+            /summon wolf ~3 ~ ~2
+            /give @s bone 40
+            wait 5
+            use {"on":"wolf","with":"bone","times":30} => it's tame, sitting.*-\\d+ bone
+            /execute if entity @e[type=wolf,nbt={Sitting:1b}] => passed
+            looks around => wolf \\d [a-z-]+ \\(tame, sitting\\)
+            use {"on":"wolf","with":""} => it's tame, was tame, sitting
+            /execute if entity @e[type=wolf,nbt={Sitting:0b}] => passed
+            /give @s blue_dye
+            use {"on":"wolf","with":"blue_dye"} => -1 blue_dye
+            /kill @e[type=wolf]
+            wait 25
+            /summon pig ~3 ~ ~2 {NoAI:1b}
+            /give @s saddle
+            /give @s carrot_on_a_stick
+            wait 5
+            use {"on":"pig","with":"saddle"} => it's saddled.*-1 saddle
+            use {"on":"pig","with":"carrot_on_a_stick"} => you're in the Pig
+            key {"what":"sneak"} => ^(?!CAN'T)
+            /kill @e[type=pig]
+            wait 25
+            /summon sheep ~3 ~ ~2 {NoAI:1b}
+            /give @s blue_dye
+            wait 5
+            use {"on":"sheep","with":"blue_dye"} => ^(?!CAN'T).*-1 blue_dye
+            /execute if entity @e[type=sheep,nbt={Color:11b}] => passed
+            /kill @e[type=sheep]
+            wait 25
+            /kill @e[type=marker]"""),
+        // Boxes that keep what's in them, honey, and copper waxed and scraped.
+        Map.entry(3468, """
+            /clear @s
+            /setblock ~2 ~ ~ ender_chest
+            /give @s emerald 5
+            use block ~2 ~ ~ => OPEN: Ender Chest
+            put emerald in 0 => -5 emerald
+            press close
+            use block ~2 ~ ~ => 0: 5 emerald
+            take emerald => \\+5 emerald
+            press close
+            /setblock ~2 ~ ~ air
+            /give @s shulker_box
+            place {"item":"shulker_box","at":"~2 ~ ~"} => ^(?!CAN'T)
+            use block ~2 ~ ~ => OPEN: Shulker Box
+            put emerald in 0 => -5 emerald
+            press close
+            dig {"at":"~2 ~ ~"} => ^(?!CAN'T)
+            pick_up {"item":"shulker_box"}
+            /data get entity @s Inventory => shulker_box.*emerald|emerald.*shulker_box
+            /clear @s
+            /setblock ~2 ~ ~ beehive[honey_level=5]
+            /give @s glass_bottle 2
+            /give @s shears
+            use block ~2 ~ ~ with glass_bottle => \\+1 honey_bottle
+            /setblock ~2 ~ ~ beehive[honey_level=5]
+            use block ~2 ~ ~ with shears => honey_level 5 -> 0
+            wait 40
+            pick_up {} => .*
+            /clear @s honeycomb 0 => [Ff]ound 3
+            /effect give @s poison 60 0
+            use {"with":"honey_bottle"} => honey_bottle
+            /execute if entity @s[nbt={active_effects:[{id:"minecraft:poison"}]}] => failed
+            /setblock ~2 ~ ~ copper_block
+            use block ~2 ~ ~ with honeycomb => it's waxed_copper_block now
+            /give @s iron_axe
+            use block ~2 ~ ~ with iron_axe => it's copper_block now
+            /setblock ~2 ~ ~ weathered_copper
+            use block ~2 ~ ~ with iron_axe => it's exposed_copper now
+            /setblock ~2 ~ ~ copper_bulb
+            /setblock ~2 ~1 ~ lever[face=floor]
+            use block ~2 ~1 ~ => powered false -> true
+            /execute if block ~2 ~ ~ copper_bulb[lit=true] => passed
+            /setblock ~2 ~1 ~ air
+            /setblock ~2 ~ ~ air"""),
+        // In a cart on rails: in, along a track with a bend, and out.
+        Map.entry(3469, """
+            /clear @s
+            /fill ~1 ~-1 ~-3 ~24 ~-1 ~14 stone
+            /fill ~2 ~ ~ ~14 ~ ~ rail[shape=east_west]
+            /setblock ~15 ~ ~ rail[shape=south_west]
+            /fill ~15 ~ ~1 ~15 ~ ~10 rail[shape=north_south]
+            /summon minecart ~2 ~ ~
+            wait 10
+            use {"on":"minecart","with":""} => you're in the Minecart
+            go {"to":"~11 ~ ~"} => ^you're at
+            go {"to":"~2 ~ ~8"} => ^you're at
+            go {"to":"~-4 ~ ~","on_foot":true} => ^(?!CAN'T)
+            /execute if entity @e[type=minecart,distance=..14] => passed
+            /kill @e[type=minecart]
+            /give @s chest_minecart
+            /setblock ~2 ~ ~ rail
+            use block ~2 ~ ~ with chest_minecart => -1 chest_minecart
+            use {"on":"minecart with chest","with":""} => OPEN
+            press close
+            /kill @e[type=chest_minecart]"""),
+        // Smoker and blast furnace, brewing from the water on, a dispenser set off.
+        Map.entry(3470, """
+            /clear @s
+            /setblock ~2 ~ ~ smoker
+            /give @s beef 2
+            /give @s coal 4
+            smelt {"item":"beef","count":2,"fuel":"coal"} => 2 of 2
+            /setblock ~2 ~ ~ blast_furnace
+            /give @s raw_iron 2
+            smelt {"item":"raw_iron","count":2,"fuel":"coal"} => 2 of 2
+            /clear @s cooked_beef 0 => [Ff]ound 2
+            /clear @s iron_ingot 0 => [Ff]ound 2
+            /clear @s
+            /setblock ~2 ~ ~ air
+            /setblock ~2 ~-1 ~ water
+            /give @s glass_bottle 3
+            use block ~2 ~-1 ~ with glass_bottle x3 => -3 glass_bottle
+            /setblock ~2 ~-1 ~ stone
+            /setblock ~2 ~ ~ brewing_stand
+            /give @s nether_wart
+            /give @s blaze_powder
+            /give @s sugar
+            use block ~2 ~ ~ => OPEN: Brewing Stand
+            put potion in 0 x1 => -1 potion
+            put potion in 1 x1 => -1 potion
+            put potion in 2 x1 => -1 potion
+            put nether_wart in 3 => -1 nether_wart
+            put blaze_powder in 4 => -1 blaze_powder
+            wait 420
+            look => (?i)awkward
+            put sugar in 3 => -1 sugar
+            wait 420
+            take 0 => \\+1 potion
+            press close
+            use {"with":"potion"} => (?i)speed|swift
+            /execute if entity @s[nbt={active_effects:[{id:"minecraft:speed"}]}] => passed
+            /effect clear @s
+            /clear @s
+            /setblock ~2 ~ ~ dispenser[facing=up]
+            /setblock ~2 ~ ~1 lever[face=floor]
+            /give @s snowball 4
+            use block ~2 ~ ~ => OPEN: Dispenser
+            put snowball in 0 => -4 snowball
+            press close
+            use block ~2 ~ ~1 => powered false -> true
+            wait 10
+            use block ~2 ~ ~ => 0: 3 snowball
+            press close
+            /setblock ~2 ~ ~1 air
+            /setblock ~2 ~ ~ air"""),
+        // Brush and shears, a bowl at a mooshroom, a fish, an axolotl and a tadpole into the bucket.
+        Map.entry(3472, """
+            /clear @s
+            /summon marker ~ ~ ~ {Tags:["home"]}
+            /setblock ~2 ~ ~ suspicious_sand{LootTable:"minecraft:archaeology/desert_well",LootTableSeed:1L}
+            /setblock ~2 ~-1 ~ stone
+            /give @s brush
+            use {"on":"~2 ~ ~","with":"brush"} => it's sand now
+            /setblock ~2 ~ ~ air
+            /summon armadillo ~3 ~ ~2 {NoAI:1b}
+            wait 5
+            use {"on":"armadillo","with":"brush"} => ^(?!CAN'T)
+            wait 5
+            /execute if entity @e[type=item,nbt={Item:{id:"minecraft:armadillo_scute"}}] => passed
+            /kill @e[type=armadillo]
+            /setblock ~2 ~ ~ pumpkin
+            /give @s shears
+            use {"on":"~2 ~ ~","with":"shears"} => it's carved_pumpkin now
+            /setblock ~2 ~ ~ air
+            /summon mooshroom ~3 ~ ~2 {NoAI:1b}
+            /give @s bowl
+            wait 5
+            use {"on":"mooshroom","with":"bowl"} => \\+1 mushroom_stew
+            /kill @e[type=mooshroom]
+            wait 25
+            /clear @s
+            /tp @s @e[tag=home,limit=1]
+            /fill ~2 ~-1 ~-1 ~4 ~-1 ~1 water
+            /give @s water_bucket
+            /summon cod ~2.5 ~-0.9 ~.5 {NoAI:1b}
+            wait 5
+            use {"on":"cod","with":"water_bucket"} => \\+1 cod_bucket
+            /give @s water_bucket
+            /summon axolotl ~2.5 ~-0.9 ~.5 {NoAI:1b}
+            wait 5
+            use {"on":"axolotl","with":"water_bucket"} => \\+1 axolotl_bucket
+            /give @s water_bucket
+            /summon tadpole ~2.5 ~-0.9 ~.5 {NoAI:1b}
+            wait 5
+            use {"on":"tadpole","with":"water_bucket"} => \\+1 tadpole_bucket
+            use {"on":"~2 ~-1 ~","with":"axolotl_bucket"} => \\+1 bucket|\\+1 water_bucket
+            /execute if entity @e[type=axolotl,distance=..8] => passed
+            /kill @e[type=axolotl]
+            /fill ~2 ~-1 ~-1 ~4 ~-1 ~1 stone
+            /kill @e[type=marker]"""),
+        // The blocks that take one click: berries, cake, pot, composter, jukebox, bell, candle, campfire, the parts of a circuit.
+        Map.entry(3473, """
+            /clear @s
+            /setblock ~2 ~-1 ~ dirt
+            /setblock ~2 ~ ~ sweet_berry_bush[age=3]
+            use {"on":"~2 ~ ~","with":""} => age 3 -> 1
+            /setblock ~2 ~ ~ cake
+            hungry 10
+            use {"on":"~2 ~ ~","with":"","times":2} => bites 0 -> 2
+            /setblock ~2 ~ ~ flower_pot
+            /give @s poppy
+            use {"on":"~2 ~ ~","with":"poppy"} => it's potted_poppy now
+            use {"on":"~2 ~ ~","with":""} => \\+1 poppy
+            /setblock ~2 ~ ~ composter
+            /give @s hay_block 20
+            use {"on":"~2 ~ ~","with":"hay_block"} => level 0 -> 1; your pack: -1 hay_block
+            /setblock ~2 ~ ~ composter[level=8]
+            use {"on":"~2 ~ ~","with":""} => level 8 -> 0
+            wait 30
+            pick_up {}
+            /clear @s bone_meal 0 => [Ff]ound 1
+            /setblock ~2 ~ ~ jukebox
+            /give @s music_disc_cat
+            use {"on":"~2 ~ ~","with":"music_disc_cat"} => has_record false -> true
+            use {"on":"~2 ~ ~","with":""} => has_record true -> false
+            /setblock ~2 ~ ~ bell[facing=east]
+            use {"on":"~2 ~ ~","with":""} => ^(?!CAN'T)
+            /setblock ~2 ~ ~ candle
+            /give @s flint_and_steel
+            use {"on":"~2 ~ ~","with":"flint_and_steel"} => lit false -> true
+            use {"on":"~2 ~ ~","with":""} => lit true -> false
+            /setblock ~2 ~ ~ campfire
+            /give @s beef 4
+            use {"on":"~2 ~ ~","with":"beef","times":4} => -4 beef
+            /setblock ~2 ~ ~ repeater
+            use {"on":"~2 ~ ~","with":""} => delay 1 -> 2
+            /setblock ~2 ~ ~ comparator
+            use {"on":"~2 ~ ~","with":""} => mode compare -> subtract
+            /setblock ~2 ~ ~ note_block
+            use {"on":"~2 ~ ~","with":""} => note 0 -> 1
+            /setblock ~2 ~ ~ daylight_detector
+            use {"on":"~2 ~ ~","with":""} => inverted false -> true
+            /setblock ~2 ~ ~ grass_block
+            /give @s iron_shovel
+            use {"on":"~2 ~ ~","with":"iron_shovel"} => it's dirt_path now
+            /setblock ~2 ~ ~ air"""),
+        // Dye and glow on a sign, dyed leather washed, a picture and a frame hung, a stand dressed.
+        Map.entry(3474, """
+            /clear @s
+            /setblock ~2 ~ ~ oak_sign{front_text:{messages:['"hi"','""','""','""']}}
+            /give @s red_dye
+            /give @s glow_ink_sac
+            use {"on":"~2 ~ ~","with":"red_dye"} => -1 red_dye
+            use {"on":"~2 ~ ~","with":"glow_ink_sac"} => -1 glow_ink_sac
+            /data get block ~2 ~ ~ front_text => has_glowing_text: 1b
+            /setblock ~2 ~ ~ water_cauldron[level=3]
+            /give @s leather_boots[dyed_color={rgb:255}]
+            use {"on":"~2 ~ ~","with":"leather_boots"} => level 3 -> 2
+            /data get entity @s Inventory => ^(?!.*dyed_color)
+            /setblock ~2 ~ ~ air
+            /fill ~4 ~ ~-3 ~4 ~4 ~3 stone
+            /give @s painting
+            /give @s item_frame
+            /give @s clock
+            use {"on":"~4 ~1 ~2","with":"painting"} => -1 painting
+            use {"on":"~4 ~1 ~-1","with":"item_frame"} => -1 item_frame
+            use {"on":"item frame","with":"clock"} => -1 clock
+            /execute if entity @e[type=item_frame,nbt={Item:{id:"minecraft:clock"}}] => passed
+            key {"what":"attack","at":"item frame"} => ^(?!CAN'T)
+            wait 30
+            pick_up {}
+            /clear @s clock 0 => [Ff]ound 1
+            /give @s armor_stand
+            /give @s iron_helmet
+            use {"on":"~2 ~-1 ~","with":"armor_stand"} => -1 armor_stand
+            use {"on":"armor stand","with":"iron_helmet"} => -1 iron_helmet
+            /kill @e[type=armor_stand]
+            /kill @e[type=item_frame]
+            /kill @e[type=painting]
+            /kill @e[type=item]
+            /fill ~4 ~ ~-3 ~4 ~4 ~3 air"""),
+        // Set alight, charged, bound, set up: each by one click with the thing in hand.
+        Map.entry(3476, """
+            /clear @s
+            /setblock ~2 ~-1 ~ netherrack
+            /give @s flint_and_steel
+            /give @s fire_charge
+            use {"on":"~2 ~-1 ~","with":"flint_and_steel"} => ^(?!CAN'T)
+            /execute if block ~2 ~ ~ fire => passed
+            /setblock ~2 ~ ~ air
+            use {"on":"~2 ~-1 ~","with":"fire_charge"} => -1 fire_charge
+            /execute if block ~2 ~ ~ fire => passed
+            /setblock ~2 ~ ~ air
+            /setblock ~2 ~ ~ tnt
+            use {"on":"~2 ~ ~","with":"flint_and_steel"} => ^(?!CAN'T)
+            /kill @e[type=tnt]
+            /execute if block ~2 ~ ~ air => passed
+            /setblock ~2 ~ ~ respawn_anchor
+            /give @s glowstone 2
+            use {"on":"~2 ~ ~","with":"glowstone","times":2} => charges 0 -> 2
+            /setblock ~2 ~ ~ lodestone
+            /give @s compass
+            use {"on":"~2 ~ ~","with":"compass"} => ^(?!CAN'T)
+            /data get entity @s Inventory => lodestone_tracker
+            /setblock ~2 ~ ~ air
+            /setblock ~2 ~-1 ~ obsidian
+            /give @s end_crystal
+            use {"on":"~2 ~-1 ~","with":"end_crystal"} => -1 end_crystal
+            /execute if entity @e[type=end_crystal,distance=..6] => passed
+            /kill @e[type=end_crystal]
+            /setblock ~2 ~-1 ~ stone"""),
+        // Thrown and shot at a spot, not at a creature: each lands where he aimed; and up on his own wind charge.
+        Map.entry(3477, """
+            /clear @s
+            /summon marker ~ ~ ~ {Tags:["home"]}
+            /fill ~12 ~ ~-1 ~12 ~3 ~1 stone
+            /setblock ~12 ~1 ~ target
+            /give @s bow
+            /give @s arrow 5
+            hold {"what":"bow"}
+            key {"what":"use","at":"~12 ~1 ~","seconds":1.1} => ^(?!CAN'T).*-1 arrow
+            wait 20
+            /execute if entity @e[type=arrow,nbt={inGround:1b},distance=..14] => passed
+            /execute positioned ~12 ~1 ~ if entity @e[type=arrow,distance=..1.6] => passed
+            /kill @e[type=arrow]
+            /give @s crossbow
+            hold {"what":"crossbow"}
+            key {"what":"use","seconds":1.5} => ^(?!CAN'T)
+            key {"what":"use","at":"~12 ~1 ~"} => ^(?!CAN'T)
+            wait 20
+            /execute positioned ~12 ~1 ~ if entity @e[type=arrow,distance=..1.6] => passed
+            /kill @e[type=arrow]
+            /give @s trident
+            hold {"what":"trident"}
+            key {"what":"use","at":"~12 ~1 ~","seconds":1} => ^(?!CAN'T).*-1 trident
+            wait 30
+            /execute positioned ~12 ~1 ~ if entity @e[type=trident,distance=..2] => passed
+            /kill @e[type=trident]
+            /give @s egg
+            hold {"what":"egg"}
+            key {"what":"use","at":"~12 ~1 ~"} => ^(?!CAN'T).*-1 egg
+            /give @s splash_potion[potion_contents={potion:"minecraft:healing"}]
+            hold {"what":"splash_potion"}
+            key {"what":"use","at":"~7 ~-1 ~"} => ^(?!CAN'T).*-1 splash_potion
+            /give @s lingering_potion[potion_contents={potion:"minecraft:swiftness"}]
+            hold {"what":"lingering_potion"}
+            key {"what":"use","at":"~7 ~-1 ~"} => ^(?!CAN'T).*-1 lingering_potion
+            wait 20
+            /execute positioned ~7 ~ ~ if entity @e[type=area_effect_cloud,distance=..2] => passed
+            /kill @e[type=area_effect_cloud]
+            /give @s experience_bottle
+            /xp set @s 0 points
+            /xp set @s 0 levels
+            hold {"what":"experience_bottle"}
+            key {"what":"use","at":"~2 ~-1 ~"} => ^(?!CAN'T).*-1 experience_bottle
+            /give @s wind_charge 2
+            hold {"what":"wind_charge"}
+            key {"what":"jump, use","at":"~ ~-1 ~"} => ^(?!CAN'T).*-1 wind_charge
+            /data get entity @s Pos
+            wait 6
+            /execute at @e[tag=home,limit=1] positioned ~ ~4 ~ if entity @s[distance..4] => passed
+            /data get entity @s Pos
+            /fill ~12 ~ ~-1 ~12 ~3 ~1 air
+            /kill @e[type=marker]"""),
+        // A villager cured, gold for a piglin, iron for a golem, a cookie for an allay, a pig on its stick.
+        Map.entry(3478, """
+            /clear @s
+            /summon marker ~ ~ ~ {Tags:["home"]}
+            /summon zombie_villager ~4 ~ ~ {NoAI:1b,Silent:1b,IsImmuneToZombification:1b,ArmorItems:[{},{},{},{id:"minecraft:iron_helmet",count:1}]}
+            /give @s splash_potion[potion_contents={potion:"minecraft:weakness"}]
+            /give @s golden_apple
+            wait 5
+            hold {"what":"splash_potion"}
+            key {"what":"use","at":"zombie villager"} => ^(?!CAN'T).*-1 splash_potion
+            wait 20
+            use {"on":"zombie villager","with":"golden_apple"} => -1 golden_apple
+            /execute if entity @e[type=zombie_villager,nbt=!{ConversionTime:-1}] => passed
+            /effect clear @s
+            /kill @e[type=zombie_villager]
+            wait 25
+            /tp @s @e[tag=home,limit=1]
+            /summon piglin ~4 ~ ~ {IsImmuneToZombification:1b}
+            /give @s golden_boots
+            /item replace entity @s armor.feet with golden_boots
+            /give @s gold_ingot 3
+            wait 5
+            use {"on":"piglin","with":"gold_ingot"} => -1 gold_ingot
+            /kill @e[type=piglin]
+            wait 25
+            /tp @s @e[tag=home,limit=1]
+            /summon iron_golem ~4 ~ ~ {NoAI:1b,Health:40f}
+            /give @s iron_ingot 2
+            wait 5
+            use {"on":"iron golem","with":"iron_ingot"} => -1 iron_ingot
+            /kill @e[type=iron_golem]
+            wait 25
+            /tp @s @e[tag=home,limit=1]
+            /summon allay ~3 ~ ~1 {NoAI:1b}
+            /give @s cookie
+            wait 5
+            use {"on":"allay","with":"cookie"} => -1 cookie
+            use {"on":"allay","with":""} => \\+1 cookie
+            /kill @e[type=allay]
+            wait 25
+            /tp @s @e[tag=home,limit=1]
+            /summon pig ~3 ~ ~ {Saddle:1b}
+            /give @s carrot_on_a_stick
+            wait 5
+            use {"on":"pig","with":"carrot_on_a_stick"} => you're in the Pig
+            hold {"what":"carrot_on_a_stick"}
+            go {"to":"~7 ~ ~"} => ^you're at
+            go {"to":"~ ~ ~5"} => ^you're at
+            use {"with":"carrot_on_a_stick"} => ^(?!CAN'T)
+            go {"to":"~-3 ~ ~","on_foot":true} => ^(?!CAN'T)
+            /kill @e[type=pig]
+            /kill @e[type=marker]"""),
+        // A vault and its key, the totem in the other hand, a map drawn, a horn blown, a lily pad on the water, a bundle.
+        Map.entry(3479, """
+            /clear @s
+            /setblock ~2 ~ ~ vault
+            /give @s trial_key
+            wait 60
+            use {"on":"~2 ~ ~","with":"trial_key"} => -1 trial_key
+            /setblock ~2 ~ ~ air
+            /give @s ominous_bottle
+            use {"with":"ominous_bottle"} => -1 ominous_bottle
+            /execute if entity @s[nbt={active_effects:[{id:"minecraft:bad_omen"}]}] => passed
+            /effect clear @s
+            /give @s totem_of_undying
+            hold {"what":"totem_of_undying","other_hand":true} => ^(?!CAN'T)
+            /damage @s 100
+            wait 5
+            /clear @s totem_of_undying 0 => No items
+            /effect clear @s
+            /give @s map
+            use {"with":"map"} => \\+1 filled_map
+            /give @s goat_horn
+            use {"with":"goat_horn"} => ^(?!CAN'T)
+            /setblock ~2 ~-1 ~ water
+            /give @s lily_pad 2
+            use {"on":"~2 ~-1 ~","with":"lily_pad"} => -1 lily_pad
+            /execute if block ~2 ~ ~ lily_pad => passed
+            /setblock ~2 ~ ~ air
+            /setblock ~2 ~-1 ~ stone
+            /give @s bundle
+            /give @s cobblestone 5
+            key {"what":"inventory"}
+            look
+            press cobblestone
+            press {"what":"bundle","button":"right"}
+            press close
+            /data get entity @s Inventory => bundle_contents"""),
+        // Won by staying on: a wild horse throws him till it's his; a cat takes no more fish than it needs; a calf fed is told by its looks. Before a wall the pig says what's in its way.
+        Map.entry(3496, """
+            /clear @s
+            /summon marker ~ ~ ~ {Tags:["home"]}
+            /summon horse ~3 ~ ~2 {Temper:0}
+            wait 5
+            use {"on":"horse","with":"","times":25} => it's tame.*you're in the Horse
+            /execute if entity @e[type=horse,nbt={Tame:1b}] => passed
+            /kill @e[type=horse]
+            wait 25
+            /tp @s @e[tag=home,limit=1]
+            /give @s cod 40
+            /summon cat ~3 ~ ~2 {NoAI:1b}
+            wait 5
+            use {"on":"cat","with":"cod","times":40} => it's tame.*-\\d+ cod
+            /kill @e[type=cat]
+            wait 25
+            /give @s wheat 10
+            /summon cow ~3 ~ ~1 {Age:-24000}
+            wait 5
+            looks around => cow \\d [a-z-]+ \\(young\\)
+            use {"on":"cow","with":"wheat","times":4} => -4 wheat
+            /kill @e[type=cow]
+            wait 25
+            /tp @s @e[tag=home,limit=1]
+            /fill ~7 ~ ~-3 ~7 ~2 ~3 stone
+            /summon pig ~2 ~ ~ {Saddle:1b}
+            /give @s carrot_on_a_stick
+            wait 5
+            use {"on":"pig","with":"carrot_on_a_stick"} => you're in the Pig
+            go {"to":"~10 ~ ~"} => gets no nearer, stone is in the way at
+            /kill @e[type=pig]
+            /fill ~7 ~ ~-3 ~7 ~2 ~3 air
+            /kill @e[type=marker]"""));
 }

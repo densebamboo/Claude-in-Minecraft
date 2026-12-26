@@ -452,7 +452,8 @@ public final class Perception {
             if (now - c.tick > SEEN_MEMORY || c.type == null) continue;
             if (c.type == EntityType.ITEM) { if (now - c.tick <= 8) items++; continue; }
             if (c.type == EntityType.ARROW || c.type == EntityType.EXPERIENCE_ORB || see.size() >= 10 || c.type == EntityType.PLAYER && now - c.tick > 8) continue; // (where a person was is Whereabouts' to say: it knows their name tag and their word too)
-            see.add(c.type.getDescription().getString().toLowerCase() + " " + (int) c.at.distanceTo(me) + " " + compass(me, c.at) + (now - c.tick > 8 ? " (last seen " + (now - c.tick) / 20 + " s ago)" : ""));
+            String is = now - c.tick > 8 ? "last seen " + (now - c.tick) / 20 + " s ago" : looks(((ServerLevel) g.level()).getEntity(c.id));
+            see.add(c.type.getDescription().getString().toLowerCase() + " " + (int) c.at.distanceTo(me) + " " + compass(me, c.at) + (is.isEmpty() ? "" : " (" + is + ")"));
         }
         java.util.Set<UUID> told = new java.util.HashSet<>();
         for (Contact c : m.sounds) {
@@ -468,6 +469,11 @@ public final class Perception {
         java.util.Set<EntityType<?>> types = new java.util.LinkedHashSet<>(); for (Contact c : s) if (c.type != null && now - c.tick <= SEEN_MEMORY && types.size() < 3 && !net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(c.type).getNamespace().equals("minecraft")) types.add(c.type);
         StringBuilder sb = new StringBuilder(); for (EntityType<?> t : types) { var card = com.claudemod.director.MobCard.of((net.minecraft.server.level.ServerLevel) g.level(), t); if (card == null) continue; String exp = Bestiary.line(g, t), all = card.line((net.minecraft.server.level.ServerLevel) g.level()) + (exp.isEmpty() ? "" : "; " + exp); if (com.claudemod.mind.Mind.on(g) && !com.claudemod.mind.Mind.of(g).cards.add(all)) continue; sb.append(sb.length() == 0 ? "WHAT THE MOD MOBS IN SIGHT ARE (read off the game; your own record after):\n" : "").append("- ").append(all).append("\n"); }
         return sb.toString();
+    }
+    /** What a creature shows of itself besides its kind, by the game's own interfaces, so any mod's does too. (A horse wears nothing that says whose it is.) */
+    public static String looks(Entity e) {
+        List<String> is = new ArrayList<>(); if (e instanceof LivingEntity l && l.isBaby()) is.add("young"); if (e instanceof net.minecraft.world.entity.TamableAnimal t && t.isTame()) is.add(t.isInSittingPose() ? "tame, sitting" : "tame");
+        if (e instanceof net.minecraft.world.entity.Saddleable s && s.isSaddled()) is.add("saddled"); if (e instanceof net.minecraft.world.entity.Leashable l && l.isLeashed()) is.add("on a lead"); return String.join(", ", is);
     }
     public static String compassOf(Vec3 dir) { return compass(Vec3.ZERO, dir); }
     static String compass(Vec3 from, Vec3 to) {

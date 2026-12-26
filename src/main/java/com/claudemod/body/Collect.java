@@ -2,6 +2,7 @@ package com.claudemod.body;
 
 import com.claudemod.ClaudeMod;
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.FarSight;
 import com.claudemod.entity.life.Owners;
 import com.claudemod.entity.life.Perception;
 import com.claudemod.mind.Job;
@@ -79,7 +80,7 @@ final class Collect implements Move {
     }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (had == null) { had = Stacks.on(g); began = g.tickCount; stood = Set.copyOf(Body.of(g).set.keySet()); String boxed = com.claudemod.entity.life.ChestLedger.holds(g, item.isEmpty() ? what : item).trim(); if (!boxed.isEmpty()) Body.tell(g, boxed, false); }
+        if (had == null) { had = Stacks.on(g); began = g.tickCount; stood = Set.copyOf(Body.of(g).set.keySet()); FarSight.aboard(g, g.serverLevel()); String boxed = com.claudemod.entity.life.ChestLedger.holds(g, item.isEmpty() ? what : item).trim(); if (!boxed.isEmpty()) Body.tell(g, boxed, false); }
         for (long t = System.nanoTime(); ; ) { // (the next thing begins in the tick the last one ended)
             lie.removeIf(i -> { if (i.isAlive()) return false; handed += Job.took(g, i); return true; });
             int got = got(g); if (got >= count) return End.done("");
@@ -100,7 +101,7 @@ final class Collect implements Move {
             return End.cant(got + " of " + count + ", and that's all the " + what + " you've seen" + stays(g, left, is) + (lost.isEmpty() ? "" : ". And " + String.join("; ", lost.values())));
         }
     }
-    static double ticks(ClaudeEntity g, BlockPos p) { BlockState s = g.level().getBlockState(p); return Dig.ticks(g, s, s.getDestroySpeed(g.level(), p), Dig.best(g, s)); }
+    static double ticks(ClaudeEntity g, BlockPos p) { BlockState s = FarSight.is(g, p); return Dig.ticks(g, s, s.getDestroySpeed(g.level(), p), Dig.best(g, s)); }
     /** That's over: what came out, or why it stays. */
     private void over(ClaudeEntity g, End e) {
         if (!e.ok()) Body.why(g, now instanceof PickUp ? e.says() : Job.xyz(at) + ": " + e.says(), "collect {}: {} at {} not done: {} (Collect.over)", what, now.getClass().getSimpleName(), Job.xyz(now instanceof PickUp ? thing.blockPosition() : at), e.says());
@@ -114,11 +115,11 @@ final class Collect implements Move {
     /** No room for what comes out of it; before the first one, for what such a block gives. */
     private boolean full(ClaudeEntity g, BlockPos p) {
         var inv = g.getInventory(); if (inv.getFreeSlot() >= 0) return false; Stream<ItemStack> has = IntStream.range(0, inv.getContainerSize()).mapToObj(inv::getItem).filter(s -> s.getCount() < s.getMaxStackSize()); if (!item.isEmpty()) return has.noneMatch(s -> Dig.named(s, item));
-        BlockState s = g.level().getBlockState(p); Set<Item> out = !gives.isEmpty() ? gives : net.minecraft.world.level.block.Block.getDrops(s, g.serverLevel(), p, null, g, Dig.best(g, s)).stream().map(ItemStack::getItem).collect(Collectors.toSet()); return !out.isEmpty() && has.noneMatch(i -> out.contains(i.getItem()));
+        BlockState s = FarSight.is(g, p); Set<Item> out = !gives.isEmpty() ? gives : net.minecraft.world.level.block.Block.getDrops(s, g.serverLevel(), p, null, g, Dig.best(g, s)).stream().map(ItemStack::getItem).collect(Collectors.toSet()); return !out.isEmpty() && has.noneMatch(i -> out.contains(i.getItem()));
     }
     /** What of that still stands, by the reason. */
     static String stays(ClaudeEntity g, Map<BlockPos, String> left, Predicate<BlockState> is) {
-        var all = left.entrySet().stream().filter(e -> is.test(g.level().getBlockState(e.getKey()))).collect(Collectors.groupingBy(Map.Entry::getValue, LinkedHashMap::new, Collectors.mapping(Map.Entry::getKey, Collectors.toList())));
+        var all = left.entrySet().stream().filter(e -> is.test(FarSight.is(g, e.getKey()))).collect(Collectors.groupingBy(Map.Entry::getValue, LinkedHashMap::new, Collectors.mapping(Map.Entry::getKey, Collectors.toList())));
         Comparator<BlockPos> near = Comparator.comparingDouble(p -> p.distToCenterSqr(g.position())); all.values().forEach(l -> l.sort(near)); var why = all.entrySet().stream().sorted(Map.Entry.comparingByValue(Comparator.comparing(l -> l.get(0), near))).toList(); // (the nearest first: the one under his own feet was "and 1 more")
         return why.isEmpty() ? "" : ". Still standing: " + why.stream().limit(3).map(e -> (e.getValue().size() > 1 ? e.getValue().size() + ", the nearest" : "one") + " at " + Job.xyz(e.getValue().get(0)) + ": " + e.getKey()).collect(Collectors.joining("; ")) + (why.size() > 3 ? "; and " + why.stream().skip(3).mapToInt(e -> e.getValue().size()).sum() + " more" : "");
     }
@@ -134,7 +135,7 @@ final class Collect implements Move {
         if (!bare) under = mine = null;
         return new Look(s -> is.test(s) && Dig.gets(s, Dig.best(g, s)) != bare, p -> {
             if (left.containsKey(p)) return false; String no = bare ? "with what's on you it gives nothing" : all != null && all.stream().noneMatch(c -> p.distSqr(c) <= 36) ? none : Body.sets(g, p) && !stood.contains(p) ? "you set that one yourself to get on, after you had begun this" : stands(g, p, hot); if (no == null && hot && Walk.block(g, Tunnel::rubble) < 0 && Dig.lava(g, p, closed) != null) no = "lava is against it, and there's no stone or dirt on you" + Walk.but(g, Tunnel::rubble) + " to close that with: it runs in as the block breaks, and what falls out burns"; if (no != null) { left.put(p, no); return bare; } if (on(g, p)) { under = p; return false; }
-            if (bare || !Owners.hisOwn(g.serverLevel(), p) || Body.sets(g, p) || Owners.light(g.level(), p, g.level().getBlockState(p))) return true; if (mine == null || p.distToCenterSqr(g.getEyePosition()) < mine.distToCenterSqr(g.getEyePosition())) mine = p; return false; }); // (what he set to get on he takes back, and what he planted he reaps)
+            if (bare || !Owners.hisOwn(g.serverLevel(), p) || Body.sets(g, p) || Owners.light(g.level(), p, FarSight.is(g, p))) return true; if (mine == null || p.distToCenterSqr(g.getEyePosition()) < mine.distToCenterSqr(g.getEyePosition())) mine = p; return false; }); // (what he set to get on he takes back, and what he planted he reaps)
     }
     private record Part(LevelChunkSection cells, BlockPos at, double off) { }
     /** The look for the nearest of a kind he has seen, of those that are `ok`: `best`, null for none, once `run` says it's over. Ring by ring of chunks out from him, over as many ticks as it takes.
@@ -144,6 +145,7 @@ final class Collect implements Move {
         Look(Predicate<BlockState> is, Predicate<BlockPos> ok) { this.is = is; this.ok = ok; }
         boolean run(ClaudeEntity g, long ns) {
             long t = System.nanoTime(); ServerLevel l = g.serverLevel(); Way w = new Way(g); Vec3 eye = g.getEyePosition(); boolean over = false;
+            if (r == 0) for (BlockPos p : FarSight.of(g, is)) { double off = off(l, p, eye); if (off < most && ok.test(p)) { best = p; most = off; } }
             while (!over && System.nanoTime() - t < ns) {
                 if (n < parts.size() && parts.get(n).off <= most) part(l, w, eye, parts.get(n++));
                 else if (!(over = r > Perception.RENDER / 16 || Math.max(0, r - 1) * 16 >= Math.sqrt(most))) { parts = ring(l, eye, new ChunkPos(g.blockPosition()), r++); n = 0; }
@@ -181,7 +183,7 @@ final class Collect implements Move {
     /** Some of him is over that block there. (By his middle he was off it already, right where it still held him.) */
     static boolean on(Vec3 feet, BlockPos p) { return Math.abs(feet.x - p.getX() - 0.5) < 0.8 && Math.abs(feet.z - p.getZ() - 0.5) < 0.8 && net.minecraft.util.Mth.floor(feet.y - 0.1) == p.getY(); }
     /** Not walled in on every side he looks at it from (or could, leaning out). */
-    private static boolean open(ServerLevel l, BlockPos p, Vec3 eye) { for (Direction d : Direction.values()) if ((eye.x - p.getX() - 0.5) * d.getStepX() + (eye.y - p.getY() - 0.5) * d.getStepY() + (eye.z - p.getZ() - 0.5) * d.getStepZ() > -0.3 && com.claudemod.entity.life.FarSight.there(l, p.relative(d), p.relative(d)) && !l.getBlockState(p.relative(d)).canOcclude()) return true; return false; }
+    private static boolean open(ServerLevel l, BlockPos p, Vec3 eye) { for (Direction d : Direction.values()) if ((eye.x - p.getX() - 0.5) * d.getStepX() + (eye.y - p.getY() - 0.5) * d.getStepY() + (eye.z - p.getZ() - 0.5) * d.getStepZ() > -0.3 && FarSight.there(l, p.relative(d), p.relative(d)) && !l.getBlockState(p.relative(d)).canOcclude()) return true; return false; }
     static final String LAVA = "there's lava against it";
     /** Why that block had better stay, or null. hot: he's through with those that have no lava against them. */
     static String stands(ClaudeEntity g, BlockPos p, boolean hot) {

@@ -1,6 +1,7 @@
 package com.claudemod.body;
 
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.FarSight;
 import com.claudemod.entity.life.Owners;
 import com.claudemod.mind.Job;
 import java.util.LinkedHashMap;
@@ -30,7 +31,7 @@ final class DigOut implements Move {
     DigOut way() { way = true; return this; } private boolean way;
     /** Somebody's work that he took out of there. */
     private final Map<BlockPos, net.minecraft.world.level.block.Block> was = new java.util.HashMap<>();
-    private Dig dig(ClaudeEntity g) { if (!way && Owners.work(g, at) != null) was.put(at, g.level().getBlockState(at).getBlock()); Dig d = new Dig(at, foot).careful().low(low).leaves(poor, goes); return way ? d.way() : d; }
+    private Dig dig(ClaudeEntity g) { if (!way && Owners.work(g, at) != null) was.put(at, FarSight.is(g, at).getBlock()); Dig d = new Dig(at, foot).careful().low(low).leaves(poor, goes); return way ? d.way() : d; }
 
     /** Ore his tool gets nothing from: it stays, till he says it twice (Dig.no). */
     private java.util.Set<BlockPos> poor = new java.util.HashSet<>(); private java.util.Set<net.minecraft.world.level.block.Block> goes = new java.util.HashSet<>();
@@ -40,25 +41,25 @@ final class DigOut implements Move {
     DigOut low(boolean low) { this.low = low; return this; }
 
     @Override public String now() { return "digging out " + Job.xyz(a) + " to " + Job.xyz(b) + (now == null ? "" : ", " + now.now()); }
-    @Override public End soon(ClaudeEntity g) { long all = BlockPos.betweenClosedStream(a, b).count(), open = BlockPos.betweenClosedStream(a, b).filter(p -> g.level().getBlockState(p).getShape(g.level(), p).isEmpty()).count(); String stays = Collect.stays(g, left, s -> !s.isAir()); return new End(stays.isEmpty(), open + " of " + all + " are clear" + stays); }
+    @Override public End soon(ClaudeEntity g) { long all = BlockPos.betweenClosedStream(a, b).count(), open = BlockPos.betweenClosedStream(a, b).filter(p -> FarSight.is(g, p).getShape(g.level(), p).isEmpty()).count(); String stays = Collect.stays(g, left, s -> !s.isAir()); return new End(stays.isEmpty(), open + " of " + all + " are clear" + stays); }
     /** What the last block of it took that still stood. (Just broken it's air, a tick: "About 6 s left", 105 blocks to go, and it was 60) */
     private double one;
     /** The rest of it as if it were all like the block he's at (no more than 200 counted: that many are far from done). */
-    @Override public double left(ClaudeEntity g) { double n = now == null ? -1 : now.left(g); if (at != null && !g.level().getBlockState(at).getShape(g.level(), at).isEmpty()) one = Dig.wets(g, Collect.ticks(g, at)); return n < 0 ? -1 : n + (BlockPos.betweenClosedStream(a, b).filter(p -> !left.containsKey(p) && !g.level().getBlockState(p).getShape(g.level(), p).isEmpty()).limit(200).count() - 1) * one; }
+    @Override public double left(ClaudeEntity g) { double n = now == null ? -1 : now.left(g); if (at != null && !FarSight.is(g, at).getShape(g.level(), at).isEmpty()) one = Dig.wets(g, Collect.ticks(g, at)); return n < 0 ? -1 : n + (BlockPos.betweenClosedStream(a, b).filter(p -> !left.containsKey(p) && !FarSight.is(g, p).getShape(g.level(), p).isEmpty()).limit(200).count() - 1) * one; }
 
     /** Till then he has time to say something else: in there is what he set down himself, a bed, a chest. (Run 7, 12-24 20:06:32: his tunnel took the bed he had just slept in, and he read of it 106 s later) */
     private int wait = -1;
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (wait < 0) {
-            boolean just = BlockPos.betweenClosedStream(a, b).allMatch(p -> g.level().getBlockState(p).getShape(g.level(), p).isEmpty() || Job.just(g, GlobalPos.of(g.level().dimension(), p.immutable()))); // (nothing in it but what he set a moment ago: that's what he means. A bed in a tunnel's way he may have forgotten)
-            List<BlockPos> own = just ? List.of() : BlockPos.betweenClosedStream(a, b).filter(p -> { BlockState s = g.level().getBlockState(p); return "you built".equals(Owners.work(g, p)) && !Owners.light(g.level(), p, s) && !Tunnel.rubble(new ItemStack(s.getBlock())); }).map(BlockPos::immutable).toList(); wait = own.isEmpty() ? 0 : g.tickCount + 80;
+            boolean just = BlockPos.betweenClosedStream(a, b).allMatch(p -> FarSight.is(g, p).getShape(g.level(), p).isEmpty() || Job.just(g, GlobalPos.of(g.level().dimension(), p.immutable()))); // (nothing in it but what he set a moment ago: that's what he means. A bed in a tunnel's way he may have forgotten)
+            List<BlockPos> own = just ? List.of() : BlockPos.betweenClosedStream(a, b).filter(p -> { BlockState s = FarSight.is(g, p); return "you built".equals(Owners.work(g, p)) && !Owners.light(g.level(), p, s) && !Tunnel.rubble(new ItemStack(s.getBlock())); }).map(BlockPos::immutable).toList(); wait = own.isEmpty() ? 0 : g.tickCount + 80;
             if (!own.isEmpty()) Body.tell(g, "Where you dig now stands what you built: " + Way.names(g, own) + ". You begin on it in 4 s, in case you say something else.", true);
         }
         if (g.tickCount < wait) return null;
         for (long since = System.nanoTime(); ; ) { if (late(since)) return null; // (the next one begins in the tick the last one ended)
             if (now instanceof Dig && g.tickCount % 5 == 0 && Dig.sight(g, g.getEyePosition(), at) == null) { BlockPos p = next(g); if (p != null && !p.equals(at) && Dig.sight(g, g.getEyePosition(), p) != null) { at = p; now = dig(g); } } // (gravel that came down in front of the next one)
-            if (now != null) { End e = now.tick(g, k); if (e == null) return null; if (now instanceof Place) { now = null; continue; } if (e.ok()) { dug = foot = true; cut = at; if (Walk.block(g, Tunnel::rubble) >= 0) closed.clear(); /* (through the hole he gets at what he couldn't before) */ } else if (!g.level().getBlockState(at).isAir()) { left.put(at, e.says()); Body.why(g, Job.xyz(at) + ": " + e.says(), "digging out {} to {}: {} not done: {} (DigOut.tick)", Job.xyz(a), Job.xyz(b), Job.xyz(at), e.says()); } now = null; }
+            if (now != null) { End e = now.tick(g, k); if (e == null) return null; if (now instanceof Place) { now = null; continue; } if (e.ok()) { dug = foot = true; cut = at; if (Walk.block(g, Tunnel::rubble) >= 0) closed.clear(); /* (through the hole he gets at what he couldn't before) */ } else if (!FarSight.is(g, at).isAir()) { left.put(at, e.says()); Body.why(g, Job.xyz(at) + ": " + e.says(), "digging out {} to {}: {} not done: {} (DigOut.tick)", Job.xyz(a), Job.xyz(b), Job.xyz(at), e.says()); } now = null; }
             if (at != null && Reflex.falls(g, at) || !g.level().getEntitiesOfClass(FallingBlockEntity.class, AABB.encapsulatingFullBlocks(a, b)).isEmpty()) return null; // (gravel on its way down into it)
             if (cut != null) { now = Dig.dam(g, cut, closed); if (now != null) continue; cut = null; } // (what he let in there he closes before it runs)
             at = next(g); if (at != null) { now = Dig.dam(g, at, closed); if (now == null) now = dig(g); continue; }
@@ -71,7 +72,7 @@ final class DigOut implements Move {
     private BlockPos next(ClaudeEntity g) {
         ServerLevel l = g.serverLevel(); Vec3 eye = g.getEyePosition(); int feet = g.blockPosition().getY(); BlockPos best = null; double most = Double.MAX_VALUE;
         for (BlockPos p : BlockPos.betweenClosed(a, b)) {
-            if (left.containsKey(p) || com.claudemod.entity.life.FarSight.there(l, p) && l.getBlockState(p).getShape(l, p).isEmpty()) continue;
+            if (left.containsKey(p) || FarSight.there(l, p) && FarSight.is(g, p).getShape(l, p).isEmpty()) continue;
             double off = Math.sqrt(p.distToCenterSqr(eye)) + 1000 * Math.max(0, feet - p.getY()) + (Collect.on(g, p) ? 500 : 0); if (off >= most || Dig.sight(g, eye, p) == null && (off += 100) >= most) continue;
             String no = Collect.stands(g, p, hot); if (no != null) { left.put(p.immutable(), no); continue; }
             best = p.immutable(); most = off;

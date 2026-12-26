@@ -590,7 +590,7 @@ final class Way {
     }
     private Cell shut(Cell c, BlockState why) { c.kind = Kind.SHUT; c.why = why; c.at = q.immutable(); return c; }
 
-    static boolean seen(ClaudeEntity g, BlockPos p) { return new Way(g).seen(p.getX(), p.getY(), p.getZ()); }
+    static boolean seen(ClaudeEntity g, BlockPos p) { return new Way(g).seen(p.getX(), p.getY(), p.getZ()) && !com.claudemod.entity.life.FarSight.hides(g, p); }
     /** He has seen that cell, or sees it from where he stands (or leaning out from there), or he's in it. */
     boolean seen(int x, int y, int z) {
         if (body.seen.has(x, y, z)) return true; boolean by = sees(x, y, z); if (by) { body.took(x, y, z); if (state(new BlockPos(x, y, z)).is(net.neoforged.neoforge.common.Tags.Blocks.ORES)) body.ore.add(new BlockPos(x, y, z)); } return by;

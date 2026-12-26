@@ -250,8 +250,9 @@ public final class Twin {
         if (one == null) { l.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(false, server); l.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, server); l.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, server); l.setDayTime(6000); l.setWeatherParameters(100000, 0, false, false); BlockPos o = new BlockPos(l.getSharedSpawnPos().getX() & ~15, 160, l.getSharedSpawnPos().getZ() & ~15).offset(8, 0, 8); one = new Lane(l, o, p); two = new Lane(l, o.offset(0, 0, APART), c); }
         one = new Lane(l, one.o, p); two = new Lane(l, two.o, c); Body.of(c).raw = Twin::his; String only = System.getProperty("claude.leg", "");
         if (built > 0) { if (built++ == 1) { for (Lane x : List.of(one, two)) set(x, LEGS.get(leg)); wait = REST; return; } built = 0; his = 0; didHis = didTheirs = false; java.util.Arrays.fill(felt, 0); java.util.Arrays.fill(gave, 0); fresh = -1; theirs = 0; wait = 5; Body.of(c).raw = hands() ? null : Twin::his; script = steps(LEGS.get(leg).keys); return; }
+        try { Files.writeString(Path.of("twin.csv"), OUT); } catch (IOException x) { throw new java.io.UncheckedIOException(x); } // (after each leg: a pass broken off at its 111th had written nothing)
         do leg++; while (leg < LEGS.size() && !LEGS.get(leg).is.matches(".*(" + only + ").*"));
-        if (leg >= LEGS.size()) { end = true; try { Files.writeString(Path.of("twin.csv"), OUT); } catch (IOException x) { throw new java.io.UncheckedIOException(x); } ClaudeMod.LOGGER.info("[Claude twin] done"); Minecraft.getInstance().execute(Minecraft.getInstance()::stop); return; }
+        if (leg >= LEGS.size()) { end = true; ClaudeMod.LOGGER.info("[Claude twin] done"); Minecraft.getInstance().execute(Minecraft.getInstance()::stop); return; }
         ClaudeMod.LOGGER.info("[Claude twin] {}", LEGS.get(leg).is); for (Lane x : List.of(one, two)) set(x, LEGS.get(leg)); built = 1; wait = 10;
     }
     /** Laid once, and once more when his game has got it: set down on land it hadn't seen yet, the player began a third of a block off. */

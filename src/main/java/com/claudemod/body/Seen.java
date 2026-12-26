@@ -87,6 +87,9 @@ public final class Seen {
     /** His own hand did that (Broken.changed). */
     public void own(BlockPos p, BlockState before, BlockState now) { Was first = own.putIfAbsent(p.immutable(), new Was(before, 0, 0)); if (first != null && same(first.state, now)) own.remove(p); if (own.size() > MOST) own.pollFirstEntry(); }
 
+    /** He put it there himself, where nothing stood. */
+    boolean mine(BlockPos p) { Was first = own.get(p); return first != null && first.state.canBeReplaced(); }
+
     /** Twice a second: what of it he sees now. What changed within the last 2 s he saw changing; of the rest he's told, once no more of it has come to his eyes for 2 s. */
     void look(ClaudeEntity g) {
         int t = g.getServer().getTickCount(); if (t % 10 != 0) return; about.put(g.chunkPosition().toLong(), System.currentTimeMillis()); if (gone.isEmpty()) return;

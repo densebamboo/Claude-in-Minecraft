@@ -110,7 +110,7 @@ public final class Body {
     /** Each tick, after his mind and his senses. */
     public void tick() {
         Keys k = new Keys(); var was = world; world = g.level().dimension(); if (was != world) { in(world); jump = null; }
-        fall.tick(keys, was != world); boolean stands = g.onGround() || g.isInWater() || g.onClimbable() || g.isPassenger() || g.getAbilities().flying; /* (a seat is footing: taken for a leap without an end, his feet stayed with the click that got him on, and no new word of his was done) */ if (stands) jump = null;
+        fall.tick(keys, was != world); boolean stands = stands(g); /* (a seat is footing: taken for a leap without an end, his feet stayed with the click that got him on, and no new word of his was done) */ if (stands) jump = null;
         if (raw != null) { raw.accept(k); keys = k; k.press(g); left.tick(g, k); return; }
         Move on; boolean feet, next; do { next = false; on = jump != null ? jump : move; feet = jump != null && (jump != move || reflex.fights());
         if (on != null && (feet || was != world || !reflex.fights())) { // (what waits gets no turn: a hoglin that fell past the spot ended a `place`)
@@ -159,6 +159,8 @@ public final class Body {
         var now = on() ? of(g).own.entrySet().stream().filter(e -> e.getValue().ticks > 20).toList() : java.util.List.<Map.Entry<String, Own>>of(); return " " + s + "." + (now.isEmpty() ? "" : " By itself your body does this: " + own(now) + ".");
     }
 
+    /** Something holds him. */
+    static boolean stands(ClaudeEntity g) { return g.onGround() || g.isInWater() || g.onClimbable() || g.isPassenger() || g.getAbilities().flying; }
     /** On a vine or a ladder, nothing under his feet: with no key held he slides down it. Not in a scaffold: there crouching is the way down, all of it, and with no key held he stands on its next floor. */
     static boolean hangs(ClaudeEntity g) { return g.onClimbable() && !g.onGround() && !g.isInWater() && !g.getInBlockState().isScaffolding(g); }
     /** With no key held he'd slide over an edge, more than a block down (done, stopped, or his way not found yet). */

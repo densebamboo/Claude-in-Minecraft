@@ -73,7 +73,7 @@ public final class Keys {
         else if (go) { yaw = way; pitch = 0; }
         if (go && !exact) { float rel = Mth.wrapDegrees(way - yaw); yaw += rel - Math.round(rel / 45) * 45; }
         p.setYRot(yaw); p.setYHeadRot(yaw); p.setXRot(Mth.clamp(pitch, -90, 90)); if (look == null || !exact) offEndermen(p);
-        if (hit != null && !using && !swapped) { // (vanilla: a click while the right button is down is lost, so a hit comes the tick after it's let go; a new item's damage counts from the next tick)
+        if (hit != null && !using) { // (vanilla: a click while the right button is down is lost, so a hit comes the tick after it's let go. A hotbar key and a click go in one tick: with the old item's damage and charge, and what the new one does; stage 3510)
             if (hit instanceof Player) hit = null; else if (sweeps(p, hit) != null) { jump = true; hit = null; kept = SWEEPS; } // (off the ground no sword sweeps)
             Vec3 eye = p.getEyePosition(), at = eye.add(p.getLookAngle()); Entity on = hit == null ? null : on(p, eye, at, hit); var plant = hit == null || on != null ? null : plant(p, eye, at);
             if (on != null) { p.attack(on); p.swing(InteractionHand.MAIN_HAND); } // (what his crosshair is on he hits, and nothing else: death 8, the crystal through a gap in its cage, stage 3449; a pig through a cow and through tall grass, 3450)
@@ -149,10 +149,16 @@ public final class Keys {
     /** How far that has carried it after so many ticks. */
     static Vec3 along(ServerPlayer p, double ticks) { return along(p).scale(100 * (1 - Math.pow(0.99, ticks))); }
     /** In how many ticks a blow of his at it counts: what's in his hand is charged (a sword's 12.5 ticks come out as 0.99999994 on the twelfth), and it isn't red from the last one any more: for those ten it takes no other. (12-25: a mod had taken the cooldown away, he swung each tick, and his shield stayed down for it; stage 3458) */
-    static int left(ServerPlayer p, Entity e) { float c = p.getAttackStrengthScale(0.5f); return Math.max(c > 0.999f ? 0 : (int) Math.ceil((1 - c) * p.getCurrentItemAttackStrengthDelay()), e instanceof LivingEntity l && l.getLastDamageSource() instanceof net.minecraft.world.damagesource.DamageSource d && d.getEntity() instanceof Player ? l.hurtTime : 0); }
+    static int left(ServerPlayer p, Entity e) { if (smash(p, e) >= 0) return 0; float c = p.getAttackStrengthScale(0.5f); return Math.max(c > 0.999f ? 0 : (int) Math.ceil((1 - c) * p.getCurrentItemAttackStrengthDelay()), e instanceof LivingEntity l && l.getLastDamageSource() instanceof net.minecraft.world.damagesource.DamageSource d && d.getEntity() instanceof Player ? l.hurtTime : 0); }
     /** A click gets to it, the client's own rule; or gets the grass out of the way first. */
     public static boolean reaches(ServerPlayer p, Entity e) { Vec3 eye = p.getEyePosition(), at = aim(p, eye, e); return eye.closerThan(near(eye, e), p.entityInteractionRange()) && (on(p, eye, at, e) != null || open(p, eye, at) && plant(p, eye, at) != null); }
     static boolean open(Entity p, Vec3 from, Vec3 to) { return com.claudemod.entity.life.FarSight.there(p.level(), net.minecraft.core.BlockPos.containing(from), net.minecraft.core.BlockPos.containing(to)) && p.level().clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p)).getType() == net.minecraft.world.phys.HitResult.Type.MISS; }
+
+    /** The slot of what makes a blow of his fall (a mace, by the game's own question to each item), or -1. It asks for no charge, so he swaps to it in the tick of the blow. It throws whoever stands within 3.5 of the one it hits: not beside a person. (Stage 3511) */
+    static int smash(ServerPlayer p, Entity at) {
+        int slot = -1; float most = 0; if (p.onGround() || p.fallDistance <= 0 || !p.level().getEntitiesOfClass(Player.class, at.getBoundingBox().inflate(3.5), o -> o != p).isEmpty()) return slot;
+        for (int i = 0; i < 9; i++) { float b = p.getInventory().getItem(i).getItem().getAttackDamageBonus(at, 1, p.damageSources().playerAttack(p)); if (b > most) { most = b; slot = i; } } return slot < 0 || !reaches(p, at) ? -1 : slot;
+    }
 
     /** Whom a hit on that one would sweep that he isn't fighting (a person, a pet, a villager, a calm enderman); null: nobody. The game's own conditions for a sweep (Player.attack). */
     static LivingEntity sweeps(ServerPlayer p, Entity target) {

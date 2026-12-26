@@ -654,6 +654,7 @@ public final class Reflex {
     /** With that in his right hand the button goes on to what's in his left: it does nothing of its own in the air (Minecraft.startUseItem). */
     private static boolean passes(ItemStack s) { try { return s.isEmpty() || s.getFoodProperties(null) == null && s.getItem().getClass().getMethod("use", net.minecraft.world.level.Level.class, net.minecraft.world.entity.player.Player.class, InteractionHand.class).getDeclaringClass() == net.minecraft.world.item.Item.class; } catch (NoSuchMethodException e) { throw new IllegalStateException(e); } }
     static int weapon(ServerPlayer p, Entity at) {
+        int mace = at == null ? -1 : Keys.smash(p, at); if (mace >= 0) return mace;
         int best = p.getInventory().selected; double most = dps(p, p.getMainHandItem(), at) + 0.01; for (int i = 0; i < 36; i++) { double d = dps(p, p.getInventory().getItem(i), at); if (d > most) { most = d; best = i; } }
         return best;
     }

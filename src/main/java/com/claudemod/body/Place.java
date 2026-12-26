@@ -5,6 +5,7 @@ import com.claudemod.entity.life.PlaceAim;
 import com.claudemod.mind.Job;
 import com.claudemod.mind.Tools;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import java.util.Set;
 import java.util.function.IntConsumer;
 import java.util.function.Predicate;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
@@ -89,13 +90,21 @@ final class Place implements Move {
     /** Whatever he clicks beside it, it comes out the other way up (a lower slab's side ends where the upper half begins): the half he can't have, "top" or "bottom"; null: a click may do. */
     private String half(ClaudeEntity g, ItemStack t) {
         String no = null; if (!g.level().getBlockState(at).getShape(g.level(), at).isEmpty()) return null; // (grass in that cell: he can click that)
-        for (Direction d : Direction.values()) { BlockPos on = at.relative(d); var shape = g.level().getBlockState(on).getShape(g.level(), on); if (shape.isEmpty()) continue; AABB b = shape.bounds().move(on);
-            for (Direction from : Direction.values()) for (double u : new double[] {0.1, 0.9}) for (double v : new double[] {0.1, 0.9}) { var x = d.getAxis(); double face = d.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 0 : 1;
-                Vec3 to = new Vec3(b.minX + (x == Direction.Axis.X ? face : u) * b.getXsize(), b.minY + (x == Direction.Axis.Y ? face : v) * b.getYsize(), b.minZ + (x == Direction.Axis.Z ? face : x == Direction.Axis.X ? u : v) * b.getZsize());
-                BlockState s = PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at).relative(from, 2), at, t, on, d.getOpposite(), to); if (s == null) continue; if (ok.test(s)) return null;
+        for (Direction d : Direction.values()) for (BlockState s : gives(g, at, t, d, false)) { if (ok.test(s)) return null;
                 if (s.hasProperty(BlockStateProperties.SLAB_TYPE) && s.getValue(BlockStateProperties.SLAB_TYPE) != SlabType.DOUBLE) { SlabType o = s.getValue(BlockStateProperties.SLAB_TYPE) == SlabType.TOP ? SlabType.BOTTOM : SlabType.TOP; if (ok.test(s.setValue(BlockStateProperties.SLAB_TYPE, o))) no = o.getSerializedName(); }
-                if (s.hasProperty(BlockStateProperties.HALF)) { Half o = s.getValue(BlockStateProperties.HALF) == Half.TOP ? Half.BOTTOM : Half.TOP; if (ok.test(s.setValue(BlockStateProperties.HALF, o))) no = o.getSerializedName(); } } }
+                if (s.hasProperty(BlockStateProperties.HALF)) { Half o = s.getValue(BlockStateProperties.HALF) == Half.TOP ? Half.BOTTOM : Half.TOP; if (ok.test(s.setValue(BlockStateProperties.HALF, o))) no = o.getSerializedName(); } }
         return no;
+    }
+    /** The faces of the block on that side of its cell that a click sets it there by. Scaffolding goes up on its side and along on its top: not beside the face. */
+    private static Direction[] faces(ItemStack t, Direction d) { return t.getItem() instanceof net.minecraft.world.item.ScaffoldingBlockItem ? Direction.values() : new Direction[] {d.getOpposite()}; }
+    /** How it comes out by a click on that side of its cell, high or low, from wherever he'd stand: on what's there, or (whole) on a full block he'd set there first. */
+    static Set<BlockState> gives(ClaudeEntity g, BlockPos at, ItemStack t, Direction d, boolean whole) {
+        Set<BlockState> all = new java.util.LinkedHashSet<>(); BlockPos on = at.relative(d); var shape = whole ? net.minecraft.world.phys.shapes.Shapes.block() : g.level().getBlockState(on).getShape(g.level(), on); if (shape.isEmpty()) return all; AABB b = shape.bounds().move(on);
+        for (Direction f : faces(t, d)) for (BlockPos from : BlockPos.betweenClosed(-1, -1, -1, 1, 1, 1)) if (!from.equals(BlockPos.ZERO)) for (double u : new double[] {0.1, 0.9}) for (double v : new double[] {0.1, 0.9}) {
+            var x = f.getAxis(); double face = f.getAxisDirection() == Direction.AxisDirection.POSITIVE ? 1 : 0; Vec3 to = new Vec3(b.minX + (x == Direction.Axis.X ? face : u) * b.getXsize(), b.minY + (x == Direction.Axis.Y ? face : v) * b.getYsize(), b.minZ + (x == Direction.Axis.Z ? face : x == Direction.Axis.X ? u : v) * b.getZsize());
+            BlockState s = PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at).add(Vec3.atLowerCornerOf(from).scale(2)), at, t, whole ? at : on, f, to); if (s != null) all.add(s);
+        }
+        return all;
     }
     /** Beside the block he's on, or afloat over it, as a bridge goes on: from where on it he gets at that; null: from nowhere there. */
     private Vec3 edge(ClaudeEntity g, Vec3 v, ItemStack t) { BlockPos on = BlockPos.containing(v.x, v.y - 0.5, v.z); if (on.getY() > at.getY() && v.y < at.getY() + 3 && g.level().getFluidState(BlockPos.containing(v)).is(net.minecraft.tags.FluidTags.WATER)) on = on.atY(at.getY()); // (the rehearsal of 12-24, 07:12:54: he trod water over that edge and never came down on it)
@@ -132,7 +141,7 @@ final class Place implements Move {
     private static BlockHitResult click(ClaudeEntity g, Vec3 up, double high, BlockPos at, ItemStack t, Predicate<BlockState> ok, boolean any) {
         Vec3 low = up.add(0, Math.min(0, g.getEyeHeight(net.minecraft.world.entity.Pose.CROUCHING) - high), 0), eye = up; double r = g.blockInteractionRange(); if (eye.distanceToSqr(Vec3.atCenterOf(at)) > (r + 1.5) * (r + 1.5)) return null;
         for (int n = 0; n < 7; n++) { BlockPos on = n == 6 ? at : at.relative(Direction.values()[n]); var shape = g.level().getBlockState(on).getShape(g.level(), on); if (shape.isEmpty()) continue; AABB b = shape.bounds(); eye = ClaudeEntity.usableBlock(g.serverLevel(), on) ? low : up; // (6: the grass in that cell, the slab a second one goes on)
-            for (Direction f : n == 6 || t.getItem() instanceof net.minecraft.world.item.ScaffoldingBlockItem /* (on its side it goes up, on its top along: where a click sets it isn't beside the face) */ ? Direction.values() : new Direction[] {Direction.values()[n].getOpposite()}) for (double u : Dig.AT) for (double v : Dig.AT) {
+            for (Direction f : n == 6 ? Direction.values() : faces(t, Direction.values()[n])) for (double u : Dig.AT) for (double v : Dig.AT) {
                 var x = f.getAxis(); double px = x == Direction.Axis.X ? f.getStepX() > 0 ? 1 : 0 : u, py = x == Direction.Axis.Y ? f.getStepY() > 0 ? 1 : 0 : x == Direction.Axis.X ? u : v, pz = x == Direction.Axis.Z ? f.getStepZ() > 0 ? 1 : 0 : v;
                 Vec3 to = new Vec3(on.getX() + b.minX + px * b.getXsize(), on.getY() + b.minY + py * b.getYsize(), on.getZ() + b.minZ + pz * b.getZsize()); if (eye.distanceToSqr(to) > r * r) continue;
                 BlockHitResult h = Dig.clip(g, eye, to); if (h.getType() == HitResult.Type.MISS || !h.getBlockPos().equals(on) || h.getDirection() != f || h.getLocation().distanceToSqr(eye) > r * r) continue;

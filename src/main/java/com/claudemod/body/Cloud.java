@@ -28,6 +28,9 @@ final class Cloud {
     static boolean has(AreaEffectCloud c, Vec3 feet, double more) { return feet.y < c.getY() + 0.5 && feet.y + 1.8 > c.getY() && off(c, feet) < c.getRadius() + more; }
     /** How far his ways keep off: he cuts his corners, and it grows. */
     static final double BY = 1;
-    /** The one a step from there to there leads into, or further into; null: none. (Out of it he goes.) */
-    static AreaEffectCloud shuts(List<AreaEffectCloud> all, Vec3 from, Vec3 to) { for (var c : all) if (has(c, to, BY) && !(has(c, from, BY) && off(c, to) > off(c, from))) return c; return null; }
+    /** The one a step from there to there leads into, or further into, or falls or climbs through; null: none. (Out of it he goes. From over it into a hole under it both ends are free, and he falls right through: speedrun 12-26, death 18, stage 3541) */
+    static AreaEffectCloud shuts(List<AreaEffectCloud> all, Vec3 from, Vec3 to) {
+        double low = Math.min(from.y, to.y), high = Math.max(from.y, to.y); Vec3 by = from.y > to.y ? to : from;
+        for (var c : all) if ((has(c, to, BY) || high - low > 0.6 && low < c.getY() + 0.5 && high + 1.8 > c.getY() && off(c, by) < c.getRadius() + BY) && !(has(c, from, BY) && off(c, to) > off(c, from))) return c; return null;
+    }
 }

@@ -163,7 +163,7 @@ public final class Reflex {
     private boolean knew(int heard) { return heard > 0 && Body.of(p).move != null && Body.of(p).asked > heard && Body.of(p).read >= heard /* (said while the word on it was still on its way to him, it's no answer to it) */; }
     /** Since when he has heard of what he's in (0: nothing), and when he last was in it. */
     private int heard, calm;
-    private boolean peril(Keys k) { BlockPos at = p.blockPosition(); return p.isInLava() || p.isInPowderSnow || p.isInWall() || burns(p.level(), p.getBoundingBox()) || !(Body.of(p).move instanceof Fight) && hers(sits(), p.position(), 0.3) || comes(at) != null || comes(at.above()) != null || k.walk != null && comes(BlockPos.containing(p.position().add(k.walk.multiply(1, 0, 1).normalize()))) != null || Cloud.bad(p).stream().anyMatch(c -> Cloud.has(c, p.position(), 0.2)); }
+    private boolean peril(Keys k) { BlockPos at = p.blockPosition(); return p.isInLava() || p.isInPowderSnow || p.isInWall() || burns(p.level(), p.getBoundingBox()) || comes(at) != null || comes(at.above()) != null || k.walk != null && comes(BlockPos.containing(p.position().add(k.walk.multiply(1, 0, 1).normalize()))) != null || Cloud.bad(p).stream().anyMatch(c -> Cloud.has(c, p.position(), 0.2)); }
     boolean dares(Move m) { return m != null && Body.of(p).asked > (m instanceof Fight ? well : clear); }
     private int well, clear;
     /** His feet are this one's now, not his move's: what doesn't get on meanwhile isn't blocked. */
@@ -181,7 +181,7 @@ public final class Reflex {
     boolean shoots(Mob m) { return bow(m) || m instanceof net.minecraft.world.entity.monster.RangedAttackMob && m.getMainHandItem().getItem() instanceof TridentItem || p.tickCount - fired.getOrDefault(m.getUUID(), -999) < 200; }
     private void acts(Keys k) {
         jolted(); coming = null; does = null; backs = false; eyes.clear();
-        String feet = fall(k); if (peril(k)) calm = p.tickCount; else if (p.tickCount - calm > 20) heard = 0; if (feet == null && (p.isInLava() /* (no key of his way's takes him on in there: he burned 4 s, and it ended. Out first, then it goes on) */ || !knew(heard))) { feet = out(k); if (feet == null) feet = clear(k); if (feet != null && heard == 0) heard = calm = p.tickCount; } if (feet == null) feet = breath(k); /* (the fall first: a cloud under him took the bucket out of his hand 1.5 above the ground, 14 health) */ if (feet != null) { does = feet; if (!up) note(null, k); /* (a breath is no news) */ if (++stuck % 100 == 0) Body.tell(p, "Still at it after " + stuck / 20 + " s: " + feet + ". You're at " + Fight.at(p.position()) + ", " + Math.round(p.getHealth()) + " health.", true);
+        String feet = fall(k); if (peril(k)) calm = p.tickCount; else if (p.tickCount - calm > 20) heard = 0; if (feet == null && (p.isInLava() /* (no key of his way's takes him on in there: he burned 4 s, and it ended. Out first, then it goes on) */ || !knew(heard))) { feet = out(k); if (feet != null && heard == 0) heard = calm = p.tickCount; } if (feet == null) feet = clear(k); if (feet == null) feet = breath(k); /* (the fall first: a cloud under him took the bucket out of his hand 1.5 above the ground, 14 health) */ if (feet != null) { does = feet; if (!up) note(null, k); /* (a breath is no news) */ if (++stuck % 100 == 0) Body.tell(p, "Still at it after " + stuck / 20 + " s: " + feet + ". You're at " + Fight.at(p.position()) + ", " + Math.round(p.getHealth()) + " health.", true);
             Blow lit = k.use == null && shield() ? blow(Vec3.ZERO) : null; if (lit != null && lit.by instanceof Creeper && lit.in <= WARM) { guard(k, lit.from); does += ", your shield goes up as a blow lands"; } // (death 7, 12-24: he came up for air into a lit creeper, and nobody looked at its fuse till his head was out; stage 3412)
             return; } stuck = 0;
         if (k.jump && p.onGround() && firm == null && flung == null /* (off his way by this very reflex, it's no leap of his: it went back up onto the rim, three times, till the hoglin was there; stage 3516) */ && bare(p.position())) return; // (his step is over the edge already: whatever is coming, now he has to leap; death 71's scene: he stepped aside from the shot, and down he went)
@@ -498,12 +498,18 @@ public final class Reflex {
     private EnderDragon sits() { for (var q : p.serverLevel().getPartEntities()) if (q.getParent() instanceof EnderDragon e && e.isAlive() && e.getPhaseManager().getCurrentPhase().isSitting()) return e; return null; }
     /** With his feet there, and that much more round him, her head or neck touches him now or as she turns: that hurts twice a second. */
     private boolean hers(EnderDragon she, Vec3 feet, double more) { return she != null && Fight.touches(she, p.getDimensions(p.getPose()).makeBoundingBox(feet).inflate(more, 0, more), 4, 0, 1) > 0; }
-    /** Out from under them, as out of her breath; a `fight` of his keeps clear by itself. (Speedrun 12-26, death 13: no order, and her head came round to him; death 14: he dug a step beside it; death 16: out of her breath, right under it; stage 3541) */
+    private static double flat(EnderDragon she, Vec3 at) { return at.subtract(she.position()).horizontalDistance(); }
+    /** Since when he knows that she can get at him where he is (0: he doesn't). */
+    private int nears;
+    /** Out from under them, as out of her breath, and no step into them; a `fight` of his keeps clear by itself, and what he orders once he has heard goes ahead. A `go` that ends within her reach is him stepping up to her: round her neck and there, no stop. (Speedrun 12-26, death 13: no order, and her head came round to him; death 14: he dug a step beside it; death 16: out of her breath, right under it; stage 3541) */
     private String clear(Keys k) {
-        var she = sits(); if (she == null || Body.of(p).move instanceof Fight) return null;
-        if (!hers(she, p.position(), 0.3)) { if (k.walk.horizontalDistanceSqr() < 1e-6 || !hers(she, p.position().add(k.walk.multiply(1, 0, 1).normalize().scale(0.6)), 0.3)) return null; k.walk = Vec3.ZERO; k.jump = false; return "you stop short of the dragon's head and neck: a touch of them hurts"; }
-        var clouds = Cloud.bad(p); Vec3 to = way(p.blockPosition(), 14, c -> !solid(c) && !solid(c.above()) && (solid(c.below()) || solid(c.below(2))), c -> stands(c) && Vec3.atBottomCenterOf(c).subtract(she.position()).horizontalDistance() > 9.5 && clouds.stream().noneMatch(x -> Cloud.has(x, Vec3.atBottomCenterOf(c), 0.8)));
-        if (to == null) return null; go(k, to); k.jump = to.y > p.getY() + p.maxUpStep(); return "you get clear of the dragon's head and neck: a touch of them hurts";
+        var she = sits(); double off = she == null ? 99 : flat(she, p.position()); if (off > 11) nears = 0; Move his = Body.of(p).move; if (she == null || his instanceof Fight || knew(nears)) return null;
+        Vec3 end = his instanceof Walk w ? w.end() : null; boolean there = end != null && flat(she, end) < 9.5;
+        if (there && off < 9.5 && nears == 0) { nears = p.tickCount; Body.tell(p, "Where your `go` ends the dragon's head and neck can get at you: a touch of them hurts. You go on.", false); }
+        if (there && hers(she, end, 0)) return null;
+        if (!hers(she, p.position(), 0.1)) { if (there || k.walk.horizontalDistanceSqr() < 1e-6 || !hers(she, p.position().add(k.walk.multiply(1, 0, 1).normalize().scale(0.6)), 0.1)) return null; k.walk = Vec3.ZERO; k.jump = false; if (nears == 0) nears = p.tickCount; return "you stop short of the dragon's head and neck: a touch of them hurts"; }
+        var clouds = Cloud.bad(p); Vec3 to = way(p.blockPosition(), 14, c -> !solid(c) && !solid(c.above()) && (solid(c.below()) || solid(c.below(2))), c -> stands(c) && (there ? !hers(she, Vec3.atBottomCenterOf(c), 0.3) : flat(she, Vec3.atBottomCenterOf(c)) > 9.5) && clouds.stream().noneMatch(x -> Cloud.has(x, Vec3.atBottomCenterOf(c), 0.8)));
+        if (to == null) return null; go(k, to); k.jump = to.y > p.getY() + p.maxUpStep(); if (nears == 0) nears = p.tickCount; return "you get clear of the dragon's head and neck: a touch of them hurts";
     }
     /** Lava, fire, powder snow, a block he's in: the way out, till he's out. Null: none of it. */
     private String out(Keys k) {
@@ -709,7 +715,7 @@ public final class Reflex {
     /** Hungry and nothing on him: a bite of what fits best and does nothing else. */
     private void meal(Keys k) {
         if (k.walk.lengthSqr() > 1e-6 || k.jump) for (int i = 0; i < 8; i++) if (!Fight.ground(p, p.position().add(Vec3.directionFromRotation(0, i * 45).scale(1.5)))) return; // (on his way past a drop or lava: no leap reaches at a fifth of his pace. He eats before it or after)
-        var she = sits(); if (she != null && she.position().subtract(p.position()).horizontalDistance() < 9.5) return; // (her head comes round to him in a second: he ate under it, "nothing is on you"; speedrun 12-26, death 16, stage 3541)
+        var she = sits(); if (she != null && flat(she, p.position()) < 9.5) return; // (her head comes round to him in a second: he ate under it, "nothing is on you"; speedrun 12-26, death 16, stage 3541)
         if (!eats || Window.up(p) || k.use != null || k.hit != null || k.exact || p.getFoodData().getFoodLevel() >= (p.fishing == null ? 20 : 7) /* (his line is gone once his rod leaves his hand: down to six before that) */) return; int best = meal(false);
         if (best < 0) return; int in = p.getInventory().selected; if (returns < 0 && best != in) returns = best > 8 ? best : in; k.slot = best; k.use = InteractionHand.MAIN_HAND; k.work = null; meal = k; fed = p.getFoodData().getFoodLevel(); because("you're hungry and nothing is on you, so you eat"); told.add(does); // (what he ate he's told as it's down)
     }

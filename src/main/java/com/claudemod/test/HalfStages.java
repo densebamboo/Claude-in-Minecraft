@@ -42,7 +42,7 @@ import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
-/** Stage 3450 (the user, 12-24: "why is his body still not 1 to 1 with a minecraft player body?"): what a player's own game does for them and the server doesn't, a leg for each row of CLIENT-HALF-2026-12-24.md. The keys go in by hand, for so many ticks; what comes of them is the game's own code, read there. */
+/** Stage 3450, his body beside a player's: what a player's own game does for them and the server doesn't, a leg for each row of CLIENT-HALF-2026-12-24.md. The keys go in by hand, for so many ticks; what comes of them is the game's own code, read there. */
 final class HalfStages {
     private HalfStages() {}
     /** What he presses in each tick, and what's wrong at the end (null: nothing). */

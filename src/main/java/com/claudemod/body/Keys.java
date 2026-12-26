@@ -150,7 +150,7 @@ public final class Keys {
     static Vec3 along(ServerPlayer p, double ticks) { return along(p).scale(100 * (1 - Math.pow(0.99, ticks))); }
     /** In how many ticks a blow of his at it counts: what's in his hand is charged (a sword's 12.5 ticks come out as 0.99999994 on the twelfth), and it isn't red from the last one any more: for those ten it takes no other. (12-25: a mod had taken the cooldown away, he swung each tick, and his shield stayed down for it; stage 3458) */
     static int left(ServerPlayer p, Entity e, int slot) {
-        if (slot < 0 || slot == p.getInventory().selected || smash(p, e) >= 0) return left(p, e);
+        if (slot < 0 || slot > 8 /* (out of his pack: that takes the tick, no blow goes along) */ || slot == p.getInventory().selected || smash(p, e) >= 0) return left(p, e);
         double[] speed = {p.getAttributeBaseValue(Attributes.ATTACK_SPEED)}; p.getInventory().getItem(slot).forEachModifier(net.minecraft.world.entity.EquipmentSlot.MAINHAND, (a, m) -> { if (a.is(Attributes.ATTACK_SPEED) && m.operation() == net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE) speed[0] += m.amount(); });
         return 20 / speed[0] < 10 ? 1 : left(p, e); // (the old item's blow goes along with the swap for nothing where the new one has to charge anyway; where it's ready the next tick, a mod's doing, that blow would only make it red for ten; stage 3514)
     }

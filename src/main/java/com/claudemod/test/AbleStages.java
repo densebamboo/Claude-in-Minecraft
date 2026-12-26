@@ -23,6 +23,36 @@ final class AbleStages {
             /item replace entity @s weapon.offhand with shield
             cut use {"on":"~3 ~-1 ~","with":"fishing_rod"} => ^(?!CAN'T).*1 bite, pulled in.*\\+\\d
             use {"on":"~1 ~-1 ~4","with":"fishing_rod"} => there it stays"""),
+        // Off a pier, the water's edge five before him: (his eyes rest on who he's with, out over the water) every cast goes as far as the first, and what he pulls in comes to him. (Before: his eyes went to the float, the next cast after them, and the catch struck the pier.)
+        Map.entry(3558, """
+            /clear @s
+            /fill ~2 ~ ~-4 ~30 ~5 ~4 stone
+            /fill ~11 ~1 ~-3 ~29 ~5 ~3 water
+            /fill ~2 ~6 ~-4 ~10 ~6 ~4 oak_slab
+            /tp @s ~5 ~6.5 ~
+            /tp test-mock-player ~18 ~ ~
+            /fill ~1 ~ ~-4 ~20 ~6 ~4 air replace barrier
+            /give @s fishing_rod[enchantments={levels:{"minecraft:lure":5}}]
+            wait 30
+            use {"with":"fishing_rod","times":5} => ^(?!CAN'T).*5 bites, pulled in
+            /execute if entity @e[type=item,distance=..30] => failed"""),
+        // What doesn't get to him, and what his hook took hold of, he hears. (Before: "1 bite, pulled in", and his pack as it was.)
+        Map.entry(3559, """
+            /clear @s
+            /fill ~2 ~ ~-4 ~30 ~5 ~4 stone
+            /fill ~14 ~1 ~-3 ~29 ~5 ~3 water
+            /fill ~2 ~6 ~-4 ~13 ~6 ~4 oak_slab
+            /tp @s ~5 ~6.5 ~
+            /tp test-mock-player ~18 ~ ~
+            /fill ~1 ~ ~-4 ~20 ~6 ~4 air replace barrier
+            /give @s fishing_rod[enchantments={levels:{"minecraft:lure":5}}]
+            wait 30
+            use {"with":"fishing_rod"} => 1 bite, pulled in; .*(didn't get to you, you saw it last at|it didn't get to you)
+            /kill @e[type=item]
+            /summon item ~3 ~1.3 ~ {Item:{id:"minecraft:cod",count:1},NoGravity:1b}
+            wait 30
+            use {"with":"fishing_rod"} => your hook took hold of 1 cod lying at
+            use {"with":"fishing_rod"} => \\+1 cod"""),
         // A click where his crosshair is on a creature, a spyglass for as long as he says, and a mod's thrown thing in its own arc, once he has seen it fly. (Before: always the piece nearest his eyes; a whole minute; aimed straight.)
         Map.entry(3461, """
             /clear @s

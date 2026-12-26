@@ -183,11 +183,12 @@ public final class Keys {
     public static Vec3 along(ServerPlayer p) { return p.getKnownMovement().multiply(1, p.onGround() ? 0 : 1, 1); }
     /** How far that has carried it after so many ticks. */
     static Vec3 along(ServerPlayer p, double ticks) { return along(p).scale(100 * (1 - Math.pow(0.99, ticks))); }
+    /** The ticks what's in that slot takes to charge, once it's in his hand. */
+    static double charge(ServerPlayer p, int slot) { double[] speed = {p.getAttributeBaseValue(Attributes.ATTACK_SPEED)}; if (slot >= 0) p.getInventory().getItem(slot).forEachModifier(net.minecraft.world.entity.EquipmentSlot.MAINHAND, (a, m) -> { if (a.is(Attributes.ATTACK_SPEED) && m.operation() == net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE) speed[0] += m.amount(); }); return 20 / speed[0]; }
     /** In how many ticks a blow of his at it counts: what's in his hand is charged (a sword's 12.5 ticks come out as 0.99999994 on the twelfth), and it isn't red from the last one any more: for those ten it takes no other. (12-25: a mod had taken the cooldown away, he swung each tick, and his shield stayed down for it; stage 3458) */
     static int left(ServerPlayer p, Entity e, int slot) {
         if (slot < 0 || slot > 8 /* (out of his pack: that takes the tick, no blow goes along) */ || slot == p.getInventory().selected || smash(p, e) >= 0) return left(p, e);
-        double[] speed = {p.getAttributeBaseValue(Attributes.ATTACK_SPEED)}; p.getInventory().getItem(slot).forEachModifier(net.minecraft.world.entity.EquipmentSlot.MAINHAND, (a, m) -> { if (a.is(Attributes.ATTACK_SPEED) && m.operation() == net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE) speed[0] += m.amount(); });
-        return 20 / speed[0] < 10 ? 1 : left(p, e); // (the old item's blow goes along with the swap for nothing where the new one has to charge anyway; where it's ready the next tick, a mod's doing, that blow would only make it red for ten; stage 3514)
+        return charge(p, slot) < 10 ? 1 : left(p, e); // (the old item's blow goes along with the swap for nothing where the new one has to charge anyway; where it's ready the next tick, a mod's doing, that blow would only make it red for ten; stage 3514)
     }
     static int left(ServerPlayer p, Entity e) { if (smash(p, e) >= 0) return 0; float c = p.getAttackStrengthScale(0.5f); return Math.max(c > 0.999f ? 0 : (int) Math.ceil((1 - c) * p.getCurrentItemAttackStrengthDelay()), e instanceof LivingEntity l && l.getLastDamageSource() instanceof net.minecraft.world.damagesource.DamageSource d && d.getEntity() instanceof Player ? l.hurtTime : 0); }
     /** His eyes get round to it: in a boat not behind him (Boat.onPassengerTurned). shortcut: a mod's seat with a limit of its own is known by no number, a blow from it finds nothing and says so. */

@@ -147,7 +147,7 @@ public final class Walk implements Move {
         if (path != null) {
             Along at = along(g.position()); if ((i = at.step) > 0) came = path.get(i - 1); sunk = step(i).sunk; Vec3 left = path.get(path.size() - 1).at().subtract(g.position());
             if (stands && at.off > 1.3) { if (g.isInWater() || !rejoin(g)) anew(Math.round(10 * at.off) / 10.0 + " off it"); } // (knocked off it. A swim drifts: from where it has taken him)
-            else if (stands && i >= path.size() - 2 && (ok != null && last && g.isInWater() ? left.length() < 0.1 /* (what he sees from there he doesn't 0.3 over it: there and at once off again, 200 s) */ : left.horizontalDistance() < 0.4 && Math.abs(left.y) < 0.6)) { if (ok != null && last && left.length() < 0.1 && !ok.test(g.position())) blind.add(BlockPos.containing(path.get(path.size() - 1).at())); bestAt = g.tickCount; if (next == null && g.tickCount >= wait) path = null; } // (at the end of it: on from here, or as soon as he's found the rest)
+            else if (stands && i >= path.size() - 2 && (ok != null && last && g.isInWater() ? left.length() < 0.1 /* (what he sees from there he doesn't 0.3 over it: there and at once off again, 200 s) */ : left.horizontalDistance() < 0.4 && Math.abs(left.y) < 0.6)) { if (ok != null && last && left.length() < 0.1 && !ok.test(g.position())) blind.add(BlockPos.containing(path.get(path.size() - 1).at())); bestAt = g.tickCount; if (next == null && (g.tickCount >= wait || Body.of(g).reflex.onHim(24).stream().anyMatch(m -> Body.of(g).reflex.shoots(m) && Body.of(g).reflex.sees(m, g.position())) /* (one he hadn't seen till it shot; stage 3527) */)) path = null; } // (at the end of it: on from here, or as soon as he's found the rest)
             if (path != null && stands && path.get(path.size() - 1).hurt > step(i).hurt && path.get(path.size() - 1).hurt - step(i).hurt >= Way.spare(g)) anew("he can't spare that fall now"); // (hit since he worked it out: that fall is more than he can spare now)
             if (path != null && stands && step(i + 1).c.poured && !Way.bucket(g)) anew("no water left to come down into"); // (no water left to come down into)
             if (path != null && stands && g.tickCount % 4 == 0 && leads(g)) anew("somebody new on it"); // (he hadn't known of it, or it has come nearer)
@@ -372,7 +372,7 @@ public final class Walk implements Move {
     private void kept(ClaudeEntity g, String how) { kept++; if (!warned) Body.tell(g, how + ": something here keeps its blocks as they are.", true); warned = true; }
     private int kept; private boolean warned;
     private void out(Way.Step a, Way.Step b, String why) { bad.add(Way.key(a, b)); anew("no step from " + Job.xyz(a.cell()) + " to " + Job.xyz(b.cell()) + ": " + why); }
-    private void anew(String why) { path = null; next = null; com.claudemod.ClaudeMod.LOGGER.info("[Claude body] he looks for his way anew at {}: {} (Walk.anew)", me.position(), why); }
+    void anew(String why) { path = null; next = null; com.claudemod.ClaudeMod.LOGGER.info("[Claude body] he looks for his way anew at {}: {} (Walk.anew)", me.position(), why); }
 
     /** Those keys on paper till he stands again: how far along that gets him, a tick lost counted as the blocks it's worth, and how far off it he comes down from a leap. No good at all: off the way and down, into lava or a fire's corner, or a fall that hurts more than his way has reckoned with. */
     private double attempt(ClaudeEntity g, double ahead, int how, boolean sprint) {

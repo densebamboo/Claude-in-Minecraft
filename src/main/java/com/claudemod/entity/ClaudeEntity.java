@@ -927,8 +927,12 @@ public class ClaudeEntity extends ServerPlayer {
         return ns.hasBlockEntity() || ns.getMenuProvider(level, n) != null || ns.getBlock() instanceof net.minecraft.world.level.block.DoorBlock
                 || ns.getBlock() instanceof net.minecraft.world.level.block.TrapDoorBlock || ns.getBlock() instanceof net.minecraft.world.level.block.FenceGateBlock
                 || ns.getBlock() instanceof net.minecraft.world.level.block.ButtonBlock || ns.getBlock() instanceof net.minecraft.world.level.block.LeverBlock
-                || ns.getBlock() instanceof net.minecraft.world.level.block.BedBlock;
+                || ns.getBlock() instanceof net.minecraft.world.level.block.BedBlock || WORKS.get(ns.getBlock().getClass());
     }
+    /** That block's own code has a say about a right click: a ripe bush, a repeater, any mod's. */
+    private static final ClassValue<Boolean> WORKS = new ClassValue<>() { @Override protected Boolean computeValue(Class<?> c) {
+        try { for (Class<?> k = c; k != net.minecraft.world.level.block.state.BlockBehaviour.class; k = k.getSuperclass()) for (var m : k.getDeclaredMethods()) if (m.getName().equals("useWithoutItem") || m.getName().equals("useItemOn")) return true; return false; } catch (LinkageError e) { return true; } // (its class names something only a client has)
+    } };
 
     public boolean placeAt(BlockPos pos, Item item) {
         if (!hold(s -> s.is(item))) return false;

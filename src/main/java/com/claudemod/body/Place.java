@@ -54,6 +54,7 @@ final class Place implements Move {
     /** Only one of that name: an item's id fits all of its kind, what a stack bears (its wood, its colour) that one. */
     private Place called(String name) { called = name; return this; }
     private String called;
+    /** What was in that cell before his click, and what he clicked. */ private BlockState was; private BlockHitResult on;
     /** His own order: that may be on a ship. */ private Place said() { said = true; return this; } private boolean said;
     /** It goes on the ship he sees there, when more of that lies round the spot than of the land. (Which of the two it became he hears.) */
     private void aboard(ClaudeEntity g) {
@@ -72,6 +73,7 @@ final class Place implements Move {
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (said && how == 0) aboard(g); BlockState s = g.level().getBlockState(at); String spot = Job.xyz(shown) + (ship == null ? "" : ", on what can move");
+        if (how > 0 && s == was) return End.cant("the " + Way.name(g.level().getBlockState(on.getBlockPos())) + " at " + Job.xyz(FarSight.cell(on)) + " took your click for itself: nothing new stands at " + spot);
         if (how > 0 && !all.test(s)) how = 0; // (one of three candles)
         if (how > 0) return End.done(Way.name(g, at) + " stands at " + spot + (s.getValues().isEmpty() || !Boolean.TRUE.equals(opens) && Direction.Plane.HORIZONTAL.stream().noneMatch(d -> g.level().getBlockState(at.relative(d)).is(s.getBlock())) ? "" : " " + s.toString().substring(s.toString().indexOf('[')))); // (how it goes with what's beside it, he judges)
         if (how < 0) return End.cant("the game doesn't let you set " + what + " down at " + spot + (Client.of(g).taken.isEmpty() ? "" : ": " + Client.of(g).taken));
@@ -82,7 +84,7 @@ final class Place implements Move {
         BlockHitResult h = by == g || !only.test(g.position()) ? null : click(g, g.getEyePosition(), g.getEyeHeight(), at, t, this::does, any, ship);
         if (cell != null) { Vec3 v = stretch(g, cell, at, t, ok); boolean out = v != null && v.y == cell.getY(); k.sneak |= out; if (h == null) { if (v == null || jumps++ > 60) return End.cant("there's nothing in your reach to set a block against there"); if (out) k.walk = v.subtract(g.position()).multiply(1, 0, 1); else up(g, k, cell); return null; } }
         if (h != null && thin && g.level().getBlockState(at.above()).getBlock() instanceof net.minecraft.world.level.block.Block b && b instanceof net.minecraft.world.level.block.Fallable && g.level().getBlockTicks().hasScheduledTick(at.above(), b)) return null; // (it lets go within two ticks and breaks on the torch; a torch that's there before that holds it up. Stage 3430)
-        if (h != null) { walk = null; if (by != null && (!by.isAlive() || by instanceof net.minecraft.world.entity.item.FallingBlockEntity)) return null; /* (what he just killed is in the way for a second more; gravel on its way down, less) */ if (by != null) return End.cant("the " + by.getName().getString() + " is standing in " + spot); set(g, k, h, slot, r -> how = r); return null; }
+        if (h != null) { walk = null; if (by != null && (!by.isAlive() || by instanceof net.minecraft.world.entity.item.FallingBlockEntity)) return null; /* (what he just killed is in the way for a second more; gravel on its way down, less) */ if (by != null) return End.cant("the " + by.getName().getString() + " is standing in " + spot); was = s; on = h; set(g, k, h, slot, r -> how = r); return null; }
         if (jumps < 40 && by == g && shown.equals(g.blockPosition()) && s.canBeReplaced() && g.level().noCollision(g, g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(Vec3.atBottomCenterOf(shown.above())))) { jumps++; walk = null; up(g, k, shown); return null; } // (two seconds of it: on honey he doesn't get that high, and steps aside)
         Vec3 over = (g.onGround() || g.isInWater()) && leans < 40 ? edge(g, g.position(), t) : null; if (over != null) { leans++; walk = null; if (over.y > g.getY() + 0.6) up(g, k, g.blockPosition()); else { k.walk = over.subtract(g.position()).multiply(1, 0, 1); k.sneak = true; } return null; }
         if (ship != null || Way.seen(g, at)) {

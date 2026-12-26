@@ -57,7 +57,7 @@ public final class Window {
         @Override public String now() { return now; }
         @Override public End tick(ClaudeEntity g, Keys k) {
             Client c = Client.of(g); if (had == null) { had = Job.names(g); levels = g.experienceLevel; c.fresh(); } if (!c.sync()) return null;
-            if (wait < 0 && no == null) { End e = does.apply(c); if (e == null) { if (!(does instanceof Take || does instanceof Put)) c.reading(++waits); /* (those two are at their clicks still) */ return null; } if (e.ok()) { did = e.says(); done++; times--; wait = 0; return null; } no = e; }
+            if (wait < 0 && no == null) { End e = does.apply(c); if (e == null) { if (!(does instanceof Each)) c.reading(++waits); /* (that one is at its clicks still) */ return null; } if (e.ok()) { did = e.says(); done++; times--; wait = 0; return null; } no = e; }
             if (no == null) { if (++wait < (times > 0 ? 1 : 4)) return null; if (times > 0) { wait = -1; return null; } } // (what the server answers comes in the next ticks)
             String up = see(g, this, brief); if (up == null) return null; if (no != null && done == 0) return End.cant(no.says() + missed(c).stream().map(s -> "; " + s).collect(java.util.stream.Collectors.joining()) + ". " + up);
             return over(g, c, up, no != null ? " " + done + " time(s), then: " + no.says() : done > 1 ? ", " + done + " times" : "");
@@ -243,8 +243,15 @@ public final class Window {
     /** The window's slots he names ("4", "0-2"), or null: no number. */
     static int[] range(String s) { var x = java.util.regex.Pattern.compile("(?i)(?:slots? )?(\\d+)(?:-(\\d+))?").matcher(s.strip()); return x.matches() ? new int[] {Integer.parseInt(x.group(1)), Integer.parseInt(x.group(2) == null ? x.group(1) : x.group(2))} : null; }
 
+    /** One thing or several, "iron_ingot, bread": one after the other, a tick each at least. (He named four of what lay before him, and heard that there's no such thing in it) */
+    private static final class Each implements Function<Client, End> {
+        private final List<Function<Client, End>> all; private final List<String> did = new ArrayList<>(), no = new ArrayList<>(); private int at;
+        Each(String what, Function<String, Function<Client, End>> one) { all = java.util.Arrays.stream(what.strip().split("\\s*,\\s*")).map(one).toList(); }
+        @Override public End apply(Client c) { End e = all.get(at).apply(c); if (e == null) return null; (e.ok() ? did : no).add(e.says()); if (++at < all.size()) return null; return new End(!did.isEmpty(), String.join("; ", did) + (did.isEmpty() || no.isEmpty() ? "" : "; but ") + String.join("; ", no)); }
+    }
+
     /** Out of it into his pack: a slot, a row of them, or an item by its name; with no window open, what he wears. count 0: all that's there (of what it makes: one go). */
-    public static Step take(String what, int count) { return new Step("taking " + what, 1, new Take(what, count)); }
+    public static Step take(String what, int count) { return new Step("taking " + what, 1, new Each(what, k -> new Take(k, count))); }
     /** In as many ticks as his clicks take. */
     private static final class Take implements Function<Client, End> {
         private final String what; private final int count; private final int[] r; private int left; private AbstractContainerMenu m; private Map<String, Integer> before; /** The slots he's through with. */ private final Set<Integer> tried = new java.util.HashSet<>(); private String stuck; private boolean full;
@@ -267,7 +274,7 @@ public final class Window {
     private static int held(ClaudeEntity g) { int n = 0; for (int v : Stacks.on(g).values()) n += v; return n; }
 
     /** Out of his pack into it: a slot or a row of them (shared out), or where the window sends it; count 0: all he has. */
-    public static Step put(String item, String to, int count) { return new Step("putting " + item + " in", 1, new Put(item, to, count)); }
+    public static Step put(String item, String to, int count) { return new Step("putting " + item + " in", 1, new Each(item, k -> new Put(k, to, count))); }
     /** In as many ticks as his clicks take. */
     private static final class Put implements Function<Client, End> {
         private final String item, to; private final int count; private int n, had, at, tries, was; private int[] r; private AbstractContainerMenu m; private Into now; private final List<String> in = new ArrayList<>(), no = new ArrayList<>();

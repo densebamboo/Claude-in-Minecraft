@@ -104,7 +104,7 @@ final class SessionStages {
     }
     private static ServerPlayer friend; private static ClaudeEntity him; private static String[] then; private static int onwards, backAt; private static String took;
     /**
-     * Stage 3501 (the user, 12-26: he plays on by himself when nobody's on): a session as on main, `playAlone` and `mindAlone` on, the spawner's own check running. The last one on logs off in the middle of a dig of his: he's still in, the dig goes on to its end, and he isn't
+     * Stage 3501 (the user, 12-26: he plays on by himself when nobody's on): a session as on main, `playAlone` and `mindAlone` on, the spawner's own check running. The last one on logs off in the middle of a dig of his: he's still in, the dig goes on to its end, he hears once that nobody else is on, and he isn't
      * told he'll rest. With his hands free and more than the old five minutes gone he's asked by himself, and what he calls then is done. Killed with nobody on, he's back by himself, hears it and goes on. The one who left logs in: he hears that, and their words. (2958 and 2970: with `mindAlone` off he rests.)
      */
     private static boolean st3501(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -121,7 +121,7 @@ final class SessionStages {
             case 0 -> { if (!Files.exists(file())) return true; one = new Seat(); ClaudeBodyTest.check(one.post("/start", "").join().startsWith("200"), "the seat was refused"); one.beat(); next = one.next(); then = new String[] {"dig", "{\"at\":\"" + xyz(a) + "\",\"to\":\"" + xyz(b) + "\"}"}; ChatListener.respond(friend, "clear that heap please", false); step(1); }
             case 1 -> { if (left > 36) return true; friend.connection.disconnect(net.minecraft.network.chat.Component.literal("Disconnected")); ClaudeBodyTest.check(list.getPlayers().stream().allMatch(p -> p == c), "setup: somebody is still on: " + list.getPlayers()); ClaudeSpawner.testing = false; step(2); }
             case 2 -> { ClaudeBodyTest.check(list.getPlayer(c.getUUID()) == c, "logged off " + at + " ticks after the last one left, " + left + " of 48 left of his dig"); if (at < 120 || !heard.contains("It is done")) return true;
-                ClaudeBodyTest.check(left == 0 && heard.contains("friend left the game"), left + " of 48 left of his dig, and he heard: " + heard); took = "the dig went on, "; step(3); }
+                ClaudeBodyTest.check(left == 0 && heard.contains("friend left the game") && heard.split("Nobody else is on now", -1).length == 2 && !heard.contains("you rest"), left + " of 48 left of his dig, and he heard: " + heard); took = "the dig went on, "; step(3); }
             case 3 -> { if (at == 40) { onwards = api.length(); then = new String[] {"go", "{\"to\":\"" + xyz(spot) + "\"}"}; c.tickCount += 20 * 320; } if (at <= 40) return true;
                 if (!heard.contains("It is done")) { ClaudeBodyTest.check(at < 300, "his hands free, nobody on for more than five minutes, and he's at " + c.blockPosition().toShortString() + ", not at " + spot.toShortString() + "; he heard: " + heard); return true; }
                 ClaudeBodyTest.check(heard.contains("Your hands have been free for ") && c.blockPosition().closerThan(spot, 2), "his next thought with nobody on: at " + c.blockPosition().toShortString() + ", he heard: " + heard); onwards = api.length(); then = new String[] {"go", "{\"to\":\"" + xyz(o) + "\"}"}; c.kill(); step(4); }

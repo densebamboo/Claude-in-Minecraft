@@ -49,7 +49,7 @@ final class Session implements Mind.Talk {
     private void take(Door.In in) {
         if (m.bad != null) { var with = Door.with(m.bad.id); if (with != null && !with.containsKey(in.id)) m.bad = null; } // (his next answer: he has read what failed, stage 3506)
         Call c = new Call(in.id, in.name, in.args); c.open = in; c.behind = c.name.equals("wait") || c.name.equals("stop") ? null : m.owed.values().stream().filter(o -> o.name.equals("wait") && o.in.has("timeout_seconds")).findFirst().orElse(null); m.came(c); { boolean news = m.wake; int was = toldAt; String by = toldBy; if (m.now(c) && !news) { toldAt = was; toldBy = by; } } asks++; if (!before(c.id)) unsure.clear();
-        boolean script = c.behind != null || m.owed.values().stream().anyMatch(o -> Tools.hands(o.name)) || m.line.stream().anyMatch(o -> !o.told && !o.loose); m.owed.put(c.id, c);
+        boolean script = c.behind != null || m.owed.values().stream().anyMatch(o -> Tools.hands(o.name)) || m.line.stream().anyMatch(o -> !o.told && !o.loose) || c.name.equals("say") && java.util.stream.Stream.concat(java.util.stream.Stream.ofNullable(m.hands), m.line.stream()).anyMatch(o -> Tools.hands(o.name) && same(o, c)); m.owed.put(c.id, c);
         if (m.resting()) { if (!still(c)) reply(c, "failed: " + Mind.nobody() + ", so you rest till someone is back. End your turn: you'll be woken then.", true); return; }
         ClaudeMod.LOGGER.info("[Claude mind] call {}: {}", asks, c.says());
         if (c.name.equals("stop")) { boolean news = m.wake; int was = toldAt; String by = toldBy; m.stop(c); if (!news) { toldAt = was; toldBy = by; } } // (how his own stop ended things is nothing to break in with: what he calls next in that answer stays open)
@@ -62,6 +62,8 @@ final class Session implements Mind.Talk {
     }
     /** A call from the answer he was writing when he was last told something: he reads that once all of its calls are back, so none of them is held open. */
     private boolean before(String id) { if (toldBy == null) return false; var with = Door.with(toldBy); return with == null ? m.g.tickCount - toldAt < WRITING : with.containsKey(id); }
+    /** Of one answer, though the first is back already ("running", as something was new): what the session says of it, and till it has, close behind. (main, 12-26, 13:15:18: he called a build of three minutes finished 0.2 s into it. Stage 3563) */
+    private static boolean same(Call a, Call c) { var with = Door.with(a.id); return with != null ? with.containsKey(c.id) : Door.with(c.id) == null && c.at - a.at < 20; }
     private static boolean after(Call wait) { var with = Door.with(wait.id); return with != null && with.entrySet().stream().takeWhile(e -> !e.getKey().equals(wait.id)).anyMatch(e -> !e.getValue().equals("say") && !e.getValue().equals("wait")); }
     /** All he asked for in the same answer has come back, and one of it failed or he said no time: he reads it once this wait is over. While one of them is open he reads nothing of it, and "job 869 goes on" was nine seconds old when he did (the speedrun, 12-25 23:57:27). */
     private boolean back(Call wait) {

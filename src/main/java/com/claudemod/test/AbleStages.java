@@ -907,6 +907,44 @@ final class AbleStages {
             wait 60
             /fill ~1 ~ ~ ~3 ~ ~ stone
             look {"at":"water"} => You last saw flowing_water at"""),
+        // the same with decimals (main, 12-26 03:45: afloat in the open sea, a bucket "on 1084.5 62.8 ...": "from no spot you'd get to does it work", twice; his look went through the water to the ground under it)
+        Map.entry(3502, """
+            /fill ~-1 ~-2 ~-1 ~4 ~-1 ~1 stone
+            /fill ~1 ~-1 ~ ~3 ~-1 ~ water
+            /clear @s
+            /give @s bucket
+            use {"on":"~2.5 ~-0.2 ~0.5","with":"bucket"} => right-clicked water at .*water_bucket"""),
+        // how far he goes for what lies about is his to say (main, 12-26 03:43: coins, 30 blocks and on into the jungle at night; his own wish)
+        // and with neither a name nor a number it's what he sees from there, in front of him or behind (main, 12-26 09:38: 100 blocks for one cobblestone he had left lying a minute before; his own report)
+        Map.entry(3503, """
+            /fill ~-11 ~ ~-2 ~32 ~4 ~2 air
+            /fill ~-11 ~-1 ~-2 ~32 ~-1 ~2 stone
+            /kill @e[type=item,distance=..60]
+            /clear @s
+            /summon item ~2.5 ~ ~0.5 {Item:{id:"minecraft:prismarine_shard",count:1}}
+            /summon item ~-9.5 ~ ~0.5 {Item:{id:"minecraft:prismarine_shard",count:1}}
+            /summon item ~30.5 ~ ~0.5 {Item:{id:"minecraft:cobblestone",count:1}}
+            look {"at":"around"}
+            wait 20
+            /fill ~8 ~ ~-2 ~8 ~4 ~2 stone
+            pick_up {} => 1 lies out of sight from where you began, the nearest 1 cobblestone at
+            /clear @s prismarine_shard 0 => [Ff]ound 2
+            /clear @s cobblestone 0 => ![Ff]ound 1
+            go {"to":"~ ~ ~"}
+            /fill ~-2 ~ ~-2 ~16 ~4 ~2 air
+            /fill ~-2 ~-1 ~-2 ~16 ~-1 ~2 stone
+            /kill @e[type=item,distance=..30]
+            /clear @s
+            /summon item ~4.5 ~ ~0.5 {Item:{id:"minecraft:emerald",count:3}}
+            /summon item ~13.5 ~ ~0.5 {Item:{id:"minecraft:emerald",count:2}}
+            /summon item ~15.5 ~ ~0.5 {Item:{id:"minecraft:emerald",count:1}}
+            look {"at":"around"}
+            wait 20
+            pick_up {"what":"emerald","within":6} => 2 lie farther off, the nearest 2 emerald at
+            /clear @s emerald 0 => [Ff]ound 3
+            pick_up {"what":"emerald","within":2} => you see no emerald lying about that near: 2 lie farther off
+            pick_up {"what":"emerald"} => !farther
+            /clear @s emerald 0 => [Ff]ound 6"""),
         // prices (coop world, 12-26 01:43: "sells 1 saddle for 6 emerald", by the game's lists, passed on in a pack whose traders take coins): the lists' word says it's theirs; a trader's window he has read counts more, and shows whose money is used here
         Map.entry(3499, """
             /kill @e[type=villager,distance=..30]

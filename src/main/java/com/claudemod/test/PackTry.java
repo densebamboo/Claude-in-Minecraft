@@ -693,7 +693,7 @@ final class PackTry {
         at++; since = 0; return true;
     }
 
-    private static String look(ClaudeEntity c, String at) { int[] n = at.matches("(-?\\d+ ?){6}") ? java.util.Arrays.stream(at.split(" ")).mapToInt(Integer::parseInt).toArray() : null; return n == null ? com.claudemod.mind.Tools.look(com.claudemod.mind.Mind.of(c), at) : com.claudemod.body.Layers.box(c, new BlockPos(n[0], n[1], n[2]), new BlockPos(n[3], n[4], n[5])).join(); }
+    private static String look(ClaudeEntity c, String at) { int[] n = at.matches("(-?\\d+ ){5}-?\\d+") ? java.util.Arrays.stream(at.split(" ")).mapToInt(Integer::parseInt).toArray() : null; return n == null ? com.claudemod.mind.Tools.look(com.claudemod.mind.Mind.of(c), at) : com.claudemod.body.Layers.box(c, new BlockPos(n[0], n[1], n[2]), new BlockPos(n[3], n[4], n[5])).join(); }
     private static Move move(ClaudeEntity c, String line) {
         var n = java.util.regex.Pattern.compile("^(.*?) x(\\d+)$").matcher(line); int times = n.matches() ? Integer.parseInt(n.group(2)) : 0; String s = times > 0 ? n.group(1) : line; String[] w = s.split(" ", 2); String rest = w.length > 1 ? w[1] : "";
         switch (rest.startsWith("{") ? "" : w[0]) {

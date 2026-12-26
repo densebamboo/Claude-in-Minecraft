@@ -175,8 +175,8 @@ public final class Perception {
     static boolean undrawn(ClaudeEntity g, Entity e) {
         return e.isSpectator() || e.isInvisibleTo(g) && !e.isOnFire() && !e.isCurrentlyGlowing() && !(e instanceof LivingEntity l && (java.util.Arrays.stream(EquipmentSlot.values()).anyMatch(l::hasItemInSlot) || l.distanceTo(g) < 32 && l.getActiveEffects().stream().anyMatch(MobEffectInstance::isVisible)));
     }
-    /** In his view right now: in the screen's frustum, within its type's range, no farther than the game draws one its size, less far in the dark, nothing opaque between (any of its eye, middle, feet). */
-    static boolean sees(ClaudeEntity g, ServerLevel level, Entity e, Vec3 eye, Vec3 f, Vec3 r, Vec3 u) {
+    /** In his view right now: in the screen's frustum, within its type's range, no farther than the game draws one its size, less far in the dark, nothing opaque between (any of its eye, middle, feet). f null: whichever way he turns. */
+    public static boolean sees(ClaudeEntity g, ServerLevel level, Entity e, Vec3 eye, Vec3 f, Vec3 r, Vec3 u) {
         if (undrawn(g, e)) return false;
         double range = Math.min(FarSight.reach(g), Math.max(4, e.getType().clientTrackingRange()) * 16);
         if (e.getBoundingBox().getCenter().distanceTo(eye) > range) return false;
@@ -184,7 +184,7 @@ public final class Perception {
         double lit = e.isOnFire() || e.getLightLevelDependentMagicValue() >= 1 || g.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION) ? 1 : light(level, BlockPos.containing(e.getEyePosition()));
         if (!e.shouldRenderAtSqrDistance(e.distanceToSqr(eye) * Mth.square(Entity.getViewScale() / DRAWN / lit))) return false;
         for (Vec3 p : new Vec3[] {e.getEyePosition(), e.getBoundingBox().getCenter(), e.position().add(0, 0.1, 0)}) {
-            if (inView(eye, f, r, u, p) && clear(level, eye, p)) return true;
+            if ((f == null || inView(eye, f, r, u, p)) && clear(level, eye, p)) return true;
         }
         return false;
     }

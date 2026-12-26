@@ -94,10 +94,12 @@ final class Client implements Paper.World {
     /** For an answer, till he clicks again. What nobody asks for doesn't pile up: the log has it all. */
     private static List<String> some() { return new ArrayList<>() { @Override public boolean add(String s) { return size() < 300 && super.add(s); } }; }
     /** From here on it's for the answer to his next click or window. */
-    void fresh() { sent.clear(); told.clear(); before = came; } /** How many messages had come by then. */ private int before; /** What runs now came before that. */ private boolean old;
+    void fresh() { sent.clear(); told.clear(); before = came; } /** How many messages had come by then. */ private int before;
     /** His own click sets it off. What his game does by itself (starting up, at a step, with what came before he clicked) is the log's alone. */
-    private boolean clicked() { return !old && input == null && !paper.starting; }
-    private void hear(String cls, Heard h, Mods.Code code) { old = h.nth <= before && h.in == p.inventoryMenu; try { hears(cls, h, code); } finally { old = false; } }
+    private boolean clicked() { return !aloof.get() && !paper.starting; }
+    /** What runs now isn't of his click's making. By the thread: one may be half way through that while the other runs his click. */ private final ThreadLocal<Boolean> aloof = ThreadLocal.withInitial(() -> false);
+    private void aloof(boolean on, Runnable r) { boolean was = aloof.get(); aloof.set(on); try { r.run(); } finally { aloof.set(was); } }
+    private void hear(String cls, Heard h, Mods.Code code) { aloof(h.nth <= before && h.in == p.inventoryMenu, () -> hears(cls, h, code)); }
     private void hears(String cls, Heard h, Mods.Code code) {
         h.run = true; CustomPacketPayload m = copy(h.what); at(cls); start(code); boolean opens = code.opens().contains(cls);
         for (String[] by : code.hears().getOrDefault(cls, List.of())) { Paper.M f = paper.find(by[0], by[1], by[2]); if (f == null) continue; Object self = f.is(Opcodes.ACC_STATIC) ? null : by[0].equals(cls) ? m : self(by[0]);
@@ -128,7 +130,7 @@ final class Client implements Paper.World {
     private final Set<String> early = new HashSet<>(); private void ahead() {
         if (through && (menu != null || screen != null || p.containerMenu != p.inventoryMenu || !down.isEmpty())) return; long end = System.nanoTime() + BIT; if (!turn(end)) return;
         for (var e : heard.entrySet()) { String cls = e.getKey(); Heard h = e.getValue(); var code = h.run || early.contains(cls) ? null : Mods.of(cls); if (code == null) continue; early.add(cls); pieces++; slice(end, () -> { if (code.opens().contains(cls)) { at(cls); start(code); } else hear(cls, h, code); }); return; }
-        for (var all : Arrays.asList(Mods.holders(), Mods.hearers())) if (all != null) for (var f : all) { var code = early.contains(f.getFileName()) ? null : Mods.of(f); if (code == null) continue; early.add(f.getFileName()); if (code.holds().isEmpty() && code.told().isEmpty()) continue; pieces++; slice(end, () -> { old = true; try { at((code.holds().isEmpty() ? code.told().values().iterator().next() : code.holds()).get(0)[0]); start(code); key = null; phase = 1; held(code); } finally { old = false; } }); return; }
+        for (var all : Arrays.asList(Mods.holders(), Mods.hearers())) if (all != null) for (var f : all) { var code = early.contains(f.getFileName()) ? null : Mods.of(f); if (code == null) continue; early.add(f.getFileName()); if (code.holds().isEmpty() && code.told().isEmpty()) continue; pieces++; slice(end, () -> aloof(true, () -> { at((code.holds().isEmpty() ? code.told().values().iterator().next() : code.holds()).get(0)[0]); start(code); key = null; phase = 1; held(code); })); return; }
         while (!out.isEmpty() && out.peek().getAsBoolean()) out.poll(); // (what those answered the server goes out now, as a player's does)
         if (pieces > 0 && took1 > HALF) ClaudeMod.LOGGER.info("[Claude client] ahead of his first window or key: {} piece(s) of the mods' own code run, {} ms of the server's in {} turn(s), {} ms the longest (Client.ahead)", pieces, took1 / 1_000_000, turns, most / 1_000_000); pieces = turns = 0; took1 = most = 0;
     }
@@ -361,7 +363,7 @@ final class Client implements Paper.World {
     /** Which way he goes by his keys, to his left and ahead, and whether he jumps or crouches: what his mods made of it. */
     float[] steps(float left, float ahead, boolean jump, boolean low) {
         var all = Mods.hearers(); if (all == null || all.isEmpty()) return null; Thing in = new Thing(INPUT); in.built = true; in.has.putAll(Map.of("leftImpulse", left, "forwardImpulse", ahead, "up", ahead > 0 ? 1 : 0, "down", ahead < 0 ? 1 : 0, "left", left > 0 ? 1 : 0, "right", left < 0 ? 1 : 0, "jumping", jump ? 1 : 0, "shiftKeyDown", low ? 1 : 0)); var was = Map.copyOf(in.has);
-        input = in; try { tells(new net.neoforged.neoforge.client.event.MovementInputUpdateEvent(p, null), false); } finally { input = null; } if (in.has.equals(was)) return null; for (String k : was.keySet()) if (in.has.get(k) instanceof Unknown) in.has.put(k, was.get(k));
+        input = in; try { aloof(true, () -> tells(new net.neoforged.neoforge.client.event.MovementInputUpdateEvent(p, null), false)); } finally { input = null; } if (in.has.equals(was)) return null; for (String k : was.keySet()) if (in.has.get(k) instanceof Unknown) in.has.put(k, was.get(k));
         return new float[] {((Number) in.has.get("leftImpulse")).floatValue(), ((Number) in.has.get("forwardImpulse")).floatValue(), ((Number) in.has.get("jumping")).intValue(), ((Number) in.has.get("shiftKeyDown")).intValue()};
     }
     private Thing input; private static final String INPUT = "net/minecraft/client/player/Input";
@@ -402,7 +404,7 @@ final class Client implements Paper.World {
     private Thing pen() { origin = new double[] {0, 0}; origins.clear(); pose = new Thing("com/mojang/blaze3d/vertex/PoseStack"); return new Thing("net/minecraft/client/gui/GuiGraphics"); }
 
     /** Does what the code asked for, in its order. false: one of them is still being looked at. */
-    boolean flush() { while (!out.isEmpty()) { if (!out.peek().getAsBoolean()) return false; out.poll(); listen(); } return true; }
+    boolean flush() { boolean[] done = {true}; aloof(false, () -> { while (done[0] && !out.isEmpty()) if (done[0] = out.peek().getAsBoolean()) { out.poll(); listen(); } }); return done[0]; } // (his click's, even where it is a step that comes to it)
     private void then(Runnable r) { out.add(() -> { r.run(); return true; }); }
     /** A message of his to the server, written down and read there as any player's is. */
     private void send(Object m) {

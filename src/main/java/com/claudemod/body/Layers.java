@@ -28,7 +28,7 @@ public final class Layers {
 
     /** From its lowest corner to its highest, and what stood there before where he knows it's another now. Called on the server's thread; the words come later. */
     public static CompletableFuture<String> box(ClaudeEntity g, BlockPos a, BlockPos b) {
-        List<Seen.Old> old = Body.of(g).seen.before(g.serverLevel(), a, b); BlockState[] kept = Body.of(g).seen.kept(g.serverLevel(), a, b); return Picture.cells(g, a, b).thenApply(s -> {
+        List<Seen.Old> old = Body.of(g).seen.before(g.serverLevel(), a, b); BlockState[] kept = Body.of(g).seen.kept(g.serverLevel(), a, b); return Picture.cells(g, a, b).thenApplyAsync(s -> {
             int far = 0; for (int i = 0; i < s.length; i++) if (s[i] == null && kept[i] != null) { s[i] = kept[i]; far++; }
             int w = b.getX() - a.getX() + 1, area = w * (b.getZ() - a.getZ() + 1); Map<String, Character> letters = new LinkedHashMap<>(); List<String> out = new ArrayList<>(); String was = null; int from = 0;
             for (int y = b.getY(); y >= a.getY() - 1; y--) { // (from the top down, as a wall stands; layers all of one thing together)
@@ -37,7 +37,7 @@ public final class Layers {
                 if (one != null) { if (was == null) from = y; was = one; } else if (n.length > 0) out.add("y " + y + layer(n, a, w, letters)); }
             return String.join("\n", out) + (letters.isEmpty() ? "" : "\n" + letters.entrySet().stream().map(e -> e.getValue() + " = " + e.getKey()).collect(Collectors.joining(", "))) + (far == 0 ? "" : "\n" + (far == s.length ? "All" : far) + " of these cells you don't see from here: they're as you last saw them.") + went(old.stream().filter(o -> !o.own() && o.when() != Seen.STANDS && (s[o.i()] == null ? o.sure() : !Seen.same(o.state(), s[o.i()]))).toList(), a, w, area, s.length)
                 + before("What stood there before you dug or built there yourself", old.stream().filter(o -> o.own() && (s[o.i()] == null || !Seen.same(o.state(), s[o.i()]))).toList(), a, w, area, s.length) + other(old.stream().filter(o -> !o.other().isEmpty() && s[o.i()] != null).toList());
-        });
+        }, Picture.HAND);
     }
 
     /** What went together stands together, the last of it first. (Main, 12-26: one list for a blast of a minute ago and what had gone two hours before) */
@@ -60,11 +60,11 @@ public final class Layers {
     /** The layer he stands on, 16 each way: what he sees of it. */
     public static CompletableFuture<String> ground(ClaudeEntity g) {
         BlockPos on = g.getOnPos(), a = on.offset(-16, 0, -16); int w = 33;
-        return Picture.cells(g, a, on.offset(16, 0, 16)).thenApply(s -> {
+        return Picture.cells(g, a, on.offset(16, 0, 16)).thenApplyAsync(s -> {
             String[] n = names(s, 0, w * w); Map<String, Integer> count = count(n); Integer no = count.remove(UNSEEN); if (count.isEmpty()) return ""; String most = most(count); count.remove(most);
             return "The layer you stand on, y " + on.getY() + ", as far as you see it, 16 each way: " + (count.isEmpty() ? "" : "mostly ") + most + count.keySet().stream().map(k -> { List<String> at = where(n, a, w, k);
                 return (at.size() < 5 ? k + " at " + String.join(", ", at) : k + " in " + count.get(k) + " cells, the nearest " + java.util.stream.IntStream.range(0, n.length).filter(i -> n[i].equals(k)).boxed().min(Comparator.comparingDouble(i -> Mth.square(i % w - 16) + Mth.square(i / w - 16))).map(i -> spot(a, w, i)).get()); }).collect(Collectors.joining("; ", count.isEmpty() ? "" : ", but ", "")) + (no == null ? "" : ". Not seen: " + no + " of its " + w * w + " cells") + ".";
-        });
+        }, Picture.HAND);
     }
 
     /** Whichever is shorter: what it mostly is, with where it isn't, or a map, a row per z. */
@@ -90,7 +90,9 @@ public final class Layers {
         return out;
     }
 
-    private static String[] names(BlockState[] s, int from, int many) { String[] out = new String[many]; for (int i = 0; i < many; i++) out[i] = name(s[from + i]); return out; }
+    private static String[] names(BlockState[] s, int from, int many) { String[] out = new String[many]; for (int i = 0; i < many; i++) out[i] = looks(s[from + i]); return out; }
+    /** What's there now, with how it looks: ripe, wet, lit. Not for what stood there before (a plant that has grown is no news), nor for the server's thread. */
+    private static String looks(BlockState s) { String n = name(s), more = s == null || s.isAir() ? "" : Picture.shows(s).collect(Collectors.joining(",")); return more.isEmpty() ? n : n.endsWith("]") ? n.substring(0, n.length() - 1) + "," + more + "]" : n + "[" + more + "]"; }
     /** As a line of a design has it: what isn't said is the block's default. Which way it faces is always said: north is the default of most, and nobody knows that by looking. */
     private static String name(BlockState s) { return name(s, p -> false); }
     /** What of it a hand decides on the thing it has set, and no click: with PlaceAim.CLICK all that a look tells of a block's state. */

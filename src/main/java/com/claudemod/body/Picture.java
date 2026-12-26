@@ -42,6 +42,8 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.level.dimension.BuiltinDimensionTypes;
@@ -63,7 +65,7 @@ public final class Picture {
     private static final int W = 640, H = 360;
     /** Half the height of what he sees, one block off: the game's own 70 degrees. */
     private static final double V = Math.tan(Math.toRadians(35));
-    private static final ExecutorService HAND = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "claude-picture"); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); return t; });
+    static final ExecutorService HAND = Executors.newSingleThreadExecutor(r -> { Thread t = new Thread(r, "claude-picture"); t.setDaemon(true); t.setPriority(Thread.MIN_PRIORITY); return t; });
 
     /** On the server's thread. The picture (a PNG) comes later. */
     public static CompletableFuture<byte[]> of(ClaudeEntity g, Vec3 way) {
@@ -145,6 +147,12 @@ public final class Picture {
     /** How a block looks: a whole cube or these boxes (six numbers each), its sides' colours, what the biome's tint is (grass, leaves, water or always the same), whether it's a plant of blades (what the game sets a bit off its middle), and how much light it gives, 0 to 15. */
     private record Look(BlockState of, boolean whole, float[] boxes, int[] sides, int tint, boolean blades, int glow) { }
     private static final Map<BlockState, Look> LOOKS = new IdentityHashMap<>(); private static final Look NONE = new Look(Blocks.AIR.defaultBlockState(), false, new float[0], new int[12], 0, false, 0);
+    /** What else of its state a player sees, each as the first value that looks like it: how ripe, how wet, lit or not. A number always, the rest where it isn't the default; how it joins what's beside it (north, up) isn't said. */
+    static java.util.stream.Stream<String> shows(BlockState s) { paints(); return s.getProperties().stream().filter(p -> !Layers.set(p) && net.minecraft.core.Direction.byName(p.getName()) == null).map(p -> shows(s, p)).filter(java.util.Objects::nonNull); }
+    private static <T extends Comparable<T>> String shows(BlockState s, Property<T> p) {
+        java.util.List<T> like = p.getPossibleValues().stream().filter(v -> { Look a = look(s), b = look(s.setValue(p, v)); return a.glow == b.glow && java.util.Arrays.equals(a.sides, b.sides); }).toList();
+        return like.size() == p.getPossibleValues().size() || !(p instanceof IntegerProperty) && like.contains(s.getBlock().defaultBlockState().getValue(p)) ? null : p.getName() + "=" + p.getName(like.get(0));
+    }
     private static Look look(BlockState s) {
         Look k = LOOKS.get(s); if (k != null) return k;
         if (s.getRenderShape() == RenderShape.INVISIBLE && !s.hasBlockEntity() && s.getFluidState().isEmpty()) k = NONE; // (a barrier)

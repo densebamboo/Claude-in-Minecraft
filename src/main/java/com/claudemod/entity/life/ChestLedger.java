@@ -202,6 +202,12 @@ public final class ChestLedger {
         return sb.toString();
     }
 
+    /** " In boxes you've opened: 3902 sand at 1 2 3 (4h ago)." of what he asks for, by his last look in each, the most first, three at most; "": none, or no item of that name (coop world, 12-26: he dug 71 sand out of the beach, with 3,902 in a chest he had opened). */
+    public static String holds(ClaudeEntity g, String name) {
+        ServerLevel level = (ServerLevel) g.level(); Predicate<ItemStack> want = com.claudemod.director.Knowledge.items(name.trim().replace(' ', '_')); List<Spot> all = want == null ? List.of() : where(g, level, want); if (all.isEmpty()) return "";
+        return " In boxes you've opened: " + String.join(", ", all.stream().sorted(java.util.Comparator.comparingInt(Spot::count).reversed()).limit(3).map(s -> { String who = Owners.whose(g, s.pos()); return s.count() + " " + name(s.item()) + " at " + com.claudemod.mind.Job.xyz(s.pos()) + " (" + (who == null ? "" : who + "'s, ") + ago(level.getGameTime() - entry(g, s.pos()).seen()) + ")"; }).toList()) + (all.size() > 3 ? " and in " + (all.size() - 3) + " more" : "") + ".";
+    }
+
     /** What a plan takes from his chests, said with where and how far: " (from my chests: 3 diamond at x, y, z, 160 blocks off)". */
     public static String fetchNote(ClaudeEntity g, ServerLevel level, Map<Item, Integer> draw) {
         if (draw == null || draw.isEmpty()) return "";

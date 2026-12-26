@@ -957,6 +957,24 @@ final class AbleStages {
             /give @s bucket
             use {"on":"~2.5 ~-0.2 ~0.5","with":"bucket"} => right-clicked water at .*water_bucket"""),
         // his own work comes last (main, 12-26 11:18: twelve logs, no place named, and the first three came out of a tree he had built): three steps off three logs he put there, fourteen off a grown one; then only his are left
+        // asked for a thing, he hears of what lies in the boxes he has opened, and not a word of one he hasn't (coop world, 12-26 12:56: 71 sand dug out of the beach, 3,902 in a chest)
+        Map.entry(3561, """
+            /fill ~-3 ~ ~-3 ~18 ~4 ~3 air
+            /fill ~-3 ~-1 ~-3 ~18 ~-1 ~3 stone
+            /clear @s
+            /give @s iron_shovel
+            /setblock ~2 ~ ~ chest{Items:[{Slot:0b,id:"minecraft:sand",count:64}]}
+            /setblock ~-2 ~ ~ chest{Items:[{Slot:0b,id:"minecraft:gravel",count:64}]}
+            /fill ~6 ~ ~-1 ~7 ~ ~1 sand
+            /give @s sand 1
+            store {"what":"sand","in":"~2 ~ ~"} => !CAN'T
+            look {"at":"sand"} => in sight at .*In boxes you've opened: 65 sand at \\S+ \\S+ \\S+ \\(just now\\)\\.
+            know sand => In boxes you've opened: 65 sand at
+            look {"at":"gravel"} => !boxes you've opened
+            know gravel => !boxes you've opened
+            look {"at":"east"} => !boxes you've opened
+            collect {"what":"sand","count":2} => !CAN'T
+            hears => In boxes you've opened: 65 sand at"""),
         Map.entry(3560, """
             /fill ~-2 ~ ~-3 ~18 ~4 ~3 air
             /fill ~-2 ~-1 ~-3 ~18 ~-1 ~3 stone

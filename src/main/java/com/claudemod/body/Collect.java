@@ -79,7 +79,7 @@ final class Collect implements Move {
     }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (had == null) { had = Stacks.on(g); began = g.tickCount; stood = Set.copyOf(Body.of(g).set.keySet()); }
+        if (had == null) { had = Stacks.on(g); began = g.tickCount; stood = Set.copyOf(Body.of(g).set.keySet()); String boxed = com.claudemod.entity.life.ChestLedger.holds(g, item.isEmpty() ? what : item).trim(); if (!boxed.isEmpty()) Body.tell(g, boxed, false); }
         for (long t = System.nanoTime(); ; ) { // (the next thing begins in the tick the last one ended)
             lie.removeIf(i -> { if (i.isAlive()) return false; handed += Job.took(g, i); return true; });
             int got = got(g); if (got >= count) return End.done("");

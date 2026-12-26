@@ -712,7 +712,7 @@ public final class Hands {
         { var mt = Knowledge.entity(name); if (mt != null) { String exp = com.claudemod.entity.life.Bestiary.line(g, mt); if (!exp.isEmpty()) card += " " + exp + "."; } }
         card += com.claudemod.mind.Mind.of(g).traded(Knowledge.item(name), card.contains(Knowledge.LISTS));
         { var it = Knowledge.item(name); if (it != null) { String r = com.claudemod.entity.life.Refusals.line(g, it); if (!r.isEmpty()) card += " " + r; } } // (an item: what the game said when he used it here, a pack's lock among them) // (a mob: what it has done to him, from his own record across worlds)
-        card = (card + ClientEcho.offer(g, name) + own).trim(); // (the pack's own lines last: they're lines)
+        card = (card + ClientEcho.offer(g, name) + com.claudemod.entity.life.ChestLedger.holds(g, name) + own).trim(); // (the pack's own lines last: they're lines)
         ClaudeMod.LOGGER.info("[Claude hands] look_up {}: {} (Hands.lookUp)", name, card);
         return card;
     }

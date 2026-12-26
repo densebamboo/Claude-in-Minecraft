@@ -571,6 +571,13 @@ final class AbleStages {
             hears => ^(?!.*is falling.*is falling)
             falls 0
             /fill ~2 ~ ~ ~2 ~2 ~ air"""),
+        // What a mod's screen draws out of a slot is told with the slots and nowhere else; what it asks for stays, though the same lies in a slot. (Main, 12-26: one chest three times over, up to 28,000 letters)
+        Map.entry(3567, """
+            /clear @s
+            /item replace entity @s weapon.offhand with othermod:till
+            use with othermod:till => OPEN: Till(?=[^.]*1 gold_ingot)(?![^.]*emerald)(?!.*TO PRESS[^.]*(emerald|tray)).*SLOTS: 0: 1 emerald
+            press slot 0 => clicked on slot 0
+            press close => No window is open"""),
         Map.entry(3473, """
             /summon marker ~ ~ ~ {Tags:["home"]}
             /clear @s

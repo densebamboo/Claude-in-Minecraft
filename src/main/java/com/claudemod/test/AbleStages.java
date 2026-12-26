@@ -6,6 +6,47 @@ import java.util.Map;
 final class AbleStages {
     private AbleStages() {}
     static final Map<Integer, String> ALL = Map.ofEntries(
+        // A line in the water: he stays at it till the float is pulled under, and pulls. (Before: `use` was over once the float lay still, and a bite is over before he has thought.)
+        Map.entry(3460, """
+            /clear @s
+            /fill ~1 ~-5 ~-6 ~14 ~-1 ~6 stone
+            /fill ~2 ~-4 ~-5 ~13 ~-1 ~5 water
+            /give @s fishing_rod[enchantments={levels:{"minecraft:lure":5}}]
+            wait 20
+            use {"on":"~3 ~-1 ~","with":"fishing_rod"} => ^(?!CAN'T).*your pack: .*\\+\\d
+            /execute if entity @e[type=fishing_bobber,distance=..40] => failed
+            use {"on":"~3 ~-1 ~","with":"fishing_rod","times":3} => ^(?!CAN'T).*3 bites.*\\+\\d
+            # the key alone is a press and no more; the line that's out from it is pulled in, and he casts again
+            key {"what":"use","at":"~3 ~-1 ~"} => there it stays
+            use {"on":"~3 ~-1 ~","with":"fishing_rod"} => ^(?!CAN'T).*1 bite, pulled in.*\\+\\d
+            # something quicker has his hand meanwhile, and the line is gone: once more
+            /item replace entity @s weapon.offhand with shield
+            cut use {"on":"~3 ~-1 ~","with":"fishing_rod"} => ^(?!CAN'T).*1 bite, pulled in.*\\+\\d
+            use {"on":"~1 ~-1 ~4","with":"fishing_rod"} => there it stays"""),
+        // A click where his crosshair is on a creature, a spyglass for as long as he says, and a mod's thrown thing in its own arc, once he has seen it fly. (Before: always the piece nearest his eyes; a whole minute; aimed straight.)
+        Map.entry(3461, """
+            /clear @s
+            /summon armor_stand ~2 ~ ~ {NoGravity:1b,ArmorItems:[{id:"iron_boots",count:1},{},{},{id:"iron_helmet",count:1}]}
+            wait 5
+            key {"what":"use","at":"~2.5 ~0.3 ~0.5"} => \\+1 iron_boots
+            key {"what":"hotbar.2"}
+            key {"what":"use","at":"~2.5 ~1.8 ~0.5"} => \\+1 iron_helmet
+            /kill @e[type=armor_stand]
+            /clear @s
+            key {"what":"hotbar.1"}
+            /give @s othermod:bolas 3
+            key {"what":"use","at":"~9 ~ ~"} => flew from
+            /kill @e[type=item]
+            key {"what":"use","at":"~9 ~ ~"} => flew from
+            /execute positioned ~9 ~ ~ if entity @e[type=item,distance=..1.3] => passed
+            /kill @e[type=item]
+            key {"what":"use","at":"~6 ~ ~3"} => flew from
+            /execute positioned ~6 ~ ~3 if entity @e[type=item,distance=..1.3] => passed
+            /clear @s
+            /give @s spyglass
+            /effect give @s luck 10
+            use {"with":"spyglass","hold":2} => right-clicked spyglass
+            /execute if entity @s[nbt={active_effects:[{id:"minecraft:luck"}]}] => passed"""),
         // What the game works out itself from what lies in the grid is written nowhere: he hears that, not that it can't be, and by hand it goes. (Before: "tipped_arrow isn't made in a crafting grid".)
         Map.entry(3464, """
             /clear @s

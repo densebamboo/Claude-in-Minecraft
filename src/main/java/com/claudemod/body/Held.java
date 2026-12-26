@@ -152,10 +152,10 @@ public final class Held implements Move {
         java.util.function.Predicate<BlockPos> solid = p -> !g.level().getBlockState(p).getCollisionShape(g.level(), p).isEmpty(); if (g.level().getBlockState(at).isAir()) return solid.test(at.below()) ? Vec3.atBottomCenterOf(at) : mid;
         return solid.test(at) && !solid.test(at.above()) && (g.getMainHandItem().getItem() instanceof EnderpearlItem || solid.test(at.relative(Direction.getNearest(eye.x - mid.x, 0, eye.z - mid.z)))) ? Vec3.atBottomCenterOf(at.above()) : mid;
     }
-    /** How what's in his hand leaves it: its pace, what it falls a tick, and by how many degrees over his crosshair. null: it doesn't fly, or straight on. (The game's own numbers. shortcut: thrown from a stand; and a mod's thing goes straight on till its numbers can be read, he hears where it came down.) */
+    /** How what's in his hand leaves it: its pace, what it falls a tick, and by how many degrees over his crosshair. null: it doesn't fly, or straight on. (The game's own numbers. shortcut: thrown from a stand; and a mod's thing goes straight on till he has seen one fly.) */
     private double[] flies(ItemStack s) {
         Item i = s.getItem(); if (i instanceof BowItem) return new double[] {Math.max(0.3, 3 * BowItem.getPowerForTime(hold)), 0.05, 0}; if (i instanceof CrossbowItem) return new double[] {3.15, 0.05, 0}; if (i instanceof TridentItem) return new double[] {2.5, 0.05, 0};
-        if (i instanceof ThrowablePotionItem) return new double[] {0.5, 0.05, -20}; if (i instanceof ExperienceBottleItem) return new double[] {0.7, 0.07, -20}; return i instanceof EnderpearlItem || i instanceof SnowballItem || i instanceof EggItem ? new double[] {1.5, 0.03, 0} : null;
+        if (i instanceof ThrowablePotionItem) return new double[] {0.5, 0.05, -20}; if (i instanceof ExperienceBottleItem) return new double[] {0.7, 0.07, -20}; return i instanceof EnderpearlItem || i instanceof SnowballItem || i instanceof EggItem ? new double[] {1.5, 0.03, 0} : Flown.SEEN.get(i);
     }
 
     // ------------------------------------------------------------------ what came of it

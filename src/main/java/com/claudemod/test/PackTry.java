@@ -351,7 +351,7 @@ final class PackTry {
             /give @s coal 2
             craft torch x8 => made 8 torch
             craft iron_ingot => short of 1 iron_block, or 9 iron_nugget.*smelting
-            craft glass => glass isn't made in a crafting grid.*smelting of sand
+            craft glass => no written recipe makes glass.*smelting of sand
             craft nosuchthing => nothing in this game is called
             /give @s milk_bucket
             /give @s milk_bucket
@@ -625,7 +625,7 @@ final class PackTry {
     private static List<String> steps; private static int at, since; private static Move move; private static ClaudeEntity him; private static boolean strict; private static long began; private static final List<String> wrong = new ArrayList<>();
 
     static boolean run(int n, int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        String own = STAGES.get(n); if (own == null && FILE == null) { ClaudeBodyTest.pass(stage, t, "nothing to try"); return true; }
+        String own = STAGES.getOrDefault(n, AbleStages.ALL.get(n)); if (own == null && FILE == null) { ClaudeBodyTest.pass(stage, t, "nothing to try"); return true; }
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); OtherModSends.RAN.clear(); begin(own); strict = own != null; lead(c); }
         if (t[0] == 10) { ClaudeBodyTest.hStart(c, h, level, mock, h.absolutePos(new BlockPos(2, 2, 8))); c.getInventory().selected = 0; }
         if (t[0] >= 30 && !step(c)) { ClaudeBodyTest.hEnd(c, level, h.absolutePos(new BlockPos(2, 2, 8))); Body.test = false; com.claudemod.mind.Mind.testHead = null; if (c.mind != null) c.mind.close(); c.mind = null; c.body = null; String no = wrong.size() + " of " + steps.size() + " lines: " + String.join(" ## ", wrong); if (strict && Boolean.getBoolean("claude.goOn") && !wrong.isEmpty()) ClaudeMod.LOGGER.error("[Claude test] FAIL {}: {}", n, no); else if (strict) ClaudeBodyTest.check(wrong.isEmpty(), no); // (-Dclaude.goOn=true: the next stage is run all the same)
@@ -699,7 +699,7 @@ final class PackTry {
                 if (on.startsWith("block ")) { String[] x = on.substring(6).split(" "); int[] at = new int[3]; for (int i = 0; i < 3; i++) at[i] = (x[i].startsWith("~") ? c.blockPosition().get(net.minecraft.core.Direction.Axis.values()[i]) : 0) + (x[i].equals("~") ? 0 : Integer.parseInt(x[i].replace("~", ""))); return Window.use(new BlockPos(at[0], at[1], at[2]), null, with, crouch, times, 0); }
                 return Window.use(null, null, with, crouch, times, 0); }
             default: { if (!rest.startsWith("{")) throw new IllegalArgumentException("no such line: " + line); int[] at = {c.getBlockX(), c.getBlockY(), c.getBlockZ()}, i = {0}; // (one spot at most: its three ~ in order)
-                Object o = Body.make(com.claudemod.mind.Mind.of(c), w[0], com.google.gson.JsonParser.parseString(java.util.regex.Pattern.compile("~(-?\\d*)").matcher(line.substring(w[0].length() + 1)).replaceAll(m -> "" + (at[i[0]++] + (m.group(1).isEmpty() ? 0 : Integer.parseInt(m.group(1)))))).getAsJsonObject()); if (o instanceof Move m) return m;
+                Object o = Body.make(com.claudemod.mind.Mind.of(c), w[0], com.google.gson.JsonParser.parseString(java.util.regex.Pattern.compile("~(-?\\d*(?:\\.\\d+)?)").matcher(line.substring(w[0].length() + 1)).replaceAll(m -> "" + (m.group(1).contains(".") ? new java.math.BigDecimal(at[i[0]++] + Double.parseDouble(m.group(1))).toPlainString() : (Object) (at[i[0]++] + (m.group(1).isEmpty() ? 0 : Integer.parseInt(m.group(1))))))).getAsJsonObject()); if (o instanceof Move m) return m;
                 return new Move() { @Override public End tick(ClaudeEntity g, Keys k) { return End.cant(o.toString()); } @Override public String now() { return line; } }; }
         }
     }

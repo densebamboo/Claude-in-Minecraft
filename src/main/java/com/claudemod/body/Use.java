@@ -52,6 +52,7 @@ final class Use implements Move {
     private boolean hung(ClaudeEntity g, Vec3 at) { return !any && g.level().getBlockState(BlockPos.containing(at)).is(net.minecraft.tags.BlockTags.CLIMBABLE) && Window.deep(g, g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(at)); }
     /** Not on the block's middle, but on that very point of it. */ private Vec3 point; Use at(Vec3 point) { this.point = point; return this; }
 
+    /** The one it was for took it. */ boolean took() { return hits > 0; }
     @Override public String now() { return way != null ? way.now() + " to use " + there : flown != null && flown.up() ? "watching what flew from your hand" : "using " + what + (cut > 0 ? ", broken off " + cut + " times: your hands were needed for something quicker" : ""); }
     @Override public End tick(ClaudeEntity g, Keys k) {
         Client c = Client.of(g);

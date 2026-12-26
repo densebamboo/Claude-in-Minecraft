@@ -177,7 +177,7 @@ public final class Paper {
         if (op == Opcodes.INVOKESTATIC) { if (runs(owner)) { begin(owner); M m = find(owner, name, desc); if (m != null) return shared(m, null, owner, name, desc, a); }
             return only(owner) ? w.client(null, owner, name, desc, a) : real(null, owner, name, desc, a); }
         if (on == null) throw new Thrown(new NullPointerException(owner + "." + name)); boolean up = op == Opcodes.INVOKESPECIAL;
-        if (on instanceof Fn f) { if (name.equals(f.sam)) return apply(f, a, Type.getReturnType(desc)); M m = find(f.itf, name, desc); if (m != null) return run(m, f, a); Object p = proxy(f); return p == null ? w.none(Type.getReturnType(desc)) : real(p, owner, name, desc, a); }
+        if (on instanceof Proxy && Proxy.getInvocationHandler(on) instanceof Stand s) on = s.f; if (on instanceof Fn f) { if (name.equals(f.sam)) return apply(f, a, Type.getReturnType(desc)); M m = find(f.itf, name, desc); if (m != null) return run(m, f, a); Object p = proxy(f); return p == null ? w.none(Type.getReturnType(desc)) : real(p, owner, name, desc, a); }
         if (on instanceof Thing t) { M m = find(up ? owner : t.cls, name, desc); if (m != null) return run(m, t, a); Object o = any(on, name, desc, a); if (o == NO) o = peep(t, owner, name, desc, a); return o != NO ? o : w.client(t, owner, name, desc, a); }
         M m = owner.startsWith("[") || on.getClass().isArray() ? null : find(up ? owner : Type.getInternalName(on.getClass()), name, desc);
         if (m != null && !m.is(Opcodes.ACC_NATIVE)) return shared(m, on, owner, name, desc, a); Fn f = w.asks(name) ? null : lambda(on, name); if (f != null) return apply(f, a, Type.getReturnType(desc));
@@ -254,12 +254,16 @@ public final class Paper {
 
     private Object proxy(Fn f) {
         if (f.proxy != null) return f.proxy; Class<?> k = real(f.itf); if (k == null || !k.isInterface()) return null;
-        InvocationHandler h = (self, m, a) -> { a = a == null ? new Object[0] : a;
+        return f.proxy = Proxy.newProxyInstance(k.getClassLoader() == null ? loader : k.getClassLoader(), new Class<?>[] {k}, new Stand(f));
+    }
+    /** What stands for such a piece where the server's own code calls it. Code on paper that gets it back runs the piece itself, never this: it knows none of what stands here, and held what came of it for a guess. */
+    private final class Stand implements InvocationHandler {
+        final Fn f; Stand(Fn f) { this.f = f; }
+        @Override public Object invoke(Object self, Method m, Object[] a) throws Throwable { a = a == null ? new Object[0] : a;
             if (m.getDeclaringClass() == Object.class) return switch (m.getName()) { case "equals" -> self == a[0]; case "hashCode" -> System.identityHashCode(self); default -> f.itf; };
             if (!m.getName().equals(f.sam)) return m.isDefault() ? InvocationHandler.invokeDefault(self, m, a) : null;
             for (int i = 0; i < a.length; i++) if (m.getParameterTypes()[i].isPrimitive()) a[i] = whole(a[i]);
-            Object r; within++; try { r = apply(f, a, Type.getType(m.getReturnType())); } finally { within--; } return m.getReturnType() == void.class ? null : given(r, m.getReturnType()) instanceof Object g && g != NO ? g : null; };
-        return f.proxy = Proxy.newProxyInstance(k.getClassLoader() == null ? loader : k.getClassLoader(), new Class<?>[] {k}, h);
+            Object r; within++; try { r = apply(f, a, Type.getType(m.getReturnType())); } finally { within--; } return m.getReturnType() == void.class ? null : given(r, m.getReturnType()) instanceof Object g && g != NO ? g : null; }
     }
 
     /** A call into what the server has too. */

@@ -28,6 +28,12 @@ final class OtherBus {
     /** What comes back from another thread he never knows. */
     private static Word later() { return (Word) java.util.concurrent.CompletableFuture.completedFuture((Object) Word.PASS).join(); }
 
+    /** One thing for each world, made by a piece of code whoever wants it handed in: it holds that piece, and calls it the first time somebody asks. */
+    static final class PerWorld<T> {
+        private final Map<net.minecraft.world.level.Level, T> all = new java.util.WeakHashMap<>(); private final java.util.function.Function<net.minecraft.world.level.Level, T> makes; PerWorld(java.util.function.Function<net.minecraft.world.level.Level, T> makes) { this.makes = makes; }
+        T get(net.minecraft.world.level.Level in) { T one = all.get(in); if (one == null) all.put(in, one = makes.apply(in)); return one; }
+    }
+
     enum Kind { YES_NO, NUMBER }
     static final class Gait {
         boolean moving, jumping; private final Map<String, Triple<Kind, Consumer<Object>, Supplier<Object>>> notes = Map.ofEntries(Map.entry("moving", Triple.of(Kind.YES_NO, o -> moving = (Boolean) o, () -> moving)), Map.entry("jumping", Triple.of(Kind.YES_NO, o -> jumping = (Boolean) o, () -> jumping)));

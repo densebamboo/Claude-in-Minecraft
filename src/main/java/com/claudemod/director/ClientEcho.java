@@ -335,8 +335,8 @@ public final class ClientEcho {
     }
 
     private static final Object NONE = new Object(); /** What came in a library's envelope, by its class: what its server does with it; NONE: still being read, "": nothing found. */ private static final Map<String, Object> letters = new java.util.concurrent.ConcurrentHashMap<>();
-    /** For the new body, whose client made that message by the mod's own code and conditions: why it isn't sent all the same (an operator's, or it can't be told); "" when it may be, null while it's still being read. asked: the server put up the screen it comes from. */
-    public static String barred(CustomPacketPayload p, boolean asked) { ResourceLocation id = p.type().id();
+    /** For the new body, whose client made that message by the mod's own code and conditions: why it isn't sent all the same (an operator's, or it can't be told); "" when it may be, null while it's still being read. asked: the server put up the screen it comes from. his: by a key, a button or a letter of his own, as any player at that spot sends it; then its server may move him or whoever, as it does for them. */
+    public static String barred(CustomPacketPayload p, boolean asked, boolean his) { ResourceLocation id = p.type().id();
         List<Message> all = messages(id.getNamespace()); if (all == null) return null; ClientCode.Told t = all.stream().filter(m -> m.id().equals(id)).map(Message::told).findFirst().orElse(null);
         if ((t == null || !t.handled()) && p.getClass().isRecord()) for (RecordComponent r : p.getClass().getRecordComponents()) try { // (a library's envelope: what's in it is the message)
             r.getAccessor().setAccessible(true); Object in = r.getAccessor().invoke(p); String n = in == null ? "" : in.getClass().getName().replace('.', '/'); if (!(in instanceof Record) || ClientCode.game(n)) continue; if (letters.get(n) instanceof ClientCode.Told l) { t = l; break; }
@@ -344,7 +344,7 @@ public final class ClientEcho {
             if (letters.get(n) == NONE) return null; } catch (ReflectiveOperationException | RuntimeException e) { /* (one that can't be opened: refused below) */ }
         if (t == null || !t.handled()) return "I can't find what its server does with it, so I can't tell that it's a player's to send";
         if (!t.operator().isEmpty()) return "its server does it only for an operator (" + t.operator() + ")"; if (!t.sets().isEmpty()) return "it runs a command or changes a setting of the server's (" + t.sets() + ")";
-        if (!t.moves().isEmpty()) return "its server puts somebody somewhere else by it (" + t.moves() + ")"; if (!t.lost().isEmpty()) return "I can't read all of what its server does with it (" + t.lost() + ")";
+        if (!his && !t.moves().isEmpty()) return "its server puts somebody somewhere else by it, and nothing you did asked for it (" + t.moves() + ")"; if (!t.lost().isEmpty()) return "I can't read all of what its server does with it (" + t.lost() + ")";
         return !asked && !t.gives().isEmpty() ? "its server hands out things by it, and no window or message of the server's put this screen up (" + t.gives() + ")" : "";
     }
     /** Why his client doesn't send that one from where he stands; null when a player's would. What can't be told is a no. */

@@ -67,7 +67,7 @@ final class PackTry {
             use block ~2 ~ ~ => Ledger
             press close => No window is open
             ran write""",
-        // A mod's key: its window opens, the charm goes in its slot. Another key's screen could give, set and jump: his client could send all four, and none goes out.
+        // A mod's key: its window opens, the charm goes in its slot. Another key's screen could give and set: his client could send all three, and none goes out.
         3113, """
             /give @s othermod:charm
             key nonsense => no key is called nonsense.*othermod
@@ -146,7 +146,7 @@ final class PackTry {
             ran
             /item replace entity @s weapon.mainhand with air
             key othermod cheat => Cheats
-            type rsgj => not sent.*set_rule.*not sent.*set_speed.*not sent.*grant.*not sent.*jump
+            type rsg => not sent.*set_rule.*not sent.*set_speed.*not sent.*grant
             ran
             press close => No window is open
             /setblock ~2 ~1 ~ othermod:dial

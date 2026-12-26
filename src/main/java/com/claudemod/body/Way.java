@@ -445,7 +445,7 @@ final class Way {
         for (int i = 0; i < 8; i++) {
             int dx = DX[i], dz = DZ[i], tx = x + dx, tz = z + dz; boolean diagonal = i > 3; double len = diagonal ? 1.4142 : 1; if ((c.wet || swims) && water(tx, y, tz) > water(x, y, z) && water(x, y, z) > 0) len *= AGAINST;
             if (diagonal && (c.low || !roomy(tx, y, z) || !roomy(x, y, tz))) continue; // (no corner in the way)
-            Cell t = cell(tx, y, tz), over = cell(tx, y + 1, tz); if (!swims && roof(tx, y, tz) < (diagonal ? Math.max(h, Math.max(cell(tx, y, z).floor, cell(x, y, tz).floor)) : h) + g.getDimensions(Pose.CROUCHING).height()) continue; // (at a corner he brushes what stands in it)
+            Cell t = cell(tx, y, tz), over = cell(tx, y + 1, tz); double brushed = diagonal ? Math.max(h, Math.max(cell(tx, y, z).floor, cell(x, y, tz).floor)) : h; if (!swims && roof(tx, y, tz) < brushed + g.getDimensions(Pose.CROUCHING).height()) continue; // (at a corner he brushes what stands in it)
             if (over.kind == Kind.STAND || over.kind == Kind.CLIMB) {
                 double rise = over.floor - h; boolean walk = rise <= 0.6 || t.stair;
                 if (rise <= 1.25 && (walk && !c.low && Math.min(rise, 0.5) <= head || up1 && !over.low) && (!diagonal || cell(tx, y + 1, z).open() && cell(x, y + 1, tz).open())) add(s, tx, y + 1, tz, over, pace * len + (walk ? 0 : 3));
@@ -456,7 +456,7 @@ final class Way {
                 case UNSEEN -> { if (feet(s) == y || !roofed(s, tx, y, tz)) add(s, tx, y, tz, t, pace * len); } // (beside the soul sand he stands on, under a floor or in a wall: he never sees that from there, and stood a second at each block of a wart field)
                 case STAND, SWIM, CLIMB -> { double rise = t.floor - h; if (t.lying && !(swims && (c.lying || flat && (water(x, y + 1, z) > 2 || cell(x, y - 1, z).kind == Kind.SWIM) /* (he only lies flat once his eyes are under, crouched 1.27 up) */))) { if (swims) tight = new BlockPos(tx, y, tz); continue; } if (rise <= (c.low ? 0.01 : Math.min(0.6, head)) || rise <= 1.25 && up1 && !t.low) add(s, tx, y, tz, t, (t.wet || t.kind == Kind.SWIM && !swims ? 2.5 * RUN : pace) * len + (rise > 0.6 ? 3 : 0)); }
                 case AIR -> {
-                    if (!c.low && !(diagonal && (web(tx, y - 1, z) || web(x, y - 1, tz))) /* (he brushes both corners on his way down) */) down(s, tx, tz, swims ? h + 1 : h /* (he floats at the top of it: 19.72, not 19, and half a heart was all he had) */, pace * len); // shortcut: crouched he holds on to an edge, so no way leads from under a low roof straight off one; worth it if such a place ever turns up
+                    if (!c.low && !(diagonal && (web(tx, y - 1, z) || web(x, y - 1, tz))) /* (he brushes both corners on his way down) */) down(s, tx, tz, swims ? h + 1 /* (he floats at the top of it: 19.72, not 19, and half a heart was all he had) */ : brushed /* (a slab there lifts him: he fell from half a block higher than told) */, pace * len); // shortcut: crouched he holds on to an edge, so no way leads from under a low roof straight off one; worth it if such a place ever turns up
                     if (!diagonal && c.kind == Kind.STAND && !c.wet && up1) leap(s, dx, dz, h);
                 }
                 default -> { }

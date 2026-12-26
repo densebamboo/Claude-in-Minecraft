@@ -189,11 +189,15 @@ final class OtherModClient {
         @Override public void render(GuiGraphics g, int x, int y, float part) { g.blit(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath("othermod", "panorama.png"), 0, 0, 0, 0, 176, 166); } }
     /** Its own screen where the game's stood: a list the wheel turns, and a click on a slot that's a sale. */
     static void till(OtherModSends.Till m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) {
-        var mc = Minecraft.getInstance(); if (mc.player.containerMenu.containerId == m.window() && mc.player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu c && mc.screen instanceof AbstractContainerScreen<?> s && s.getMenu() == c) mc.setScreen(new TillScreen(c, mc.player.getInventory(), s.getTitle(), m.coins()));
+        var mc = Minecraft.getInstance(); if (mc.player.containerMenu.containerId == m.window() && mc.player.containerMenu instanceof net.minecraft.world.inventory.MerchantMenu t) { mc.setScreen(new StallScreen(t, mc.player.getInventory(), mc.screen.getTitle(), m.coins())); return; }
+        if (mc.player.containerMenu.containerId == m.window() && mc.player.containerMenu instanceof net.minecraft.world.inventory.ChestMenu c && mc.screen instanceof AbstractContainerScreen<?> s && s.getMenu() == c) mc.setScreen(new TillScreen(c, mc.player.getInventory(), s.getTitle(), m.coins()));
     }
     /** Nothing in it says that no server uses it; but what it makes at its start fails to load there, by another mod's hook (StickMixin). */
     enum Chalk { Dust(null), Thick(new Stick()); final Stick of; Chalk(Stick s) { of = s; if (s == null) OtherModSends.RAN.add("chalk on the server"); } }
     static class Stick { int width() { return 3; } void draw(com.mojang.blaze3d.vertex.PoseStack p) {} }
+    /** The game's trading window with prices of its own, in its own money. */
+    static final class StallScreen extends AbstractContainerScreen<net.minecraft.world.inventory.MerchantMenu> { final int coins; StallScreen(net.minecraft.world.inventory.MerchantMenu m, Inventory inv, Component title, int coins) { super(m, inv, title); this.coins = coins; }
+        @Override protected void renderBg(GuiGraphics g, float part, int x, int y) { g.drawString(font, "You have " + coins, 8, 4, -1); int at = topPos + 25; for (var o : menu.getOffers()) { g.drawString(font, "" + o.getCostA().getCount() * 6, leftPos + 10, at, -1); g.renderItem(o.getResult(), leftPos + 40, at - 3); at += 20; } } }
     static final class TillScreen extends AbstractContainerScreen<net.minecraft.world.inventory.ChestMenu> { final int coins; int top; net.minecraft.client.gui.components.EditBox offer;
         TillScreen(net.minecraft.world.inventory.ChestMenu m, Inventory inv, Component title, int coins) { super(m, inv, title); this.coins = coins; }
         @Override public boolean keyReleased(int key, int code, int mods) { if (Minecraft.getInstance().options.keyUse.matches(key, code)) PacketDistributor.sendToServer(new OtherModSends.Deal("till", 1)); return super.keyReleased(key, code, mods); } // (stage 3520: nobody asks a screen that isn't up)

@@ -699,10 +699,10 @@ public final class Hands {
         if (PlaceCard.asksHere(asked(target(st)))) return PlaceCard.here(g, (ServerLevel) g.level());
         List<String> w = words(target(st));
         if (w.isEmpty()) return refuse("lookUp", "look_up", "look_up takes the name of an item, a block, a mob, a structure or a biome, or \"this place\"");
-        String name = String.join("_", w), card = Knowledge.card((ServerLevel) g.level(), name); // ("nether portal": the thing of that name)
+        String name = String.join("_", w), card = Knowledge.card((ServerLevel) g.level(), name, !com.claudemod.mind.Mind.of(g).ownPrices()); // ("nether portal": the thing of that name)
         { String adv = Knowledge.advancement(g, asked(target(st))); if (adv != null) card = card == null ? adv : card + " " + adv; } // (what a player reads on the advancements screen)
         { var all = Knowledge.itemsNamed(name); if (card != null && all.size() > 1) card += " Others go by that name too: " + String.join(", ", all.stream().skip(1).map(Knowledge::id).toList()) + "."; }
-        if (card == null && w.size() > 1) { name = w.get(0); card = Knowledge.card((ServerLevel) g.level(), name); // (no thing of the whole name: the game's text with those words, and the first word's thing if there is one)
+        if (card == null && w.size() > 1) { name = w.get(0); card = Knowledge.card((ServerLevel) g.level(), name, !com.claudemod.mind.Mind.of(g).ownPrices()); // (no thing of the whole name: the game's text with those words, and the first word's thing if there is one)
             String said = (Lore.search(w) + " " + Knowledge.modsWith(w)).trim(); if (!said.isEmpty()) { card = said + (card == null ? "" : " Of \"" + name + "\" alone: " + card); name = String.join(" ", w); } }
         { String its = ClientEcho.mod(g, String.join("_", w)); if (its != null) card = card == null ? its : card + " " + its; } // (a mod by its name: what its keys and value boxes do)
         { java.util.Set<String> ids = new java.util.HashSet<>(); String whole = String.join("_", w); var pi = Knowledge.item(whole); var pm = Knowledge.entity(whole); if (pi != null) ids.add(BuiltInRegistries.ITEM.getKey(pi).toString()); if (pm != null) ids.add(BuiltInRegistries.ENTITY_TYPE.getKey(pm).toString());
@@ -710,6 +710,7 @@ public final class Hands {
         String own = Modpack.on((ServerLevel) g.level(), String.join("_", w)); if (card == null && !own.isEmpty()) card = "";
         if (card == null) return refuse("lookUp", "look_up " + name, "nothing called that in this game" + Knowledge.like(w.get(0)) + (w.size() > 1 ? "" : (". " + Knowledge.modsWith(w)).replaceAll("^\\. $", "")));
         { var mt = Knowledge.entity(name); if (mt != null) { String exp = com.claudemod.entity.life.Bestiary.line(g, mt); if (!exp.isEmpty()) card += " " + exp + "."; } }
+        card += com.claudemod.mind.Mind.of(g).traded(Knowledge.item(name), card.contains(Knowledge.LISTS));
         { var it = Knowledge.item(name); if (it != null) { String r = com.claudemod.entity.life.Refusals.line(g, it); if (!r.isEmpty()) card += " " + r; } } // (an item: what the game said when he used it here, a pack's lock among them) // (a mob: what it has done to him, from his own record across worlds)
         card = (card + ClientEcho.offer(g, name) + own).trim(); // (the pack's own lines last: they're lines)
         ClaudeMod.LOGGER.info("[Claude hands] look_up {}: {} (Hands.lookUp)", name, card);

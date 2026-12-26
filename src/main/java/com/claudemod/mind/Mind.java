@@ -389,17 +389,40 @@ public final class Mind {
         var to = gate == net.minecraft.world.level.block.Blocks.NETHER_PORTAL ? net.minecraft.world.level.Level.NETHER : gate == net.minecraft.world.level.block.Blocks.END_PORTAL ? net.minecraft.world.level.Level.END : null; if (to == l.dimension()) to = net.minecraft.world.level.Level.OVERWORLD; var leads = to;
         var by = notes.stream().filter(n -> n.at != null && (n.at.dimension() == l.dimension() ? way.stream().anyMatch(p -> p.closerThan(n.at.pos(), 24)) : gate != null && (leads == null || leads == n.at.dimension()))).filter(n -> { Long was = passed.put(n, l.getGameTime()); return was == null || l.getGameTime() - was > 6000; }).map(Note::toString).toList(); return by.isEmpty() ? "" : " On your list about it: " + String.join("; ", by) + ".";
     }
-    /** What of the land stays with him over a restart: the last spot of each kind of block he saw, the places, what he left cooking. */
+    /** A trade window he has had open here: the day, whose, where, and each row with a thing in it as he read it. What a pack's own shops ask stands in none of the game's lists. (coop world, 12-26: `know` had a saddle at 6 emeralds, he passed it on, and the traders there take coins. Stage 3499) */
+    private record Stall(String who, List<String> rows) {}
+    /** The newest last. shortcut: the last 50 windows, several of one trader among them; one entry a trader when that's ever too few. */
+    private final List<Stall> stalls = new ArrayList<>(); private Object stall, drawn;
+    private static final java.util.regex.Pattern THING = java.util.regex.Pattern.compile("(?<![\\w:])\\d+ ([a-z0-9_.-]+(?::[a-z0-9_./-]+)?)");
+    /** That thing stands in that row; null: any thing. */
+    private static boolean holds(String row, Item it) { return THING.matcher(row).results().map(m -> net.minecraft.resources.ResourceLocation.tryParse(m.group(1))).anyMatch(id -> id != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(id).filter(i -> it == null || i == it).isPresent()); }
+    /** He reads a trade window: the game's own (drawn: null; all its rows each time), or a mod's, which comes a moment later in that one's place, and maybe shows a part of its rows at a time. */
+    public void stall(Object window, Object drawn, String who, List<String> words) {
+        List<String> rows = words.stream().filter(w -> holds(w, null)).toList(); if (rows.isEmpty()) return;
+        if (stall != window) { stalls.add(new Stall("day " + (g.level().getDayTime() / 24000 + 1) + ", " + who + " at " + Job.xyz(g.blockPosition()), new ArrayList<>())); if (stalls.size() > 50) stalls.remove(0); }
+        List<String> kept = stalls.get(stalls.size() - 1).rows; if (drawn == null || this.drawn != drawn) kept.clear(); stall = window; this.drawn = drawn; for (String r : rows) if (!kept.contains(r)) kept.add(r);
+    }
+    /** Not one trade window he has had open here had emeralds, the lists' money, in even half its rows. */
+    public boolean ownPrices() { return !stalls.isEmpty() && stalls.stream().noneMatch(s -> s.rows.stream().filter(r -> holds(r, net.minecraft.world.item.Items.EMERALD)).count() * 2 >= s.rows.size()); }
+    /** For `know`: what he read of that thing in trade windows here, the two newest; and if the lists have spoken, whether anything here bears them out. */
+    public String traded(Item it, boolean lists) {
+        List<String> saw = new ArrayList<>(); for (int i = stalls.size() - 1; it != null && i >= 0 && saw.size() < 2; i--) { Stall s = stalls.get(i); String r = String.join(" | ", s.rows.stream().filter(x -> holds(x, it)).limit(3).toList()); if (!r.isEmpty()) saw.add(s.who + ": \"" + r + "\""); }
+        String own = saw.isEmpty() ? "" : " In a trade window here you saw it: " + String.join("; ", saw) + "."; if (!lists) return own; if (stalls.isEmpty()) return " You've had no trade window open here yet."; if (!ownPrices()) return own.isEmpty() ? " You've seen it in no trade window here yet." : own;
+        Stall s = stalls.get(stalls.size() - 1); return own + " Those lists have their prices in emeralds, and no trade window you had open here did. The last, " + s.who + ": \"" + String.join(" | ", s.rows.stream().limit(4).toList()) + "\".";
+    }
+    /** What of the land stays with him over a restart: the last spot of each kind of block he saw, the places, what he left cooking, the trade windows he read. */
     public net.minecraft.nbt.CompoundTag keep() {
         var t = new net.minecraft.nbt.CompoundTag(); var fire = new net.minecraft.nbt.CompoundTag(); cooking.forEach((p, s) -> { var in = fire.getCompound(p.dimension().location().toString()); in.putString(p.pos().asLong() + "", s); fire.put(p.dimension().location().toString(), in); });
         kinds.forEach((w, m) -> { var saw = new net.minecraft.nbt.CompoundTag(); m.forEach((b, p) -> saw.putLong(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b).toString(), p.asLong())); var c = t.getCompound(w.location().toString()); c.put("saw", saw); t.put(w.location().toString(), c); });
         places.forEach((w, l) -> { var all = new net.minecraft.nbt.ListTag(); for (Place p : l) { var o = new net.minecraft.nbt.CompoundTag(); o.putString("what", p.what); o.putLong("at", p.at.asLong()); o.putBoolean("his", p.his); all.add(o); } var c = t.getCompound(w.location().toString()); c.put("places", all); t.put(w.location().toString(), c); });
         var own = new net.minecraft.nbt.ListTag(); for (Note n : notes) if (!n.everywhere) { var o = new net.minecraft.nbt.CompoundTag(); o.putString("text", n.text); if (n.at != null) { o.putString("in", n.at.dimension().location().toString()); o.putLong("at", n.at.pos().asLong()); } own.add(o); }
-        t.put("notes", own); t.put("cooking", fire); var talk = new net.minecraft.nbt.ListTag(); for (String s : since) talk.add(net.minecraft.nbt.StringTag.valueOf(s)); t.put("since", talk); return t;
+        var shops = new net.minecraft.nbt.ListTag(); for (Stall s : stalls) { var o = new net.minecraft.nbt.CompoundTag(); o.putString("who", s.who); var rows = new net.minecraft.nbt.ListTag(); for (String r : s.rows) rows.add(net.minecraft.nbt.StringTag.valueOf(r)); o.put("rows", rows); shops.add(o); }
+        t.put("stalls", shops); t.put("notes", own); t.put("cooking", fire); var talk = new net.minecraft.nbt.ListTag(); for (String s : since) talk.add(net.minecraft.nbt.StringTag.valueOf(s)); t.put("since", talk); return t;
     }
     public void back(net.minecraft.nbt.CompoundTag t) {
         for (var x : t.getList("notes", 10)) { var o = (net.minecraft.nbt.CompoundTag) x; notes.add(new Note(o.getString("text"), o.contains("at") ? net.minecraft.core.GlobalPos.of(world(o.getString("in")), BlockPos.of(o.getLong("at"))) : null, false)); } for (var x : t.getList("since", 8)) since.add(x.getAsString());
-        for (String k : t.getAllKeys()) { if (k.equals("notes") || k.equals("since")) continue; var c = t.getCompound(k); if (k.equals("cooking")) { for (String w : c.getAllKeys()) for (String p : c.getCompound(w).getAllKeys()) cooking.put(net.minecraft.core.GlobalPos.of(world(w), BlockPos.of(Long.parseLong(p))), c.getCompound(w).getString(p)); continue; }
+        for (var x : t.getList("stalls", 10)) { var o = (net.minecraft.nbt.CompoundTag) x; stalls.add(new Stall(o.getString("who"), new ArrayList<>(o.getList("rows", 8).stream().map(net.minecraft.nbt.Tag::getAsString).toList()))); }
+        for (String k : t.getAllKeys()) { if (k.equals("notes") || k.equals("since") || k.equals("stalls")) continue; var c = t.getCompound(k); if (k.equals("cooking")) { for (String w : c.getAllKeys()) for (String p : c.getCompound(w).getAllKeys()) cooking.put(net.minecraft.core.GlobalPos.of(world(w), BlockPos.of(Long.parseLong(p))), c.getCompound(w).getString(p)); continue; }
             var saw = c.getCompound("saw"); var m = kinds.computeIfAbsent(world(k), w -> new java.util.HashMap<>()); for (String b : saw.getAllKeys()) net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.parse(b)).ifPresent(x -> m.put(x, BlockPos.of(saw.getLong(b)))); // (a mod that's gone took its blocks along)
             for (var x : c.getList("places", 10)) { var o = (net.minecraft.nbt.CompoundTag) x; places.computeIfAbsent(world(k), w -> new ArrayList<>()).add(new Place(o.getString("what"), BlockPos.of(o.getLong("at")), o.getBoolean("his"))); } }
     }

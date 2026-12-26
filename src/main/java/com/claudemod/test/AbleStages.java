@@ -906,5 +906,27 @@ final class AbleStages {
             /setblock ~3 ~-1 ~ water
             wait 60
             /fill ~1 ~ ~ ~3 ~ ~ stone
-            look {"at":"water"} => You last saw flowing_water at"""));
+            look {"at":"water"} => You last saw flowing_water at"""),
+        // prices (coop world, 12-26 01:43: "sells 1 saddle for 6 emerald", by the game's lists, passed on in a pack whose traders take coins): the lists' word says it's theirs; a trader's window he has read counts more, and shows whose money is used here
+        Map.entry(3499, """
+            /kill @e[type=villager,distance=..30]
+            /summon villager ~2 ~ ~ {NoAI:1b,PersistenceRequired:1b,CustomName:'"Nell"',VillagerData:{profession:"minecraft:farmer",level:2,type:"minecraft:plains"},Offers:{Recipes:[{buy:{id:"minecraft:emerald",count:6},sell:{id:"minecraft:lily_of_the_valley",count:1},maxUses:12},{buy:{id:"minecraft:emerald",count:3},sell:{id:"minecraft:bread",count:4},maxUses:12}]}}
+            wait 40
+            know saddle => by the game's own lists: .*leatherworker \\(master\\) sells 1 saddle for 6 emerald.*You've had no trade window open here yet
+            know dirt => !trade window
+            /tag @s add othermod_stall
+            use {"on":"villager"} => OPEN: .*36, 1 lily_of_the_valley
+            press {"what":"close"}
+            know saddle => !6 emerald
+            know saddle => leatherworker \\(master\\) sells 1 saddle[;.] .*no trade window you had open here did.*day \\d+, Nell at .*36, 1 lily_of_the_valley
+            know lily_of_the_valley => In a trade window here you saw it: day \\d+, Nell at [^"]*"36, 1 lily_of_the_valley"
+            know leatherworker => by the game's own lists.*sells 1 saddle[;.]
+            know leatherworker => !for \\d+ emerald
+            saved Nell at => yes
+            /tag @s remove othermod_stall
+            use {"on":"villager"} => 6 emerald -> 1 lily_of_the_valley
+            press {"what":"close"}
+            know saddle => sells 1 saddle for 6 emerald.*You've seen it in no trade window here yet
+            know lily_of_the_valley => "6 emerald -> 1 lily_of_the_valley[^"]*"; day \\d+, Nell at [^"]*"36, 1 lily_of_the_valley"
+            /kill @e[type=villager,distance=..30]"""));
 }

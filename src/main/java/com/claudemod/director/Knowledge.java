@@ -445,18 +445,21 @@ public final class Knowledge {
     }
     private static String stack(ItemStack s) { return s.getCount() + " " + id(s); }
     private static String rank(Trade t) { return t.rank >= 1 && t.rank <= 5 ? RANKS[t.rank] : "rank " + t.rank; }
-    /** What villagers trade for an item, by the game's own tables: who sells it and for what (and what that same trade pays emeralds for), who takes it and what for; each trade's job block. "" with none. */
-    public static String tradesOf(ServerLevel level, Item item) {
+    /** What stands with every word out of the trade tables: a pack puts its own shops in their place, and the tables never hear of it. */
+    static final String LISTS = "by the game's own lists";
+    public static String tradesOf(ServerLevel level, Item item) { return tradesOf(level, item, true); }
+    /** What villagers trade for an item, by the game's own tables: who sells it and for what (and what that same trade pays emeralds for), who takes it and what for; each trade's job block. "" with none. Not priced: this world's traders ask something else (Mind.ownPrices). */
+    private static String tradesOf(ServerLevel level, Item item, boolean priced) {
         List<String> sell = new ArrayList<>(), buy = new ArrayList<>(); Set<String> whos = new LinkedHashSet<>();
         for (Trade t : trades(level)) {
-            if (t.gives.is(item) && sell.size() < 4) { sell.add("a " + t.who + " (" + rank(t) + ") sells " + stack(t.gives) + " for " + stack(t.takes) + (t.takes2.isEmpty() ? "" : " and " + stack(t.takes2))); whos.add(t.who); }
-            else if ((t.takes.is(item) || t.takes2.is(item)) && buy.size() < 4) { buy.add("a " + t.who + " (" + rank(t) + ") gives " + stack(t.gives) + " for " + stack(t.takes) + (t.takes2.isEmpty() ? "" : " and " + stack(t.takes2))); whos.add(t.who); }
+            if (t.gives.is(item) && sell.size() < 4) { sell.add("a " + t.who + " (" + rank(t) + ") sells " + stack(t.gives) + (!priced ? "" : " for " + stack(t.takes) + (t.takes2.isEmpty() ? "" : " and " + stack(t.takes2)))); whos.add(t.who); }
+            else if ((t.takes.is(item) || t.takes2.is(item)) && buy.size() < 4) { buy.add("a " + t.who + " (" + rank(t) + ") " + (!priced ? "takes it" : "gives " + stack(t.gives) + " for " + stack(t.takes) + (t.takes2.isEmpty() ? "" : " and " + stack(t.takes2)))); whos.add(t.who); }
         }
         if (sell.isEmpty() && buy.isEmpty()) return "";
         List<String> pays = new ArrayList<>(); // (how the seller is paid: what the same trade hands emeralds over for, the first ranks first)
-        if (!sell.isEmpty() && item != Items.EMERALD) for (Trade t : trades(level)) if (t.gives.is(Items.EMERALD) && t.takes2.isEmpty() && whos.contains(t.who) && pays.size() < 3) pays.add(stack(t.takes) + " to a " + t.who + " (" + rank(t) + ") for " + stack(t.gives));
+        if (priced && !sell.isEmpty() && item != Items.EMERALD) for (Trade t : trades(level)) if (t.gives.is(Items.EMERALD) && t.takes2.isEmpty() && whos.contains(t.who) && pays.size() < 3) pays.add(stack(t.takes) + " to a " + t.who + " (" + rank(t) + ") for " + stack(t.gives));
         List<String> jobs = new ArrayList<>(); for (String w : whos) if (jobBlocks.containsKey(w)) jobs.add("a " + w + "'s is " + jobBlocks.get(w));
-        return "Villagers trade it: " + String.join("; ", sell) + (sell.isEmpty() || buy.isEmpty() ? "" : "; ") + String.join("; ", buy) + (pays.isEmpty() ? "" : ". Emeralds come from the same trade: " + String.join("; ", pays))
+        return "Villagers trade it, " + LISTS + ": " + String.join("; ", sell) + (sell.isEmpty() || buy.isEmpty() ? "" : "; ") + String.join("; ", buy) + (pays.isEmpty() ? "" : ". Emeralds come from the same trade: " + String.join("; ", pays))
             + (jobs.isEmpty() ? "" : ". A villager's trade comes from its job block, and one with no job takes the trade of a free job block it can walk to " + JOB_TAKE + ": " + String.join(", ", jobs) + ". " + JOB_DRAW) + ". ";
     }
     private static final String JOB_TAKE = "(it has the job once it stands within 2 blocks of the block; one that can't walk, riding a minecart or a boat or boxed in, needs the block set down right beside it)";
@@ -501,7 +504,7 @@ public final class Knowledge {
         List<String> cards = new ArrayList<>();
         for (var x : level.registryAccess().registryOrThrow(Registries.ENCHANTMENT).holders().toList()) { String p = x.key().location().getPath(); if (cards.size() < 6 && w.contains(" " + p.replace('_', ' ') + " ")) cards.add(enchant(level, p)); } // shortcut: a name that is also a plain word ("power the lamp") brings its card along, upgrade when one misleads a reply
         for (var e : BuiltInRegistries.VILLAGER_PROFESSION.entrySet()) { String p = e.getKey().location().getPath(), q = " " + p.replace('_', ' ');
-            if (cards.size() < 8 && (w.contains(q + " ") || w.contains(q + "s "))) { String j = job(level, p); if (j != null) cards.add(j); } }
+            if (cards.size() < 8 && (w.contains(q + " ") || w.contains(q + "s "))) { String j = job(level, p, true); if (j != null) cards.add(j); } }
         return cards.isEmpty() ? "" : "WHAT THE GAME SAYS OF THE ENCHANTMENTS AND VILLAGER TRADES THEY NAMED (read off its data; say nothing of them that goes against it):\n" + String.join("\n", cards) + "\n";
     }
     /** The enchantments a librarian's enchanted book is drawn from, by the game's own sets. */
@@ -515,14 +518,14 @@ public final class Knowledge {
         return "With this world's villager trade rebalance its enchanted book is drawn by the villager's kind (its biome): " + String.join("; ", parts) + ". ";
     }
     /** look_up <a villager's trade> ("librarian"): its job block, what it can offer at each rank, and for an enchanted book the enchantments it is drawn from; off the game's tables. Null: no trade of that name. */
-    static String job(ServerLevel level, String name) {
+    static String job(ServerLevel level, String name, boolean priced) {
         List<Trade> all = trades(level); // shortcut: the standard tables, in a trade-rebalance world too (its own table differs in places); read the experimental table when a world with it on matters
         if (!jobBlocks.containsKey(name) && all.stream().noneMatch(t -> t.who.equals(name))) return null;
         List<String> lines = new ArrayList<>(); boolean book = false;
         for (Trade t : all) { if (!t.who.equals(name)) continue; book |= t.gives.is(Items.ENCHANTED_BOOK);
-            String l = rank(t) + ": " + (t.gives.is(Items.EMERALD) ? "takes " + stack(t.takes) + " for " + stack(t.gives) : "sells " + stack(t.gives) + " for " + stack(t.takes) + (t.takes2.isEmpty() ? "" : " and " + stack(t.takes2)));
+            String l = rank(t) + ": " + (t.gives.is(Items.EMERALD) ? "takes " + (priced ? stack(t.takes) + " for " + stack(t.gives) : id(t.takes)) : "sells " + stack(t.gives) + (!priced ? "" : " for " + stack(t.takes) + (t.takes2.isEmpty() ? "" : " and " + stack(t.takes2))));
             if (!lines.contains(l) && lines.size() < 30) lines.add(l); }
-        return name + ": a villager's trade (its job)" + (jobBlocks.containsKey(name) ? ", taken at its job block: " + jobBlocks.get(name) + " " + JOB_TAKE : "") + ". What it can offer, by rank (a villager holds a few of each rank's; prices vary): " + String.join("; ", lines) + ". " + (book ? bookDraw(level) : "") + JOB_DRAW + ".";
+        return name + ": a villager's trade (its job)" + (jobBlocks.containsKey(name) ? ", taken at its job block: " + jobBlocks.get(name) + " " + JOB_TAKE : "") + ". What it can offer " + LISTS + ", by rank (a villager holds a few of each rank's; prices vary): " + String.join("; ", lines) + ". " + (book ? bookDraw(level) : "") + JOB_DRAW + ".";
     }
 
     /** The trade a block gives a villager with no job ("" for a block that is no job block). */
@@ -584,12 +587,13 @@ public final class Knowledge {
     /** A step's target that names no item: said with what it is when the game knows it another way (a potion: how it's brewed). */
     public static String noItem(com.claudemod.entity.ClaudeEntity g, String target) { String b = brew((ServerLevel) g.level(), target); return "failed: no such item '" + target + "'" + (b == null ? "" : ": " + b + " (brew " + target + ")"); }
 
-    public static String card(ServerLevel level, String name) {
+    public static String card(ServerLevel level, String name) { return card(level, name, true); }
+    static String card(ServerLevel level, String name, boolean priced) {
         { String b = brew(level, name); if (b != null) return b; }
         Item item = item(name); Block block = block(name); EntityType<?> mob = entity(name);
         if (item == null && block != null && block.asItem() != Items.AIR) item = block.asItem();
         if (block == null && item instanceof BlockItem bi) block = bi.getBlock();
-        if (item == null && block == null && mob == null) { if (asksMods(name)) { String r = roster(level.getServer()); return r.isEmpty() ? "no mods: this is a vanilla game" : r.trim(); } String place = PlaceCard.about(level, name); if (place != null) return place; String mc = modCard(level, name); if (mc != null) return mc; String e = enchant(level, name); return e != null ? e : job(level, name); } // (no thing of that name: the mod list, a mod, an enchantment, a villager's trade)
+        if (item == null && block == null && mob == null) { if (asksMods(name)) { String r = roster(level.getServer()); return r.isEmpty() ? "no mods: this is a vanilla game" : r.trim(); } String place = PlaceCard.about(level, name); if (place != null) return place; String mc = modCard(level, name); if (mc != null) return mc; String e = enchant(level, name); return e != null ? e : job(level, name, priced); } // (no thing of that name: the mod list, a mod, an enchantment, a villager's trade)
         index(level);
         StringBuilder sb = new StringBuilder();
         if (item != null) {
@@ -621,7 +625,7 @@ public final class Knowledge {
             List<String> mobs = new ArrayList<>(); for (EntityType<?> e : fromMobs.getOrDefault(item, List.of())) if (mobs.size() < 6) mobs.add(id(e));
             if (!mobs.isEmpty()) sb.append("Dropped by ").append(String.join(", ", mobs)).append(". ");
             if (!uses.isEmpty()) sb.append("Used to make ").append(String.join(", ", uses)).append(". ");
-            sb.append(tradesOf(level, item));
+            sb.append(tradesOf(level, item, priced));
         }
         if (block != null) {
             BlockState s = block.defaultBlockState();

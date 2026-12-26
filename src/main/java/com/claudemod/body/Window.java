@@ -86,10 +86,10 @@ public final class Window {
     static boolean few(ClaudeEntity g) { return g.containerMenu.slots.stream().filter(s -> s.container != g.getInventory()).count() < 9; }
     private static String see(ClaudeEntity g) {
         Client c = Client.of(g); AbstractContainerMenu m = menu(g); if (m == null && c.screen == null) return Hud.sign(g).isEmpty() ? "" : "OPEN: " + Hud.sign(g);
-        StringBuilder b = new StringBuilder("OPEN: "); if (c.screen != null) { List<Client.Spot> spots = new ArrayList<>(); List<String> words = c.draw(spots); b.append(words.isEmpty() ? "a screen with nothing written on it (what's only drawn there can't be shown to you)" : String.join(" | ", words).replace(Client.DARK, "?"));
+        StringBuilder b = new StringBuilder("OPEN: "); if (c.screen != null) { List<Client.Spot> spots = new ArrayList<>(); List<String> words = c.draw(spots); if (m instanceof MerchantMenu) com.claudemod.mind.Mind.of(g).stall(m, c.screen, name(c, m), words); b.append(words.isEmpty() ? "a screen with nothing written on it (what's only drawn there can't be shown to you)" : String.join(" | ", words).replace(Client.DARK, "?"));
             Set<String> can = new LinkedHashSet<>(), grey = new LinkedHashSet<>(), box = new LinkedHashSet<>(); for (Client.Spot s : spots) (s.box() ? box : s.grey() ? grey : can).add(row(s, spots) + (s.box() ? ": \"" + (s.it().has.get("value") instanceof String v ? v : "") + "\"" : ""));
             if (!can.isEmpty()) b.append(". TO PRESS: ").append(String.join(" | ", can)); if (c.clicks()) b.append(". What's written there can be pressed too"); if (!grey.isEmpty()) b.append(". Greyed out: ").append(String.join(" | ", grey)); if (!box.isEmpty()) b.append(". TO TYPE IN: ").append(String.join(" | ", box)); }
-        else b.append(name(c, m));
+        else { b.append(name(c, m)); if (m instanceof MerchantMenu) com.claudemod.mind.Mind.of(g).stall(m, null, name(c, m), List.of(more(g, m).split(" \\| |: "))); }
         if (c.over()) return b.append(". That lies over another window that's open too, ").append(name(c, m)).append(": what's in that one can't be seen or used from here, and closing closes both").toString();
         if (m != null) { b.append(slots(g, m)).append(more(g, m)); laid(g, c, m); } if (m != null && !m.getCarried().isEmpty()) b.append(". On your cursor: ").append(Stacks.say(m.getCarried())); return b.append(". You have ").append(g.experienceLevel).append(" level(s)").toString();
     }

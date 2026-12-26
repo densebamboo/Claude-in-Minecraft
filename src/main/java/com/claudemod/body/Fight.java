@@ -229,7 +229,7 @@ public final class Fight implements Move {
 
     // ---- his bow ----
     private int looked; private void by(boolean arrow, String why) { if (shoots != arrow) com.claudemod.ClaudeMod.LOGGER.info("[Claude body] the {} at {}, he at {}: by {} now, {} (Fight.by)", name(), Keys.part(p.getEyePosition(), foe).position(), p.position(), arrow ? "bow" : "hand", why); shoots = arrow; }
-    private int bowSlot() { int s = p.getInventory().selected; if (p.getInventory().getItem(s).getItem() instanceof BowItem) return s; for (int i = 0; i < 36; i++) if (p.getInventory().getItem(i).getItem() instanceof BowItem) return i; return -1; }
+    private int bowSlot() { return Place.slot(p, t -> t.getItem() instanceof BowItem); }
     private boolean arrows() { int s = bowSlot(); return s >= 0 && !p.getProjectile(p.getInventory().getItem(s)).isEmpty(); }
     private End shoot(Keys k) {
         if (!arrows()) { if (bow == null) { by(false, "no arrows"); apart = 0; return null; } return End.cant((bowSlot() < 0 ? "you have no bow" : "you're out of arrows") + "; the " + name() + " is at " + at(foe.position()) + (killed > 0 ? "; killed " + tally() : "")); }

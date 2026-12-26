@@ -292,7 +292,12 @@ public final class Window {
         /** By hand, onto that one slot. false: the rest of it in the next tick. */
         private boolean lays(ClaudeEntity g, long since) { String did = now.go(g, m, item, since); if (did == null) return false; now = null; (did.startsWith("!") ? no : in).add(did.startsWith("!") ? did.substring(1) : did); return true; }
     }
-    private static int mine(ClaudeEntity g, AbstractContainerMenu m, String item) { for (int i = 0; i < m.slots.size(); i++) { Slot s = m.getSlot(i); if (s.container == g.getInventory() && Stacks.is(s.getItem(), item) && s.mayPickup(g)) return i; } return -1; }
+    private static int mine(ClaudeEntity g, AbstractContainerMenu m, String item) { return mine(g, m, s -> Stacks.is(s, item)); }
+    /** The window's slot with such a thing of his in it, -1: none; what's in his other hand, which few windows have a slot for, comes into his pack first: F over a slot, an empty one if there is one. */
+    static int mine(ClaudeEntity g, AbstractContainerMenu m, java.util.function.Predicate<ItemStack> is) {
+        int free = -1; for (int i = 0; i < m.slots.size(); i++) { Slot s = m.getSlot(i); if (s.container != g.getInventory() || !s.mayPickup(g)) continue; if (is.test(s.getItem())) return i; if (s.getContainerSlot() < 36 && (free < 0 || !s.hasItem() && m.getSlot(free).hasItem())) free = i; }
+        if (free < 0 || !is.test(g.getOffhandItem())) return -1; click(g, m, free, Place.OTHER, ClickType.SWAP); return is.test(m.getSlot(free).getItem()) ? free : -1;
+    }
     /** By hand, on that slot; "!" and why: it stayed with him; null: that was a tick's work, and there's more of it. A slot that takes nothing may still mark what's clicked on it, so the click is made and looked at. */
     static String into(ClaudeEntity g, AbstractContainerMenu m, String item, int at, int n) { return new Into(at, n).go(g, m, item, System.nanoTime()); }
     private static final class Into {

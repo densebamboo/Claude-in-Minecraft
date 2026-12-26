@@ -17,7 +17,7 @@ final class Each implements Move {
     @Override public int got() { return took; }
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (had == null) had = Job.names(g);
-        if (use == null) { boolean out = !tried.isEmpty() && with != null && !with.isEmpty() && g.getInventory().items.stream().noneMatch(s -> Stacks.is(s, with)); Entity e = took >= want || out ? null : Hand.all(g, kind).stream().filter(x -> !tried.contains(x)).findFirst().orElse(null); if (e == null) return over(g, out); tried.add(e); use = new Use(null, e, with, crouch, times, hold); }
+        if (use == null) { boolean out = !tried.isEmpty() && with != null && !with.isEmpty() && Place.has(g).stream().noneMatch(s -> Stacks.is(s, with)); Entity e = took >= want || out ? null : Hand.all(g, kind).stream().filter(x -> !tried.contains(x)).findFirst().orElse(null); if (e == null) return over(g, out); tried.add(e); use = new Use(null, e, with, crouch, times, hold); }
         End e = use.tick(g, k); if (e == null) return null; if (use.took()) took++; else last = e.says(); use = null; return null;
     }
     private End over(ClaudeEntity g, boolean out) {

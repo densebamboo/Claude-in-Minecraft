@@ -33,7 +33,7 @@ final class Pack {
         Throw(String what, int count, Player who, Supplier<BlockPos> to) { this.what = what; kinds = what.strip().split("\\s*,\\s*"); left = this.count = count; this.who = who; this.to = to; }
         @Override public String now() { return walk != null ? walk.now() + " to throw " + what : "throwing " + what; }
         @Override public End tick(ClaudeEntity g, Keys k) {
-            String kind = kinds[at]; int slot = Place.slot(g, t -> Dig.named(t, kind)), on = slot >= 0 || any ? -1 : worn(g, kind);
+            String kind = kinds[at]; int slot = Place.slot(g, t -> Dig.named(t, kind)), on = slot == Place.OTHER ? 45 : slot >= 0 || any ? -1 : worn(g, kind);
             if (stays) return End.cant("the game doesn't let you drop your " + kind + (out.isEmpty() ? "" : "; what you named before it is out"));
             if (slot < 0 && on < 0) { if (!any) none.add(kind); left = 0; } // (all of it is out: what comes back isn't thrown again)
             if (left <= 0 && at + 1 < kinds.length) { at++; left = count; any = false; return null; } if (left <= 0 && out.isEmpty()) return End.cant("there's no " + String.join(", no ", none) + " on you");
@@ -48,14 +48,14 @@ final class Pack {
             else if (to != null && (g.position().distanceTo(Vec3.atBottomCenterOf(to.get())) > 3.2 || !free(g, g.position()))) { if (walk == null) walk = new Walk(to, 2.5, v -> free(g, v), false); End e = walk.tick(g, k); return e == null || e.ok() ? null : e; }
             walk = null; if (to == null && side == null) { Vec3 f = Vec3.directionFromRotation(0, g.getYRot()); side = java.util.stream.Stream.of(f, f.reverse(), f.yRot((float) Math.PI / 2), f.yRot((float) -Math.PI / 2)).filter(s -> { Vec3 at = rests(g, Dig.eye(g, g.position()).add(0, -0.3, 0), s.scale(0.3).add(0, 0.1, 0)); return at == null || !back(g, g.position(), at) && g.level().getFluidState(BlockPos.containing(at)).isEmpty(); }).findFirst().orElse(f); } // (at a tunnel's end it fell back to his feet, and he had it all again)
             if (on < 0) k.slot = slot; k.exact = true; k.look = who != null ? who.getEyePosition() : to != null ? g.getEyePosition().add(Vec3.directionFromRotation(down, Keys.yaw(Vec3.atCenterOf(to.get()).subtract(g.position())))) : g.getEyePosition().add(side); // (level it lies 3.3 off, and past a furnace he sets down two off: that would push it back to him)
-            k.work = () -> { any = true; if (on >= 0) { Window.click(g, g.inventoryMenu, on, 1, net.minecraft.world.inventory.ClickType.THROW); stays = g.inventoryMenu.getSlot(on).hasItem(); left = 0; mine(g); return; } int had = g.getMainHandItem().getCount(); if (!g.drop(left >= had)) { stays = true; return; } left -= had - g.getMainHandItem().getCount(); kept = has(g); g.swing(InteractionHand.MAIN_HAND); mine(g); }; // (Q, a tick each; with Ctrl the whole stack)
+            k.work = () -> { any = true; if (on >= 0) { var s = g.inventoryMenu.getSlot(on); int was = s.getItem().getCount(); Window.click(g, g.inventoryMenu, on, left >= was ? 1 : 0, net.minecraft.world.inventory.ClickType.THROW); int gone = was - s.getItem().getCount(); stays = gone == 0; left -= gone; kept = has(g); mine(g); return; } int had = g.getMainHandItem().getCount(); if (!g.drop(left >= had)) { stays = true; return; } left -= had - g.getMainHandItem().getCount(); kept = has(g); g.swing(InteractionHand.MAIN_HAND); mine(g); }; // (Q, a tick each; with Ctrl the whole stack)
             return null;
         }
         /** What he has just thrown is out there. */
         private void mine(ClaudeEntity g) { out.addAll(g.level().getEntitiesOfClass(ItemEntity.class, g.getBoundingBox().inflate(1), e -> e.getAge() == 0 && e.getOwner() == g && !out.contains(e))); }
-        /** The slot of his own window where he wears that or has it in his other hand; -1: he doesn't. */
-        private static int worn(ClaudeEntity g, String kind) { for (int i : new int[] {45, 5, 6, 7, 8}) if (Dig.named(g.inventoryMenu.getSlot(i).getItem(), kind)) return i; return -1; }
-        private int has(ClaudeEntity g) { return g.getInventory().items.stream().filter(t -> java.util.Arrays.stream(kinds).anyMatch(n -> Dig.named(t, n))).mapToInt(net.minecraft.world.item.ItemStack::getCount).sum(); }
+        /** The slot of his own window where he wears that; -1: he doesn't. */
+        private static int worn(ClaudeEntity g, String kind) { for (int i : new int[] {5, 6, 7, 8}) if (Dig.named(g.inventoryMenu.getSlot(i).getItem(), kind)) return i; return -1; }
+        private int has(ClaudeEntity g) { return Place.has(g).stream().filter(t -> java.util.Arrays.stream(kinds).anyMatch(n -> Dig.named(t, n))).mapToInt(net.minecraft.world.item.ItemStack::getCount).sum(); }
         /** Nothing between his eyes from there and them, or it falls back at his feet. */
         private boolean free(ClaudeEntity g, Vec3 from) {
             var h = g.level().clip(new net.minecraft.world.level.ClipContext(Dig.eye(g, from), who.getEyePosition(), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g)); return h.getType() == net.minecraft.world.phys.HitResult.Type.MISS;
@@ -97,11 +97,12 @@ final class Pack {
         @Override public String now() { return "taking " + (what.isEmpty() ? "nothing" : what) + " in your " + (other ? "other " : "") + "hand"; }
         @Override public End tick(ClaudeEntity g, Keys k) {
             var inv = g.getInventory(); ItemStack in = other ? g.getOffhandItem() : g.getMainHandItem(); boolean has = Dig.named(in, what); int slot = Place.slot(g, t -> Dig.named(t, what)), fresh = -1; ItemStack first = has ? in : slot < 0 ? ItemStack.EMPTY : inv.getItem(slot);
-            for (int i = 0, worn = first.getDamageValue(); i < 36; i++) if (inv.getItem(i).getDamageValue() < worn && like(first, inv.getItem(i))) { fresh = i; worn = inv.getItem(i).getDamageValue(); }
+            int worn = first.getDamageValue(); for (int i : Place.SLOTS) if (inv.getItem(i).getDamageValue() < worn && like(first, inv.getItem(i))) { fresh = i; worn = inv.getItem(i).getDamageValue(); }
             if (has && (fresh < 0 || tried)) { var more = java.util.stream.Stream.concat(inv.items.stream(), inv.offhand.stream()).filter(t -> t != in && t.isDamageableItem() && Dig.named(t, what)).map(Stacks::say).toList(); return End.done("your " + (other ? "other hand" : "hand") + ": " + Stacks.say(in) + (more.isEmpty() ? "" : (in.isDamaged() ? "" : ", " + in.getMaxDamage() + " uses left") + "; also on you: " + String.join(", ", more))); }
             if (tried) return End.cant("the game doesn't let you change hands with that");
-            if (fresh >= 0) slot = fresh; boolean off = Dig.named(g.getOffhandItem(), what); if (slot < 0 && !off) return End.cant(what.isEmpty() ? "your pack is full: no empty hand" : "there's no " + what + " on you");
-            if (slot >= 0) k.slot = slot; if (slot < 0 || other) k.work = () -> { tried = true; g.connection.handlePlayerAction(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN)); }; // (F)
+            int from = fresh >= 0 ? fresh : slot; if (from < 0) return End.cant(what.isEmpty() ? "your pack is full: no empty hand" : "there's no " + what + " on you");
+            if (other) k.work = () -> { tried = true; var m = g.containerMenu; m.findSlot(inv, from).ifPresent(i -> Window.click(g, m, i, Place.OTHER, net.minecraft.world.inventory.ClickType.SWAP)); }; // (F over it in his open pack: his hand stays as it is. Through his hand it left him with the shield in it instead of the hammer he was about to use, main 12-25 23:53)
+            else if (from != Place.OTHER) k.slot = from; else k.work = () -> { tried = true; g.connection.handlePlayerAction(new ServerboundPlayerActionPacket(ServerboundPlayerActionPacket.Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN)); }; // (F)
             return null;
         }
     }

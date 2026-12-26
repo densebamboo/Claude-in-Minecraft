@@ -32,7 +32,7 @@ final class Fly implements Move {
 
     @Override public String now() { return "flying to " + Job.xyz(to.get()); }
     @Override public End tick(ClaudeEntity g, Keys k) {
-        BlockPos at = to.get(); if (goal == null || !at.equals(named) || g.tickCount % 10 == 0) { named = at; goal = ground(g, at); } Vec3 p = g.position(), way = Vec3.atBottomCenterOf(goal).subtract(p); double d = way.horizontalDistance(), h = Math.max(0.1, p.y - goal.getY()); float there = Ride.yaw(way); int slot = rocket(g); int more = g.getInventory().items.stream().filter(Fly::rocket).mapToInt(ItemStack::getCount).sum(); had = Math.max(had, more); String on = had == more ? "" : ", " + (had - more) + " firework rocket(s) used";
+        BlockPos at = to.get(); if (goal == null || !at.equals(named) || g.tickCount % 10 == 0) { named = at; goal = ground(g, at); } Vec3 p = g.position(), way = Vec3.atBottomCenterOf(goal).subtract(p); double d = way.horizontalDistance(), h = Math.max(0.1, p.y - goal.getY()); float there = Ride.yaw(way); int slot = rocket(g); int more = Place.has(g).stream().filter(Fly::rocket).mapToInt(ItemStack::getCount).sum(); had = Math.max(had, more); String on = had == more ? "" : ", " + (had - more) + " firework rocket(s) used";
         if (g.mayFly() && !g.isFallFlying()) return hover(g, k, way, d);
         if (!g.isFallFlying()) {
             boolean stands = g.onGround() || g.isInWater(); double far = reach(0.28, 0, h + 1.2, 0); boolean short_ = far + within < d; if (flew && stands) { if (d <= within) return End.done("you're down at " + Job.xyz(g.blockPosition()) + on); com.claudemod.ClaudeMod.LOGGER.info("[Claude body] down at {}, {} beside it: named {}, aimed at {}, that ground seen {}, land there {} (Fly.tick)", Job.xyz(g.blockPosition()), Math.round(d), Job.xyz(at), Job.xyz(goal), Way.seen(g, goal.below()), FarSight.there(g.level(), at, at)); if (++downs > 5 || short_ && (slot < 0 || d < 80)) return End.cant("you came down at " + Job.xyz(g.blockPosition()) + ", " + Math.round(d) + " short of it" + on); flew = false; tries = 0; } // (on a roof or a hilltop: off again)
@@ -94,6 +94,6 @@ final class Fly implements Move {
         v[0] = (v[0] + (x * pace - v[0]) * 0.1) * 0.99; v[1] *= 0.98; v[2] = (v[2] + (z * pace - v[2]) * 0.1) * 0.99;
     }
     /** One that only pushes: with a star in it, it goes off in his face. */
-    private static int rocket(ClaudeEntity g) { var inv = g.getInventory(); if (rocket(inv.getSelected())) return inv.selected; for (int i = 0; i < 36; i++) if (rocket(inv.items.get(i))) return i; return -1; }
+    private static int rocket(ClaudeEntity g) { return Place.slot(g, t -> rocket(t)); }
     private static boolean rocket(ItemStack s) { var f = s.get(DataComponents.FIREWORKS); return s.is(Items.FIREWORK_ROCKET) && (f == null || f.explosions().isEmpty()); }
 }

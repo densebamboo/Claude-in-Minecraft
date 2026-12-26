@@ -762,5 +762,130 @@ final class AbleStages {
             wait 5
             key {"what":"attack; attack","at":"iron golem"} => struck the iron golem.*struck the iron golem
             /kill @e[type=iron_golem]
-            /kill @e[type=marker]"""));
+            /kill @e[type=marker]"""),
+        // What's in his other hand is on him too, for every job (the coop world, 12-25 23:38: "there's no iron_pickaxe on you", twice, and he held it there): he takes it over as F does, a window gets it out of there, and what he had in his hand is in the other one then. What he spares, and a shield nobody named, stay where they are.
+        Map.entry(3487, """
+            /clear @s
+            /fill ~-4 ~ ~-4 ~4 ~4 ~4 air
+            /setblock ~2 ~ ~ diamond_ore
+            /item replace entity @s weapon.mainhand with stone_pickaxe
+            /item replace entity @s weapon.offhand with iron_pickaxe
+            dig {"at":"~2 ~ ~","with":"iron_pickaxe"} => diamond
+            /execute if items entity @s weapon.mainhand iron_pickaxe => Test passed
+            /execute if items entity @s weapon.offhand stone_pickaxe => Test passed
+            /item replace entity @s weapon.mainhand with stone_pickaxe
+            /item replace entity @s weapon.offhand with iron_pickaxe
+            /setblock ~2 ~ ~ diamond_ore
+            dig {"at":"~2 ~ ~"} => !gives nothing
+            /execute if items entity @s weapon.offhand stone_pickaxe => Test passed
+            /item replace entity @s weapon.mainhand with stone_pickaxe
+            /item replace entity @s weapon.offhand with iron_pickaxe
+            stance {"spare":["iron_pickaxe"]}
+            /setblock ~2 ~ ~ iron_ore
+            dig {"at":"~2 ~ ~"} => raw_iron
+            /execute if items entity @s weapon.offhand iron_pickaxe => Test passed
+            /item replace entity @s weapon.mainhand with iron_pickaxe
+            /item replace entity @s weapon.offhand with stone_pickaxe
+            /setblock ~2 ~ ~ iron_ore
+            dig {"at":"~2 ~ ~"} => raw_iron
+            /execute if items entity @s weapon.offhand iron_pickaxe => Test passed
+            stance {"spare":[]}
+            /clear @s
+            /item replace entity @s weapon.offhand with shield
+            /setblock ~2 ~ ~ dirt
+            dig {"at":"~2 ~ ~"} => dirt
+            /execute if items entity @s weapon.offhand shield => Test passed
+            /kill @e[type=item]
+            /clear @s
+            /item replace entity @s weapon.mainhand with stone_sword
+            /item replace entity @s weapon.offhand with torch 3
+            place {"item":"torch","at":"~2 ~ ~"} => stands at
+            /execute if items entity @s weapon.offhand stone_sword => Test passed
+            /setblock ~2 ~ ~ air
+            /clear @s
+            /item replace entity @s weapon.offhand with cobblestone 5
+            build {"blocks":["~2 ~ ~ cobblestone"]} => all 1 cells as drawn
+            /setblock ~2 ~ ~ air
+            /clear @s
+            /item replace entity @s weapon.mainhand with stone_sword
+            /item replace entity @s weapon.offhand with cobblestone 5
+            throw {"what":"cobblestone","count":2} => it lies at
+            /clear @s cobblestone 0 => ound 3 
+            /execute if items entity @s weapon.mainhand stone_sword => Test passed
+            /kill @e[type=item]
+            /item replace entity @s weapon.offhand with bread 2
+            hungry 10
+            use with bread => -1 bread.*food 10 -> 15
+            /clear @s
+            /item replace entity @s weapon.mainhand with stone_sword
+            /item replace entity @s weapon.offhand with oak_planks 2
+            craft stick => made 4 stick
+            /execute if items entity @s weapon.mainhand stone_sword => Test passed
+            /clear @s
+            /item replace entity @s weapon.offhand with shield[damage=232]
+            /item replace entity @s inventory.4 with shield
+            hold {"what":"shield","other_hand":true} => your other hand: 1 shield, 336 uses left; also on you: 1 shield \\(104 uses left\\)
+            /execute if items entity @s inventory.4 shield[damage=232] => Test passed
+            /clear @s
+            /setblock ~2 ~ ~ crafting_table
+            /give @s cobblestone 2304
+            /item replace entity @s weapon.offhand with iron_ingot 3
+            craft bucket => made 1 bucket
+            /setblock ~2 ~ ~ air
+            /clear @s
+            /item replace entity @s weapon.offhand with crafting_table
+            /give @s oak_planks 8
+            craft chest => made 1 chest
+            /clear @s
+            /setblock ~2 ~ ~ furnace
+            /item replace entity @s weapon.offhand with raw_iron 1
+            /give @s coal 1
+            smelt raw_iron over coal x1 => 1 of 1 raw_iron smelted
+            /clear @s
+            /give @s raw_iron 1
+            /item replace entity @s weapon.offhand with coal 1
+            smelt raw_iron over coal x1 => 1 of 1 raw_iron smelted
+            /setblock ~2 ~ ~ air
+            /clear @s
+            /setblock ~2 ~ ~ chest
+            /item replace entity @s weapon.offhand with raw_iron 3
+            store {"what":"raw_iron","in":"~2 ~ ~"} => !^CAN'T
+            /clear @s raw_iron 0 => No items
+            /setblock ~2 ~ ~ air
+            /kill @e[type=item]
+            /clear @s
+            /item replace entity @s weapon.mainhand with stone_pickaxe
+            /item replace entity @s weapon.offhand with iron_sword
+            /summon cow ~3 ~ ~ {NoAI:1b}
+            wait 5
+            fight {"who":"cow"} => !^CAN'T
+            /execute if items entity @s weapon.mainhand iron_sword => Test passed
+            /kill @e[type=item]
+            /clear @s
+            /item replace entity @s weapon.offhand with bread 2
+            hungry 10
+            wait 80
+            /data get entity @s foodLevel => 15|20
+            /clear @s
+            /item replace entity @s weapon.mainhand with stone_axe
+            /item replace entity @s weapon.offhand with shield
+            /give @s gold_ingot 3
+            hold {"what":"gold_ingot","other_hand":true} => your other hand: 3 gold_ingot
+            /execute if items entity @s weapon.mainhand stone_axe => Test passed
+            /clear @s shield 0 => ound 1 
+            /clear @s
+            /item replace entity @s weapon.mainhand with iron_pickaxe
+            /item replace entity @s weapon.offhand with stone_pickaxe
+            stance {"spare":["iron_pickaxe"]}
+            /fill ~2 ~ ~-1 ~4 ~2 ~1 deepslate
+            /fill ~3 ~ ~ ~3 ~1 ~ air
+            go {"to":"~3 ~ ~"} => !^CAN'T
+            /clear @s iron_pickaxe[damage=0] 0 => ound 1 
+            /clear @s stone_pickaxe[damage=0] 0 => No items
+            stance {"spare":[]}
+            /fill ~-4 ~ ~-4 ~4 ~4 ~4 air
+            /clear @s
+            /item replace entity @s weapon.offhand with cobblestone 12
+            /setblock ~3 ~3 ~ stone
+            go {"to":"~3 ~4 ~"} => !^CAN'T"""));
 }

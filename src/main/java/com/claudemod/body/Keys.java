@@ -82,6 +82,7 @@ public final class Keys {
         var inv = p.getInventory(); boolean swapped = slot >= 0 && slot != inv.selected, using = p.isUsingItem();
         if (swapped && using && p.getUsedItemHand() == InteractionHand.MAIN_HAND) { p.stopUsingItem(); using = false; dropped = true; } // (a hotbar key drops what the right button was at)
         if (swapped && slot < 9) p.connection.handleSetCarriedItem(new ServerboundSetCarriedItemPacket(slot));
+        else if (swapped && slot == Place.OTHER) { left(p, Action.SWAP_ITEM_WITH_OFFHAND, BlockPos.ZERO, Direction.DOWN); using = p.isUsingItem(); hit = null; work = null; use = null; } // (F: he walks on, his buttons have it the tick after. shortcut: a mod that forbids F leaves him pressing it; give up after a few when one does)
         else if (swapped) { feet(p, Vec3.ZERO, p.getYRot(), using); p.resetLastActionTime(); p.inventoryMenu.clicked(slot, inv.selected, ClickType.SWAP, p); return; } // (his pack open: no key walks or hits)
         float yaw = p.getYRot(), pitch = p.getXRot(); boolean go = walk.horizontalDistanceSqr() > 1e-6; float way = go ? yaw(walk) : yaw;
         if (look != null) { Vec3 d = look.subtract(p.getEyePosition()); yaw = yaw(p, look); pitch = (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())); }

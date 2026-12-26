@@ -98,7 +98,7 @@ final class Dig implements Move {
     }
     private boolean over(ClaudeEntity g) { return Math.abs(g.getX() - at.getX() - 0.5) < 0.8 && Math.abs(g.getZ() - at.getZ() - 0.5) < 0.8 && g.getY() > at.getY(); }
     /** Two seconds and more by hand: how long, before he's at it. (48 jungle logs so, 12-23, with twelve on him and no axe: he had never heard what one takes.) */
-    private void slow(ClaudeEntity g) { ItemStack t = best(g, was); double one = ticks(g, was, was.getDestroySpeed(g.level(), at), t); if (one >= 40 && t.getDestroySpeed(was) <= 1 && !com.claudemod.mind.Mind.of(g).warned("by hand " + was.getBlock())) Body.tell(g, Way.name(was).replace(' ', '_') + " takes you " + Math.round(one / 20) + " s a block by hand" + (g.getInventory().items.stream().noneMatch(i -> i.getDestroySpeed(was) > t.getDestroySpeed(was)) ? ", nothing on you is quicker." : "."), false); }
+    private void slow(ClaudeEntity g) { ItemStack t = best(g, was); double one = ticks(g, was, was.getDestroySpeed(g.level(), at), t); if (one >= 40 && t.getDestroySpeed(was) <= 1 && !com.claudemod.mind.Mind.of(g).warned("by hand " + was.getBlock())) Body.tell(g, Way.name(was).replace(' ', '_') + " takes you " + Math.round(one / 20) + " s a block by hand" + (Place.has(g).stream().noneMatch(i -> i.getDestroySpeed(was) > t.getDestroySpeed(was)) ? ", nothing on you is quicker." : "."), false); }
     private Vec3 stand;
     /** afloat: he digs it so, there's no ground for it. deep: that's what kept him from it, here or at a spot he looked at. dry: at such a spot his head is in the air. */
     private boolean afloat, deep, dry, near = true; private int dives, air, shy;
@@ -196,7 +196,7 @@ final class Dig implements Move {
     static String none(ClaudeEntity g) { String w = Body.order(g).with; return w == null || w.isEmpty() ? "no hand of yours is free for it: there's something in every slot" : "there's no " + w + " on you"; }
     private static int pick(ClaudeEntity g, BlockState s, String with, Order o) {
         var inv = g.getInventory(); int best = -1; double most = 0; boolean wears = s.getDestroySpeed(g.level(), g.blockPosition()) != 0;
-        for (int n = -1; n < 36; n++) { int i = n < 0 ? inv.selected : n; ItemStack t = inv.getItem(i); if (with != null && !named(t, with)) continue;
+        for (int n = -1; n < Place.SLOTS.length; n++) { int i = n < 0 ? inv.selected : Place.SLOTS[n]; ItemStack t = inv.getItem(i); if (with != null && !named(t, with)) continue;
             double v = 1 / ticks(g, s, 1, t) + (gets(s, t) ? 1000 : 0) - (i > 8 ? 2e-6 : wears && t.isDamageableItem() ? 1e-6 : 0); if (best >= 0 && v <= most + 1e-9) continue;
             /* (what goes by names is asked last: a way asks this for each block, and some names are made anew each time) */ if (with == null && o.off(t)) continue; if (with == null && Body.of(g).reflex.spares(t)) v -= 500; if (best < 0 || v > most + 1e-9) { best = i; most = v; } }
         return best;

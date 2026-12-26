@@ -121,8 +121,11 @@ final class Place implements Move {
         for (Direction d : Direction.Plane.HORIZONTAL) { Vec3 v = m.relative(d, 0.77); if (g.level().noCollision(g, low.makeBoundingBox(v)) && click(g, v.add(0, low.eyeHeight(), 0), low.eyeHeight(), at, t, ok, true) != null) return v; }
         return null;
     }
-    /** The first slot, his hand's before the others, that holds such a thing; -1: none. */
-    static int slot(ClaudeEntity g, Predicate<ItemStack> is) { var inv = g.getInventory(); if (is.test(inv.getSelected())) return inv.selected; for (int i = 0; i < 36; i++) if (is.test(inv.getItem(i))) return i; return -1; }
+    /** His other hand, as the game numbers it: his keys take what's in there over with F (Keys.press). */ static final int OTHER = net.minecraft.world.entity.player.Inventory.SLOT_OFFHAND;
+    /** The slots of all he can use: his pack, his hand in it, and his other hand last. */ static final int[] SLOTS = java.util.stream.IntStream.concat(java.util.stream.IntStream.range(0, 36), java.util.stream.IntStream.of(OTHER)).toArray();
+    static java.util.List<ItemStack> has(ClaudeEntity g) { return java.util.Arrays.stream(SLOTS).mapToObj(g.getInventory()::getItem).toList(); }
+    /** The first slot, his hand's before the others, that holds such a thing; -1: it isn't on him. */
+    static int slot(ClaudeEntity g, Predicate<ItemStack> is) { var inv = g.getInventory(); if (is.test(inv.getSelected())) return inv.selected; for (int i : SLOTS) if (is.test(inv.getItem(i))) return i; return -1; }
     /** Who stands where that block would be; null: nobody. */
     static Entity in(ClaudeEntity g, BlockPos p) { return g.level().getEntities((Entity) null, new AABB(p), e -> e.blocksBuilding).stream().findFirst().orElse(null); }
 

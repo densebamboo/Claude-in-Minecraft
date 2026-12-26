@@ -105,7 +105,7 @@ final class Use implements Move {
     private int slot(ClaudeEntity g) {
         var inv = g.getInventory(); if (with.isEmpty()) { if (inv.getSelected().isEmpty()) return inv.selected; for (int i = 0; i < 36; i++) if (inv.items.get(i).isEmpty()) return i; Class<?> by = block == null ? null : minds(g.level().getBlockState(block).getBlock()); if (crouch || block == null && who == null || by != null && (by == net.minecraft.world.level.block.DecoratedPotBlock.class || !by.getName().startsWith("net.minecraft."))) return -1; // (the game's own take each their kind, a dye, a disc, a candle, and no tool; only the pot takes anything)
             full = true; if (idle(inv.getSelected())) return inv.selected; for (int i = 0; i < 36; i++) if (idle(inv.items.get(i))) return i; return by == null ? inv.selected : -1; } // (upright, a bed, a door, a lever, a villager takes the click with anything in his hand; crouched, that goes to the thing in it. Main, 12-24, 00:56: "no empty hand", at his bed at night)
-        if (Stacks.is(inv.getSelected(), with)) return inv.selected; for (int i = 0; i < 36; i++) if (Stacks.is(inv.items.get(i), with)) return i; return -1;
+        return Place.slot(g, t -> Stacks.is(t, with));
     }
     /** Whose code gives that block a say of its own about what's in the hand (BlockBehaviour.useItemOn); null: nobody's, as with a bed, a door or a lever: with his sword in it for an empty one he told a machine to make swords only (main, 12-25 00:03). shortcut: one whose mod listens for the click elsewhere isn't known by this; he hears of it afterwards, by what it shows. */
     private static Class<?> minds(net.minecraft.world.level.block.Block b) {

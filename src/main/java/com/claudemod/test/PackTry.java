@@ -693,6 +693,7 @@ final class PackTry {
         at++; since = 0; return true;
     }
 
+    private static String look(ClaudeEntity c, String at) { int[] n = at.matches("(-?\\d+ ?){6}") ? java.util.Arrays.stream(at.split(" ")).mapToInt(Integer::parseInt).toArray() : null; return n == null ? com.claudemod.mind.Tools.look(com.claudemod.mind.Mind.of(c), at) : com.claudemod.body.Layers.box(c, new BlockPos(n[0], n[1], n[2]), new BlockPos(n[3], n[4], n[5])).join(); }
     private static Move move(ClaudeEntity c, String line) {
         var n = java.util.regex.Pattern.compile("^(.*?) x(\\d+)$").matcher(line); int times = n.matches() ? Integer.parseInt(n.group(2)) : 0; String s = times > 0 ? n.group(1) : line; String[] w = s.split(" ", 2); String rest = w.length > 1 ? w[1] : "";
         switch (rest.startsWith("{") ? "" : w[0]) {
@@ -704,7 +705,7 @@ final class PackTry {
                 if (on.startsWith("block ")) { String[] x = on.substring(6).split(" "); int[] at = new int[3]; for (int i = 0; i < 3; i++) at[i] = (x[i].startsWith("~") ? c.blockPosition().get(net.minecraft.core.Direction.Axis.values()[i]) : 0) + (x[i].equals("~") ? 0 : Integer.parseInt(x[i].replace("~", ""))); return Window.use(new BlockPos(at[0], at[1], at[2]), null, with, crouch, times, 0); }
                 return Window.use(null, null, with, crouch, times, 0); }
             default: { if (!rest.startsWith("{")) throw new IllegalArgumentException("no such line: " + line); int[] at = {c.getBlockX(), c.getBlockY(), c.getBlockZ()}, i = {0}; // (each spot with its three ~ in order)
-                Object o = Body.make(com.claudemod.mind.Mind.of(c), w[0], com.google.gson.JsonParser.parseString(java.util.regex.Pattern.compile("~(-?\\d*(?:\\.\\d+)?)").matcher(line.substring(w[0].length() + 1)).replaceAll(m -> "" + (m.group(1).contains(".") ? new java.math.BigDecimal(at[i[0]++ % 3] + Double.parseDouble(m.group(1))).toPlainString() : (Object) (at[i[0]++ % 3] + (m.group(1).isEmpty() ? 0 : Integer.parseInt(m.group(1))))))).getAsJsonObject()); if (o instanceof Move m) return m;
+                var in = com.google.gson.JsonParser.parseString(java.util.regex.Pattern.compile("~(-?\\d*(?:\\.\\d+)?)").matcher(line.substring(w[0].length() + 1)).replaceAll(m -> "" + (m.group(1).contains(".") ? new java.math.BigDecimal(at[i[0]++ % 3] + Double.parseDouble(m.group(1))).toPlainString() : (Object) (at[i[0]++ % 3] + (m.group(1).isEmpty() ? 0 : Integer.parseInt(m.group(1))))))).getAsJsonObject(); Object o = w[0].equals("look") ? look(c, in.get("at").getAsString()) : Body.make(com.claudemod.mind.Mind.of(c), w[0], in); if (o instanceof Move m) return m;
                 return new Move() { @Override public End tick(ClaudeEntity g, Keys k) { return End.cant(o.toString()); } @Override public String now() { return line; } }; }
         }
     }

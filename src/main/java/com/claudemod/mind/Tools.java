@@ -462,8 +462,10 @@ public final class Tools {
     /** What the place is made of, as his eyes have it: each kind of block with its nearest one in sight. */
     private static String blocks(ClaudeEntity g, ServerLevel level) {
         Eyes eyes = new Eyes(level, g.blockPosition()); eyes.on(g, Long.MAX_VALUE); var found = eyes.found; g.mind.kinds.computeIfAbsent(level.dimension(), k -> new java.util.HashMap<>()).putAll(found);
-        found.values().forEach(q -> shown(g, level, q)); return found.isEmpty() ? "none" : String.join(", ", found.entrySet().stream().map(e -> Knowledge.id(e.getKey()) + " " + Job.xyz(e.getValue())).toList());
+        found.values().forEach(q -> shown(g, level, q)); return found.isEmpty() ? "none" : String.join(", ", found.entrySet().stream().map(e -> named(g, e.getKey(), e.getValue()) + " " + Job.xyz(e.getValue())).toList());
     }
+    /** What he saw there, by the name it goes by. */
+    static String named(ClaudeEntity g, net.minecraft.world.level.block.Block k, BlockPos q) { BlockState s = com.claudemod.body.Body.of(g).seen.kept(g.serverLevel(), q, q)[0]; return Knowledge.id(s != null && Knowledge.looks(s.getBlock()) == Knowledge.looks(k) ? s : k.defaultBlockState()); }
     /** Where he last saw a block of that name in this world, the nearest; null if never, or he stands by the spot and it's gone. */
     static BlockPos lastSaw(ClaudeEntity g, String name) {
         if (g.mind == null) return null; var here = g.mind.kinds.getOrDefault(g.level().dimension(), Map.of()); BlockPos me = g.blockPosition();

@@ -86,7 +86,7 @@ public final class Layers {
     /** As a line of a design has it: what isn't said is the block's default. Which way it faces is always said: north is the default of most, and nobody knows that by looking. */
     private static String name(BlockState s) {
         if (s == null) return UNSEEN; if (s.isAir()) return AIR;
-        String set = s.getProperties().stream().filter(p -> PlaceAim.CLICK.contains(p) && (List.of("facing", "rotation").contains(p.getName()) || !s.getValue(p).equals(s.getBlock().defaultBlockState().getValue(p)))).map(p -> p.getName() + "=" + value(s, p)).collect(Collectors.joining(",")); return Knowledge.id(s.getBlock()) + (set.isEmpty() ? "" : "[" + set + "]");
+        String set = s.getProperties().stream().filter(p -> PlaceAim.CLICK.contains(p) && (List.of("facing", "rotation").contains(p.getName()) || !s.getValue(p).equals(s.getBlock().defaultBlockState().getValue(p)))).map(p -> p.getName() + "=" + value(s, p)).collect(Collectors.joining(",")); return Knowledge.id(s) + (set.isEmpty() ? "" : "[" + set + "]");
     }
     private static <T extends Comparable<T>> String value(BlockState s, Property<T> p) { return p.getName(s.getValue(p)); }
 }

@@ -97,7 +97,7 @@ public final class Knowledge {
     }
     /** Those his word for the item stands for first: item and block are one thing to him. */
     public static List<Block> blocksNamed(String name) {
-        List<Block> all = named(BuiltInRegistries.BLOCK, name).stream().filter(b -> b != Blocks.AIR).toList(); if (name == null || name.contains(":") || !all.isEmpty() && vanilla(BuiltInRegistries.BLOCK.getKey(all.get(0)))) return all;
+        List<Block> all = named(BuiltInRegistries.BLOCK, name).stream().filter(b -> b != Blocks.AIR).toList(); if (all.isEmpty()) all = named(BuiltInRegistries.FLUID, name).stream().map(f -> f.defaultFluidState().createLegacyBlock().getBlock()).filter(b -> b != Blocks.AIR).distinct().toList(); if (name == null || name.contains(":") || !all.isEmpty() && vanilla(BuiltInRegistries.BLOCK.getKey(all.get(0)))) return all;
         Set<Block> both = new LinkedHashSet<>(); for (Item i : itemsNamed(name)) if (i instanceof BlockItem bi && !vanilla(BuiltInRegistries.ITEM.getKey(i))) both.add(bi.getBlock()); both.addAll(all); return List.copyOf(both);
     }
     /** An advancement by the name on its screen, or by its id: what a player reads there, and whether he has it. A hidden one shows nobody its text before it's done. Null: none of that name (BUGS N18; stage 2919). */
@@ -142,6 +142,8 @@ public final class Knowledge {
     public static String id(ItemStack s) { return id(s.getItem()) + bears(s); }
     private static String bears(ItemStack s) { String n = s.getHoverName().getString(); return n.equals(new ItemStack(s.getItem()).getHoverName().getString()) ? "" : " \"" + n + "\""; }
     public static String id(Block b) { return id(BuiltInRegistries.BLOCK.getKey(looks(b))); }
+    /** As it stands there: water that runs goes by the game's own name for it, and so does any mod's. A bucket takes none of that. */
+    public static String id(net.minecraft.world.level.block.state.BlockState s) { return s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock && !s.getFluidState().isSource() ? id(BuiltInRegistries.FLUID.getKey(s.getFluidState().getType())) : id(s.getBlock()); }
     /** What it is to whoever sees it: a stone with a silverfish in it looks like any other. */
     public static Block looks(Block b) { return b instanceof net.minecraft.world.level.block.InfestedBlock i ? i.getHostBlock() : b; }
     public static String id(EntityType<?> e) { return id(BuiltInRegistries.ENTITY_TYPE.getKey(e)); }

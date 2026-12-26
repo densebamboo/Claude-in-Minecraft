@@ -887,5 +887,24 @@ final class AbleStages {
             /clear @s
             /item replace entity @s weapon.offhand with cobblestone 12
             /setblock ~3 ~3 ~ stone
-            go {"to":"~3 ~4 ~"} => !^CAN'T"""));
+            go {"to":"~3 ~4 ~"} => !^CAN'T"""),
+        // a bucket on water that runs (main, 12-25 23:54: five tries under a wheel, the source four blocks over it, and then he ran 90 blocks to the sea; twice in the dragon run): which water runs, and what his click went through
+        Map.entry(3489, """
+            /fill ~-1 ~-2 ~-1 ~4 ~-1 ~1 stone
+            /fill ~1 ~-1 ~ ~3 ~-1 ~ air
+            /setblock ~3 ~-1 ~ water
+            /clear @s
+            /item replace entity @s weapon.offhand with shield
+            /give @s bucket
+            wait 80
+            look {"at":"~1 ~-1 ~ ~3 ~-1 ~"} => a = flowing_water, b = water
+            look {"at":"around"} => flowing_water
+            look {"at":"flowing_water"} => in sight at
+            use {"on":"~2 ~-1 ~","with":"bucket"} => CAN'T.*right-clicked flowing_water at
+            key {"what":"use","at":"~2.5 ~-0.9 ~0.5"} => right-clicked stone at [^:]*, through flowing_water at
+            use {"on":"~3 ~-1 ~","with":"bucket"} => right-clicked water at .*water_bucket
+            /setblock ~3 ~-1 ~ water
+            wait 60
+            /fill ~1 ~ ~ ~3 ~ ~ stone
+            look {"at":"water"} => You last saw flowing_water at"""));
 }

@@ -131,6 +131,15 @@ public final class OtherMod {
         public boolean addToTooltip(java.util.List<net.minecraft.network.chat.Component> lines, boolean crouching) { throw new NoClassDefFoundError("net/minecraft/client/gui/Font"); }
     }
     /** (stage 3447) a fan: in its own tick, on both sides, it blows who stands over it or beside it to the east, and marks nobody for the packet: the player's own game does it for them. */
+    static final DeferredRegister<net.neoforged.neoforge.fluids.FluidType> KINDS = DeferredRegister.create(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.FLUID_TYPES, ID);
+    static final DeferredRegister<net.minecraft.world.level.material.Fluid> FLUIDS = DeferredRegister.create(net.minecraft.core.registries.Registries.FLUID, ID);
+    /** Liquids of its own that are no water to the game: one he can swim in, thicker than water, and one he can't. */
+    public static final java.util.List<DeferredBlock<net.minecraft.world.level.block.LiquidBlock>> LIQUIDS = java.util.List.of(liquid("syrup", net.neoforged.neoforge.fluids.FluidType.Properties.create().motionScale(0.007).fallDistanceModifier(0.5f)), liquid("tar", net.neoforged.neoforge.fluids.FluidType.Properties.create().motionScale(0.002).canSwim(false)));
+    private static DeferredBlock<net.minecraft.world.level.block.LiquidBlock> liquid(String n, net.neoforged.neoforge.fluids.FluidType.Properties p) {
+        var made = new net.neoforged.neoforge.fluids.BaseFlowingFluid.Properties[1]; var kind = KINDS.register(n, () -> new net.neoforged.neoforge.fluids.FluidType(p));
+        var still = FLUIDS.register(n, () -> new net.neoforged.neoforge.fluids.BaseFlowingFluid.Source(made[0])); var flows = FLUIDS.register(n + "_flowing", () -> new net.neoforged.neoforge.fluids.BaseFlowingFluid.Flowing(made[0]));
+        var block = BLOCKS.register(n, () -> new net.minecraft.world.level.block.LiquidBlock(still.get(), net.minecraft.world.level.block.state.BlockBehaviour.Properties.ofFullCopy(net.minecraft.world.level.block.Blocks.WATER))); made[0] = new net.neoforged.neoforge.fluids.BaseFlowingFluid.Properties(kind, still, flows).block(block); return block;
+    }
     public static final DeferredBlock<Block> FAN = BLOCKS.register("fan", () -> new FanBlock());
     public static final class FanBlock extends Block implements net.minecraft.world.level.block.EntityBlock { FanBlock() { super(BlockBehaviour.Properties.of().strength(2f)); }
         @Override public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s) { return new FanEntity(p, s); }
@@ -302,7 +311,7 @@ public final class OtherMod {
     public static final java.util.function.Supplier<net.minecraft.world.entity.EntityType<AshWatcher>> ASH_WATCHER = MOBS.register("ash_watcher", () -> net.minecraft.world.entity.EntityType.Builder.<AshWatcher>of(AshWatcher::new, net.minecraft.world.entity.MobCategory.MONSTER).sized(0.7f, 1.9f).build("ash_watcher"));
     static final java.util.Map<java.util.UUID, Integer> KILLS = new java.util.HashMap<>();
     static boolean open, asks; // (its data is loaded; it looks up a player who dies)
-    public static void register(IEventBus bus) { OtherModSends.things(); BLOCKS.register(bus); ITEMS.register(bus); MENUS.register(bus);
+    public static void register(IEventBus bus) { OtherModSends.things(); KINDS.register(bus); FLUIDS.register(bus); BLOCKS.register(bus); ITEMS.register(bus); MENUS.register(bus);
         PackTry.asLive(); net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(PackTry::onServerTick);
         bus.addListener((net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent e) -> { var r = e.registrar("1"); r.playToServer(Pick.TYPE, Pick.CODEC, OtherMod::onPick); r.playToClient(VaultList.TYPE, VaultList.CODEC, (m, ctx) -> {}); OtherModSends.register(r); }); TYPES.register(bus); SERIALIZERS.register(bus); SHOWS.register(bus); MOBS.register(bus);
         bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> { OtherModSends.folk(e); e.put(RUBY_CRAWLER.get(), net.minecraft.world.entity.monster.Zombie.createAttributes().build());

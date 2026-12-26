@@ -403,7 +403,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (arrived || (arrived = com.claudemod.entity.life.FarSight.there(l, at.offset(-16, 0, -16), at.offset(16, 0, 16)) && l.isPositionEntityTicking(at))) { landless = 0; return false; }
         l.getChunkSource().move(this); if (++landless % 200 == 0) ClaudeMod.LOGGER.warn("[Claude] {} s and the land at {} still isn't all there: he waits for it (ClaudeEntity.loading)", landless / 20, at.toShortString()); return true;
     }
-    @Override public void tick() { owned(() -> { ran = isSprinting(); ticks(); }); }
+    @Override public void tick() { owned(() -> { ran = isSprinting(); crept = isShiftKeyDown(); ticks(); }); }
     private void ticks() {
         if (!level().isClientSide && loading()) return;
         if (!level().isClientSide && tickCount > ClaudeSpawner.clock) ClaudeSpawner.clock = tickCount;
@@ -644,8 +644,8 @@ public class ClaudeEntity extends ServerPlayer {
     private boolean alone, stood, opens; private float turned, tilted; private Vec3 held = Vec3.ZERO, leap; /** Set down elsewhere, and his game hasn't answered yet: his steps don't count till then. */ private boolean sent() { return connection instanceof com.claudemod.entity.body.FakeGameListener l && l.sent(); }
     /** First the server's step of him, with no key held but in a seat, where his game sends them (ServerGamePacketListenerImpl.tick, handlePlayerInput: a minecart sets off by them), then his own, which hurts him on no wall and ends no glide: that's the server's. */
     @Override public void travel(Vec3 keys) {
-        if (!own) { super.travel(keys); return; } float yaw = getYRot(), pitch = getXRot(); boolean runs = isSprinting(); setYRot(turned); setXRot(tilted); setSharedFlag(3, ran); // (what it was told a tick ago)
-        part(() -> { copy = new Vec3(Math.abs(copy.x) < 0.003 ? 0 : copy.x, Math.abs(copy.y) < 0.003 ? 0 : copy.y, Math.abs(copy.z) < 0.003 ? 0 : copy.z); /* (LivingEntity.aiStep) */ super.travel(isPassenger() ? keys : Vec3.ZERO); stood = onGround(); }); setYRot(yaw); setXRot(pitch); setSharedFlag(3, runs);
+        if (!own) { super.travel(keys); return; } float yaw = getYRot(), pitch = getXRot(); boolean runs = isSprinting(), creeps = isShiftKeyDown(); setYRot(turned); setXRot(tilted); setSharedFlag(3, ran); setShiftKeyDown(crept); // (what it was told a tick ago)
+        part(() -> { copy = new Vec3(Math.abs(copy.x) < 0.003 ? 0 : copy.x, Math.abs(copy.y) < 0.003 ? 0 : copy.y, Math.abs(copy.z) < 0.003 ? 0 : copy.z); /* (LivingEntity.aiStep) */ super.travel(isPassenger() ? keys : Vec3.ZERO); stood = onGround(); }); setYRot(yaw); setXRot(pitch); setSharedFlag(3, runs); setShiftKeyDown(creeps);
         boolean glides = getSharedFlag(7); alone = true; try { super.travel(keys); } finally { alone = false; } if (glides && !getSharedFlag(7)) setSharedFlag(7, true);
     }
     /** And what it does once it's told of his step (handleMovePlayer): his jump, the way he came, how far he fell. */
@@ -681,7 +681,7 @@ public class ClaudeEntity extends ServerPlayer {
     /** A current takes the copy along as it does him. */
     @Override protected boolean updateInWaterStateAndDoFluidPushing() { if (!own) return super.updateInWaterStateAndDoFluidPushing(); served(() -> super.updateInWaterStateAndDoFluidPushing()); wet = wasTouchingWater; float fell = fallDistance; boolean in = super.updateInWaterStateAndDoFluidPushing(); fallDistance = fell; return in; } private boolean wet;
     /** A sprint begun in this tick swims from the next on: a player's game looks whether they swim before it reads the keys. */
-    private boolean ran; @Override public void updateSwimming() { boolean runs = isSprinting(); if (ran == runs) { super.updateSwimming(); return; } setSharedFlag(3, ran); super.updateSwimming(); setSharedFlag(3, runs); }
+    private boolean ran, crept; @Override public void updateSwimming() { boolean runs = isSprinting(); if (ran == runs) { super.updateSwimming(); return; } setSharedFlag(3, ran); super.updateSwimming(); setSharedFlag(3, runs); }
     /** His own game reads how deep he's in again in the middle of a step, and a current he comes into takes him along from there (LivingEntity.checkFallDamage, which a ServerPlayer leaves out): the first jump in lava goes by it. */
     @Override protected void checkFallDamage(double y, boolean ground, net.minecraft.world.level.block.state.BlockState s, net.minecraft.core.BlockPos at) { if (own && !isInWater() && updateFluidHeightAndDoFluidPushing(net.minecraft.tags.FluidTags.WATER, 0.014)) wasTouchingWater = true; }
     @Override

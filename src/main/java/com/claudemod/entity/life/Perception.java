@@ -181,7 +181,8 @@ public final class Perception {
         double range = Math.min(FarSight.reach(g), Math.max(4, e.getType().clientTrackingRange()) * 16);
         if (e.getBoundingBox().getCenter().distanceTo(eye) > range) return false;
         // shortcut: in the dark as far as it's drawn, times how bright the screen shows it (a zombie in pitch dark 17 blocks, on a clear night 53, by day 128): reckoned, not measured on a player; take it up when he misses what a player beside him sees
-        double lit = e.isOnFire() || e.getLightLevelDependentMagicValue() >= 1 || g.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION) ? 1 : light(level, BlockPos.containing(e.getEyePosition()));
+        // (a dropped item, measured on a player's own screen, 4 to 38 off: at dusk and at midnight as plain as it's drawn far, dim with no light at all, but there; stage 2034)
+        double lit = e instanceof ItemEntity || e.isOnFire() || e.getLightLevelDependentMagicValue() >= 1 || g.hasEffect(net.minecraft.world.effect.MobEffects.NIGHT_VISION) ? 1 : light(level, BlockPos.containing(e.getEyePosition()));
         if (!e.shouldRenderAtSqrDistance(e.distanceToSqr(eye) * Mth.square(Entity.getViewScale() / DRAWN / lit))) return false;
         for (Vec3 p : new Vec3[] {e.getEyePosition(), e.getBoundingBox().getCenter(), e.position().add(0, 0.1, 0)}) {
             if ((f == null || inView(eye, f, r, u, p)) && clear(level, eye, p)) return true;

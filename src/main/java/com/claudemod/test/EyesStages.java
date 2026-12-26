@@ -148,11 +148,11 @@ final class EyesStages {
             Course.fill(level, a.offset(3, 0, -2), a.offset(3, 3, 2), Blocks.AIR);
             see(c, level, a, EntityType.RABBIT, 60, true, "by day"); see(c, level, a, EntityType.RABBIT, 75, false, "by day"); see(c, level, a, EntityType.ZOMBIE, 75, true, "by day");
             see(c, level, a, EntityType.ITEM, 35, true, "by day"); see(c, level, a, EntityType.ITEM, 45, false, "by day");
-            see(c, level, dark, EntityType.ZOMBIE, 12, true, "in the dark"); see(c, level, dark, EntityType.ZOMBIE, 40, false, "in the dark"); see(c, level, dark, EntityType.BLAZE, 40, true, "in the dark"); see(c, level, lit, EntityType.ZOMBIE, 40, true, "by a lamp, he in the dark");
+            see(c, level, dark, EntityType.ZOMBIE, 12, true, "in the dark"); see(c, level, dark, EntityType.ZOMBIE, 40, false, "in the dark"); see(c, level, dark, EntityType.BLAZE, 40, true, "in the dark"); see(c, level, dark, EntityType.ITEM, 35, true, "in the dark"); see(c, level, lit, EntityType.ZOMBIE, 40, true, "by a lamp, he in the dark");
             level.setDayTime(18000);
         }
         if (t[0] < 45) return true;
-        see(c, level, a, EntityType.ZOMBIE, 40, true, "on a clear night"); see(c, level, a, EntityType.ZOMBIE, 75, false, "on a clear night");
+        see(c, level, a, EntityType.ZOMBIE, 40, true, "on a clear night"); see(c, level, a, EntityType.ZOMBIE, 75, false, "on a clear night"); see(c, level, a, EntityType.ITEM, 35, true, "on a clear night"); see(c, level, a, EntityType.ITEM, 45, false, "on a clear night");
         level.setDayTime(6000); for (BlockPos n : List.of(dark, lit)) Course.fill(level, n.offset(-2, -1, -2), n.offset(46, 3, 2), Blocks.AIR);
         ClaudeBodyTest.check(bad.isEmpty(), String.join(" | ", bad)); MindStages.done(stage, t, c, level, o, "doors hide, small ones end where the game stops drawing them, the dark hides what's far; glass, light and what shines as before"); return true;
     }

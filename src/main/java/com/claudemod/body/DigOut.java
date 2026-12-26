@@ -28,7 +28,9 @@ final class DigOut implements Move {
     private final boolean only;
     /** A means to something else (Dig.way). */
     DigOut way() { way = true; return this; } private boolean way;
-    private Dig dig() { Dig d = new Dig(at, foot).careful().low(low).leaves(poor, goes); return way ? d.way() : d; }
+    /** Somebody's work that he took out of there. */
+    private final Map<BlockPos, net.minecraft.world.level.block.Block> was = new java.util.HashMap<>();
+    private Dig dig(ClaudeEntity g) { if (!way && Owners.work(g, at) != null) was.put(at, g.level().getBlockState(at).getBlock()); Dig d = new Dig(at, foot).careful().low(low).leaves(poor, goes); return way ? d.way() : d; }
 
     /** Ore his tool gets nothing from: it stays, till he says it twice (Dig.no). */
     private java.util.Set<BlockPos> poor = new java.util.HashSet<>(); private java.util.Set<net.minecraft.world.level.block.Block> goes = new java.util.HashSet<>();
@@ -55,15 +57,15 @@ final class DigOut implements Move {
         }
         if (g.tickCount < wait) return null;
         for (long since = System.nanoTime(); ; ) { if (late(since)) return null; // (the next one begins in the tick the last one ended)
-            if (now instanceof Dig && g.tickCount % 5 == 0 && Dig.sight(g, g.getEyePosition(), at) == null) { BlockPos p = next(g); if (p != null && !p.equals(at) && Dig.sight(g, g.getEyePosition(), p) != null) { at = p; now = dig(); } } // (gravel that came down in front of the next one)
+            if (now instanceof Dig && g.tickCount % 5 == 0 && Dig.sight(g, g.getEyePosition(), at) == null) { BlockPos p = next(g); if (p != null && !p.equals(at) && Dig.sight(g, g.getEyePosition(), p) != null) { at = p; now = dig(g); } } // (gravel that came down in front of the next one)
             if (now != null) { End e = now.tick(g, k); if (e == null) return null; if (now instanceof Place) { now = null; continue; } if (e.ok()) { dug = foot = true; cut = at; if (Walk.block(g, Tunnel::rubble) >= 0) closed.clear(); /* (through the hole he gets at what he couldn't before) */ } else if (!g.level().getBlockState(at).isAir()) { left.put(at, e.says()); Body.why(g, Job.xyz(at) + ": " + e.says(), "digging out {} to {}: {} not done: {} (DigOut.tick)", Job.xyz(a), Job.xyz(b), Job.xyz(at), e.says()); } now = null; }
             if (at != null && Reflex.falls(g, at) || !g.level().getEntitiesOfClass(FallingBlockEntity.class, AABB.encapsulatingFullBlocks(a, b)).isEmpty()) return null; // (gravel on its way down into it)
             if (cut != null) { now = Dig.dam(g, cut, closed); if (now != null) continue; cut = null; } // (what he let in there he closes before it runs)
-            at = next(g); if (at != null) { now = Dig.dam(g, at, closed); if (now == null) now = dig(); continue; }
+            at = next(g); if (at != null) { now = Dig.dam(g, at, closed); if (now == null) now = dig(g); continue; }
             if (!hot && left.values().removeIf(Collect.LAVA::equals)) { hot = true; continue; } // (now those too)
             if (dug && !left.isEmpty()) { dug = false; left.clear(); continue; } // (what's gone since may have been in the way)
             if (foot && !only && !left.isEmpty()) { foot = false; left.clear(); continue; } // (through with what he gets to on foot: now up to the rest on blocks of his, or in to it. The top log of a palm, 7 over the ground, he left hanging)
-            String stays = Collect.stays(g, left, s -> !s.isAir()); return stays.isEmpty() ? End.done("") : End.cant("it's dug out but for what you couldn't" + stays);
+            String stays = Collect.stays(g, left, s -> !s.isAir()); return stays.isEmpty() ? End.done(Build.rest(g, was, p -> false).replaceFirst("^\\. ", "")) : End.cant("it's dug out but for what you couldn't" + stays);
         }
     }
     private BlockPos next(ClaudeEntity g) {

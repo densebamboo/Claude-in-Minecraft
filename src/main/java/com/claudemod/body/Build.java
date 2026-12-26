@@ -1,6 +1,7 @@
 package com.claudemod.body;
 
 import com.claudemod.ClaudeMod;
+import com.claudemod.entity.life.FarSight;
 import com.claudemod.entity.life.Owners;
 import com.claudemod.entity.life.Perception;
 import com.claudemod.entity.ClaudeEntity;
@@ -15,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -23,6 +25,7 @@ import net.minecraft.commands.arguments.blocks.BlockInput;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.BlockItem;
@@ -95,7 +98,7 @@ final class Build implements Move {
                 ClaudeMod.LOGGER.info("[Claude body] building: {} hangs free, {} at {} to set it against (Build.tick)", Job.xyz(at), Job.id(with), Job.xyz(prop)); now = new Place(prop, (BlockItem) with, s -> true, Job.id(with), foot); continue;
             }
             if (!tidied) { now = new Tidy(p -> !before.contains(p), true); continue; }
-            var off = cells.keySet().stream().filter(p -> !right(g, p, cells.get(p))).toList(); String also = also(g) + rest(g) + stands; if (off.isEmpty()) return End.done("all " + cells.size() + " cells as drawn" + also);
+            var off = cells.keySet().stream().filter(p -> !right(g, p, cells.get(p))).toList(); String also = also(g) + rest(g, was, cells::containsKey) + stands; if (off.isEmpty()) return End.done("all " + cells.size() + " cells as drawn" + also);
             var seen = off.stream().filter(p -> Way.seen(g, p)).toList(); String says = cells.size() - off.size() + " of " + cells.size() + " cells as drawn" + lacks() + (seen.size() < off.size() ? ", " + (off.size() - seen.size()) + " you haven't seen" : ""); BlockPos p = Stream.concat(seen.stream(), off.stream()).filter(left::containsKey).findFirst().orElse(seen.isEmpty() ? null : seen.get(0)); if (p == null) return End.cant(says + also);
             return End.cant(says + ". Not at " + Job.xyz(p) + ": " + left.getOrDefault(p, !cells.get(p).getState().isAir() && PlaceAim.same(l.getBlockState(p), cells.get(p).getState()) && Way.seen(g, p) ? "the " + Way.name(l.getBlockState(p)) + " stands, but with " + cells.get(p).getDefinedProperties().stream().filter(x -> !l.getBlockState(p).getValue(x).equals(cells.get(p).getState().getValue(x))).map(x -> Layers.says(l.getBlockState(p), x)).collect(Collectors.joining(", ")) : cells.get(p).getState().isAir() || g.getInventory().contains(t -> t.is(PlaceAim.sets(g, p, cells.get(p).getState()))) ? "there's " + Way.name(l.getBlockState(p)) : "there's no " + Job.id(PlaceAim.sets(g, p, cells.get(p).getState())) + " left on you for it") + also);
         }
@@ -116,15 +119,16 @@ final class Build implements Move {
 
     /** Somebody's work that he took away to set something else there. */
     private final Map<BlockPos, Block> was = new HashMap<>();
-    /** What of that he left standing right beside it, as far as he sees or has seen it, when it's less than he swapped (a window leaves more of the wall than it takes). */
-    private String rest(ClaudeEntity g) {
-        Way w = new Way(g); List<String> says = new ArrayList<>();
+    /** Of the kinds he took away, what still stands within 8 blocks of where they were, as far as he sees it or has seen it there: when that's less than he took (a window leaves more of the wall than it takes). own: what he had in his drawing. */
+    static String rest(ClaudeEntity g, Map<BlockPos, Block> was, Predicate<BlockPos> own) {
+        ServerLevel l = g.serverLevel(); Way w = new Way(g); List<String> says = new ArrayList<>();
         for (Block b : Set.copyOf(was.values())) {
-            var todo = was.keySet().stream().filter(p -> was.get(p) == b).collect(Collectors.toCollection(java.util.ArrayDeque::new)); int most = Math.min(todo.size(), 200); Set<BlockPos> more = new java.util.LinkedHashSet<>();
-            while (more.size() < most && !todo.isEmpty()) { BlockPos p = todo.pop(); for (Direction d : Direction.values()) { BlockPos n = p.relative(d); if (!cells.containsKey(n) && g.level().getBlockState(n).is(b) && w.seen(n.getX(), n.getY(), n.getZ()) && more.add(n)) todo.push(n); } }
-            if (!more.isEmpty() && more.size() < most) says.add(more.size() + " " + com.claudemod.director.Knowledge.id(b) + " (the first at " + Job.xyz(more.iterator().next()) + ")");
+            var took = was.keySet().stream().filter(p -> was.get(p) == b && !l.getBlockState(p).is(b)).toList(); int most = Math.min(took.size(), 200);
+            var more = took.stream().flatMap(p -> SectionPos.betweenClosedStream(p.getX() - 8 >> 4, p.getY() - 8 >> 4, p.getZ() - 8 >> 4, p.getX() + 8 >> 4, p.getY() + 8 >> 4, p.getZ() + 8 >> 4)).distinct().filter(s -> FarSight.there(l, s.origin()) && l.getChunk(s.x(), s.z()).getSection(l.getSectionIndexFromSectionY(s.y())).maybeHas(x -> x.is(b)))
+                .flatMap(SectionPos::blocksInside).filter(n -> { BlockState s = l.getBlockState(n); return s.is(b) && !otherHalf(s) && !own.test(n) && took.stream().anyMatch(p -> p.closerThan(n, 8.5)) && w.seen(n.getX(), n.getY(), n.getZ()); }).limit(most).map(BlockPos::immutable).toList();
+            if (!more.isEmpty() && more.size() < most) says.add(more.size() + " " + com.claudemod.director.Knowledge.id(b) + " (" + more.stream().sorted(Comparator.comparingDouble(p -> p.distToCenterSqr(g.getEyePosition()))).limit(3).map(Job::xyz).collect(Collectors.joining(", ")) + (more.size() > 3 ? " and more" : "") + ")");
         }
-        return says.isEmpty() ? "" : ". Still standing right beside what you swapped: " + String.join(", ", says);
+        return says.isEmpty() ? "" : ". Still standing within 8 blocks, of what you took away there: " + String.join(", ", says);
     }
 
     private Place place(boolean foot) {

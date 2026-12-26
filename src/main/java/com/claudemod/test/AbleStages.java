@@ -47,6 +47,38 @@ final class AbleStages {
             /effect give @s luck 10
             use {"with":"spyglass","hold":2} => right-clicked spyglass
             /execute if entity @s[nbt={active_effects:[{id:"minecraft:luck"}]}] => passed"""),
+        // On a mount that walks on lava, over lava. (Before: "you stopped: there's lava".)
+        Map.entry(3462, """
+            /forceload add ~-40 ~-20 ~70 ~20
+            wait 20
+            /effect give @s fire_resistance 600
+            /fill ~-6 ~37 ~-6 ~36 ~39 ~6 stone
+            /fill ~6 ~39 ~-5 ~20 ~39 ~5 lava
+            /tp @s ~ ~40 ~
+            wait 10
+            /summon strider ~2 ~ ~ {Saddle:1b}
+            /clear @s
+            /give @s warped_fungus_on_a_stick
+            wait 5
+            use {"on":"strider","with":"warped_fungus_on_a_stick"} => you're in the
+            go {"to":"~28 ~ ~"} => ^you're at.*still on the strider
+            /kill @e[type=strider]"""),
+        // On a horse over a gap it can jump, and not into one it can't. (Before: he stopped before every one.)
+        Map.entry(3463, """
+            /forceload add ~-40 ~-20 ~70 ~20
+            wait 20
+            /fill ~-6 ~38 ~-6 ~15 ~39 ~6 stone
+            /fill ~19 ~38 ~-6 ~34 ~39 ~6 stone
+            /fill ~48 ~38 ~-6 ~60 ~39 ~6 stone
+            /tp @s ~ ~40 ~
+            wait 10
+            /summon horse ~2 ~ ~ {Tame:1b,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.jump_strength",base:0.7},{id:"minecraft:generic.movement_speed",base:0.22}]}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            go {"to":"~28 ~ ~"} => ^you're at.*still on the horse
+            go {"to":"~28 ~ ~"} => ^CAN'T: you stopped: at .* it goes down.*still on the horse
+            go {"to":"~-28 ~ ~"} => ^you're at.*still on the horse
+            /kill @e[type=horse]"""),
         // What the game works out itself from what lies in the grid is written nowhere: he hears that, not that it can't be, and by hand it goes. (Before: "tipped_arrow isn't made in a crafting grid".)
         Map.entry(3464, """
             /clear @s

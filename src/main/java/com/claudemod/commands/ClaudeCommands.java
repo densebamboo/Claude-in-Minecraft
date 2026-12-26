@@ -74,6 +74,13 @@ public final class ClaudeCommands {
                     .requires(src -> src.hasPermission(2))
                     .then(Commands.literal("api").executes(ctx -> mind(ctx.getSource(), "api")))
                     .then(Commands.literal("session").executes(ctx -> mind(ctx.getSource(), "session"))))
+                .then(Commands.literal("lag") // (what fills the ticks: a minute of it, in the log)
+                    .requires(src -> src.hasPermission(2))
+                    .executes(ctx -> {
+                        boolean on = com.claudemod.LagWatch.sample(60);
+                        ctx.getSource().sendSuccess(() -> Component.literal(on ? "watching the server thread for a minute, then it's in the log" : "one is at it already").withStyle(ChatFormatting.GRAY), false);
+                        return on ? 1 : 0;
+                    }))
                 .then(Commands.literal("context")
                     .requires(src -> src.hasPermission(2))
                     .executes(ctx -> {

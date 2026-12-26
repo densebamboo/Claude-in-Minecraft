@@ -27,17 +27,17 @@ final class Fly implements Move {
     /** What a rocket is good for, rather less: one of the shortest took him 260 from flat ground (stage 3380). */
     private static final int EACH = 200;
     private static final int[] TURNS = {0, 15, -15, 30, -30, 50, -50, 75, -75, 110, -110}, UP = {0, 20, 40};
-    private final Supplier<BlockPos> to; private final double within; private BlockPos named, goal; private boolean flew; private int tries, downs, lit = -99, used;
+    private final Supplier<BlockPos> to; private final double within; private BlockPos named, goal; private boolean flew; private int tries, downs, lit = -99, had = -1;
     Fly(Supplier<BlockPos> to, double within) { this.to = to; this.within = Math.max(3, within); }
 
     @Override public String now() { return "flying to " + Job.xyz(to.get()); }
     @Override public End tick(ClaudeEntity g, Keys k) {
-        BlockPos at = to.get(); if (goal == null || !at.equals(named) || g.tickCount % 10 == 0) { named = at; goal = ground(g, at); } Vec3 p = g.position(), way = Vec3.atBottomCenterOf(goal).subtract(p); double d = way.horizontalDistance(), h = Math.max(0.1, p.y - goal.getY()); float there = Ride.yaw(way); int slot = rocket(g); String on = used == 0 ? "" : ", " + used + " firework rocket(s) used";
+        BlockPos at = to.get(); if (goal == null || !at.equals(named) || g.tickCount % 10 == 0) { named = at; goal = ground(g, at); } Vec3 p = g.position(), way = Vec3.atBottomCenterOf(goal).subtract(p); double d = way.horizontalDistance(), h = Math.max(0.1, p.y - goal.getY()); float there = Ride.yaw(way); int slot = rocket(g); int more = g.getInventory().items.stream().filter(Fly::rocket).mapToInt(ItemStack::getCount).sum(); had = Math.max(had, more); String on = had == more ? "" : ", " + (had - more) + " firework rocket(s) used";
         if (!g.isFallFlying()) {
             boolean stands = g.onGround() || g.isInWater(); double far = reach(0.28, 0, h + 1.2, 0); boolean short_ = far + within < d; if (flew && stands) { if (d <= within) return End.done("you're down at " + Job.xyz(g.blockPosition()) + on); if (++downs > 5 || short_ && (slot < 0 || d < 80)) return End.cant("you came down at " + Job.xyz(g.blockPosition()) + ", " + Math.round(d) + " short of it" + on); flew = false; tries = 0; } // (on a roof or a hilltop: off again)
             if (!g.getItemBySlot(EquipmentSlot.CHEST).canElytraFly(g)) return End.cant("you wear no elytra that still carries you"); Vec3 dir = Vec3.directionFromRotation(0, there); k.walk = dir;
             if (stands) {
-                int more = g.getInventory().items.stream().filter(Fly::rocket).mapToInt(ItemStack::getCount).sum(); if (far + more * EACH + within < d) return End.cant("from up here you'd glide about " + Math.round(far) + " blocks" + (more == 0 ? "" : ", and about " + EACH + " more with each of your " + more + " firework rockets") + ", and it's " + Math.round(d) + ": from higher up, or with " + (more == 0 ? "" : "more ") + "firework rockets on you, you'd get there"); if (short_ && d < 80) return End.cant("it's " + Math.round(d) + " off and you're not high enough to glide there; a rocket would carry you past it");
+                if (far + more * EACH + within < d) return End.cant("from up here you'd glide about " + Math.round(far) + " blocks" + (more == 0 ? "" : ", and about " + EACH + " more with each of your " + more + " firework rockets") + ", and it's " + Math.round(d) + ": from higher up, or with " + (more == 0 ? "" : "more ") + "firework rockets on you, you'd get there"); if (short_ && d < 80) return End.cant("it's " + Math.round(d) + " off and you're not high enough to glide there; a rocket would carry you past it");
                 if (++tries > 100) return End.cant("you don't get off the ground here: jump off where nothing is in front of you"); if (short_ && g.getInventory().selected != slot) { k.walk = Vec3.ZERO; k.slot = slot; return null; } k.sprint = k.jump = true;
             } else if (g.getDeltaMovement().y < 0 && g.tryToStartFallFlying()) flew = true; // (the jump key once more, in the air)
             return null;
@@ -45,7 +45,7 @@ final class Fly implements Move {
         Vec3 v = g.getDeltaMovement(); double pace = v.horizontalDistance(), far = reach(pace, v.y, h, 0), pitch = 0; int turn = 0;
         boolean burns = g.tickCount - lit < 3 || !g.level().getEntitiesOfClass(FireworkRocketEntity.class, g.getBoundingBox().inflate(4), r -> r.getOwner() == g).isEmpty();
         if (burns) pitch = far < d + 20 ? -30 : 0;
-        else if (far < d - 1) { if (slot >= 0 && d >= 80) { pitch = -30; k.slot = slot; if (g.getInventory().selected == slot) { k.use = InteractionHand.MAIN_HAND; lit = g.tickCount; used++; } } }
+        else if (far < d - 1) { if (slot >= 0 && d >= 80) { pitch = -30; k.slot = slot; if (g.getInventory().selected == slot) { k.use = InteractionHand.MAIN_HAND; lit = g.tickCount; } } }
         else if (reach(pace, v.y, h, STEEP) > d) { pitch = h < 25 ? STEEP : 30; turn = d < 60 ? 90 : 60; }
         else { double lo = 0, hi = STEEP; for (int i = 0; i < 8; i++) { double mid = (lo + hi) / 2; if (reach(pace, v.y, h, mid) > d) lo = mid; else hi = mid; } pitch = lo; }
         double best = pitch; int off = turn, most = -1; search: for (int o : TURNS) for (int u : UP) { int free = free(g, v, pitch - u, there + turn + o, burns, goal); if (free > most) { most = free; best = pitch - u; off = turn + o; } if (free >= AHEAD) break search; }

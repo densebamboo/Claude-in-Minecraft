@@ -432,6 +432,12 @@ final class PackTry {
             /give @s firework_rocket 5
             go {"to":"~2000 ~ ~","fly":true} => ^CAN'T: from up here .* 200 more with each of your 5 firework rockets, and it's 2000
             go {"to":"~260 ~ ~","fly":true} => ^you're down at .*, \\d firework rocket
+            looks around => health 20
+            /give @s firework_rocket 5
+            /fill ~-2 ~60 ~-2 ~2 ~60 ~2 stone
+            /tp @s ~ ~61 ~
+            wait 10
+            go {"to":"~900 ~-61 ~","fly":true} => ^you're down at .*, [1-5] firework rocket
             looks around => health 20""",
         // What the server sends a player's game to show, and a player reads: the big letters, the bars on top, the list at the side, /say and /msg, a book, a horse's pack by its own name. A sign and a book and quill he writes on. A map's marks, a loom's patterns, a crafter's slots and a beacon's powers. (Before: none of it reached him.)
         3379, """

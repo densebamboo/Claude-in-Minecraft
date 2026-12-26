@@ -259,9 +259,12 @@ public final class Mind {
     private void doings() {
         boolean waits = hands == null && line.isEmpty();
         for (ServerPlayer p : g.getServer().getPlayerList().getPlayers()) { if (p == g || p.level() != g.level()) continue; boolean his = p == g.owner(); String who = "[world] " + p.getGameProfile().getName() + (his ? ", who you're with" : ""); var did = Whereabouts.did(g, p, waits, with == null ? his : p.getUUID().equals(with)); if (did != null) { if (!did.calls()) news.removeIf(s -> s.startsWith(who + ", ") && s.contains(" off: looked at ")); /* (the last one only) */ event(who + did.says(), waits && did.calls() && wakes(p)); } if (did != null && waits) { with = p.getUUID(); spot = null; } /* (and his eyes go there) */
-            String at = Whereabouts.atWork(g, p); if (at != null) event(who + ", " + at + ".", false); }
+            String at = Whereabouts.atWork(g, p); if (at != null) event(who + ", " + at + ".", false);
+            if (p.fallDistance - p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.SAFE_FALL_DISTANCE) <= 4 || p.getAbilities().mayfly || p.isFallFlying()) falling.remove(p.getUUID()); // (over 4 health: the game's own line between a small fall and a big one)
+            else if (Whereabouts.seesNow(g, p) && falling.add(p.getUUID())) event(who + (his ? "," : "") + " is falling, " + (int) p.distanceTo(g) + " off: from y " + (int) Math.floor(p.getY() + p.fallDistance) + ", now " + p.getBlockY() + ".", waits && wakes(p)); }
     }
 
+    private final Set<UUID> falling = new HashSet<>(); // (who falls and he has heard it)
     private UUID with; private Vec3 spot; private int turnedAt; private boolean gazing; // (who has his eyes; the spot he looked at last, and when he turned)
     /** A look is his head turning: to that person, who keeps his eyes, or to that spot for a while. Whoever speaks gets them too. */
     void turn(UUID who, Vec3 at) { if (who != null) with = who; spot = at; turnedAt = g.tickCount; }
@@ -679,7 +682,7 @@ public final class Mind {
         if (hp >= 0 && now < hp - 0.01f) { if (hurtAt < 0) { hpFrom = hp; hurts.clear(); toldLoss = 0; } hurtAt = t; outAt = -9999; var src = g.getLastDamageSource();
             hurts.merge(src == null ? "something" : src.getEntity() != null ? "a " + src.getEntity().getType().getDescription().getString().toLowerCase(Locale.ROOT) : src.getMsgId(), hp - now, Float::sum); }
         hp = now;
-        if (hurtAt >= 0 && now > 0) { float lost = (float) hurts.values().stream().mapToDouble(x -> x).sum(); boolean over = t - hurtAt > 60; // (told while it goes on, once when it's worth a word and once more when it gets serious; the sum of it rides along)
+        if (hurtAt >= 0 && now > 0) { float lost = (float) hurts.values().stream().mapToDouble(x -> x).sum(); boolean over = t - hurtAt > 100; // (who starves is hurt every 80 ticks, stage 3565; told while it goes on, once when it's worth a word and once more when it gets serious; the sum of it rides along)
             if (toldLoss == 0 ? hpFrom - now >= 6 || now <= 8 && hpFrom - now >= 2 : over ? lost > toldLoss + 0.5f : now <= 8 && toldHp > 8) {
                 event("[body] You were hurt by " + String.join(" and ", hurts.entrySet().stream().map(e -> e.getKey() + " (" + Math.max(1, Math.round(e.getValue())) + ")").toList()) + ": " + (int) Math.ceil(hpFrom) + " -> " + (int) Math.ceil(now) + " health. " + Tools.you(g), !over); toldLoss = lost; toldHp = now; }
             if (over) hurtAt = -1; }

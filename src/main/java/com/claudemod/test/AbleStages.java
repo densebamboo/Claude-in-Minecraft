@@ -534,6 +534,43 @@ final class AbleStages {
             wait 60
             hears => ^(?!.*still lies.*still lies)
             /kill @e[type=item]"""),
+        // He starves, one health every four seconds: he hears of it as of any wound. (Main, 12-26 12:55: 20 to 10 without a word, each hit counted as a wound of its own and too small to tell)
+        Map.entry(3565, """
+            /clear @s
+            /effect clear @s
+            /effect give @s instant_health 1 9
+            wait 10
+            hungry 0
+            wait 500
+            hears => hurt by starve \\(6\\): 20 -> 14 health
+            wait 60
+            hears => ^(?!.*hurt by starve.*hurt by starve)
+            hungry 20
+            /effect give @s instant_health 1 9"""),
+        // Somebody falls before his eyes, deep enough to be hurt badly: he hears that once a fall. A hop off a ledge is no news. (Main, 12-26 14:05: about 150 blocks down, off a ship they stood on together, and he heard nothing)
+        Map.entry(3566, """
+            /gamemode survival test-mock-player
+            /tp test-mock-player ~5 ~ ~
+            falls 5
+            wait 20
+            hears => ^(?!.*is falling)
+            falls 20
+            wait 20
+            hears => is falling, 5 off: from y -?\\d+, now -?\\d+\\.
+            falls 25
+            wait 20
+            hears => ^(?!.*is falling.*is falling)
+            falls 0
+            wait 5
+            /setblock ~2 ~ ~ stone
+            /setblock ~2 ~1 ~ stone
+            /setblock ~2 ~2 ~ stone
+            wait 20
+            falls 20
+            wait 20
+            hears => ^(?!.*is falling.*is falling)
+            falls 0
+            /fill ~2 ~ ~ ~2 ~2 ~ air"""),
         Map.entry(3473, """
             /summon marker ~ ~ ~ {Tags:["home"]}
             /clear @s

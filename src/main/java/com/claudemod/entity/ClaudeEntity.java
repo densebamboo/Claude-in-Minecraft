@@ -75,7 +75,7 @@ public class ClaudeEntity extends ServerPlayer {
 
     // His life as a player (see ClaudeLife / WorkGoal).
     public final ClaudeInventory inventory = new ClaudeInventory(this.getInventory());
-    /** Who queued each job (class.method:line, at the moment it went in): conflict and give-up lines name it (the user: task origin, for debugging). */
+    /** Who queued each job (class.method:line, at the moment it went in): conflict and give-up lines name it. */
     public static final java.util.Map<Task, String> ORIGIN = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<Task, String>(256, 0.75f, false) { @Override protected boolean removeEldestEntry(java.util.Map.Entry<Task, String> e) { return size() > 4000; } });
     private static final StackWalker WALK = StackWalker.getInstance(StackWalker.Option.RETAIN_CLASS_REFERENCE);
     public static String originOf(Task t) { String o = t == null ? null : ORIGIN.get(t); return o == null ? "?" : o; }
@@ -101,7 +101,7 @@ public class ClaudeEntity extends ServerPlayer {
             CLAIM.put(p.asLong(), new String[] {who, kind, String.valueOf(now), o, ""});
         }
     }
-    /** Each block's last claim: which system queued a dig or a fill there, and when (the user: cell ownership, for debugging). */
+    /** Each block's last claim: which system queued a dig or a fill there, and when. */
     private static final java.util.Map<Long, String[]> CLAIM = new java.util.HashMap<>();
     public final ArrayDeque<Task> tasks = new ArrayDeque<>() {
         @Override public void addFirst(Task t) { noteOrigin(ClaudeEntity.this, t); if (!com.claudemod.entity.life.Parked.blocks(ClaudeEntity.this, t) && !torchStuck(t) && com.claudemod.entity.life.Gate.admits(ClaudeEntity.this, t) && !com.claudemod.entity.life.Watchdog.droppedStep(ClaudeEntity.this, t)) super.addFirst(t); } // (and never a step of a dug way dropped at its hand-back: the breath reflex put the task in hand back on his queue as it took over, the dropped way's Break ran after it; stage 2762 in a batch) // (a refused upkeep patch, parked: not taken again till something changed)
@@ -231,7 +231,7 @@ public class ClaudeEntity extends ServerPlayer {
     public final java.util.List<BlockPos> mineSpine = new java.util.ArrayList<>(); // his walking line through it, entrance to end
     public int lightCheckTick = -100000; // last look for dark stretches of his stairs
     public boolean recoverPending; // his things are where he died but mobs are still there
-    public boolean ironSetMade; // he has made a full iron armor set once: bare slots go diamond from then on (the user 11-15)
+    public boolean ironSetMade; // he has made a full iron armor set once: bare slots go diamond from then on
     public int stationWalkTick = -100000; // last time he walked to an existing station (no trekking back and forth)
     /** The action he's doing right now (WorkGoal keeps it; it's no longer in `tasks`). */
     @Nullable public Task currentTask;
@@ -391,7 +391,7 @@ public class ClaudeEntity extends ServerPlayer {
     /** (the game's own word for it, for a shield and armor too: PlayerDestroyItemEvent never comes for those) */
     @Override public void onEquippedItemBroken(net.minecraft.world.item.Item item, net.minecraft.world.entity.EquipmentSlot slot) { super.onEquippedItemBroken(item, slot); if (mind != null) mind.broke(item, slot); }
     @Override
-    public boolean hasLineOfSight(net.minecraft.world.entity.Entity e) { // ponytail: the user 14:25 "he should be able to see past transparent blocks": vanilla's COLLIDER clip stops at glass/leaves/fences; his eyes use Perception.clear (eye to eye) like everything else he sees
+    public boolean hasLineOfSight(net.minecraft.world.entity.Entity e) { // he sees past transparent blocks: vanilla's COLLIDER clip stops at glass/leaves/fences; his eyes use Perception.clear (eye to eye) like everything else he sees
         if (e.level() != level() || e.distanceToSqr(this) > 128 * 128 || !(level() instanceof net.minecraft.server.level.ServerLevel sl)) return super.hasLineOfSight(e);
         return com.claudemod.entity.life.Perception.clear(sl, getEyePosition(), e.getEyePosition());
     }
@@ -441,12 +441,12 @@ public class ClaudeEntity extends ServerPlayer {
             }
         }
         boolean old = !com.claudemod.body.Body.on(); if (old) Controls.apply(this, look, move, jump, nav);
-        if (!level().isClientSide && old) { net.minecraft.world.entity.monster.EnderMan aim = currentTask instanceof com.claudemod.entity.life.Task.Attack a0 && level() instanceof net.minecraft.server.level.ServerLevel sl0 && sl0.getEntity(a0.target()) instanceof net.minecraft.world.entity.monster.EnderMan e0 && e0.isAlive() ? e0 : null; boolean hunt = aim != null || com.claudemod.director.ClaudeLife.endermanTime(this); /* (an enderman he has set out to fight is the hunt, rods or not: World 17 19:26, pearls before rods with the fortress out of reach, 25 min with his eyes held 25 deg under the one he was after) */ net.minecraft.world.entity.monster.EnderMan free = null; boolean onMe = false; // ponytail: the user 13:30 "only engage 1 enderman at a time": in the hunt his eyes may meet only the nearest in sight, and none while one is on him (13:28: four stared at, four on him, dead in 2 s; live 14:55: every tick, the look control re-aims each tick, so an every-2nd-tick guard left odd ticks staring, 10 on him, dead)
-            if (hunt) for (var e : level().getEntitiesOfClass(net.minecraft.world.entity.monster.EnderMan.class, getBoundingBox().inflate(64))) { if (!e.isAlive()) continue; long angryAt = e.getPersistentData().getLong("claudeAngryAt"); if (e.getTarget() == this) { onMe = true; e.getPersistentData().putLong("claudeAngryAt", level().getGameTime()); } else if (angryAt > 0 && level().getGameTime() - angryAt < 200) onMe = true; /* ponytail: the user 20:13 "not if he keeps dying": live 20:12 a second one angered by his gaze in the Pickup with the first alive; one that just lost him (a teleport) still counts 10 s */ else if (hasLineOfSight(e) && (free == null || e.distanceToSqr(this) < free.distanceToSqr(this))) free = e; }
-            if (onMe) free = null; else if (aim != null && hasLineOfSight(aim)) free = aim; /* (the one he is after is the one his eyes may meet, not the nearest in sight) */ /* the user 01:40: endermen are avoided unless it's the pearl stage and he's geared; a player never meets their eyes (vanilla's stare check: view within 0.025/dist of the eyes, in sight) */
+        if (!level().isClientSide && old) { net.minecraft.world.entity.monster.EnderMan aim = currentTask instanceof com.claudemod.entity.life.Task.Attack a0 && level() instanceof net.minecraft.server.level.ServerLevel sl0 && sl0.getEntity(a0.target()) instanceof net.minecraft.world.entity.monster.EnderMan e0 && e0.isAlive() ? e0 : null; boolean hunt = aim != null || com.claudemod.director.ClaudeLife.endermanTime(this); /* (an enderman he has set out to fight is the hunt, rods or not: World 17 19:26, pearls before rods with the fortress out of reach, 25 min with his eyes held 25 deg under the one he was after) */ net.minecraft.world.entity.monster.EnderMan free = null; boolean onMe = false; // one enderman at a time: in the hunt his eyes may meet only the nearest in sight, and none while one is on him (13:28: four stared at, four on him, dead in 2 s; live 14:55: every tick, the look control re-aims each tick, so an every-2nd-tick guard left odd ticks staring, 10 on him, dead)
+            if (hunt) for (var e : level().getEntitiesOfClass(net.minecraft.world.entity.monster.EnderMan.class, getBoundingBox().inflate(64))) { if (!e.isAlive()) continue; long angryAt = e.getPersistentData().getLong("claudeAngryAt"); if (e.getTarget() == this) { onMe = true; e.getPersistentData().putLong("claudeAngryAt", level().getGameTime()); } else if (angryAt > 0 && level().getGameTime() - angryAt < 200) onMe = true; /* (live 20:12: a second one angered by his gaze in the Pickup with the first alive; one that just lost him (a teleport) still counts 10 s) */ else if (hasLineOfSight(e) && (free == null || e.distanceToSqr(this) < free.distanceToSqr(this))) free = e; }
+            if (onMe) free = null; else if (aim != null && hasLineOfSight(aim)) free = aim; /* (the one he is after is the one his eyes may meet, not the nearest in sight) */ /* endermen are avoided unless it's the pearl stage and he's geared; a player never meets their eyes (vanilla's stare check: view within 0.025/dist of the eyes, in sight) */
             net.minecraft.world.phys.Vec3 view = getViewVector(1.0F).normalize();
             java.util.List<net.minecraft.world.entity.monster.EnderMan> ems = level().getEntitiesOfClass(net.minecraft.world.entity.monster.EnderMan.class, getBoundingBox().inflate(64)); int angry = 0; for (var e : ems) if (e.isAlive() && e.getTarget() == this) angry++;
-            for (var em : ems) { if (!em.isAlive() || em.getTarget() != this || em.getPersistentData().getBoolean("claudeAngry")) continue; // ponytail: the user 18:55 "why did he aggro 3 or 4 enderman at once": each new anger logged once with its cause (hit by him / his gaze / neither), tag kept in the mob's own data (no new field, hotswap-safe)
+            for (var em : ems) { if (!em.isAlive() || em.getTarget() != this || em.getPersistentData().getBoolean("claudeAngry")) continue; // each new anger logged once with its cause (hit by him / his gaze / neither), tag kept in the mob's own data (no new field, hotswap-safe)
                 em.getPersistentData().putBoolean("claudeAngry", true);
                 net.minecraft.world.phys.Vec3 to = new net.minecraft.world.phys.Vec3(em.getX() - getX(), em.getEyeY() - getEyeY(), em.getZ() - getZ()); double d = Math.max(1e-3, to.length()), dot = view.dot(to.normalize());
                 ClaudeMod.LOGGER.info("[Claude fight] an Enderman {} off turned on him: {}; his gaze {} deg off its eyes (stare cone {} deg), in sight {}, {} angry at him in 64, hunt {}, task {} (ClaudeEntity.tick)", (int) d,
@@ -478,7 +478,7 @@ public class ClaudeEntity extends ServerPlayer {
     /** How long his eyes have been getting used to the water (LocalPlayer.waterVisionTime). */
     public int waterSight;
 
-    // ---- movement trace (the user: see where he stalls, shuffles or spins while walking; one "[Claude move]" line per event) ----
+    // ---- movement trace (where he stalls, shuffles or spins while walking; one "[Claude move]" line per event) ----
     private net.minecraft.world.phys.Vec3 mtLastPos, mtLastDir; private float mtLastYaw; private int mtStall, mtFlips, mtFlipStart, mtSpinStart; private double mtSpin, mtSpinPath; private net.minecraft.world.phys.Vec3 mtSpinFrom; private int mtQuietUntil;
     private BlockPos mtLoopAt; private int mtLoopN; // shuffles/spins on one block: the 2nd is proof the walk isn't working (static rules: fields added live start null)
     /** A shuffle or spin is no progress; the 2nd on the same block hands over to his own way out at once (the 20 s clock wasted 40 s at -303,87,-63). */
@@ -621,7 +621,7 @@ public class ClaudeEntity extends ServerPlayer {
     public void served(Runnable does) { boolean was = own; own = false; try { does.run(); } finally { own = was; } }
     /** What his own game does outside his tick. */
     public void owned(Runnable does) { boolean was = own; own = true; try { does.run(); } finally { own = was; } }
-    /** His round. A mod that throws him in it (a pad he steps on, a thing he uses) marks him for the packet itself, and means the speed it has just given him; what the game marks is a harm, and means the copy's (stage 3447). shortcut: his run stays with such a throw, a player's packet takes it off; mend it if the twin run shows it. */
+    /** His round. A mod that throws him in it (a pad he steps on, a thing he uses) marks him for the packet itself, and means the speed it has just given him; what the game marks is a harm, and means the copy's (stage 3447). shortcut: a throw added to his run leaves him the run, a player's packet takes it off: 0.7 blocks further over 35 ticks (client/Twin, "a mod's lift, at a run"). */
     public void round(Runnable does) { boolean marked = hurtMarked; harmed = false; owned(() -> { does.run(); if (hurtMarked && !marked && !harmed) copy = getDeltaMovement(); }); }
     private boolean harmed; @Override protected void markHurt() { super.markHurt(); harmed = true; }
     @Override public void knockback(double strength, double x, double z) { served(() -> super.knockback(strength, x, z)); }
@@ -648,7 +648,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (!level().isClientSide && getHealth() < before0 && source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.SmallFireball sf) com.claudemod.entity.life.FortressFight.fireballHit(this, sf); // (a fireball that got through: his blaze cover failed him there)
         if (!level().isClientSide && amount >= 1.0f) { // every hit, mobs too, written once it's resolved (16:30: shield-blocked hits logged as damage)
             String res0 = blocked0 ? "blocked by his shield" : getHealth() < before0 ? "health " + (int) before0 + " -> " + (int) getHealth() : took ? "no harm" : "no harm (not taken: " + notTakenWhy(source, amount, inv0, last0) + ")"; if (!blocked0 && getOffhandItem().is(net.minecraft.world.item.Items.SHIELD)) res0 += isUsingItem() && getUsedItemHand() == net.minecraft.world.InteractionHand.OFF_HAND ? " [shield up " + getTicksUsingItem() + "t, " + (getTicksUsingItem() < 5 ? "not warm" : "warm") + ", " + offLook(source) + "]" : " [shield down]"; hurtSaid = res0;
-            if (source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) || source.getMsgId().startsWith("explosion")) { /* the user 01:38: do ghast fireballs and soul fire set him alight like any player? his burn clock and the block he's in, on every fire hit */
+            if (source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) || source.getMsgId().startsWith("explosion")) { /* whether ghast fireballs and soul fire set him alight like any player: his burn clock and the block he's in, on every fire hit */
                 net.minecraft.core.BlockPos fp = blockPosition();
                 String in = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level().getBlockState(fp).getBlock()).getPath(), under = net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(level().getBlockState(fp.below()).getBlock()).getPath();
                 res0 += " [burn ticks " + getRemainingFireTicks() + ", on fire " + isOnFire() + ", in " + in + " on " + under + "]";

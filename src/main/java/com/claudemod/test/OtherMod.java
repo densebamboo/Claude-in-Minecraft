@@ -56,6 +56,9 @@ public final class OtherMod {
     /** (stage 3447) a pad that throws who steps on it, and marks them for the packet itself */
     public static final DeferredBlock<Block> PAD = BLOCKS.register("pad", () -> new Block(BlockBehaviour.Properties.of().strength(2f)) {
         @Override public void stepOn(net.minecraft.world.level.Level l, net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.entity.Entity e) { if (!l.isClientSide) { e.setDeltaMovement(0, 0.8, 0); e.hurtMarked = true; } } });
+    /** The other way mods throw: on both sides, onto what speed there is. */
+    public static final DeferredBlock<Block> LIFT = BLOCKS.register("lift", () -> new Block(BlockBehaviour.Properties.of().strength(2f)) {
+        @Override public void stepOn(net.minecraft.world.level.Level l, net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.entity.Entity e) { e.setDeltaMovement(e.getDeltaMovement().add(0.4, 0.7, 0)); e.hurtMarked = true; } });
     public static final DeferredItem<BlockItem> GRINDER_ITEM = ITEMS.registerSimpleBlockItem("grinder", GRINDER);
     // (stage 2140) an altar whose window works as some mods' do: slot 0 only marks what it is set to (a click with a thing shows a copy; nothing can be taken from it), slot 1 burns what is put in (it is gone from the slot), slot 2 gives 4 of the marked thing for each one burnt
     static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS = DeferredRegister.create(net.minecraft.core.registries.Registries.MENU, ID);
@@ -118,6 +121,14 @@ public final class OtherMod {
         public boolean addToGoggleTooltip(java.util.List<net.minecraft.network.chat.Component> lines, boolean crouching) { lines.add(net.minecraft.network.chat.Component.literal("    Stress: 8 of 64")); return true; }
         public boolean addToTooltip(java.util.List<net.minecraft.network.chat.Component> lines, boolean crouching) { throw new NoClassDefFoundError("net/minecraft/client/gui/Font"); }
     }
+    /** (stage 3447) a fan: in its own tick, on both sides, it blows who stands over it or beside it to the east, and marks nobody for the packet: the player's own game does it for them. */
+    public static final DeferredBlock<Block> FAN = BLOCKS.register("fan", () -> new FanBlock());
+    public static final class FanBlock extends Block implements net.minecraft.world.level.block.EntityBlock { FanBlock() { super(BlockBehaviour.Properties.of().strength(2f)); }
+        @Override public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s) { return new FanEntity(p, s); }
+        @Override public <T extends net.minecraft.world.level.block.entity.BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(net.minecraft.world.level.Level l, net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.level.block.entity.BlockEntityType<T> t) {
+            return (l1, p, s1, b) -> l1.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(p.above()).inflate(3, 0, 3)).forEach(e -> e.setDeltaMovement(e.getDeltaMovement().add(0.1, 0, 0))); } }
+    public static final java.util.function.Supplier<net.minecraft.world.level.block.entity.BlockEntityType<FanEntity>> FAN_ENTITY = SHOWS.register("fan", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(FanEntity::new, FAN.get()).build(null));
+    public static final class FanEntity extends net.minecraft.world.level.block.entity.BlockEntity { public FanEntity(net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s) { super(FAN_ENTITY.get(), p, s); } }
     // (stage 2936) a label a player writes on: its words are set by the same shape of method another block shows its words by
     public static final DeferredBlock<Block> EMBER_LABEL = BLOCKS.register("ember_label", () -> new LabelBlock());
     public static final class LabelBlock extends Block implements net.minecraft.world.level.block.EntityBlock { public LabelBlock() { super(BlockBehaviour.Properties.of().strength(2f)); }

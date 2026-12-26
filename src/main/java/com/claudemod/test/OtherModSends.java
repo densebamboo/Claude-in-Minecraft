@@ -239,20 +239,24 @@ public final class OtherModSends {
         static final Type<Grant> TYPE = OtherModSends.type("grant"); static final StreamCodec<RegistryFriendlyByteBuf, Grant> CODEC = StreamCodec.composite(ItemStack.STREAM_CODEC, Grant::what, Grant::new);
         static void handle(Grant m, IPayloadContext ctx) { RAN.add("grant"); ctx.player().getInventory().add(m.what.copy()); }
         @Override public Type<Grant> type() { return TYPE; } }
-    /** What puts somebody up. The one there is has how it's done from a parent, and that knows nothing of this. */
-    interface Lifts { void lifts(Player p, int up); }
-    private static abstract class Arm { public void lifts(Player p, int up) { p.teleportTo(p.getX(), p.getY() + up, p.getZ()); } }
-    private static final class Crane extends Arm implements Lifts {}
-    private static final Lifts crane = new Crane();
+    /** What winds something up. The one there is has how it's done from a parent, and that knows nothing of this. */
+    interface Winds { void winds(int turns); }
+    private static abstract class Drum { int turned; public void winds(int turns) { turned += turns; } }
+    private static final class Crane extends Drum implements Winds {}
+    private static final Winds crane = new Crane();
+    record Winch(int turns) implements CustomPacketPayload {
+        static final Type<Winch> TYPE = OtherModSends.type("winch"); static final StreamCodec<RegistryFriendlyByteBuf, Winch> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Winch::turns, Winch::new);
+        static void handle(Winch m, IPayloadContext ctx) { RAN.add("winch"); crane.winds(m.turns); }
+        @Override public Type<Winch> type() { return TYPE; } }
     record Jump(int up) implements CustomPacketPayload {
         static final Type<Jump> TYPE = OtherModSends.type("jump"); static final StreamCodec<RegistryFriendlyByteBuf, Jump> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Jump::up, Jump::new);
-        static void handle(Jump m, IPayloadContext ctx) { RAN.add("jump"); crane.lifts(ctx.player(), m.up); }
+        static void handle(Jump m, IPayloadContext ctx) { RAN.add("jump"); Player p = ctx.player(); p.teleportTo(p.getX(), p.getY() + m.up, p.getZ()); }
         @Override public Type<Jump> type() { return TYPE; } }
 
     static void register(PayloadRegistrar r) { OtherModQuests.register(r); OtherBus.fill(true);
         r.playToServer(Turn.TYPE, Turn.CODEC, Turn::handle); r.playToServer(SetDial.TYPE, SetDial.CODEC, SetDial::handle); r.playToServer(Tune.TYPE, Tune.CODEC, Tune::handle); r.playToServer(Mark.TYPE, Mark.CODEC, Mark::handle); r.playToServer(OpenBelt.TYPE, OpenBelt.CODEC, OpenBelt::handle); r.playToServer(Drive.TYPE, Drive.CODEC, Drive::handle);
         r.playToServer(Sign.TYPE, Sign.CODEC, Sign::handle); r.playToServer(Carry.TYPE, Carry.CODEC, Carry::handle); r.playToServer(Write.TYPE, Write.CODEC, Write::handle); r.playToServer(Deal.TYPE, Deal.CODEC, Deal::handle); r.playToClient(Errand.TYPE, Errand.CODEC, (m, ctx) -> {}); r.playToClient(Till.TYPE, Till.CODEC, (m, ctx) -> {});
-        r.playToServer(SetRule.TYPE, SetRule.CODEC, SetRule::handle); r.playToServer(SetSpeed.TYPE, SetSpeed.CODEC, SetSpeed::handle); r.playToServer(Grant.TYPE, Grant.CODEC, Grant::handle); r.playToServer(Jump.TYPE, Jump.CODEC, Jump::handle);
+        r.playToServer(SetRule.TYPE, SetRule.CODEC, SetRule::handle); r.playToServer(SetSpeed.TYPE, SetSpeed.CODEC, SetSpeed::handle); r.playToServer(Grant.TYPE, Grant.CODEC, Grant::handle); r.playToServer(Jump.TYPE, Jump.CODEC, Jump::handle); r.playToServer(Winch.TYPE, Winch.CODEC, Winch::handle);
         r.playToClient(Stations.TYPE, Stations.CODEC, (m, ctx) -> {}); r.playToClient(OpenDesk.TYPE, OpenDesk.CODEC, (m, ctx) -> {}); r.playToClient(OpenLedger.TYPE, OpenLedger.CODEC, (m, ctx) -> {});
         r.playToClient(SignedUp.TYPE, SignedUp.CODEC, (m, ctx) -> {}); r.playToClient(Sealed.TYPE, Sealed.CODEC, (m, ctx) -> {}); r.playToClient(Hum.TYPE, Hum.CODEC, (m, ctx) -> {}); r.playToClient(Hello.TYPE, Hello.CODEC, (m, ctx) -> {}); r.playToServer(Walks.TYPE, Walks.CODEC, Walks::handle); r.playToClient(Digest.TYPE, Digest.CODEC, (m, ctx) -> {}); r.playToClient(Omen.TYPE, Omen.CODEC, (m, ctx) -> {}); r.playToClient(Gauge.TYPE, Gauge.CODEC, (m, ctx) -> {});
     }

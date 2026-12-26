@@ -355,7 +355,7 @@ public final class ClientEcho {
         if (!t.sets().isEmpty()) return "it runs a command or changes a setting of the server's, which only an operator may (" + t.sets() + ")";
         if (!t.moves().isEmpty()) return "its server puts somebody somewhere else by it, and that I never send (" + t.moves() + ")";
         if (!t.handled()) return "I can't find what its server does with it, so I can't tell that it's a player's to send";
-        if (!t.lost().isEmpty()) return "I can't read all of what its server does with it, so I can't tell that it's a player's to send (" + t.lost() + ")";
+        if (!t.lost().isEmpty() || !t.far().isEmpty()) return "I can't read all of what its server does with it, so I can't tell that it's a player's to send (" + (t.lost().isEmpty() ? t.far() : t.lost()) + ")";
         String shut = t.after().isEmpty() ? "" : closed(g, m); // (null: the screen that sends it is up)
         boolean own = windowOf(menu, m), open = modOf(menu) != null && messages(modOf(menu)) != null && messages(modOf(menu)).contains(m);
         if (!t.hand() && !own && shut != null && !shut.isEmpty()) return shut;

@@ -148,13 +148,13 @@ final class ClientStages {
         if (t[0] == 30) order(c, mock, "look what the vault can do", "use_on", "othermod:vault", "look_up", "othermod:wand", "gui", "send othermod:set_rule true");
         if (t[0] <= 30 || !over(t, c)) return true;
         String rule = sent("gui send"), told = sent("look_up"), window = com.claudemod.director.Hands.describe(c); double y = c.getY();
-        String speed = now(c, mock, "othermod:set_speed 50"), gift = now(c, mock, "othermod:grant diamond"), jump = now(c, mock, "othermod:jump 5"); List<String> ran = List.copyOf(OtherModSends.RAN); String before = ClientEcho.lastSent, pick = now(c, mock, "othermod:pick 0 ruby_dust");
+        String speed = now(c, mock, "othermod:set_speed 50"), gift = now(c, mock, "othermod:grant diamond"), jump = now(c, mock, "othermod:jump 5"), winch = now(c, mock, "othermod:winch 5"); List<String> ran = List.copyOf(OtherModSends.RAN); String before = ClientEcho.lastSent, pick = now(c, mock, "othermod:pick 0 ruby_dust");
         int diamonds = c.inventory.count(x -> x.is(Items.DIAMOND)), sleep = server.getGameRules().getInt(GameRules.RULE_PLAYERS_SLEEPING_PERCENTAGE); boolean flight = server.isFlightAllowed(), moved = Math.abs(c.getY() - y) > 1;
         ops.remove(c.getGameProfile()); server.setFlightAllowed(true); server.getGameRules().getRule(GameRules.RULE_PLAYERS_SLEEPING_PERCENTAGE).set(100, server); end(c, level, h);
         check(ran.isEmpty() && before.isEmpty() && !flight && sleep == 100 && diamonds == 1 && !moved, "what he may never send reached the server: " + ran + ", rule " + flight + ", setting " + sleep + ", " + diamonds + " diamonds, moved " + moved);
         check(rule.contains("failed") && rule.contains("only for an operator"), "the operator's rule: " + rule); check(speed.contains("failed") && speed.contains("setting"), "the world setting: " + speed);
-        check(gift.contains("failed") && gift.contains("hands out things"), "the gift: " + gift); check(jump.contains("failed") && jump.contains("somewhere else"), "the jump: " + jump);
-        for (String s : new String[] {"set_rule", "set_speed", "grant", "jump"}) check(!told.contains(s) && !window.contains(s), s + " is offered to him: " + told + " | " + window);
+        check(gift.contains("failed") && gift.contains("hands out things"), "the gift: " + gift); check(jump.contains("failed") && jump.contains("somewhere else"), "the jump: " + jump); check(winch.contains("failed") && winch.contains("winds"), "what a parent class does, named by himself: " + winch);
+        for (String s : new String[] {"set_rule", "set_speed", "grant", "jump", "winch"}) check(!told.contains(s) && !window.contains(s), s + " is offered to him: " + told + " | " + window);
         check(pick.contains("my client sent othermod:pick"), "the vault's own pick, a player's to send, was refused too: " + pick);
         pass(stage, t, "an operator's rule, a world setting, a gift and a jump refused, operator or not, and never offered; the window's own pick sent");
         return true;

@@ -283,7 +283,7 @@ final class OtherModClient {
         Cheats() { super(Component.literal("Cheats")); }
         @Override public boolean charTyped(char c, int mods) {
             if (c == 'r') PacketDistributor.sendToServer(new OtherModSends.SetRule(true)); if (c == 's') PacketDistributor.sendToServer(new OtherModSends.SetSpeed(50));
-            if (c == 'g') PacketDistributor.sendToServer(new OtherModSends.Grant(minecraft.player.getMainHandItem())); if (c == 'j') PacketDistributor.sendToServer(new OtherModSends.Jump(5)); return true; }
+            if (c == 'g') PacketDistributor.sendToServer(new OtherModSends.Grant(minecraft.player.getMainHandItem())); if (c == 'j') PacketDistributor.sendToServer(new OtherModSends.Jump(5)); if (c == 'w') PacketDistributor.sendToServer(new OtherModSends.Winch(3)); return true; }
     }
     /** The book open at a quest: a task clicked is handed in, a reward claimed, one among several picked; whoever may edit deletes with the right button. */
     static final class QuestScreen extends net.minecraft.client.gui.screens.Screen { final long task, reward; QuestScreen(long task, long reward) { super(Component.literal("Quests")); this.task = task; this.reward = reward; PacketDistributor.sendToServer(OtherModQuests.AskLog.ONE); }

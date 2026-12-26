@@ -43,8 +43,9 @@ final class ClientCode {
      * handled: its server's side was found. operator, sets, moves, gives: where that side, run for a survival player who is no
      * operator, stops at that question, writes a setting of the server's or the world's, puts somebody somewhere, puts a thing
      * in a pack or a hand ("" where it doesn't). lost: where the trail ended in code that couldn't be read ("" when all of it was).
+     * far: where it went on in a class that knows nothing of what it was called as (""): enough for what his own press sends, not for what he'd name himself.
      */
-    record Told(List<Make> makes, boolean hand, boolean key, Set<String> windows, Set<String> after, Set<String> via, Set<String> about, boolean handled, String operator, String sets, String moves, String gives, String lost) {}
+    record Told(List<Make> makes, boolean hand, boolean key, Set<String> windows, Set<String> after, Set<String> via, Set<String> about, boolean handled, String operator, String sets, String moves, String gives, String lost, String far) {}
 
     private static final String SCREENS = "net/minecraft/client/gui/screens/", MENUS = "net/minecraft/world/inventory/";
     /** How far into the mods' code its server's side is followed, and how many methods of it. Near: how close to where the message comes in a setting written, or code that can't be read, counts against it (12 calls down, most of a mod is reached: its config being read ends in the code that writes one). */
@@ -158,7 +159,7 @@ final class ClientCode {
         Deque<Object[]> down = new ArrayDeque<>(); Set<M> met = new HashSet<>(); List<String> line = w.line(p);
         for (C c : w.own.values()) for (M m : c.ms.values()) if (m.takes(p) && !m.bytes() && window(w, c.name) == null && met.add(m)) down.add(new Object[] {m, 0});
         for (String n : line) { C c = w.get(n); if (c == null || game(n)) break; for (M m : c.ms.values()) if (!m.name.startsWith("<") && !m.name.equals("equals") && Type.getArgumentTypes(m.desc).length > 0 && !m.bytes() && (m.access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT)) == 0 && met.add(m)) down.add(new Object[] {m, 0}); }
-        boolean handled = !down.isEmpty(); String operator = "", sets = "", moves = "", gives = "", lost = "", held = ""; boolean had = false, opens = false;
+        boolean handled = !down.isEmpty(); String operator = "", sets = "", moves = "", gives = "", lost = "", far = "", held = ""; boolean had = false, opens = false;
         while (!down.isEmpty()) { Object[] o = down.poll(); M m = (M) o[0]; int deep = (Integer) o[1]; if (deep <= 2) touched(about, m);
             if (met.size() > MOST) { if (lost.isEmpty()) lost = "more than " + MOST + " methods"; break; }
             Run run = run(w, m); if (deep <= NEAR && operator.isEmpty() && run != null && !run.asked.isEmpty() && !run.did && !m.desc.endsWith(")Z")) operator = run.asked + " in " + m.at();
@@ -172,12 +173,12 @@ final class ClientCode {
                 if (game(to.in.name)) continue;
                 if (deep >= DEEP) continue;
                 if ((to.access & Opcodes.ACC_ABSTRACT) == 0) { if (met.add(to)) down.add(new Object[] {to, deep + 1}); continue; }
-                boolean any = false; Deque<String> kids = new ArrayDeque<>(w.kids.apply(to.in.name)); Set<String> been = new HashSet<>(); // (one of several does it: each that may)
-                while (!kids.isEmpty()) { String k = kids.poll(); if (!been.add(k)) continue; C kc = w.get(k); M x = kc == null || !w.lives(kc) ? null : w.find(k, sig); /* (or what it inherits: from a class that itself knows nothing of that interface) */ if (x != null && (x.access & Opcodes.ACC_ABSTRACT) == 0) { any = true; if (!game(x.in.name) && met.add(x)) down.add(new Object[] {x, deep + 1}); } kids.addAll(w.kids.apply(k)); }
-                for (String body : w.bodies.getOrDefault(to.in.name, List.of())) { any = true; int at = body.indexOf('.'); M x = w.find(body.substring(0, at), body.substring(at + 1)); if (x != null && !game(x.in.name) && (x.access & Opcodes.ACC_ABSTRACT) == 0 && met.add(x)) down.add(new Object[] {x, deep + 1}); }
-                if (!any && !to.in.mixin && lost.isEmpty() && deep <= NEAR && does(n)) lost = to.at() + ", which nothing here says how it's done"; } }
+                boolean any = false, own = false; Deque<String> kids = new ArrayDeque<>(w.kids.apply(to.in.name)); Set<String> been = new HashSet<>(); // (one of several does it: each that may)
+                while (!kids.isEmpty()) { String k = kids.poll(); if (!been.add(k)) continue; C kc = w.get(k); M x = kc == null || !w.lives(kc) ? null : w.find(k, sig); /* (or what it inherits: from a class that itself knows nothing of that interface) */ if (x != null && (x.access & Opcodes.ACC_ABSTRACT) == 0) { any = true; own |= x.in == kc; if (!game(x.in.name) && met.add(x)) down.add(new Object[] {x, deep + 1}); } kids.addAll(w.kids.apply(k)); }
+                for (String body : w.bodies.getOrDefault(to.in.name, List.of())) { any = own = true; int at = body.indexOf('.'); M x = w.find(body.substring(0, at), body.substring(at + 1)); if (x != null && !game(x.in.name) && (x.access & Opcodes.ACC_ABSTRACT) == 0 && met.add(x)) down.add(new Object[] {x, deep + 1}); }
+                if (!own && !to.in.mixin && deep <= NEAR && does(n)) if (any) far = far.isEmpty() ? to.at() + ", done by a class that isn't one of those" : far; else if (lost.isEmpty()) lost = to.at() + ", which nothing here says how it's done"; } }
         if (gives.isEmpty() && !(had && opens)) gives = held; // (one window for another with what the cursor held put back on it, a tab of the inventory a mod adds: no gift)
-        return new Told(List.copyOf(makes.values()), hand, key, windows, after, via, about, handled, operator, sets, moves, gives, lost);
+        return new Told(List.copyOf(makes.values()), hand, key, windows, after, via, about, handled, operator, sets, moves, gives, lost, far);
     }
 
     /** One method as it runs for a survival player who is no operator, every such question answered no. asked: the question it puts ("" for none); did: it still does something after that no; yes: it can still answer yes itself. */

@@ -43,7 +43,7 @@ final class Hand {
     private static final Pattern MANY = Pattern.compile("(\\d{1,3}) +([^\\d ].*)");
     private static final Pattern XYZ = Pattern.compile("(-?\\d+)[ ,]+(-?\\d+)[ ,]+(-?\\d+)");
     static BlockPos xyz(String s) { var x = XYZ.matcher(s); return x.matches() ? new BlockPos(Integer.parseInt(x.group(1)), Integer.parseInt(x.group(2)), Integer.parseInt(x.group(3))) : null; }
-    private static final Pattern POINT = Pattern.compile("(-?\\d+(?:\\.\\d+)?)[ ,]+(-?\\d+(?:\\.\\d+)?)[ ,]+(-?\\d+(?:\\.\\d+)?)");
+    static final Pattern POINT = Pattern.compile("(-?\\d+(?:\\.\\d+)?)[ ,]+(-?\\d+(?:\\.\\d+)?)[ ,]+(-?\\d+(?:\\.\\d+)?)");
     /** A spot with decimals: that very point, as a mouse gets to any on a face. Null: whole numbers, a block. */
     private static Vec3 point(String s) { var x = POINT.matcher(s); return s.contains(".") && x.matches() ? new Vec3(Double.parseDouble(x.group(1)), Double.parseDouble(x.group(2)), Double.parseDouble(x.group(3))) : null; }
     /** The block that point is on: on a face it's on the border of two, and one of them is mostly air. */

@@ -120,7 +120,7 @@ public final class When {
             BlockPos at = of.equals("me") ? g.blockPosition() : of.matches("-?\\d+ -?\\d+ -?\\d+") ? BlockPos.of(BlockPos.asLong(Integer.parseInt(of.split(" ")[0]), Integer.parseInt(of.split(" ")[1]), Integer.parseInt(of.split(" ")[2]))) : p == null ? null : p.blockPosition();
             if (at == null) return false;
             for (Entity e : level.getEntities((Entity) null, new net.minecraft.world.phys.AABB(at).inflate(n), e -> e.getType() == type && e.isAlive()))
-                if (e.distanceToSqr(at.getX() + 0.5, at.getY(), at.getZ() + 0.5) <= n * n && (e instanceof LivingEntity le ? g.hasLineOfSight(le) : g.hasLineOfSight(e))) return true; // (seen, as a player sees it)
+                if (e.distanceToSqr(at.getX() + 0.5, at.getY(), at.getZ() + 0.5) <= n * n && (e instanceof LivingEntity le ? g.sees(le) : g.sees(e))) return true; // (seen, as a player sees it)
             return false;
         }
         return null;

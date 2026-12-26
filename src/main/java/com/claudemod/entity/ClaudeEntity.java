@@ -390,8 +390,9 @@ public class ClaudeEntity extends ServerPlayer {
     }
     /** (the game's own word for it, for a shield and armor too: PlayerDestroyItemEvent never comes for those) */
     @Override public void onEquippedItemBroken(net.minecraft.world.item.Item item, net.minecraft.world.entity.EquipmentSlot slot) { super.onEquippedItemBroken(item, slot); if (mind != null) mind.broke(item, slot); }
-    @Override
-    public boolean hasLineOfSight(net.minecraft.world.entity.Entity e) { // he sees past transparent blocks: vanilla's COLLIDER clip stops at glass/leaves/fences; his eyes use Perception.clear (eye to eye) like everything else he sees
+    /** As the game asks it of any player: eye to eye, and glass stops it (an enderman behind a pane isn't stared at; stage 3513). Whether he sees it is `sees`. */
+    @Override public boolean hasLineOfSight(net.minecraft.world.entity.Entity e) { return com.claudemod.body.Body.on() ? super.hasLineOfSight(e) : sees(e); }
+    public boolean sees(net.minecraft.world.entity.Entity e) { // he sees past transparent blocks: vanilla's COLLIDER clip stops at glass/leaves/fences; his eyes use Perception.clear (eye to eye) like everything else he sees
         if (e.level() != level() || e.distanceToSqr(this) > 128 * 128 || !(level() instanceof net.minecraft.server.level.ServerLevel sl)) return super.hasLineOfSight(e);
         return com.claudemod.entity.life.Perception.clear(sl, getEyePosition(), e.getEyePosition());
     }
@@ -724,7 +725,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (!level().isClientSide && !com.claudemod.body.Body.on() && getMainHandItem().getItem() != armedItem) { // swapped to it this tick: the hit would land with the old item's damage (a sword swapped in over cobblestone hit blazes for 1, 0-1 kills a run, stage 1714); a player's hit comes once it's in hand
             armWaits++; if (tickCount - armSaidTick > 100) { armSaidTick = tickCount; ClaudeMod.LOGGER.info("[Claude fight] the swing at the {} waits a tick: the {} just came into his hand, its damage counts from the next tick ({} before; {} swing(s) held so, task {}) (ClaudeEntity.attack)", target.getType().getDescription().getString(), net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(getMainHandItem().getItem()).getPath(), armedItem == null ? "-" : net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(armedItem).getPath(), armWaits, currentTask == null ? "-" : currentTask.getClass().getSimpleName()); armWaits = 0; }
             return; }
-        if (!level().isClientSide) { var by = com.claudemod.entity.goals.CombatBrain.sweepBystander(this, target); // (death 20:55:49 11-11: a ground hit on a wither skeleton swept a calm enderman beside it; stage 1075)
+        if (!level().isClientSide && !com.claudemod.body.Body.on() /* (Keys.press keeps such a blow back itself; a sprint for one tick from a stand no player can do) */) { var by = com.claudemod.entity.goals.CombatBrain.sweepBystander(this, target); // (death 20:55:49 11-11: a ground hit on a wither skeleton swept a calm enderman beside it; stage 1075)
             if (by != null) { // never onto them (rr-audit 22:05:22 12-21: the jump that kept it off them had no room, he swung anyway and killed the player beside him; stage 2995)
                 boolean sprint = getFoodData().getFoodLevel() > 6 && !isUsingItem() && !isPassenger() && !horizontalCollision && !hasEffect(net.minecraft.world.effect.MobEffects.BLINDNESS);
                 int plain = -1, was = getInventory().selected; if (!sprint) for (int i = 0; i < 9 && plain < 0; i++) if (!getInventory().getItem(i).canPerformAction(net.neoforged.neoforge.common.ItemAbilities.SWORD_SWEEP)) plain = i;
@@ -746,7 +747,7 @@ public class ClaudeEntity extends ServerPlayer {
         boolean foe = !level().isClientSide && target instanceof net.minecraft.world.entity.monster.Enemy;
         if (foe) com.claudemod.entity.life.CombatLog.swing(this);
         float hp0 = target instanceof net.minecraft.world.entity.LivingEntity l0 ? l0.getHealth() : 0; int iframes = target.invulnerableTime;
-        double reach = Math.sqrt(target.getBoundingBox().distanceToSqr(getEyePosition())); boolean line = hasLineOfSight(target);
+        double reach = Math.sqrt(target.getBoundingBox().distanceToSqr(getEyePosition())); boolean line = sees(target);
         try { served(() -> super.attack(target)); } // another mod's listener that throws (on the hit, on the kill) doesn't cost him the swing: a player's click that throws is logged and dropped by the server too, and he plays on
         catch (RuntimeException | LinkageError ex) { com.claudemod.entity.body.Guard.caught("his swing at a " + target.getType().toShortString(), ex); }
         if (foe && target instanceof net.minecraft.world.entity.LivingEntity l1 && l1.getHealth() >= hp0) // (a swing that took nothing: why, for the fight review)

@@ -149,6 +149,11 @@ public final class Keys {
     /** How far that has carried it after so many ticks. */
     static Vec3 along(ServerPlayer p, double ticks) { return along(p).scale(100 * (1 - Math.pow(0.99, ticks))); }
     /** In how many ticks a blow of his at it counts: what's in his hand is charged (a sword's 12.5 ticks come out as 0.99999994 on the twelfth), and it isn't red from the last one any more: for those ten it takes no other. (12-25: a mod had taken the cooldown away, he swung each tick, and his shield stayed down for it; stage 3458) */
+    static int left(ServerPlayer p, Entity e, int slot) {
+        if (slot < 0 || slot == p.getInventory().selected || smash(p, e) >= 0) return left(p, e);
+        double[] speed = {p.getAttributeBaseValue(Attributes.ATTACK_SPEED)}; p.getInventory().getItem(slot).forEachModifier(net.minecraft.world.entity.EquipmentSlot.MAINHAND, (a, m) -> { if (a.is(Attributes.ATTACK_SPEED) && m.operation() == net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE) speed[0] += m.amount(); });
+        return 20 / speed[0] < 10 ? 1 : left(p, e); // (the old item's blow goes along with the swap for nothing where the new one has to charge anyway; where it's ready the next tick, a mod's doing, that blow would only make it red for ten; stage 3514)
+    }
     static int left(ServerPlayer p, Entity e) { if (smash(p, e) >= 0) return 0; float c = p.getAttackStrengthScale(0.5f); return Math.max(c > 0.999f ? 0 : (int) Math.ceil((1 - c) * p.getCurrentItemAttackStrengthDelay()), e instanceof LivingEntity l && l.getLastDamageSource() instanceof net.minecraft.world.damagesource.DamageSource d && d.getEntity() instanceof Player ? l.hurtTime : 0); }
     /** A click gets to it, the client's own rule; or gets the grass out of the way first. */
     public static boolean reaches(ServerPlayer p, Entity e) { Vec3 eye = p.getEyePosition(), at = aim(p, eye, e); return eye.closerThan(near(eye, e), p.entityInteractionRange()) && (on(p, eye, at, e) != null || open(p, eye, at) && plant(p, eye, at) != null); }

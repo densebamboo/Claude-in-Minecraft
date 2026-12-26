@@ -349,7 +349,7 @@ public final class Tools {
         return null;
     }
     /** In his sight now, or seen lying there a moment ago with nothing in between: never through a wall. */
-    private static boolean seen(ClaudeEntity g, Entity e) { return Perception.seesNow(g, e) || g.hasLineOfSight(e); }
+    private static boolean seen(ClaudeEntity g, Entity e) { return Perception.seesNow(g, e) || g.sees(e); }
 
     /** Where a thing on the ground is as far as he knows: where he sees it, or where he last saw it, within the minute. Null: he doesn't know of it. */
     static BlockPos lies(ClaudeEntity g, ItemEntity i) { if (Perception.aware(g, i) && seen(g, i)) return i.blockPosition(); var v = Perception.lastSeen(g, i); return v == null ? null : BlockPos.containing(v); }

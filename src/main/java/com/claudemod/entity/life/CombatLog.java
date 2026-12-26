@@ -150,7 +150,7 @@ public final class CombatLog {
         f.moved += g.position().distanceTo(f.lastPos); f.lastPos = g.position(); f.hpMin = Math.min(f.hpMin, g.getHealth());
         boolean ready = false;
         if (g.level() instanceof net.minecraft.server.level.ServerLevel sl && g.getAttackStrengthScale(0.5f) >= w("combat.review.charged", 0.9))
-            for (Foe o : f.foes.values()) if (sl.getEntity(o.id) instanceof LivingEntity m && m.isAlive() && m.getBoundingBox().distanceToSqr(g.getEyePosition()) <= 9.0 && g.hasLineOfSight(m)) { ready = true; break; }
+            for (Foe o : f.foes.values()) if (sl.getEntity(o.id) instanceof LivingEntity m && m.isAlive() && m.getBoundingBox().distanceToSqr(g.getEyePosition()) <= 9.0 && g.sees(m)) { ready = true; break; }
         if (ready && f.readyLast) { f.readyIdle++; f.idleBy.merge(f.state(g), 1, Integer::sum); } // (charged at two tick starts running, a foe in reach both: no swing between)
         f.readyLast = ready;
         if (f.ticks % 5 == 0 && g.level() instanceof net.minecraft.server.level.ServerLevel sl) {

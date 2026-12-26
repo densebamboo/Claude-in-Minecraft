@@ -34,7 +34,7 @@ final class Asked {
     static Check there(BlockPos at, double within) { return (g, j) -> new Said(Watchdog.achieved(g, new Task.GoTo(at, within)), null); } // (Job.to says where he is)
     static Check dead(Entity e, String name) {
         return (g, j) -> { var kind = com.claudemod.entity.life.Perception.kind(g, e); String who = "the " + (kind == null ? name : Knowledge.id(kind)); return e instanceof LivingEntity l && l.isDeadOrDying() || e.getRemovalReason() == Entity.RemovalReason.KILLED ? new Said(true, who + " is dead") : e.isRemoved() ? new Said(null, who + " is gone, dead or not")
-                : new Said(false, who + (g.hasLineOfSight(e) ? " lives, " + (int) g.distanceTo(e) + " blocks off" : " was alive when you last saw it")); };
+                : new Said(false, who + (g.sees(e) ? " lives, " + (int) g.distanceTo(e) + " blocks off" : " was alive when you last saw it")); };
     }
     static Check got(Predicate<Item> what, int n, String name) { return (g, j) -> amount(gained(g, j, what), n, name, "came into your pack"); }
     static Check gone(Item what, int n) { return (g, j) -> amount(-gained(g, j, i -> i == what), n, Knowledge.id(what), "left your pack"); }

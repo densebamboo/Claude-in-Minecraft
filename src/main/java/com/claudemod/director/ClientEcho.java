@@ -322,7 +322,7 @@ public final class ClientEcho {
         for (var e : level.getEntities(g, g.getBoundingBox().inflate(5))) if (reaches(g, e)) out.add(BuiltInRegistries.ENTITY_TYPE.getKey(e.getType()), " in my reach", of(level, e));
         return out;
     }
-    private static boolean reaches(ClaudeEntity g, net.minecraft.world.entity.Entity e) { return e == g.getVehicle() || e == g || g.canInteractWithEntity(e, 0) && g.hasLineOfSight(e); }
+    private static boolean reaches(ClaudeEntity g, net.minecraft.world.entity.Entity e) { return e == g.getVehicle() || e == g || g.canInteractWithEntity(e, 0) && g.sees(e); }
     /** Why he can't point at that block from where he stands; null when he sees it and reaches it. */
     private static String unseen(ClaudeEntity g, ServerLevel level, BlockPos p) {
         if (!level.isLoaded(p) || !ClaudeLife.canSee(g, level, p)) return "I don't see a block there from here (something is in the way, it's too far, or there's none)";

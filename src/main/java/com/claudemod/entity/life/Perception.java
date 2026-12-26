@@ -301,7 +301,7 @@ public final class Perception {
     /** One he knows of, for all that's told of it: "a zombie 4 off, south", "a spider about 11 south-east, above (by ear)". Where he last had it, not where it is. (12-25: "a cave_spider 11 off (out of your sight)" through solid rock, and he had never seen one) */
     public static String about(ClaudeEntity g, Entity e) {
         Mind m = mind(g); boolean seen = m.seen.containsKey(e.getUUID()), heard = m.heard.containsKey(e.getUUID()); var kind = kind(g, e); Vec3 at = believedAt(g, e); if (at == null) at = lastAt(g, e); if (at == null) at = e.position();
-        return (kind != null ? "a " + com.claudemod.director.Knowledge.id(kind) : heard ? name(m.heard.get(e.getUUID()).sound) : "something") + (seen ? " " : " about ") + Math.round(at.distanceTo(g.position())) + (seen ? " off, " : " ") + compassOf(at.subtract(g.position())) + (!seen ? heard ? " (by ear)" : "" : seesNow(g, e) || g.hasLineOfSight(e) ? "" : " (out of your sight)");
+        return (kind != null ? "a " + com.claudemod.director.Knowledge.id(kind) : heard ? name(m.heard.get(e.getUUID()).sound) : "something") + (seen ? " " : " about ") + Math.round(at.distanceTo(g.position())) + (seen ? " off, " : " ") + compassOf(at.subtract(g.position())) + (!seen ? heard ? " (by ear)" : "" : seesNow(g, e) || g.sees(e) ? "" : " (out of your sight)");
     }
     /** What his ears wrote down out of his sight a second ago, for the check that his mind has it (Mind.untold). */
     public static List<Contact> lately(ClaudeEntity g) { return mind(g).sounds.stream().filter(c -> c.how == How.HEARD && c.type != EntityType.PLAYER && g.tickCount - c.tick >= 20 && g.tickCount - c.tick < 40).toList(); }

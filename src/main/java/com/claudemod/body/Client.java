@@ -73,7 +73,7 @@ final class Client implements Paper.World {
     /** Held or pressed while the code runs. */
     private boolean shift, took; private String key; private int phase; /** His own pack is open before him. */ boolean pack; private final Set<Thing> clicked = Collections.newSetFromMap(new IdentityHashMap<>());
     /** What the code did that reaches the server, in its order: done when it's through, as a message is. */
-    private final java.util.ArrayDeque<BooleanSupplier> out = new java.util.ArrayDeque<>(); private boolean byServer; final List<String> sent = new ArrayList<>(), told = new ArrayList<>(); /** The game wrote him something with that very click, not only around then. */ boolean answered; /** Why the last window he had open is gone without his word; "": it isn't. */ String shut = ""; static final String KEY = "your body shut the window that was open: it needed your hands or feet", HANGS = "your body shut the window that was open: it takes a key to hang on where you are";
+    private final java.util.ArrayDeque<BooleanSupplier> out = new java.util.ArrayDeque<>(); private boolean byServer; final List<String> sent = some(), told = some(); /** The game wrote him something with that very click, not only around then. */ boolean answered; /** Why the last window he had open is gone without his word; "": it isn't. */ String shut = ""; static final String KEY = "your body shut the window that was open: it needed your hands or feet", HANGS = "your body shut the window that was open: it takes a key to hang on where you are";
     private final Map<Object, Object> copies = new IdentityHashMap<>(); private final Set<Object> his = Collections.newSetFromMap(new com.google.common.collect.MapMaker().weakKeys().makeMap()); private final Set<Object> lent = Collections.newSetFromMap(new com.google.common.collect.MapMaker().weakKeys().makeMap()); private final Map<Class<?>, Object> kept = new HashMap<>();
     final Map<MenuType<?>, Fn> windows = new HashMap<>(); private final Set<Object> asked = new HashSet<>(); private final Set<String> dull = new HashSet<>(); private List<Word> texts = new ArrayList<>(); private final java.util.ArrayDeque<int[]> frames = new java.util.ArrayDeque<>(); /** What the screen last drew itself, and where: a click goes there. */ List<Word> places = List.of();
 
@@ -91,7 +91,14 @@ final class Client implements Paper.World {
         for (var e : heard.entrySet()) { Heard h = e.getValue(); if (h.run || not != null && h.in == not) continue; var code = Mods.of(e.getKey()); if (code == null) { read = false; break; } all.add(() -> hear(e.getKey(), h, code)); }
         return (all.isEmpty() || slice(end, () -> all.forEach(Runnable::run))) && read;
     }
-    private void hear(String cls, Heard h, Mods.Code code) {
+    /** For an answer, till he clicks again. What nobody asks for doesn't pile up: the log has it all. */
+    private static List<String> some() { return new ArrayList<>() { @Override public boolean add(String s) { return size() < 300 && super.add(s); } }; }
+    /** From here on it's for the answer to his next click or window. */
+    void fresh() { sent.clear(); told.clear(); before = came; } /** How many messages had come by then. */ private int before; /** What runs now came before that. */ private boolean old;
+    /** His own click sets it off. What his game does by itself (starting up, at a step, with what came before he clicked) is the log's alone. */
+    private boolean clicked() { return !old && input == null && !paper.starting; }
+    private void hear(String cls, Heard h, Mods.Code code) { old = h.nth <= before && h.in == p.inventoryMenu; try { hears(cls, h, code); } finally { old = false; } }
+    private void hears(String cls, Heard h, Mods.Code code) {
         h.run = true; CustomPacketPayload m = copy(h.what); at(cls); start(code); boolean opens = code.opens().contains(cls);
         for (String[] by : code.hears().getOrDefault(cls, List.of())) { Paper.M f = paper.find(by[0], by[1], by[2]); if (f == null) continue; Object self = f.is(Opcodes.ACC_STATIC) ? null : by[0].equals(cls) ? m : self(by[0]);
             hearing = true; String why = run(cls + " came", 1000, () -> paper.run(f, self, given(f.m().desc, m))); hearing = false; if (opens) cant(why); } if (opens && screen == null) ClaudeMod.LOGGER.info("[Claude client] {} came, which can put a screen up: none came (window open: {}) (Client.hear)", cls, menu != null);
@@ -121,7 +128,7 @@ final class Client implements Paper.World {
     private final Set<String> early = new HashSet<>(); private void ahead() {
         if (through && (menu != null || screen != null || p.containerMenu != p.inventoryMenu || !down.isEmpty())) return; long end = System.nanoTime() + BIT; if (!turn(end)) return;
         for (var e : heard.entrySet()) { String cls = e.getKey(); Heard h = e.getValue(); var code = h.run || early.contains(cls) ? null : Mods.of(cls); if (code == null) continue; early.add(cls); pieces++; slice(end, () -> { if (code.opens().contains(cls)) { at(cls); start(code); } else hear(cls, h, code); }); return; }
-        for (var all : Arrays.asList(Mods.holders(), Mods.hearers())) if (all != null) for (var f : all) { var code = early.contains(f.getFileName()) ? null : Mods.of(f); if (code == null) continue; early.add(f.getFileName()); if (code.holds().isEmpty() && code.told().isEmpty()) continue; pieces++; slice(end, () -> { at((code.holds().isEmpty() ? code.told().values().iterator().next() : code.holds()).get(0)[0]); start(code); key = null; phase = 1; held(code); }); return; }
+        for (var all : Arrays.asList(Mods.holders(), Mods.hearers())) if (all != null) for (var f : all) { var code = early.contains(f.getFileName()) ? null : Mods.of(f); if (code == null) continue; early.add(f.getFileName()); if (code.holds().isEmpty() && code.told().isEmpty()) continue; pieces++; slice(end, () -> { old = true; try { at((code.holds().isEmpty() ? code.told().values().iterator().next() : code.holds()).get(0)[0]); start(code); key = null; phase = 1; held(code); } finally { old = false; } }); return; }
         while (!out.isEmpty() && out.peek().getAsBoolean()) out.poll(); // (what those answered the server goes out now, as a player's does)
         if (pieces > 0 && took1 > HALF) ClaudeMod.LOGGER.info("[Claude client] ahead of his first window or key: {} piece(s) of the mods' own code run, {} ms of the server's in {} turn(s), {} ms the longest (Client.ahead)", pieces, took1 / 1_000_000, turns, most / 1_000_000); pieces = turns = 0; took1 = most = 0;
     }
@@ -283,10 +290,9 @@ final class Client implements Paper.World {
     /** A mod's key held this tick. Letting go is not calling it. false: nothing in that mod asked for this one. */
     boolean key(String id) { return key(id, down.put(id, p.tickCount) == null ? 0 : 1); }
     /** Those he held no more this tick go up, whatever ended it: the mod hears that too. */
-    void lift() { boolean own = false; for (String id : List.copyOf(down.keySet())) if (down.get(id) != p.tickCount) { down.remove(id); if (keys.containsKey(id)) key(id, 2); else own = true; } if (own) held(2);
-        if (down.isEmpty() && !again.isEmpty()) { again.forEach((what, n) -> { if (n > 1) ClaudeMod.LOGGER.info("[Claude client] {} more times while he held a key: {} (Client.lift)", n - 1, what); }); again.clear(); } lets(); tally(); ahead(); }
-    /** What goes out and what doesn't goes into the log; the same again while he holds a key (some mods tell their server each tick) is counted there as the key goes up. */ private final Map<String, Integer> again = new LinkedHashMap<>();
-    private void log(String what) { if (down.isEmpty() || again.merge(what, 1, Integer::sum) == 1) ClaudeMod.LOGGER.info("[Claude client] {} (Client.send)", what); }
+    void lift() { boolean own = false; for (String id : List.copyOf(down.keySet())) if (down.get(id) != p.tickCount) { down.remove(id); if (keys.containsKey(id)) key(id, 2); else own = true; } if (own) held(2); lets(); tally(); ahead(); }
+    /** What goes out, what doesn't, and what a mod takes: once in the log, and from then on how often it came again, by the minute. Some mods tell their server each tick. */
+    private void log(String what) { Integer n = again.get(what); again.put(what, n == null ? 0 : n + 1); if (n == null) ClaudeMod.LOGGER.info("[Claude client] {}", what); } private final Map<String, Integer> again = new LinkedHashMap<>();
     /** One of the game's own keys held this tick, by its id in the list of controls. Only those he presses himself: where his body jumps on its way no jetpack hears of it. */
     void hold(String id) { down.put("key." + id, p.tickCount); }
     /** The mods that ask the game for its own keys ask now (a jetpack, each tick: is jump down?). now: as for a mod's own. */
@@ -319,18 +325,23 @@ final class Client implements Paper.World {
 
     // ------------------------------------------------------------------ what a player's own game tells its mods by itself
 
-    private final Map<IModFile, Integer> ticked = new HashMap<>(); /** Whose mod took what he was about to do, in words; "": nobody's. */ String taken = ""; private Mods.Code taker; private int tells, deaf; private long telling, longest; /** What a mod took or changed of it this minute, and how often. */ private final Map<String, Integer> lost = new java.util.TreeMap<>();
+    private final Map<IModFile, Integer> ticked = new HashMap<>(); /** Whose mod took what he was about to do, in words; "": nobody's. */ String taken = ""; private Mods.Code taker; private int tells, deaf; private long telling, longest;
     /** What he's about to do, a click, a notch, a step: a player's own game tells its mods before it counts, and they may take it for themselves or change it. All of it comes through here. press: a button goes down, or a notch; then a mod's own tick runs first if it notes there what its listener goes by (what's in his hand by now). A mod that hasn't started up yet hears nothing. */
     <E extends net.neoforged.bus.api.Event> E tells(E e, boolean press) {
         var all = Mods.hearers(); if (all == null || !through) { deaf++; return e; } String of = Type.getInternalName(e.getClass()); long from = System.nanoTime(); int now = p.server.getTickCount(); taker = null;
         for (var f : all) { var code = Mods.of(f); if (code != null && !code.told().containsKey(of)) continue; if (code == null || !started.contains(f)) { deaf++; continue; }
             if (press && !Integer.valueOf(now).equals(ticked.put(f, now))) { key = null; phase = 1; runs("his tick, in ", code.ticks(), null); }
             int step = input == null ? 0 : input.has.hashCode(); String why = runs("what he does, in ", code.told().get(of), e); if (why != null && e instanceof PlayerInteractEvent i && (Mods.file(Type.getInternalName(p.level().getBlockState(i.getPos()).getBlock().getClass())) == f || Mods.file(Type.getInternalName(i.getItemStack().getItem().getClass())) == f)) cant(why); // (another's that trips has nothing to do with it: the log has it)
-            boolean off = e instanceof ICancellableEvent c && c.isCanceled(); if (taker == null && (off || e instanceof PlayerInteractEvent.LeftClickBlock l && l.getUseItem().isFalse() || input != null && input.has.hashCode() != step)) { taker = code; String s = e.getClass().getSimpleName() + " is taken by " + name(code); if (lost.merge(s, 1, Integer::sum) == 1) ClaudeMod.LOGGER.info("[Claude client] {} (Client.tells)", s); } if (off) break; }
+            boolean off = e instanceof ICancellableEvent c && c.isCanceled(); if (taker == null && (off || e instanceof PlayerInteractEvent.LeftClickBlock l && l.getUseItem().isFalse() || input != null && input.has.hashCode() != step)) { taker = code; log(e.getClass().getSimpleName() + " is taken by " + name(code) + " (Client.tells)"); } if (off) break; }
         flush(); long ns = System.nanoTime() - from; tells++; telling += ns; longest = Math.max(longest, ns); return e;
     }
     /** Why one of them stopped short; null: none did. */
-    private String runs(String what, List<String[]> all, net.neoforged.bus.api.Event e) { String why = null; for (String[] by : all) { if (e instanceof ICancellableEvent c && c.isCanceled()) break; /* (one took it: the game asks no other) */ at(by[0]); Paper.M m = paper.find(by[0], by[1], by[2]); if (m == null) continue; String no = run(what + by[0], 1000, () -> paper.run(m, m.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(by[2], e))); if (no != null) why = no; } return why; }
+    private String runs(String what, List<String[]> all, net.neoforged.bus.api.Event e) { String why = null; for (String[] by : all) { if (e instanceof ICancellableEvent c && c.isCanceled()) break; /* (one took it: the game asks no other) */ at(by[0]); Paper.M m = paper.find(by[0], by[1], by[2]); if (m == null) continue; var dig = e instanceof PlayerInteractEvent.LeftClickBlock l ? l.getUseItem() : null; var way = input == null ? null : Map.copyOf(input.has); String no = run(what + by[0], 1000, () -> paper.run(m, m.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(by[2], e))); if (no != null) why = no; if (e != null && !(paper.guessed.isEmpty() && paper.vague.isEmpty())) keeps(e, dig, way, by[0]); } return why; }
+    /** That listener had to decide on what isn't known here, and took a click or a step by it: he keeps it. The mod's own side at the server still says no to what it really minds. */
+    private void keeps(net.neoforged.bus.api.Event e, net.neoforged.neoforge.common.util.TriState dig, Map<String, Object> way, String by) {
+        boolean off = e instanceof ICancellableEvent c && c.isCanceled(), dug = dig != null && ((PlayerInteractEvent.LeftClickBlock) e).getUseItem() != dig, went = way != null && way.entrySet().stream().anyMatch(k -> !k.getValue().equals(input.has.get(k.getKey()))); if (!off && !dug && !went) return;
+        if (off) ((ICancellableEvent) e).setCanceled(false); if (dig != null) ((PlayerInteractEvent.LeftClickBlock) e).setUseItem(dig); if (went) input.has.putAll(way); log(e.getClass().getSimpleName() + " would be taken by " + by + ", but only by a guess, so he keeps it: " + paper.guessed + paper.vague + " (Client.keeps)");
+    }
     private static String name(Mods.Code c) { return c.file().getModInfos().get(0).getDisplayName(); }
     /** The mouse's buttons he has down, 0 the left and 1 the right, and the tick he last had them. */ private final Map<Integer, Integer> buttons = new HashMap<>();
     /** One of them goes down, or still is, before anything is made of it. false: a mod took it, and that was all of that click. */
@@ -355,13 +366,13 @@ final class Client implements Paper.World {
     }
     private Thing input; private static final String INPUT = "net/minecraft/client/player/Input";
     /** Once a minute: what that cost, if it cost anything. */
-    private void tally() { if (p.server.getTickCount() % 1200 != 0) return; if (telling > 50_000_000 || deaf > 0) ClaudeMod.LOGGER.info("[Claude client] his mods were told of {} clicks and steps in a minute: {} ms of the server's, {} ms the longest; {} times one hadn't started up yet and heard nothing (Client.tally)", tells, telling / 1_000_000, longest / 1_000_000, deaf); lost.forEach((s, n) -> { if (n > 1) ClaudeMod.LOGGER.info("[Claude client] {} times in a minute: {} (Client.tally)", n, s); }); lost.clear(); tells = deaf = 0; telling = longest = 0; }
+    private void tally() { if (p.server.getTickCount() % 1200 != 0) return; if (telling > 50_000_000 || deaf > 0) ClaudeMod.LOGGER.info("[Claude client] his mods were told of {} clicks and steps in a minute: {} ms of the server's, {} ms the longest; {} times one hadn't started up yet and heard nothing (Client.tally)", tells, telling / 1_000_000, longest / 1_000_000, deaf); again.values().removeIf(n -> n == 0); again.replaceAll((s, n) -> { ClaudeMod.LOGGER.info("[Claude client] {} more times in a minute: {}", n, s); return 0; }); tells = deaf = 0; telling = longest = 0; }
 
     // ------------------------------------------------------------------ running it
 
     void run(String what, Runnable r) { cant(run(what, 1000, r)); }
     /** What a player would have got there he hears of at least. */
-    private void cant(String why) { if (why != null) sent.add("the mod's own code stopped short, so what it puts up there can't be shown to you: " + why); }
+    private void cant(String why) { if (why != null && clicked()) sent.add("the mod's own code stopped short, so what it puts up there can't be shown to you: " + why); }
     /** null: it ran through; else why not. */
     private String run(String what, int most, Runnable r) {
         String why = null;
@@ -397,13 +408,13 @@ final class Client implements Paper.World {
     private void send(Object m) {
         if (m instanceof net.minecraft.network.protocol.game.ServerboundContainerClickPacket k) { then(() -> { sent.add("a click on slot " + k.getSlotNum()); p.connection.handleContainerClick(wire(buf -> { net.minecraft.network.protocol.game.ServerboundContainerClickPacket.STREAM_CODEC.encode(buf, k); return net.minecraft.network.protocol.game.ServerboundContainerClickPacket.STREAM_CODEC.decode(buf); })); }); return; } // (a screen that clicks by itself, a big mod's chests: held back, nothing went into one or out, and he heard only that it takes nothing)
         if (!(m instanceof CustomPacketPayload c)) { String why = m instanceof net.minecraft.network.protocol.Packet<?> ? "a message of the game's own, " + m.getClass().getSimpleName() : "a message with something in it that I can't work out here: " + m + (m instanceof Thing t ? " " + t.has.entrySet().stream().filter(e -> e.getValue() instanceof Thing || e.getValue() instanceof Unknown).map(Map.Entry::getKey).toList() : "");
-            log("not sent: " + why); sent.add("not sent: " + why); return; }
-        if (paper.gaps) { log("not sent: " + c.type().id() + ", after a line that trips here: " + paper.guessed); sent.add("not sent: " + c.type().id() + ", the mod's code before it can't all be run here, so what it says could be wrong"); return; }
-        boolean asked = byServer || menu != null; out.add(() -> { var reg = reg(c.type().id()); String say = c.type().id() + " " + say(c); if (reg == null) { sent.add("not sent: " + say + ", which the server doesn't know"); return true; }
-            if (say.contains(DARK)) { log("not sent: " + say + ", a text in it isn't known here"); sent.add("not sent: " + say.replace(DARK, "?") + ", with a text in it that I can't work out here"); return true; }
-            String no = com.claudemod.director.ClientEcho.barred(c, asked); if (no == null) return false; if (!no.isEmpty()) { log("not sent: " + say + ": " + no); sent.add("not sent: " + say + ": " + no); return true; }
-            log("sends " + say); sent.add(say);
-            try { NetworkRegistry.handleModdedPayload(p.connection, new ServerboundCustomPayloadPacket(wire(buf -> { ServerboundCustomPayloadPacket.STREAM_CODEC.encode(buf, new ServerboundCustomPayloadPacket(c)); return ServerboundCustomPayloadPacket.STREAM_CODEC.decode(buf).payload(); }))); } catch (RuntimeException | LinkageError e) { ClaudeMod.LOGGER.warn("[Claude client] the server's side of {} threw (Client.send)", c.type().id(), e); sent.add("the mod's own server code broke on " + c.type().id() + ": " + e); } return true; });
+            log("not sent: " + why + " (Client.send)"); if (clicked()) sent.add("not sent: " + why); return; }
+        if (paper.gaps) { log("not sent: " + c.type().id() + ", after a line that trips here: " + paper.guessed + " (Client.send)"); if (clicked()) sent.add("not sent: " + c.type().id() + ", the mod's code before it can't all be run here, so what it says could be wrong"); return; }
+        boolean asked = byServer || menu != null, click = clicked(); out.add(() -> { var reg = reg(c.type().id()); String say = c.type().id() + " " + say(c); if (reg == null) { log("not sent: " + say + ", which the server doesn't know (Client.send)"); if (click) sent.add("not sent: " + say + ", which the server doesn't know"); return true; }
+            if (say.contains(DARK)) { log("not sent: " + say + ", a text in it isn't known here (Client.send)"); if (click) sent.add("not sent: " + say.replace(DARK, "?") + ", with a text in it that I can't work out here"); return true; }
+            String no = com.claudemod.director.ClientEcho.barred(c, asked); if (no == null) return false; if (!no.isEmpty()) { log("not sent: " + say + ": " + no + " (Client.send)"); if (click) sent.add("not sent: " + say + ": " + no); return true; }
+            log("sends " + say + " (Client.send)"); if (click) sent.add(say);
+            try { NetworkRegistry.handleModdedPayload(p.connection, new ServerboundCustomPayloadPacket(wire(buf -> { ServerboundCustomPayloadPacket.STREAM_CODEC.encode(buf, new ServerboundCustomPayloadPacket(c)); return ServerboundCustomPayloadPacket.STREAM_CODEC.decode(buf).payload(); }))); } catch (RuntimeException | LinkageError e) { ClaudeMod.LOGGER.warn("[Claude client] the server's side of {} threw (Client.send)", c.type().id(), e); if (click) sent.add("the mod's own server code broke on " + c.type().id() + ": " + e); } return true; });
     }
     private static java.lang.reflect.Field REGS;
     @SuppressWarnings("unchecked") private static net.neoforged.neoforge.network.registration.PayloadRegistration<?> reg(net.minecraft.resources.ResourceLocation id) {
@@ -440,7 +451,7 @@ final class Client implements Paper.World {
     }
     private static final String READS = "(get|is|has|can|may|should|contains|count|size|length|stream|iterator|next|list|find|test|match|equals|hashCode|compare|to[A-Z]|as[A-Z]|of|name|value|key|id|type|level|position|blockPosition|chunkPosition|distance|closer|eye|registr|holder|lookup|access|copy|entr|forEach|map|filter|or[A-Z]|if[A-Z]|apply|ordinal|empty|identity|first|last|peek|any|all|none|item|built|block|slot|stack|title|text|display|color|describe|resolve|search|calculate|compute[A-Z](?!fAbsent|fPresent)|max|min|x$|y$|z$|above|below|relative|offset|center|sub|index|char|split|format|supplier|component(s|\\d)|dimension|rotat|bounds|runs[A-Z]|on(Ground|Climbable)$|tickRate|location|default[A-Z]|by[A-Z]).*";
     private static final String DOES = "(add|put|remove|clear|set|poll|push|pop|offer|retain|replace|merge|compute|sort|drain|fill|swap|append|insert|increment|decrement|getAnd[A-Z]|update|accumulate|getOr(Create|Compute|Put)|register|unregister|send|broadcast|schedule|submit|run|start|stop|load|save|write|delete|reset|init|bootstrap|post|fire|execute|enqueue|teleport|kill|drop|give|spawn|open|close)(?![rs][A-Z]).*"; // (closerThan, startsWith, runsNormally only ask)
-    private static final String KEEP_OUT = "java/(lang/(Thread|Runtime|Process|ClassLoader|Module|System|reflect/|invoke/)|io/(File|Random)|nio/(file|channels)/|net/|util/concurrent/(CompletableFuture|Exec|Fork|Thread|Future)|util/(Timer|ServiceLoader|logging/)|sql/|awt/|rmi/).*|javax/.*|org/slf4j/.*|org/apache/.*|com/sun/.*|sun/.*|net/neoforged/fml/loading/progress/.*";
+    private static final String KEEP_OUT = "java/(lang/(Thread|Runtime|Process|ClassLoader|Module|System|reflect/|invoke/)|io/(File|Random)|nio/(file|channels)/|net/|util/concurrent/(CompletableFuture|Exec|Fork|Thread|Future)|util/(Timer|ServiceLoader|logging/)|sql/|awt/|rmi/).*|javax/.*|org/slf4j/.*|org/apache/(?!commons/lang3/(tuple|mutable|function|math)/|commons/lang3/(Array|Boolean|Enum|Object|String)Utils$|commons/lang3/(Validate|Range|IntegerRange)$).*|com/sun/.*|sun/.*|net/neoforged/fml/loading/progress/.*";
     private final Map<Object, Object> apart = new com.google.common.collect.MapMaker().weakKeys().makeMap();
     private static boolean bare(Object o) { return o instanceof Collection<?> c ? c.isEmpty() : o instanceof Map<?, ?> m ? m.isEmpty() : o instanceof com.google.common.collect.Multimap<?, ?> k && k.isEmpty(); }
     @Override public Object apart(Object on) {
@@ -511,14 +522,14 @@ final class Client implements Paper.World {
     private Object NO_FIELD(String desc) { return none(Type.getType(desc)); }
 
     @Override public Object none(Type t) {
-        switch (t.getSort()) { case Type.VOID: return null; case Type.LONG: return Unknown.J; case Type.FLOAT: return Unknown.F; case Type.DOUBLE: return Unknown.D; case Type.ARRAY: return null; case Type.OBJECT: break; default: return Unknown.I; }
+        switch (t.getSort()) { case Type.VOID: return null; case Type.LONG: return Unknown.J; case Type.FLOAT: return Unknown.F; case Type.DOUBLE: return Unknown.D; case Type.ARRAY: paper.vague.add(t.getClassName()); return null; case Type.OBJECT: break; default: return Unknown.I; }
         String c = t.getInternalName(); Object r = switch (c) {
             case "net/minecraft/client/Minecraft" -> mc; case "net/minecraft/client/multiplayer/ClientPacketListener", "net/minecraft/client/multiplayer/ClientCommonPacketListenerImpl", "net/minecraft/network/Connection" -> link; case "net/minecraft/client/multiplayer/MultiPlayerGameMode" -> hands; case "net/minecraft/client/gui/Font" -> font; case "net/minecraft/client/gui/GuiGraphics" -> pen();
             case "net/minecraft/client/player/LocalPlayer", "net/minecraft/client/player/AbstractClientPlayer", "net/minecraft/world/entity/player/Player" -> p; case "net/minecraft/world/level/Level", "net/minecraft/client/multiplayer/ClientLevel" -> p.level(); case "net/minecraft/world/entity/player/Inventory" -> p.getInventory();
             case "net/minecraft/core/RegistryAccess", "net/minecraft/core/HolderLookup$Provider" -> p.registryAccess(); case "net/minecraft/server/packs/resources/ResourceManager" -> { his.add(Mods.assets); yield Mods.assets; } case "net/minecraft/network/protocol/PacketFlow" -> net.minecraft.network.protocol.PacketFlow.CLIENTBOUND; case "net/neoforged/fml/LogicalSide" -> net.neoforged.fml.LogicalSide.CLIENT; case "net/neoforged/api/distmarker/Dist" -> net.neoforged.api.distmarker.Dist.CLIENT;
             case "java/lang/String", "java/lang/CharSequence" -> DARK; case "net/minecraft/network/chat/Component", "net/minecraft/network/chat/MutableComponent", "net/minecraft/network/chat/FormattedText" -> Component.literal(DARK); case "net/minecraft/world/item/ItemStack" -> ItemStack.EMPTY; case "java/util/Optional" -> Optional.empty();
             case "java/util/List", "java/util/Collection", "java/lang/Iterable", "java/util/ArrayList" -> new ArrayList<>(); case "java/util/Set" -> new HashSet<>(); case "java/util/Map" -> new HashMap<>(); case "net/minecraft/server/MinecraftServer", "net/minecraft/client/server/IntegratedServer" -> null; default -> blank(c); };
-        if (r instanceof Collection<?> || r instanceof Map<?, ?> || r instanceof Component) his.add(r); return r;
+        if (r instanceof Collection<?> || r instanceof Map<?, ?> || r instanceof Component) his.add(r); if (r == DARK || r == ItemStack.EMPTY || r instanceof Optional<?> || r instanceof Collection<?> || r instanceof Map<?, ?> || r instanceof Component) paper.vague.add(t.getClassName()); return r; // (an empty one looks like any other later on)
     }
     @Override public Object field(Object on, String owner, String name, String desc) {
         if (on != null && !(on instanceof Thing)) return on instanceof Level && name.equals("isClientSide") ? 1 : on == p && name.equals("input") && input != null ? input : on == p && (name.equals("connection") || name.equals("server")) ? name.equals("server") ? null : link : Paper.NO;

@@ -55,7 +55,7 @@ public final class Window {
         Step(String now, int times, Function<Client, End> does) { this.now = now; this.times = Math.max(1, times); this.does = does; }
         @Override public String now() { return now; }
         @Override public End tick(ClaudeEntity g, Keys k) {
-            Client c = Client.of(g); if (had == null) { had = Job.names(g); levels = g.experienceLevel; c.sent.clear(); c.told.clear(); } if (!c.sync()) return null;
+            Client c = Client.of(g); if (had == null) { had = Job.names(g); levels = g.experienceLevel; c.fresh(); } if (!c.sync()) return null;
             if (wait < 0 && no == null) { End e = does.apply(c); if (e == null) { c.reading(++waits); return null; } if (e.ok()) { did = e.says(); done++; times--; wait = 0; return null; } no = e; }
             if (no == null) { if (++wait < (times > 0 ? 1 : 4)) return null; if (times > 0) { wait = -1; return null; } } // (what the server answers comes in the next ticks)
             String up = see(g, this); if (up == null) return null; if (no != null && done == 0) return End.cant(no.says() + missed(c).stream().map(s -> "; " + s).collect(java.util.stream.Collectors.joining()) + ". " + up);

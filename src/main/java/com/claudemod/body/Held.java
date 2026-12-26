@@ -101,7 +101,7 @@ public final class Held implements Move {
         if (click != null || !c.sync() || ++since < 4 || !g.onGround() && !g.isInWater() && !g.onClimbable() && !g.isPassenger() && !g.isFallFlying() && !g.getAbilities().flying && ++air < 100) return null; // (what came of it he knows once he's down again)
         String up = said.stream().anyMatch(s -> s.contains("OPEN: ")) ? "" : Window.see(g, this); return up == null ? null : (end = over(g, c, up));
     }
-    private void note(ClaudeEntity g, Client c) { had = Job.names(g); levels = g.experienceLevel; health = g.getHealth(); c.sent.clear(); c.told.clear(); }
+    private void note(ClaudeEntity g, Client c) { had = Job.names(g); levels = g.experienceLevel; health = g.getHealth(); c.fresh(); }
 
     private void press(ClaudeEntity g, Keys k, Client c, Vec3 look) {
         k.look = look; k.exact = true; k.sneak = k.off = keys.contains("sneak"); k.sprint = keys.contains("sprint"); for (int i = 0; i < 9; i++) if (n == 0 && keys.contains("hotbar." + (i + 1))) k.slot = i;

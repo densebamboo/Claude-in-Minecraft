@@ -89,13 +89,13 @@ public final class Paper {
     /** Only read, so one for all of them: a big class is long to parse, and large. */ private static final Map<String, Optional<ClassNode>> NODES = new java.util.concurrent.ConcurrentHashMap<>(); private final Map<String, Boolean> only = new HashMap<>(), drawn = new HashMap<>(); private final Map<String, Optional<Class<?>>> real = new HashMap<>();
     private final Map<String, Optional<M>> finds = new HashMap<>(); private final Map<String, Optional<Method>> methods = new HashMap<>(); private final Map<String, Object> statics = new HashMap<>(); private final Set<String> begun = new HashSet<>(); private final Map<String, Boolean> own = new HashMap<>();
     /** What he set on things of the server's, and what stood there then: never written there, and it counts until the server puts something else there itself. */ private final Map<Object, Map<String, Object[]>> beside = new com.google.common.collect.MapMaker().weakKeys().makeMap(); private final Set<String> asOne = new HashSet<>();
-    private long left, until; private int deep; private String dark = ""; /** What it had to decide on without knowing it. */ final Set<String> guessed = new java.util.LinkedHashSet<>(); private final Set<String> heavy = new HashSet<>();
+    private long left, until; private int deep; private String dark = ""; /** What it had to decide on without knowing it. */ final Set<String> guessed = new java.util.LinkedHashSet<>(), /** And what else on its way nobody knows: whether there is such a thing, whether two are the same, or an empty stand-in for it. */ vague = new java.util.LinkedHashSet<>(); private final Set<String> heavy = new HashSet<>();
     Paper(World w) { this.w = w; }
     /** It's a mod's start-up that runs: its objects are made here and not for real. */ boolean starting; /** 1: a line that trips is one line less, not the end; 2: and it's only drawn, so nothing gets its name by it. 0 for whatever a hand of his sets off: that runs as it's written or not at all. */ int ease; /** A line was left out since it was last given time: what comes after may stand on nothing. */ boolean gaps; /** What that made, by its class. */ final Map<String, Thing> born = new HashMap<>();
 
     /** From here on it may run that long, on the server's own thread. */
     /** Above 0: called back from the server's own code, and what that holds meanwhile another may wait for: no pause in there. */ private int within; private long rest() { return within > 0 ? 0 : w.pause(); }
-    void budget(int ms) { gaps = false; guessed.clear(); left = 20_000_000; until = System.nanoTime() + ms * 1_000_000L; deep = 0; }
+    void budget(int ms) { gaps = false; guessed.clear(); vague.clear(); left = 20_000_000; until = System.nanoTime() + ms * 1_000_000L; deep = 0; }
 
     // ------------------------------------------------------------------ classes
 
@@ -170,22 +170,47 @@ public final class Paper {
 
     Object call(int op, String owner, String name, String desc, Object on, Object[] a) {
         if (a.length > 1 && w.window(a)) return on instanceof Thing && !desc.endsWith(")V") ? on : w.none(Type.getReturnType(desc));
+        if (owner.startsWith("java/lang/invoke/MethodHandle") || owner.equals("java/lang/reflect/Method")) { Object r = lookedUp(on, name, a); if (r != NO) return r; }
         if (op == Opcodes.INVOKESTATIC) { if (runs(owner)) { begin(owner); M m = find(owner, name, desc); if (m != null) return shared(m, null, owner, name, desc, a); }
             return only(owner) ? w.client(null, owner, name, desc, a) : real(null, owner, name, desc, a); }
         if (on == null) throw new Thrown(new NullPointerException(owner + "." + name)); boolean up = op == Opcodes.INVOKESPECIAL;
         if (on instanceof Fn f) { if (name.equals(f.sam)) return apply(f, a, Type.getReturnType(desc)); M m = find(f.itf, name, desc); if (m != null) return run(m, f, a); Object p = proxy(f); return p == null ? w.none(Type.getReturnType(desc)) : real(p, owner, name, desc, a); }
         if (on instanceof Thing t) { M m = find(up ? owner : t.cls, name, desc); if (m != null) return run(m, t, a); Object o = any(on, name, desc, a); if (o == NO) o = peep(t, owner, name, desc, a); return o != NO ? o : w.client(t, owner, name, desc, a); }
         M m = owner.startsWith("[") || on.getClass().isArray() ? null : find(up ? owner : Type.getInternalName(on.getClass()), name, desc);
-        if (m != null && !m.is(Opcodes.ACC_NATIVE)) return shared(m, on, owner, name, desc, a); Fn f = w.asks(name) ? null : lambda(on, name); return f != null ? apply(f, a, Type.getReturnType(desc)) : real(on, owner, name, desc, a);
+        if (m != null && !m.is(Opcodes.ACC_NATIVE)) return shared(m, on, owner, name, desc, a); Fn f = w.asks(name) ? null : lambda(on, name); if (f != null) return apply(f, a, Type.getReturnType(desc));
+        Object r = Proxy.isProxyClass(on.getClass()) ? handled(on, name, desc, a) : NO; return r != NO ? r : real(on, owner, name, desc, a);
     }
     private final Map<Class<?>, Optional<InvokeDynamicInsnNode>> lambdas = new HashMap<>();
-    /** A lambda the server made, in a mod's code: what it does stands in the file of the class that made it, and is run here as his client's, with what it holds. null: no lambda, or that class makes more than one it could be. */
+    /** A lambda the server made, in a mod's code: what it does stands in the file of the class that made it, and is run here as his client's, with what it holds. Where that class makes several alike, what this one calls tells which it is. null: no lambda, or it can't be told. */
     private Fn lambda(Object on, String sam) {
         Class<?> k = on.getClass(); int cut = k.getName().indexOf("$$Lambda"); if (cut < 0) return null;
         InvokeDynamicInsnNode d = lambdas.computeIfAbsent(k, x -> { String in = k.getName().substring(0, cut).replace('.', '/'); if (!runs(in)) return Optional.empty(); List<String> holds = java.util.Arrays.stream(k.getDeclaredFields()).map(f -> Type.getDescriptor(f.getType())).toList(); List<InvokeDynamicInsnNode> all = new ArrayList<>();
             for (MethodNode m : node(in).methods) for (AbstractInsnNode i : m.instructions) if (i instanceof InvokeDynamicInsnNode n && n.bsm.getOwner().equals("java/lang/invoke/LambdaMetafactory") && Type.getReturnType(n.desc).getInternalName().equals(Type.getInternalName(k.getInterfaces()[0])) && java.util.Arrays.stream(Type.getArgumentTypes(n.desc)).map(Type::getDescriptor).toList().equals(holds)) all.add(n);
-            return all.size() == 1 ? Optional.of(all.get(0)) : Optional.empty(); }).orElse(null);
+            if (all.size() > 1 && POOL != null) { Set<String> calls = calls(k); all.removeIf(n -> !calls.contains(((Handle) n.bsmArgs[1]).getName() + ((Handle) n.bsmArgs[1]).getDesc())); }
+            return all.stream().map(n -> n.name + n.bsmArgs[1]).distinct().count() == 1 ? Optional.of(all.get(0)) : Optional.empty(); }).orElse(null);
         return d == null || !d.name.equals(sam) ? null : new Fn(Type.getInternalName(k.getInterfaces()[0]), sam, (Type) d.bsmArgs[0], (Handle) d.bsmArgs[1], java.util.Arrays.stream(k.getDeclaredFields()).map(f -> getField(on, Type.getInternalName(k), f.getName(), Type.getDescriptor(f.getType()))).toArray());
+    }
+    /** Each method that class calls, by name and shape, as the running JVM has it: a lambda's has no file. */
+    private static Set<String> calls(Class<?> k) {
+        Set<String> out = new HashSet<>(); try { Object p = POOL[0].invoke(k); for (int i = 1, n = (int) POOL[1].invoke(p); i < n; i++) try { String[] r = (String[]) POOL[2].invoke(p, i); out.add(r[1] + r[2]); } catch (IllegalArgumentException e) { /* (an entry of another kind) */ } } catch (Throwable e) { throw new IllegalStateException(e); } return out;
+    }
+    private static final String HANDLES = "(Ljava/lang/Object;Ljava/lang/reflect/Method;[Ljava/lang/Object;)Ljava/lang/Object;", OBJECT = "Ljava/lang/Object;";
+    /** A library makes one listener out of all there are while the game runs (Java's Proxy), and no file has it: what it does stands in its handler, which is run here as his client's. NO: that handler isn't a mod's, or it would be handed what nobody knows. */
+    private Object handled(Object on, String name, String desc, Object[] a) {
+        Method m = null; for (Class<?> i : on.getClass().getInterfaces()) if (m == null) m = method(i, name, desc); if (m == null || m.getDeclaringClass() == Object.class) return NO; Object[] in = given(m.getParameterTypes(), a); if (in == null) return NO;
+        Object h = Proxy.getInvocationHandler(on), r = NO; Object[] all = {on, m, in}; Fn f = lambda(h, "invoke"); if (f != null) r = apply(f, all, Type.getType(OBJECT));
+        else for (String c : line(Type.getInternalName(h.getClass()))) if (r == NO && runs(c)) for (MethodNode n : node(c).methods) if (r == NO && n.desc.equals(HANDLES) && (n.access & Opcodes.ACC_ABSTRACT) == 0) r = run(new M(node(c), n), h, all);
+        return r == NO || Type.getReturnType(desc).getSort() >= Type.ARRAY ? r : whole(r);
+    }
+    /** A call by a method that was looked up, as such a handler hands it on: run as if it stood there. */
+    private Object lookedUp(Object on, String name, Object[] a) {
+        if (on instanceof Method m && name.equals("invoke")) return calls(m, a[0], a[1] == null ? List.of() : java.util.Arrays.asList((Object[]) a[1])); if (name.equals("unreflect") && a[0] instanceof Method) { Thing h = new Thing("java/lang/invoke/MethodHandle"); h.has.put("method", a[0]); return h; }
+        if (!(on instanceof Thing h) || !(h.has.get("method") instanceof Method m)) return NO; if (name.equals("bindTo")) { Thing b = new Thing(h.cls); b.has.putAll(h.has); b.has.put("first", a[0]); return b; } if (!name.equals("invokeWithArguments")) return NO;
+        List<Object> in = new ArrayList<>(a[0] instanceof Object[] o ? java.util.Arrays.asList(o) : (List<?>) a[0]); if (h.has.containsKey("first")) in.add(0, h.has.get("first")); return calls(m, Modifier.isStatic(m.getModifiers()) ? null : in.remove(0), in);
+    }
+    private Object calls(Method m, Object on, List<?> with) {
+        Class<?>[] t = m.getParameterTypes(); Object[] a = with.toArray(); for (int i = 0; i < a.length; i++) if (t[i].isPrimitive()) a[i] = whole(a[i]); String desc = Type.getMethodDescriptor(m);
+        return fit(call(Modifier.isStatic(m.getModifiers()) ? Opcodes.INVOKESTATIC : m.getDeclaringClass().isInterface() ? Opcodes.INVOKEINTERFACE : Opcodes.INVOKEVIRTUAL, Type.getInternalName(m.getDeclaringClass()), m.getName(), desc, on, a), Type.getReturnType(desc), Type.getType(OBJECT));
     }
     private boolean mixed(Class<?> k) { try { return whole(k, 1) && java.util.Arrays.stream(k.getDeclaredMethods()).anyMatch(m -> m.isAnnotationPresent(org.spongepowered.asm.mixin.transformer.meta.MixinMerged.class)); } catch (RuntimeException | Error e) { if (e instanceof VirtualMachineError v) throw v; return false; /* (names something no server has) */ } }
     private final Map<Class<?>, Boolean> mixed = new HashMap<>();
@@ -371,6 +396,10 @@ public final class Paper {
         Class<?> in = Class.forName("jdk.internal.misc.Unsafe"); h = all.findVirtual(in, "shouldBeInitialized", java.lang.invoke.MethodType.methodType(boolean.class, Class.class)).bindTo(all.findStatic(in, "getUnsafe", java.lang.invoke.MethodType.methodType(in)).invoke());
         hooks = all.findGetter(org.spongepowered.asm.mixin.transformer.ClassInfo.class, "mixins", Set.class);
     } catch (Throwable e) { com.claudemod.ClaudeMod.LOGGER.error("[Claude client] this Java or its mixins don't tell all of which classes have run and what hooks are in them: every mod's own statics are paper, or some are loaded in vain (Paper.IDLE)", e); } IDLE = h; LOADED = has; HOOKS = hooks; ALL = all; }
+    /** What a running class names: its list, how long that is, and one line of it as whose method, which and of what shape. null: this Java doesn't tell, and of several lambdas alike none is run. */
+    private static final java.lang.invoke.MethodHandle[] POOL; static { java.lang.invoke.MethodHandle[] p = null; if (ALL != null) try { Class<?> c = Class.forName("jdk.internal.reflect.ConstantPool");
+        p = new java.lang.invoke.MethodHandle[] {ALL.findVirtual(Class.class, "getConstantPool", java.lang.invoke.MethodType.methodType(c)), ALL.findVirtual(c, "getSize", java.lang.invoke.MethodType.methodType(int.class)), ALL.findVirtual(c, "getMemberRefInfoAt", java.lang.invoke.MethodType.methodType(String[].class, int.class))};
+    } catch (ReflectiveOperationException e) { com.claudemod.ClaudeMod.LOGGER.error("[Claude client] this Java doesn't tell what a lambda calls (Paper.POOL)", e); } POOL = p; }
     /** It hasn't run; not known: taken as that, so nothing of the running server is touched. */
     private static boolean idle(Class<?> k) { try { return IDLE == null || (boolean) IDLE.invokeExact(k); } catch (Throwable e) { throw new IllegalStateException(e); } }
 
@@ -400,9 +429,9 @@ public final class Paper {
                     case AbstractInsnNode.VAR_INSN -> { int v = ((VarInsnNode) x).var; if (op <= Opcodes.ALOAD) s.push(l[v]); else l[v] = s.pop(); }
                     case AbstractInsnNode.IINC_INSN -> { IincInsnNode i = (IincInsnNode) x; if (!(l[i.var] instanceof Unknown)) l[i.var] = num(l[i.var]) + i.incr; }
                     case AbstractInsnNode.LDC_INSN -> { Object c = ((LdcInsnNode) x).cst; s.push(c instanceof Type t ? cls(t) : c instanceof Handle || c instanceof org.objectweb.asm.ConstantDynamic ? null : c); }
-                    case AbstractInsnNode.JUMP_INSN -> { if (op != Opcodes.GOTO && (s.top() instanceof Unknown || op >= Opcodes.IF_ICMPEQ && op <= Opcodes.IF_ICMPLE && s.v[s.n - 2] instanceof Unknown) && guessed.size() < 12) guessed.add(dark + " in " + of.in.name.substring(of.in.name.lastIndexOf('/') + 1) + "." + m.name); if (jumps(op, s)) pc = code.indexOf(((JumpInsnNode) x).label); }
-                    case AbstractInsnNode.TABLESWITCH_INSN -> { TableSwitchInsnNode t = (TableSwitchInsnNode) x; int n = num(s.pop()); pc = code.indexOf(n < t.min || n > t.max ? t.dflt : t.labels.get(n - t.min)); }
-                    case AbstractInsnNode.LOOKUPSWITCH_INSN -> { LookupSwitchInsnNode t = (LookupSwitchInsnNode) x; int i = t.keys.indexOf(num(s.pop())); pc = code.indexOf(i < 0 ? t.dflt : t.labels.get(i)); }
+                    case AbstractInsnNode.JUMP_INSN -> { if (op != Opcodes.GOTO && (s.top() instanceof Unknown || op >= Opcodes.IF_ICMPEQ && op <= Opcodes.IF_ICMPLE && s.v[s.n - 2] instanceof Unknown) && guessed.size() < 12) guessed.add(dark + " in " + of.in.name.substring(of.in.name.lastIndexOf('/') + 1) + "." + m.name); else if (op >= Opcodes.IF_ACMPEQ && op != Opcodes.GOTO && (unknown(s.top()) || op <= Opcodes.IF_ACMPNE && unknown(s.v[s.n - 2]))) vague.add(s.top() + " in " + m.name); if (jumps(op, s)) pc = code.indexOf(((JumpInsnNode) x).label); }
+                    case AbstractInsnNode.TABLESWITCH_INSN -> { TableSwitchInsnNode t = (TableSwitchInsnNode) x; if (s.top() instanceof Unknown) vague.add("which of several in " + m.name); int n = num(s.pop()); pc = code.indexOf(n < t.min || n > t.max ? t.dflt : t.labels.get(n - t.min)); }
+                    case AbstractInsnNode.LOOKUPSWITCH_INSN -> { LookupSwitchInsnNode t = (LookupSwitchInsnNode) x; if (s.top() instanceof Unknown) vague.add("which of several in " + m.name); int i = t.keys.indexOf(num(s.pop())); pc = code.indexOf(i < 0 ? t.dflt : t.labels.get(i)); }
                     case AbstractInsnNode.FIELD_INSN -> { FieldInsnNode f = (FieldInsnNode) x; switch (op) { case Opcodes.GETSTATIC -> s.push(getStatic(f.owner, f.name, f.desc)); case Opcodes.PUTSTATIC -> { String in = declares(f.owner, f.name); statics.put((in == null ? f.owner : in) + "." + f.name, s.pop()); if (s.last instanceof Thing k && k.name.isEmpty()) k.name = f.name; if (f.name.equals(till)) return null; }
                         case Opcodes.GETFIELD -> s.push(getField(s.pop(), f.owner, f.name, f.desc)); default -> { Object v = s.pop(); putField(s.pop(), f.name, v); } } }
                     case AbstractInsnNode.METHOD_INSN -> { MethodInsnNode k = (MethodInsnNode) x; Object[] in = s.pop(Type.getArgumentTypes(k.desc).length); Object on = op == Opcodes.INVOKESTATIC ? null : s.pop();
@@ -412,7 +441,7 @@ public final class Paper {
                     case AbstractInsnNode.TYPE_INSN -> { String t = ((TypeInsnNode) x).desc; switch (op) {
                         case Opcodes.NEW -> { begin(t); s.push(real(t) == null ? new Thing(t) : new Fresh(t, new Object[0])); }
                         case Opcodes.ANEWARRAY -> { Class<?> k = real(t); s.push(Array.newInstance(k == null ? Object.class : k, num(s.pop()))); w.own(s.top()); }
-                        case Opcodes.CHECKCAST -> s.push(cast(s.pop(), t)); default -> s.push(is(s.pop(), t) ? 1 : 0); } }
+                        case Opcodes.CHECKCAST -> s.push(cast(s.pop(), t)); default -> { if (unknown(s.top())) vague.add(s.top() + " in " + m.name); s.push(is(s.pop(), t) ? 1 : 0); } } }
                     case AbstractInsnNode.MULTIANEWARRAY_INSN -> { MultiANewArrayInsnNode n = (MultiANewArrayInsnNode) x; int[] d = new int[n.dims]; for (int i = n.dims - 1; i >= 0; i--) d[i] = num(s.pop()); Class<?> k = real(n.desc); for (int i = 0; i < n.dims && k != null; i++) k = k.getComponentType(); s.push(mine(Array.newInstance(k == null ? Object.class : k, d))); }
                     default -> { if (op >= Opcodes.IRETURN && op <= Opcodes.ARETURN) return s.pop(); if (op == Opcodes.RETURN) return null; if (op == Opcodes.ATHROW) { Object e = s.pop(); throw new Thrown(e == null ? new NullPointerException() : e); } plain(op, s); }
                 }
@@ -426,6 +455,8 @@ public final class Paper {
         }
     }
 
+    /** It stands in for what nobody here knows. One with a name is one of a kind, and known by it. */
+    private static boolean unknown(Object o) { return o instanceof Thing t && t.blank && t.name.isEmpty(); }
     private static boolean begins(LabelNode l) { AbstractInsnNode n = l; while (n != null && n.getOpcode() < 0 && !(n instanceof LineNumberNode)) n = n.getNext(); return n instanceof LineNumberNode; }
     private static final class Stack { Object[] v; int n; Object last; Stack(int size) { v = new Object[size]; }
         void push(Object o) { v[n++] = o; } Object pop() { return last = v[--n]; } Object top() { return v[n - 1]; }

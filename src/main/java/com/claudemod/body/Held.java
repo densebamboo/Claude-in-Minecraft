@@ -109,7 +109,7 @@ public final class Held implements Move {
 
     /** Down to six with a meal on him, and more of this to come than that takes: he lets go, eats and holds on. (Main, 12-26 12:54: 170 s at a crank, his food at 0 and ten health gone, with meat on him.) */
     private boolean eats(ClaudeEntity g, Keys k) {
-        if (click == null && since < 0 && !off && n > lead && n < lead + hold - 60 && (g.onGround() || g.isPassenger()) && Body.of(g).reflex.hungers()) { if (hand == null) hand = g.getMainHandItem().copy(); return true; }
+        if (click == null && since < 0 && !off && (hand != null || !g.isUsingItem()) /* (a bow he draws would go off) */ && n > lead && n < lead + hold - 60 && (g.onGround() || g.isPassenger()) && Body.of(g).reflex.hungers()) { if (hand == null) hand = g.getMainHandItem().copy(); return true; }
         if (hand == null) return false; int i = Place.slot(g, s -> ItemStack.isSameItemSameComponents(s, hand)); if (i >= 0 && i != g.getInventory().selected) { k.slot = i; return true; } hand = null; return false;
     }
 

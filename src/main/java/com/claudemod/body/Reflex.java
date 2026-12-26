@@ -686,12 +686,12 @@ public final class Reflex {
     }); }
     /** It fills him and does nothing else, by the item's own data: no effect goes with it, nor is it there for one who isn't hungry either (a golden apple, chorus fruit, a stew nobody knows). The omen's bottle says so only by what it carries. shortcut: an effect a mod's item gives by its code alone can't be told from a meal. */
     public static boolean feeds(ItemStack s, LivingEntity who) { var f = s.getFoodProperties(who); return f != null && f.effects().isEmpty() && !f.canAlwaysEat() && !s.has(net.minecraft.core.component.DataComponents.OMINOUS_BOTTLE_AMPLIFIER); }
-    /** Hungry and nothing on him: a bite of what fits best and does nothing else. */
     /** Down to six, nothing on him, and something there his body eats by itself: what his own hands are at waits that long. */
     boolean hungers() { return eats && p.getFoodData().getFoodLevel() <= 6 && p.tickCount - last > QUIET && !Window.up(p) && meal(false) >= 0; }
     /** Better cooked than as it is, by the game's own recipes. shortcut: asked once for each item, a /reload that changes its recipe isn't noticed. */
     private boolean cooks(net.minecraft.world.item.Item raw) { var done = com.claudemod.director.ClaudeLife.cookedFood((net.minecraft.server.level.ServerLevel) p.level(), raw); return done != null && new ItemStack(done).getFoodProperties(p).nutrition() > new ItemStack(raw).getFoodProperties(p).nutrition(); }
     private final java.util.Map<net.minecraft.world.item.Item, Boolean> raw = new java.util.HashMap<>();
+    /** Hungry and nothing on him: a bite of what fits best and does nothing else. */
     private void meal(Keys k) {
         if (k.walk.lengthSqr() > 1e-6 || k.jump) for (int i = 0; i < 8; i++) if (!Fight.ground(p, p.position().add(Vec3.directionFromRotation(0, i * 45).scale(1.5)))) return; // (on his way past a drop or lava: no leap reaches at a fifth of his pace. He eats before it or after)
         if (!eats || Window.up(p) || k.use != null || k.hit != null || k.exact || p.getFoodData().getFoodLevel() >= 20) return; int best = meal(false);

@@ -402,7 +402,8 @@ public final class FarSight {
         }
     }
     /** How far off it's drawn: only the ray's own length tells. */
-    private static double drawn(ClaudeEntity g, ServerLevel level, Vec3 from, Vec3 d, double hi) { double lo = 0; while (hi - lo > 0.1) { double mid = (lo + hi) / 2; if (elsewhere(g, level, from, d, mid) == null) lo = mid; else hi = mid; } return hi; }
+    private static double drawn(Entity g, ServerLevel level, Vec3 from, Vec3 d, double hi) { return drawn(g, level, from, d, hi, 0.1); }
+    private static double drawn(Entity g, ServerLevel level, Vec3 from, Vec3 d, double hi, double by) { double lo = 0; while (hi - lo > by) { double mid = (lo + hi) / 2; if (elsewhere(g, level, from, d, mid) == null) lo = mid; else hi = mid; } return hi; }
     /** A cell he was told a ship's block in, and when: he means that block by it, whatever else he has looked at since and wherever it's drawn by now. */
     record Told(BlockPos block, long when) { }
     private static BlockPos tell(ClaudeEntity g, BlockPos block, BlockPos cell) { long now = g.level().getGameTime(); var told = view(g).told; told.values().removeIf(t -> now - t.when > 1200); told.put(cell, new Told(block, now)); return cell; }
@@ -439,8 +440,32 @@ public final class FarSight {
     public static int shipsForTest(ClaudeEntity g, ServerLevel level) { int n = view(g).ways.size(); ships(g, level); return n - view(g).ways.size(); }
     /** Where he has seen a ship's blocks, one of each few, so near that he could be on it. */
     public static List<BlockPos> decks(ClaudeEntity g) { return stood(g).values().stream().filter(s -> s.off != null && s.at.closerThan(g.blockPosition(), 48)).map(Stood::at).toList(); }
-    public static BlockHitResult elsewhere(ClaudeEntity g, ServerLevel level, Vec3 from, Vec3 d, double far) { return elsewhere(g, level, from, d, far, net.minecraft.world.level.ClipContext.Block.OUTLINE); }
-    public static BlockHitResult elsewhere(ClaudeEntity g, ServerLevel level, Vec3 from, Vec3 d, double far, net.minecraft.world.level.ClipContext.Block by) {
+    /** What a crosshair is on when that's a ship's: the block as a click on it goes, the point where it's seen, and the cell that's in. */
+    public static final class Aboard extends BlockHitResult {
+        public final Vec3 seen; public final BlockPos cell;
+        public Aboard(BlockHitResult h, Vec3 seen, Vec3 way) { super(h.getLocation(), h.getDirection(), h.getBlockPos(), h.isInside()); this.seen = seen; cell = BlockPos.containing(seen.add(way.scale(0.05))); }
+    }
+    /** That, looking that way; null: it isn't on a ship. */
+    public static Aboard aims(Entity g, ServerLevel level, Vec3 eye, Vec3 way, double far) { BlockHitResult h = elsewhere(g, level, eye, way, far); return h == null ? null : new Aboard(h, eye.add(way.scale(drawn(g, level, eye, way, far, 0.002))), way); }
+    /** Where one sees what that hit is on. */
+    public static Vec3 seen(net.minecraft.world.phys.HitResult h) { return h instanceof Aboard a ? a.seen : h.getLocation(); }
+    public static BlockPos cell(BlockHitResult h) { return h instanceof Aboard a ? a.cell : h.getBlockPos(); }
+    /** How a ship lies, turned whatever way: from a spot among its own blocks to where that's seen, and back. By three points of it, each as it lies and as he sees it. */
+    public record Ship(Vec3 own, Vec3 seen, Vec3[] in, Vec3[] out) {
+        public Vec3 out(Vec3 p) { return seen.add(turn(p.subtract(own), in, out)); }
+        public Vec3 in(Vec3 p) { return own.add(turn(p.subtract(seen), out, in)); }
+        private static Vec3 turn(Vec3 v, Vec3[] a, Vec3[] b) { return b[0].scale(v.dot(a[0])).add(b[1].scale(v.dot(a[1]))).add(b[2].scale(v.dot(a[2]))); }
+        private static Vec3[] axes(Vec3 a, Vec3 b, Vec3 c) { Vec3 x = b.subtract(a).normalize(), z = x.cross(c.subtract(a)).normalize(); return new Vec3[] {x, z.cross(x), z}; }
+    }
+    /** The one he sees in or round that cell; null: none, or too little of it to tell. */
+    public static Ship ship(ClaudeEntity g, ServerLevel level, BlockPos cell) {
+        if (decks(g).isEmpty()) return null; Vec3 eye = g.getEyePosition(), mid = Vec3.atCenterOf(cell); List<Vec3[]> met = new ArrayList<>(); // (where it lies, which way he looks there, how far at most)
+        for (BlockPos n : BlockPos.withinManhattan(BlockPos.ZERO, 2, 2, 2)) { Vec3 d = mid.add(Vec3.atLowerCornerOf(n).scale(0.6)).subtract(eye); double far = d.length() + 2; d = d.normalize(); BlockHitResult h = elsewhere(g, level, eye, d, far); if (h != null && (met.isEmpty() || h.getLocation().closerThan(met.get(0)[0], 128))) met.add(new Vec3[] {h.getLocation(), d, new Vec3(far, 0, 0)}); if (met.size() > 23) break; }
+        if (met.size() < 3) return null; Vec3[] a = met.get(0), b = met.stream().max(java.util.Comparator.comparingDouble(x -> x[0].distanceToSqr(a[0]))).get(), c = met.stream().max(java.util.Comparator.comparingDouble(x -> x[0].subtract(a[0]).cross(b[0].subtract(a[0])).lengthSqr())).get(); if (c[0].subtract(a[0]).cross(b[0].subtract(a[0])).length() < 0.2) return null;
+        Vec3[] s = java.util.stream.Stream.of(a, b, c).map(x -> eye.add(x[1].scale(drawn(g, level, eye, x[1], x[2].x, 0.002)))).toArray(Vec3[]::new); return new Ship(a[0], s[0], Ship.axes(a[0], b[0], c[0]), Ship.axes(s[0], s[1], s[2]));
+    }
+    public static BlockHitResult elsewhere(Entity g, ServerLevel level, Vec3 from, Vec3 d, double far) { return elsewhere(g, level, from, d, far, net.minecraft.world.level.ClipContext.Block.OUTLINE); }
+    public static BlockHitResult elsewhere(Entity g, ServerLevel level, Vec3 from, Vec3 d, double far, net.minecraft.world.level.ClipContext.Block by) {
         Vec3 to = from.add(d.scale(far)); if (net.minecraft.world.level.BlockGetter.traverseBlocks(from.scale(1 / 16.0), to.scale(1 / 16.0), level, (l, c) -> there(l, c.getX(), c.getZ()) ? null : c, l -> null) != null) return null; // (the game's ray gets what land it lacks: chunk by chunk first)
         BlockHitResult h = level.clip(new net.minecraft.world.level.ClipContext(from, to, by, net.minecraft.world.level.ClipContext.Fluid.NONE, g)); if (h.getType() == net.minecraft.world.phys.HitResult.Type.MISS) return null;
         Vec3 off = Vec3.atCenterOf(h.getBlockPos()).subtract(from); double along = off.dot(d); return along > -2 && along < far + 2 && off.subtract(d.scale(along)).lengthSqr() < 4 ? null : h;

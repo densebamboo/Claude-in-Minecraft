@@ -42,10 +42,10 @@ final class Dig implements Move {
             BlockPos q = Tools.xyz(Tools.str(in, "to")); if (q == null) return "failed: `to` is a spot, like 12 64 -30."; long n = (Math.abs(p.getX() - q.getX()) + 1L) * (Math.abs(p.getY() - q.getY()) + 1) * (Math.abs(p.getZ() - q.getZ()) + 1);
             return n > DigOut.MOST ? "failed: that's " + n + " blocks; " + DigOut.MOST + " is the most at a time." : new DigOut(p, q, false).low(low); });
 
-    private final BlockPos at; private final boolean foot; private boolean careful, says, low; private Walk walk, aside; private BlockState was; private String named; private int how;
+    private BlockPos at, /** Where he sees it: a ship's block lies elsewhere (FarSight.on). */ cell; private final boolean foot; private boolean careful, says, low; private Walk walk, aside; private BlockState was; private String named; private int how;
     Dig(BlockPos at) { this(at, false); }
     /** foot: he gets to it with nothing else broken and nothing set down. */
-    Dig(BlockPos at, boolean foot) { this.at = at; this.foot = foot; }
+    Dig(BlockPos at, boolean foot) { this.at = cell = at; this.foot = foot; }
 
     /** From beside it while he stands on it and hasn't seen ground close under it; with no beside, all the same, but not down a drop he sees when it's one of many: that's his to say. */
     Dig careful() { careful = true; return this; }
@@ -60,46 +60,51 @@ final class Dig implements Move {
     /** Where his eyes are for it, at that spot. */
     private Vec3 eyes(ClaudeEntity g, Vec3 v) { Vec3 e = eye(g, v); return low ? new Vec3(v.x, Math.min(e.y, v.y + g.getEyeHeight(Pose.CROUCHING)), v.z) : e; }
     /** Off that block, to where he still has it in sight, breaking and setting nothing. */
-    static Walk aside(ClaudeEntity g, BlockPos at) { return new Walk(() -> at, 4, v -> !Collect.on(v, at) && sight(g, eye(g, v), at) != null, true).known(true); }
+    static Walk aside(ClaudeEntity g, BlockPos at) { return new Dig(at).off(g); }
+    private Walk off(ClaudeEntity g) { return new Walk(() -> cell, 4, v -> !Collect.on(v, cell) && see(g, eye(g, v)) != null, true).known(true); }
+    /** The point of it his crosshair can be on from there; null: none in reach. */
+    private BlockHitResult see(ClaudeEntity g, Vec3 eye) { if (at.equals(cell)) return sight(g, eye, at); var h = Use.aboard(g, eye, at, cell); return h == null ? null : new BlockHitResult(h.seen, h.getDirection(), at, false); }
 
-    @Override public String now() { return walk != null ? walk.now() + " to dig" : "digging " + (was == null ? "" : named + " at ") + Job.xyz(at); }
-    @Override public End soon(ClaudeEntity g) { return was == null ? null : End.done("the " + named + " at " + Job.xyz(at) + (gets(was, best(g, was)) ? "" : ", which gives nothing with what's on you")); }
+    @Override public String now() { return walk != null ? walk.now() + " to dig" : "digging " + (was == null ? "" : named + " at ") + Job.xyz(cell); }
+    @Override public End soon(ClaudeEntity g) { return was == null ? null : End.done("the " + named + " at " + Job.xyz(cell) + (gets(was, best(g, was)) ? "" : ", which gives nothing with what's on you")); }
     @Override public double left(ClaudeEntity g) { double n = walk == null ? 0 : walk.left(g); return was == null || n < 0 ? -1 : n + wets(g, ticks(g, was, was.getDestroySpeed(g.level(), at), best(g, was))) * (1 - (at.equals(Body.of(g).left.at) ? Body.of(g).left.done : 0)); }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         BlockState s = g.level().getBlockState(at);
+        if (says && was == null && at.equals(cell) && g.tickCount % 5 == 0 | !asked && s.getShape(g.level(), at).isEmpty()) { asked = true; var ship = com.claudemod.entity.life.FarSight.on(g, g.serverLevel(), at); if (ship != null) { at = ship.getKey(); cell = ship.getValue(); s = g.level().getBlockState(at); } } // (nothing of the land's there: a ship's, that he sees there)
+        if (!at.equals(cell)) { BlockPos by = com.claudemod.entity.life.FarSight.drives(g, g.serverLevel(), at, cell); if (by != null) cell = by; }
         if (how == 0 && was != null && s.getBlock() != was.getBlock() && at.equals(Body.of(g).left.at)) how = 1; // (his button was on it till now: the game broke it in a tick of its own)
-        if (how > 0) return End.done(named + " at " + Job.xyz(at) + " is broken" + dropped(g));
+        if (how > 0) return End.done(named + " at " + Job.xyz(cell) + (at.equals(cell) ? "" : ", on what can move,") + " is broken" + dropped(g));
         if (was != null && tool(g, s) < 0) return End.cant(none(g)); // (it broke, or he gave it away)
-        if (how < 0) return End.cant("the game doesn't let you break the " + Way.name(s) + " at " + Job.xyz(at) + (Client.of(g).taken.isEmpty() ? "" : ": " + Client.of(g).taken));
+        if (how < 0) return End.cant("the game doesn't let you break the " + Way.name(s) + " at " + Job.xyz(cell) + (Client.of(g).taken.isEmpty() ? "" : ": " + Client.of(g).taken));
         boolean leaps = walk != null && !g.onGround() && !g.isInWater() && !g.onClimbable() || !g.onGround() && sees(g, low ? eyes(g, g.position()) : g.getEyePosition()) && swims(g, g.position()); // (his way there comes first: in the jump to set a block under himself he saw the ore, dug at it, came down on no block and began again, 103 times)
-        BlockHitResult h = leaps || walk != null && g.isInWater() && sight(g, eyes(g, g.position()), at) == null /* (swimming flat he saw it, let go, and his eyes were a block higher: out of reach again, at every step of the dive) */ ? null : sight(g, low ? eyes(g, g.position()) : g.getEyePosition(), at);
-        if ((was == null || s.getBlock() != was.getBlock()) && (h != null || Way.seen(g, at))) { String no = no(g, s); if (no != null) return s.isAir() && says ? End.done(no) : End.cant(no); if (was == null && wet(g)) { near = true; walk = null; } /* (now he knows what it is, and how long afloat) */ was = s; named = Way.name(g, at); slow(g); }
-        if (careful && aside == null && walk == null && !Body.stands(g) && over(g) && Tidy.drops(g, at)) return null; // (he comes down on it first. In the air he's on none, and he took the next one down as if he stood beside it: 12 deep; stage 3213)
-        if (careful && (aside != null || h != null && Collect.on(g, at) && !Tidy.shallow(g, at))) { if (aside == null) aside = aside(g, at); if (aside.tick(g, k) == null) return null; careful = false; aside = null; if (says && Collect.on(g, at)) Body.tell(g, "You stand on the " + Way.name(s) + " at " + Job.xyz(at) + " yourself, with no spot to step aside to: it breaks, and you go down with it, " + Tidy.deep(g, at) + ".", true); return says || !Collect.on(g, at) || !Tidy.drops(g, at) ? null : End.cant("you stand on it, with no way off and no ground close under it" + (Way.seen(g, at.below()) ? "" : " that you've seen") + ": `dig` that one alone and you go down with it"); }
-        BlockHitResult leaf = h != null || leaps ? null : through(g, low ? eyes(g, g.position()) : g.getEyePosition(), at); if (h != null || leaf != null) { BlockPos p = (h != null ? h : leaf).getBlockPos(); var on = Harm.on(g, p); if (on != null) return End.cant(on.getName().getString() + " stands on the " + Way.name(g.level().getBlockState(p)) + " at " + Job.xyz(p)); }
+        BlockHitResult h = leaps || walk != null && g.isInWater() && see(g, eyes(g, g.position())) == null /* (swimming flat he saw it, let go, and his eyes were a block higher: out of reach again, at every step of the dive) */ ? null : see(g, low ? eyes(g, g.position()) : g.getEyePosition());
+        if ((was == null || s.getBlock() != was.getBlock()) && (h != null || !at.equals(cell) || Way.seen(g, at))) { String no = no(g, s); if (no != null) return s.isAir() && says ? End.done(no) : End.cant(no); if (was == null && wet(g)) { near = true; walk = null; } /* (now he knows what it is, and how long afloat) */ was = s; named = Way.name(g, at); slow(g); }
+        if (careful && aside == null && walk == null && !Body.stands(g) && over(g) && Tidy.drops(g, cell)) return null; // (he comes down on it first. In the air he's on none, and he took the next one down as if he stood beside it: 12 deep; stage 3213)
+        if (careful && (aside != null || h != null && Collect.on(g, cell) && !Tidy.shallow(g, cell))) { if (aside == null) aside = off(g); if (aside.tick(g, k) == null) return null; careful = false; aside = null; if (says && Collect.on(g, cell)) Body.tell(g, "You stand on the " + Way.name(s) + " at " + Job.xyz(cell) + " yourself, with no spot to step aside to: it breaks, and you go down with it, " + Tidy.deep(g, cell) + ".", true); return says || !Collect.on(g, cell) || !Tidy.drops(g, cell) ? null : End.cant("you stand on it, with no way off and no ground close under it" + (Way.seen(g, at.below()) ? "" : " that you've seen") + ": `dig` that one alone and you go down with it"); }
+        BlockHitResult leaf = h != null || leaps ? null : through(g, low ? eyes(g, g.position()) : g.getEyePosition(), at); if (h != null || leaf != null) { BlockPos p = h != null ? cell : leaf.getBlockPos(); var on = Harm.on(g, h != null ? at : p, p); if (on != null) return End.cant(on.getName().getString() + " stands on the " + Way.name(h != null ? s : g.level().getBlockState(p)) + " at " + Job.xyz(p)); }
         if (low && (h != null || leaf != null)) { k.sneak = true; if (!g.isShiftKeyDown() && !g.isPassenger()) { walk = null; return null; } }
         if (leaf != null) { walk = null; hold(g, k, leaf, tool(g, g.level().getBlockState(leaf.getBlockPos())), r -> how = Math.min(r, 0)); return null; }
-        var on = h == null && walk == null ? Keys.before(g, g.getEyePosition(), Vec3.atCenterOf(at)) : null; if (on != null && shy++ < 20) { k.look = Vec3.atCenterOf(at); if (shy == 1) Body.why(g, "the " + on.getName().getString().toLowerCase(java.util.Locale.ROOT) + " stands between you and the " + Way.name(s) + " at " + Job.xyz(at) + ", your click would go into it", "{} stands before {} (Dig.tick)", on, at); return null; } // (a second for it to go, then round it)
+        var on = h == null && walk == null ? Keys.before(g, g.getEyePosition(), Vec3.atCenterOf(cell)) : null; if (on != null && shy++ < 20) { k.look = Vec3.atCenterOf(cell); if (shy == 1) Body.why(g, "the " + on.getName().getString().toLowerCase(java.util.Locale.ROOT) + " stands between you and the " + Way.name(s) + " at " + Job.xyz(cell) + ", your click would go into it", "{} stands before {} (Dig.tick)", on, at); return null; } // (a second for it to go, then round it)
         if (h == null) {
-            if (walk == null || g.tickCount % 10 == 0) { String no = covered(g, at); if (no != null) return End.cant(no); } // (on his way too: what lies behind the thing on top of it he sees only from there)
-            if (walk == null) { String it = "the " + Way.name(s) + " at " + Job.xyz(at); if (deep && !afloat && sight(g, g.getEyePosition(), at) != null) Body.why(g, "you see " + it + ", but afloat it takes you about " + secs(g) + " s: over to where there's ground to stand on for it", "{} takes {} s afloat from {}: over to where there's ground (Dig.tick)", it, secs(g), g.position());
+            if ((walk == null || g.tickCount % 10 == 0) && at.equals(cell)) { String no = covered(g, at); if (no != null) return End.cant(no); } // (on his way too: what lies behind the thing on top of it he sees only from there)
+            if (walk == null) { String it = "the " + Way.name(s) + " at " + Job.xyz(cell); if (deep && !afloat && see(g, g.getEyePosition()) != null) Body.why(g, "you see " + it + ", but afloat it takes you about " + secs(g) + " s: over to where there's ground to stand on for it", "{} takes {} s afloat from {}: over to where there's ground (Dig.tick)", it, secs(g), g.position());
                 else Body.why(g, (g.isInWater() && !g.onGround() ? "you're afloat, and from where the water holds you" : "from where you stand") + " there's no sight of " + it, "no sight of {} from {}: over to where there is (Dig.tick)", it, g.position()); }
-            if (walk == null) walk = new Walk(() -> at, 6, v -> { Vec3 eye = eyes(g, v), back = eye.add(eye.subtract(Vec3.atCenterOf(at)).multiply(1, 0, 1).normalize().scale(0.1)); /* (he comes to stand a few hundredths off the middle: just in reach from there, and out of it from where he stood, 140 s long. And from back there alone isn't enough: over an edge he'd have seen it so, and stood 61 s where he didn't) */ return (sees(g, eye) && sees(g, back) || !foot && !Body.order(g).foot && bares(g, v)) && !swims(g, v); }, foot).known(foot || near && !afloat && wet(g));
+            if (walk == null) walk = new Walk(() -> cell, 6, v -> { Vec3 eye = eyes(g, v), back = eye.add(eye.subtract(Vec3.atCenterOf(cell)).multiply(1, 0, 1).normalize().scale(0.1)); /* (he comes to stand a few hundredths off the middle: just in reach from there, and out of it from where he stood, 140 s long. And from back there alone isn't enough: over an edge he'd have seen it so, and stood 61 s where he didn't) */ return (sees(g, eye) && sees(g, back) || !foot && !Body.order(g).foot && bares(g, v)) && !swims(g, v); }, foot).known(foot || near && !afloat && wet(g));
             if (dry) walk.known(true); // (it can be dug: nothing to go and look for)
             End e = walk.tick(g, k); k.airs = Math.max(k.airs, airs(g)); if (e != null) all = walk.all; if (e == null || e.ok()) return null; boolean lasts = dry || deep && (secs(g) <= g.getMaxAirSupply() / 20 || !Body.of(g).reflex.breathes() || MobEffectUtil.hasWaterBreathing(g));
             if (near && wet(g) && !lasts) { near = false; walk = null; return null; } // (no ground he knows of, and one breath doesn't do: he looks further)
             if (!deep || afloat) return front == null ? e : End.cant(e.says() + "; the " + Way.name(g.level().getBlockState(front)) + " at " + Job.xyz(front) + " is in front of it, and that one stays till you `dig` it by name");
             // no ground for it anywhere: afloat, then. That it takes long is his to weigh; only what the game doesn't give is a no. (Death 5 of 12-23: "no sight" of his own block, right before him under water, and he hung there till he was dead)
-            if (!lasts) return End.cant("there's no ground to stand on for the " + Way.name(was) + " at " + Job.xyz(at) + ", and afloat under water it takes about " + secs(g) + " s: one breath lasts " + g.getMaxAirSupply() / 20);
+            if (!lasts) return End.cant("there's no ground to stand on for the " + Way.name(was) + " at " + Job.xyz(cell) + ", and afloat under water it takes about " + secs(g) + " s: one breath lasts " + g.getMaxAirSupply() / 20);
             afloat = true; walk = null; Body.why(g, "there's no ground to stand on for it, so you dig it afloat: about " + secs(g) + " s", "{} afloat, {} s: {} (Dig.tick)", now(), secs(g), e.says()); return null;
         }
-        if (afloat && g.getAirSupply() > air + 20 && ++dives > 3) return End.cant("three times you had to come up for air before the " + Way.name(s) + " at " + Job.xyz(at) + " broke: afloat it takes about " + secs(g) + " s");
+        if (afloat && g.getAirSupply() > air + 20 && ++dives > 3) return End.cant("three times you had to come up for air before the " + Way.name(s) + " at " + Job.xyz(cell) + " broke: afloat it takes about " + secs(g) + " s");
         air = g.getAirSupply(); if (walk != null || stand == null) { stand = walk == null ? null : walk.end(); if (stand == null || stand.distanceTo(g.position()) > 1.2) stand = g.position().add(g.getDeltaMovement().scale(4)); if (g.isInWater()) { Vec3 down = net.minecraft.world.entity.Entity.collideBoundingBox(g, new Vec3(0, -0.5, 0), g.getBoundingBox().move(stand.subtract(g.position())), g.level(), List.of()); if (down.y > -0.5) stand = stand.add(0, down.y - 0.1, 0); } } // (or where he comes to rest; in water right down on the ground under it, and a little into it: he brakes a tenth before it, bobbed there and dug at a fifth of the pace)
-        walk = null; k.airs = airs(g); Job j = Job.on(g); if (j != null && !way) j.after = at; Body.order(g).digs(g, s); hold(g, k, h, tool(g, s), r -> how = r); if (g.isInWater() && stand.distanceTo(g.position()) < 1.5) Walk.hold(g, k, stand);
+        walk = null; k.airs = airs(g); Job j = Job.on(g); if (j != null && !way) j.after = at; Body.order(g).digs(g, s); hold(g, k, h, tool(g, s), r -> how = r); k.on = cell; if (g.isInWater() && stand.distanceTo(g.position()) < 1.5) Walk.hold(g, k, stand);
         return null;
     }
-    private boolean over(ClaudeEntity g) { return Math.abs(g.getX() - at.getX() - 0.5) < 0.8 && Math.abs(g.getZ() - at.getZ() - 0.5) < 0.8 && g.getY() > at.getY(); }
+    private boolean over(ClaudeEntity g) { return Math.abs(g.getX() - cell.getX() - 0.5) < 0.8 && Math.abs(g.getZ() - cell.getZ() - 0.5) < 0.8 && g.getY() > cell.getY(); }
     /** Two seconds and more by hand: how long, before he's at it. (48 jungle logs so, 12-23, with twelve on him and no axe: he had never heard what one takes.) */
     private void slow(ClaudeEntity g) { ItemStack t = best(g, was); double one = ticks(g, was, was.getDestroySpeed(g.level(), at), t); if (one >= 40 && t.getDestroySpeed(was) <= 1 && !com.claudemod.mind.Mind.of(g).warned("by hand " + was.getBlock())) Body.tell(g, Way.name(was).replace(' ', '_') + " takes you " + Math.round(one / 20) + " s a block by hand" + (Place.has(g).stream().noneMatch(i -> i.getDestroySpeed(was) > t.getDestroySpeed(was)) ? ", nothing on you is quicker." : "."), false); }
     /** His tool broke at a block: what each of those takes him now, and what it took with that. (12-26 12:44: he heard the first half and waited; the second came by itself and didn't wake him: 64 s of planks by hand) shortcut: enchanted it was quicker still. */
@@ -109,7 +114,7 @@ final class Dig implements Move {
     }
     private Vec3 stand;
     /** afloat: he digs it so, there's no ground for it. deep: that's what kept him from it, here or at a spot he looked at. dry: at such a spot his head is in the air. */
-    private boolean afloat, deep, dry, near = true; private int dives, air, shy;
+    private boolean afloat, deep, dry, near = true, asked; private int dives, air, shy;
     private boolean wet(ClaudeEntity g) { return Direction.stream().anyMatch(d -> g.level().getFluidState(at.relative(d)).is(FluidTags.WATER)); }
     private boolean swims(ClaudeEntity g, Vec3 v) { boolean d = !afloat && floats(g, v); deep |= d; dry |= d && !under(g, v); return d || dry && g.level().getFluidState(foot(v).above()).is(FluidTags.WATER) /* (his head under it he's no quicker, not even on the ground) */; }
     /** That many ticks a block, as he is just now: his head under water, and afloat. */
@@ -129,7 +134,7 @@ final class Dig implements Move {
     private static BlockPos foot(Vec3 v) { return BlockPos.containing(v.x, v.y + 0.62 /* (his eyes a block over that: at the surface his feet bob into the cell below, and two minutes long he saw no furnace right in front of him) */, v.z); }
     private static boolean under(ClaudeEntity g, Vec3 v) { BlockPos p = foot(v).above(); return g.level().getFluidState(p).is(FluidTags.WATER) || !g.level().getBlockState(p).getCollisionShape(g.level(), p).isEmpty(); /* (or rock over him: he lies flat there, his eyes under) */ }
     private boolean sees(ClaudeEntity g, Vec3 eye) {
-        if (sight(g, eye, at) != null || through(g, eye, at) != null) return true; Vec3 to = Vec3.atCenterOf(at); if (eye.distanceTo(to) > g.blockInteractionRange()) return false;
+        if (see(g, eye) != null || through(g, eye, at) != null) return true; Vec3 to = Vec3.atCenterOf(cell); if (eye.distanceTo(to) > g.blockInteractionRange()) return false;
         BlockPos in = clip(g, eye, to).getBlockPos(); if (!in.equals(at) && Owners.light(g.level(), in, g.level().getBlockState(in))) front = in; return false;
     }
     /** Gone at a touch, and in the way at a spot he looked at. */ private BlockPos front;
@@ -148,14 +153,14 @@ final class Dig implements Move {
         return no == null ? null : Way.name(l.getBlockState(no)) + " covers it (" + Job.xyz(no) + "), what you keep your hands off";
     }
     private String no(ClaudeEntity g, BlockState s) {
-        if (s.getShape(g.level(), at).isEmpty()) return "there's nothing to break at " + Job.xyz(at) + ": " + Way.name(s);
-        if (s.getDestroySpeed(g.level(), at) < 0) return "nothing breaks the " + Way.name(s) + " at " + Job.xyz(at);
-        String stays = Body.stays(g, at); if (stays != null) return "the " + Way.name(s) + " at " + Job.xyz(at) + " is " + stays + " and stands as it was";
+        if (s.getShape(g.level(), at).isEmpty()) return "there's nothing to break at " + Job.xyz(cell) + ": " + Way.name(s);
+        if (s.getDestroySpeed(g.level(), at) < 0) return "nothing breaks the " + Way.name(s) + " at " + Job.xyz(cell);
+        String stays = Body.stays(g, at); if (stays != null) return "the " + Way.name(s) + " at " + Job.xyz(cell) + " is " + stays + " and stands as it was";
         if (tool(g, s) < 0) return none(g); ItemStack t = best(g, s);
         // (an ore that gives nothing so: broken before he could answer a word about it, so it waits for his second)
         if (!says && poor == null || !s.is(net.neoforged.neoforge.common.Tags.Blocks.ORES) || gets(s, t) || goes.contains(s.getBlock())) return null;
-        if ((poor == null || !poor.contains(at)) && com.claudemod.mind.Mind.of(g).warned("gives nothing " + Job.xyz(at))) { if (poor != null) goes.add(s.getBlock()); return null; } if (poor != null) poor.add(at);
-        ItemStack b = g.getInventory().getItem(pick(g, s, null, Order.NONE)); return (says ? "the " + Way.name(s) + " at " + Job.xyz(at) + " still stands: " : Way.name(s) + ", ") + "with " + (t.isEmpty() ? "a bare hand" : "your " + Job.id(t.getItem())) + " it gives nothing, " + (gets(s, b) ? "your " + Job.id(b.getItem()) + " gets what's in it" : "and nothing on you gets what's in it") + ". The same call again and it goes all the same";
+        if ((poor == null || !poor.contains(at)) && com.claudemod.mind.Mind.of(g).warned("gives nothing " + Job.xyz(cell))) { if (poor != null) goes.add(s.getBlock()); return null; } if (poor != null) poor.add(at);
+        ItemStack b = g.getInventory().getItem(pick(g, s, null, Order.NONE)); return (says ? "the " + Way.name(s) + " at " + Job.xyz(cell) + " still stands: " : Way.name(s) + ", ") + "with " + (t.isEmpty() ? "a bare hand" : "your " + Job.id(t.getItem())) + " it gives nothing, " + (gets(s, b) ? "your " + Job.id(b.getItem()) + " gets what's in it" : "and nothing on you gets what's in it") + ". The same call again and it goes all the same";
     }
     /** Only leaves, grass or snow between him and it, as thin as his hand goes through: the first of them, to go before it. (Not what somebody grows or has put there. 12-26, main: the foot of a sugar cane went for the one behind it, and nobody had named it) */
     static BlockHitResult through(ClaudeEntity g, Vec3 eye, BlockPos at) {
@@ -183,7 +188,7 @@ final class Dig implements Move {
     private static final java.util.Map<ItemEntity, net.minecraft.world.level.block.Block> OF = new java.util.WeakHashMap<>();
     static { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.BlockDropsEvent e) -> e.getDrops().forEach(i -> OF.put(i, e.getState().getBlock()))); }
     /** What has just come out of the block he broke, wherever it fell: a bed's lies where its head was, broken at the foot. (Main, 12-23, 23:31:52: "gave nothing", and it lay a block further on.) */
-    List<ItemEntity> drops(ClaudeEntity g) { List<ItemEntity> l = g.level().getEntitiesOfClass(ItemEntity.class, new AABB(at).inflate(2), i -> i.getAge() < 3 && (i.blockPosition().equals(at) || was != null && OF.get(i) == was.getBlock())); l.forEach(i -> Perception.shown(g, i)); return l; }
+    List<ItemEntity> drops(ClaudeEntity g) { List<ItemEntity> l = g.level().getEntitiesOfClass(ItemEntity.class, new AABB(cell).inflate(2), i -> i.getAge() < 3 && (i.blockPosition().equals(cell) || was != null && OF.get(i) == was.getBlock())); l.forEach(i -> Perception.shown(g, i)); return l; }
     /** And of that what the block itself gives, without what lay in it; all of it, where the game names none. (Dragon run 12-24, 07:46: `collect furnace` had its beef and was done, the furnace lay there.) */
     List<ItemEntity> its(ClaudeEntity g) { var all = drops(g); var l = all.stream().filter(i -> was != null && OF.get(i) == was.getBlock()).toList(); return l.isEmpty() ? all : l; }
 

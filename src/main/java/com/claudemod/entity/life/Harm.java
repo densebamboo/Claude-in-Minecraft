@@ -51,7 +51,9 @@ public final class Harm {
         return null;
     }
     /** The player who stands on that block, or null. What's under it he can't see, so how far they'd fall isn't asked. */
-    public static LivingEntity on(ClaudeEntity g, BlockPos p) { return near(g, new AABB(p).inflate(1), e -> e instanceof Player && person(g, e) && e.isSupportedBy(p)).stream().findFirst().orElse(null); }
+    public static LivingEntity on(ClaudeEntity g, BlockPos p) { return on(g, p, p); }
+    /** cell: where he sees it. (A ship's block lies elsewhere, and who stands on it stands there.) */
+    public static LivingEntity on(ClaudeEntity g, BlockPos p, BlockPos cell) { return near(g, new AABB(cell).inflate(1), e -> e instanceof Player && person(g, e) && (e.isSupportedBy(p) || !p.equals(cell) && new AABB(cell).inflate(0.3, 0.6, 0.3).contains(e.position()))).stream().findFirst().orElse(null); }
     /** Who a harmful bottle thrown down his look would splash: within 4 of where it breaks (a lingering one's cloud: 3), as the game shares it out. One with nothing harmful in it is anyone's. */
     private static LivingEntity splash(ClaudeEntity g, ItemStack s) {
         var in = s.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS); if (in == null) return null; boolean harms = false; for (var e : in.getAllEffects()) harms |= e.getEffect().value().getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL; if (!harms) return null;

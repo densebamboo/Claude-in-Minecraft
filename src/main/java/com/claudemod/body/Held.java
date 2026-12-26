@@ -12,6 +12,7 @@ import java.util.stream.Stream;
 
 import com.claudemod.ClaudeMod;
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.FarSight;
 import com.claudemod.entity.life.Harm;
 import com.claudemod.entity.life.Owners;
 import com.claudemod.mind.Job;
@@ -50,7 +51,7 @@ public final class Held implements Move {
     private String what; private BlockPos at; private Vec3 point; private Entity who; private int hold; private Held then; private String before = ""; private double top = -999;
     private final Set<String> keys = new LinkedHashSet<>(), mods = new LinkedHashSet<>(), no = new LinkedHashSet<>(); private final List<String> said = new ArrayList<>(); private End end;
     private Vec3 from; private float yaw, pitch; private float health; private Map<String, Integer> had; private int levels, lead, n, since = -1, waits, air; private boolean off;
-    private Use click; private Keys mine; private Entity foe; private BlockPos mark; private BlockState was;
+    private Use click; private Keys mine; private Entity foe; private BlockPos mark, /** Where he sees that: a ship's block lies elsewhere. */ shown; private BlockState was;
 
     /** at or who: what he looks at meanwhile, point: that very point there; neither: where he looks. hold: ticks; 1 is a press. */
     Held(String what, BlockPos at, Vec3 point, Entity who, int hold) { this.what = what; this.at = at; this.point = point; this.who = who; this.hold = Math.max(1, hold); }
@@ -126,28 +127,29 @@ public final class Held implements Move {
 
     /** The left button on what his crosshair is on: a creature gets one blow, however long it's held; a block is dug as long as it's down. */
     private void left(ClaudeEntity g, Keys k, HitResult on, boolean first) {
-        if (gone(g)) { boolean his = mark.equals(at) && over.isEmpty(); said.add(it() + " is gone"); mark = null; if (his) { off = true; return; } } // (what he had it on: he lets go)
+        if (gone(g)) { boolean his = shown.equals(at) && over.isEmpty(); said.add(it() + " is gone"); mark = null; if (his) { off = true; return; } } // (what he had it on: he lets go)
         if (on instanceof EntityHitResult h) { Entity e = h.getEntity(); mark = null;
             String whose = e instanceof OwnableEntity o && o.getOwnerUUID() != null ? "somebody's pet" : Body.order(g).theirs || e instanceof Player ? null : Owners.whose(g, e);
             if (e instanceof Player || whose != null) { no.add(e.getName().getString() + " is where your crosshair is" + (whose == null ? "" : ", " + whose) + ": you didn't strike"); off = e == who; return; }
             if (mine != null && !missed() && foe == e) return; if (g.isUsingItem()) { lost = "your blow at the " + e.getName().getString().toLowerCase(Locale.ROOT) + " didn't go out: you were using your " + Stacks.say(g.getUseItem()) + ", and a click is lost then"; return; } lost = null; foe = e; k.hit = e; mine = k; return; }
         if (!(on instanceof BlockHitResult h) || h.getType() == HitResult.Type.MISS) { if (first) also(k, () -> { Client c = Client.of(g); if (!c.asks(0, InteractionHand.MAIN_HAND)) return; c.tells(new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickEmpty(g), true); g.swing(InteractionHand.MAIN_HAND); }); return; }
-        BlockPos p = h.getBlockPos(); if (!p.equals(mark)) { mark = p; was = g.level().getBlockState(p); String whose = Body.stays(g, p); if (whose != null) { no.add(it() + " is " + whose + " and stands as it was"); off = p.equals(at); mark = null; return; } }
-        var stands = Harm.on(g, p); if (stands != null) { no.add(stands.getName().getString() + " stands on " + it()); return; }
-        k.on = p; also(k, () -> Body.of(g).left.hold(g, h, first));
+        BlockPos p = h.getBlockPos(); shown = FarSight.cell(h); if (!p.equals(mark)) { mark = p; was = g.level().getBlockState(p); String whose = Body.stays(g, p); if (whose != null) { no.add(it() + " is " + whose + " and stands as it was"); off = shown.equals(at); mark = null; return; } }
+        var stands = Harm.on(g, p, shown); if (stands != null) { no.add(stands.getName().getString() + " stands on " + it()); return; }
+        k.on = shown; also(k, () -> Body.of(g).left.hold(g, h, first));
     }
     /** His last blow never went out: Keys took it back. */
     private boolean missed() { return mine != null && mine.hit == null; }
-    private String it() { return "the " + Way.name(was) + " at " + Job.xyz(mark); }
+    private String it() { return "the " + Way.name(was) + " at " + Job.xyz(shown) + (shown.equals(mark) ? "" : ", on what can move,"); }
     private boolean gone(ClaudeEntity g) { return mark != null && g.level().getBlockState(mark).getBlock() != was.getBlock(); }
 
     // ------------------------------------------------------------------ where he looks
 
-    /** What his crosshair is on with his eyes there, as the game's client picks it (GameRenderer.pick): the nearer of a creature and a block, and nothing if that one is past its own reach. shortcut: a block on something that drives or sails isn't found, `use` does that. */
+    /** What his crosshair is on with his eyes there, as the game's client picks it (GameRenderer.pick): the nearer of a creature and a block, and nothing if that one is past its own reach. On a ship it's an Aboard. */
     static HitResult aimed(net.minecraft.server.level.ServerPlayer g, Vec3 eye, Vec3 look) {
-        double arm = g.entityInteractionRange(), reach = g.blockInteractionRange(); Vec3 way = look.subtract(eye).normalize(), end = eye.add(way.scale(Math.max(arm, reach))); BlockHitResult b = g.level().clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, g)); if (b.getType() != HitResult.Type.MISS) end = b.getLocation();
+        double arm = g.entityInteractionRange(), reach = g.blockInteractionRange(); Vec3 way = look.subtract(eye).normalize(), end = eye.add(way.scale(Math.max(arm, reach))); BlockHitResult b = g.level().clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, g));
+        if (b.getType() != HitResult.Type.MISS && !b.getLocation().closerThan(eye, Math.max(arm, reach) + 1)) { b = FarSight.aims(g, g.serverLevel(), eye, way, Math.max(arm, reach)); if (b == null) b = BlockHitResult.miss(end, Direction.getNearest(way.x, way.y, way.z), BlockPos.containing(end)); } if (b.getType() != HitResult.Type.MISS) end = FarSight.seen(b);
         EntityHitResult e = ProjectileUtil.getEntityHitResult(g, eye, end, new net.minecraft.world.phys.AABB(eye, end).inflate(1), x -> !x.isSpectator() && x.isPickable(), eye.distanceToSqr(end)); HitResult on = e != null ? e : b;
-        return on.getLocation().closerThan(eye, e != null ? arm : reach) ? on : BlockHitResult.miss(on.getLocation(), Direction.getNearest(way.x, way.y, way.z), BlockPos.containing(on.getLocation()));
+        Vec3 at = FarSight.seen(on); return at.closerThan(eye, e != null ? arm : reach) ? on : BlockHitResult.miss(at, Direction.getNearest(way.x, way.y, way.z), BlockPos.containing(at));
     }
     private static HitResult aimed(ClaudeEntity g, Vec3 look) { return aimed(g, g.getEyePosition(), look); }
     private Vec3 aim(ClaudeEntity g) {

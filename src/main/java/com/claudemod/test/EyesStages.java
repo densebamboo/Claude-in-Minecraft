@@ -77,7 +77,7 @@ final class EyesStages {
         if (t[0] < 140) return true; String all = MindStages.api.all();
         ClaudeBodyTest.check(c.getInventory().countItem(Items.WATER_BUCKET) == 1 && c.getInventory().countItem(Items.DIAMOND_PICKAXE) == 1 && c.getInventory().countItem(Items.TORCH) == 16 && c.getInventory().countItem(Items.DIRT) == 5, "scene: not all of it picked up: " + c.getInventory().items.stream().filter(s -> !s.isEmpty()).toList());
         ClaudeBodyTest.check(all.contains("what " + who + " threw: 1 water_bucket, 1 diamond_pickaxe, 16 torch"), "handed him a bucket, a pick and torches, and he was told: " + (all.isEmpty() ? "nothing" : all));
-        ClaudeBodyTest.check(all.split(who + " threw", -1).length == 2 && !all.contains("dirt"), "more than the one line: " + all); MindStages.rules();
+        ClaudeBodyTest.check(MindStages.api.heard.getLast().split(who + " threw", -1).length == 2 /* (each request has all of it once more) */ && !all.contains("dirt"), "more than the one line: " + all); MindStages.rules();
         MindStages.done(stage, t, c, level, o, "what they threw him, in one line to his mind"); return true;
     }
 

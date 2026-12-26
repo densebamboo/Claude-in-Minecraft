@@ -69,7 +69,7 @@ final class Dig implements Move {
         if (how == 0 && was != null && s.getBlock() != was.getBlock() && at.equals(Body.of(g).left.at)) how = 1; // (his button was on it till now: the game broke it in a tick of its own)
         if (how > 0) return End.done(named + " at " + Job.xyz(at) + " is broken" + dropped(g));
         if (was != null && tool(g, s) < 0) return End.cant(none(g)); // (it broke, or he gave it away)
-        if (how < 0) return End.cant("the game doesn't let you break the " + Way.name(s) + " at " + Job.xyz(at));
+        if (how < 0) return End.cant("the game doesn't let you break the " + Way.name(s) + " at " + Job.xyz(at) + (Client.of(g).taken.isEmpty() ? "" : ": " + Client.of(g).taken));
         boolean leaps = walk != null && !g.onGround() && !g.isInWater() && !g.onClimbable() || !g.onGround() && swims(g, g.position()); // (his way there comes first: in the jump to set a block under himself he saw the ore, dug at it, came down on no block and began again, 103 times)
         BlockHitResult h = leaps || walk != null && g.isInWater() && sight(g, eyes(g, g.position()), at) == null /* (swimming flat he saw it, let go, and his eyes were a block higher: out of reach again, at every step of the dive) */ ? null : sight(g, low ? eyes(g, g.position()) : g.getEyePosition(), at);
         if ((was == null || s.getBlock() != was.getBlock()) && (h != null || Way.seen(g, at))) { String no = no(g, s); if (no != null) return s.isAir() && says ? End.done(no) : End.cant(no); if (was == null && wet(g)) { near = true; walk = null; } /* (now he knows what it is, and how long afloat) */ was = s; named = Way.name(g, at); slow(g); }
@@ -213,10 +213,10 @@ final class Dig implements Move {
         boolean breaks(ClaudeEntity g, BlockPos p) { return (p.equals(at) ? done : 0) + g.level().getBlockState(p).getDestroyProgress(g, g.level(), p) >= 1; }
         /** A tick of it: 1 broken, -1 the game doesn't give it up, 0 still at it. */
         int hold(ClaudeEntity g, BlockHitResult h) {
-            ServerLevel l = g.serverLevel(); BlockPos p = h.getBlockPos(); BlockState s = l.getBlockState(p); float step = s.getDestroyProgress(g, l, p); held = true; g.swing(InteractionHand.MAIN_HAND);
+            ServerLevel l = g.serverLevel(); BlockPos p = h.getBlockPos(); BlockState s = l.getBlockState(p); float step = s.getDestroyProgress(g, l, p); held = true; Client c = Client.of(g); if (!c.asks(0, InteractionHand.MAIN_HAND)) return -1; g.swing(InteractionHand.MAIN_HAND);
             if (wait > 0 && step < 1) return 0;
-            if (!p.equals(at) || with != g.getMainHandItem()) { off(g); at = p; with = g.getMainHandItem(); done = 0; Keys.left(g, Action.START_DESTROY_BLOCK, p, h.getDirection()); if (l.getBlockState(p).is(s.getBlock()) /* (redstone ore lights up at the first blow: another state, and he took it for broken) */) return 0; at = null; return 1; }
-            float was = done; if ((done += step) < 1) return 0;
+            if (!p.equals(at) || with != g.getMainHandItem()) { off(g); at = p; with = g.getMainHandItem(); done = 0; if (!Keys.left(g, Action.START_DESTROY_BLOCK, p, h.getDirection())) { at = null; return -1; } if (l.getBlockState(p).is(s.getBlock()) /* (redstone ore lights up at the first blow: another state, and he took it for broken) */) return 0; at = null; return 1; }
+            float was = done; done += step; if (!c.digs(p, h.getDirection(), false)) return -1; if (done < 1) return 0;
             if (was < 1) Keys.left(g, Action.STOP_DESTROY_BLOCK, p, h.getDirection()); boolean there = l.getBlockState(p) == s;
             if (there && waits(g)) return 0; // (it counts it all at the pace of now, off the ground a fifth, and breaks it by itself once that's enough: ServerPlayerGameMode.tick)
             at = null; wait = 6; return there ? -1 : 1;

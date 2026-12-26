@@ -28,6 +28,7 @@ import com.claudemod.body.Paper.Thing;
 import com.claudemod.body.Paper.Unknown;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
@@ -38,6 +39,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -48,6 +51,10 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.neoforged.bus.api.ICancellableEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforgespi.locating.IModFile;
 import net.neoforged.neoforge.network.connection.ConnectionType;
 import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
@@ -78,11 +85,9 @@ final class Client implements Paper.World {
     static void heard(ServerPlayer p, CustomPacketPayload m) {
         if (m instanceof net.neoforged.neoforge.network.payload.AdvancedOpenScreenPayload o) of(p).title = o.name(); String cls = Type.getInternalName(m.getClass()); if (Mods.game(cls)) return; Client c = of(p); c.heard.remove(cls); c.heard.put(cls, new Heard(m, p.containerMenu, ++c.came)); if (Body.on()) Mods.of(cls); // (its code is read from now on, not at his first click)
     }
-    /** Runs what his client does with the messages that came since. false: a mod's code is still being read. */
-    boolean listen() { return listen(null); }
-    /** not: what came once that window was open waits till it is on his screen too. */
-    private boolean listen(AbstractContainerMenu not) {
-        long end = end(); if (!turn(end)) return false; List<Runnable> all = new ArrayList<>(); boolean read = true;
+    /** Runs what his client does with the messages that came since. false: a mod's code is still being read. What came once a window was open waits till that is on his screen too. */
+    boolean listen() {
+        AbstractContainerMenu not = p.containerMenu == p.inventoryMenu || p.containerMenu == menu ? null : p.containerMenu; long end = end(); if (!turn(end)) return false; List<Runnable> all = new ArrayList<>(); boolean read = true;
         for (var e : heard.entrySet()) { Heard h = e.getValue(); if (h.run || not != null && h.in == not) continue; var code = Mods.of(e.getKey()); if (code == null) { read = false; break; } all.add(() -> hear(e.getKey(), h, code)); }
         return (all.isEmpty() || slice(end, () -> all.forEach(Runnable::run))) && read;
     }
@@ -110,13 +115,13 @@ final class Client implements Paper.World {
     }
     @Override public long pause() { long from = System.nanoTime(); if (Thread.currentThread() != aside || from < stop) return 0; back.release(); go.acquireUninterruptibly(); long ns = System.nanoTime() - from; rested += ns; return ns; }
     /** Whoever else needs his client now lets it get done first. */
-    private void mine() { if (Thread.currentThread() != aside) while (!turn(Long.MAX_VALUE)) { } }
+    void mine() { if (Thread.currentThread() != aside) while (!turn(Long.MAX_VALUE)) { } }
     /** He's leaving: nobody gives that one a turn any more, so it gets done now. */ static void off(ServerPlayer p) { Client c = ALL.get(p.getUUID()); if (c != null) c.mine(); }
     /** From his joining on, what his first window or key would wait for: the start-up of the mods that ask for his keys, and their asking, once, with none of them down (a player's game lets them ask each tick); and each of the server's messages, once. One that puts something before his eyes waits till he looks. */
     private final Set<String> early = new HashSet<>(); private void ahead() {
         if (through && (menu != null || screen != null || p.containerMenu != p.inventoryMenu || !down.isEmpty())) return; long end = System.nanoTime() + BIT; if (!turn(end)) return;
         for (var e : heard.entrySet()) { String cls = e.getKey(); Heard h = e.getValue(); var code = h.run || early.contains(cls) ? null : Mods.of(cls); if (code == null) continue; early.add(cls); pieces++; slice(end, () -> { if (code.opens().contains(cls)) { at(cls); start(code); } else hear(cls, h, code); }); return; }
-        for (var all : Arrays.asList(Mods.holders(), Mods.wheels())) if (all != null) for (var f : all) { var code = early.contains(f.getFileName()) ? null : Mods.of(f); if (code == null) continue; early.add(f.getFileName()); if (code.holds().isEmpty() && code.wheels().isEmpty()) continue; pieces++; slice(end, () -> { at((code.holds().isEmpty() ? code.wheels() : code.holds()).get(0)[0]); start(code); key = null; phase = 1; held(code); }); return; }
+        for (var all : Arrays.asList(Mods.holders(), Mods.hearers())) if (all != null) for (var f : all) { var code = early.contains(f.getFileName()) ? null : Mods.of(f); if (code == null) continue; early.add(f.getFileName()); if (code.holds().isEmpty() && code.told().isEmpty()) continue; pieces++; slice(end, () -> { at((code.holds().isEmpty() ? code.told().values().iterator().next() : code.holds()).get(0)[0]); start(code); key = null; phase = 1; held(code); }); return; }
         while (!out.isEmpty() && out.peek().getAsBoolean()) out.poll(); // (what those answered the server goes out now, as a player's does)
         if (pieces > 0 && took1 > HALF) ClaudeMod.LOGGER.info("[Claude client] ahead of his first window or key: {} piece(s) of the mods' own code run, {} ms of the server's in {} turn(s), {} ms the longest (Client.ahead)", pieces, took1 / 1_000_000, turns, most / 1_000_000); pieces = turns = 0; took1 = most = 0;
     }
@@ -149,7 +154,7 @@ final class Client implements Paper.World {
     /** The window that's open and the screen the mod draws for it; or the screen a message put up; or none. false: still reading that mod's code, for 30 s at most (4.4 is the longest it has taken). */
     boolean sync() { if (!synced()) { reading(++late); if (late < 600) return false; ClaudeMod.LOGGER.warn("[Claude client] not read after 30 s, he goes on without: window {}, waiting {} (Client.sync)", p.containerMenu.getClass().getName(), heard.entrySet().stream().filter(e -> !e.getValue().run).map(Map.Entry::getKey).toList()); sent.add("the mod's own code is still being read, so what it puts up there can't be shown to you yet"); } late = 0; return true; }
     private boolean synced() {
-        if (!turn(end())) return false; if (screen == null) byServer = false; copies.clear(); AbstractContainerMenu open = p.containerMenu == p.inventoryMenu ? null : p.containerMenu; if (open != null && pack) { pack = false; p.inventoryMenu.removed(p); } if (!listen(open == menu ? null : open)) return false;
+        if (!turn(end())) return false; if (screen == null) byServer = false; copies.clear(); AbstractContainerMenu open = p.containerMenu == p.inventoryMenu ? null : p.containerMenu; if (open != null && pack) { pack = false; p.inventoryMenu.removed(p); } if (!listen()) return false;
         gone();
         if (open == null && screen != null && at != null && at.distSqr(p.blockPosition()) > 9) { at(screen.cls); run("walked off", () -> virtual(screen, "onClose", "()V")); screen = null; } // (no player walks with a screen up)
         if (open != null && open != menu) { menu = open; screen = front = null; String cls = Type.getInternalName(open.getClass()); if (!Mods.game(cls)) { var code = Mods.of(cls); if (code == null) { menu = null; return false; } boolean done = slice(end(), () -> {
@@ -163,14 +168,6 @@ final class Client implements Paper.World {
         String cls = Type.getInternalName(on.getClass()); if (Mods.game(cls)) return;
         out.add(() -> { var code = Mods.of(cls); if (code == null) return false; boolean onto = Arrays.stream(with).anyMatch(net.minecraft.world.item.context.UseOnContext.class::isInstance); for (String[] by : code.shows()) { at(cls); if (onto != by[2].contains("/UseOnContext;") || !paper.line(cls).contains(by[0]) || paper.find(cls, by[1], by[2]) instanceof Paper.M f && !f.in().name.equals(by[0])) continue; start(code); Paper.M f = paper.find(by[0], by[1], by[2]); Object[] a = given(by[2], null); Type[] t = Type.getArgumentTypes(by[2]);
                 for (int i = 0; i < t.length; i++) if (t[i].getSort() == Type.OBJECT && paper.real(t[i].getInternalName()) instanceof Class<?> k) for (Object o : with) if (k.isInstance(o)) a[i] = o; if (f != null) run("a right-click on " + cls, () -> paper.run(f, on, a)); } return true; });
-    }
-    /** A listener of a mod's took his click before the block got it: his own game hears of it too, and then that he let go of the button (that is when some send what the click was for: a filter, set only then). */
-    void clicked(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock e) {
-        Set<String> of = new LinkedHashSet<>(); for (Object o : new Object[] {p.level().getBlockState(e.getPos()).getBlock(), p.level().getBlockEntity(e.getPos())}) if (o != null) for (Class<?> k = o.getClass(); k != null; k = k.getSuperclass()) if (!Mods.game(Type.getInternalName(k))) of.add(Type.getInternalName(k)); // (whatever mod its block builds on)
-        out.add(() -> { Set<Mods.Code> all = new LinkedHashSet<>(); for (String cls : of) { var code = Mods.of(cls); if (code == null) return false; if (!code.clicks().isEmpty()) all.add(code); }
-            for (var code : all) { at(code.clicks().get(0)[0]); start(code); var own = new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickBlock(p, e.getHand(), e.getPos(), e.getHitVec()); his.add(own);
-                for (String[] by : code.clicks()) { if (own.isCanceled()) break; /* (one took it: the game asks no other) */ Paper.M f = paper.find(by[0], by[1], by[2]); if (f != null) run("a click on a block, in " + by[0], () -> paper.run(f, f.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(by[2], own))); }
-                key(code, "key.use", 2); } return true; });
     }
     private Thing front;
     /** What's up isn't the open window's own screen: that came after it and lies over it, as on a player's screen. */
@@ -271,7 +268,7 @@ final class Client implements Paper.World {
     void close() { shut = ""; if (!Hud.sign(p).isEmpty()) Hud.write(p, null); if (screen != null) at(screen.cls); if (screen != null) run("closing", () -> virtual(screen, "onClose", "()V")); then(() -> { if (pack || p.containerMenu != p.inventoryMenu) p.connection.handleContainerClose(new net.minecraft.network.protocol.game.ServerboundContainerClosePacket(p.containerMenu.containerId)); pack = false; }); flush(); screen = null; menu = null; copies.clear(); }
 
     /** The mods' keys by their id, as a player's list of controls has them. */
-    final Map<String, net.neoforged.neoforgespi.locating.IModFile> keys = new java.util.TreeMap<>(); private final java.util.ArrayDeque<Map.Entry<net.neoforged.neoforgespi.locating.IModFile, List<String>>> unread = new java.util.ArrayDeque<>(); private boolean listed;
+    final Map<String, IModFile> keys = new java.util.TreeMap<>(); private final java.util.ArrayDeque<Map.Entry<IModFile, List<String>>> unread = new java.util.ArrayDeque<>(); private boolean listed;
     /** Has the list of keys. false: still being made, a mod a tick. */
     boolean keys() {
         return listed() && (unread.isEmpty() || makes(unread.poll()));
@@ -287,7 +284,7 @@ final class Client implements Paper.World {
     boolean key(String id) { return key(id, down.put(id, p.tickCount) == null ? 0 : 1); }
     /** Those he held no more this tick go up, whatever ended it: the mod hears that too. */
     void lift() { boolean own = false; for (String id : List.copyOf(down.keySet())) if (down.get(id) != p.tickCount) { down.remove(id); if (keys.containsKey(id)) key(id, 2); else own = true; } if (own) held(2);
-        if (down.isEmpty() && !again.isEmpty()) { again.forEach((what, n) -> { if (n > 1) ClaudeMod.LOGGER.info("[Claude client] {} more times while he held a key: {} (Client.lift)", n - 1, what); }); again.clear(); } ahead(); }
+        if (down.isEmpty() && !again.isEmpty()) { again.forEach((what, n) -> { if (n > 1) ClaudeMod.LOGGER.info("[Claude client] {} more times while he held a key: {} (Client.lift)", n - 1, what); }); again.clear(); } lets(); tally(); ahead(); }
     /** What goes out and what doesn't goes into the log; the same again while he holds a key (some mods tell their server each tick) is counted there as the key goes up. */ private final Map<String, Integer> again = new LinkedHashMap<>();
     private void log(String what) { if (down.isEmpty() || again.merge(what, 1, Integer::sum) == 1) ClaudeMod.LOGGER.info("[Claude client] {} (Client.send)", what); }
     /** One of the game's own keys held this tick, by its id in the list of controls. Only those he presses himself: where his body jumps on its way no jetpack hears of it. */
@@ -310,14 +307,55 @@ final class Client implements Paper.World {
         mine(); took = false; key = id; phase = now; clicked.clear(); if (!code.keys().isEmpty()) at(code.keys().get(0)[0]); start(code); for (String[] by : code.keys()) { boolean up = by[2].contains("/ScreenEvent"), event = by[2].contains("/client/event/"); if (took && !event) break; if (by[2].contains("/InputEvent$Mouse") || now == 1 && by[2].contains("/InputEvent")) continue; if (up != (screen != null) && (up || !event || by[2].contains("TickEvent"))) continue; /* (with a screen up the game counts no presses, and only then does it ask the screen) */ Paper.M f = paper.find(by[0], by[1], by[2]); if (f == null) continue; String why = run("the key " + id, 1000, () -> paper.run(f, f.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(f.m().desc, null))); if (took) cant(why); } key = null; if (now == 0) ClaudeMod.LOGGER.info("[Claude client] the key {}: {} piece(s) of code listen, {} (Client.key)", id, code.keys().size(), took ? "taken" : "none took it"); return took;
     }
 
-    /** The code of every mod that listens for the wheel is read, and has started up, one a tick (the server ticks on meanwhile). */
-    boolean wheels() { var all = Mods.wheels(); if (all == null || all.stream().filter(f -> Mods.of(f) == null).count() > 0) return false; for (var f : all) { var code = Mods.of(f); if (!code.wheels().isEmpty() && !started.contains(f)) { at(code.wheels().get(0)[0]); start(code); return false; } } return true; }
-    /** A notch of the wheel with no window up, 1 up, -1 down: each mod that listens hears of it, till one takes it. false: none did, and the game has it. */
-    boolean wheel(int by) {
-        var e = new net.neoforged.neoforge.client.event.InputEvent.MouseScrollingEvent(0, by, false, false, false, 0, 0); his.add(e); int n = 0;
-        for (var f : Mods.wheels()) for (String[] on : Mods.of(f).wheels()) { if (e.isCanceled()) break; at(on[0]); n++; Paper.M m = paper.find(on[0], on[1], on[2]); Object[] a = given(on[2], e); /* (out here: a lambda of this class that takes the event would count as a listener itself) */ if (m != null) run("the wheel, in " + on[0], () -> paper.run(m, m.is(Opcodes.ACC_STATIC) ? null : self(on[0]), a)); }
-        flush(); ClaudeMod.LOGGER.info("[Claude client] the wheel {}: {} piece(s) of code heard it, {} (Client.wheel)", by > 0 ? "up" : "down", n, e.isCanceled() ? "taken" : "none took it"); return e.isCanceled();
+    /** Every mod that listens for the wheel has started up, one a tick (the server ticks on meanwhile). */
+    boolean wheels() { var all = Mods.hearers(); return all != null && ready(all, code -> code.told().containsKey(Type.getInternalName(InputEvent.MouseScrollingEvent.class))); }
+    private boolean ready(Collection<IModFile> all, java.util.function.Predicate<Mods.Code> which) {
+        for (var f : all) { var code = Mods.of(f); if (code == null) return false; if (code.told().isEmpty() || !which.test(code) || started.contains(f)) continue; if (turn(end())) slice(end(), () -> { at(code.told().values().iterator().next().get(0)[0]); start(code); }); return false; } return turn(end());
     }
+    /** The mod that thing is from has started up on his side, and hears his click on it. shortcut: he waits for that half a minute in all, as long as he's on, then he clicks without: some mod's file may never be read. */
+    boolean ready(Object... on) { if (waited >= 600) return true; var all = new LinkedHashSet<IModFile>(); for (Object o : on) if (o != null) for (Class<?> k = o.getClass(); k != null; k = k.getSuperclass()) { String cls = Type.getInternalName(k); if (Mods.game(cls)) break; if (Mods.of(cls) == null) { reading(++waited); return false; } if (Mods.file(cls) instanceof IModFile f) all.add(f); } boolean is = ready(all, code -> true); if (!is) reading(++waited); return is; } private int waited;
+    /** A notch of the wheel with no window up, 1 up, -1 down: each mod that listens hears of it, till one takes it. false: none did, and the game has it. */
+    boolean wheel(int by) { mine(); var e = tells(new InputEvent.MouseScrollingEvent(0, by, false, false, false, 0, 0), true); ClaudeMod.LOGGER.info("[Claude client] the wheel {}: {} (Client.wheel)", by > 0 ? "up" : "down", e.isCanceled() ? "taken" : "none took it"); return e.isCanceled(); }
+
+    // ------------------------------------------------------------------ what a player's own game tells its mods by itself
+
+    private final Map<IModFile, Integer> ticked = new HashMap<>(); /** Whose mod took what he was about to do, in words; "": nobody's. */ String taken = ""; private Mods.Code taker; private int tells, deaf; private long telling, longest;
+    /** What he's about to do, a click, a notch, a step: a player's own game tells its mods before it counts, and they may take it for themselves or change it. All of it comes through here. press: a button goes down, or a notch; then a mod's own tick runs first if it notes there what its listener goes by (what's in his hand by now). A mod that hasn't started up yet hears nothing. */
+    <E extends net.neoforged.bus.api.Event> E tells(E e, boolean press) {
+        var all = Mods.hearers(); if (all == null || !through) { deaf++; return e; } String of = Type.getInternalName(e.getClass()); long from = System.nanoTime(); int now = p.server.getTickCount(); taker = null;
+        for (var f : all) { var code = Mods.of(f); if (code != null && !code.told().containsKey(of)) continue; if (code == null || !started.contains(f)) { deaf++; continue; }
+            if (press && !Integer.valueOf(now).equals(ticked.put(f, now))) { key = null; phase = 1; runs("his tick, in ", code.ticks(), null); }
+            String why = runs("what he does, in ", code.told().get(of), e); if (why != null && e instanceof PlayerInteractEvent i && (Mods.file(Type.getInternalName(p.level().getBlockState(i.getPos()).getBlock().getClass())) == f || Mods.file(Type.getInternalName(i.getItemStack().getItem().getClass())) == f)) cant(why); // (another's that trips has nothing to do with it: the log has it)
+            if (e instanceof ICancellableEvent c && c.isCanceled()) { taker = code; String s = e.getClass().getSimpleName() + " is taken by " + name(code); if (press && again.merge(s, 1, Integer::sum) == 1) ClaudeMod.LOGGER.info("[Claude client] {} (Client.tells)", s); break; } }
+        flush(); long ns = System.nanoTime() - from; tells++; telling += ns; longest = Math.max(longest, ns); return e;
+    }
+    /** Why one of them stopped short; null: none did. */
+    private String runs(String what, List<String[]> all, net.neoforged.bus.api.Event e) { String why = null; for (String[] by : all) { if (e instanceof ICancellableEvent c && c.isCanceled()) break; /* (one took it: the game asks no other) */ at(by[0]); Paper.M m = paper.find(by[0], by[1], by[2]); if (m == null) continue; String no = run(what + by[0], 1000, () -> paper.run(m, m.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(by[2], e))); if (no != null) why = no; } return why; }
+    private static String name(Mods.Code c) { return c.file().getModInfos().get(0).getDisplayName(); }
+    /** The mouse's buttons he has down, 0 the left and 1 the right, and the tick he last had them. */ private final Map<Integer, Integer> buttons = new HashMap<>();
+    /** One of them goes down, or still is, before anything is made of it. false: a mod took it, and that was all of that click. */
+    boolean asks(int button, InteractionHand hand) {
+        taken = ""; boolean press = buttons.put(button, p.tickCount) == null; if (press && tells(new InputEvent.MouseButton.Pre(button, 1, 0), true).isCanceled()) return takes(); if (press) tells(new InputEvent.MouseButton.Post(button, 1, 0), true);
+        var e = tells(new InputEvent.InteractionKeyMappingTriggered(button, null, hand), press); if (!e.isCanceled()) return true; if (e.shouldSwingHand()) p.swing(hand); return takes();
+    }
+    private boolean takes() { taken = taker == null ? "a mod keeps you from it" : name(taker) + " takes that click for itself"; if (!sent.contains(taken)) sent.add(taken); return false; }
+    /** Those he had down no more this tick go up. The mod that took a click hears that as its key too: that's when some send what it was for (a filter, set only then). */
+    private void lets() { for (int b : List.copyOf(buttons.keySet())) if (buttons.get(b) != p.tickCount && !(b == 1 && p.isUsingItem())) { buttons.remove(b); tells(new InputEvent.MouseButton.Pre(b, 0, 0), false); tells(new InputEvent.MouseButton.Post(b, 0, 0), false); if (b == 1 && by != null) { key(by, "key.use", 2); by = null; } } }
+    /** A right click on a block, on a creature, or of what's in his hand: the server hears of it all the same, but on his side nothing more comes of one that's taken. null: nobody took it; else what it came to. */
+    InteractionResult right(PlayerInteractEvent e) { tells(e, true); if (taker == null) return null; by = taker; return e instanceof PlayerInteractEvent.RightClickBlock b ? b.getCancellationResult() : e instanceof PlayerInteractEvent.RightClickItem i ? i.getCancellationResult() : e instanceof PlayerInteractEvent.EntityInteract c ? c.getCancellationResult() : ((PlayerInteractEvent.EntityInteractSpecific) e).getCancellationResult(); } private Mods.Code by;
+    /** What he told his mods of last was taken by one. */
+    boolean took() { return taker != null; }
+    /** The left button on a block, as it goes down on it and for each tick it stays: false: a mod keeps it from digging. */
+    boolean digs(BlockPos at, Direction side, boolean press) { var e = tells(new PlayerInteractEvent.LeftClickBlock(p, at, side, press ? PlayerInteractEvent.LeftClickBlock.Action.START : PlayerInteractEvent.LeftClickBlock.Action.CLIENT_HOLD), press); return !e.getUseItem().isFalse() || takes(); }
+    /** Which way he goes by his keys, to his left and ahead, and whether he jumps or crouches: what his mods made of it. */
+    float[] steps(float left, float ahead, boolean jump, boolean low) {
+        var all = Mods.hearers(); if (all == null || all.isEmpty()) return null; Thing in = new Thing(INPUT); in.built = true; in.has.putAll(Map.of("leftImpulse", left, "forwardImpulse", ahead, "up", ahead > 0 ? 1 : 0, "down", ahead < 0 ? 1 : 0, "left", left > 0 ? 1 : 0, "right", left < 0 ? 1 : 0, "jumping", jump ? 1 : 0, "shiftKeyDown", low ? 1 : 0)); var was = Map.copyOf(in.has);
+        input = in; try { tells(new net.neoforged.neoforge.client.event.MovementInputUpdateEvent(p, null), false); } finally { input = null; } if (in.has.equals(was)) return null; for (String k : was.keySet()) if (in.has.get(k) instanceof Unknown) in.has.put(k, was.get(k));
+        return new float[] {((Number) in.has.get("leftImpulse")).floatValue(), ((Number) in.has.get("forwardImpulse")).floatValue(), ((Number) in.has.get("jumping")).intValue(), ((Number) in.has.get("shiftKeyDown")).intValue()};
+    }
+    private Thing input; private static final String INPUT = "net/minecraft/client/player/Input";
+    /** Once a minute: what that cost, if it cost anything. */
+    private void tally() { if (p.server.getTickCount() % 1200 != 0) return; if (telling > 50_000_000 || deaf > 0) ClaudeMod.LOGGER.info("[Claude client] his mods were told of {} clicks and steps in a minute: {} ms of the server's, {} ms the longest; {} times one hadn't started up yet and heard nothing (Client.tally)", tells, telling / 1_000_000, longest / 1_000_000, deaf); tells = deaf = 0; telling = longest = 0; }
 
     // ------------------------------------------------------------------ running it
 
@@ -400,8 +438,8 @@ final class Client implements Paper.World {
         if (e instanceof net.neoforged.neoforge.entity.IEntityWithComplexSpawn from && c instanceof net.neoforged.neoforge.entity.IEntityWithComplexSpawn to) { var buf = new RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), p.registryAccess(), ConnectionType.NEOFORGE); try { from.writeSpawnData(buf); to.readSpawnData(buf); } finally { buf.release(); } }
         return c;
     }
-    private static final String READS = "(get|is|has|can|may|should|contains|count|size|length|stream|iterator|next|list|find|test|match|equals|hashCode|compare|to[A-Z]|as[A-Z]|of|name|value|key|id|type|level|position|blockPosition|chunkPosition|distance|closer|eye|registr|holder|lookup|access|copy|entr|forEach|map|filter|or[A-Z]|if[A-Z]|apply|ordinal|empty|identity|first|last|peek|any|all|none|item|built|block|slot|stack|title|text|display|color|describe|resolve|search|calculate|compute[A-Z](?!fAbsent|fPresent)|max|min|x$|y$|z$|above|below|relative|offset|center|sub|index|char|split|format|supplier|component(s|\\d)|dimension|rotat).*";
-    private static final String DOES = "(add|put|remove|clear|set|poll|push|pop|offer|retain|replace|merge|compute|sort|drain|fill|swap|append|insert|increment|decrement|getAnd[A-Z]|update|accumulate|getOr(Create|Compute|Put)|register|unregister|send|broadcast|schedule|submit|run|start|stop|load|save|write|delete|reset|init|bootstrap|post|fire|execute|enqueue|teleport|kill|drop|give|spawn|open|close).*";
+    private static final String READS = "(get|is|has|can|may|should|contains|count|size|length|stream|iterator|next|list|find|test|match|equals|hashCode|compare|to[A-Z]|as[A-Z]|of|name|value|key|id|type|level|position|blockPosition|chunkPosition|distance|closer|eye|registr|holder|lookup|access|copy|entr|forEach|map|filter|or[A-Z]|if[A-Z]|apply|ordinal|empty|identity|first|last|peek|any|all|none|item|built|block|slot|stack|title|text|display|color|describe|resolve|search|calculate|compute[A-Z](?!fAbsent|fPresent)|max|min|x$|y$|z$|above|below|relative|offset|center|sub|index|char|split|format|supplier|component(s|\\d)|dimension|rotat|bounds|runs[A-Z]).*";
+    private static final String DOES = "(add|put|remove|clear|set|poll|push|pop|offer|retain|replace|merge|compute|sort|drain|fill|swap|append|insert|increment|decrement|getAnd[A-Z]|update|accumulate|getOr(Create|Compute|Put)|register|unregister|send|broadcast|schedule|submit|run|start|stop|load|save|write|delete|reset|init|bootstrap|post|fire|execute|enqueue|teleport|kill|drop|give|spawn|open|close)(?![rs][A-Z]).*"; // (closerThan, startsWith, runsNormally only ask)
     private static final String KEEP_OUT = "java/(lang/(Thread|Runtime|Process|ClassLoader|Module|System|reflect/|invoke/)|io/(File|Random)|nio/(file|channels)/|net/|util/concurrent/(CompletableFuture|Exec|Fork|Thread|Future)|util/(Timer|ServiceLoader|logging/)|sql/|awt/|rmi/).*|javax/.*|org/slf4j/.*|org/apache/.*|com/sun/.*|sun/.*|net/neoforged/fml/loading/progress/.*";
     private final Map<Object, Object> apart = new com.google.common.collect.MapMaker().weakKeys().makeMap();
     private static boolean bare(Object o) { return o instanceof Collection<?> c ? c.isEmpty() : o instanceof Map<?, ?> m ? m.isEmpty() : o instanceof com.google.common.collect.Multimap<?, ?> k && k.isEmpty(); }
@@ -417,6 +455,7 @@ final class Client implements Paper.World {
         boolean ok = on == null ? name.equals("<init>") || !Paper.fits(name, DOES) || Paper.fits(owner, Paper.LIB)
                 : his.contains(on) || on instanceof Collection<?> || on instanceof Map<?, ?> ? his.contains(on) || !Paper.fits(name, DOES)
                 : on instanceof String || on instanceof java.math.BigDecimal || on instanceof java.util.stream.BaseStream<?, ?> || on instanceof FormattedText || on instanceof net.minecraft.network.chat.Style ? !name.equals("remove")
+                : on instanceof net.neoforged.bus.api.Event /* (told on his side only: what he had it told of is still the server's, the thing in his hand first of all) */ ? true
                 : on.getClass().getName().startsWith("java.") || on instanceof java.util.Iterator<?> || on instanceof java.util.function.Supplier<?> ? !Paper.fits(name, DOES)
                 : Paper.fits(name, READS) && !Paper.fits(name, DOES);
         if (!ok && !bare(on) && dull.add(owner + "." + called)) ClaudeMod.LOGGER.info("[Claude client] not run for him: {}.{} on {}, it may change what's the server's (Client.may)", owner, called, on == null ? "nothing" : on.getClass().getSimpleName()); return ok;
@@ -439,7 +478,10 @@ final class Client implements Paper.World {
         if (name.equals("hasChannel")) return 1; if (on instanceof com.google.gson.GsonBuilder || on instanceof com.google.gson.Gson) return json(on, name, a);
         if (desc.endsWith(")Lnet/minecraft/server/MinecraftServer;")) return null; // (a player's client has no server in it)
         if (on instanceof net.neoforged.neoforge.common.ModConfigSpec.ConfigValue<?> v && a.length == 0 && Paper.fits(name, "get|getRaw|getAs.*")) try { v.getRaw(); } catch (IllegalStateException e) { Object d = v.getDefault(); return d instanceof Boolean b && desc.endsWith("Z") ? (Object) (b ? 1 : 0) : d; } // (a client's own settings aren't loaded on a server: his stand as they came)
-        if (on instanceof Level && name.equals("isClientSide")) return 1; if (on instanceof net.neoforged.neoforge.event.entity.player.PlayerInteractEvent && name.equals("getSide")) return net.neoforged.fml.LogicalSide.CLIENT;
+        if (on instanceof Level && name.equals("isClientSide")) return 1; if (on instanceof PlayerInteractEvent && name.equals("getSide")) return net.neoforged.fml.LogicalSide.CLIENT;
+        if (on instanceof InputEvent.InteractionKeyMappingTriggered e) switch (name) { // (its class names one no server has, so what it can say isn't found on it)
+            case "getKeyMapping" -> { return field(null, "net/minecraft/client/Options", e.isAttack() ? "keyAttack" : "keyUse", "Lnet/minecraft/client/KeyMapping;"); } case "isAttack" -> { return e.isAttack() ? 1 : 0; } case "isUseItem" -> { return e.isUseItem() ? 1 : 0; } case "isPickBlock" -> { return 0; } case "getHand" -> { return e.getHand(); } case "shouldSwingHand" -> { return e.shouldSwingHand() ? 1 : 0; } case "setSwingHand" -> { e.setSwingHand(!(a[0] instanceof Integer i) || i != 0); return null; } case "setCanceled" -> { e.setCanceled(!(a[0] instanceof Integer i) || i != 0); return null; } case "isCanceled" -> { return e.isCanceled() ? 1 : 0; } default -> { /* (the event's own) */ } }
+        if (on instanceof net.neoforged.neoforge.client.event.MovementInputUpdateEvent && name.startsWith("get")) return name.equals("getInput") ? input : p;
         if (on == p) switch (name) {
             case "closeContainer" -> { then(p::closeContainer); screen = null; return null; }
             case "displayClientMessage", "sendSystemMessage" -> { if (a[0] instanceof Component c) told.add(c.getString()); return null; }
@@ -479,7 +521,7 @@ final class Client implements Paper.World {
         if (r instanceof Collection<?> || r instanceof Map<?, ?> || r instanceof Component) his.add(r); return r;
     }
     @Override public Object field(Object on, String owner, String name, String desc) {
-        if (on != null && !(on instanceof Thing)) return on instanceof Level && name.equals("isClientSide") ? 1 : on == p && (name.equals("connection") || name.equals("server")) ? name.equals("server") ? null : link : Paper.NO;
+        if (on != null && !(on instanceof Thing)) return on instanceof Level && name.equals("isClientSide") ? 1 : on == p && name.equals("input") && input != null ? input : on == p && (name.equals("connection") || name.equals("server")) ? name.equals("server") ? null : link : Paper.NO;
         if (on == mc) switch (name) { case "screen": if (paper.starting) return null; /* (a player's game starts them up before any window) */ if (screen != null || menu == null) return screen; Thing own = new Thing("net/minecraft/client/gui/screens/inventory/AbstractContainerScreen"); own.has.put("menu", menu); own.has.put("title", title); return own; /* (the game's own, which a mod may put its own in place of) */ case "hitResult": return p.pick(p.blockInteractionRange(), 1, false); default: break; }
         if (owner.equals("net/minecraft/client/player/Input") && desc.equals("Z")) return down(called(name)) ? 1 : 0;
         if (owner.equals("net/minecraft/client/Options") && desc.equals("Lnet/minecraft/client/KeyMapping;")) return consts.computeIfAbsent(name, k -> { Thing t = new Thing("net/minecraft/client/KeyMapping"); t.says = called(name); return t; });
@@ -530,7 +572,7 @@ final class Client implements Paper.World {
         if (on == link || ret.getSort() == Type.VOID && Arrays.stream(a).anyMatch(o -> o instanceof CustomPacketPayload c && his.contains(c)) && Paper.fits(name.toLowerCase(), ".*send.*|reply")) { if (Paper.fits(name, "(?i)send.*(command|chat).*")) { ClaudeMod.LOGGER.info("[Claude client] not sent: the button types {} (Client.client)", Arrays.toString(a)); sent.add("not sent: that button types a chat line or command, " + Arrays.toString(a)); return none(ret); } if (Paper.fits(name.toLowerCase(), ".*send.*|reply")) { for (Object o : a) if (o instanceof CustomPacketPayload || o instanceof net.minecraft.network.protocol.Packet<?>) send(o instanceof ServerboundCustomPayloadPacket c ? c.payload() : o); return none(ret); } }
         if (on == hands && name.equals("handleInventoryButtonClick")) { int id = whole(a[1]); then(() -> { if (p.containerMenu == menu && menu != null) { sent.add("button " + id + " of the window"); p.containerMenu.clickMenuButton(p, id); p.containerMenu.broadcastChanges(); } }); return null; }
         if (on == hands && name.equals("handleInventoryMouseClick") || name.equals("slotClicked") && a.length == 4) { int slot = whole(a[1]), b = whole(a[2]); ClickType how = (ClickType) a[3]; then(() -> { if (p.containerMenu == menu && menu != null && slot < menu.slots.size()) { sent.add("a click on slot " + slot); menu.clicked(slot, b, how, p); menu.broadcastChanges(); } }); return null; }
-        if (on.cls.endsWith("/KeyMapping") || is(on, "net/minecraft/client/KeyMapping")) { if (name.equals("<init>")) { for (Object o : a) if (o instanceof String s && on.says.isEmpty()) on.says = s; else if (o instanceof Integer i) on.has.put("code", i); else if (o instanceof Thing k && k.name.equals("UNKNOWN")) on.has.put("code", -1); if (home instanceof net.neoforged.neoforgespi.locating.IModFile f) keys.put(on.says, f); return null; } boolean down = on.says.equals(key); took |= down && !name.equals("getName"); if (name.equals("consumeClick")) return down && phase == 0 && clicked.add(on) ? 1 : 0; if (name.equals("isDown")) return down(on.says) || Integer.valueOf(340).equals(on.has.get("code")) && down("key.sneak") ? 1 : 0; /* (whoever asks: he has it down, or it lies on shift and he crouches) */ if (name.equals("isUnbound")) return Integer.valueOf(-1).equals(on.has.get("code")) ? 1 : 0; if (Paper.fits(name, "matches.*|isActiveAndMatches")) return down ? 1 : 0; if (name.equals("getName")) return on.says; if (name.equals("getKey")) { Thing k = new Thing("com/mojang/blaze3d/platform/InputConstants$Key"); k.has.put("value", down ? 1 : 2); return k; } }
+        if (on.cls.endsWith("/KeyMapping") || is(on, "net/minecraft/client/KeyMapping")) { if (name.equals("<init>")) { for (Object o : a) if (o instanceof String s && on.says.isEmpty()) on.says = s; else if (o instanceof Integer i) on.has.put("code", i); else if (o instanceof Thing k && k.name.equals("UNKNOWN")) on.has.put("code", -1); if (home instanceof IModFile f) keys.put(on.says, f); return null; } boolean down = on.says.equals(key); took |= down && !name.equals("getName"); if (name.equals("consumeClick")) return down && phase == 0 && clicked.add(on) ? 1 : 0; if (name.equals("isDown")) return down(on.says) || Integer.valueOf(340).equals(on.has.get("code")) && down("key.sneak") ? 1 : 0; /* (whoever asks: he has it down, or it lies on shift and he crouches) */ if (name.equals("isUnbound")) return Integer.valueOf(-1).equals(on.has.get("code")) ? 1 : 0; if (Paper.fits(name, "matches.*|isActiveAndMatches")) return down ? 1 : 0; if (name.equals("getName")) return on.says; if (name.equals("getKey")) { Thing k = new Thing("com/mojang/blaze3d/platform/InputConstants$Key"); k.has.put("value", down ? 1 : 2); return k; } }
         if (on.name.equals("UNKNOWN") && name.equals("getValue")) return -1;
         if (owner.contains("/client/event/") && Paper.fits(name, "getKey|getKeyCode|getAction")) return name.equals("getAction") && phase == 2 ? 0 : 1; if (name.equals("hasChannel")) return 1;
         if (owner.equals("java/util/ServiceLoader$Provider")) return on; if (on.cls.endsWith("KeyConflictContext") && name.equals("isActive")) return on.name.equals("UNIVERSAL") || on.name.equals("GUI") == (screen != null) ? 1 : 0;

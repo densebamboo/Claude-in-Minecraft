@@ -62,7 +62,7 @@ final class Place implements Move {
         BlockState s = g.level().getBlockState(at); String spot = Job.xyz(at);
         if (how > 0 && !all.test(s)) how = 0; // (one of three candles)
         if (how > 0) return End.done(Way.name(g, at) + " stands at " + spot + (s.getValues().isEmpty() || !Boolean.TRUE.equals(opens) && Direction.Plane.HORIZONTAL.stream().noneMatch(d -> g.level().getBlockState(at.relative(d)).is(s.getBlock())) ? "" : " " + s.toString().substring(s.toString().indexOf('[')))); // (how it goes with what's beside it, he judges)
-        if (how < 0) return End.cant("the game doesn't let you set " + what + " down at " + spot);
+        if (how < 0) return End.cant("the game doesn't let you set " + what + " down at " + spot + (Client.of(g).taken.isEmpty() ? "" : ": " + Client.of(g).taken));
         End there = Way.seen(g, at) && s.getBlock().asItem() == item && ok.test(s) && is(Way.item(g, at)) ? End.done(Way.name(g, at) + " stands at " + spot + " already") : null; // (what's already so is done: what he ordered behind it goes on)
         int slot = slot(g, this::is); if (slot < 0) return there != null ? there : End.cant("there's no " + (called == null ? Job.id(item) : called) + " on you");
         ItemStack t = g.getInventory().getItem(slot); boolean thin = item.getBlock().defaultBlockState().getCollisionShape(g.level(), at).isEmpty(); Entity by = thin ? null : in(g, at); // (a torch has nobody in its way, not even the sand that falls through there)
@@ -107,7 +107,7 @@ final class Place implements Move {
         k.slot = slot; k.look = h.getLocation(); k.exact = true; k.on = h.getBlockPos();
         BlockPos c = h.getBlockPos().relative(h.getDirection()); Vec3 d = Vec3.atCenterOf(c).subtract(g.getEyePosition()); Direction past = d.horizontalDistance() < 0.5 ? d.y > 0 ? Direction.UP : Direction.DOWN : Direction.getNearest(d.x, 0, d.z); for (int n = 1; n < 5; n++) Way.seen(g, c.relative(past, n)); // (what it will hide he has seen: behind his own wall he knew of no cave, and dug out into it)
         if (ClaudeEntity.usableBlock(g.serverLevel(), h.getBlockPos())) { k.sneak = true; if (!g.isShiftKeyDown()) return; } // (crouched first, the click a tick later)
-        k.work = () -> { boolean took = Keys.click(g, InteractionHand.MAIN_HAND, h).consumesAction(); if (took) g.swing(InteractionHand.MAIN_HAND); then.accept(took ? 1 : -1); };
+        k.work = () -> { boolean took = Client.of(g).asks(1, InteractionHand.MAIN_HAND) && Keys.click(g, InteractionHand.MAIN_HAND, h).consumesAction(); if (took) g.swing(InteractionHand.MAIN_HAND); then.accept(took ? 1 : -1); };
     }
 
     /** The click from that eye that sets it there so that `ok` holds, by the game's own placement rule; null: none. */

@@ -106,7 +106,7 @@ public final class Held implements Move {
 
     private void press(ClaudeEntity g, Keys k, Client c, Vec3 look) {
         k.look = look; k.exact = true; k.sneak = k.off = keys.contains("sneak"); k.sprint = keys.contains("sprint"); for (int i = 0; i < 9; i++) if (n == 0 && keys.contains("hotbar." + (i + 1))) k.slot = i;
-        if (n < lead) return; boolean first = n == lead; keys.forEach(c::hold);
+        if (n < lead) return; boolean first = n == lead; k.his = true; keys.forEach(c::hold);
         if (keys.contains("jump") && !g.isPassenger()) { k.jump = true; if (first && !g.onGround() && !g.isInWater()) g.tryToStartFallFlying(); } // (LocalPlayer.aiStep: in the air that key opens what he glides with)
         int ahead = (keys.contains("forward") ? 1 : 0) - (keys.contains("back") ? 1 : 0), side = (keys.contains("right") ? 1 : 0) - (keys.contains("left") ? 1 : 0);
         if (ahead != 0 || side != 0) { Vec3 way = Vec3.directionFromRotation(0, Keys.yaw(g, look) + (float) Math.toDegrees(Math.atan2(side, ahead))); String drop = k.sneak || k.jump || !g.onGround() || g.isInWater() || g.isPassenger() ? "" : Fight.drop(g, g.position().add(way.scale(0.5)));
@@ -129,7 +129,7 @@ public final class Held implements Move {
             String whose = e instanceof OwnableEntity o && o.getOwnerUUID() != null ? "somebody's pet" : Body.order(g).theirs || e instanceof Player ? null : Owners.whose(g, e);
             if (e instanceof Player || whose != null) { no.add(e.getName().getString() + " is where your crosshair is" + (whose == null ? "" : ", " + whose) + ": you didn't strike"); off = e == who; return; }
             if (mine != null && !missed() && foe == e || g.isUsingItem()) return; foe = e; k.hit = e; mine = k; return; }
-        if (!(on instanceof BlockHitResult h) || h.getType() == HitResult.Type.MISS) { if (first) also(k, () -> g.swing(InteractionHand.MAIN_HAND)); return; }
+        if (!(on instanceof BlockHitResult h) || h.getType() == HitResult.Type.MISS) { if (first) also(k, () -> { Client c = Client.of(g); if (!c.asks(0, InteractionHand.MAIN_HAND)) return; c.tells(new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickEmpty(g), true); g.swing(InteractionHand.MAIN_HAND); }); return; }
         BlockPos p = h.getBlockPos(); if (!p.equals(mark)) { mark = p; was = g.level().getBlockState(p); String whose = Body.stays(g, p); if (whose != null) { no.add(it() + " is " + whose + " and stands as it was"); off = p.equals(at); mark = null; return; } }
         var stands = Harm.on(g, p); if (stands != null) { no.add(stands.getName().getString() + " stands on " + it()); return; }
         k.on = p; also(k, () -> Body.of(g).left.hold(g, h));

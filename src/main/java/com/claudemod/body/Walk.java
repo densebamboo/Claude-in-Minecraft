@@ -453,7 +453,7 @@ public final class Walk implements Move {
             BlockPos q = path.get(n).cell(); BlockState door = g.level().getBlockState(q); if (!path.get(n).c.door || !Way.closed(door)) continue;
             BlockPos on = Way.opens(door) ? q : new Way(g).key(q, g.getEyePosition()); BlockHitResult aim = on == null ? null : Use.sight(g, on); if (aim == null) return;
             k.look = aim.getLocation(); k.exact = true; k.jump = false; k.on = on;
-            k.work = () -> { if (g.pick(g.blockInteractionRange(), 1, false) instanceof BlockHitResult h && h.getBlockPos().equals(on) && Keys.click(g, InteractionHand.MAIN_HAND, h).consumesAction()) g.swing(InteractionHand.MAIN_HAND); }; return;
+            k.work = () -> { if (g.pick(g.blockInteractionRange(), 1, false) instanceof BlockHitResult h && h.getBlockPos().equals(on) && Client.of(g).asks(1, InteractionHand.MAIN_HAND) && Keys.click(g, InteractionHand.MAIN_HAND, h).consumesAction()) g.swing(InteractionHand.MAIN_HAND); }; return;
         }
     }
 }

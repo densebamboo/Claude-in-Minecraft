@@ -257,8 +257,8 @@ final class Way {
         for (int y = p.getY() + 2; y < goal.getY(); y++) { Cell o = cell(p.getX(), y, p.getZ()); if (o.kind == Kind.UNSEEN || o.kind == Kind.SHUT && (o.why == null || !o.why.is(BlockTags.LEAVES))) return up * stone; }
         return up * RUN;
     }
-    /** The same from a spot he can't see yet; and what he drops on the way there he has to come up again by his own hands: 25 ticks a block of his, on foot by stairs he'd have to be let dig. (Main, 12-26: over open land he went down a hole 50 deep, ledge by ledge, each a little nearer than the way round its rim.) */
-    private double over(Step s) { int up = goal.getY() - s.y; return up < 3 ? 0 : Math.max(over(s.from.cell()), Math.min(up, s.sunk) * (hands.foot ? 3 * stone + RUN : 25)); }
+    /** The same from a spot he can't see yet; and what he drops on the way there he has to come up again by his own hands: 25 ticks a block of his, on foot by stairs he'd have to be let dig. Twice that, as he sees no bottom: it goes as deep again. (Main, 12-26: over open land he went down a hole 50 deep, ledge by ledge, each a little nearer than the way round its rim.) */
+    private double over(Step s) { int up = goal.getY() - s.y; return up < 3 ? 0 : Math.max(over(s.from.cell()), 2 * Math.min(up, s.sunk) * (hands.foot ? 3 * stone + RUN : 25)); }
     private double left(int x, int y, int z, Cell c, double stone, double rock) {
         double a = Math.abs(goal.getX() - x), b = Math.abs(goal.getZ() - z), up = goal.getY() - y, high = Math.abs(up), slant = Math.min(a + b, high);
         double dug = Math.max(0, slant * (3 * stone + RUN) + (a + b - slant) * (2 * stone + RUN) + (high - slant) * (up > 0 ? stone + 10 : 3 * stone + RUN) - (ok != null && c != null && c.dug ? 1 : within) * (2 * stone + RUN)); double open = gulf[(int) Math.min(gulf.length - 1, Math.max(a, b))], span = 7 + NEAT + fall(); if (c != null && c.dug) return dug + open * Math.max(0, span - 2 * stone - RUN); // (in rock he sees a thing from right beside it)

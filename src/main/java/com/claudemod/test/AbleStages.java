@@ -260,8 +260,16 @@ final class AbleStages {
             put iron_sword in 0 => -1 iron_sword
             put lapis_lazuli in 1 => -3 lapis_lazuli
             look
-            press button 0 => ^(?!CAN'T)
+            press button 0 => ^(?!CAN'T).*button 0: empty.*button 1: empty.*button 2: empty
+            # enchanted now, so no line has anything (he guessed at five names for one, none of them told him so)
+            press button 1 => CAN'T.*that line is empty
+            press line 3 => CAN'T.*nothing here is called.*button 0: empty
+            press button 30 => CAN'T.*no such button.*button 0: empty
             take 0 => iron_sword
+            /give @s book
+            put book in 0 => button 0: needs level
+            press button 2 => CAN'T.*(that line is empty|it costs 3 lapis_lazuli, and 2 lie in slot 1)
+            take 0 => book
             press close
             /data get entity @s Inventory => enchantments
             /clear @s

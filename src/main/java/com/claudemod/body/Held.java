@@ -190,7 +190,7 @@ public final class Held implements Move {
     private String lost;
     private void blow(ClaudeEntity g) {
         if (lost != null) no.add(lost); lost = null;
-        if (missed()) no.add("your blow at the " + foe.getName().getString().toLowerCase(Locale.ROOT) + " didn't go out" + (mine.kept == null ? "" : ": " + mine.kept)); if (mine != null && !missed()) said.add("you struck the " + foe.getName().getString().toLowerCase(Locale.ROOT) + (foe.isAlive() ? "" : ", and that was the end of it")); if (mark != null) said.add(it() + (gone(g) ? " is gone" : " still stands"));
+        if (missed()) no.add("your blow at the " + foe.getName().getString().toLowerCase(Locale.ROOT) + " didn't go out" + (mine.kept == null ? "" : ": " + mine.kept)); if (mine != null && !missed()) said.add("you struck the " + foe.getName().getString().toLowerCase(Locale.ROOT) + (foe instanceof net.minecraft.world.entity.boss.EnderDragonPart q ? "'s " + q.name : "") + (foe.isAlive() ? "" : ", and that was the end of it")); if (mark != null) said.add(it() + (gone(g) ? " is gone" : " still stands"));
     }
     private End over(ClaudeEntity g, Client c, String up) {
         blow(g); if (then != null) no.add("you didn't get to press " + then.what); List<String> all = new ArrayList<>(no); all.addAll(said);

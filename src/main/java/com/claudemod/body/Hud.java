@@ -88,6 +88,8 @@ public final class Hud {
     }
     /** One of the bars brings a fog over the land with it (the dragon's). */
     public static boolean fog(ServerPlayer p) { return bars(p).values().stream().anyMatch(Bar::fog); }
+    /** How full the bar with its name is, 0 to 1; -1: it has none on his screen. */
+    static float bar(ServerPlayer p, net.minecraft.world.entity.Entity e) { String name = e.getDisplayName().getString(); return bars(p).values().stream().filter(b -> b.name.getString().equals(name)).map(Bar::full).findFirst().orElse(-1f); }
     private static java.util.Map<UUID, Bar> bars(ServerPlayer p) { return p.connection instanceof FakeGameListener l ? l.bars : new java.util.HashMap<>(); }
     private static Component big(String where, Component said) { return said.getString().isBlank() ? said : Component.literal(where).append(said); }
     /** What he reads as it comes; over: over his hotbar. */

@@ -39,10 +39,11 @@ public final class Fight implements Move {
     /** @param bow true: from afar only; false: by hand only; null: by hand, and with the bow at what his hand can't get to */
     public Fight(ClaudeEntity p, String what, Predicate<Entity> who, int count, Boolean bow) { this.p = p; this.what = what; this.who = who; this.count = count; this.bow = bow; }
 
-    @Override public String now() { return "fighting " + (foe == null ? what : "the " + name() + " " + Math.round(seen.distanceTo(p.position())) + " off" + (under(seen, up()) == null ? ", in the air" : "")) + (killed > 0 ? ", killed " + tally() : ""); }
+    @Override public String now() { return "fighting " + (foe == null ? what : "the " + name() + " " + Math.round(seen.distanceTo(p.position())) + " off" + (under(seen, up()) == null ? ", in the air" : "")) + (killed > 0 ? ", killed " + tally() : "") + blows(); }
+    @Override public End soon(ClaudeEntity g) { return blows().isEmpty() ? null : End.cant(blows().substring(2)); }
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (from < 0) { from = p.tickCount; health = p.getHealth(); } lost += Math.max(0, health - p.getHealth()); health = p.getHealth();
-        Reflex r = Body.of(p).reflex; if (Body.of(p).move == this && !r.dares(this) && health < r.low()) return End.cant("your health is " + Math.round(health) + ", " + (r.below >= 0 ? "under the " + Math.round(r.below) + " you said to back off at" : "the next blows could kill you") + (killed > 0 ? "; killed " + tally() : ""));
+        if (from < 0) { from = p.tickCount; health = p.getHealth(); } lost += Math.max(0, health - p.getHealth()); health = p.getHealth(); count();
+        Reflex r = Body.of(p).reflex; if (Body.of(p).move == this && !r.dares(this) && health < r.low()) return End.cant("your health is " + Math.round(health) + ", " + (r.below >= 0 ? "under the " + Math.round(r.below) + " you said to back off at" : "the next blows could kill you") + so());
         if (foe != null && !foe.isAlive()) { if (foe instanceof LivingEntity l ? l.isDeadOrDying() : foe.getRemovalReason() == Entity.RemovalReason.KILLED) killed++; foe = null; if (killed >= count) return End.done("killed " + tally()); }
         if (foe == null) { var all = those(); foe = all.stream().filter(p::sees).findFirst().orElse(killed > 0 || all.isEmpty() ? null : all.getFirst()); // (none in sight: the nearest he knows of, he goes and looks)
             if (foe == null && killed == 0 && looked++ < 24) { k.look = p.getEyePosition().add(Vec3.directionFromRotation(-20, p.getYRot() + 40)); return null; } // (a look all round and up first: a dragon over him isn't in his view)
@@ -94,7 +95,7 @@ public final class Fight implements Move {
     private java.util.List<Entity> those() { return Perception.known(p, Entity.class, m -> !(m instanceof Player || m instanceof net.neoforged.neoforge.entity.PartEntity /* (of the dragon: they go by her name too) */ || m instanceof OwnableEntity o && o.getOwnerUUID() != null) && (m.isPickable() || m.isMultipartEntity()) && m.isAttackable() && !shut.containsKey(m) && who.test(m)); }
     /** A blow at it, charged and in reach. */
     static void strike(ClaudeEntity p, Keys k, Entity foe) { if (foe == null || Keys.left(p, foe, k.slot) > 0 || !Keys.reaches(p, foe)) return; k.look = Keys.aim(p, foe); k.exact = true; k.hit = foe; }
-    private void take(Entity e) { foe = e; nearest = was = 99; apart = waited = closed = 0; told = tied = false; line = back = null; by(Boolean.TRUE.equals(bow) || bow == null && bursts() && arrows(), "to begin with"); seen = Perception.believedAt(p, foe); }
+    private void take(Entity e) { if (e != whose) { whose = e; landed.clear(); red = 0; low = 1; } foe = e; nearest = was = 99; apart = waited = closed = 0; told = tied = false; line = back = null; by(Boolean.TRUE.equals(bow) || bow == null && bursts() && arrows(), "to begin with"); seen = Perception.believedAt(p, foe); }
     /** That spot itself in water, he swims there; else the ground under it, no more than that far down (his eyes 1.62 up, 1.25 more in a jump, and his reach); else null. */
     private Vec3 under(Vec3 at, double most) { BlockPos b = BlockPos.containing(at); if (p.level().getFluidState(b).is(FluidTags.WATER)) return at; int deep = 0; while (deep < most && deep < 64 && p.level().getBlockState(b.below(deep + 1)).getCollisionShape(p.level(), b.below(deep + 1)).isEmpty()) deep++; return at.y - b.getY() + deep > most ? null : new Vec3(at.x, b.getY() - deep, at.z); }
     /** Out of his sight: to where he sees the spot he last knew it at (right under the rim he stands on, that's a step), then to that spot, and a look all round from there. */
@@ -107,7 +108,7 @@ public final class Fight implements Move {
         if (gone == 0 && !blind && !spots(p.position())) { End e = toward(seen, shoots ? 64 : 16, this::spots, k); blind = e != null && !e.ok(); return null; }
         End no = gone > 0 ? End.done("") : toward(under(seen, 99), 1, null, k); if (no == null) return null;
         if (no.ok() && gone++ < 24) { k.look = p.getEyePosition().add(Vec3.directionFromRotation(0, p.getYRot() + 40)); return null; }
-        return End.cant("the " + name() + " is out of sight, last seen at " + at(seen) + (no.ok() ? "" : "; on the way: " + no.says()) + (killed > 0 ? "; killed " + tally() : ""));
+        return End.cant("the " + name() + " is out of sight, last seen at " + at(seen) + (no.ok() ? "" : "; on the way: " + no.says()) + so());
     }
     /** To the ground there, the core's walk; it follows as the mob moves. As he said to fight it he sets blocks and digs on the way, as in `go`; on foot only in a fight his body picks itself, and while his bow could do it. Null: on his way. */
     private End toward(Vec3 to, double near, Predicate<Vec3> ok, Keys k) { goal = BlockPos.containing(to); if (walk == null || within != near) { within = near; walk = new Walk(() -> goal, near, ok, Body.of(p).move != this || k.foe != null && bow == null && !shoots && arrows()); walk.bold = true; } End e = Body.of(p).move != this ? unhurt(walk, k) : on(walk, k); if (e != null) walk = null; return e; } // (his body's own fight: down from his pillar at an archer, and what he was doing up there was over, stage 3336)
@@ -122,12 +123,23 @@ public final class Fight implements Move {
     private double reach() { return p.entityInteractionRange(); }
     private double up() { return 1.62 + 1.25 + reach() - 0.3; }
     private String name() { return foe.getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT); }
+    /** Of his blows at this one: how many landed (it goes red), on what of it, and how low its bar has been. (He hit the dragon 21 times, her crystals gave it all back, her bar was full when he looked: he took his blows for nothing and stopped; speedrun 12-26, death 13, stage 3541) */
+    private Entity whose; private final java.util.Map<String, Integer> landed = new java.util.TreeMap<>(); private int red; private float low = 1;
+    private void count() {
+        if (!(foe instanceof LivingEntity l)) return; if (l.hurtTime > red && l.getLastDamageSource() != null && l.getLastDamageSource().getDirectEntity() == p) landed.merge(Body.of(p).struck instanceof net.minecraft.world.entity.boss.EnderDragonPart q ? q.name : "", 1, Integer::sum); red = l.hurtTime;
+        float bar = Hud.bar(p, foe); if (bar >= 0) low = Math.min(low, bar);
+    }
+    private String blows() {
+        if (landed.isEmpty() || foe == null) return ""; float bar = Hud.bar(p, foe); var on = landed.entrySet().stream().filter(e -> !e.getKey().isEmpty()).map(e -> e.getValue() + " on the " + e.getKey()).toList();
+        return "; blows of yours that landed on the " + name() + ": " + landed.values().stream().mapToInt(i -> i).sum() + (on.isEmpty() ? "" : ", " + String.join(", ", on)) + (bar < 0 ? "" : "; its bar is " + Math.round(bar * 100) + "% full, " + Math.round(low * 100) + "% at its lowest");
+    }
+    private String so() { return (killed > 0 ? "; killed " + tally() : "") + blows(); }
     private String tally() { return killed + " " + what + " in " + (p.tickCount - from) / 20 + " s, " + Math.round(lost) + " health lost"; }
     static String at(Vec3 v) { return BlockPos.containing(v).toShortString().replace(",", ""); }
     /** Not with his hands: the bow if he left that open and has one, else what is where. */
     private End cant(End no) {
         if (bow == null && bowSlot() >= 0 && arrows()) { by(true, no == null ? "no way in for his hand" : no.says()); apart = 0; return null; } BlockPos b = foe.blockPosition(); int high = 0; while (!foe.isInWater() && high < 32 && p.level().getBlockState(b.below(high + 1)).getCollisionShape(p.level(), b.below(high + 1)).isEmpty()) high++;
-        return End.cant("the " + name() + " is at " + at(foe.position()) + ", " + (high > 0 ? high + " over the ground there, " : "") + String.format("%.0f", foe.distanceTo(p)) + " from you, and doesn't come nearer" + (no == null || no.ok() ? "" : "; on the way: " + no.says()) + "; " + (bow != null ? "by hand only, as you said" : bowSlot() < 0 ? "you have no bow" : "you have no arrows") + (killed > 0 ? "; killed " + tally() : ""));
+        return End.cant("the " + name() + " is at " + at(foe.position()) + ", " + (high > 0 ? high + " over the ground there, " : "") + String.format("%.0f", foe.distanceTo(p)) + " from you, and doesn't come nearer" + (no == null || no.ok() ? "" : "; on the way: " + no.says()) + "; " + (bow != null ? "by hand only, as you said" : bowSlot() < 0 ? "you have no bow" : "you have no arrows") + so());
     }
 
     /** Why his hand doesn't get to it: what's a step nearer to it. */
@@ -142,8 +154,10 @@ public final class Fight implements Move {
 
     // ---- his feet ----
     /** How deep he'd be, to the side, in what of hers hurts by touch in that many ticks: a block round her head and neck, and four round her wings (on her perch these don't hurt, they blow him off, 4 by his distance each tick); not for ten ticks after a hit on her (EnderDragon.aiStep). */
-    static double touches(EnderDragon e, AABB me, int in) {
-        double deep = 0; for (int i : new int[] {0, 1, 6, 7}) {
+    static double touches(EnderDragon e, AABB me, int in) { return touches(e, me, in, 0, 1, 6, 7); }
+    /** Only by those parts: 0 her head, 1 her neck, 6 and 7 her wings. */
+    static double touches(EnderDragon e, AABB me, int in, int... by) {
+        double deep = 0; for (int i : by) {
             Entity q = e.getSubEntities()[i]; AABB b = (i < 2 ? q.getBoundingBox().inflate(1) : q.getBoundingBox().inflate(4, 2, 4).move(0, -2, 0)).move(new Vec3(q.getX() - q.xo, q.getY() - q.yo, q.getZ() - q.zo).scale(in));
             if (b.intersects(me)) deep = Math.max(deep, 0.3 + Math.min(Math.min(b.maxX - me.minX, me.maxX - b.minX), Math.min(b.maxZ - me.minZ, me.maxZ - b.minZ)));
         } return deep;
@@ -240,7 +254,7 @@ public final class Fight implements Move {
     private int bowSlot() { return Place.slot(p, t -> t.getItem() instanceof BowItem); }
     private boolean arrows() { int s = bowSlot(); return s >= 0 && !p.getProjectile(p.getInventory().getItem(s)).isEmpty(); }
     private End shoot(Keys k) {
-        if (!arrows()) { if (bow == null) { by(false, "no arrows"); apart = 0; return null; } return End.cant((bowSlot() < 0 ? "you have no bow" : "you're out of arrows") + "; the " + name() + " is at " + at(foe.position()) + (killed > 0 ? "; killed " + tally() : "")); }
+        if (!arrows()) { if (bow == null) { by(false, "no arrows"); apart = 0; return null; } return End.cant((bowSlot() < 0 ? "you have no bow" : "you're out of arrows") + "; the " + name() + " is at " + at(foe.position()) + so()); }
         k.slot = bowSlot(); Vec3 v = shot(p.getEyePosition()); boolean gets = v != null; if (!gets) v = lead(p.getEyePosition(), false); boolean open = gets && (near == foe || !bursts() || blast() <= 0); closed = open ? 0 : closed + 1; if (closed <= 1 || v != null && it.position().distanceTo(stood) > 3) { stood = it.position(); closed = Math.min(closed, 1); } // (one that moves on comes out from behind it by itself: his bow stays on it)
         if (closed > 30) { // (a second and a half with something in between, or too far: to where neither is)
             if (line == null) { line = new Walk(() -> BlockPos.containing(seen), 64, this::line, true).known(true); line.bold = true; } k.slot = Reflex.weapon(p, foe); End e = line.tick(p, k); if (e == null) return null; line = null; closed = 0; if (e.ok() || it.position().distanceTo(stood) > 3) return null;

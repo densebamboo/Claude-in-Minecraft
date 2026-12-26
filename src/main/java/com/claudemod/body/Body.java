@@ -201,6 +201,7 @@ public final class Body {
     public void take(Move m) { take(m, asked); }
     /** at: the tick he said so; it may have waited in line. */
     public void take(Move m, int at) { move = m; row = null; asked = at; stood = g.position(); whys.clear(); }
+    /** What his last blow went into: of a dragon the part. */ net.minecraft.world.entity.Entity struck;
     int asked; final java.util.Set<net.minecraft.world.entity.AreaEffectCloud> clouds = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
     /** When he last gave an order, begun or still in line, or said `stop`; and up to when he had read what he was told as he said it. */
     public int word, read;

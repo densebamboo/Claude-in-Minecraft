@@ -239,9 +239,14 @@ public final class OtherModSends {
         static final Type<Grant> TYPE = OtherModSends.type("grant"); static final StreamCodec<RegistryFriendlyByteBuf, Grant> CODEC = StreamCodec.composite(ItemStack.STREAM_CODEC, Grant::what, Grant::new);
         static void handle(Grant m, IPayloadContext ctx) { RAN.add("grant"); ctx.player().getInventory().add(m.what.copy()); }
         @Override public Type<Grant> type() { return TYPE; } }
+    /** What puts somebody up. The one there is has how it's done from a parent, and that knows nothing of this. */
+    interface Lifts { void lifts(Player p, int up); }
+    private static abstract class Arm { public void lifts(Player p, int up) { p.teleportTo(p.getX(), p.getY() + up, p.getZ()); } }
+    private static final class Crane extends Arm implements Lifts {}
+    private static final Lifts crane = new Crane();
     record Jump(int up) implements CustomPacketPayload {
         static final Type<Jump> TYPE = OtherModSends.type("jump"); static final StreamCodec<RegistryFriendlyByteBuf, Jump> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Jump::up, Jump::new);
-        static void handle(Jump m, IPayloadContext ctx) { RAN.add("jump"); Player p = ctx.player(); p.teleportTo(p.getX(), p.getY() + m.up, p.getZ()); }
+        static void handle(Jump m, IPayloadContext ctx) { RAN.add("jump"); crane.lifts(ctx.player(), m.up); }
         @Override public Type<Jump> type() { return TYPE; } }
 
     static void register(PayloadRegistrar r) { OtherModQuests.register(r); OtherBus.fill(true);

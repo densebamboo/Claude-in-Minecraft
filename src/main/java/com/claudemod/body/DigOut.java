@@ -7,6 +7,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.item.FallingBlockEntity;
 import net.minecraft.world.item.ItemStack;
@@ -48,7 +49,8 @@ final class DigOut implements Move {
 
     @Override public End tick(ClaudeEntity g, Keys k) {
         if (wait < 0) {
-            List<BlockPos> own = BlockPos.betweenClosedStream(a, b).filter(p -> { BlockState s = g.level().getBlockState(p); return "you built".equals(Owners.work(g, p)) && !Owners.light(g.level(), p, s) && !Tunnel.rubble(new ItemStack(s.getBlock())); }).map(BlockPos::immutable).toList(); wait = own.isEmpty() ? 0 : g.tickCount + 80;
+            boolean just = BlockPos.betweenClosedStream(a, b).allMatch(p -> g.level().getBlockState(p).getShape(g.level(), p).isEmpty() || Job.just(g, GlobalPos.of(g.level().dimension(), p.immutable()))); // (nothing in it but what he set a moment ago: that's what he means. A bed in a tunnel's way he may have forgotten)
+            List<BlockPos> own = just ? List.of() : BlockPos.betweenClosedStream(a, b).filter(p -> { BlockState s = g.level().getBlockState(p); return "you built".equals(Owners.work(g, p)) && !Owners.light(g.level(), p, s) && !Tunnel.rubble(new ItemStack(s.getBlock())); }).map(BlockPos::immutable).toList(); wait = own.isEmpty() ? 0 : g.tickCount + 80;
             if (!own.isEmpty()) Body.tell(g, "Where you dig now stands what you built: " + Way.names(g, own) + ". You begin on it in 4 s, in case you say something else.", true);
         }
         if (g.tickCount < wait) return null;

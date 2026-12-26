@@ -213,6 +213,8 @@ public final class Job {
     /** Cut off, or what was asked isn't so; where that can't be told, parts that failed and nothing in his pack to show for it (one walk short of a job that went well is no trouble). */
     public boolean trouble() { return !cut.isEmpty() || end != null && !end.ok() || Boolean.FALSE.equals(so) || so == null && !missed.isEmpty() && result.endsWith(SAME); }
 
+    /** He set it there in a job that's still on, or over for less than a minute. */
+    public static boolean just(ClaudeEntity g, net.minecraft.core.GlobalPos at) { return g.jobs.stream().anyMatch(x -> x.put.contains(at) && (x.ended < 0 || g.tickCount - x.ended < 1200)); }
     /** A job of his put the block there, where nothing stood. */
     public static boolean sets(ClaudeEntity g, net.minecraft.core.GlobalPos at) { return g.jobs.stream().anyMatch(x -> x.world.containsKey(at) && x.world.get(at).canBeReplaced()); }
     private String tell(ClaudeEntity g) {

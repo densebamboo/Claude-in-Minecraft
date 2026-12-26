@@ -87,6 +87,7 @@ public final class Keys {
         if (look != null) { Vec3 d = look.subtract(p.getEyePosition()); yaw = yaw(p, look); pitch = (float) -Math.toDegrees(Math.atan2(d.y, d.horizontalDistance())); }
         else if (go) { yaw = way; pitch = 0; }
         if (go && !exact) { float rel = Mth.wrapDegrees(way - yaw); yaw += rel - Math.round(rel / 45) * 45; }
+        if (Client.of(p).turns(Mth.wrapDegrees(yaw - p.getYRot()), pitch - p.getXRot())) { yaw = p.getYRot(); pitch = p.getXRot(); }
         p.setYRot(yaw); p.setYHeadRot(yaw); p.setXRot(Mth.clamp(pitch, -90, 90)); if (p.getVehicle() != null) p.getVehicle().onPassengerTurned(p); /* (Entity.turn: in a boat no eyes go farther round than 105 degrees) */ if (look == null || !exact) offEndermen(p);
         if (hit != null && !using) { // (vanilla: a click while the right button is down is lost, so a hit comes the tick after it's let go. A hotbar key and a click go in one tick: with the old item's damage and charge, and what the new one does; stage 3510)
             if (hit instanceof Player) hit = null; else if (sweeps(p, hit) != null) { jump = true; hit = null; kept = SWEEPS; } // (off the ground no sword sweeps)

@@ -348,12 +348,26 @@ final class Client implements Paper.World {
     /** The mouse's buttons he has down, 0 the left and 1 the right, and the tick he last had them. */ private final Map<Integer, Integer> buttons = new HashMap<>();
     /** One of them goes down, or still is, before anything is made of it. false: a mod took it, and that was all of that click. */
     boolean asks(int button, InteractionHand hand) {
-        taken = ""; boolean press = buttons.put(button, p.tickCount) == null; if (press && tells(new InputEvent.MouseButton.Pre(button, 1, 0), true).isCanceled()) return takes(); if (press) tells(new InputEvent.MouseButton.Post(button, 1, 0), true);
+        taken = ""; boolean press = buttons.put(button, p.tickCount) == null; if (press) { drag = net.minecraft.world.phys.Vec2.ZERO; dragged = ""; } if (press && hook("onPress", 0L, button, 1, 0) || press && tells(new InputEvent.MouseButton.Pre(button, 1, 0), true).isCanceled()) return takes(); if (press) tells(new InputEvent.MouseButton.Post(button, 1, 0), true);
         var e = tells(new InputEvent.InteractionKeyMappingTriggered(button, null, hand), press); if (!e.isCanceled()) return true; if (e.shouldSwingHand()) p.swing(hand); return takes();
     }
     private boolean takes() { taken = taker == null ? "a mod keeps you from it" : name(taker) + " takes that click for itself"; if (!sent.contains(taken)) sent.add(taken); return false; }
     /** Those he had down no more this tick go up. The mod that took a click hears that as its key too: that's when some send what it was for (a filter, set only then). */
-    private void lets() { for (int b : List.copyOf(buttons.keySet())) if (buttons.get(b) != p.tickCount && !(b == 1 && p.isUsingItem())) { buttons.remove(b); tells(new InputEvent.MouseButton.Pre(b, 0, 0), false); tells(new InputEvent.MouseButton.Post(b, 0, 0), false); if (b == 1 && by != null) { key(by, "key.use", 2); by = null; } } }
+    private void lets() { for (int b : List.copyOf(buttons.keySet())) if (buttons.get(b) != p.tickCount && !(b == 1 && p.isUsingItem()) && !down.containsKey(b == 1 ? "key.use" : "key.attack")) { buttons.remove(b); hook("onPress", 0L, b, 0, 0); tells(new InputEvent.MouseButton.Pre(b, 0, 0), false); tells(new InputEvent.MouseButton.Post(b, 0, 0), false); if (b == 1 && by != null) { key(by, "key.use", 2); by = null; } } }
+    /** How far his mouse went, in degrees to the right and down, while a mod had it, since a button last went down; and whose. */ net.minecraft.world.phys.Vec2 drag = net.minecraft.world.phys.Vec2.ZERO; String dragged = "";
+    /** His view turns, and a player's does because his mouse moves: with a button down a mod may take that for itself, a lever that's drawn, say. true: one did, and his view stays. A dot of the mouse is 0.15 degrees, as the game has it from the start. shortcut: with no button down none is asked, it would be at every step he takes. */
+    boolean turns(float right, float down) {
+        if (buttons.isEmpty() || Math.abs(right) + Math.abs(down) < 1e-3 || !hook("turnPlayer", 0d, right / 0.15, down / 0.15, 1)) return false; drag = drag.add(new net.minecraft.world.phys.Vec2(right, down)); dragged = name(taker); return true;
+    }
+    /** What a mod put into the game's own code for the mouse, told with what stands there: that method's own, its callback, then what it takes of that place. true: one took it. shortcut: what it takes goes by its place in the row, right before down. */
+    private boolean hook(String into, Object... with) {
+        var all = Mods.hearers(); if (all == null || !through) return false; var back = new org.spongepowered.asm.mixin.injection.callback.CallbackInfo(into, true); own(back); List<Object> in = new ArrayList<>(List.of(with)); boolean press = into.equals("onPress"); in.add(press ? 4 : 1, back); taker = null; String was = key; int then = phase;
+        one: for (var f : all) { var code = Mods.of(f); if (code == null || !started.contains(f)) continue; for (String[] by : code.told().getOrDefault(into, List.of())) { at(by[0]); Paper.M m = paper.find(by[0], by[1], by[2]); if (m == null) continue;
+            Object[] a = given(by[2], null); for (int i = 0; i < a.length && i < in.size(); i++) a[i] = in.get(i); key = !press ? null : with[1].equals(1) ? "key.use" : "key.attack"; phase = press && with[2].equals(0) ? 2 : 0; run("his mouse, in " + by[0], 1000, () -> paper.run(m, m.is(Opcodes.ACC_STATIC) ? null : self(by[0]), a)); key = was; phase = then;
+            if (back.isCancelled() && !(paper.guessed.isEmpty() && paper.vague.isEmpty())) { log(into + " would be taken by " + by[0] + ", but only by a guess, so he keeps it: " + paper.guessed + paper.vague + " (Client.hook)"); break one; }
+            if (back.isCancelled()) { taker = code; log(into + " is taken by " + name(code) + " (Client.hook)"); break one; } } }
+        flush(); return taker != null;
+    }
     /** A right click on a block, on a creature, or of what's in his hand: the server hears of it all the same, but on his side nothing more comes of one that's taken. null: nobody took it; else what it came to. */
     InteractionResult right(PlayerInteractEvent e) { tells(e, true); if (taker == null) return null; by = taker; return e instanceof PlayerInteractEvent.RightClickBlock b ? b.getCancellationResult() : e instanceof PlayerInteractEvent.RightClickItem i ? i.getCancellationResult() : e instanceof PlayerInteractEvent.EntityInteract c ? c.getCancellationResult() : ((PlayerInteractEvent.EntityInteractSpecific) e).getCancellationResult(); } private Mods.Code by;
     /** What he told his mods of last was taken by one. */

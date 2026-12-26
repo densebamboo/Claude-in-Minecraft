@@ -29,7 +29,7 @@ final class DoingsStages {
     private static final List<String> no = new ArrayList<>(); private static ServerPlayer watcher; private static int mark, woken, dug; private static boolean crouched, swung;
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        if (t[0] == 1) { Body.test = true; no.clear(); mark = woken = dug = 0; crouched = false; }
+        if (t[0] == 1) { com.claudemod.entity.life.Whereabouts.reset(c); Body.test = true; no.clear(); mark = woken = dug = 0; crouched = false; }
         try { return stage[0] == 3384 ? points(stage, t, c, h, level, mock) : stage[0] == 3385 ? digs(stage, t, c, h, level, mock) : stage[0] == 3495 ? rebuilds(stage, t, c, h, level, mock) : stage[0] == 3387 ? eyes(stage, t, c, h, level, mock) : stage[0] == 3388 ? walled(stage, t, c, h, level, mock) : stage[0] == 3389 ? work(stage, t, c, h, level, mock) : his(stage, t, c, h, level, mock); } catch (AssertionError e) { Body.test = false; mock[0].setShiftKeyDown(false); throw e; }
     }
     private static void put(ServerLevel level, BlockPos p, Block b) { level.setBlock(p, b.defaultBlockState(), 2); }
@@ -38,9 +38,9 @@ final class DoingsStages {
         Vec3 d = to.subtract(Vec3.atBottomCenterOf(at).add(0, p.getEyeHeight(), 0)); float yaw = (float) Math.toDegrees(Math.atan2(-d.x, d.z)); p.teleportTo(level, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, yaw, (float) -Math.toDegrees(Math.atan2(d.y, Math.hypot(d.x, d.z)))); p.setYHeadRot(yaw); p.setOnGround(true);
     }
     private static void click(ServerPlayer p, Action a, BlockPos at) { p.swing(InteractionHand.MAIN_HAND); p.gameMode.handleBlockBreakAction(at, a, Direction.UP, p.level().getMaxBuildHeight(), 0); }
-    /** What he was woken with since the last of these: all of that in one waking. */
+    /** What he was woken with since the last of these, but for his free hands (3505): all of that in one waking. */
     private static void hears(String what, String... in) { var l = since(); if (l.stream().noneMatch(s -> Arrays.stream(in).allMatch(s::contains))) no.add(what + ": he was woken with " + l); }
-    private static List<String> since() { var all = MindStages.api.heard; var l = List.copyOf(all.subList(Math.min(mark, all.size()), all.size())); mark = all.size(); return l; }
+    private static List<String> since() { var all = MindStages.api.heard; var l = new ArrayList<String>(); for (int i = Math.min(mark, all.size()); i < all.size(); i++) { String s = all.get(i); if (i > 0 && s.startsWith(all.get(i - 1))) s = s.substring(all.get(i - 1).length()); if (!s.contains("Your hands have been free for")) l.add(s); } mark = all.size(); return l; } // (till he calls something, each waking is one message with those before it)
 
     /**
      * Stage 3384. He has looked at a spot behind him, asks them to show him, and waits. Not a word comes; they (1) look at a block for a second, (2) hit another three times and leave it standing, (3) crouch four times, (4) take something in hand, looking at him, (5) hit one he can't see
@@ -89,7 +89,7 @@ final class DoingsStages {
         stand(p, level, o.offset(i * 2 - 3, 0, 3), n < 0 || n >= 1200 && n < 1250 || n >= 1370 ? c.getEyePosition() : Vec3.atCenterOf(n < 1200 ? next : n < 1310 ? gold : ore)); if (n == -40) com.claudemod.llm.ChatListener.respond(p, "i rebuild this a bit", false); if (n == 0) since();
         if (n >= 0 && n < 1200) { if (at == 1) click(p, Action.START_DESTROY_BLOCK, next); if (at == 20) { click(p, Action.STOP_DESTROY_BLOCK, next); if (level.getBlockState(next).isAir()) dug++; } if (at == 30) p.gameMode.useItemOn(p, level, p.getOffhandItem(), InteractionHand.OFF_HAND, new BlockHitResult(Vec3.atCenterOf(next.below()).add(0, 0.5, 0), Direction.UP, next.below(), false)); }
         if (n == 1200) { var l = since(); if (!l.isEmpty()) no.add("somebody rebuilds four blocks beside him, and he was woken " + l.size() + " times: " + l); if (dug != 4 || !level.getBlockState(next).is(Blocks.COBBLESTONE)) no.add("setup: they dug " + dug + ", and there stands " + level.getBlockState(next)); c.mind.event("[test] on we go", true); }
-        if (n == 1249) { var l = String.join(" ", since()); if (!l.contains("looked at the cobblestone at " + MindStages.xyz(next)) || l.split("look(ed|ing) at the cobblestone").length != 2) no.add("where they looked last, once, with the next thing he hears: he heard " + l); }
+        if (n == 1249) { since(); String l = MindStages.api.heard.get(mark - 1), cobble = "looked at the cobblestone at "; if (l.split(cobble + MindStages.xyz(next)).length != 2 || l.contains(cobble + MindStages.xyz(o.offset(1, 0, 5)))) no.add("where they looked last, once, with the next thing he hears, and not where they looked before that: he heard " + l); }
         if (n == 1300) hears("he asked, and they look at a block", "looking at the gold_block at " + MindStages.xyz(gold)); if (n == 1370) { var l = since(); if (!l.isEmpty()) no.add("they have answered, look at something else, and he was woken with " + l); }
         crouch(p, n - 1370); if (n == 1410) hears("they crouch", "crouched"); if (n < 1420) return true; Body.test = false; ClaudeBodyTest.check(no.isEmpty(), no.size() + " wrong: " + String.join(" ## ", no)); MindStages.rules();
         MindStages.done(stage, t, c, level, o, "a look alone wakes him only as an answer: " + String.join(" // ", MindStages.api.heard).replace("\n", " | ")); return true;

@@ -32,7 +32,7 @@ final class Session implements Mind.Talk {
         if (m.resting()) { for (Call c : List.copyOf(m.owed.values())) if (still(c)) reply(c, Mind.nobody() + ". End your turn: you'll be woken when someone is back.", false); return; }
         if (m.wake && !m.owed.isEmpty() && !soon()) { m.cut(); m.running(); for (Call c : List.copyOf(m.owed.values())) m.answer(c, c.name.equals("wait") ? "Something happened." : "Said.", null); return; }
         for (Call c : List.copyOf(m.owed.values())) {
-            if (c.name.equals("wait")) { c.after |= after(c); if (m.over(c) || before(c.id) || back(c)) { m.cut(); m.answer(c, "Nothing more than you've just been told.", null); } else if (t - c.at > OPEN) m.answer(c, "No news in " + OPEN / 20 + " seconds. If nothing is running, end your turn: you'll be woken when there's something.", null); }
+            if (c.name.equals("wait")) { c.after |= after(c); if (m.over(c) || before(c.id) || back(c)) { m.cut(); m.answer(c, "Nothing more than you've just been told.", null); } else if (t - c.at > OPEN) m.answer(c, "No news in " + OPEN / 20 + " seconds.", null); }
             else if (c.behind != null && m.owed.containsKey(c.behind.id)) continue;
             else if (c.name.equals("say")) { var with = Door.with(c.id); if (before(c.id) || t - c.at > (with == null ? WRITING : OPEN) || with != null && !with.values().stream().allMatch("say"::equals)) { if (m.line.contains(c)) m.running(c); else m.answer(c, "Said.", null); } } // (words alone are no reason to ask him again: open till there is one)
             else if (before(c.id) || t - c.at > OPEN) m.running(c);

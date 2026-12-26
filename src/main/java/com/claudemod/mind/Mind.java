@@ -13,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -72,7 +73,7 @@ public final class Mind {
     // the watch on the job in hand
     private Job watched; private int lastGain, nextSay, got; private final Set<Long> ground = new HashSet<>(); private final Map<Item, Integer> most = new HashMap<>(); private float foe; private net.minecraft.world.phys.Vec3 setOut, carried;
     // the body, for its events
-    private float hp = -1, hpFrom, toldLoss, toldHp; private int hurtAt = -1, freeSince = -1, lostFor, goneFor; private final Map<String, Float> hurts = new LinkedHashMap<>(); private Job fullSaid; private String going = ""; private long dayTime = -1; private boolean freeSaid, begun;
+    private float hp = -1, hpFrom, toldLoss, toldHp; private int hurtAt = -1, freeSince = -1, lostFor, goneFor; private final Map<String, Float> hurts = new LinkedHashMap<>(); private Job fullSaid; private String going = ""; private long dayTime = -1; private boolean begun;
 
     /** An e-mail address, by its shape. Claude Code tells a session the one of the account it runs on: it goes in no chat, sign or log. */
     static final java.util.regex.Pattern ADDRESS = java.util.regex.Pattern.compile("[\\w.+-]+\\s?[@\uFF20]\\s?[\\w-]+(\\.\\w{2,})+");
@@ -327,7 +328,7 @@ public final class Mind {
     void everywhere() { if (com.claudemod.entity.life.CombatLog.botLog(g) == null) return; var l = new com.google.gson.JsonArray(); for (Note n : notes) if (n.everywhere) l.add(n.text); var o = new JsonObject(); o.add("lines", l); com.claudemod.entity.life.LearnedStore.save(g.getGameProfile().getName(), com.claudemod.entity.life.LearnedStore.Kind.RECORD, "notes", o); }
     /** What was said since he last lay down or was left alone, theirs and his: the game keeps it, so no shortening of his own talk takes any of it. */
     private final List<String> since = new ArrayList<>(); private boolean lain; private static final String LATELY = " What was said lately, theirs and yours:", YOU = "You: ";
-    private void talked(String who, String words) { if (who.equals(YOU) && since.stream().allMatch(s -> s.startsWith(YOU))) since.clear(); since.add(who + "\"" + esc(words) + "\""); if (since.size() > 200) since.remove(0); } // (of his own words before theirs only the last: what they answered)
+    private void talked(String who, String words) { talkedAt = g.tickCount; if (who.equals(YOU) && since.stream().allMatch(s -> s.startsWith(YOU))) since.clear(); since.add(who + "\"" + esc(words) + "\""); if (since.size() > 200) since.remove(0); } // (of his own words before theirs only the last: what they answered)
     /** That talk and his list, his to take from what he wants, or nothing; "" when nobody has said a word to him. */
     private String lately() { if (since.stream().allMatch(s -> s.startsWith(YOU))) return ""; String s = LATELY + "\n" + String.join("\n", since) + list() + "\nWhat of it do you want to hold on to, in this world or `everywhere`? `note` it in your own words, or leave it."; since.clear(); return s; }
     /** For the log: without that talk (it has it), and without what he keeps for every world. */
@@ -463,7 +464,7 @@ public final class Mind {
         String again = was != null && was.trouble() && j.trouble() ? " This is the same as last time, " + (g.tickCount - was.ended) / 20 + " s ago." : "";
         answer(c, "Job " + j.id + " " + String.join("; ", j.said.subList(Math.max(0, j.said.size() - 4), j.said.size())) + (j.said.isEmpty() ? "" : ". ") + "It is " + j.result + again + (c.name.equals("pick_up") ? Question.still(g) : "") + (talk() instanceof Session s ? s.where() : " " + Tools.you(g)), null);
         if (j.trouble()) fall(c);
-        freeSince = g.tickCount; freeSaid = false;
+        freeSince = -1;
     }
     /** He died and hasn't been told: what he calls now he meant for the body that died (the dragon run of 12-22, 06:10:01: five blocks against the lava, set 650 off in another world; stage 2958). */
     boolean died; /** ... and the line on the death screen. */ public String diedOf = "";
@@ -640,9 +641,15 @@ public final class Mind {
             boolean lit = lit(level.getBlockState(at));
             if (f.getItem(0).isEmpty() || !lit && f.getItem(1).isEmpty()) { it.remove(); if (com.claudemod.body.Body.on()) { Map<Item, Integer> has = new LinkedHashMap<>(); for (int i = 0; i < 3; i++) if (!f.getItem(i).isEmpty()) has.merge(f.getItem(i).getItem(), f.getItem(i).getCount(), Integer::sum); com.claudemod.entity.life.ChestLedger.saw(g, level, at, has); } // (his book says what he's told)
                 event("[world] The furnace at " + Job.xyz(at) + " is done with " + e.getValue() + ": " + (f.getItem(2).isEmpty() ? "nothing in it" : Tools.stack(f.getItem(2)) + " in it") + (f.getItem(0).isEmpty() ? "." : ", and it's out of fuel with " + Tools.stack(f.getItem(0)) + " still raw."), true); } }
-        if (aloneAt >= 0 || hands != null || !line.isEmpty() || talk.busy() || g.isSleeping() || g.holdingCover() && g.reflexCover() == 0 && (!ClaudeLife.dayHere(g.level()) || !Tools.after(g).isEmpty()) || follow != null && lostFor < 10) { freeSince = -1; return; } // (in his own cover the night and what's about are why he sits there; by day with nothing about, a minute of it is told as anywhere: nothing else would wake him, stage 2017)
-        if (freeSince < 0) freeSince = t; else if (!freeSaid && t - freeSince > 1200) { freeSaid = true; event("[body] Your hands have been free for a minute. " + Tools.you(g), true); }
+        boolean at = hands != null || follow != null && lostFor < 10 || com.claudemod.body.Body.on() && com.claudemod.body.Body.of(g).reflex.fights(); worked.set(seconds++ % 1800, at);
+        if (at || aloneAt >= 0 || !line.isEmpty() || g.isSleeping() || g.holdingCover() && g.reflexCover() == 0 && (!ClaudeLife.dayHere(g.level()) || !Tools.after(g).isEmpty())) { freeSince = -1; return; } // (in his own cover the night and what's about are why he sits there; by day with nothing about it's told as anywhere: nothing else would wake him, stage 2017. A wait with something behind it stays whole: 4 of those 246 minutes)
+        if (freeSince < 0) { freeSince = t; freeTold = 0; freeNext = t + 20 * FREE[0]; }
+        if (t < freeNext || talk.busy() || talk.gone() != null || t - talkedAt < 200) return; freeNext = t + 20 * FREE[Math.min(++freeTold, FREE.length - 1)];
+        event("[body] Your hands have been free for " + Clocks.fmt(t - freeSince) + ". In the last " + Clocks.fmt(20 * Math.min(seconds, 1800)) + " they were at something for " + Clocks.fmt(20 * worked.cardinality()) + ".", true);
     }
+    /** After how many seconds with his hands free he hears that they are, each counted from the time before (main, 12-26: 100 of 246 minutes he stood there, and heard of it once, after a minute; stage 3505). */
+    private static final int[] FREE = {5, 10, 15, 30, 60};
+    private int freeTold, freeNext, seconds, talkedAt = -999; /** In which seconds of the last half hour his hands were at something. */ private final BitSet worked = new BitSet();
 
     /**
      * A job that isn't getting anywhere, told as a fact: his hands carry on until he says otherwise. Headway is new ground under him, more of something in

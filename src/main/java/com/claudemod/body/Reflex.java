@@ -168,7 +168,7 @@ public final class Reflex {
     /** In a leap of his move's, and nothing has thrown him out of it. */
     private boolean leaps() { return flung == null && Body.of(p).leaps(); }
     /** Something is on him and his feet are at that: what he was doing waits. */
-    boolean fights() { return duel != null || backs || p.tickCount < held; }
+    public boolean fights() { return duel != null || backs || p.tickCount < held; }
     private boolean bolts, keeps, backs; private int held; // (held: what he was doing leads out of his cover, so it gets no turn till then)
     private Walk run; private Entity from; private double far; private int shut; // (bolts: from a blast, a burn a step is the cheaper one)
     /** Going at one that shoots; when it couldn't get to it, not again before that tick. */

@@ -608,15 +608,15 @@ final class MindStages {
     private static boolean st2017(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         BlockPos o = scene(t, 57150, c, h, level, mock);
         if (t[0] == 10) { off.clear(); at2 = -1; for (var i : new ItemStack[] {new ItemStack(Items.STONE_SWORD), new ItemStack(Items.STONE_PICKAXE), new ItemStack(Items.COBBLESTONE, 32), new ItemStack(Items.BREAD, 8)}) c.getInventory().add(i); }
-        if (t[0] == 20) lead(said -> said.contains("hide") ? call("a1", "skill", "\"name\":\"shelter\"") : said.contains("free for a minute") ? call("b1", "stop", "\"only\":\"cover\"") : "");
+        if (t[0] == 20) lead(said -> said.contains("hide") ? call("a1", "skill", "\"name\":\"shelter\"") : said.contains("free for 1m") ? call("b1", "stop", "\"only\":\"cover\"") : "");
         if (t[0] == 36) ChatListener.respond(mock[0], "hide", false);
         if (t[0] < 41) return true; String all = api.all(); boolean in = c.holdingCover();
         if (t0 < 0 && all.contains("{a1}")) { t0 = t[0]; String end = all.substring(all.lastIndexOf("{a1}")).lines().findFirst().orElse(""); if (!end.contains("you're shut in, safe") || !end.contains("till you say otherwise")) off.add("the shelter he called for, as told to him: " + end); }
         if (t0 < 0 && t[0] < 36 + 20 * 40) return true; if (t0 < 0) off.add("no end to it in 40 s: " + c.currentTask);
-        if (at2 < 0 && all.contains("free for a minute")) { at2 = t[0]; int s = (at2 - t0) / 20; if (s < 55 || s > 75) off.add("woken " + s + " s in"); }
+        if (at2 < 0 && all.contains("free for 1m")) { at2 = t[0]; int s = (at2 - t0) / 20; if (s < 55 || s > 75) off.add("woken " + s + " s in"); }
         if (off.isEmpty() && at2 < 0) { if (!in) off.add("out of it by itself after " + (t[0] - t0) / 20.0 + " s"); else if (t[0] > t0 + 20 * 80) off.add("80 s in there by day with nothing about, and nothing wakes him"); else return true; }
         if (off.isEmpty() && in) { if (t[0] < at2 + 20 * 10) return true; off.add("still shut in 10 s after his word"); }
-        int woken = all.split("free for a minute", -1).length - 1; if (off.isEmpty() && woken != 1) off.add("woken " + woken + " times");
+        int woken = all.split("free for 1m", -1).length - 1; if (off.isEmpty() && woken != 1) off.add("woken " + woken + " times");
         rules(); if (!off.isEmpty()) ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.check(off.isEmpty(), String.join("; ", off));
         done(stage, t, c, level, o, "his own shelter by day stands for " + (at2 - t0) / 20 + " s, a quiet minute wakes him once, and his word opens it"); return true;
     }

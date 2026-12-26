@@ -99,6 +99,11 @@ final class Dig implements Move {
     private boolean over(ClaudeEntity g) { return Math.abs(g.getX() - at.getX() - 0.5) < 0.8 && Math.abs(g.getZ() - at.getZ() - 0.5) < 0.8 && g.getY() > at.getY(); }
     /** Two seconds and more by hand: how long, before he's at it. (48 jungle logs so, 12-23, with twelve on him and no axe: he had never heard what one takes.) */
     private void slow(ClaudeEntity g) { ItemStack t = best(g, was); double one = ticks(g, was, was.getDestroySpeed(g.level(), at), t); if (one >= 40 && t.getDestroySpeed(was) <= 1 && !com.claudemod.mind.Mind.of(g).warned("by hand " + was.getBlock())) Body.tell(g, Way.name(was).replace(' ', '_') + " takes you " + Math.round(one / 20) + " s a block by hand" + (Place.has(g).stream().noneMatch(i -> i.getDestroySpeed(was) > t.getDestroySpeed(was)) ? ", nothing on you is quicker." : "."), false); }
+    /** His tool broke at a block: what each of those takes him now, and what it took with that. (12-26 12:44: he heard the first half and waited; the second came by itself and didn't wake him: 64 s of planks by hand) shortcut: enchanted it was quicker still. */
+    static String without(ClaudeEntity g, net.minecraft.world.item.Item broke) {
+        BlockPos p = Body.of(g).left.at; if (p == null) return ""; BlockState s = g.level().getBlockState(p); ItemStack was = new ItemStack(broke), t = best(g, s); if (was.getDestroySpeed(s) <= 1) return ""; float hard = s.getDestroySpeed(g.level(), p); boolean hand = t.getDestroySpeed(s) <= 1; if (hand) com.claudemod.mind.Mind.of(g).warned("by hand " + s.getBlock());
+        return ": a block of the " + Way.name(s) + " you're at takes " + Math.round(ticks(g, s, hard, t) / 2) / 10.0 + " s " + (hand ? "by hand" : "with your " + Job.id(t.getItem())) + ", with it " + Math.round(ticks(g, s, hard, was) / 2) / 10.0;
+    }
     private Vec3 stand;
     /** afloat: he digs it so, there's no ground for it. deep: that's what kept him from it, here or at a spot he looked at. dry: at such a spot his head is in the air. */
     private boolean afloat, deep, dry, near = true; private int dives, air, shy;

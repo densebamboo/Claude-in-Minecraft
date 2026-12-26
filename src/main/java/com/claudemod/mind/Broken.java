@@ -100,20 +100,21 @@ public final class Broken {
         Map<String, Integer> gone = new LinkedHashMap<>(), set = new LinkedHashMap<>(); Map<String, BlockPos> first = new HashMap<>(), dug = new HashMap<>(); Map<Map.Entry<String, String>, List<String>> built = new LinkedHashMap<>(); Level level = g.level();
         j.world.forEach((at, was) -> { BlockState now = at.dimension() == level.dimension() && com.claudemod.entity.life.FarSight.there(level, at.pos()) ? level.getBlockState(at.pos()) : null;
             if (now != null && now.is(was.getBlock()) && (!(now.getBlock() instanceof LiquidBlock) || now.getFluidState().isSource() == was.getFluidState().isSource())) return; // (a slab with water in it is still that slab)
-            if (stands(was) && !half(j, at, was)) { String k = Knowledge.id(was.getBlock()), by = j.built.get(at); if (by != null) built.computeIfAbsent(Map.entry(by, k), x -> new java.util.ArrayList<>()).add(Job.xyz(at.pos())); else { gone.merge(k, 1, Integer::sum); dug.putIfAbsent(k, at.pos()); } }
+            if (stands(was) && !half(j, at, was)) { String k = Knowledge.id(was.getBlock()), by = j.built.get(at); if (by != null) built.computeIfAbsent(Map.entry(by, k), x -> new java.util.ArrayList<>()).add(xyz(g, at.pos())); else { gone.merge(k, 1, Integer::sum); dug.putIfAbsent(k, at.pos()); } }
             if (now != null && j.put.contains(at) /* (gravel that came down into it, water that ran in: not by his hand) */ && stands(now) && !passing(g, at.pos()) /* (left says those) */ && now.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF).orElse(null) != DoubleBlockHalf.UPPER && now.getOptionalValue(BlockStateProperties.BED_PART).orElse(null) != BedPart.HEAD) { /* (a door, a bed: one) */ String k = Knowledge.id(now.getBlock()); set.merge(k, 1, Integer::sum); first.putIfAbsent(k, at.pos()); } });
-        List<String> all = new java.util.ArrayList<>(); if (!gone.isEmpty()) all.add(at(gone, dug) + " gone");
+        List<String> all = new java.util.ArrayList<>(); if (!gone.isEmpty()) all.add(at(g, gone, dug) + " gone");
         built.forEach((by, at) -> all.add("of what " + by.getKey() + ": " + at.size() + " " + by.getValue() + " gone, at " + some(at, ", ")));
-        if (!set.isEmpty()) all.add(at(set, first) + " set");
+        if (!set.isEmpty()) all.add(at(g, set, first) + " set");
         return all.isEmpty() ? "" : " Changed by your hand: " + String.join("; ", all) + ".";
     }
-    private static String at(Map<String, Integer> n, Map<String, BlockPos> first) { return some(n.entrySet().stream().map(e -> e.getValue() + " " + e.getKey() + (e.getValue() > 1 ? " (the first at " : " (at ") + Job.xyz(first.get(e.getKey())) + ")").toList(), ", "); }
+    /** Where he sees that: a ship's block lies elsewhere. */ private static String xyz(ClaudeEntity g, BlockPos p) { return Job.xyz(com.claudemod.entity.life.FarSight.shown(g, p)); }
+    private static String at(ClaudeEntity g, Map<String, Integer> n, Map<String, BlockPos> first) { return some(n.entrySet().stream().map(e -> e.getValue() + " " + e.getKey() + (e.getValue() > 1 ? " (the first at " : " (at ") + xyz(g, first.get(e.getKey())) + ")").toList(), ", "); }
     /** The other half of a door or a bed that counts already. */
     private static boolean half(Job j, GlobalPos at, BlockState s) { BlockPos o = s.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF).orElse(null) == DoubleBlockHalf.UPPER ? at.pos().below() : s.getOptionalValue(BlockStateProperties.BED_PART).orElse(null) == BedPart.HEAD ? at.pos().relative(net.minecraft.world.level.block.BedBlock.getConnectedDirection(s)) : null; return o != null && j.world.containsKey(GlobalPos.of(at.dimension(), o)); }
     /** What he put down only for now, in this job or before it, and still stands: the temporary blocks' own list (TempLedger) says which. 103 went down in an evening, and for 80 no line says they came back up (audit 12-22, 3). At a job's end what he hasn't heard of, cell by cell; in his look at himself how much of it, and the nearest; taking it up is his to say. */
     static String left(ClaudeEntity g, boolean untold) {
         if (!Mind.on(g)) return ""; Map<String, List<String>> by = new LinkedHashMap<>(); Job j = untold ? Job.last(g) : null; List<BlockPos> all = new java.util.ArrayList<>();
-        if (Body.on()) Body.of(g).set.forEach((p, b) -> { if (com.claudemod.entity.life.FarSight.there(g.level(), p) && g.level().getBlockState(p).is(b) && (j == null || j.world.containsKey(GlobalPos.of(g.level().dimension(), p)))) by.computeIfAbsent(Job.id(b.asItem()), k -> new java.util.ArrayList<>()).add(Job.xyz(p)); all.add(p); });
+        if (Body.on()) Body.of(g).set.forEach((p, b) -> { if (com.claudemod.entity.life.FarSight.there(g.level(), p) && g.level().getBlockState(p).is(b) && (j == null || j.world.containsKey(GlobalPos.of(g.level().dimension(), p)))) by.computeIfAbsent(Job.id(b.asItem()), k -> new java.util.ArrayList<>()).add(xyz(g, p)); all.add(com.claudemod.entity.life.FarSight.shown(g, p)); });
         else for (var e : TempLedger.left(g, (ServerLevel) g.level(), untold)) { by.computeIfAbsent(e.item + switch (e.why) { case "cover" -> " of a cover"; case "pillar", "nerd-pole" -> " of a tower"; case "bridge" -> " of a bridge"; case "scaffold" -> " of a scaffold"; case "step" -> " as a step"; default -> ""; }, k -> new java.util.ArrayList<>()).add(Job.xyz(e.pos)); all.add(e.pos); }
         return by.isEmpty() ? "" : "Put down by you only for now and still standing: " + String.join("; ", by.entrySet().stream().map(e -> e.getValue().size() + " " + e.getKey() + (untold ? " (" + some(e.getValue(), ", ", 12) + ")" : "")).toList())
                 + (untold ? "" : all.stream().min(java.util.Comparator.comparingDouble(p -> p.distToCenterSqr(g.position()))).map(p -> "; the nearest " + Math.round(Math.sqrt(p.distToCenterSqr(g.position()))) + " off, at " + Job.xyz(p)).orElse("")) + ".";
@@ -135,18 +136,18 @@ public final class Broken {
         if (broke.isEmpty()) return ""; look(g);
         var left = broke.entrySet().stream().filter(e -> g.holes.get(e.getKey()) == e.getValue()).toList(); if (running && left.isEmpty()) return "";
         if (!running) left.forEach(e -> e.getValue().told = true);
-        return " On the way you broke through " + String.join(" and ", broke.values().stream().map(Hole::theirs).distinct().toList()) + ": " + some(broke.entrySet().stream().map(e -> e.getValue().id() + " at " + Job.xyz(e.getKey().pos())).toList(), ", ") + "."
-                + stands(g, broke, left) + (left.isEmpty() ? "" : " Not back: " + some(left.stream().map(e -> e.getValue().id() + " at " + Job.xyz(e.getKey().pos()) + " (" + how(g, e.getKey(), e.getValue()) + ")").toList(), "; ") + ".");
+        return " On the way you broke through " + String.join(" and ", broke.values().stream().map(Hole::theirs).distinct().toList()) + ": " + some(broke.entrySet().stream().map(e -> e.getValue().id() + " at " + xyz(g, e.getKey().pos())).toList(), ", ") + "."
+                + stands(g, broke, left) + (left.isEmpty() ? "" : " Not back: " + some(left.stream().map(e -> e.getValue().id() + " at " + xyz(g, e.getKey().pos()) + " (" + how(g, e.getKey(), e.getValue()) + ")").toList(), "; ") + ".");
     }
     /** Of what isn't open any more: what stands as it was, and what not, another block or the same one turned or untied. */
     private static String stands(ClaudeEntity g, Map<GlobalPos, Hole> broke, List<Map.Entry<GlobalPos, Hole>> left) {
         List<String> back = new java.util.ArrayList<>(), not = new java.util.ArrayList<>(); broke.entrySet().stream().filter(e -> !left.contains(e)).forEach(e -> { BlockPos p = e.getKey().pos(); BlockState was = e.getValue().was; if (e.getKey().dimension() != g.level().dimension() || !com.claudemod.entity.life.FarSight.there(g.level(), p)) return;
-            BlockState now = g.level().getBlockState(p); String other = now.is(was.getBlock()) ? com.claudemod.body.Seen.other(g.serverLevel(), p, was) : e.getValue().id() + ", now " + Knowledge.id(now.getBlock()); if (other.isEmpty()) back.add(e.getValue().id()); else not.add(other + " at " + Job.xyz(p)); });
+            BlockState now = g.level().getBlockState(p); String other = now.is(was.getBlock()) ? com.claudemod.body.Seen.other(g.serverLevel(), p, was) : e.getValue().id() + ", now " + Knowledge.id(now.getBlock()); if (other.isEmpty()) back.add(e.getValue().id()); else not.add(other + " at " + xyz(g, p)); });
         return (back.isEmpty() ? "" : " Back as it was: " + some(back.stream().distinct().toList(), ", ") + ".") + (not.isEmpty() ? "" : " Closed again, but not as it was: " + some(not, "; ") + ".");
     }
     /** In his look at himself, till it's closed. */
     static String open(ClaudeEntity g) {
-        look(g); return g.holes.isEmpty() ? "" : "\nBroken by you on your way and still open: " + some(g.holes.entrySet().stream().map(e -> e.getValue().id() + " at " + Job.xyz(e.getKey().pos()) + " (" + e.getValue().theirs() + "; " + how(g, e.getKey(), e.getValue()) + ")").toList(), "; ") + ".";
+        look(g); return g.holes.isEmpty() ? "" : "\nBroken by you on your way and still open: " + some(g.holes.entrySet().stream().map(e -> e.getValue().id() + " at " + xyz(g, e.getKey().pos()) + " (" + e.getValue().theirs() + "; " + how(g, e.getKey(), e.getValue()) + ")").toList(), "; ") + ".";
     }
     /** Cut on a way that was no job's (going along with someone): told once his hands are free. */
     public static void untold(ClaudeEntity g) {

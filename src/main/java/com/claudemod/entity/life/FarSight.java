@@ -446,8 +446,8 @@ public final class FarSight {
     }
     /** Of the ships' blocks he has seen the cells with one of that kind in them. */
     public static List<BlockPos> of(ClaudeEntity g, java.util.function.Predicate<BlockState> kind) { return ships(g).stream().flatMap(s -> view(g).met.stream().filter(p -> Vec3.atCenterOf(p).closerThan(s.own, 128) && kind.test(g.level().getBlockState(p))).map(p -> BlockPos.containing(s.out(Vec3.atCenterOf(p))))).toList(); }
-    /** And back: the cell he saw that block in last. */
-    public static BlockPos shown(ClaudeEntity g, BlockPos block) { return view(g).told.entrySet().stream().filter(e -> e.getValue().block.equals(block)).max(java.util.Comparator.comparingLong(e -> e.getValue().when)).map(Map.Entry::getKey).orElse(block); }
+    /** And back: the cell he saw that block in last, or else where its ship has it by now. */
+    public static BlockPos shown(ClaudeEntity g, BlockPos block) { return view(g).told.entrySet().stream().filter(e -> e.getValue().block.equals(block)).max(java.util.Comparator.comparingLong(e -> e.getValue().when)).map(Map.Entry::getKey).orElseGet(() -> ships(g).stream().filter(s -> Vec3.atCenterOf(block).closerThan(s.own, 128)).findFirst().map(s -> BlockPos.containing(s.out(Vec3.atCenterOf(block)))).orElse(block)); }
     /** Where he sees that block of a ship by now, that he saw in `cell` a moment ago: it may drive. null: out of his sight. */
     public static BlockPos drives(ClaudeEntity g, ServerLevel level, BlockPos block, BlockPos cell) {
         Vec3 eye = g.getEyePosition();

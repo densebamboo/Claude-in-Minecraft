@@ -4,6 +4,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'play-test-')), claude = path.
 fs.writeFileSync(claude, `#!${process.execPath}
 const fs = require('fs'), out = o => console.log(JSON.stringify(o)), said = (...c) => out({ type: 'assistant', message: { content: c } }), came = t => out({ type: 'user', message: { content: [{ type: 'tool_result', content: [{ type: 'text', text: t }] }] } });
 out({ type: 'system', subtype: 'init', claude_code_version: 'none', tools: ['mcp__game__say', 'mcp__game__dig'], mcp_servers: [{ name: 'game', status: 'connected' }], apiKeySource: 'none' });
+fs.writeFileSync(${JSON.stringify(path.join(dir, 'body.txt'))}, process.env.CLAUDE_CODE_EXTRA_BODY ?? '{}');
 process.on('SIGTERM', () => { came('STOP what you are doing'); process.exit(); });
 let n = 0; require('readline').createInterface({ input: process.stdin }).on('line', l => {
   const t = JSON.parse(l).message.content[0].text; fs.appendFileSync(${JSON.stringify(heard)}, JSON.stringify(t) + '\\n');
@@ -30,5 +31,6 @@ assert.match(back, /^\[session\] You have played in this world before[\s\S]*\n> 
 assert.match(fs.readFileSync(path.join(dir, 'hook.txt'), 'utf8'), /^compact The last words said, [^\n]*:\n> you said at [\d:]{8}: i took the beds\n> heard at [\d:]{8}: Bo, who you're with, says to you: "which ones\?"\n(> heard at [\d:]{8}: Bo says: "more"\n){30}> Your list: 1\. "stairs 2 wide"; \n> Your list goes on: 2\. "(spot ){1800}"\.\n$/);
 assert.equal(more, 'more'); const kept = JSON.parse(fs.readFileSync(path.join(dir, 'kept.json'))); assert.equal(kept.bill.requests, 1); assert.equal(kept.bill.in, 7); assert.equal(kept.since.at(-1), 'told: more');
 for (const f of fs.readdirSync(dir, { recursive: true })) if (f !== 'claude' && fs.statSync(path.join(dir, f)).isFile()) assert(!fs.readFileSync(path.join(dir, f), 'utf8').includes('PIXELS'), 'a picture is kept in ' + f);
+assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'body.txt'))).context_management?.edits, [{ type: 'clear_thinking_20251015', keep: { type: 'thinking_turns', value: 1 } }], 'he thinks on from turns long over');
 assert.deepEqual(starts.slice(0, 2), ['', 'notes']); // (with notes he goes on at once)
 game.close(); fs.rmSync(dir, { recursive: true }); console.log('ok');

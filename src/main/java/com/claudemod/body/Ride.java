@@ -20,9 +20,9 @@ import net.minecraft.world.phys.Vec3;
  * On something that carries him, whatever it is: a boat, a horse, a mod's wagon. He drives it with a player's keys and goes by what they do to it: a creature goes where he looks, anything else is turned with left and right and pushed with ahead.
  * Straight there. shortcut: no way round what's in between, he's told where it stopped and goes on in legs; a planned one when that's too slow for him.
  */
-final class Ride implements Move {
+public final class Ride implements Move {
     private final Supplier<BlockPos> to; private final double within; private Entity on; private Vec3 was; private float facing; private double near = 1e9, turn; private int nearAt = -1, went, held; private double edge; private boolean over;
-    Ride(Supplier<BlockPos> to, double within) { this.to = to; this.within = Math.max(2.5, within); }
+    public Ride(Supplier<BlockPos> to, double within) { this.to = to; this.within = Math.max(2.5, within); }
 
     @Override public boolean shown(Entity e, String sign) { return e == on && sign.isEmpty(); }
     @Override public String now() { return "riding to " + Job.xyz(to.get()); }

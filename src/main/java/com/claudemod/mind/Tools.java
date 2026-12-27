@@ -249,7 +249,7 @@ public final class Tools {
         if (at != null) for (var k : g.getServer().levelKeys()) if (k != level.dimension() && to.toLowerCase(Locale.ROOT).matches("[^a-z]*(in )?(the )?(\\w+:)?(the_)?" + Pattern.quote(k.location().getPath().replaceFirst("^the_", "")) + "\\W*")) return Aim.none("failed: that's in " + Job.the(k) + ", and you're in " + Job.the(level.dimension()) + "."); // ("100 49 0 the_end", 12-24 03:40: he set out for 100 49 0 of the world he was in, 66 s)
         ServerPlayer p = at == null ? person(g, to) : null;
         if (p != null) {
-            if (in.has("follow") && in.get("follow").getAsBoolean()) { m.follow = p.getUUID(); return Aim.none("You go along with " + what + " from now on, whenever your hands are free, till you `stop` or go somewhere else. Right now " + where(g, p) + "."); }
+            if (in.has("follow") && in.get("follow").getAsBoolean()) { m.follow = p.getUUID(); m.afoot = in.has("on_foot") && in.get("on_foot").getAsBoolean(); return Aim.none("You go along with " + what + " from now on, whenever your hands are free, till you `stop` or go somewhere else. Right now " + where(g, p) + "."); }
             at = Whereabouts.spot(g, p); if (at == null || p.level() != level) return Aim.none("failed: " + where(g, p) + ".");
             if (within < 0) within = 2.5;
         }

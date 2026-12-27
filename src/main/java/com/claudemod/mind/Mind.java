@@ -59,7 +59,7 @@ public final class Mind {
     final ArrayDeque<Call> line = new ArrayDeque<>();                // calls waiting for his hands, in order
     Call hands;                                                              // the call his hands are on
     boolean wake, late, person; private Talk talk;                           // (talk: the API, or a session)
-    public UUID follow;
+    public UUID follow; /** ... and gets off what he sits on for it. */ public boolean afoot; /** What stopped his body last on the way along with them. */ public String halt = "";
     /** The mods' mobs he has been told of in this conversation, word for word: once is enough. (Main, 12-24: a fourteenth of all he was told in four hours he had had before, from these) */
     public final Set<String> cards = new HashSet<>();
     private boolean packFull, sheltered;
@@ -538,11 +538,11 @@ public final class Mind {
         if (follow == null || !line.isEmpty() || g.tickCount % 10 != 4) return;
         int t = g.tickCount; ServerPlayer p = g.getServer().getPlayerList().getPlayer(follow); boolean off = p != null && p.level() == g.level() && Whereabouts.current(g, p) && g.distanceTo(p) > 8;
         BlockPos at = !off || g.isSleeping() || g.holdingCover() || g.buildingCover() || g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee ? null : Whereabouts.spot(g, p);
-        if (at == null || watched != null || goal == null || goal.distSqr(at) > 64) { watched = null; goal = at; ground.clear(); lastGain = t; nextSay = 200; } // (they've gone on, or he comes from something else: this walk begins here)
+        if (at == null || watched != null || goal == null || goal.distSqr(at) > 64) { watched = null; goal = at; ground.clear(); lastGain = t; nextSay = 200; halt = ""; } // (they've gone on, or he comes from something else: this walk begins here)
         if (ground.add(BlockPos.asLong(g.getBlockX() >> 2, g.getBlockY() >> 2, g.getBlockZ() >> 2))) { lastGain = t; nextSay = 200; }
-        else if (t - lastGain >= nextSay) { nextSay *= 2; event("[body] You aren't getting any closer to " + with() + ", who you're going along with: no new ground for " + (t - lastGain) / 20 + " s; " + Tools.where(g, p) + ". Your body keeps trying unless you stop it. " + Tools.you(g), true); }
+        else if (t - lastGain >= nextSay) { nextSay *= 2; event("[body] You aren't getting any closer to " + with() + ", who you're going along with: no new ground for " + (t - lastGain) / 20 + " s" + (halt.isEmpty() ? "" : ", " + halt) + "; " + Tools.where(g, p) + ". Your body keeps trying unless you stop it. " + Tools.you(g), true); }
         if (!off || at == null /* (seen within the last 10 s, and gone from the very spot: a walk with no goal, and every tick of his body broke at it, his reflexes with it) */ || !ClaudeLife.handsFree(g)) return;
-        if (com.claudemod.body.Body.on()) com.claudemod.body.Body.of(g).take(new com.claudemod.body.Walk(() -> { BlockPos q = ClaudeLife.groundUnder(g, p); return q == null ? at : q; }, 4)); else
+        if (com.claudemod.body.Body.on()) { java.util.function.Supplier<BlockPos> to = () -> { BlockPos q = ClaudeLife.groundUnder(g, p); return q == null ? at : q; }; com.claudemod.body.Body.of(g).take(g.isPassenger() && !afoot ? new com.claudemod.body.Ride(to, 4) : new com.claudemod.body.Walk(to, 4)); /* (in the saddle he said he'd ride along with them, and got off to walk: main, 12-27 03:22, stage 3612) */ } else
         g.tasks.add(new Task.GoTo(ClaudeLife.groundUnder(g, p), 4));
     }
 

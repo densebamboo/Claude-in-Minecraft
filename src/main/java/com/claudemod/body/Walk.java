@@ -424,6 +424,7 @@ public final class Walk implements Move {
         boolean side = a.x != b.x || a.z != b.z, tight = side && !g.level().noCollision(g, g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(b.at().add(0, 0.7, 0))), up = b.c.floor + (side && !tight && a.c.floor <= b.c.floor ? 0.5 : 0) /* (across it or off it half a block high: he sinks as he goes, and beside it there may be nothing. Onto it from above he only sinks) */ > (side ? g.getY() : a.c.floor); k.jump = up;
         if (tight && !up) k.sneak = g.getY() <= b.c.floor + 0.4; // (no room for that: crouched he fits, and doesn't sink)
         Vec3 to = !side ? a.at() : g.getY() < b.c.floor - 0.05 ? a.at().lerp(b.at(), 0.3) /* (up to it first, close by the edge: out of the vine any sooner, he falls) */ : b.at(), d = to.subtract(g.position()); if (d.horizontalDistance() > (side ? 0.05 : 0.15)) k.walk = new Vec3(d.x, 0, d.z); k.coast = !up; // (down it he lets go)
+        if (!up && !last && b.c.kind == Way.Kind.CLIMB && b == step(path.size()) && g.getY() < b.c.floor + 0.5) k.sneak = true; // (that's as far as he knows his way, the rest is still looked for: he holds on. He slid on down, out of the vine's end, and fell 25)
     }
 
     // ------------------------------------------------------------------ in water

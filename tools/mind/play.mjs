@@ -76,11 +76,12 @@ const remember = () => !kept.notes && !kept.since.length ? '' : '[session] You h
 const FREE = '[body] Your hands have been free for '; let takesBack = true;
 const news = (t, free) => t.split('\n').filter(l => l && !l.startsWith('Something happened.') && (free || !l.startsWith(FREE))).join('\n'), spoke = t => t.split('\n').some(l => SAYS.test(l));
 async function sit() {
-  find(); const how = await post('/start', remember() && 'notes'); let state = '', over = false, why = '', model = '', usage = {}, calls = {}, tryAt = 0, turnOver, ready, idle = false, did = false, point, c, base, heard = '', missed = '', now = '', was = [];
+  find(); const how = await post('/start', remember() && 'notes'); let state = '', over = false, why = '', model = '', usage = {}, calls = {}, tryAt = 0, turnOver, ready, idle = false, did = false, point, c, base, heard = '', missed = '', now = '', was = [], quiet;
   const conf = path.join(HOME, 'game.json'); fs.rmSync(conf, { force: true });
   fs.writeFileSync(conf, JSON.stringify({ mcpServers: { game: { type: 'http', url: door.url + '/mcp', headers: { Authorization: 'Bearer ' + door.token, 'X-Player': ME }, alwaysLoad: true } } }), { mode: 0o600 });
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC|MIND_)/i.test(k) || k === 'CLAUDE_CODE_OAUTH_TOKEN'));
   Object.assign(env, { DISABLE_AUTOUPDATER: '1', CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1', CLAUDE_CODE_DISABLE_CLAUDE_MDS: '1', ENABLE_TOOL_SEARCH: 'false', MCP_CONNECTION_NONBLOCKING: '0', CLAUDE_CODE_AUTO_COMPACT_WINDOW: '200000', CLAUDE_AUTOCOMPACT_PCT_OVERRIDE: process.env.MIND_SHORTEN ?? '44' });
+  env.API_TIMEOUT_MS = '60000'; // (till an answer begins, not till it's whole; then it's asked for again. The slowest of 12,029 took 31 s. Main, 12-26 18:26: one never came, and he stood there for the ten minutes Claude Code waits by itself)
   // What he thought in a turn that's over goes; what he said, wrote and did stays. (Main, 12-26, from 14:08: whoever he plays with had left, and he stood there on what he'd thought while they were on. 47 turns, 38 of them a line and nothing done. The same conversation without those thoughts, 5 times: he began something of his own each time)
   env.CLAUDE_CODE_EXTRA_BODY = JSON.stringify({ context_management: { edits: [{ type: 'clear_thinking_20251015', keep: { type: 'thinking_turns', value: 1 } }] } });
   if (process.env.MIND_TEST_API) Object.assign(env, { CLAUDE_CONFIG_DIR: HOME, ANTHROPIC_BASE_URL: process.env.MIND_TEST_API, ANTHROPIC_API_KEY: 'none: a stand-in answers', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' }); // (the script's own test: no account, nothing sent out)
@@ -107,6 +108,7 @@ async function sit() {
     kept.since = [...was, ...kept.since.filter(l => spoken(l) && !was.includes(l))]; kept.at = [id, good]; hold(); turnOver?.();
   }
   function hear(j) {
+    clearTimeout(quiet); if (j.status === 'requesting') { const p = c; quiet = setTimeout(() => p === c && !over && say('no answer: not a byte from the API for 30 s'), 30_000); }
     if (j.type === 'stream_event') { const e = j.event;
       if (e.type === 'content_block_start' && e.content_block.type === 'tool_use') calls[e.content_block.id] = e.content_block.name.replace('mcp__game__', '');
       if (e.type === 'message_stop' && Object.keys(calls).length) post('/answer', JSON.stringify(calls)).catch(e => say('the game did not hear which calls an answer had:', e.message));

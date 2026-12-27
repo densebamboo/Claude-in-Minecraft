@@ -133,7 +133,7 @@ public final class OtherMod {
     private static net.minecraft.nbt.CompoundTag item(String id, int n) { var i = new net.minecraft.nbt.CompoundTag(); i.putString("id", id); i.putInt("count", n); return i; }
     public static final class MillEntity extends net.minecraft.world.level.block.entity.BlockEntity {
         public MillEntity(net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s) { super(MILL_ENTITY.get(), p, s); }
-        @Override public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider r) { var t = new net.minecraft.nbt.CompoundTag(); t.putFloat("Speed", 32); t.put("Held", item("minecraft:wheat", 3)); t.putIntArray("Network", new int[] {5123, 77, 9041}); return t; }
+        @Override public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider r) { var t = new net.minecraft.nbt.CompoundTag(); t.putFloat("Speed", 32); t.put("Held", item("minecraft:wheat", 3)); t.putIntArray("Network", new int[] {5123, 77, 1904175230, -882001377}); t.putIntArray("Counts", new int[] {86, 0, 12}); return t; }
         public void getTooltip(java.util.List<net.minecraft.network.chat.Component> lines) { lines.add(net.minecraft.network.chat.Component.literal("Grinding, 40% done")); }
         public boolean addToGoggleTooltip(java.util.List<net.minecraft.network.chat.Component> lines, boolean crouching) { lines.add(net.minecraft.network.chat.Component.literal("    Stress: 8 of 64")); return true; }
         static int asked; public boolean addToTooltip(java.util.List<net.minecraft.network.chat.Component> lines, boolean crouching) { asked++; throw new NoClassDefFoundError("net/minecraft/client/gui/Font"); }

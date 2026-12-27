@@ -44,7 +44,7 @@ public final class ShownStages {
             level.setBlock(sign, Blocks.OAK_SIGN.defaultBlockState(), 3); var s = (net.minecraft.world.level.block.entity.SignBlockEntity) level.getBlockEntity(sign); s.setText(s.getFrontText().setMessage(0, net.minecraft.network.chat.Component.literal("Smeltery this way")), true);
             CompanionStages.start(c, level, o, -90f); return true; }
         if (t[0] < 40) return true;
-        String m = look(c, at(mill)), b = look(c, at(box)), p = look(c, at(pot)), f = look(c, at(fire)), s = look(c, at(sign)), w = look(c, at(hid)), byName = Hands.find(c, mock[0], new Skills.Step("find", "othermod:ember_mill", 1));
+        String m = look(c, at(mill)), b = look(c, at(box)), p = look(c, at(pot)), f = look(c, at(fire)), s = look(c, at(sign)), w = look(c, at(hid)), byName = Hands.find(c, mock[0], new Skills.Step("find", "othermod:ember_mill", 1)), wheat = look(c, "wheat"), gem = look(c, "diamond") + look(c, "emerald");
         OtherMod.MillEntity.asked = 0; for (int i = 0; i < 5; i++) com.claudemod.director.Shown.read(c, level, mill); int asked = OtherMod.MillEntity.asked; // (main, 12-26 12:50: at a hand crank, two ERROR lines a click for text that only a client can write, 1,484 of them)
         CompanionStages.clean(c, h, level, mock, new java.util.ArrayList<>());
         String how = String.join(" | ", m, b, p, f, s, w, byName);
@@ -55,6 +55,9 @@ public final class ShownStages {
         CompanionStages.check(f.contains("beef") && s.contains("Smeltery this way"), "the beef on the fire or the words on the sign: " + how);
         CompanionStages.check(w.contains("haven't seen") && !w.contains("Stress"), "a mill behind a wall: " + how);
         CompanionStages.check(byName.contains("Stress: 8 of 64") && !byName.contains(at(hid)), "a look for it by name: " + how);
+        CompanionStages.check(m.contains("Counts: [86, 0, 12]"), "how many of each, a row of bare numbers, isn't in what it shows: " + how);
+        CompanionStages.check(wheat.contains("wheat shown by othermod:ember_mill at " + at(mill)) && wheat.contains("86") && !wheat.contains(at(hid)), "a look for what lies on a block in his sight: " + wheat);
+        CompanionStages.check(!gem.contains(at(box)) && !gem.contains(at(pot)), "a look for what's shut away in one: " + gem);
         CompanionStages.check(asked == 0, "text no server can write, asked for anew " + asked + " times round five clicks: " + how);
         CompanionStages.pass(stage, t, how); return true;
     }

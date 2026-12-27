@@ -43,7 +43,7 @@ public final class Shown {
     /** Those that need what only a player's game has. Java looks for that class anew each time, an ERROR in the server's log for each: round a click they're left out. */
     private static final Set<Method> LACKS = new java.util.HashSet<>();
     private static Read read(ClaudeEntity g, ServerLevel level, BlockPos p, boolean look) {
-        Set<String> lines = new LinkedHashSet<>(); Map<String, String> data = new java.util.TreeMap<>(); boolean more = false; BlockEntity be = level.getBlockEntity(p); if (be == null) return new Read(lines, data, more);
+        Set<String> lines = new LinkedHashSet<>(); boolean more = false; BlockEntity be = level.getBlockEntity(p); if (be == null) return new Read(lines, Map.of(), more);
         for (Method m : TEXT.computeIfAbsent(be.getClass(), Shown::textMethods)) {
             if (!look && LACKS.contains(m)) { more = true; continue; } List<Component> out = new ArrayList<>(); BlockEntity asked = apart(level, be); if (asked == null) break;
             try { if (m.getParameterCount() == 1) m.invoke(asked, out); else m.invoke(asked, out, g.isShiftKeyDown()); }
@@ -51,11 +51,25 @@ public final class Shown {
                 ClaudeMod.LOGGER.debug("[Claude look] {}.{} can't be asked here: {} (Shown.of)", be.getClass().getSimpleName(), m.getName(), why.toString()); }
             for (Component c : out) if (c != null) { String s = c.getString().replaceAll("\\s+", " ").trim(); if (!s.isEmpty()) lines.add(s); }
         }
-        boolean closed = be instanceof net.minecraft.world.RandomizableContainer || be instanceof net.minecraft.world.MenuProvider || level.getBlockState(p).getMenuProvider(level, p) != null;
+        return new Read(lines, data(level, p, be), more);
+    }
+    private static Map<String, String> data(ServerLevel level, BlockPos p, BlockEntity be) {
+        Map<String, String> data = new java.util.TreeMap<>(); boolean closed = be instanceof net.minecraft.world.RandomizableContainer || be instanceof net.minecraft.world.MenuProvider || level.getBlockState(p).getMenuProvider(level, p) != null;
         try { CompoundTag t = be.getUpdateTag(level.registryAccess()).copy(); for (String k : List.of("id", "x", "y", "z")) t.remove(k); for (String k : t.getAllKeys()) say(t, k, closed, data); } // (its kind and place he has already)
         catch (RuntimeException | LinkageError e) { ClaudeMod.LOGGER.info("[Claude look] {}'s screen data can't be read: {} (Shown.of)", be.getClass().getSimpleName(), e.toString()); }
-        return new Read(lines, data, more);
+        return data;
     }
+    /** "iron_ingot shown by a_barrel at 1 2 3 (8 off)" for the blocks in his sight that have such a thing on them, five at most, the nearest first and with all it shows; "" for none. As far as the game draws what's on a block: 64. */
+    public static String by(ClaudeEntity g, ServerLevel level, java.util.function.Predicate<net.minecraft.world.item.ItemStack> want) {
+        long from = System.nanoTime(); BlockPos me = g.blockPosition(); List<BlockPos> all = new ArrayList<>(); List<String> out = new ArrayList<>(); String near = "";
+        net.minecraft.world.level.ChunkPos.rangeClosed(g.chunkPosition(), 4).forEach(q -> { var c = level.getChunkSource().getChunkNow(q.x, q.z); if (c != null) for (BlockPos p : c.getBlockEntities().keySet()) if (p.closerThan(me, 64)) all.add(p); });
+        all.sort(java.util.Comparator.comparingDouble(p -> p.distSqr(me)));
+        for (BlockPos p : all) { BlockEntity be = level.getBlockEntity(p); String it = be == null ? null : ITEM.matcher(data(level, p, be).values().toString()).results().map(m -> m.group(1)).filter(n -> { var i = net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(ResourceLocation.tryParse(n)); return i.isPresent() && want.test(new net.minecraft.world.item.ItemStack(i.get())); }).findFirst().orElse(null);
+            if (it == null || !com.claudemod.entity.life.Perception.sees(level, g.getEyePosition(), p)) continue; if (out.size() == 5) { out.add("more"); break; }
+            if (out.isEmpty()) near = of(g, level, p); out.add(it + " shown by " + Knowledge.id(level.getBlockState(p).getBlock()) + " at " + Primitives.xyz(p) + " (" + (int) Math.sqrt(p.distSqr(me)) + " off)"); }
+        ClaudeMod.LOGGER.info("[Claude look] {} of {} block(s) that may show something show that, {} ms (Shown.by)", out.size(), all.size(), (System.nanoTime() - from) / 1_000_000); return String.join(", ", out) + (near.isEmpty() ? "" : "." + near);
+    }
+    private static final java.util.regex.Pattern ITEM = java.util.regex.Pattern.compile("\\b\\d+ ([a-z0-9_.:/-]+)");
     /** What a click of his changed of that: "Filter: 6 iron_nugget now, was nothing". */
     public static String since(Read was, Read is) {
         List<String> out = new ArrayList<>(); is.lines.stream().filter(s -> !was.lines.contains(s)).forEach(s -> out.add("it says " + s)); Set<String> keys = new java.util.TreeSet<>(was.data.keySet()); keys.addAll(is.data.keySet());
@@ -91,7 +105,7 @@ public final class Shown {
     }
 
     private static void say(CompoundTag c, String k, boolean closed, Map<String, String> to) { if (k.startsWith("LootTable") || k.equals("neoforge:attachments")) return; String v = say(c.get(k), closed); if (!v.isEmpty()) to.put(k, v); }
-    /** Its data in words: "Speed: 32, Items: [3 wheat]". Left out: empty things, places and ids of its own (numbers in arrays), a loot table's name; items too when the box is closed. */
+    /** Its data in words: "Speed: 32, Items: [3 wheat]". Left out: empty things, a loot table's name, a long row of numbers and one with an id or a ship's inside spot in it (a million and up); items too when the box is closed. */
     private static String say(Tag t, boolean closed) {
         if (t instanceof CompoundTag c) {
             String id = c.getString("id"); int n = c.contains("count", Tag.TAG_ANY_NUMERIC) ? c.getInt("count") : c.contains("Count", Tag.TAG_ANY_NUMERIC) ? c.getInt("Count") : c.contains("amount", Tag.TAG_ANY_NUMERIC) ? c.getInt("amount") : -1;
@@ -100,6 +114,7 @@ public final class Shown {
             return parts.isEmpty() ? "" : "{" + parts.entrySet().stream().map(e -> e.getKey() + ": " + e.getValue()).collect(java.util.stream.Collectors.joining(", ")) + "}";
         }
         if (t instanceof ListTag l) { List<String> parts = new ArrayList<>(); for (Tag x : l) { String v = say(x, closed); if (!v.isEmpty()) parts.add(v); } return parts.isEmpty() ? "" : "[" + String.join(", ", parts) + "]"; }
+        if (t instanceof net.minecraft.nbt.IntArrayTag a) return a.isEmpty() || a.size() > 54 || java.util.Arrays.stream(a.getAsIntArray()).anyMatch(i -> Math.abs((long) i) >= 1_000_000) ? "" : java.util.Arrays.toString(a.getAsIntArray()); // (how many lie in each place, 86 iron on a barrel's face)
         return t instanceof NumericTag n ? String.valueOf(n.getAsNumber()) : t.getId() == Tag.TAG_STRING ? t.getAsString().replaceAll("^\"(.*)\"$", "$1") : "";
     }
 }

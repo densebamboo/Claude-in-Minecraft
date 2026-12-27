@@ -674,7 +674,8 @@ public final class Hands {
             if (!es.isEmpty()) { StringBuilder sb = new StringBuilder(es.size() + " " + name + " about, at "); for (int i = 0; i < Math.min(5, es.size()); i++) { var at = Perception.believedAt(g, es.get(i)); if (at == null) at = es.get(i).position(); sb.append(i > 0 ? ", " : "").append(Primitives.xyz(BlockPos.containing(at))).append(" (").append(kind(es.get(i)).isEmpty() ? "" : kind(es.get(i)).trim() + ", ").append((int) Math.sqrt(g.distanceToSqr(at))).append(" off)"); } parts.add(sb.toString()); } }
         if (it != null) { int on = g.inventory.count(it); if (on > 0) parts.add(on + " " + name + " on me");
             List<net.minecraft.world.entity.item.ItemEntity> lying = Perception.known(g, net.minecraft.world.entity.item.ItemEntity.class, e -> it.test(e.getItem()));
-            if (!lying.isEmpty()) parts.add(Knowledge.id(lying.get(0).getItem().getItem()) + " lying at " + Primitives.xyz(lying.get(0).blockPosition())); }
+            if (!lying.isEmpty()) parts.add(Knowledge.id(lying.get(0).getItem().getItem()) + " lying at " + Primitives.xyz(lying.get(0).blockPosition()));
+            String shown = Shown.by(g, level, it); if (!shown.isEmpty()) parts.add(shown); }
         }
         String last = name.substring(name.lastIndexOf('_') + 1); // (the general word its name ends in: another colour of bed is still a bed; rr-audit 18:19:45 12-21 "find white_bed: none in sight" by a magenta one; stage 2874)
         for (var kin : java.util.Arrays.asList(last.equals(name) ? null : Knowledge.blocks(last), Knowledge.kind(last))) if (kin != null && b != null && parts.isEmpty()) { List<BlockPos> ps = seen(g, level, kin.and(x -> !secondHalf(x)), 24, 4); List<String> of = new ArrayList<>(); for (BlockPos p : ps) of.add(Knowledge.id(level.getBlockState(p).getBlock()) + " at " + Primitives.xyz(p) + " (" + (int) Math.sqrt(p.distSqr(g.blockPosition())) + " off)");

@@ -135,7 +135,7 @@ public final class Keys {
         if (p.isSprinting() && !sprint && ahead > 0) ahead = 0; // (a sprint that's on ends with W, not with its own key: a tick without. S ends it as it's pressed)
         boolean jump = this.jump, low = p.isPassenger() ? off : sneak; float[] mods = Client.of(p).steps(left * slow, ahead * slow, jump, low); if (mods != null) { left = mods[0] / slow; ahead = mods[1] / slow; jump = mods[2] != 0; low = mods[3] != 0; } // (what his mods made of his keys)
         p.zza = ahead * pace; p.xxa = left * pace; if (low != p.isShiftKeyDown()) p.resetLastActionTime(); p.setShiftKeyDown(low); if (p instanceof com.claudemod.entity.ClaudeEntity g) { g.flies(jump, low); g.winds(jump); } p.setJumping(jump); if (p.getControlledVehicle() instanceof net.minecraft.world.entity.vehicle.Boat b) b.setInput(left > 0, left < 0, ahead > 0, ahead < 0); // (LocalPlayer.rideTick)
-        boolean wet = p.isInWater() || p.isInFluidType((f, high) -> p.canSwimInFluidType(f)), under = p.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) || p.canStartSwimming(); /* (what a player's game reads as under water: his own isUnderWater is a tick older here) */
+        boolean wet = p.isInWater() || p.isInFluidType((f, high) -> p.canSwimInFluidType(f)), under = p.isEyeInFluid(net.minecraft.tags.FluidTags.WATER) || dives(p); /* (what a player's game reads as under water: his own isUnderWater is a tick older here) */
         boolean run = p.isSprinting() && p.isSwimming() ? wet && (ahead > 0 && fed(p) || p.onGround() || low) /* (flat on the bottom he stays so without W) */ : ahead > 0 && canSprint(p) && (p.isSprinting() || sprint && (ahead * pace >= 0.8f || under) && !p.isFallFlying() && (!p.isPassenger() || p.getVehicle().canSprint())) && !(p.horizontalCollision && !p.minorHorizontalCollision) && (!wet || under); if (run != p.isSprinting()) { p.resetLastActionTime(); p.setSprinting(run); } // (LocalPlayer.aiStep)
         var in = p.isInWater() ? net.neoforged.neoforge.common.NeoForgeMod.WATER_TYPE.value() : p.getMaxHeightFluidType(); if (low && !in.isAir() && p.canSwimInFluidType(in) && p.isAffectedByFluids()) p.sinkInFluid(in); // (the client sinks him)
     }
@@ -146,6 +146,8 @@ public final class Keys {
     /** The way he faces with his eyes on that point; straight up or down: as he does now. */
     static float yaw(ServerPlayer p, Vec3 look) { Vec3 d = look.subtract(p.getEyePosition()); return d.horizontalDistanceSqr() > 1e-8 ? yaw(d) : p.getYRot(); }
     static float yaw(Vec3 way) { return (float) Math.toDegrees(Math.atan2(-way.x, way.z)); }
+    /** His eyes are under something one can swim in, from where they are now: a player's game asks that before their keys count in the same tick, his own a tick later (IEntityExtension.canStartSwimming, Entity.updateFluidOnEyes). */
+    private static boolean dives(ServerPlayer p) { BlockPos at = BlockPos.containing(p.getEyePosition()); var in = p.level().getFluidState(at); return at.getY() + in.getHeight(p.level(), at) > p.getEyeY() && p.canSwimInFluidType(in.getFluidType()) && p.canSwimInFluidType(p.level().getFluidState(p.blockPosition()).getFluidType()); }
     /** He'd sprint with that key: what's in use and blindness keep one from starting, and end none that's on (LocalPlayer.aiStep). */
     static boolean canSprint(ServerPlayer p) { return p.isSprinting() ? fed(p) : fit(p) && !p.isUsingItem(); }
     /** How high what he sits on leaps, of a hundred, once the jump key has been down for that many ticks more (LocalPlayer.aiStep). */

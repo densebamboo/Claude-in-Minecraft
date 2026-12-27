@@ -406,7 +406,7 @@ public final class FarSight {
     private static double drawn(Entity g, ServerLevel level, Vec3 from, Vec3 d, double hi, double by) { double lo = 0; while (hi - lo > by) { double mid = (lo + hi) / 2; if (elsewhere(g, level, from, d, mid) == null) lo = mid; else hi = mid; } return hi; }
     /** A cell he was told a ship's block in, and when: he means that block by it, whatever else he has looked at since and wherever it's drawn by now. */
     record Told(BlockPos block, long when) { }
-    private static BlockPos tell(ClaudeEntity g, BlockPos block, BlockPos cell) { long now = g.level().getGameTime(); var told = view(g).told; told.values().removeIf(t -> now - t.when > 1200); told.put(cell, new Told(block, now)); return cell; }
+    private static BlockPos tell(ClaudeEntity g, BlockPos block, BlockPos seen) { BlockPos cell = cell(g, block, seen); long now = g.level().getGameTime(); var told = view(g).told; told.values().removeIf(t -> now - t.when > 1200); told.put(cell, new Told(block, now)); return cell; }
     /** What he sees on the ships within 48 of him: where each block lies, as a click on it goes, and the cell he sees it in, by which it's told and named. */
     public static Map<BlockPos, BlockPos> aboard(ClaudeEntity g, ServerLevel level) {
         long now = level.getGameTime(), t0 = System.nanoTime(); Vec3 eye = g.getEyePosition(); Map<BlockPos, BlockPos> out = new java.util.LinkedHashMap<>();
@@ -416,7 +416,7 @@ public final class FarSight {
         Vec3 f = in ? new Vec3(1, 0, 0) : box.getCenter().subtract(eye).normalize(), r = f.cross(Math.abs(f.y) > 0.99 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize(), u = r.cross(f);
         if (!in) { wide = 0; for (int i = 0; i < 8; i++) wide = Math.max(wide, Math.acos(Math.min(1, new Vec3((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY, (i & 4) == 0 ? box.minZ : box.maxZ).subtract(eye).normalize().dot(f)))); high = wide = Math.min(wide, Math.PI / 2); }
         for (double a = -wide; a <= wide; a += step) for (double b = -high; b <= high; b += step) { Vec3 d = dirOf(f, r, u, a, b); BlockHitResult h = elsewhere(g, level, eye, d, far); if (h != null && !out.containsKey(h.getBlockPos())) out.put(h.getBlockPos().immutable(), BlockPos.containing(eye.add(d.scale(drawn(g, level, eye, d, far) + 0.05)))); } }
-        view(g).met.addAll(out.keySet()); ClaudeMod.LOGGER.info("[Claude sense] what's on the ships by him: {} blocks, {} ms (FarSight.aboard)", out.size(), (System.nanoTime() - t0) / 1_000_000); return out;
+        out.replaceAll((p, c) -> cell(g, p, c)); view(g).met.addAll(out.keySet()); ClaudeMod.LOGGER.info("[Claude sense] what's on the ships by him: {} blocks, {} ms (FarSight.aboard)", out.size(), (System.nanoTime() - t0) / 1_000_000); return out;
     }
     /** That cell is one he was told a ship's block in, or sees one in now: where that block lies, and the cell it's in by now. null: no ship's. */
     public static Map.Entry<BlockPos, BlockPos> on(ClaudeEntity g, ServerLevel level, BlockPos cell) {
@@ -447,7 +447,9 @@ public final class FarSight {
     /** Of the ships' blocks he has seen the cells with one of that kind in them. */
     public static List<BlockPos> of(ClaudeEntity g, java.util.function.Predicate<BlockState> kind) { return ships(g).stream().flatMap(s -> view(g).met.stream().filter(p -> Vec3.atCenterOf(p).closerThan(s.own, 128) && kind.test(g.level().getBlockState(p))).map(p -> BlockPos.containing(s.out(Vec3.atCenterOf(p))))).toList(); }
     /** And back: the cell he saw that block in last, or else where its ship has it by now. */
-    public static BlockPos shown(ClaudeEntity g, BlockPos block) { return view(g).told.entrySet().stream().filter(e -> e.getValue().block.equals(block)).max(java.util.Comparator.comparingLong(e -> e.getValue().when)).map(Map.Entry::getKey).orElseGet(() -> ships(g).stream().filter(s -> Vec3.atCenterOf(block).closerThan(s.own, 128)).findFirst().map(s -> BlockPos.containing(s.out(Vec3.atCenterOf(block)))).orElse(block)); }
+    public static BlockPos shown(ClaudeEntity g, BlockPos block) { return view(g).told.entrySet().stream().filter(e -> e.getValue().block.equals(block)).max(java.util.Comparator.comparingLong(e -> e.getValue().when)).map(Map.Entry::getKey).orElseGet(() -> cell(g, block, block)); }
+    /** The cell a ship's block is in, by its middle and not by the side he sees of it: so the spot he's told leads back to that block. seen: when that ship isn't by him. */
+    private static BlockPos cell(ClaudeEntity g, BlockPos block, BlockPos seen) { Vec3 mid = Vec3.atCenterOf(block); return ships(g).stream().filter(s -> mid.closerThan(s.own, 128)).findFirst().map(s -> BlockPos.containing(s.out(mid))).orElse(seen); }
     /** Where he sees that block of a ship by now, that he saw in `cell` a moment ago: it may drive. null: out of his sight. */
     public static BlockPos drives(ClaudeEntity g, ServerLevel level, BlockPos block, BlockPos cell) {
         Vec3 eye = g.getEyePosition();
@@ -467,10 +469,10 @@ public final class FarSight {
     /** What a crosshair is on when that's a ship's: the block as a click on it goes, the point where it's seen, and the cell that's in. */
     public static final class Aboard extends BlockHitResult {
         public final Vec3 seen; public final BlockPos cell;
-        public Aboard(BlockHitResult h, Vec3 seen, Vec3 way) { super(h.getLocation(), h.getDirection(), h.getBlockPos(), h.isInside()); this.seen = seen; cell = BlockPos.containing(seen.add(way.scale(0.05))); }
+        public Aboard(BlockHitResult h, Vec3 seen, BlockPos cell) { super(h.getLocation(), h.getDirection(), h.getBlockPos(), h.isInside()); this.seen = seen; this.cell = cell; }
     }
     /** That, looking that way; null: it isn't on a ship. */
-    public static Aboard aims(Entity g, ServerLevel level, Vec3 eye, Vec3 way, double far) { BlockHitResult h = elsewhere(g, level, eye, way, far); return h == null ? null : new Aboard(h, eye.add(way.scale(drawn(g, level, eye, way, far, 0.002))), way); }
+    public static Aboard aims(Entity g, ServerLevel level, Vec3 eye, Vec3 way, double far) { BlockHitResult h = elsewhere(g, level, eye, way, far); if (h == null) return null; Vec3 seen = eye.add(way.scale(drawn(g, level, eye, way, far, 0.002))); BlockPos in = BlockPos.containing(seen.add(way.scale(0.05))); return new Aboard(h, seen, g instanceof ClaudeEntity c ? cell(c, h.getBlockPos(), in) : in); }
     /** Where one sees what that hit is on. */
     public static Vec3 seen(net.minecraft.world.phys.HitResult h) { return h instanceof Aboard a ? a.seen : h.getLocation(); }
     public static BlockPos cell(BlockHitResult h) { return h instanceof Aboard a ? a.cell : h.getBlockPos(); }

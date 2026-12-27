@@ -94,7 +94,7 @@ final class Dig implements Move {
             if (dry) walk.known(true); // (it can be dug: nothing to go and look for)
             End e = walk.tick(g, k); k.airs = Math.max(k.airs, airs(g)); if (e != null) all = walk.all; if (e == null || e.ok()) return null; boolean lasts = dry || deep && (secs(g) <= g.getMaxAirSupply() / 20 || !Body.of(g).reflex.breathes() || MobEffectUtil.hasWaterBreathing(g));
             if (near && wet(g) && !lasts) { near = false; walk = null; return null; } // (no ground he knows of, and one breath doesn't do: he looks further)
-            if (!deep || afloat) return front == null ? e : End.cant(e.says() + "; the " + Way.name(g.level().getBlockState(front)) + " at " + Job.xyz(front) + " is in front of it, and that one stays till you `dig` it by name");
+            if (!deep || afloat) return front == null ? e : End.cant(e.says() + "; the " + Way.name(g.level().getBlockState(front)) + " at " + Job.xyz(com.claudemod.entity.life.FarSight.shown(g, front)) + " is in front of it, and that one stays till you `dig` it by name");
             // no ground for it anywhere: afloat, then. That it takes long is his to weigh; only what the game doesn't give is a no. (Death 5 of 12-23: "no sight" of his own block, right before him under water, and he hung there till he was dead)
             if (!lasts) return End.cant("there's no ground to stand on for the " + Way.name(was) + " at " + Job.xyz(cell) + ", and afloat under water it takes about " + secs(g) + " s: one breath lasts " + g.getMaxAirSupply() / 20);
             afloat = true; walk = null; Body.why(g, "there's no ground to stand on for it, so you dig it afloat: about " + secs(g) + " s", "{} afloat, {} s: {} (Dig.tick)", now(), secs(g), e.says()); return null;

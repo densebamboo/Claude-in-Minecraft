@@ -170,7 +170,7 @@ final class Place implements Move {
                 BlockHitResult h = ship == null ? Dig.clip(g, eye, to) : Dig.clip(g, ship.out(eye), ship.out(to)); if (h.getType() == HitResult.Type.MISS || !h.getBlockPos().equals(on) || h.getDirection() != f || h.getLocation().distanceToSqr(eye) > r * r) continue;
                 BlockState s = PlaceAim.predict(g, g.serverLevel(), eye, at, t, on, f, h.getLocation(), eye == low); if (s == null || !ok.test(s) || Keys.before(g, ship == null ? eye : ship.out(eye), ship == null ? h.getLocation() : ship.out(h.getLocation())) != null) continue;
                 if (!any && eye == low) { BlockState other = PlaceAim.predict(g, g.serverLevel(), eye, at, t, on, f, h.getLocation(), false); if (other != null && other != s && ok.test(other)) continue; }
-                return ship == null ? h : new FarSight.Aboard(h, ship.out(h.getLocation()), ship.out(h.getLocation()).subtract(ship.out(eye)).normalize());
+                return ship == null ? h : new FarSight.Aboard(h, ship.out(h.getLocation()), BlockPos.containing(ship.out(Vec3.atCenterOf(on))));
             } }
         return null;
     }

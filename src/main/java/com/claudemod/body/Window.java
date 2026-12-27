@@ -306,12 +306,14 @@ public final class Window {
     /** By hand, on that slot; "!" and why: it stayed with him; null: that was a tick's work, and there's more of it. A slot that takes nothing may still mark what's clicked on it, so the click is made and looked at. */
     static String into(ClaudeEntity g, AbstractContainerMenu m, String item, int at, int n) { return new Into(at, n).go(g, m, item, System.nanoTime()); }
     private static final class Into {
-        private final int at; private int left, had; private String was; Into(int at, int n) { this.at = at; left = n; }
+        private final int at, all; private int left, had; private String was; Into(int at, int n) { this.at = at; left = all = n; }
+        /** What goes in next: one that stacks with what's in there, else any, but never in exchange for what he has just put in. (Cod of three sizes: one for the other in the furnace, tick by tick, and none was ever done) */
+        private int next(ClaudeEntity g, AbstractContainerMenu m, String item) { ItemStack in = m.getSlot(at).getItem(); int s = in.isEmpty() ? -1 : mine(g, m, t -> Stacks.is(t, item) && ItemStack.isSameItemSameComponents(t, in)); return s >= 0 || !in.isEmpty() && left < all ? s : mine(g, m, item); }
         String go(ClaudeEntity g, AbstractContainerMenu m, String item, long since) {
             Slot to = m.getSlot(at); if (to.container == g.getInventory()) return "!slot " + at + " is your own pack"; if (was == null) { had = count(g, item); was = Stacks.say(to.getItem());
-                int own = mine(g, m, item); if (own >= 0 && left < m.getSlot(own).getItem().getCount() && to.hasItem() && !ItemStack.isSameItemSameComponents(to.getItem(), m.getSlot(own).getItem()) && to.mayPlace(m.getSlot(own).getItem()) && to.mayPickup(g)) { // (a part of a stack onto something else goes in whole, in exchange: so that comes out first)
+                int own = next(g, m, item); if (own >= 0 && left < m.getSlot(own).getItem().getCount() && to.hasItem() && !ItemStack.isSameItemSameComponents(to.getItem(), m.getSlot(own).getItem()) && to.mayPlace(m.getSlot(own).getItem()) && to.mayPickup(g)) { // (a part of a stack onto something else goes in whole, in exchange: so that comes out first)
                     if (!fits(g, to.getItem())) return "!slot " + at + " has " + was + " in it, and your pack has no room for that"; click(g, m, at, 0, ClickType.PICKUP); stow(g, m, at); } }
-            while (left > 0) { int src = mine(g, m, item); if (src < 0) break; int before = count(g, item); move(g, m, src, at, left); stow(g, m, src); int went = before - count(g, item); if (went <= 0) break; left -= went; if (left > 0 && Move.late(since, "putting " + item + " in slot " + at)) return null; }
+            while (left > 0) { int src = next(g, m, item); if (src < 0) break; int before = count(g, item); move(g, m, src, at, left); stow(g, m, src); int went = before - count(g, item); if (went <= 0) break; left -= went; if (left > 0 && Move.late(since, "putting " + item + " in slot " + at)) return null; }
             int went = had - count(g, item); String is = Stacks.say(to.getItem()); return went > 0 ? "put " + went + " " + item + " in slot " + at + (is.equals(was) ? ", which used it up" : "") : !is.equals(was) ? "slot " + at + " shows " + is + " now" : "!slot " + at + " doesn't take " + item + (to.hasItem() ? ", " + is + " is in it" : "") + takers(g, m, item);
         }
     }

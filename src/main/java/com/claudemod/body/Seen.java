@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -40,6 +41,7 @@ import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.Property;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /** What he has seen in one world: the cells, a bit each (all a way of his is made of). What stands in them the world itself says; only where that changed behind his back, what he saw there is kept. */
@@ -173,9 +175,16 @@ public final class Seen {
     }
 
     /** What he last saw in each cell of that box (as Picture.cells has them), in sight now or not; null: he never did, or it's too far off to tell. */
-    public BlockState[] kept(ServerLevel l, BlockPos a, BlockPos b) {
-        int w = b.getX() - a.getX() + 1, d = b.getZ() - a.getZ() + 1; BlockState[] out = new BlockState[w * d * (b.getY() - a.getY() + 1)];
-        for (int i = 0; i < out.length; i++) { BlockPos p = a.offset(i % w, i / (w * d), i / w % d); Was old = gone.get(p); if (has(p)) out[i] = old != null ? old.state : FarSight.there(l, p) ? l.getBlockState(p) : null; } return out;
+    public BlockState[] kept(ServerLevel l, BlockPos a, BlockPos b) { return kept(l.getChunkSource()::getChunkNow, a, b); }
+    BlockState[] kept(BiFunction<Integer, Integer, LevelChunk> land, BlockPos a, BlockPos b) {
+        int w = b.getX() - a.getX() + 1, d = b.getZ() - a.getZ() + 1; BlockState[] out = new BlockState[w * d * (b.getY() - a.getY() + 1)]; BlockPos.MutableBlockPos p = new BlockPos.MutableBlockPos(); LevelChunk c = null;
+        for (int i = 0; i < out.length; i++) { p.setWithOffset(a, i % w, i / (w * d), i / w % d); if (i % w == 0 || (p.getX() & 15) == 0) c = land.apply(p.getX() >> 4, p.getZ() >> 4); if (!has(p)) continue; Was old = gone.get(p); out[i] = old != null ? old.state : c != null ? c.getBlockState(p) : null; } return out;
+    }
+
+    /** What he knows of that box as of now, for another thread to ask. */
+    Seen part(BlockPos a, BlockPos b) {
+        Seen s = new Seen(new long[0]); BoundingBox box = BoundingBox.fromCorners(a, b); gone.forEach((p, w) -> { if (box.isInside(p)) s.gone.put(p, w); });
+        SectionPos.betweenClosedStream(a.getX() >> 4, a.getY() >> 4, a.getZ() >> 4, b.getX() >> 4, b.getY() >> 4, b.getZ() >> 4).mapToLong(SectionPos::asLong).forEach(q -> { long[] v = sections.get(q); if (v != null) s.sections.put(q, v); }); return s;
     }
 
     /** All but the bits. */

@@ -2,6 +2,7 @@ package com.claudemod.body;
 
 import com.claudemod.ClaudeMod;
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.life.FarSight;
 import com.claudemod.entity.life.Perception;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -81,23 +82,32 @@ public final class Picture {
 
     /** How much of the place round a design is in its picture, each way. */
     private static final int ROUND = 6;
+    /** How far a picture from above goes each way at most: four points of it for a block. */
+    private static final int FAR = 320;
     /**
      * A design (lines as `build` reads them) as if it stood there already, in the place round it: only what he sees from where he is or has seen, as he last saw it, and nothing where he hasn't. So it can be looked at from anywhere, and what he doesn't know of isn't in it.
-     * from: spots with ; between them; none: two opposite corners, a bit above it. to: where he looks; null: its middle. show gets the picture. Gives the words to it. On the server's thread, it sets nothing.
+     * from: spots with ; between them; none: two opposite corners, a bit above it; "above": straight down on the box `of` and the design, either of them alone will do. to: where he looks; null: its middle. show gets the picture. Gives the words to it. On the server's thread, it sets nothing.
      */
-    public static String plan(ClaudeEntity g, List<String> lines, String from, BlockPos to, Consumer<CompletableFuture<byte[]>> show) {
-        long t0 = System.nanoTime(); Map<BlockPos, BlockInput> cells; try { cells = Build.read(g.serverLevel(), lines); } catch (IllegalArgumentException e) { return "failed: " + e.getMessage(); }
-        if (cells.isEmpty()) return "failed: `plan` is a list of lines, like \"10 64 5 14 64 9 oak_planks\"."; BoundingBox in = BoundingBox.encapsulatingPositions(cells.keySet()).get(), box = in.inflatedBy(ROUND); long many = (long) box.getXSpan() * box.getYSpan() * box.getZSpan(); if (many > 1 << 16) return "failed: with " + ROUND + " blocks round it that's " + many + " cells, and a picture of a plan holds " + (1 << 16) + ": take a part of it.";
+    public static String plan(ClaudeEntity g, List<String> lines, String from, BlockPos to, BoundingBox of, Consumer<CompletableFuture<byte[]>> show) {
+        long t0 = System.nanoTime(); boolean above = from.trim().equalsIgnoreCase("above"); Map<BlockPos, BlockInput> cells; try { cells = Build.read(g.serverLevel(), lines); } catch (IllegalArgumentException e) { return "failed: " + e.getMessage(); }
+        if (cells.isEmpty() && !(above && of != null)) return "failed: " + (above ? "from above takes a box in `at` (x1 y1 z1 x2 y2 z2), a `plan`, or both." : "`plan` is a list of lines, like \"10 64 5 14 64 9 oak_planks\"."); BoundingBox in = cells.isEmpty() ? of : BoundingBox.encapsulatingPositions(cells.keySet()).get(), box = above && of != null ? BoundingBox.encapsulatingBoxes(List.of(in, of)).get() : in.inflatedBy(ROUND); long many = (long) box.getXSpan() * box.getYSpan() * box.getZSpan();
+        if (above && (many > 1 << 19 || Math.max(box.getXSpan(), box.getZSpan()) > FAR)) return "failed: that's " + box.getXSpan() + " x " + box.getYSpan() + " x " + box.getZSpan() + ", " + many + " cells; from above a picture holds " + (1 << 19) + ", and " + FAR + " blocks each way."; if (!above && many > 1 << 16) return "failed: with " + ROUND + " blocks round it that's " + many + " cells, and a picture of a plan holds " + (1 << 16) + ": take a part of it.";
         Vec3 mid = AABB.of(in).getCenter(), on = to == null ? mid : Vec3.atCenterOf(to); List<Vec3> eyes = new ArrayList<>(); double off = (new Vec3(in.getXSpan(), in.getYSpan(), in.getZSpan()).length() / 2 + 0.5) / Math.sin(Math.atan(V)); // (from there all of it is on the picture)
-        if (from.isEmpty()) for (int i = -1; i < 2; i += 2) eyes.add(mid.add(new Vec3(i, 0.8, i).normalize().scale(off)));
+        if (above) eyes.add(new Vec3(mid.x, box.maxY() + 2, mid.z)); else if (from.isEmpty()) for (int i = -1; i < 2; i += 2) eyes.add(mid.add(new Vec3(i, 0.8, i).normalize().scale(off)));
         else for (String s : from.split(";")) { var m = Hand.POINT.matcher(s.trim()); if (!m.matches()) return "failed: `from` is x y z, several with ; between them, not \"" + s.trim() + "\"."; double[] v = new double[3]; for (int i = 0; i < 3; i++) v[i] = Double.parseDouble(m.group(i + 1)); Vec3 e = s.contains(".") ? new Vec3(v[0], v[1], v[2]) : new Vec3(v[0] + 0.5, v[1] + 0.5, v[2] + 0.5); if (e.distanceTo(mid) > 128) return "failed: " + s.trim() + " is " + (int) e.distanceTo(mid) + " blocks from your plan, 128 at most."; eyes.add(e); }
         if (eyes.size() > 4) return "failed: " + eyes.size() + " spots in `from`, four at most in one picture.";
-        BlockPos a = new BlockPos(box.minX(), box.minY(), box.minZ()), b = new BlockPos(box.maxX(), box.maxY(), box.maxZ()); BlockState[] kept = Body.of(g).seen.kept(g.serverLevel(), a, b), drawn = new BlockState[kept.length]; cells.keySet().forEach(p -> drawn[in(a, b, p.getX(), p.getY(), p.getZ())] = joined(g.serverLevel(), cells, p));
+        BlockPos a = new BlockPos(box.minX(), box.minY(), box.minZ()), b = new BlockPos(box.maxX(), box.maxY(), box.maxZ()); var known = Body.of(g).seen.part(a, b); BlockState[] drawn = new BlockState[(int) many]; cells.keySet().forEach(p -> drawn[in(a, b, p.getX(), p.getY(), p.getZ())] = joined(g.serverLevel(), cells, p));
         List<Picture> views = eyes.stream().map(e -> new Picture(g, e, on.distanceToSqr(e) < 0.01 ? new Vec3(1, 0, 0) : on.subtract(e), box)).toList(); double ms = (System.nanoTime() - t0) / 1e6;
-        show.accept(cells(g, a, b).thenApplyAsync(now -> { long t1 = System.nanoTime(); for (int i = 0; i < now.length; i++) if (drawn[i] != null) now[i] = drawn[i]; else if (now[i] == null) now[i] = kept[i]; views.forEach(v -> v.plan = now); try { byte[] png = png(views); ClaudeMod.LOGGER.info("[Claude mind] a plan of {} cells drawn for him, from {} spots: {} ms, {} of the server's before that; {} KB (Picture.plan)", cells.size(), views.size(), (System.nanoTime() - t1) / 1_000_000, String.format("%.2f", ms), png.length >> 10); return png; } catch (IOException e) { throw new java.io.UncheckedIOException(e); } }, HAND));
+        show.accept(cells(g, a, b).thenApplyAsync(now -> { long t1 = System.nanoTime(); BlockState[] kept = known.kept(views.get(0)::chunk, a, b); for (int i = 0; i < now.length; i++) if (drawn[i] != null) now[i] = drawn[i]; else if (now[i] == null) now[i] = kept[i]; views.forEach(v -> v.plan = now); try { byte[] png = above ? png(views.get(0).above()) : png(views); ClaudeMod.LOGGER.info("[Claude mind] a plan of {} cells drawn for him, from {}: {} ms, {} of the server's before that; {} KB (Picture.plan)", cells.size(), above ? "above" : views.size() + " spots", (System.nanoTime() - t1) / 1_000_000, String.format("%.2f", ms), png.length >> 10); return png; } catch (IOException e) { throw new java.io.UncheckedIOException(e); } }, HAND));
+        if (above) return "(The picture: straight down on " + a.getX() + " " + a.getY() + " " + a.getZ() + " to " + b.getX() + " " + b.getY() + " " + b.getZ() + ", north at the top, each block a square of " + scale(box) + " points. The lines run along the west and the north side of the blocks whose x or z stands at the edge, every " + step(box) + ". Of each spot the topmost thing in that box that you see or have seen; black: you haven't, or it's too far from you to tell. As by day." + (cells.isEmpty() ? "" : " Your plan of " + cells.size() + " cells is in it as if it stood there; nothing is set.") + (FarSight.aboard(g, g.serverLevel()).isEmpty() ? "" : " Ships don't show in it.") + ")";
         String[] where = eyes.size() == 1 ? new String[] {""} : eyes.size() == 2 ? new String[] {"left ", "right "} : new String[] {"top left ", "top right ", "bottom left ", "bottom right "}; List<String> says = new ArrayList<>(); for (int i = 0; i < eyes.size(); i++) says.add(where[i] + "from " + say(eyes.get(i)));
         return "(The picture: your plan of " + cells.size() + " cells as if it stood there, " + String.join(", ", says) + ", towards " + say(on) + ". Round it, " + ROUND + " blocks each way, what you see or have seen of the place; where you haven't, it's empty. As by day. Nothing is set.)";
     }
+    private static int scale(BoundingBox b) { return Mth.clamp(1280 / Math.max(b.getXSpan(), b.getZSpan()), 4, 16); }
+    /** From one line to the next, far enough apart for the numbers. */
+    private static int step(BoundingBox b) { int n = 10; while (n * scale(b) < DIGIT * edge(b) + DIGIT) n *= 2; return n; }
+    /** The most digits a number at the edge has. */
+    private static int edge(BoundingBox b) { return java.util.stream.IntStream.of(b.minX(), b.maxX(), b.minZ(), b.maxZ()).map(n -> ("" + n).length()).max().getAsInt(); }
     private static String say(Vec3 v) { return Math.round(v.x * 10) / 10.0 + " " + Math.round(v.y * 10) / 10.0 + " " + Math.round(v.z * 10) / 10.0; }
     /** A fence, a pane or a wall joined to what the design has beside it: by its line alone it's a post. shortcut: a stair's corner stays straight and what stands there already isn't joined to, the game asks the world for those; when a picture misleads him by it. */
     private static BlockState joined(ServerLevel l, Map<BlockPos, BlockInput> cells, BlockPos p) {
@@ -108,7 +118,7 @@ public final class Picture {
 
     /** Someone or something there, as it stood. four: an animal on four legs (by its build: a bird is narrow for its height). worn: head, chest, legs, feet, main hand, off hand. */
     private record Seen(Vec3 at, float turned, float wide, float high, ItemStack own, ItemStack[] worn, boolean person, boolean alive, boolean four, boolean unseen) { }
-    private final ServerLevel level; private final Vec3 eye, front, right, up; private final LevelChunk[] land; private final int r, cx, cz, minY, maxY; private double reach; private final List<Seen> seen = new ArrayList<>();
+    private final ServerLevel level; private Vec3 eye; private final Vec3 front, right, up; private final LevelChunk[] land; private final int r, cx, cz, minY, maxY; private double reach; private final List<Seen> seen = new ArrayList<>();
     private final LayerLightEventListener sun, lamps; private final float[] light = new float[256 * 3], fog, dome; private final double from, to, time; private final boolean round, open, wetEye;
 
     /** way: where he looks; null: only the land, for its cells. */
@@ -196,8 +206,25 @@ public final class Picture {
     private byte[] draw() throws IOException { return png(List.of(this)); }
     /** Two of them side by side, the next two under them. */
     private static byte[] png(List<Picture> views) throws IOException {
-        paints(); int n = views.size(); BufferedImage out = new BufferedImage(W * Math.min(n, 2), H * ((n + 1) / 2), BufferedImage.TYPE_INT_RGB); for (int i = 0; i < n; i++) views.get(i).draw(out, i % 2 * W, i / 2 * H);
+        paints(); int n = views.size(); BufferedImage out = new BufferedImage(W * Math.min(n, 2), H * ((n + 1) / 2), BufferedImage.TYPE_INT_RGB); for (int i = 0; i < n; i++) views.get(i).draw(out, i % 2 * W, i / 2 * H); return png(out);
+    }
+    private static byte[] png(BufferedImage out) throws IOException {
         ByteArrayOutputStream png = new ByteArrayOutputStream(); javax.imageio.ImageIO.write(out, "png", png); return png.toByteArray();
+    }
+    private static final int DIGIT = 12, TOP = 20;
+    /** Its box from straight above, every line down: a block is as big at the edge as in the middle. North is up. */
+    private BufferedImage above() {
+        paints(); java.util.Arrays.fill(fog, 0); BoundingBox b = BoundingBox.fromCorners(low, high); int k = scale(b), step = step(b), side = DIGIT * edge(b); BufferedImage out = new BufferedImage(side + b.getXSpan() * k, TOP + b.getZSpan() * k, BufferedImage.TYPE_INT_RGB);
+        for (int j = 0; j < b.getZSpan() * k; j++) for (int i = 0; i < b.getXSpan() * k; i++) {
+            eye = new Vec3(low.getX() + (i + 0.49) / k, high.getY() + 2, low.getZ() + (j + 0.49) / k); /* (0.49: never right on the edge of a box) */ int c = line(0, -1, 0); boolean x = i % k == 0 && (low.getX() + i / k) % step == 0, z = j % k == 0 && (low.getZ() + j / k) % step == 0;
+            out.setRGB(side + i, TOP + j, x || z ? (c >> 1 & 0x7F7F7F) + ((c >> 8 & 255) < 128 ? 0x7F7F7F : 0) : c); if (x && j == 0) number(out, side + i, low.getX() + i / k); if (z && i == 0) number(out, -1 - j, low.getZ() + j / k); }
+        return out;
+    }
+    /** Three points by five a digit, three times as big. (No letters of Java's: a server's machine may have none) */
+    private static final int[] DIGITS = {0b111101101101111, 0b010110010010111, 0b111001111100111, 0b111001111001111, 0b101101111001001, 0b111100111001111, 0b111100111101111, 0b111001001001001, 0b111101111101111, 0b111101111001111, 0b000000111000000};
+    /** at: how far along the top edge; below nothing: down the left one. */
+    private static void number(BufferedImage out, int at, int n) {
+        String s = "" + n; for (int i = 0; i < s.length() * 9 * 15; i++) { int d = i / 135, x = i % 9, y = i / 9 % 15, px = Math.max(at, 0) + d * DIGIT + x, py = (at < 0 ? TOP - 1 - at : 2) + y; if ((DIGITS[s.charAt(d) == '-' ? 10 : s.charAt(d) - '0'] >> 14 - (y / 3 * 3 + x / 3) & 1) != 0 && px < out.getWidth() && py < out.getHeight()) out.setRGB(px, py, 0xFFFFFF); }
     }
     private void draw(BufferedImage out, int left, int top) {
         seen.forEach(this::figure);

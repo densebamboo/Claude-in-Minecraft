@@ -639,7 +639,7 @@ public final class Reflex {
     private boolean solid(BlockPos c) { return !p.level().getBlockState(c).getCollisionShape(p.level(), c).isEmpty(); }
     private boolean stands(BlockPos c) { var s = p.level().getBlockState(c); return !solid(c) && !solid(c.above()) && solid(c.below()) && p.level().getFluidState(c).isEmpty() && !s.is(net.minecraft.tags.BlockTags.FIRE) && !s.is(Blocks.POWDER_SNOW) && !p.level().getBlockState(c.below()).is(Blocks.MAGMA_BLOCK); }
     /** What fills part of the cell he's in keeps him from leaving it on that side: a slab over his eyes, a door beside him. */
-    private boolean shut(BlockPos in, Direction d) { Vec3 at = in.equals(BlockPos.containing(p.getEyePosition())) ? p.getEyePosition() : p.position().add(0, 0.01, 0); return p.level().getBlockState(in).getCollisionShape(p.level(), in, net.minecraft.world.phys.shapes.CollisionContext.of(p)).clip(at, at.relative(d, 1), in) != null; }
+    private boolean shut(BlockPos in, Direction d) { Vec3 at = in.equals(BlockPos.containing(p.getEyePosition())) ? p.getEyePosition() : p.position().add(0, 0.01, 0); var hit = p.level().getBlockState(in).getCollisionShape(p.level(), in, net.minecraft.world.phys.shapes.CollisionContext.of(p)).clip(at, at.relative(d, 1), in); return hit != null && !hit.isInside(); } // (one he's in the middle of doesn't hold him)
     /** The next step of the shortest way from there to such a cell, the way through such cells, all of them seen; null: none that near. `steps`: how many. */
     private Vec3 way(BlockPos a, int max, Predicate<BlockPos> through, Predicate<BlockPos> goal) {
         Way known = new Way(p); Map<BlockPos, BlockPos> back = new HashMap<>(); java.util.ArrayDeque<BlockPos> q = new java.util.ArrayDeque<>(); back.put(a, a); q.add(a);

@@ -115,6 +115,11 @@ public final class Shown {
         }
         if (t instanceof ListTag l) { List<String> parts = new ArrayList<>(); for (Tag x : l) { String v = say(x, closed); if (!v.isEmpty()) parts.add(v); } return parts.isEmpty() ? "" : "[" + String.join(", ", parts) + "]"; }
         if (t instanceof net.minecraft.nbt.IntArrayTag a) return a.isEmpty() || a.size() > 54 || java.util.Arrays.stream(a.getAsIntArray()).anyMatch(i -> Math.abs((long) i) >= 1_000_000) ? "" : java.util.Arrays.toString(a.getAsIntArray()); // (how many lie in each place, 86 iron on a barrel's face)
-        return t instanceof NumericTag n ? String.valueOf(n.getAsNumber()) : t.getId() == Tag.TAG_STRING ? t.getAsString().replaceAll("^\"(.*)\"$", "$1") : "";
+        return t instanceof NumericTag n ? String.valueOf(n.getAsNumber()) : t.getId() == Tag.TAG_STRING ? words(t.getAsString().replaceAll("^\"(.*)\"$", "$1")) : "";
+    }
+    /** A sentence as the game writes one down, {"translate":...}: read as his screen would show it. */
+    private static String words(String s) {
+        if (!s.startsWith("{\"")) return s;
+        try { return net.minecraft.network.chat.ComponentSerialization.CODEC.parse(com.mojang.serialization.JsonOps.INSTANCE, com.google.gson.JsonParser.parseString(s)).result().map(c -> c.getString().replaceAll("\\s+", " ").trim()).orElse(s); } catch (com.google.gson.JsonParseException e) { return s; }
     }
 }

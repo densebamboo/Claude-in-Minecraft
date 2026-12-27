@@ -66,6 +66,7 @@ public final class ShownStages {
         CompanionStages.check(f.contains("beef") && s.contains("Smeltery this way"), "the beef on the fire or the words on the sign: " + how);
         CompanionStages.check(w.contains("haven't seen") && !w.contains("Stress"), "a mill behind a wall: " + how);
         CompanionStages.check(byName.contains("Stress: 8 of 64") && !byName.contains(at(hid)), "a look for it by name: " + how);
+        CompanionStages.check(m.contains("Why: 3/8 players sleeping") && m.contains("Mode: {odd}"), "a sentence it carries, as the game writes one down: " + how);
         CompanionStages.check(m.contains("Counts: [86, 0, 12]"), "how many of each, a row of bare numbers, isn't in what it shows: " + how);
         CompanionStages.check(wheat.contains("wheat shown by othermod:ember_mill at " + at(mill)) && wheat.contains("86") && !wheat.contains(at(hid)), "a look for what lies on a block in his sight: " + wheat);
         CompanionStages.check(!gem.contains(at(box)) && !gem.contains(at(pot)), "a look for what's shut away in one: " + gem);

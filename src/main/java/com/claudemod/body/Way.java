@@ -67,11 +67,11 @@ final class Way {
     }
     /** What his hands may do on the way, and with how many blocks; falls: how many more that are only good straight up. full: what he backs off from. lost: ticks this walk has taken so far without getting him nearer; vain: how many times the straight line that was; idle: ticks since he was last nearer to it than ever. */
     record Hands(boolean foot, int blocks, int falls, double lost, double vain, double idle, List<Shy> full) { }
-    /** One he keeps off from. price: in ticks, what it costs him to come as near as `off`, and out from there the less the farther (half at twice that). Without end (he backs off from it): no step nearer than `off`, unless it leads away. */
+    /** One he keeps off from. price: in ticks, what it costs him to come as near as `off`, and out from there the less the farther (half at twice that). Without end (he backs off from it): no step nearer than `off`, unless it leads away; off below 0: none that goes into the box, or further in. */
     record Shy(AABB box, double off, double price) { }
     /** What it costs him to go straight from a to b past them. shortcut: walls between don't count; that's a detour of a few blocks round one that couldn't get at him. */
     private static double past(List<Shy> all, Vec3 a, Vec3 b) {
-        double sum = 0; for (Shy f : all) { Vec3 c = f.box.getCenter(), ab = b.subtract(a); double from = a.distanceTo(c), to = b.distanceTo(c); if (f.price == Double.POSITIVE_INFINITY) { if (to < f.off && to < from) return f.price; continue; }
+        double sum = 0; for (Shy f : all) { Vec3 c = f.box.getCenter(), ab = b.subtract(a); double from = a.distanceTo(c), to = b.distanceTo(c); if (f.price == Double.POSITIVE_INFINITY) { if (f.off < 0 ? f.box.clip(a, b).isPresent() || f.box.contains(b) && to < from : to < f.off && to < from) return f.price; continue; }
             to = a.add(ab.scale(Math.clamp(c.subtract(a).dot(ab) / Math.max(1e-6, ab.lengthSqr()), 0, 1))).distanceTo(c); sum += f.price * (f.off / Math.max(f.off, to) - f.off / Math.max(f.off, from)); } return sum;
     }
     /** A step up where that one stands: on the level he pushes past a mob, here it holds him where he jumps. */

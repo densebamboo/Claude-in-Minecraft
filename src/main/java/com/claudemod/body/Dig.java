@@ -86,7 +86,7 @@ final class Dig implements Move {
             if (dry) walk.known(true); // (it can be dug: nothing to go and look for)
             End e = walk.tick(g, k); k.airs = Math.max(k.airs, airs(g)); if (e != null) all = walk.all; if (e == null || e.ok()) return null; boolean lasts = dry || deep && (secs(g) <= g.getMaxAirSupply() / 20 || !Body.of(g).reflex.breathes() || MobEffectUtil.hasWaterBreathing(g));
             if (near && wet(g) && !lasts) { near = false; walk = null; return null; } // (no ground he knows of, and one breath doesn't do: he looks further)
-            if (!deep || afloat) return e;
+            if (!deep || afloat) return front == null ? e : End.cant(e.says() + "; the " + Way.name(g.level().getBlockState(front)) + " at " + Job.xyz(front) + " is in front of it, and that one stays till you `dig` it by name");
             // no ground for it anywhere: afloat, then. That it takes long is his to weigh; only what the game doesn't give is a no. (Death 5 of 12-23: "no sight" of his own block, right before him under water, and he hung there till he was dead)
             if (!lasts) return End.cant("there's no ground to stand on for the " + Way.name(was) + " at " + Job.xyz(at) + ", and afloat under water it takes about " + secs(g) + " s: one breath lasts " + g.getMaxAirSupply() / 20);
             afloat = true; walk = null; Body.why(g, "there's no ground to stand on for it, so you dig it afloat: about " + secs(g) + " s", "{} afloat, {} s: {} (Dig.tick)", now(), secs(g), e.says()); return null;
@@ -120,7 +120,11 @@ final class Dig implements Move {
     private boolean floats(ClaudeEntity g, Vec3 v) { BlockPos p = foot(v); return was != null && g.level().getFluidState(p).is(FluidTags.WATER) && g.level().getBlockState(p.below()).getCollisionShape(g.level(), p.below()).isEmpty() && drifts(g, under(g, v)) > 50; }
     private static BlockPos foot(Vec3 v) { return BlockPos.containing(v.x, v.y + 0.62 /* (his eyes a block over that: at the surface his feet bob into the cell below, and two minutes long he saw no furnace right in front of him) */, v.z); }
     private static boolean under(ClaudeEntity g, Vec3 v) { BlockPos p = foot(v).above(); return g.level().getFluidState(p).is(FluidTags.WATER) || !g.level().getBlockState(p).getCollisionShape(g.level(), p).isEmpty(); /* (or rock over him: he lies flat there, his eyes under) */ }
-    private boolean sees(ClaudeEntity g, Vec3 eye) { return sight(g, eye, at) != null || through(g, eye, at) != null; }
+    private boolean sees(ClaudeEntity g, Vec3 eye) {
+        if (sight(g, eye, at) != null || through(g, eye, at) != null) return true; Vec3 to = Vec3.atCenterOf(at); if (eye.distanceTo(to) > g.blockInteractionRange()) return false;
+        BlockPos in = clip(g, eye, to).getBlockPos(); if (!in.equals(at) && Owners.light(g.level(), in, g.level().getBlockState(in))) front = in; return false;
+    }
+    /** Gone at a touch, and in the way at a spot he looked at. */ private BlockPos front;
     /** Right by it, in rock he digs out to stand there: then he sees it. */
     private boolean bares(ClaudeEntity g, Vec3 v) { BlockPos p = BlockPos.containing(v.x, v.y + 0.5, v.z); return at.distSqr(p) <= 1 && (g.level().getBlockState(p).isCollisionShapeFullBlock(g.level(), p) || g.level().getBlockState(p.above()).isCollisionShapeFullBlock(g.level(), p.above())); }
     private String no(ClaudeEntity g, BlockState s) {
@@ -133,11 +137,11 @@ final class Dig implements Move {
         if ((poor == null || !poor.contains(at)) && com.claudemod.mind.Mind.of(g).warned("gives nothing " + Job.xyz(at))) { if (poor != null) goes.add(s.getBlock()); return null; } if (poor != null) poor.add(at);
         ItemStack b = g.getInventory().getItem(pick(g, s, null, Order.NONE)); return (says ? "the " + Way.name(s) + " at " + Job.xyz(at) + " still stands: " : Way.name(s) + ", ") + "with " + (t.isEmpty() ? "a bare hand" : "your " + Job.id(t.getItem())) + " it gives nothing, " + (gets(s, b) ? "your " + Job.id(b.getItem()) + " gets what's in it" : "and nothing on you gets what's in it") + ". The same call again and it goes all the same";
     }
-    /** Only leaves, grass or snow between him and it, as thin as his hand goes through: the first of them, to go before it. */
+    /** Only leaves, grass or snow between him and it, as thin as his hand goes through: the first of them, to go before it. (Not what somebody grows or has put there. 12-26, main: the foot of a sugar cane went for the one behind it, and nobody had named it) */
     static BlockHitResult through(ClaudeEntity g, Vec3 eye, BlockPos at) {
         Vec3 to = Vec3.atCenterOf(at); if (eye.distanceTo(to) > g.blockInteractionRange()) return null; BlockHitResult[] first = {null};
         return BlockGetter.traverseBlocks(eye, to, g.level(), (l, p) -> { BlockState s = l.getBlockState(p); BlockHitResult h = s.getShape(l, p, CollisionContext.of(g)).clip(eye, to, p.immutable()); if (h == null) return null; if (first[0] == null) first[0] = h;
-            return p.equals(at) ? Optional.of(first[0]) : (s.is(BlockTags.LEAVES) || s.canBeReplaced() || Owners.light(l, p, s)) && Body.stays(g, p.immutable()) == null ? null : Optional.<BlockHitResult>empty(); }, l -> Optional.<BlockHitResult>empty()).filter(h -> Keys.before(g, eye, h.getLocation()) == null).orElse(null);
+            return p.equals(at) ? Optional.of(first[0]) : (s.is(BlockTags.LEAVES) || s.canBeReplaced()) && Body.stays(g, p.immutable()) == null ? null : Optional.<BlockHitResult>empty(); }, l -> Optional.<BlockHitResult>empty()).filter(h -> Keys.before(g, eye, h.getLocation()) == null).orElse(null);
     }
     private String dropped(ClaudeEntity g) {
         var l = new java.util.LinkedHashMap<String, Integer>(); drops(g).forEach(i -> l.merge(com.claudemod.director.Knowledge.id(i.getItem()), i.getItem().getCount(), Integer::sum));

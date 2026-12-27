@@ -507,6 +507,7 @@ final class PackTry {
             /setblock ~2 ~ ~ white_banner{CustomName:'"Home"'}
             use block ~2 ~ ~ with filled_map
             looks around => The map in your hand: x -?\\d+ to -?\\d+, z .*On it: banner white "Home" at about x
+            look {"at":"me"} => The map in your hand: x -?\\d+ to -?\\d+, z .*On it: banner white "Home" at about x
             /clear @s filled_map
             /setblock ~2 ~ ~ loom
             /give @s white_banner

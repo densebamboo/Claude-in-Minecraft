@@ -573,6 +573,7 @@ public final class Tools {
         b.append("\nPlaces: ").append(places.isEmpty() ? "none of your own yet" : String.join("; ", places)).append(".").append(boxes(g)).append(back(g));
         Job j = Job.on(g); b.append("\nYour hands: ").append(j == null ? "free" : "on job " + j.id + " (" + j.what + "), " + (g.tickCount - j.began) / 20 + " s so far").append(m.follow == null ? "" : "; going along with " + name(g, m.follow)).append(".").append(m.lookout.names().isEmpty() ? "" : " Watching for: " + m.lookout.names() + ".");
         if (!g.getMainHandItem().isEmpty()) b.append(com.claudemod.director.ClientEcho.offer(g, g.getMainHandItem().getItem()));
+        String hud = com.claudemod.body.Hud.now(g); if (!hud.isEmpty()) b.append("\n").append(hud);
         if (!m.notes.isEmpty()) b.append("\nOn your list: ").append(m.notes.size()).append(m.notes.size() == 1 ? " line" : " lines").append(" (`note` with nothing reads it)."); b.append(Broken.open(g)); String left = Broken.left(g, false); if (!left.isEmpty()) b.append("\n").append(left); String win = Hands.describe(g); return win.isEmpty() ? b.toString() : b.append("\n").append(win).toString();
     }
 

@@ -105,6 +105,7 @@ public final class Mind {
         Mind m = this; ClaudeEntity c = g; String who = from.getGameProfile().getName();
         m.heard.add(new Line(who, words, c.tickCount)); if (m.heard.size() > 200) m.heard.remove(0); talked(who + ": ", words);
         com.claudemod.entity.life.Perception.glance(c); String at = Tools.gaze(c, from), tag = at == null ? Whereabouts.tag(c, from) : null; Whereabouts.toldLook(c, from, at); // (he turns to whoever speaks)
+        if (at != null && (at.startsWith("the ") || at.startsWith("a block at "))) { var q = BOX.matcher(at); if (q.find()) said.add(new Note("day " + (c.level().getDayTime() / 24000 + 1) + ", " + who + ", looking at " + at + ": \"" + esc(words) + "\"", net.minecraft.core.GlobalPos.of(c.level().dimension(), corner(q, 1)), false)); }
         m.turn(from.getUUID(), null); m.person = true; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + (tag == null ? "" : " (you see only " + tag + ")") + " says" + (directed ? " to you" : "") + ": \"" + esc(words) + "\"", wakes(from));
         String no = m.talk().gone(); if (no != null) from.sendSystemMessage(Component.literal(g(c) + " can't think or answer " + no + ".").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
@@ -348,10 +349,24 @@ public final class Mind {
     /** Of the lines in his chat, how many were there when his conversation began or was last cut: those he no longer has. And which of them came back to him this session. */
     private int had; private final Set<String> recalled = new HashSet<>();
     /** His conversation starts from nothing. */
-    void blank() { cards.clear(); had = chat().size(); }
+    void blank() { cards.clear(); had = chat().size(); old = said.size(); }
     private List<String> chat() { try { return com.claudemod.body.Hud.chat(g); } catch (java.io.UncheckedIOException e) { ClaudeMod.LOGGER.warn("[Claude mind] his chat can't be read: {} (Mind.chat)", e.toString()); return List.of(); } }
     private static final java.util.regex.Pattern PLACE = java.util.regex.Pattern.compile("(-?\\d+(?:\\.\\d+)?) (-?\\d+(?:\\.\\d+)?) (-?\\d+(?:\\.\\d+)?)");
     private static final java.util.regex.Pattern LINE = java.util.regex.Pattern.compile("(\\d\\d-\\d\\d \\d\\d:\\d\\d):\\d\\d (\\w+)(?: whispers to you)?: (.*)");
+    /** What others said while they looked at a block, with the day, and where that is; and how many of those were there already, as `had`. shortcut: all of them stay, some 8 an hour; the oldest go once that's thousands. */
+    private final List<Note> said = new ArrayList<>(); private int old;
+    private static final java.util.regex.Pattern BOX = java.util.regex.Pattern.compile("(?<![-\\d.])(-?\\d+) (-?\\d+) (-?\\d+)(?: (-?\\d+) (-?\\d+) (-?\\d+))?(?![\\d.])");
+    private static BlockPos corner(java.util.regex.Matcher m, int i) { return new BlockPos(Integer.parseInt(m.group(i)), Integer.parseInt(m.group(i + 1)), Integer.parseInt(m.group(i + 2))); }
+    /**
+     * What was said of a spot where that call sets or breaks something, or two blocks beside it, and he no longer has in his conversation: word for word, each line once a session, the newest twelve (as many as one job brought at most in 50 hours of the coop world; 4 an hour).
+     * (Main, 12-26 20:11: a bridge over a pool he'd been told 250 days before to leave to them. His list had it that the pool stays, and it does under a bridge; the lines said there had him stop, 8 of 8, without them 0 of 8. Stage 3576.) shortcut: not for a `routine`'s own calls; and it goes by where they looked, so an answer to a question of his may lie at another spot, without the question.
+     */
+    private String there(Call c) {
+        if (old == 0 || !Set.of("build", "place", "dig", "tunnel").contains(c.name)) return ""; List<net.minecraft.world.level.levelgen.structure.BoundingBox> at = new ArrayList<>(); List<String> out = new ArrayList<>();
+        for (var m = BOX.matcher(c.in.toString()); m.find(); ) at.add(net.minecraft.world.level.levelgen.structure.BoundingBox.fromCorners(corner(m, 1), corner(m, m.group(4) == null ? 1 : 4)).inflatedBy(2));
+        for (int i = Math.min(old, said.size()) - 1; i >= 0 && out.size() < 12; i--) { Note n = said.get(i); if (n.at.dimension() == g.level().dimension() && at.stream().anyMatch(b -> b.isInside(n.at.pos())) && recalled.add(plain(n.text.substring(n.text.indexOf(": \""))))) out.add(0, n.text); }
+        return out.isEmpty() ? "" : " Said there before: " + String.join("; ", out) + ".";
+    }
     /**
      * What others wrote of a thing he names in that call, itself or the place where he saw it, and he no longer has in his conversation: the newest line about it, two things at most, each line once a session. A thing goes by what's written on it, by its id, and by the last word of both ("drill"), one or many ("shelves").
      * (Told on 12-23 to save the cooked rice for recipes, he took it for a meal on 12-26: one of 35 shortenings had dropped it. Told twice what a drill does, he had it in a line of his list that he crossed out for something else in it. Stage 3498.) shortcut: reads the whole file each time, fine to some 10,000 lines; then keep them in memory.
@@ -420,14 +435,14 @@ public final class Mind {
         var t = new net.minecraft.nbt.CompoundTag(); var fire = new net.minecraft.nbt.CompoundTag(); cooking.forEach((p, s) -> { var in = fire.getCompound(p.dimension().location().toString()); in.putString(p.pos().asLong() + "", s); fire.put(p.dimension().location().toString(), in); });
         kinds.forEach((w, m) -> { var saw = new net.minecraft.nbt.CompoundTag(); m.forEach((b, p) -> saw.putLong(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b).toString(), p.asLong())); var c = t.getCompound(w.location().toString()); c.put("saw", saw); t.put(w.location().toString(), c); });
         places.forEach((w, l) -> { var all = new net.minecraft.nbt.ListTag(); for (Place p : l) { var o = new net.minecraft.nbt.CompoundTag(); o.putString("what", p.what); o.putLong("at", p.at.asLong()); o.putBoolean("his", p.his); all.add(o); } var c = t.getCompound(w.location().toString()); c.put("places", all); t.put(w.location().toString(), c); });
-        var own = new net.minecraft.nbt.ListTag(); for (Note n : notes) if (!n.everywhere) { var o = new net.minecraft.nbt.CompoundTag(); o.putString("text", n.text); if (n.at != null) { o.putString("in", n.at.dimension().location().toString()); o.putLong("at", n.at.pos().asLong()); } own.add(o); }
         var shops = new net.minecraft.nbt.ListTag(); for (Stall s : stalls) { var o = new net.minecraft.nbt.CompoundTag(); o.putString("who", s.who); var rows = new net.minecraft.nbt.ListTag(); for (String r : s.rows) rows.add(net.minecraft.nbt.StringTag.valueOf(r)); o.put("rows", rows); shops.add(o); }
-        t.put("stalls", shops); t.put("notes", own); t.put("cooking", fire); var talk = new net.minecraft.nbt.ListTag(); for (String s : since) talk.add(net.minecraft.nbt.StringTag.valueOf(s)); t.put("since", talk); return t;
+        t.put("stalls", shops); t.put("notes", keep(notes)); t.put("said", keep(said)); t.put("cooking", fire); var talk = new net.minecraft.nbt.ListTag(); for (String s : since) talk.add(net.minecraft.nbt.StringTag.valueOf(s)); t.put("since", talk); return t;
     }
+    private static net.minecraft.nbt.ListTag keep(List<Note> l) { var own = new net.minecraft.nbt.ListTag(); for (Note n : l) if (!n.everywhere) { var o = new net.minecraft.nbt.CompoundTag(); o.putString("text", n.text); if (n.at != null) { o.putString("in", n.at.dimension().location().toString()); o.putLong("at", n.at.pos().asLong()); } own.add(o); } return own; }
     public void back(net.minecraft.nbt.CompoundTag t) {
-        for (var x : t.getList("notes", 10)) { var o = (net.minecraft.nbt.CompoundTag) x; notes.add(new Note(o.getString("text"), o.contains("at") ? net.minecraft.core.GlobalPos.of(world(o.getString("in")), BlockPos.of(o.getLong("at"))) : null, false)); } for (var x : t.getList("since", 8)) since.add(x.getAsString());
+        for (String k : List.of("notes", "said")) for (var x : t.getList(k, 10)) { var o = (net.minecraft.nbt.CompoundTag) x; (k.equals("said") ? said : notes).add(new Note(o.getString("text"), o.contains("at") ? net.minecraft.core.GlobalPos.of(world(o.getString("in")), BlockPos.of(o.getLong("at"))) : null, false)); } for (var x : t.getList("since", 8)) since.add(x.getAsString());
         for (var x : t.getList("stalls", 10)) { var o = (net.minecraft.nbt.CompoundTag) x; stalls.add(new Stall(o.getString("who"), new ArrayList<>(o.getList("rows", 8).stream().map(net.minecraft.nbt.Tag::getAsString).toList()))); }
-        for (String k : t.getAllKeys()) { if (k.equals("notes") || k.equals("since") || k.equals("stalls")) continue; var c = t.getCompound(k); if (k.equals("cooking")) { for (String w : c.getAllKeys()) for (String p : c.getCompound(w).getAllKeys()) cooking.put(net.minecraft.core.GlobalPos.of(world(w), BlockPos.of(Long.parseLong(p))), c.getCompound(w).getString(p)); continue; }
+        for (String k : t.getAllKeys()) { if (List.of("notes", "said", "since", "stalls").contains(k)) continue; var c = t.getCompound(k); if (k.equals("cooking")) { for (String w : c.getAllKeys()) for (String p : c.getCompound(w).getAllKeys()) cooking.put(net.minecraft.core.GlobalPos.of(world(w), BlockPos.of(Long.parseLong(p))), c.getCompound(w).getString(p)); continue; }
             var saw = c.getCompound("saw"); var m = kinds.computeIfAbsent(world(k), w -> new java.util.HashMap<>()); for (String b : saw.getAllKeys()) net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.parse(b)).ifPresent(x -> m.put(x, BlockPos.of(saw.getLong(b)))); // (a mod that's gone took its blocks along)
             for (var x : c.getList("places", 10)) { var o = (net.minecraft.nbt.CompoundTag) x; places.computeIfAbsent(world(k), w -> new ArrayList<>()).add(new Place(o.getString("what"), BlockPos.of(o.getLong("at")), o.getBoolean("his"))); } }
     }
@@ -566,7 +581,7 @@ public final class Mind {
     }
     void answer(Call c, String text, String status) {
         if (c.name.equals("wait")) text += hands != null && hands.job != null ? " Job " + hands.job.id + " (" + hands.job.what + ") goes on." : line.isEmpty() ? " No call of yours is running." : ""; // (12-24, 14:00:32: his fight in the End was over, he waited on for it, and three minutes later she sat 14 off with nobody at her. Stages 2958, 3149)
-        text = com.claudemod.body.Mods.icons(text + recall(c)); owed.remove(c.id); ClaudeMod.LOGGER.info("[Claude mind] {} -> {}{}", c.says(), status == null ? "" : "(" + status + ") ", hush(text).replace("\n", " // "));
+        text = com.claudemod.body.Mods.icons(text + there(c) + recall(c)); owed.remove(c.id); ClaudeMod.LOGGER.info("[Claude mind] {} -> {}{}", c.says(), status == null ? "" : "(" + status + ") ", hush(text).replace("\n", " // "));
         if (!List.of("wait", "report").contains(c.name)) lately.put(c.id, first(c.says()) + " -> " + first(hush(text)));
         if (c.loose) event("[body] " + text, true); else talk.answer(c, text, status);
     }

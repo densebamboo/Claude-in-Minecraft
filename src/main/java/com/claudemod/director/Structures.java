@@ -54,12 +54,13 @@ public final class Structures {
         var reg = level.registryAccess().registryOrThrow(Registries.STRUCTURE);
         BoundingBox column = new BoundingBox(cx << 4, level.getMinBuildHeight(), cz << 4, (cx << 4) + 15, level.getMaxBuildHeight(), (cz << 4) + 15);
         List<Piece> out = new ArrayList<>();
-        for (StructureStart st : level.structureManager().startsForStructure(new ChunkPos(cx, cz), s -> true)) {
+        var from = level.getChunk(cx, cz).getAllReferences(); java.util.function.Predicate<Structure> there = s -> from.get(s).longStream().allMatch(c -> com.claudemod.entity.life.FarSight.there(level, ChunkPos.getX(c), ChunkPos.getZ(c))); // (one that begins in land that isn't in yet: asked again once it is. The server fetched that land for it, 6.4 s in one tick, main 12-26 07:27)
+        for (StructureStart st : level.structureManager().startsForStructure(new ChunkPos(cx, cz), there)) {
             var key = reg.getKey(st.getStructure());
             if (key == null) continue;
             for (StructurePiece p : st.getPieces()) { BoundingBox b = p.getBoundingBox(); if (b.intersects(column)) out.add(new Piece(key.getPath(), new BoundingBox(b.minX(), b.minY(), b.minZ(), b.maxX(), b.maxY(), b.maxZ()), p instanceof net.minecraft.world.level.levelgen.structure.PoolElementStructurePiece pe ? pe.getElement().toString() : "", p)); }
         }
-        chunkPieces.put(k, out);
+        if (from.keySet().stream().allMatch(there)) chunkPieces.put(k, out);
         return out;
     }
     /** The pieces (generated, and a test's own) with any part within r of at, each once. */

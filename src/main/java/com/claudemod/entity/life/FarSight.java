@@ -616,14 +616,14 @@ public final class FarSight {
         int w = dense ? DENSE_W : FAN_W, hh = dense ? DENSE_H : FAN_H;
         double ox = dense ? 0.5 : halton(v.scans[round], 2), oy = dense ? 0.5 : halton(v.scans[round], 3); v.scans[round]++;
         double sa = 2 * HALF_YAW / w, sb = 2 * HALF_PITCH / hh;
-        Map<String, Integer> tally = new HashMap<>(); int rays = 0, unloaded = 0; double unloadedAt = Double.MAX_VALUE;
+        Map<String, Integer> tally = new HashMap<>(); Map<String, Long> took = new HashMap<>(); long inRays = 0; int rays = 0, unloaded = 0; double unloadedAt = Double.MAX_VALUE;
         List<double[]> marks = new ArrayList<>(); List<BlockPos> markCells = new ArrayList<>(); Map<Long, LevelChunk> cache = new HashMap<>();
         for (int i = 0; i < w; i++) for (int j = 0; j < hh; j++) {
             double a = -HALF_YAW + (i + ox) * sa, b = -HALF_PITCH + (j + oy) * sb;
             Vec3 d = dirOf(f, r, u, a, b);
             if (!Perception.inView(eye, f, r, u, eye.add(d))) continue; // (the corners of the angle grid fall off the screen)
             rays++;
-            Ray ry = cast(level, eye, d, reach, cache); if ((i + j) % 2 == 0) { v.ways.add(d); v.far.add(ry.dist() - 0.1); } // (for ships every second one: they're big, and each scan's rays fall between the last one's)
+            long r0 = System.nanoTime(); Ray ry = cast(level, eye, d, reach, cache); inRays += System.nanoTime() - r0; if ((i + j) % 2 == 0) { v.ways.add(d); v.far.add(ry.dist() - 0.1); } // (for ships every second one: they're big, and each scan's rays fall between the last one's)
             if (ry.end() == HIT || ry.end() == LAVA) sawSurface(g, ry.cell());
             String what = ry.end() == HIT ? BuiltInRegistries.BLOCK.getKey(ry.state().getBlock()).getPath().replace('_', ' ') : ry.end() == LAVA ? "lava" : ry.end() == UNLOADED ? "unloaded" : "open";
             tally.merge(what, 1, Integer::sum);
@@ -636,6 +636,7 @@ public final class FarSight {
                 boolean apart = true; for (BlockPos q : markCells) if (q.distSqr(ry.cell()) < 64) apart = false;
                 if (!dense && apart && marks.size() < REFINE_HITS) { marks.add(new double[] {a, b}); markCells.add(ry.cell()); }
             }
+            took.merge(what, System.nanoTime() - r0, Long::sum);
         }
         for (double[] mk : marks) for (int p = 0; p < REFINE; p++) for (int q = 0; q < REFINE; q++) { // round each hit, a fan as fine as the dense one: the rest of it
             double a = mk[0] + ((double) p / (REFINE - 1) - 0.5) * sa, b = mk[1] + ((double) q / (REFINE - 1) - 0.5) * sb;
@@ -644,7 +645,7 @@ public final class FarSight {
         }
         long ns = System.nanoTime() - t0;
         if (dense) v.denseNs = ns; else { v.lastNs = ns; v.maxNs = Math.max(v.maxNs, ns); }
-        if (ns > BUDGET_NS) ClaudeMod.LOGGER.info("[Claude sense] far sight: {} {} rays took {} ms, over the 10 ms budget (FarSight.scan)", dense ? "a careful look," : "a scan,", rays, String.format(Locale.ROOT, "%.2f", ns / 1e6));
+        if (ns > BUDGET_NS) ClaudeMod.LOGGER.info("[Claude sense] far sight: {} {} rays took {} ms, over the 10 ms mark: {} of it to where they end, dearest {} (FarSight.scan)", dense ? "a careful look," : "a scan,", rays, String.format(Locale.ROOT, "%.2f", ns / 1e6), String.format(Locale.ROOT, "%.2f", inRays / 1e6), took.entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed()).limit(4).map(e -> e.getKey() + " " + e.getValue() / 1000 + " us in " + tally.get(e.getKey())).toList()); // (18 ms on average in his storage room, main, 12-26, and nothing said on what)
         if (round > 0) return rays; // (his last look ahead is what he tells of)
         v.tick = g.tickCount; v.rays = rays; v.reach = reach; v.unloaded = unloaded; v.unloadedAt = unloadedAt; v.facing = words(new Vec3(f.x, 0, f.z));
         v.summary = summary(tally, rays, reach, level.dimension() == Level.NETHER, unloaded, unloadedAt);

@@ -36,13 +36,15 @@ public final class LagWatch {
                 if (now != logged) { logged = now; samples = 0; }
                 if (samples >= 4 || ms < 1000L << samples) continue; // a sample at 1, 2, 4 and 8 s into one tick (at 3 s the 2.2 s ticks went unsampled, live 14:15:24 11-10; at 1.5 one of 1.05 s, 12-26 11:53:30)
                 samples++;
-                StringBuilder sb = new StringBuilder(); int n = 0;
-                for (StackTraceElement el : now.on.getStackTrace()) { if (n++ >= 40) break; sb.append("\n    at ").append(el); }
+                StringBuilder sb = new StringBuilder(); int n = 0; StackTraceElement[] all = now.on.getStackTrace();
+                for (StackTraceElement el : all) if (el == all[0] || ours(el)) { if (n++ >= 40) break; sb.append("\n    at ").append(el); } // (where it is, then only the game's and the mods' own: five stalls of 12-26 were forty lines of one library, and who had called it stood below them)
                 ClaudeMod.LOGGER.warn("[Claude lag] {} has run {} ms on the server thread; it is at:{}", now.what, ms, sb);
             }
         }, "claude-lagwatch");
         watcher.setDaemon(true); watcher.start();
     }
+    /** The game's or a mod's: that loader is theirs, Java and the libraries have others. */
+    private static boolean ours(StackTraceElement el) { return "TRANSFORMER".equals(el.getClassLoaderName()); }
     private static Thread sampler;
     /** What fills his ticks: for that many seconds, where the server thread is in the game's and the mods' code, looked at some 20 times a second. Never on a beat of 50 ms: that's a tick's own, and each look would fall into the same part of it. false: one is at it already. */
     public static synchronized boolean sample(int seconds) {
@@ -51,7 +53,7 @@ public final class LagWatch {
             Map<String, Integer> top = new HashMap<>(), whose = new HashMap<>(); int n = 0; long end = System.nanoTime() + seconds * 1_000_000_000L;
             while (System.nanoTime() < end && now.on.isAlive()) {
                 try { Thread.sleep(ThreadLocalRandom.current().nextInt(20, 81)); } catch (InterruptedException e) { return; }
-                String in = null, mod = null; for (StackTraceElement el : now.on.getStackTrace()) if ("TRANSFORMER".equals(el.getClassLoaderName())) { // (the loader the game and every mod come from; Java and the libraries have others)
+                String in = null, mod = null; for (StackTraceElement el : now.on.getStackTrace()) if (ours(el)) {
                     if (in == null) in = el.getClassName() + "." + el.getMethodName(); if (!el.getClassName().startsWith("net.minecraft.") && !el.getClassName().startsWith("net.neoforged.")) { mod = el.getModuleName(); break; } }
                 n++; top.merge(in == null ? "neither the game nor a mod" : in, 1, Integer::sum); whose.merge(mod == null ? "the game" : mod, 1, Integer::sum);
             }

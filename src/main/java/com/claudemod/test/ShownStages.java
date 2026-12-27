@@ -17,9 +17,20 @@ public final class ShownStages {
     private ShownStages() {}
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        return switch (stage[0]) { case 2887 -> st2887(stage, t, c, h, level, mock); case 2888 -> st2888(stage, t, c, h, level, mock); case 2936 -> st2936(stage, t, c, h, level, mock); case 3224 -> st3224(stage, t, c, h, level, mock); case 3225 -> st3225(stage, t, c, h, level, mock); case 3226 -> st3226(stage, t, c, h, level, mock); default -> throw new IllegalStateException("no stage " + stage[0]); };
+        return switch (stage[0]) { case 3574 -> st3574(stage, t, level); case 2887 -> st2887(stage, t, c, h, level, mock); case 2888 -> st2888(stage, t, c, h, level, mock); case 2936 -> st2936(stage, t, c, h, level, mock); case 3224 -> st3224(stage, t, c, h, level, mock); case 3225 -> st3225(stage, t, c, h, level, mock); case 3226 -> st3226(stage, t, c, h, level, mock); default -> throw new IllegalStateException("no stage " + stage[0]); };
     }
 
+    /** Stage 3574 (main, 12-26 07:27: 6.4 s in one tick, the server fetching the land a structure begins in, for a corner of it that he saw): one that begins in land that isn't in isn't asked for, nothing is ordered for it, and once that land is in it's there. */
+    private static boolean st3574(int[] stage, int[] t, ServerLevel level) {
+        BlockPos here = new BlockPos(77_007, 70, 77_007); var at = new net.minecraft.world.level.ChunkPos(here); var far = new net.minecraft.world.level.ChunkPos(at.x + 40, at.z); var land = level.getChunkSource();
+        var what = level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.STRUCTURE).getOrThrow(net.minecraft.world.level.levelgen.structure.BuiltinStructures.BURIED_TREASURE);
+        level.getChunk(at.x, at.z).addReferenceForStructure(what, far.toLong()); String was = land.getChunkDebugData(far);
+        int before = com.claudemod.director.Structures.piecesNear(level, here, 0).size(); String is = land.getChunkDebugData(far);
+        level.getChunk(far.x, far.z).setStartForStructure(what, new net.minecraft.world.level.levelgen.structure.StructureStart(what, far, 0, new net.minecraft.world.level.levelgen.structure.pieces.PiecesContainer(java.util.List.of(new net.minecraft.world.level.levelgen.structure.structures.BuriedTreasurePieces.BuriedTreasurePiece(here)))));
+        int after = com.claudemod.director.Structures.piecesNear(level, here, 0).size();
+        CompanionStages.check(was.equals(is), "the land it begins in was ordered for it: " + was + " -> " + is); CompanionStages.check(before == 0 && after == 1, "pieces of it known: " + before + ", and once that land is in " + after);
+        CompanionStages.pass(stage, t, "nothing ordered (" + is + "), then " + after + " piece"); return true;
+    }
     static String look(ClaudeEntity c, String at) {
         try { var m = Class.forName("com.claudemod.mind.Tools").getDeclaredMethod("look", com.claudemod.mind.Mind.class, String.class); m.setAccessible(true); return (String) m.invoke(null, com.claudemod.mind.Mind.of(c), at); }
         catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }

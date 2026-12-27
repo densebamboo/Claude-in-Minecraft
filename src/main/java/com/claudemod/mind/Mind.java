@@ -286,8 +286,8 @@ public final class Mind {
         return false;
     }
 
-    /** The other head takes over (the setting changed while he plays): his hands empty, this conversation over. */
-    public void leave() { close(); stop(); g.mind = null; ClaudeMod.LOGGER.info("[Claude mind] his old head has him again (Mind.leave)"); }
+    /** The other head takes over (the setting changed while he plays): his hands empty, this conversation over. One that never had him (somebody only asked it something) takes nothing out of his hands. */
+    public void leave() { if (begun) { close(); stop(); ClaudeMod.LOGGER.info("[Claude mind] his old head has him again (Mind.leave)"); } g.mind = null; }
     /** Nobody else is on and he has had his five minutes: he isn't asked till someone is back, something hurts him or his builder has a word for him. His hands finish what they're on. */
     boolean resting() { return aloneAt >= 0 && g.tickCount - aloneAt > ALONE; }
     private static final int ALONE = 20 * 300;

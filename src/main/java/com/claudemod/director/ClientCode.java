@@ -159,14 +159,14 @@ final class ClientCode {
         Deque<Object[]> down = new ArrayDeque<>(); Set<M> met = new HashSet<>(); List<String> line = w.line(p);
         for (C c : w.own.values()) for (M m : c.ms.values()) if (m.takes(p) && !m.bytes() && window(w, c.name) == null && met.add(m)) down.add(new Object[] {m, 0});
         for (String n : line) { C c = w.get(n); if (c == null || game(n)) break; for (M m : c.ms.values()) if (!m.name.startsWith("<") && !m.name.equals("equals") && Type.getArgumentTypes(m.desc).length > 0 && !m.bytes() && (m.access & (Opcodes.ACC_STATIC | Opcodes.ACC_ABSTRACT)) == 0 && met.add(m)) down.add(new Object[] {m, 0}); }
-        boolean handled = !down.isEmpty(); String operator = "", sets = "", moves = "", gives = "", lost = "", far = "", held = ""; boolean had = false, opens = false;
+        boolean handled = !down.isEmpty(); String operator = "", sets = "", moves = "", gives = "", lost = "", far = "", held = "", price = ""; boolean had = false, opens = false;
         while (!down.isEmpty()) { Object[] o = down.poll(); M m = (M) o[0]; int deep = (Integer) o[1]; if (deep <= 2) touched(about, m);
             if (met.size() > MOST) { if (lost.isEmpty()) lost = "more than " + MOST + " methods"; break; }
             Run run = run(w, m); if (deep <= NEAR && operator.isEmpty() && run != null && !run.asked.isEmpty() && !run.did && !m.desc.endsWith(")Z")) operator = run.asked + " in " + m.at();
             for (String raw : run == null ? m.calls : run.calls) { String call = raw.startsWith("ref:") ? raw.substring(4) : raw; int d = call.indexOf('.'); String owner = call.substring(0, d), sig = call.substring(d + 1), n = sig.substring(0, sig.indexOf('('));
                 if (sets.isEmpty() && deep <= NEAR && sets(owner, n)) sets = n + " in " + m.at();
                 if (moves.isEmpty() && moves(n) && w.line(owner).stream().anyMatch(x -> x.startsWith("net/minecraft/world/entity/") || x.startsWith("net/minecraft/server/"))) moves = n + " in " + m.at();
-                if (gives(owner, n)) { if (n.equals("setCarried")) held = n + " in " + m.at(); else if (gives.isEmpty()) gives = n + " in " + m.at(); } had |= n.equals("getCarried"); opens |= n.equals("openMenu") || n.equals("doCloseContainer") || n.equals("closeContainer");
+                if (gives(owner, n)) { if (n.equals("setCarried")) held = n + " in " + m.at(); else if (takes(w, m, n)) price = "-" + n + " in " + m.at(); else if (gives.isEmpty()) gives = n + " in " + m.at(); } had |= n.equals("getCarried"); opens |= n.equals("openMenu") || n.equals("doCloseContainer") || n.equals("closeContainer");
                 if (game(owner) || n.equals("<clinit>")) continue;
                 M to = w.find(line.contains(owner) ? p : owner, sig);
                 if (to == null) { if (lost.isEmpty() && deep <= NEAR && does(n) && w.line(owner).stream().noneMatch(x -> game(x) && !x.equals("java/lang/Object"))) lost = owner.substring(owner.lastIndexOf('/') + 1) + "." + n + " from " + m.at(); continue; } // (what it inherits from the game is the game's own)
@@ -178,20 +178,29 @@ final class ClientCode {
                 for (String body : w.bodies.getOrDefault(to.in.name, List.of())) { any = own = true; int at = body.indexOf('.'); M x = w.find(body.substring(0, at), body.substring(at + 1)); if (x != null && !game(x.in.name) && (x.access & Opcodes.ACC_ABSTRACT) == 0 && met.add(x)) down.add(new Object[] {x, deep + 1}); }
                 if (!own && !to.in.mixin && deep <= NEAR && does(n)) if (any) far = far.isEmpty() ? to.at() + ", done by a class that isn't one of those" : far; else if (lost.isEmpty()) lost = to.at() + ", which nothing here says how it's done"; } }
         if (gives.isEmpty() && !(had && opens)) gives = held; // (one window for another with what the cursor held put back on it, a tab of the inventory a mod adds: no gift)
+        if (gives.isEmpty()) gives = price; // ("-" before it: his own press pays that, ClientEcho.barred)
         return new Told(List.copyOf(makes.values()), hand, key, windows, after, via, about, handled, operator, sets, moves, gives, lost, far);
     }
 
     /** One method as it runs for a survival player who is no operator, every such question answered no. asked: the question it puts ("" for none); did: it still does something after that no; yes: it can still answer yes itself. */
     private static final class Run { final Set<String> calls = new LinkedHashSet<>(); String asked = ""; boolean did, yes; }
+    private static MethodNode node(World w, M m) {
+        byte[] b = w.bytes.apply(m.in.name); if (b == null) return null; ClassNode cn = new ClassNode(); new ClassReader(b).accept(cn, ClassReader.SKIP_FRAMES | ClassReader.SKIP_DEBUG);
+        return cn.methods.stream().filter(x -> x.name.equals(m.name) && x.desc.equals(m.desc) && x.instructions.size() > 0).findFirst().orElse(null);
+    }
+    /** Levels taken as a price: each time that's called in there its number is turned round right before, with no other way to the call. */
+    private static boolean takes(World w, M m, String n) {
+        MethodNode mn = n.startsWith("giveExperience") ? node(w, m) : null; if (mn == null) return false; boolean any = false;
+        for (AbstractInsnNode x : mn.instructions) { if (x instanceof InvokeDynamicInsnNode d && java.util.Arrays.stream(d.bsmArgs).anyMatch(a -> a instanceof Handle h && h.getName().equals(n))) return false; if (!(x instanceof MethodInsnNode k) || !k.name.equals(n)) continue; if (x.getPrevious() == null || x.getPrevious().getOpcode() != Opcodes.INEG) return false; any = true; }
+        return any;
+    }
     /** null: nothing is asked in it, so all of it runs. */
     private static Run run(World w, M m) {
         if (w.runs.containsKey(m)) return w.runs.get(m);
         w.runs.put(m, null); // (one that calls itself)
         boolean asks = false; for (String c : m.calls) { int d = c.indexOf('.'); if (saysNo(w, c.substring(0, d), c.substring(d + 1))) { asks = true; break; } }
         if (!asks) return null;
-        MethodNode mn = null; byte[] b = w.bytes.apply(m.in.name); if (b == null) return null; ClassNode cn = new ClassNode(); new ClassReader(b).accept(cn, ClassReader.SKIP_FRAMES | ClassReader.SKIP_DEBUG);
-        for (MethodNode x : cn.methods) if (x.name.equals(m.name) && x.desc.equals(m.desc)) mn = x;
-        if (mn == null || mn.instructions.size() == 0) return null;
+        MethodNode mn = node(w, m); if (mn == null) return null;
         Run r = new Run(); boolean bool = m.desc.endsWith(")Z"); Set<String> seen = new HashSet<>(); Deque<long[]> todo = new ArrayDeque<>(); // {instruction, what's on top is a no, a no was said, locals that hold a no}
         todo.add(new long[] {0, 0, 0, 0}); for (var t : mn.tryCatchBlocks) todo.add(new long[] {mn.instructions.indexOf(t.handler), 0, 0, 0});
         while (!todo.isEmpty() && seen.size() < 40_000) { long[] s = todo.poll(); int i = (int) s[0]; if (i >= mn.instructions.size() || !seen.add(i + " " + s[1] + " " + s[2] + " " + s[3])) continue;

@@ -239,6 +239,11 @@ public final class OtherModSends {
         static final Type<Grant> TYPE = OtherModSends.type("grant"); static final StreamCodec<RegistryFriendlyByteBuf, Grant> CODEC = StreamCodec.composite(ItemStack.STREAM_CODEC, Grant::what, Grant::new);
         static void handle(Grant m, IPayloadContext ctx) { RAN.add("grant"); ctx.player().getInventory().add(m.what.copy()); }
         @Override public Type<Grant> type() { return TYPE; } }
+    /** What a look-up costs, in levels, and what a day's work gives. */
+    record LookUp(String what, int price) implements CustomPacketPayload { static final Type<LookUp> TYPE = OtherModSends.type("search"); static final StreamCodec<RegistryFriendlyByteBuf, LookUp> CODEC = StreamCodec.composite(ByteBufCodecs.STRING_UTF8, LookUp::what, ByteBufCodecs.VAR_INT, LookUp::price, LookUp::new);
+        static void handle(LookUp m, IPayloadContext ctx) { RAN.add("look up " + m.what + " " + m.price); int price = m.price; if (price > 0) ctx.player().giveExperienceLevels(-price); } @Override public Type<LookUp> type() { return TYPE; } }
+    record Wage(int levels) implements CustomPacketPayload { static final Type<Wage> TYPE = OtherModSends.type("wage"); static final StreamCodec<RegistryFriendlyByteBuf, Wage> CODEC = StreamCodec.composite(ByteBufCodecs.VAR_INT, Wage::levels, Wage::new);
+        static void handle(Wage m, IPayloadContext ctx) { RAN.add("wage"); ctx.player().giveExperienceLevels(m.levels); } @Override public Type<Wage> type() { return TYPE; } }
     /** What winds something up. The one there is has how it's done from a parent, and that knows nothing of this. */
     interface Winds { void winds(int turns); }
     private static abstract class Drum { int turned; public void winds(int turns) { turned += turns; } }
@@ -256,7 +261,7 @@ public final class OtherModSends {
     static void register(PayloadRegistrar r) { OtherModQuests.register(r); OtherBus.fill(true);
         r.playToServer(Turn.TYPE, Turn.CODEC, Turn::handle); r.playToServer(SetDial.TYPE, SetDial.CODEC, SetDial::handle); r.playToServer(Tune.TYPE, Tune.CODEC, Tune::handle); r.playToServer(Mark.TYPE, Mark.CODEC, Mark::handle); r.playToServer(OpenBelt.TYPE, OpenBelt.CODEC, OpenBelt::handle); r.playToServer(Drive.TYPE, Drive.CODEC, Drive::handle);
         r.playToServer(Sign.TYPE, Sign.CODEC, Sign::handle); r.playToServer(Carry.TYPE, Carry.CODEC, Carry::handle); r.playToServer(Write.TYPE, Write.CODEC, Write::handle); r.playToServer(Deal.TYPE, Deal.CODEC, Deal::handle); r.playToClient(Errand.TYPE, Errand.CODEC, (m, ctx) -> {}); r.playToClient(Till.TYPE, Till.CODEC, (m, ctx) -> {});
-        r.playToServer(SetRule.TYPE, SetRule.CODEC, SetRule::handle); r.playToServer(SetSpeed.TYPE, SetSpeed.CODEC, SetSpeed::handle); r.playToServer(Grant.TYPE, Grant.CODEC, Grant::handle); r.playToServer(Jump.TYPE, Jump.CODEC, Jump::handle); r.playToServer(Winch.TYPE, Winch.CODEC, Winch::handle);
+        r.playToServer(SetRule.TYPE, SetRule.CODEC, SetRule::handle); r.playToServer(SetSpeed.TYPE, SetSpeed.CODEC, SetSpeed::handle); r.playToServer(Grant.TYPE, Grant.CODEC, Grant::handle); r.playToServer(Jump.TYPE, Jump.CODEC, Jump::handle); r.playToServer(Winch.TYPE, Winch.CODEC, Winch::handle); r.playToServer(LookUp.TYPE, LookUp.CODEC, LookUp::handle); r.playToServer(Wage.TYPE, Wage.CODEC, Wage::handle);
         r.playToClient(Stations.TYPE, Stations.CODEC, (m, ctx) -> {}); r.playToClient(OpenDesk.TYPE, OpenDesk.CODEC, (m, ctx) -> {}); r.playToClient(OpenLedger.TYPE, OpenLedger.CODEC, (m, ctx) -> {});
         r.playToClient(SignedUp.TYPE, SignedUp.CODEC, (m, ctx) -> {}); r.playToClient(Sealed.TYPE, Sealed.CODEC, (m, ctx) -> {}); r.playToClient(Hum.TYPE, Hum.CODEC, (m, ctx) -> {}); r.playToClient(Hello.TYPE, Hello.CODEC, (m, ctx) -> {}); r.playToServer(Walks.TYPE, Walks.CODEC, Walks::handle); r.playToClient(Digest.TYPE, Digest.CODEC, (m, ctx) -> {}); r.playToClient(Omen.TYPE, Omen.CODEC, (m, ctx) -> {}); r.playToClient(Gauge.TYPE, Gauge.CODEC, (m, ctx) -> {});
     }

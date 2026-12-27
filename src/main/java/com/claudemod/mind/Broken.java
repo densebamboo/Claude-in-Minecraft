@@ -67,10 +67,14 @@ public final class Broken {
         if (j != null) { j.world.putIfAbsent(at, before); if (!goes) j.put.add(at); } if (goes || com.claudemod.body.Seen.clicks == null /* (that one tells Seen itself) */) com.claudemod.body.Body.own(g, p, before, goes ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : now, com.claudemod.body.Seen.says(g.serverLevel(), p));
     }
     /** Whose block is breaking right now, and how many deep (a mod breaks the next one from inside the first). */
-    private static ClaudeEntity hand; private static int deep;
-    public static void breaks(ClaudeEntity g, boolean begins) { deep = !begins ? deep - 1 : hand == g ? deep + 1 : 1; hand = deep > 0 ? g : null; }
+    private static ClaudeEntity hand; private static int deep; /** What that blow was at, with what, and the whole blocks that went along. */ private static BlockPos at; private static BlockState hit; private static Item by; private static final Map<String, Integer> with = new LinkedHashMap<>();
+    public static void breaks(ClaudeEntity g, BlockPos p, boolean begins) {
+        deep = !begins ? deep - 1 : hand == g ? deep + 1 : 1; hand = deep > 0 ? g : null;
+        if (begins && deep == 1) { at = p.immutable(); hit = g.level().getBlockState(p); by = g.getMainHandItem().getItem(); with.clear(); }
+        if (!begins && deep == 0 && with.containsKey(Knowledge.id(hit.getBlock()))) Body.felled(g, Knowledge.id(hit.getBlock()) + " at " + xyz(g, at), by, some(with.entrySet().stream().map(e -> e.getValue() + " " + e.getKey()).toList(), ", "));
+    }
     /** What went along with it, whoever took it: the rest of the tree by a mod, the torch that hung on it. (One log he hit crouched, five were gone, and he heard of one.) */
-    public static void along(ServerLevel level, BlockPos p, BlockState before) { if (!level.getServer().isSameThread() /* (new land is made on a thread of its own: it would wait here for the server, and the server for it) */ || hand == null || hand.level() != level) return; Job j = Job.on(hand); if (j != null && !j.world.containsKey(GlobalPos.of(level.dimension(), p))) changed(hand, p, before, true); }
+    public static void along(ServerLevel level, BlockPos p, BlockState before) { if (!level.getServer().isSameThread() /* (new land is made on a thread of its own: it would wait here for the server, and the server for it) */ || hand == null || hand.level() != level) return; if (!p.equals(at) && before.isCollisionShapeFullBlock(level, p)) with.merge(Knowledge.id(before.getBlock()), 1, Integer::sum); Job j = Job.on(hand); if (j != null && !j.world.containsKey(GlobalPos.of(level.dimension(), p))) changed(hand, p, before, true); }
     /** That change is his own hand's, or came along with it. */
     public static boolean his(ServerLevel level, java.util.UUID id, BlockPos p) { return hand != null && hand.getUUID().equals(id) || level.getServer().getPlayerList().getPlayer(id) instanceof ClaudeEntity g && Job.on(g) instanceof Job j && j.world.containsKey(GlobalPos.of(level.dimension(), p)); }
     /** Their block set again where his hand broke it: theirs as before, no work of his and nothing put down for now. Asked before the place is noted: that closes the hole. */

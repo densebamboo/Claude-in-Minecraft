@@ -203,7 +203,7 @@ final class Dig implements Move {
         return v.add(0, g.getEyeHeight(as == Pose.STANDING && creeps(g, v) ? Pose.CROUCHING : as), 0);
     }
     /** His body crouches there by itself: holding on to what he climbs, or on a floor that burns whoever walks on it. (Main, 12-26: by his upright eyes he was where the click could be made from, by the ones he had there he wasn't, and he hung on his ladder for 62 s) */
-    private static boolean creeps(ClaudeEntity g, Vec3 v) {
+    static boolean creeps(ClaudeEntity g, Vec3 v) {
         BlockPos in = BlockPos.containing(v); if (!g.level().noBlockCollision(g, g.getDimensions(Pose.STANDING).makeBoundingBox(v.add(0, -0.05, 0)))) return Body.of(g).reflex.creeps(g.level().getBlockState(BlockPos.containing(v.add(0, -0.2, 0))));
         return g.level().getBlockState(in).is(net.minecraft.tags.BlockTags.CLIMBABLE) && g.level().getFluidState(in).isEmpty();
     }
@@ -232,7 +232,7 @@ final class Dig implements Move {
         var inv = g.getInventory(); int best = -1; double most = 0; boolean wears = s.getDestroySpeed(g.level(), g.blockPosition()) != 0;
         for (int n = -1; n < Place.SLOTS.length; n++) { int i = n < 0 ? inv.selected : Place.SLOTS[n]; ItemStack t = inv.getItem(i); if (with != null && !named(t, with)) continue;
             double v = 1 / ticks(g, s, 1, t) + (gets(s, t) ? 1000 : 0) - (i > 8 ? 2e-6 : wears && t.isDamageableItem() ? 1e-6 : 0); if (best >= 0 && v <= most + 1e-9) continue;
-            /* (what goes by names is asked last: a way asks this for each block, and some names are made anew each time) */ if (with == null && o.off(t)) continue; if (with == null && Body.of(g).reflex.spares(t)) v -= 500; if (best < 0 || v > most + 1e-9) { best = i; most = v; } }
+            /* (what goes by names is asked last: a way asks this for each block, and some names are made anew each time) */ if (with == null && (o.off(t) || Body.of(g).wide(t))) continue; if (with == null && Body.of(g).reflex.spares(t)) v -= 500; if (best < 0 || v > most + 1e-9) { best = i; most = v; } }
         return best;
     }
     static boolean gets(BlockState s, ItemStack t) { return !s.requiresCorrectToolForDrops() || t.isCorrectToolForDrops(s); }

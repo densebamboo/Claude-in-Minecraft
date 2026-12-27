@@ -155,6 +155,15 @@ public final class Body {
         var news = own.entrySet().stream().filter(e -> e.getValue().ticks > 40 && !e.getValue().said).toList(); if (news.isEmpty()) return; news.forEach(e -> e.getValue().said = true);
         if (!reflex.heard()) tell(g, "Your body does this by itself, for 2 s now: " + own(news) + ".", false);
     }
+    /** A tool, and whether he was crouched: one blow of it took more than the block it was at (a mod's doing: the whole tree). */
+    private final java.util.Set<Map.Entry<net.minecraft.world.item.Item, Boolean>> wide = new java.util.HashSet<>();
+    /** It stays off while his body crouches by itself: what comes down so is his to say. (Main, 12-26 21:18: holding on to a vine he cleared a branch log, and all 118 of the tree went, the vine with them) */
+    boolean wide(net.minecraft.world.item.ItemStack t) { return !wide.isEmpty() && t.isDamageableItem() /* (a tool: his bare hand is always left) */ && !his.sneak && wide.contains(Map.entry(t.getItem(), true)) && Dig.creeps(g, g.position()); }
+    /** That blow took more than its block. Told the first time, and whenever it was his body that crouched. */
+    public static void felled(ClaudeEntity g, String at, net.minecraft.world.item.Item by, String with) {
+        Body b = of(g); boolean low = g.isShiftKeyDown(), own = low && !b.his.sneak, first = b.wide.add(Map.entry(by, low)); if (!own && !first) return;
+        tell(g, "One blow at the " + at + (by == net.minecraft.world.item.Items.AIR ? "" : " with your " + Job.id(by)) + (own ? ", crouched by your body and not by you," : low ? ", crouched," : "") + " took more than that block: " + with + " went with it." + (own && first && new net.minecraft.world.item.ItemStack(by).isDamageableItem() ? " From now on, while your body crouches by itself, it digs without that one, unless you name it with `with`." : ""), own);
+    }
     static boolean goes(Keys k) { return k.walk != null && k.walk.horizontalDistanceSqr() > 1e-6; }
     /** His feet were sent another way than his order's. */
     static boolean strays(Keys his, Keys k) { return goes(k) && (!goes(his) || k.walk.multiply(1, 0, 1).normalize().dot(his.walk.multiply(1, 0, 1).normalize()) < 0.7); }

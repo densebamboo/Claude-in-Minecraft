@@ -19,7 +19,7 @@ import net.minecraft.server.level.ServerPlayerGameMode;
 public abstract class BreaksMixin {
     @Shadow @Final protected ServerPlayer player;
     @Inject(method = "destroyBlock", at = @At("HEAD"))
-    private void claude$begins(BlockPos p, CallbackInfoReturnable<Boolean> c) { if (player instanceof ClaudeEntity g) Broken.breaks(g, true); }
+    private void claude$begins(BlockPos p, CallbackInfoReturnable<Boolean> c) { if (player instanceof ClaudeEntity g) Broken.breaks(g, p, true); }
     @Inject(method = "destroyBlock", at = @At("RETURN"))
-    private void claude$ends(BlockPos p, CallbackInfoReturnable<Boolean> c) { if (player instanceof ClaudeEntity g) Broken.breaks(g, false); }
+    private void claude$ends(BlockPos p, CallbackInfoReturnable<Boolean> c) { if (player instanceof ClaudeEntity g) Broken.breaks(g, p, false); }
 }

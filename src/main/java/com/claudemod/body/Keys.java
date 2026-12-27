@@ -46,6 +46,8 @@ public final class Keys {
     public boolean off;
     /** No key to walk with, and on purpose: his way needs the slide. */
     boolean coast;
+    /** He's in the air as his way has it: a leap, a drop it has reckoned with. */
+    boolean drops;
     /** He holds a key down himself, whichever: where that takes him through the air is his own doing. */
     boolean his;
     /** His way is along the top of the water: he breathes on it. */

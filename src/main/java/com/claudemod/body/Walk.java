@@ -300,6 +300,7 @@ public final class Walk implements Move {
         if (g.onGround()) fell = false; else if (!fell && g.getY() < at.low - 0.7) { fell = true; if (g.hurtTime == 0) bad.add(Way.key(a, b)); /* (nobody knocked him off it: it doesn't hold him) */ Body.why(g, "you come down off your way to " + Job.xyz(goal), "off his way at {} going {}, step {} of {}: {} (Walk.walk)", g.position(), g.getDeltaMovement(), at.step, stop, path.stream().skip(at.step).limit(5).map(s -> Job.xyz(s.cell()) + " " + s.c.kind + (s.c.dug ? " dug" : "") + (s.c.set ? " set" : "")).toList()); }
         low = a.c.low || b.c.low || a.y == b.y && a.c.floor > a.y + 0.2 && new Way(g).roof(b.x, a.y, b.z) < a.c.floor + 1.8; k.sneak = low; if (work(g, k, at.step)) return; if (k.work != null && a.c.kind == Way.Kind.CLIMB) return; // (no key: against the wall he'd climb, and off the ground each block takes five times as long; hanging he holds on by himself)
         Way.Step off = step(at.step + 2); if (g.onClimbable() && a.x == b.x && a.z == b.z && b.y < a.y && b.c.kind == Way.Kind.CLIMB && g.getY() < b.c.floor + 0.4 && (off.x != b.x || off.z != b.z)) { a = b; b = off; } // (that's where he goes off it to the side: at the foot of it he may be out of the vine already)
+        else if (g.onClimbable() && b != off && b.c.kind == Way.Kind.CLIMB && (a.x != b.x || a.z != b.z) && g.getBlockX() == b.x && g.getBlockZ() == b.z && g.getBlockY() >= b.y) { a = b; b = off; } // (over in the next vine: from here on it's the step after. At full pace to its middle he was too fast to stop before its far side)
         if (g.onClimbable() && a.x == b.x && a.z == b.z || g.onClimbable() && (b.c.floor > g.getY() - 0.6 || b.c.kind == Way.Kind.CLIMB || a.c.kind == Way.Kind.CLIMB && !room(g, b))) { if (stuck(g, at, 20)) held(g, a, b); else climb(g, k, a, b); return; }
         if (back != null) { // (first the run-up)
             Vec3 d = back.subtract(g.position()); bestAt = g.tickCount; if (d.horizontalDistance() < 0.3 || !g.onGround()) back = null; else { k.walk = new Vec3(d.x, 0, d.z); k.sneak |= d.dot(g.getDeltaMovement().multiply(1, 0, 1)) < 0; return; } // (what's left of his speed takes him the other way still, over the edge behind his shield: 3331)
@@ -322,7 +323,7 @@ public final class Walk implements Move {
             if (g.getDeltaMovement().horizontalDistance() < 0.03 && !Body.of(g).reflex.holds() && !g.isUsingItem() /* (behind his shield no leap carries: that's the shield, not the leap. Given up at the last of eight for one arrow, 12-24) */ && ++lost > 3) { lost = 0; bad.add(Way.key(a, b)); if (a != b) for (int n = at.step + 1; n < path.size() && n < at.step + 3; n++) bad.add(Way.key(a, step(n))); anew("no key takes him on"); }
             return;
         }
-        lost = 0; k.walk = dir == null ? Vec3.ZERO : dir; k.coast = dir == null; k.jump = jump; k.sprint = fast;
+        lost = 0; k.walk = dir == null ? Vec3.ZERO : dir; k.coast = dir == null; k.drops = !g.onGround(); k.jump = jump; k.sprint = fast;
     }
 
     /** Way.all of the search that found none. */
@@ -423,10 +424,12 @@ public final class Walk implements Move {
 
     /** Room for him over that step, as high as he is now. (Against the rock over a ledge he climbed the vine again, up and down, till he was out of its foot) */
     private static boolean room(ClaudeEntity g, Way.Step b) { return g.level().noCollision(g, g.getDimensions(g.getPose()).makeBoundingBox(b.at().x, g.getY(), b.at().z)); }
+    /** Off now, and he's in the next vine before he falls. (Where that one begins his own may end: over its top he has four ticks, and from a stand he was two tenths short.) */
+    private static boolean over(ClaudeEntity g, Way.Step b) { Ghost z = new Ghost(g); boolean in = false; for (int n = 0; n < 13; n++) { z.tick(b.at().subtract(z.at).multiply(1, 0, 1).normalize(), z.climbs /* (out between the two he doesn't hold the key) */, false); boolean was = in; in = z.climbs && b.cell().equals(BlockPos.containing(z.at)); if (was && in) return true; /* (in it for a tick only, he sank back out under its end) */ } return false; }
     private void climb(ClaudeEntity g, Keys k, Way.Step a, Way.Step b) {
         boolean side = a.x != b.x || a.z != b.z, tight = side && !g.level().noCollision(g, g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(b.at().add(0, 0.7, 0))), up = b.c.floor + (side && !tight && a.c.floor <= b.c.floor ? 0.5 : 0) /* (across it or off it half a block high: he sinks as he goes, and beside it there may be nothing. Onto it from above he only sinks) */ > (side ? g.getY() : a.c.floor); k.jump = up;
         if (tight && !up) k.sneak = g.getY() <= b.c.floor + 0.4; // (no room for that: crouched he fits, and doesn't sink)
-        Vec3 to = !side || !up && !room(g, b) ? a.at() : g.getY() < b.c.floor - 0.05 ? a.at().lerp(b.at(), 0.3) /* (up to it first, close by the edge: out of the vine any sooner, he falls) */ : b.at(), d = to.subtract(g.position()); if (d.horizontalDistance() > (side ? 0.05 : 0.15)) k.walk = new Vec3(d.x, 0, d.z); k.coast = !up; // (down it he lets go)
+        boolean stays = !side || !up && !room(g, b) || g.getY() < b.c.floor - 0.05 && !(b.c.kind == Way.Kind.CLIMB && over(g, b)); Vec3 to = !stays ? b.at() : !side || !up && !room(g, b) ? a.at() : a.at().lerp(b.at(), 0.3) /* (up to it first, close by the edge: out of the vine any sooner, he falls) */, d = to.subtract(g.position()).subtract(stays ? g.getDeltaMovement().scale(10) : Vec3.ZERO) /* (less what he still glides: four tenths to each side he swung round that spot, and out over 13 blocks of air) */; if (d.horizontalDistance() > (side ? 0.05 : 0.15)) k.walk = new Vec3(d.x, 0, d.z); k.coast = !up; // (down it he lets go)
         if (!up && !last && b.c.kind == Way.Kind.CLIMB && b == step(path.size()) && g.getY() < b.c.floor + 0.5) k.sneak = true; // (that's as far as he knows his way, the rest is still looked for: he holds on. He slid on down, out of the vine's end, and fell 25)
     }
 

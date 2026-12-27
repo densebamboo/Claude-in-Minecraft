@@ -651,10 +651,21 @@ public final class Reflex {
     /** Straight there through such cells, as wide as he is. */
     private boolean straight(Vec3 to, Predicate<BlockPos> by) { for (double t = 0; t <= 1; t += 0.05) for (int i = 0; i < 4; i++) if (!by.test(BlockPos.containing(p.position().lerp(to, t).add((i & 1) * 0.58 - 0.29, 0, (i >> 1) * 0.58 - 0.29)))) return false; return true; }
     private static final double[] FEET = {0, -0.25, 0.25};
+    private int grab;
+    /** Slipped or thrown off, a fall under him that hurts, and a ladder or a vine in reach of his keys: onto it, by the quickest. (12-27 11:51: 13.7 down past the vine he had come from, a tenth of a block beside it.) */
+    private boolean grabs(Keys k) {
+        if (k.drops || k.his || p.onGround() || p.isInWater() || p.onClimbable() || p.isPassenger() || p.isFallFlying() || p.getAbilities().flying || p.getDeltaMovement().y >= 0 || p.hasEffect(net.minecraft.world.effect.MobEffects.SLOW_FALLING)) return false;
+        Ghost z = new Ghost(p); Vec3 way = k.walk.horizontalDistanceSqr() < 1e-6 ? null : k.walk.multiply(1, 0, 1).normalize(), to = null; for (int t = 0; t < 100 && !z.ground && !z.water && !z.climbs; t++) z.tick(way, false, k.sprint);
+        if (z.climbs || z.water || z.ground && z.landed <= p.getAttributeValue(Attributes.SAFE_FALL_DISTANCE)) return false; int best = 40; boolean fast = false;
+        for (int i = 0; i < 8; i++) for (boolean run : new boolean[] {false, Keys.canSprint(p)}) { Vec3 dir = new Vec3(Way.DX[i], 0, Way.DZ[i]).normalize(); z = new Ghost(p); for (int t = 1; t < best && !z.ground && !z.water; t++) { z.tick(dir, false, run); if (z.climbs) { best = t; to = dir; fast = run; } } }
+        if (to == null) return false; if (p.tickCount > grab + 20) com.claudemod.ClaudeMod.LOGGER.info("[Claude body] falling at {} going {}, he can catch hold in {} ticks (Reflex.grabs)", p.position(), p.getDeltaMovement(), best); grab = p.tickCount;
+        k.walk = to; k.sprint = fast; k.jump = k.sneak = k.exact = false; k.hit = null; k.work = null; k.use = null; return true;
+    }
     /** Falling farther than his legs take, a bucket of water on him: poured where he comes down as that is in reach, scooped up again. */
     private String fall(Keys k) {
         if (poured != null) { if (find(s -> s.is(Items.BUCKET)) < 0 || !p.level().getFluidState(poured).isSource()) { poured = null; return null; } if (!p.isInWater() && !p.onGround()) return null; // (beside it too: he came down on the edge, let it lie, and it was the only water in the End; stage 3409)
             if (p.tickCount > wet + 60 || !scoop(k, poured)) { Body.tell(p, "The water you poured under your fall is still at " + com.claudemod.mind.Job.xyz(poured) + ", and your bucket is empty.", true); poured = null; return null; } return "you take your water up again"; }
+        if (grabs(k)) return "you catch hold beside you as you fall";
         if (p.onGround() || p.isInWater() || p.getDeltaMovement().y > -0.6 && p.fallDistance < 3 /* (thrown again in mid-fall he's slow, and what he fell before counts) */ || p.onClimbable()) return null;
         Vec3 way = k.walk.horizontalDistanceSqr() < 1e-6 ? null : k.walk.multiply(1, 0, 1).normalize(), under = null; Ghost z = new Ghost(p); int left = 0; boolean lava = false; // (all three go where he comes down, not where he is: thrown by her wings he poured it under himself and came down a block and a half farther on, death 5 of 12-24, stage 3422)
         while (left < 100 && !z.ground && !z.water && !lava) { z.tick(way, false, k.sprint); left++; if (under == null && z.at.y < p.getBlockY()) under = z.at; lava = p.level().getFluidState(BlockPos.containing(z.at)).is(FluidTags.LAVA); }

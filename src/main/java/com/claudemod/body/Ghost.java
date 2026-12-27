@@ -70,7 +70,7 @@ final class Ghost {
         ground = y < 0 && got.y != y; bumped = (bx || bz) && !minor(got, dir);
         double hold = factor(false);
         x = bx ? 0 : x * hold; z = bz ? 0 : z * hold; if (got.y != y) y = 0; if (web) x = y = z = 0; // (Entity.move: what a web lets through is all, nothing is left of his speed)
-        if (climbs && (bx || bz || press)) y = 0.2;
+        if ((bx || bz || press) && below(0).is(BlockTags.CLIMBABLE)) y = 0.2; // (by where he is now, not where he was: out of a vine's side it lifted him one tick more on paper than in the world, a tenth of a block, and he fell for it)
         landed = ground ? fell : 0; fell = ground || got.y > 0 ? 0 : fell - got.y;
         v = water ? new Vec3(x * keep, bx || bz ? 0.3 : y * 0.8 - 0.005, z * keep) : new Vec3(x * keep, (y - 0.08) * 0.98, z * keep);
         for (Entity e : near) if (e.getBoundingBox().intersects(size.makeBoundingBox(at))) { double dx = at.x - e.getX(), dz = at.z - e.getZ(), far = Mth.absMax(dx, dz); if (far >= 0.01) v = v.add(new Vec3(dx, 0, dz).scale(0.05 * Math.min(1, 1 / Math.sqrt(far)) / Math.sqrt(far))); }

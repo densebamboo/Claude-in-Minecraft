@@ -284,7 +284,7 @@ final class Way {
 
     // ------------------------------------------------------------------ from one cell to the next
 
-    private static final int[] DX = {1, -1, 0, 0, 1, 1, -1, -1}, DZ = {0, 0, 1, -1, 1, -1, 1, -1};
+    static final int[] DX = {1, -1, 0, 0, 1, 1, -1, -1}, DZ = {0, 0, 1, -1, 1, -1, 1, -1};
 
     /** Seen from the goal: nothing leads to it, whatever else he'd go and look at. Then only how near he gets on foot is left to find. */
     private Boolean sealed; private LongOpenHashSet in; private final ArrayDeque<BlockPos> todo = new ArrayDeque<>();

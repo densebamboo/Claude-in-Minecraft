@@ -407,6 +407,8 @@ public class ClaudeEntity extends ServerPlayer {
         if (arrived || (arrived = com.claudemod.entity.life.FarSight.there(l, at.offset(-16, 0, -16), at.offset(16, 0, 16)) && l.isPositionEntityTicking(at))) { landless = 0; return false; }
         if (++landless % 200 == 0) ClaudeMod.LOGGER.warn("[Claude] {} s and the land at {} still isn't all there: he waits for it (ClaudeEntity.loading)", landless / 20, at.toShortString()); return true;
     }
+    /** The block he stands on stays behind in the world he leaves: his world changes in the middle of his tick, and the rest of it asked for that spot in the new one, and the server built it and waited (main, 12-27: a tick of 4.7 s; stage 3586). */
+    @Override public void setServerLevel(net.minecraft.server.level.ServerLevel l) { super.setServerLevel(l); mainSupportingBlockPos = java.util.Optional.empty(); }
     private int ticked; private boolean waits, crossed;
     /** The server's tick of a player that comes from his connection (FakeGameListener.tick), while his own has nothing to do: the land round him is still coming, or doesn't tick yet. He's on the loading screen, and hunger, fire and what he drank go on. Before the very spot he's on is there no tick of his passes: for any player the server waits for that one. */
     public void waits() {
@@ -645,7 +647,7 @@ public class ClaudeEntity extends ServerPlayer {
     private void part(Runnable does) {
         Vec3 at = position(), web = stuckSpeedMultiplier; boolean jumps = jumping, ground = onGround(), side = horizontalCollision, up = verticalCollision, down = verticalCollisionBelow, slight = minorHorizontalCollision; var on = mainSupportingBlockPos;
         stuckSpeedMultiplier = held; jumping = false; alone = true; try { served(does); } finally {
-            alone = false; held = stuckSpeedMultiplier; stuckSpeedMultiplier = web; jumping = jumps; if (!sent()) setPos(at); setOnGround(ground); mainSupportingBlockPos = on; horizontalCollision = side; verticalCollision = up; verticalCollisionBelow = down; minorHorizontalCollision = slight; }
+            alone = false; held = stuckSpeedMultiplier; stuckSpeedMultiplier = web; jumping = jumps; if (!sent()) { setPos(at); mainSupportingBlockPos = on; } setOnGround(ground); horizontalCollision = side; verticalCollision = up; verticalCollisionBelow = down; minorHorizontalCollision = slight; }
     }
     private boolean alone, stood, opens; private float turned, tilted; private Vec3 held = Vec3.ZERO, leap; /** Set down elsewhere, and his game hasn't answered yet: his steps don't count till then. */ private boolean sent() { return connection instanceof com.claudemod.entity.body.FakeGameListener l && l.sent(); }
     /** First the server's step of him, with no key held but in a seat, where his game sends them (ServerGamePacketListenerImpl.tick, handlePlayerInput: a minecart sets off by them), then his own, which hurts him on no wall and ends no glide: that's the server's. */

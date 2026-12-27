@@ -705,7 +705,7 @@ public final class Mind {
         else if (aloneAt < 0) { aloneAt = t; event("[session] " + nobody() + " now. In " + ALONE / 1200 + " minutes you rest till someone is back: you can't think or act then, and your body stays where it is." + lately(), true); }
         company = on;
         lying.removeIf(net.minecraft.world.entity.Entity::isRemoved); int goes = lying.stream().mapToInt(Clocks::left).min().orElse(9999);
-        if (goes <= 1800) { var l = lying.stream().filter(i -> Clocks.left(i) <= goes + 600).toList(); lying.removeAll(l); event("[body] Of what you dug or struck down there still lies " + Job.things(l) + ", gone in " + Clocks.fmt(goes) + ".", hands == null); }
+        if (goes <= 1800) { var l = lying.stream().filter(i -> Clocks.left(i) <= goes + 600).toList(); lying.removeAll(l); event("[body] Of what you dug or struck down there still lies " + Job.things(g, l) + ", gone in " + Clocks.fmt(goes) + ".", hands == null); }
         if (com.claudemod.body.Body.on() && g.getInventory().items.stream().filter(net.minecraft.world.item.ItemStack::isEmpty).count() <= 18 && bare() instanceof String all && !all.isEmpty()) event("[body] Your pack is half full." + all, false);
         boolean full = g.getInventory().getFreeSlot() < 0; if (g.getInventory().items.stream().filter(net.minecraft.world.item.ItemStack::isEmpty).count() > 2) fullSaid = null; // (once a job, unless he made real room since)
         if (full && !packFull && hands != null && hands.job != fullSaid) { fullSaid = hands.job; event("[body] Your pack is full" + slots(g) + ".", true); } packFull = full;

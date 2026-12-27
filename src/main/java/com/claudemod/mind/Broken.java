@@ -107,7 +107,7 @@ public final class Broken {
         if (!set.isEmpty()) all.add(at(g, set, first) + " set");
         return all.isEmpty() ? "" : " Changed by your hand: " + String.join("; ", all) + ".";
     }
-    /** Where he sees that: a ship's block lies elsewhere. */ private static String xyz(ClaudeEntity g, BlockPos p) { return Job.xyz(com.claudemod.entity.life.FarSight.shown(g, p)); }
+    /** Where he sees that: a ship's block lies elsewhere. */ static String xyz(ClaudeEntity g, BlockPos p) { return Job.xyz(com.claudemod.entity.life.FarSight.shown(g, p)); }
     private static String at(ClaudeEntity g, Map<String, Integer> n, Map<String, BlockPos> first) { return some(n.entrySet().stream().map(e -> e.getValue() + " " + e.getKey() + (e.getValue() > 1 ? " (the first at " : " (at ") + xyz(g, first.get(e.getKey())) + ")").toList(), ", "); }
     /** The other half of a door or a bed that counts already. */
     private static boolean half(Job j, GlobalPos at, BlockState s) { BlockPos o = s.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF).orElse(null) == DoubleBlockHalf.UPPER ? at.pos().below() : s.getOptionalValue(BlockStateProperties.BED_PART).orElse(null) == BedPart.HEAD ? at.pos().relative(net.minecraft.world.level.block.BedBlock.getConnectedDirection(s)) : null; return o != null && j.world.containsKey(GlobalPos.of(at.dimension(), o)); }

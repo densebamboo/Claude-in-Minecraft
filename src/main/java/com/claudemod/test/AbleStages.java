@@ -618,6 +618,64 @@ final class AbleStages {
             use with othermod:till => OPEN: Till(?=[^.]*1 gold_ingot)(?![^.]*emerald)(?!.*TO PRESS[^.]*(emerald|tray)).*SLOTS: 0: 1 emerald
             press slot 0 => clicked on slot 0
             press close => No window is open"""),
+        // Only those within so many blocks of him, as with what he picks up; who stands farther off stays, and he's told
+        Map.entry(3568, """
+            /clear @s
+            /give @s iron_sword
+            /summon husk ~6 ~ ~ {NoAI:1b}
+            /fill ~6 ~-1 ~-1 ~24 ~-1 ~1 stone
+            /summon husk ~22 ~ ~ {NoAI:1b}
+            wait 40
+            fight {"who":"husk","within":10} => ^killed 1 husk[^;]*; 1 farther off, the nearest husk at
+            fight {"who":"husk","within":5} => ^CAN'T: 1 farther off, the nearest husk at
+            fight {"who":"husk"} => ^killed 1 husk[^;]*; no other husk in sight"""),
+        // What a blast takes before his eyes is told as one thing, all of it. (Main, 12-26 19:24: one leaf told of 26 blocks, and a log set for a mended tree)
+        Map.entry(3569, """
+            /clear @s
+            /fill ~8 ~-1 ~-1 ~10 ~-1 ~1 sandstone
+            /fill ~8 ~3 ~-1 ~10 ~4 ~1 oak_leaves[persistent=true]
+            /fill ~9 ~ ~ ~9 ~3 ~ oak_log
+            /tp @s ~6 ~ ~
+            wait 20
+            /tp @s ~-6 ~ ~
+            wait 60
+            hears => !not as you last saw it
+            /summon tnt ~8 ~ ~ {fuse:1s}
+            wait 100
+            hears => it's not as you last saw it:[^.]*gone (?=[^.]*oak_log)(?=[^.]*oak_leaves)(?=[^.]*sandstone)
+            hears => ^(?!.*not as you last saw it.*not as you last saw it)
+            /fill ~4 ~-1 ~-4 ~14 ~8 ~4 air"""),
+        // What takes health off him is told once with its kind, the block's name if one did it, however little and though he has healed since. (Main, 12-26 19:10: fourteen shocks from a sea grass, not a word)
+        Map.entry(3573, """
+            /clear @s
+            /effect give @s instant_health 1 9
+            wait 10
+            /damage @s 2 lightning_bolt
+            wait 5
+            /effect give @s instant_health 1 9
+            wait 60
+            hears => !You were hurt
+            wait 60
+            hears => You were hurt by lightningBolt \\(2\\)
+            /setblock ~3 ~ ~ sweet_berry_bush[age=3]
+            /setblock ~3 ~ ~1 stone
+            /setblock ~3 ~1 ~1 stone
+            /setblock ~3 ~ ~-1 stone
+            /setblock ~3 ~1 ~-1 stone
+            key {"what":"forward","seconds":2}
+            wait 130
+            hears => You were hurt by sweet_berry_bush \\(\\d+\\)
+            /fill ~-6 ~ ~-3 ~6 ~2 ~3 air"""),
+        // What his feet tread down as he lands. (Main, 12-26 16:18: a tomato and the soil under it, and he heard nothing then or later)
+        Map.entry(3575, """
+            /clear @s
+            /setblock ~4 ~-1 ~ farmland[moisture=7]
+            /setblock ~4 ~ ~ wheat[age=7]
+            wait 40
+            /tp @s ~4 ~2 ~
+            wait 40
+            hears => Trodden down as you landed, at [^:]*: gone (?=[^;]*1 farmland)(?=[^;]*1 wheat)[^;]*; new 1 dirt\\.
+            hears => !not as you last saw it"""),
         Map.entry(3473, """
             /summon marker ~ ~ ~ {Tags:["home"]}
             /clear @s

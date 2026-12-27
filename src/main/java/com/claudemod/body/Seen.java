@@ -88,10 +88,19 @@ public final class Seen {
 
     /** Another block, and not only air for water, grass or snow, or one soil for another (a sheep eats grass). */
     static boolean same(BlockState a, BlockState b) { return a.is(b.getBlock()) || a.canBeReplaced() && b.canBeReplaced() || a.is(BlockTags.DIRT) && b.is(BlockTags.DIRT); }
+    /** The tick something last blew up. */
+    private static int blast = -1; static { net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.event.level.ExplosionEvent.Detonate e) -> { if (e.getLevel() instanceof ServerLevel l) blast = l.getServer().getTickCount(); }); }
+    /** What goes under him as he comes down on it: farmland and what grew there, an egg. */
+    private static Map<BlockPos, BlockState> trod;
+    public static void lands(ClaudeEntity g, Runnable down) {
+        clicks = g; trod = new LinkedHashMap<>(); Map<BlockPos, BlockState> t = trod; try { down.run(); } finally { clicks = null; trod = null; } if (t.isEmpty()) return;
+        Map<String, Integer> off = new LinkedHashMap<>(), on = new LinkedHashMap<>(); t.forEach((p, s) -> { count(off, s); count(on, g.level().getBlockState(p)); }); Body.tell(g, "Trodden down as you landed, at " + Job.xyz(t.keySet().iterator().next()) + ": " + says("gone ", off) + (on.isEmpty() ? "" : "; " + says("new ", on)) + ".", false);
+    }
     /** Every block that changes comes by here, once it has. */
     public static void changed(ServerLevel l, BlockPos p, BlockState old, BlockState now) {
         if (!l.getServer().isSameThread()) return; String gone = SAID.remove(p), says = gone == null ? "" : gone; boolean loose = loose(l, p, old, now); if (same(old, now) && !loose) return;
-        if (clicks != null && !loose) Body.own(clicks, p, old, now, says); int tick = l.getServer().getTickCount();
+        if (trod != null) trod.putIfAbsent(p.immutable(), old);
+        if (clicks != null && !loose) Body.own(clicks, p, old, now, says); int t = l.getServer().getTickCount(), tick = t == blast ? t - SAW - 1 : t; // (what a blast takes all at once nobody counts as it goes: he's told, as of what went behind his back. Main, 12-26 19:24: 25 of 26 blocks of a tree and the sand under it unsaid, one leaf told, and he called it mended with a log)
         ALL.forEach((id, all) -> { Seen s = all.worlds.get(l.dimension().location()); if (s == null || !s.has(p)) return; if (loose) s.stands(p.immutable(), new Was(old, STANDS, tick, "")); else s.changed(p.immutable(), new Was(old, 0, tick, says), now, clicks != null && clicks.getUUID().equals(id) || Broken.his(l, id, p)); });
     }
     private void changed(BlockPos p, Was old, BlockState now, boolean known) {
@@ -120,6 +129,7 @@ public final class Seen {
     public static String other(ServerLevel l, BlockPos p, BlockState was) { return other(l, p, was, ""); }
     private long last(BlockPos p) { long t = 0; for (int x = -2; x <= 2; x++) for (int z = -2; z <= 2; z++) t = Math.max(t, about.get(ChunkPos.asLong((p.getX() >> 4) + x, (p.getZ() >> 4) + z))); return t; }
 
+    private static final int SAW = 40;
     /** So many of them, then the oldest goes: 5 ms at each save, 390 KB in the file, 21 MB (measured 12-25), some 150 h of digging. */
     private static final int MOST = 200_000;
     /** His own hand did that (Broken.changed). */
@@ -128,11 +138,11 @@ public final class Seen {
     /** He put it there himself, where nothing stood. */
     boolean mine(BlockPos p) { Was first = own.get(p); return first != null && first.state.canBeReplaced(); }
 
-    /** Twice a second: what of it he sees now. What changed within the last 2 s he saw changing; of the rest he's told, once no more of it has come to his eyes for 2 s. */
+    /** Twice a second: what of it he sees now. What changed within the last 2 s (SAW) he saw changing; of the rest he's told, once no more of it has come to his eyes for 2 s. */
     void look(ClaudeEntity g) {
         int t = g.getServer().getTickCount(); if (t % 10 != 0) return; about.put(g.chunkPosition().toLong(), System.currentTimeMillis()); if (gone.isEmpty()) return;
         Way w = new Way(g); int part = 1 + gone.size() / 64, looks = 2000; // (so many a look at most: what's changing right now first of all, the rest in turns)
-        for (var i = gone.entrySet().iterator(); i.hasNext(); ) { var e = i.next(); BlockPos p = e.getKey(); boolean fresh = t - e.getValue().at <= 40, grew = e.getValue().about < 0;
+        for (var i = gone.entrySet().iterator(); i.hasNext(); ) { var e = i.next(); BlockPos p = e.getKey(); boolean fresh = t - e.getValue().at <= SAW, grew = e.getValue().about < 0;
             if ((fresh ? looks-- <= 0 : Math.floorMod(p.hashCode(), part) != t / 10 % part) || news.contains(p) || !w.sees(p.getX(), p.getY(), p.getZ())) continue; Body.of(g).took(p.getX(), p.getY(), p.getZ()); if (fresh || grew) { i.remove(); if (!grew) knows(p, e.getValue(), g.level().getBlockState(p)); } else { news.add(p); newsAt = t; } }
         if (!news.isEmpty() && t - newsAt >= 40) tell(g);
     }

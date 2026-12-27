@@ -589,15 +589,16 @@ public class ClaudeEntity extends ServerPlayer {
     private String offLook(DamageSource s) { var p = s.getSourcePosition(); if (p == null) return "no side to it"; double off = Math.abs(net.minecraft.util.Mth.wrapDegrees(Math.toDegrees(Math.atan2(p.z - getZ(), p.x - getX())) - 90 - getYHeadRot())); return "it " + Math.round(off) + " off his look" + (off >= 90 ? ": behind his shield" : ""); }
     /** The game is running a block's touch on him: 1 the cells he is in, 2 the block he steps on, 0 neither; and the hit that touch dealt. */
     private int touch; private DamageSource touchHit; private float touchHp;
+    /** The block whose touch his last hurt was; null: none. */ public net.minecraft.world.level.block.Block hurtBy;
     /** The cells he is in, each block's touch in turn: a hit between two of them is that block's, no guess (ContactHarm). */
     @Override protected void checkInsideBlocks() {
-        if (touch == 2) { BlockPos under = getOnPosLegacy(); BlockState f = level().getBlockState(under); if (touchHit != null) com.claudemod.entity.life.ContactHarm.touched(this, f, under, true, touchHit, touchHp); else if (onGround()) com.claudemod.entity.life.ContactHarm.harmless(this, f.getBlock(), true); } // (inside a move: its step is done by now)
+        if (touch == 2) { BlockPos under = getOnPosLegacy(); BlockState f = level().getBlockState(under); if (touchHit != null) { hurtBy = f.getBlock(); com.claudemod.entity.life.ContactHarm.touched(this, f, under, true, touchHit, touchHp); } else if (onGround()) com.claudemod.entity.life.ContactHarm.harmless(this, f.getBlock(), true); } // (inside a move: its step is done by now)
         touch = 1; touchHit = null; try { super.checkInsideBlocks(); } finally { touch = 0; touchHit = null; }
     }
     @Override public void onInsideBlock(BlockState state) {
         super.onInsideBlock(state); if (touch != 1 || state.isAir()) return;
         DamageSource hit = touchHit; touchHit = null;
-        if (hit != null) com.claudemod.entity.life.ContactHarm.touched(this, state, blockPosition(), false, hit, touchHp); else com.claudemod.entity.life.ContactHarm.harmless(this, state.getBlock(), false);
+        if (hit != null) { hurtBy = state.getBlock(); com.claudemod.entity.life.ContactHarm.touched(this, state, blockPosition(), false, hit, touchHp); } else com.claudemod.entity.life.ContactHarm.harmless(this, state.getBlock(), false);
     }
     /** The block he steps on, the same way (magma's stepOn): run inside the move, before the cells he is in. */
     @Override public void move(net.minecraft.world.entity.MoverType type, Vec3 by) {
@@ -660,7 +661,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (!isPassenger() && !sent()) part(() -> {
             if (leap != null && stood && !ground && by.y > 0) copy = new Vec3(copy.x + leap.x, leap.y, copy.z + leap.z);
             if (by.lengthSqr() < 100 /* (further in one step the server takes from nobody) */) { setPos(xo, yo, zo); move(net.minecraft.world.entity.MoverType.PLAYER, by); if (sent()) return; setPos(to); }
-            wasTouchingWater = wet; doCheckFallDamage(by.x, by.y, by.z, ground);
+            wasTouchingWater = wet; com.claudemod.body.Seen.lands(this, () -> doCheckFallDamage(by.x, by.y, by.z, ground));
         }); Vec3 says = isPassenger() || sent() ? null : deck().says(); if (says != null && connection instanceof com.claudemod.entity.body.FakeGameListener l) part(() -> l.says(says)); leap = null; turned = getYRot(); tilted = getXRot();
     }
     private boolean harmed; @Override protected void markHurt() { super.markHurt(); harmed = true; }
@@ -709,7 +710,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (!level().isClientSide && source.getEntity() instanceof net.minecraft.world.entity.Mob m && (m instanceof net.minecraft.world.entity.monster.Enemy || com.claudemod.director.MobCard.threat(m, this) || m instanceof net.minecraft.world.entity.NeutralMob nm && nm.isAngryAt(this)) && !work.shutOut(m)) urgentAttacker = m.getUUID(); // fight back (phantoms and slimes too, not just the Monster class; and a neutral one angry at him: a wolf his sweep caught bit him 20 -> 1 untouched, live 14:56 11-08, stage 1133)
         boolean blocked0 = !level().isClientSide && isDamageSourceBlocked(source); float before0 = getHealth(); int inv0 = invulnerableTime; float last0 = lastHurt; // (for why a hit is not taken)
         boolean[] hit = {false}; served(() -> hit[0] = super.hurt(source, amount)); boolean took = hit[0];
-        if (!level().isClientSide && getHealth() < before0) { if (touch != 0 && !source.is(net.minecraft.tags.DamageTypeTags.IS_FALL)) { touchHit = source; touchHp = amount; } else com.claudemod.entity.life.ContactHarm.hit(this, source, amount); } // (a block that hurt him on contact: on his record, priced from then on)
+        if (!level().isClientSide && getHealth() < before0) { hurtBy = null; if (touch != 0 && !source.is(net.minecraft.tags.DamageTypeTags.IS_FALL)) { touchHit = source; touchHp = amount; } else com.claudemod.entity.life.ContactHarm.hit(this, source, amount); } // (a block that hurt him on contact: on his record, priced from then on)
         if (!level().isClientSide && getHealth() < before0 && source.getDirectEntity() instanceof net.minecraft.world.entity.projectile.SmallFireball sf) com.claudemod.entity.life.FortressFight.fireballHit(this, sf); // (a fireball that got through: his blaze cover failed him there)
         if (!level().isClientSide && amount >= 1.0f) { // every hit, mobs too, written once it's resolved (16:30: shield-blocked hits logged as damage)
             String res0 = blocked0 ? "blocked by his shield" : getHealth() < before0 ? "health " + (int) before0 + " -> " + (int) getHealth() : took ? "no harm" : "no harm (not taken: " + notTakenWhy(source, amount, inv0, last0) + ")"; if (!blocked0 && getOffhandItem().is(net.minecraft.world.item.Items.SHIELD)) res0 += isUsingItem() && getUsedItemHand() == net.minecraft.world.InteractionHand.OFF_HAND ? " [shield up " + getTicksUsingItem() + "t, " + (getTicksUsingItem() < 5 ? "not warm" : "warm") + ", " + offLook(source) + "]" : " [shield down]"; hurtSaid = res0;

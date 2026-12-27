@@ -11785,13 +11785,13 @@ public final class ClaudeBodyTest {
             case 3434: case 3435: case 3436: case 3437: return KeyStages.run(stage, t, c, h, level, mock);
             case 3450: return HalfStages.run(stage, t, c, h, level, mock);
             case 3438: return KeyStages.st3438(stage, t); case 3439: case 3449: case 3520: case 3521: case 3522: case 3523: case 3551: case 3552: case 3553: case 3554: case 3572: return KeyStages.run(stage, t, c, h, level, mock); case 3550: return KeyStages.hangs(stage, t, level);
-            case 2887: case 2888: case 2936: case 3224: case 3225: case 3226: return ShownStages.run(stage, t, c, h, level, mock);
+            case 3574: case 2887: case 2888: case 2936: case 3224: case 3225: case 3226: return ShownStages.run(stage, t, c, h, level, mock);
             case 2863: case 2864: case 2865: case 2866: case 2867: return GuardStages.run(stage[0], stage, t, c, h, level, mock);
             case 3116: return PackTry.st3116(stage, t, c, h, level, mock);
             case 3132: return Told.st3132(stage, t, c, h, level, mock);
             case 3134: return Told.st3134(stage, t, c, h, level, mock);
             case 3135: return Told.st3135(stage, t, c, h, level, mock);
-            case 3564: case 3565: case 3566: case 3567: case 3558: case 3559: case 3560: case 3561: case 3112: case 3113: case 3114: case 3115: case 3129: case 3378: case 3379: case 3380: case 3381: case 3382: case 3455: case 3460: case 3461: case 3462: case 3463: case 3464: case 3465: case 3466: case 3467: case 3468: case 3469: case 3470: case 3472: case 3473: case 3474: case 3476: case 3477: case 3478: case 3479: case 3496: case 3497: case 3487: case 3489: case 3499: case 3502: case 3503: case 3507: case 3504: case 3534: return PackTry.run(stage[0], stage, t, c, h, level, mock);
+            case 3568: case 3569: case 3573: case 3575: case 3564: case 3565: case 3566: case 3567: case 3558: case 3559: case 3560: case 3561: case 3112: case 3113: case 3114: case 3115: case 3129: case 3378: case 3379: case 3380: case 3381: case 3382: case 3455: case 3460: case 3461: case 3462: case 3463: case 3464: case 3465: case 3466: case 3467: case 3468: case 3469: case 3470: case 3472: case 3473: case 3474: case 3476: case 3477: case 3478: case 3479: case 3496: case 3497: case 3487: case 3489: case 3499: case 3502: case 3503: case 3507: case 3504: case 3534: return PackTry.run(stage[0], stage, t, c, h, level, mock);
             case 3136: return Told.st3136(stage, t, c, h, level, mock);
             case 3137: return Told.st3137(stage, t, c, h, level, mock);
             case 3138: return Told.st3138(stage, t, c, h, level, mock);

@@ -906,10 +906,11 @@ final class MindStages {
         if (t[0] == 210 || t[0] == 225 || t[0] == 255) c.hurt(level.damageSources().mobAttack(foes.get(0)), 3); if (t[0] == 240) c.hurt(level.damageSources().mobAttack(foes.get(1)), 2);
         if (t[0] == 270) { String now = String.join("\n", api.heard.subList(mark, api.heard.size())); want(now.contains("hurt by a zombie"), "a second after the last of four hits he has heard: " + now); }
         if (t[0] == 340) { ChatListener.respond(mock[0], "come with me", false); }
-        if (t[0] == 370) { want(api.all().contains("a zombie (9)") && api.all().contains("a spider (2)"), "who did how much, as told: " + api.all()); mock[0].teleportTo(level, o.getX() + 0.5, o.getY() - 100, o.getZ() + 5.5, 0f, 0f); } // (further than the name over their head is seen: 64)
+        if (t[0] == 370) { mock[0].teleportTo(level, o.getX() + 0.5, o.getY() - 100, o.getZ() + 5.5, 0f, 0f); } // (further than the name over their head is seen: 64)
         if (t[0] < 371) return true;
         if (t0 < 0) { if (!api.all().contains("lost sight of " + who) && t[0] < 370 + 20 * 30) return true; want(api.all().contains("lost sight of " + who), "the one he goes along with is out of sight for 30 s, and he heard no word of it"); t0 = t[0]; AloneStages.listed(level, mock[0], false); return true; }
         if (t[0] < t0 + 50) return true; if (t[0] == t0 + 50) { want(api.all().contains(who + " has left the game, and you were going along"), "the one he goes along with left the game, and he heard: " + api.heard.get(api.heard.size() - 1)); AloneStages.listed(level, mock[0], true); }
+        want(api.all().contains("a zombie (9)") && api.all().contains("a spider (2)"), "who did how much, as told: " + api.all()); /* (the sum rides along with whatever he hears next) */
         com.claudemod.body.Body.test = false; rules(); foes.forEach(net.minecraft.world.entity.Entity::discard); foes.clear(); ClaudeBodyTest.check(bad.isEmpty(), bad.size() + " of 5: " + String.join(" | ", bad));
         done(stage, t, c, level, o, "a full pack told once a job; hits told as they come, a zombie's and a spider's apart; the one he went along with lost and gone, and he heard"); return true;
     }

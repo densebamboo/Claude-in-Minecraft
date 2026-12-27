@@ -680,10 +680,10 @@ public final class Mind {
             diedOf = ""; world = g.level().dimension(); over("You died"); }
         if (world != g.level().dimension()) { boolean through = world != null; world = g.level().dimension(); if (through && com.claudemod.body.Body.on()) { event("[body] You've changed worlds. " + Tools.you(g) + Tools.has(g), true); over("You'd changed worlds"); } }
         if (hp >= 0 && now < hp - 0.01f) { if (hurtAt < 0) { hpFrom = hp; hurts.clear(); toldLoss = 0; } hurtAt = t; outAt = -9999; var src = g.getLastDamageSource();
-            hurts.merge(src == null ? "something" : src.getEntity() != null ? "a " + src.getEntity().getType().getDescription().getString().toLowerCase(Locale.ROOT) : src.getMsgId(), hp - now, Float::sum); }
+            hurts.merge(src == null ? "something" : src.getEntity() != null ? "a " + src.getEntity().getType().getDescription().getString().toLowerCase(Locale.ROOT) : g.hurtBy != null ? com.claudemod.director.Knowledge.id(g.hurtBy) : src.getMsgId(), hp - now, Float::sum); }
         hp = now;
-        if (hurtAt >= 0 && now > 0) { float lost = (float) hurts.values().stream().mapToDouble(x -> x).sum(); boolean over = t - hurtAt > 100; // (who starves is hurt every 80 ticks, stage 3565; told while it goes on, once when it's worth a word and once more when it gets serious; the sum of it rides along)
-            if (toldLoss == 0 ? hpFrom - now >= 6 || now <= 8 && hpFrom - now >= 2 : over ? lost > toldLoss + 0.5f : now <= 8 && toldHp > 8) {
+        if (hurtAt >= 0 && now > 0) { float lost = (float) hurts.values().stream().mapToDouble(x -> x).sum(); boolean over = t - hurtAt > 100; // (who starves is hurt every 80 ticks, stage 3565; told while it goes on, once when it's worth a word and once more when it gets serious; the sum of it rides along, however small. By what he lost, not by what's missing: main, 12-26 19:10, fourteen shocks from a sea grass while he healed, 20 to 15, not a word)
+            if (toldLoss == 0 ? lost >= 6 || now <= 8 && lost >= 2 || over : over ? lost > toldLoss + 0.5f : now <= 8 && toldHp > 8) {
                 event("[body] You were hurt by " + String.join(" and ", hurts.entrySet().stream().map(e -> e.getKey() + " (" + Math.max(1, Math.round(e.getValue())) + ")").toList()) + ": " + (int) Math.ceil(hpFrom) + " -> " + (int) Math.ceil(now) + " health. " + Tools.you(g), !over); toldLoss = lost; toldHp = now; }
             if (over) hurtAt = -1; }
         int in = g.reflexCover(); boolean back = g.currentTask instanceof Task.Flee; String job = hands == null ? "" : " Your job waits for it."; // (a reflex took his hands: he hears it as it starts, and what set it off)

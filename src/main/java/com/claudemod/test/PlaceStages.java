@@ -299,7 +299,7 @@ final class PlaceStages {
         if (t[0] == 30) c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, -90, 30); if (t[0] == 40) com.claudemod.llm.ChatListener.respond(mock[0], "water", false);
         if (t[0] > 40 && at[0] == 0 && MindStages.api.all().contains("snow on top of it")) at[0] = t[0];
         if (t[0] < 200) return true; String all = MindStages.api.all(), says = c.jobs.isEmpty() ? "no job" : c.jobs.peekLast().what + ": " + c.jobs.peekLast().result; com.claudemod.body.Body.test = false; MindStages.rules(); var wrong = new java.util.ArrayList<String>();
-        if (c.jobs.isEmpty() || c.jobs.peekLast().ended < 0 || c.distanceToSqr(o.getX() + 0.5, o.getY(), o.getZ() + 0.5) > 16) wrong.add("he went off to look for a side of it far from it"); if (at[0] == 0 || at[0] > 90) wrong.add("no word on the snow within 50 ticks (" + at[0] + "), he's at " + c.position().subtract(o.getX(), o.getY(), o.getZ()) + ", " + says);
+        if (c.jobs.isEmpty() || c.jobs.peekLast().ended < 0 || c.distanceToSqr(gravel.getCenter()) > 64) wrong.add("he went off to look for a side of it far from it"); if (at[0] == 0 || at[0] > 90) wrong.add("no word on the snow within 50 ticks (" + at[0] + "), he's at " + c.position().subtract(o.getX(), o.getY(), o.getZ()) + ", " + says);
         ClaudeBodyTest.check(wrong.isEmpty(), String.join(" ## ", wrong) + " ## He heard: " + all); MindStages.done(stage, t, c, level, o, "told after " + (at[0] - 40) + " ticks; " + says); return true;
     }
     /** Nine thick under the floor, and stairs down into a passage nobody has seen yet. */

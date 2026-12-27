@@ -155,6 +155,10 @@ public final class OtherMod {
             return (l1, p, s1, b) -> l1.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(p.above()).inflate(3, 0, 3)).forEach(e -> e.setDeltaMovement(e.getDeltaMovement().add(0.1, 0, 0))); } }
     public static final java.util.function.Supplier<net.minecraft.world.level.block.entity.BlockEntityType<FanEntity>> FAN_ENTITY = SHOWS.register("fan", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(FanEntity::new, FAN.get()).build(null));
     public static final class FanEntity extends net.minecraft.world.level.block.entity.BlockEntity { public FanEntity(net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s) { super(FAN_ENTITY.get(), p, s); } }
+    // (stage 3183) a nut that only an axe gets down whole
+    public static final DeferredBlock<Block> NUT = BLOCKS.register("nut", () -> new Block(BlockBehaviour.Properties.of().strength(0.5f)) { @Override protected java.util.List<net.minecraft.world.item.ItemStack> getDrops(net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.level.storage.loot.LootParams.Builder b) {
+        return java.util.List.of(new net.minecraft.world.item.ItemStack(b.getParameter(net.minecraft.world.level.storage.loot.parameters.LootContextParams.TOOL).is(net.minecraft.tags.ItemTags.AXES) ? NUT_ITEM.get() : net.minecraft.world.item.Items.BOWL)); } });
+    public static final DeferredItem<BlockItem> NUT_ITEM = ITEMS.registerSimpleBlockItem("nut", NUT);
     // (stage 3183) a barrel whose sides take what's in the hand, a click with nothing for it too, and whose window opens from its top only
     public static final DeferredBlock<Block> FACED = BLOCKS.register("faced_barrel", () -> new Block(BlockBehaviour.Properties.of().strength(2f)) {
         @Override protected net.minecraft.world.InteractionResult useWithoutItem(net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.level.Level l, net.minecraft.core.BlockPos p, net.minecraft.world.entity.player.Player who, net.minecraft.world.phys.BlockHitResult hit) {

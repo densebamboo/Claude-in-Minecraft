@@ -90,7 +90,7 @@ final class Collect implements Move {
                 boolean enough = got + lie.stream().mapToInt(i -> i.getItem().getCount()).sum() >= count; if (look == null) look = near(g, false); if (!look.run(g, 10_000_000)) return null; BlockPos p = look.best == null ? mine : look.best;
                 ClaudeMod.LOGGER.info("[Claude body] collect {}: next {} (Collect.tick)", what, p == null ? "none" : Job.xyz(p)); look = null; thing = lie.stream().min(Comparator.comparingDouble(g::distanceToSqr)).orElse(null);
                 if (thing != null && (p == null || (enough || Dig.sight(g, g.getEyePosition(), p) == null) && thing.distanceTo(g) * Way.RUN <= Math.sqrt(p.distToCenterSqr(g.position())) * Way.RUN + ticks(g, p))) { now = new PickUp(thing, false); continue; } // (all in his reach first; then whichever is sooner his, what lies there or the next)
-                if (p != null) { if (full(g, p)) return End.cant("your pack is full, with " + got + " of the " + count + (gives.isEmpty() ? ": you broke none" : "")); if (p.equals(mine) && !ours) { ours = true; Body.tell(g, "The " + what + " at " + Job.xyz(p) + " is your own work, and you've seen no other left. You go on.", true); } at = p; now = Dig.dam(g, p, closed); if (now == null) now = new Dig(p).careful(); continue; }
+                if (p != null) { if (full(g, p)) return End.cant("your pack is full, with " + got + " of the " + count + (gives.isEmpty() ? ": you broke none" : "")); if (p.equals(mine) && !ours) { ours = true; Body.tell(g, "The " + what + " at " + Job.xyz(p) + " is your own work, and you've seen no other left. You go on.", true); } at = p; kind = FarSight.is(g, p); now = Dig.dam(g, p, closed); if (now == null) now = new Dig(p).careful(); continue; }
                 if (under != null) { BlockPos u = at = under; now = new Walk(() -> u, 3, v -> !on(v, u), false); continue; }
                 poor = near(g, true);
             }
@@ -111,6 +111,14 @@ final class Collect implements Move {
         if (now instanceof Walk) return;
         dug = true; all = null; List<ItemEntity> out = item.isEmpty() ? ((Dig) now).its(g) : ((Dig) now).drops(g); out.forEach(i -> gives.add(i.getItem().getItem())); out.stream().filter(i -> counts(i.getItem().getItem())).forEach(lie::add);
         if (gives.isEmpty() && !told) { told = true; Body.tell(g, "The " + what + " at " + Job.xyz(at) + " gave nothing. You go on.", true); }
+        if (!gives.isEmpty() && !told && Body.order(g).with == null) { told = true; String better = better(g); if (better != null) Body.tell(g, "The " + what + " at " + Job.xyz(at) + " gave " + gives.stream().map(Job::id).collect(Collectors.joining(", ")) + ", no " + better + " You go on.", true); }
+    }
+    /** What it was, before it broke. */ private BlockState kind;
+    /** The thing he named isn't what comes out, and with another tool on him it would: its name and that tool; null: nothing to say. Which of the two he's after is his to know. (Main, 12-26: eight halves off a palm, with the axe for whole ones on him) */
+    private String better(ClaudeEntity g) {
+        String want = item.isEmpty() ? Job.id(kind.getBlock().asItem()) : item; Predicate<ItemStack> is = item.isEmpty() ? i -> i.is(kind.getBlock().asItem()) : i -> Dig.named(i, item); if (kind.getBlock().asItem() == net.minecraft.world.item.Items.AIR && item.isEmpty() || gives.stream().anyMatch(i -> is.test(new ItemStack(i)))) return null;
+        Predicate<ItemStack> gets = t -> IntStream.range(0, 24).anyMatch(n -> net.minecraft.world.level.block.Block.getDrops(kind, g.serverLevel(), at, null, g, t).stream().anyMatch(is)); // (some fall by chance: 24 tries)
+        return gets.test(Dig.best(g, kind)) ? null : Place.has(g).stream().filter(t -> t.has(net.minecraft.core.component.DataComponents.TOOL) && !Body.order(g).off(t) && gets.test(t)).findFirst().map(t -> want + ": with your " + Job.id(t.getItem()) + " it gives one.").orElse(null);
     }
     /** No room for what comes out of it; before the first one, for what such a block gives. */
     private boolean full(ClaudeEntity g, BlockPos p) {

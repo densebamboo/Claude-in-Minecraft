@@ -69,11 +69,13 @@ final class DigOut implements Move {
             String stays = Collect.stays(g, left, s -> !s.isAir()); return stays.isEmpty() ? End.done(Build.rest(g, was, p -> false).replaceFirst("^\\. ", "")) : End.cant("it's dug out but for what you couldn't" + stays);
         }
     }
-    private BlockPos next(ClaudeEntity g) {
+    private BlockPos next(ClaudeEntity g) { return next(g, BlockPos.betweenClosed(a, b), left, hot); }
+    /** Of those the one to break now: in reach and in sight first, then the nearest; what's under his feet last. */
+    static BlockPos next(ClaudeEntity g, Iterable<BlockPos> of, Map<BlockPos, String> left, boolean hot) {
         ServerLevel l = g.serverLevel(); Vec3 eye = g.getEyePosition(); int feet = g.blockPosition().getY(); BlockPos best = null; double most = Double.MAX_VALUE;
-        for (BlockPos p : BlockPos.betweenClosed(a, b)) {
+        for (BlockPos p : of) {
             if (left.containsKey(p) || FarSight.there(l, p) && FarSight.is(g, p).getShape(l, p).isEmpty()) continue;
-            double off = Math.sqrt(p.distToCenterSqr(eye)) + 1000 * Math.max(0, feet - p.getY()) + (Collect.on(g, p) ? 500 : 0); if (off >= most || Dig.sight(g, eye, p) == null && (off += 100) >= most) continue;
+            double off = Math.sqrt(p.distToCenterSqr(eye)) + 1000 * Math.max(0, feet - p.getY()) + (Collect.on(g, p) ? 500 : 0) + (FarSight.is(g, p.above()).getBlock() instanceof net.minecraft.world.level.block.Fallable ? 50 : 0) /* (from its top down: at the foot of a heap of gravel he waits for the rest of it each time) */; if (off >= most || Dig.sight(g, eye, p) == null && (off += 100) >= most) continue;
             String no = Collect.stands(g, p, hot); if (no != null) { left.put(p.immutable(), no); continue; }
             best = p.immutable(); most = off;
         }

@@ -27,7 +27,7 @@ public final class Body {
 
     /** A stage's: this body, whatever the config says. */
     public static boolean test; /** A scene's: what any tool of his does instead of its own. */ public static java.util.function.Supplier<Move> stand;
-    /** The thread that runs in place of the server's, which stands still meanwhile (Client.turn); null: its own. */ public static volatile Thread lent;
+    /** The thread his client runs on just now: in place of the server's, which stands still meanwhile (Client.turn), or that one itself (Client.run); null: it doesn't. */ public static volatile Thread lent;
     public static void off(PlayerEvent.PlayerLoggedOutEvent e) { if (e.getEntity() instanceof ClaudeEntity g) Client.off(g); }
     public static boolean on() { return (test || "new".equalsIgnoreCase(Config.BODY.get())) && Mind.leads(); }
     public static Body of(ClaudeEntity g) { if (g.body == null) g.body = new Body(g); return g.body; }

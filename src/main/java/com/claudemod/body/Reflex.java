@@ -694,7 +694,7 @@ public final class Reflex {
     /** Hungry and nothing on him: a bite of what fits best and does nothing else. */
     private void meal(Keys k) {
         if (k.walk.lengthSqr() > 1e-6 || k.jump) for (int i = 0; i < 8; i++) if (!Fight.ground(p, p.position().add(Vec3.directionFromRotation(0, i * 45).scale(1.5)))) return; // (on his way past a drop or lava: no leap reaches at a fifth of his pace. He eats before it or after)
-        if (!eats || Window.up(p) || k.use != null || k.hit != null || k.exact || p.getFoodData().getFoodLevel() >= 20) return; int best = meal(false);
+        if (!eats || Window.up(p) || k.use != null || k.hit != null || k.exact || p.getFoodData().getFoodLevel() >= (p.fishing == null ? 20 : 7) /* (his line is gone once his rod leaves his hand: down to six before that) */) return; int best = meal(false);
         if (best < 0) return; int in = p.getInventory().selected; if (returns < 0 && best != in) returns = best > 8 ? best : in; k.slot = best; k.use = InteractionHand.MAIN_HAND; k.work = null; meal = k; fed = p.getFoodData().getFoodLevel(); because("you're hungry and nothing is on you, so you eat"); told.add(does); // (what he ate he's told as it's down)
     }
     /** The key that puts into his hand again what his body's own meal took out of it; -1: nothing to put back. */ int returns = -1;

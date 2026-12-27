@@ -32,7 +32,8 @@ final class Flown {
     private static final java.lang.reflect.Field BITES; static { try { BITES = FishingHook.class.getDeclaredField("biting"); BITES.setAccessible(true); } catch (ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); } }
     /** The float is pulled under: every client is told that. */
     boolean bites(ClaudeEntity g) { try { return lies && it != null && g.fishing == it && BITES.getBoolean(it); } catch (IllegalAccessException e) { throw new IllegalStateException(e); } }
-    /** The line came back with no bite: a reflex had his hand, it broke, or that click pulled in the one still out from before. */ boolean lost(ClaudeEntity g) { return lies && g.fishing == null; }
+    /** That click cast his line: it's on its way, or it lies. */ boolean casts() { return lies || it instanceof FishingHook; }
+    /** The line came back with no bite: a reflex had his hand, it broke, or that click pulled in the one still out from before. */ boolean lost(ClaudeEntity g) { return casts() && g.fishing == null; }
     int waits() { return waits; }
     /** Still waiting for a bite. */
     boolean line(ClaudeEntity g, Keys k) {

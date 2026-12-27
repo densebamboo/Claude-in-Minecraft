@@ -107,6 +107,7 @@ final class WalkStages {
         if (in == 31 && leg.name.startsWith("from vine to vine")) for (BlockPos p : BlockPos.betweenClosed(o.offset(-1, 0, -1), o.offset(5, 9, 1))) Body.saw(c, p.immutable());
         if (in == 31 && leg.name.startsWith("stone on the sea floor")) for (BlockPos p : BlockPos.betweenClosed(o.offset(-30, -9, -5), o.offset(13, 2, 5))) if (level.getBlockState(p).is(Blocks.ANDESITE)) Body.of(c).seen.add(p);
         if (began < 0) { if (!c.jobs.isEmpty()) began = in; else if (in < (leg.name.contains("no order") ? 430 : 200)) return true; }
+        if (began >= 0 && leg.name.startsWith("down to six") && in == began + (leg.name.contains("in the cast") ? 3 : 20)) { c.getFoodData().setFoodLevel(6); c.getFoodData().setSaturation(0); }
         if (began >= 0 && in == began + 20 && leg.name.startsWith("his stance")) ChatListener.respond(mock[0], "shield up", false);
         if (began >= 0 && "you stopped it".equals(leg.cant) && ended == -1 && (leg.name.startsWith("stopped in a jump") ? !c.onGround() && c.getDeltaMovement().y > 0.2 && c.getX() > o.getX() + 2.5 : in == began + leg.most - 20)) { ended = -2; ChatListener.respond(mock[0], "enough", false); }
         if (began >= 0 && ended < 0 && leg.name.startsWith("dug while he bobs") && in % 7 == 0 && c.onGround()) c.setDeltaMovement(c.getDeltaMovement().add(0, 0.25, 0));

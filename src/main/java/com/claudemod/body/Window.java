@@ -168,7 +168,7 @@ public final class Window {
     /** The one he means: by the words on it, else the only one those words are a part of. */
     private static Object pick(Client c, String what, boolean box) {
         List<Client.Spot> all = new ArrayList<>(); c.draw(all); List<Client.Spot> of = all.stream().filter(s -> s.box() == box).toList(); String w = flat(what);
-        List<Client.Spot> hit = of.stream().filter(s -> flat(name(s, all)).equals(w) || flat(s.says()).equals(w) || flat(s.it().name).equals(w)).toList(); if (hit.isEmpty()) hit = of.stream().filter(s -> flat(s.says()).contains(w)).toList();
+        List<Client.Spot> hit = of.stream().filter(s -> flat(name(s, all)).equals(w) || flat(s.says()).equals(w) || flat(s.it().name).equals(w)).toList(); if (hit.isEmpty()) hit = of.stream().filter(s -> s.in().stream().anyMatch(x -> flat(x.says()).equals(w))).toList(); if (hit.isEmpty()) hit = of.stream().filter(s -> flat(s.says()).contains(w)).toList();
         if (hit.size() > 1) { var can = hit.stream().filter(s -> !s.grey()).toList(); if (can.size() == 1) hit = can; } // (a tab he's on already, and the button below it)
         if (hit.size() > 1) return "there are " + hit.size() + " called that: " + String.join(", ", hit.stream().map(s -> name(s, all)).toList()); return hit.isEmpty() ? null : hit.get(0);
     }

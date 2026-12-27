@@ -4,8 +4,10 @@ import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.mind.Job;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -42,6 +44,25 @@ public record Lane(int length, int wide, int high, String ends) {
     static String side(ClaudeEntity who, BlockPos from, Direction way) {
         Way g = new Way(who); BlockPos back = from.relative(way.getOpposite()), in = Stream.of(from, back, from.above(), back.above()).filter(p -> stands(g, p)).findFirst().orElse(null); if (in == null || of(g, in, way.getAxis()) != null) return "";
         Lane l = of(g, in, way.getClockWise().getAxis()); return l == null ? "" : "This one leaves a tunnel by its side, " + way.getName() + " at " + Job.xyz(in) + ". That tunnel is " + l.says() + ". You go on.";
+    }
+    /** Where what's to be set goes through a tunnel he knows and walks through: of each row of it the last spot before that and the first behind. (12-26 01:41: stairs he set on into the rock filled a tunnel's mouth, and all he heard was "as drawn") */
+    static List<List<BlockPos>> through(ClaudeEntity who, Set<BlockPos> set) {
+        Way g = new Way(who); List<List<BlockPos>> all = new ArrayList<>();
+        for (BlockPos p : set) for (BlockPos at : List.of(p, p.below())) if (stands(g, at) && high(g, at) < TALL) for (Direction d : List.of(Direction.SOUTH, Direction.EAST)) {
+            BlockPos a = clear(g, at, d.getOpposite(), set), b = a == null ? null : clear(g, at, d, set); if (b != null && !all.contains(List.of(a, b)) && of(g, at, d.getAxis()) != null && joined(who, a, b)) all.add(List.of(a, b)); }
+        return all;
+    }
+    private static BlockPos clear(Way g, BlockPos p, Direction d, Set<BlockPos> set) { for (int n = 0; p != null && n < 64; n++, p = on(g, p, d)) if (!set.contains(p) && !set.contains(p.above())) return p; return null; }
+    /** For all he knows he comes from one to the other on foot, 16 cells round at most. */
+    static boolean joined(ClaudeEntity who, BlockPos a, BlockPos b) {
+        Way g = new Way(who); Set<BlockPos> been = new HashSet<>(Set.of(a)); List<BlockPos> row = List.of(a);
+        for (int n = a.distManhattan(b) + 16; n > 0 && !been.contains(b); n--) row = row.stream().flatMap(p -> Direction.Plane.HORIZONTAL.stream().map(d -> step(g, p, d))).filter(q -> q != null && been.add(q)).toList();
+        return been.contains(b);
+    }
+    /** Where a step that way takes him: one up where he has the room to, or down three at most. */
+    private static BlockPos step(Way g, BlockPos p, Direction d) {
+        for (int y = g.cell(p.getX(), p.getY() + 1, p.getZ()).open() ? 1 : 0; y >= -3; y--) { BlockPos q = p.relative(d).above(y); Way.Cell c = g.cell(q.getX(), q.getY(), q.getZ()); if (c.open() && c.kind != Way.Kind.AIR) return q; if (y < 1 && !c.open()) return null; }
+        return null;
     }
     private String says() { return wide + " wide and " + high + " high: " + ends; }
 

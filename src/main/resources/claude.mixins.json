@@ -20,6 +20,7 @@
     "LentMixin",
     "MapSearchMixin",
     "SetDownMixin",
+    "SignGoesMixin",
     "StickMixin",
     "WornMixin",
     "VehicleControlMixin",

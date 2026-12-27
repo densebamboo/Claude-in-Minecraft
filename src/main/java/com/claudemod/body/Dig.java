@@ -171,7 +171,12 @@ final class Dig implements Move {
     /** Where his eyes are once he's at that spot, as he fits in there: upright, crouched under a low roof, flat in water under a block. (By the height they had just then, as he swam: at the surface, upright, he saw nothing of it, 80 times in 59 s before one ore.) */
     static Vec3 eye(ClaudeEntity g, Vec3 v) {
         Pose as = Pose.STANDING; for (Pose p : new Pose[] {Pose.STANDING, Pose.CROUCHING, Pose.SWIMMING}) if ((p != Pose.SWIMMING || g.level().getFluidState(BlockPos.containing(v)).is(FluidTags.WATER)) && !g.level().getBlockCollisions(g, g.getDimensions(p).makeBoundingBox(v).deflate(0.001)).iterator().hasNext()) { as = p; break; }
-        return v.add(0, g.getEyeHeight(as), 0);
+        return v.add(0, g.getEyeHeight(as == Pose.STANDING && creeps(g, v) ? Pose.CROUCHING : as), 0);
+    }
+    /** His body crouches there by itself: holding on to what he climbs, or on a floor that burns whoever walks on it. (Main, 12-26: by his upright eyes he was where the click could be made from, by the ones he had there he wasn't, and he hung on his ladder for 62 s) */
+    private static boolean creeps(ClaudeEntity g, Vec3 v) {
+        BlockPos in = BlockPos.containing(v); if (!g.level().noBlockCollision(g, g.getDimensions(Pose.STANDING).makeBoundingBox(v.add(0, -0.05, 0)))) return Body.of(g).reflex.creeps(g.level().getBlockState(BlockPos.containing(v.add(0, -0.2, 0))));
+        return g.level().getBlockState(in).is(net.minecraft.tags.BlockTags.CLIMBABLE) && g.level().getFluidState(in).isEmpty();
     }
     /** A point of that block his crosshair can be on from there, nothing between; null: none in reach. */
     static BlockHitResult sight(ClaudeEntity g, Vec3 eye, BlockPos p) { return sight(g, eye, p, g.level().getBlockState(p).getShape(g.level(), p, CollisionContext.of(g)).toAabbs(), ClipContext.Fluid.NONE); }

@@ -98,14 +98,17 @@ public final class Walk implements Move {
         if (path == null && !foot && Body.order(g).foot) { foot = true; known |= piece; } // (what fell from his work he gets to over what he sees, or not at all: he ran 53 s about the hill for a coal)
         boolean stands = g.onGround() || g.isInWater() || g.onClimbable() || Ghost.webbed(g.level(), g.getBoundingBox()); // (hanging in a web he can go on as well: he waited till it let him down, 12 s a block)
         if (out && d <= within && g.portalProcess != null && !g.isOnPortalCooldown()) { hold(g, k, Vec3.atBottomCenterOf(goal)); return null; } // (it takes 4 s, and he's there once he's through: at "done" in it his next order walked him out again)
-        if (stands && d <= within && (ok == null || ok.test(g.position()) && (!g.onGround() || ok.test(g.position().add(g.getDeltaMovement().multiply(2.2, 0, 2.2)))))) /* (and from where he comes to rest: 0.546 of his pace is left each tick) */ return End.done(java.util.stream.Stream.of(led(g), below(g)).filter(x -> !x.isEmpty()).collect(java.util.stream.Collectors.joining("; ")));
+        if (stands && d <= within && (ok == null || ok.test(g.position()) && (!g.onGround() || ok.test(g.position().add(g.getDeltaMovement().multiply(2.2, 0, 2.2)))))) /* (and from where he comes to rest: 0.546 of his pace is left each tick) */ { mute(g, "he's there, and is asked to go on"); return End.done(java.util.stream.Stream.of(led(g), below(g)).filter(x -> !x.isEmpty()).collect(java.util.stream.Collectors.joining("; "))); }
         if (shut != null) { if (shut.tick(g, k) == null) return null; shut = null; bestAt = g.tickCount; }
         undone(); End e = plan(g, stands); if (e != null) return e;
-        if (path != null) airs = g.isUnderWater() ? airs(g) : 0; k.airs = airs; if (path == null) { k.gasp = gasp; return null; }
+        if (path != null) { airs = g.isUnderWater() ? airs(g) : 0; mute = 0; } k.airs = airs; if (path == null) { mute(g, !stands ? "no footing" : g.tickCount < again ? "a cloud lies on it" : gasp ? "up for air first" : next == null ? "none begun" : next.cost()); k.gasp = gasp; return null; }
         gasp = false; undone(); Way.Step air = breathes(g); if (air != null) { hold(g, k, air.at()); return null; } if (g.isInWater()) swim(g, k); else walk(g, k);
         if (k.work == null) doors(g, k);
         return null;
     }
+    /** For the log: five seconds without a step, and then each half minute, what it waits for. (He hung on a ladder for 62 s, "finding the way", and not one line said why) */
+    private void mute(ClaudeEntity g, String why) { if (++mute % 600 == 100) com.claudemod.ClaudeMod.LOGGER.info("[Claude body] no step to {} for {} s, he's at {}: {} (Walk.mute)", Job.xyz(goal), mute / 20, g.position(), why); }
+    private int mute;
     private int sat; private double went; private Vec3 trod; private BlockPos top;
     /** A way that went far round, or up and over: he was there, so he knows where it led. (12-23: over a roof, and asked about it he knew nothing of it.) */
     private String led(ClaudeEntity g) {

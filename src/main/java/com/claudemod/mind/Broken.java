@@ -64,7 +64,7 @@ public final class Broken {
             Hole h = open != null ? open : new Hole(before, whose); g.holes.put(at, h); if (j != null) j.broke.put(at, h);
             ClaudeMod.LOGGER.info("[Claude job] broke {} at {}: {}; {} (Broken.changed)", h.id(), Job.xyz(p), h.theirs(), g.currentTask); }
             else if (j != null && !j.world.containsKey(at) && !ordered(g, p, before)) { String by = Owners.work(g, p); if (by != null) j.built.put(at, by); } }
-        if (j != null) { j.world.putIfAbsent(at, before); if (!goes) j.put.add(at); } com.claudemod.body.Body.own(g, p, before, goes ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : now);
+        if (j != null) { j.world.putIfAbsent(at, before); if (!goes) j.put.add(at); } if (goes || com.claudemod.body.Seen.clicks == null /* (that one tells Seen itself) */) com.claudemod.body.Body.own(g, p, before, goes ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : now, com.claudemod.body.Seen.says(g.serverLevel(), p));
     }
     /** Whose block is breaking right now, and how many deep (a mod breaks the next one from inside the first). */
     private static ClaudeEntity hand; private static int deep;
@@ -136,7 +136,13 @@ public final class Broken {
         var left = broke.entrySet().stream().filter(e -> g.holes.get(e.getKey()) == e.getValue()).toList(); if (running && left.isEmpty()) return "";
         if (!running) left.forEach(e -> e.getValue().told = true);
         return " On the way you broke through " + String.join(" and ", broke.values().stream().map(Hole::theirs).distinct().toList()) + ": " + some(broke.entrySet().stream().map(e -> e.getValue().id() + " at " + Job.xyz(e.getKey().pos())).toList(), ", ") + "."
-                + (left.isEmpty() ? " Back as it was: " + some(broke.values().stream().map(Hole::id).distinct().toList(), ", ") + "." : " Not back: " + some(left.stream().map(e -> e.getValue().id() + " at " + Job.xyz(e.getKey().pos()) + " (" + how(g, e.getKey(), e.getValue()) + ")").toList(), "; ") + ".");
+                + stands(g, broke, left) + (left.isEmpty() ? "" : " Not back: " + some(left.stream().map(e -> e.getValue().id() + " at " + Job.xyz(e.getKey().pos()) + " (" + how(g, e.getKey(), e.getValue()) + ")").toList(), "; ") + ".");
+    }
+    /** Of what isn't open any more: what stands as it was, and what not, another block or the same one turned or untied. */
+    private static String stands(ClaudeEntity g, Map<GlobalPos, Hole> broke, List<Map.Entry<GlobalPos, Hole>> left) {
+        List<String> back = new java.util.ArrayList<>(), not = new java.util.ArrayList<>(); broke.entrySet().stream().filter(e -> !left.contains(e)).forEach(e -> { BlockPos p = e.getKey().pos(); BlockState was = e.getValue().was; if (e.getKey().dimension() != g.level().dimension() || !com.claudemod.entity.life.FarSight.there(g.level(), p)) return;
+            BlockState now = g.level().getBlockState(p); String other = now.is(was.getBlock()) ? com.claudemod.body.Seen.other(g.serverLevel(), p, was) : e.getValue().id() + ", now " + Knowledge.id(now.getBlock()); if (other.isEmpty()) back.add(e.getValue().id()); else not.add(other + " at " + Job.xyz(p)); });
+        return (back.isEmpty() ? "" : " Back as it was: " + some(back.stream().distinct().toList(), ", ") + ".") + (not.isEmpty() ? "" : " Closed again, but not as it was: " + some(not, "; ") + ".");
     }
     /** In his look at himself, till it's closed. */
     static String open(ClaudeEntity g) {

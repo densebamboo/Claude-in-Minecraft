@@ -68,6 +68,14 @@ public final class OtherMod {
     /** The other way mods throw: on both sides, onto what speed there is. */
     public static final DeferredBlock<Block> LIFT = BLOCKS.register("lift", () -> new Block(BlockBehaviour.Properties.of().strength(2f)) {
         @Override public void stepOn(net.minecraft.world.level.Level l, net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.entity.Entity e) { e.setDeltaMovement(e.getDeltaMovement().add(0.4, 0.7, 0)); e.hurtMarked = true; } });
+    /** (stage 3532) twine as mods have it: clicked from the side it's tied to whatever is solid round it, from above or below only to more of its kind, and what holds it lets go with any change there. */
+    public static final DeferredBlock<Block> TWINE = BLOCKS.register("twine", () -> new Twine());
+    private static final class Twine extends net.minecraft.world.level.block.IronBarsBlock { Twine() { super(BlockBehaviour.Properties.of().strength(0.2f).noOcclusion()); }
+        @Override public net.minecraft.world.level.block.state.BlockState getStateForPlacement(net.minecraft.world.item.context.BlockPlaceContext c) {
+            var s = defaultBlockState(); boolean side = c.getClickedFace().getAxis().isHorizontal();
+            for (var d : net.minecraft.core.Direction.Plane.HORIZONTAL) { var q = c.getClickedPos().relative(d); var by = c.getLevel().getBlockState(q); s = s.setValue(PROPERTY_BY_DIRECTION.get(d), by.is(this) || side && by.isFaceSturdy(c.getLevel(), q, d.getOpposite())); } return s; }
+        @Override protected net.minecraft.world.level.block.state.BlockState updateShape(net.minecraft.world.level.block.state.BlockState s, net.minecraft.core.Direction d, net.minecraft.world.level.block.state.BlockState by, net.minecraft.world.level.LevelAccessor l, net.minecraft.core.BlockPos p, net.minecraft.core.BlockPos q) { return d.getAxis().isHorizontal() ? s.setValue(PROPERTY_BY_DIRECTION.get(d), by.is(this)) : s; } }
+    public static final DeferredItem<BlockItem> TWINE_ITEM = ITEMS.registerSimpleBlockItem("twine", TWINE);
     public static final DeferredItem<BlockItem> GRINDER_ITEM = ITEMS.registerSimpleBlockItem("grinder", GRINDER);
     // (stage 2140) an altar whose window works as some mods' do: slot 0 only marks what it is set to (a click with a thing shows a copy; nothing can be taken from it), slot 1 burns what is put in (it is gone from the slot), slot 2 gives 4 of the marked thing for each one burnt
     static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS = DeferredRegister.create(net.minecraft.core.registries.Registries.MENU, ID);

@@ -71,7 +71,7 @@ final class Place implements Move {
         int slot = slot(g, this::is); if (slot < 0) return there != null ? there : End.cant("there's no " + (called == null ? Job.id(item) : called) + " on you");
         ItemStack t = g.getInventory().getItem(slot); boolean thin = item.getBlock().defaultBlockState().getCollisionShape(g.level(), at).isEmpty(); Entity by = thin ? null : in(g, at); // (a torch has nobody in its way, not even the sand that falls through there)
         if (opens == null && at.closerToCenterThan(g.position(), 8)) { opens = false; for (Direction d : Direction.values()) if (ClaudeEntity.usableBlock(g.serverLevel(), at.relative(d))) { opens = true; Vec3 on = Vec3.atCenterOf(at).relative(d, 0.5); any &= PlaceAim.predict(g, g.serverLevel(), g.getEyePosition(), at, t, at.relative(d), d.getOpposite(), on, true) == PlaceAim.predict(g, g.serverLevel(), g.getEyePosition(), at, t, at.relative(d), d.getOpposite(), on, false); } if (!any) walk = null; } // (cobblestone comes out the same either way)
-        BlockHitResult h = by == g || !only.test(g.position()) ? null : click(g, g.getEyePosition(), g.getEyeHeight(), at, t, ok, any);
+        BlockHitResult h = by == g || !only.test(g.position()) ? null : click(g, g.getEyePosition(), g.getEyeHeight(), at, t, this::does, any);
         if (cell != null) { Vec3 v = stretch(g, cell, at, t, ok); boolean out = v != null && v.y == cell.getY(); k.sneak |= out; if (h == null) { if (v == null || jumps++ > 60) return End.cant("there's nothing in your reach to set a block against there"); if (out) k.walk = v.subtract(g.position()).multiply(1, 0, 1); else up(g, k, cell); return null; } }
         if (h != null && thin && g.level().getBlockState(at.above()).getBlock() instanceof net.minecraft.world.level.block.Block b && b instanceof net.minecraft.world.level.block.Fallable && g.level().getBlockTicks().hasScheduledTick(at.above(), b)) return null; // (it lets go within two ticks and breaks on the torch; a torch that's there before that holds it up. Stage 3430)
         if (h != null) { walk = null; if (by != null && (!by.isAlive() || by instanceof net.minecraft.world.entity.item.FallingBlockEntity)) return null; /* (what he just killed is in the way for a second more; gravel on its way down, less) */ if (by != null) return End.cant("the " + by.getName().getString() + " is standing in " + spot); set(g, k, h, slot, r -> how = r); return null; }
@@ -83,9 +83,12 @@ final class Place implements Move {
             String half = walk != null ? null : half(g, t); if (half != null) return End.cant("no click sets " + what + " down as a " + half + " one there: that takes the " + (half.equals("top") ? "upper half of a side, or an underside" : "lower half of a side, or a top") + ", and nothing beside " + spot + " has one free");
             if (s.canBeReplaced() && !item.getBlock().defaultBlockState().canSurvive(g.level(), at) && Direction.stream().allMatch(d -> PlaceAim.predict(g, g.serverLevel(), Vec3.atCenterOf(at), at, t, at.relative(d), d.getOpposite(), Vec3.atCenterOf(at).relative(d, 0.5)) == null)) return End.cant(what + " doesn't hold at " + spot + ", by the game's own rule for it" + (Way.seen(g, at.below()) ? ": under it is " + Way.name(g.level().getBlockState(at.below())) : ""));
         }
-        if (walk == null) walk = new Walk(() -> at, 6, v -> only.test(v) && !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && (click(g, Dig.eye(g, v), Dig.eye(g, v).y - v.y, at, t, ok, any) != null || leans < 40 && edge(g, v, t) != null), foot || !any).known(foot || !any);
-        End e = walk.tick(g, k); if (e != null && !e.ok() && !any) { any = true; walk = null; return null; } return e == null || e.ok() ? null : End.cant("you find no spot round " + spot + " to stand on from where a click sets " + what + " down there: " + e.says());
+        if (walk == null) walk = new Walk(() -> at, 6, v -> only.test(v) && !g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v).intersects(new AABB(at)) && (click(g, Dig.eye(g, v), Dig.eye(g, v).y - v.y, at, t, this::does, any) != null || leans < 40 && edge(g, v, t) != null), foot || !any).known(foot || !any);
+        End e = walk.tick(g, k); if (e != null && !e.ok() && !any) { any = true; walk = null; return null; } return e == null || e.ok() ? null : End.cant("you find no spot round " + spot + " to stand on from where a click sets " + what + " down there: " + e.says() + (other.isEmpty() ? "" : ". What you could click there sets it as " + other.stream().limit(3).map(BlockState::toString).map(x -> x.substring(x.indexOf(':') + 1).replace("}", "")).collect(java.util.stream.Collectors.joining(" or ")) + ", not as it's to stand"));
     }
+    private boolean does(BlockState s) { if (ok.test(s)) return true; other.add(s); return false; }
+    /** How it would have come out by the clicks that wouldn't do. (A log to stand over water, with only a slab beside it: against that it lies. He heard "from no spot does it work", and tried it twice more) */
+    private final java.util.Set<BlockState> other = new java.util.LinkedHashSet<>();
 
     /** Whatever he clicks beside it, it comes out the other way up (a lower slab's side ends where the upper half begins): the half he can't have, "top" or "bottom"; null: a click may do. */
     private String half(ClaudeEntity g, ItemStack t) {
@@ -107,8 +110,8 @@ final class Place implements Move {
         return all;
     }
     /** Beside the block he's on, or afloat over it, as a bridge goes on: from where on it he gets at that; null: from nowhere there. */
-    private Vec3 edge(ClaudeEntity g, Vec3 v, ItemStack t) { BlockPos on = BlockPos.containing(v.x, v.y - 0.5, v.z); if (on.getY() > at.getY() && v.y < at.getY() + 3 && g.level().getFluidState(BlockPos.containing(v)).is(net.minecraft.tags.FluidTags.WATER)) on = on.atY(at.getY()); // (the rehearsal of 12-24, 07:12:54: he trod water over that edge and never came down on it)
-        return on.getY() == at.getY() && on.distManhattan(at) == 1 ? stretch(g, on.above(), at, t, ok) : null; }
+    private Vec3 edge(ClaudeEntity g, Vec3 v, ItemStack t) { BlockPos on = BlockPos.containing(v.x, v.y - 0.5, v.z); boolean wet = g.level().getFluidState(BlockPos.containing(v)).is(net.minecraft.tags.FluidTags.WATER); if (on.getY() > at.getY() && v.y < at.getY() + 3 && wet) on = on.atY(at.getY()); // (the rehearsal of 12-24, 07:12:54: he trod water over that edge and never came down on it)
+        return on.getY() == at.getY() && on.distManhattan(at) == 1 && (wet || !g.level().getBlockState(on).getCollisionShape(g.level(), on).isEmpty() /* (his middle over the gap he was to bridge, he leaned out from a block that wasn't there yet) */) ? stretch(g, on.above(), at, t, ok) : null; }
 
     // ------------------------------------------------------------------ for every move that sets blocks
 

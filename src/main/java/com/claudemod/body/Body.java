@@ -111,7 +111,7 @@ public final class Body {
     public void tick() {
         Keys k = new Keys(); var was = world; world = g.level().dimension(); if (was != world) { in(world); jump = null; }
         fall.tick(keys, was != world); boolean stands = stands(g); /* (a seat is footing: taken for a leap without an end, his feet stayed with the click that got him on, and no new word of his was done) */ if (stands) jump = null;
-        if (raw != null) { raw.accept(k); keys = k; k.press(g); left.tick(g, k); return; }
+        if (raw != null) { raw.accept(k); boolean types = types(k); if (types) k = new Keys(); keys = k; k.press(g); if (!types) left.tick(g, k); return; }
         var sits = g.getVehicle(); if (seat != null && sits == null && g.isAlive() && !g.isSleeping() && (was == null || was == world) && (keys == null || !keys.off) && !shown(seat, "")) tell(g, "You're off the " + Ride.name(seat) + ", and no key of yours did it.", true); seat = sits; // (a wild horse threw him a second after he got on, and he put it down as tamed: main, 12-26 11:58)
         Move on; boolean feet, next; do { next = false; on = jump != null ? jump : move; feet = jump != null && (jump != move || reflex.fights());
         if (on != null && (feet || was != world || !reflex.fights())) { // (what waits gets no turn: a hoglin that fell past the spot ended a `place`)
@@ -123,8 +123,22 @@ public final class Body {
         his = k.copy(); boolean waits = on != null && !feet && was == world && reflex.fights();
         if (!g.blockPosition().equals(around) || keys != null && keys.on instanceof BlockPos p && g.level().getBlockState(p).canBeReplaced()) look(); // (and what stood behind the block he has just broken)
         reflex.tick(k); if (g.getAbilities().flying && on != null && !(on instanceof Held || on instanceof Fly)) { k.walk = net.minecraft.world.phys.Vec3.ZERO; k.jump = false; k.sneak = true; reflex.because("you come down first: what you're at goes on foot"); } // (shortcut: his other ways are all on foot; on the wing he goes by `fly` and by his keys)
-        if (stands && !reflex.holds()) jump = move; if ((k.slot > 8 && k.slot != Place.OTHER /* (the tick he has his pack open: no key takes him on or stops him) */ || k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) && !k.sneak) { boolean hangs = hangs(g); if (hangs || slides()) { k.sneak = true; reflex.because(hangs ? "you hold on: with no key held you'd slide down it" : "standing, you'd slide over the edge there"); } } /* (hangs: between two orders he slid off the end of a vine, 30 down into lava) */ Window.keys(g, k); keys = k; k.press(g); own(his, k, waits); left.tick(g, k); Client.of(g).lift(); seen.look(g);
+        boolean types = types(k), low = k.sneak; if (types) { k = new Keys(); k.sneak = low; }
+        if (stands && !reflex.holds()) jump = move; if ((k.slot > 8 && k.slot != Place.OTHER /* (the tick he has his pack open: no key takes him on or stops him) */ || k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) && !k.sneak) { boolean hangs = hangs(g); if (hangs || slides()) { k.sneak = true; reflex.because(hangs ? "you hold on: with no key held you'd slide down it" : "standing, you'd slide over the edge there"); } } /* (hangs: between two orders he slid off the end of a vine, 30 down into lava) */ Window.keys(g, k); keys = k; k.press(g); own(his, k, waits); if (!types) left.tick(g, k); /* (or the pause after a block would run on with the button up) */ Client.of(g).lift(); seen.look(g);
     }
+
+    /**
+     * True: a line of his goes out now, and no key of his is down for this tick. A player's game lets go of them all as the chat opens, for a tick if nobody types faster (the twin, pass 11: his sprint gone, the block he's at and his bite to begin again).
+     * So it waits for a tick that has nothing to lose by it, a shield that is up included, and he hears of a wait. Between two bites or two arrows is such a tick; on one breath under water none is (he'd come out of his swim, and under ice he turned back for air each time). (He stays crouched, as with a crouch key set to stay down.)
+     */
+    private boolean types(Keys k) {
+        boolean ends = uses && !g.isUsingItem(); uses = g.isUsingItem() && g.getUseItem().getUseAnimation() != net.minecraft.world.item.UseAnim.BLOCK; var t = g.mind == null ? null : g.mind.typed.peek(); if (t == null) return false; int n = g.tickCount - t.at();
+        String why = g.isUsingItem() ? "you're using your " + Stacks.id(g.getUseItem().getItem()) : left.digs() ? "you're at a block" : !stands(g) && !g.isFallFlying() && !g.isSleeping() ? "you're in the air" : g.isSwimming() && g.getAirSupply() < g.getMaxAirSupply() ? "you're swimming on one breath" : k.use != null && !ends || k.hit != null || k.floor != null || slides() ? "your next step or click comes first" : null;
+        if (why != null) { if (n == 40) tell(g, "Your line in chat isn't out yet: to open the chat you let go of every key, and " + why + ". It goes out by itself once that's over.", true); return false; }
+        g.mind.typed.poll(); if (n > 40 && g.mind.typed.isEmpty()) tell(g, "Your line in chat is out now, " + n / 20 + " s after you typed it.", false); g.mind.out(t.words()); return true;
+    }
+
+    /** A bite or a bow in use, a tick ago. */ private boolean uses;
 
     /** What his body does that his order hasn't asked for, each kind for as long as it goes on. */
     private final Map<String, Own> own = new java.util.TreeMap<>();

@@ -803,8 +803,13 @@ public final class Mind {
     public void speak(String text) {
         String s = text.replace('\n', ' ').trim(); turn(with == null && g.owner() != null ? g.owner().getUUID() : null, null); Whereabouts.spoke(g); // (whom he speaks to gets his eyes, while he waits for the answer too: who spoke last, else who he's with)
         while (!s.isEmpty()) { int cut = s.length() <= 256 ? s.length() : s.lastIndexOf(' ', 256) > 0 ? s.lastIndexOf(' ', 256) : 256; String one = s.substring(0, cut); s = s.substring(cut).trim();
-            com.claudemod.entity.body.Guard.run("his line of chat", () -> chat(one)); com.claudemod.director.ClaudeChat.lastSaid = one;
-            ClaudeMod.LOGGER.info("[Claude -> all] \"{}\"  <- his mind", one); talked(YOU, one); }
+            if (com.claudemod.body.Body.on()) typed.add(new Typed(one, g.tickCount)); else out(one); }
+    }
+    /** Typed and not out yet: each waits for a tick that can spare his keys (Body.types). */
+    public final ArrayDeque<Typed> typed = new ArrayDeque<>(); public record Typed(String words, int at) { }
+    public void out(String one) {
+        com.claudemod.entity.body.Guard.run("his line of chat", () -> chat(one)); com.claudemod.director.ClaudeChat.lastSaid = one;
+        ClaudeMod.LOGGER.info("[Claude -> all] \"{}\"  <- his mind", one); talked(YOU, one);
     }
 
     /** What his thinking has cost, counted in a file across runs: past the budget he isn't asked again. */

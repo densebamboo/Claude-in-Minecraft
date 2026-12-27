@@ -445,7 +445,7 @@ public final class Walk implements Move {
     }
 
     /** In the water upright and still at that spot, against a current too, as a player does with jump and sneak: his work goes on from there. */
-    static void hold(ClaudeEntity g, Keys k, Vec3 at) { Vec3 d = at.subtract(g.position()).subtract(g.getDeltaMovement().scale(4)); k.rest = true; k.walk = d.horizontalDistance() < 0.06 ? Vec3.ZERO : d.multiply(1, 0, 1); k.jump = d.y > 0.05; k.sneak = d.y < -0.3; k.sprint = false; }
+    static void hold(ClaudeEntity g, Keys k, Vec3 at) { Vec3 v = g.getDeltaMovement(), d = at.subtract(g.position()).subtract(g.onGround() ? v.multiply(4, 0, 4) /* (what pulls him down moves him nowhere there: in a portal no block deep he took it for sinking, and hopped on it for 40 s) */ : v.scale(4)); k.rest = true; k.walk = d.horizontalDistance() < 0.06 ? Vec3.ZERO : d.multiply(1, 0, 1); k.jump = d.y > 0.05; k.sneak = d.y < -0.3; k.sprint = false; }
     /** Under water he goes where he looks: that much higher or lower, and where he walks to. */
     static void dive(ClaudeEntity g, Keys k, double dy) {
         if (!Keys.fit(g)) { k.jump = dy > 0.05; k.sneak = dy < -0.3; return; } // (no sprint, no lying flat: where he looks takes him nowhere)

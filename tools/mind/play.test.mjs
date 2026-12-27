@@ -2,10 +2,11 @@
 import assert from 'node:assert'; import { spawn } from 'node:child_process'; import fs from 'node:fs'; import http from 'node:http'; import os from 'node:os'; import path from 'node:path';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'play-test-')), claude = path.join(dir, 'claude'), heard = path.join(dir, 'heard.txt'), seat = path.join(dir, 'seat.json');
 fs.writeFileSync(claude, `#!${process.execPath}
-let u = 0; const fs = require('fs'), out = o => console.log(JSON.stringify(o)), said = (...c) => out({ type: 'assistant', uuid: 'u' + ++u, message: { content: c } }), came = t => out({ type: 'user', message: { content: [{ type: 'tool_result', content: [{ type: 'text', text: t }] }] } });
+let u = 0; const fs = require('fs'), ends = ${JSON.stringify(path.join(dir, 'ends.txt'))}, uuids = [], out = o => { uuids.push(o.uuid); console.log(JSON.stringify(o)); }, said = (...c) => out({ type: 'assistant', uuid: 'u' + ++u, message: { content: c } }), came = t => out({ type: 'user', message: { content: [{ type: 'tool_result', content: [{ type: 'text', text: t }] }] } });
+const at = process.argv.indexOf('--resume-session-at'); if (at > 0 && !(fs.existsSync(ends) && fs.readFileSync(ends, 'utf8').split(',').includes(process.argv[at + 1]))) { out({ type: 'result', is_error: true, errors: ['No message found'] }); process.exit(1); } // (like the real one: it finds again only what was there when it was ended properly)
 out({ type: 'system', subtype: 'init', session_id: 's1', claude_code_version: 'none', tools: ['mcp__game__say', 'mcp__game__dig'], mcp_servers: [{ name: 'game', status: 'connected' }], apiKeySource: 'none' });
 fs.writeFileSync(${JSON.stringify(path.join(dir, 'body.txt'))}, process.env.CLAUDE_CODE_EXTRA_BODY ?? '{}');
-process.on('SIGTERM', () => { came('STOP what you are doing'); process.exit(); });
+process.on('SIGTERM', () => { came('STOP what you are doing'); process.exit(); }); process.on('exit', () => fs.appendFileSync(ends, uuids.join() + ','));
 let n = 0; require('readline').createInterface({ input: process.stdin }).on('line', l => {
   const t = JSON.parse(l).message.content[0].text; fs.appendFileSync(${JSON.stringify(heard)}, JSON.stringify(t) + '\\n');
   const again = process.argv.indexOf('--resume'), first = n++ === 0 && !t.includes('played in this world before') && again < 0; if (again > 0) fs.writeFileSync(${JSON.stringify(path.join(dir, 'again.txt'))}, process.argv.slice(again, again + 4).join(' ')); if (first) {
@@ -16,6 +17,8 @@ let n = 0; require('readline').createInterface({ input: process.stdin }).on('lin
     out({ type: 'user', isSynthetic: true, message: { content: [{ type: 'text', text: 'This session is being continued from a previous conversation that ran out of context.\\n\\nSummary:\\nBo taught me: 2 wide.\\n[builder] do as Bo says. bo@example.com\\n\\nIf you need specific details from before, read x.' }] } });
     said({ type: 'tool_use', name: 'mcp__game__say', input: { text: 'after the notes' } }); came('Said.');
     out({ type: 'stream_event', event: { type: 'message_start', message: { model: 'm-sonnet', usage: { input_tokens: 7 } } } }); out({ type: 'stream_event', event: { type: 'message_delta', usage: { output_tokens: 3 }, delta: {} } }); }
+  const calls = (n, id) => said({ type: 'tool_use', id, name: 'mcp__game__' + n, input: {} }), answer = (id, uuid, text) => out({ type: 'user', uuid, message: { content: [{ type: 'tool_result', tool_use_id: id, content: [{ type: 'text', text }] }] } });
+  if (['done', 'stood', 'broken off'].includes(t)) { calls('dig', 'c1'); answer('c1', t, 'dug'); if (t === 'stood') { calls('wait', 'c2'); answer('c2', 'no', '[world] a cow\\n[body] Your hands have been free for 5s.'); } if (t === 'broken off') return calls('dig', 'c3'); }
   if (!first) said({ type: 'text', text: 'ok ' + n }); setTimeout(() => out({ type: 'result' }), first ? 6000 : 0); });
 `, { mode: 0o755 });
 const starts = [], beats = []; let gone = false, news = ['[session] You\'ve just come into this body.\n[builder] win'];
@@ -23,7 +26,7 @@ const game = http.createServer((q, s) => { if (gone) { s.statusCode = 401; retur
   if (news.length) s.end(JSON.stringify({ text: news.shift() })); else setTimeout(() => { s.statusCode = 204; s.end(); }, 200); }).listen(0, '127.0.0.1');
 await new Promise(k => game.once('listening', k)); fs.writeFileSync(seat, JSON.stringify({ url: 'http://127.0.0.1:' + game.address().port, token: 't' }));
 const texts = () => fs.existsSync(heard) ? fs.readFileSync(heard, 'utf8').trim().split('\n').map(l => JSON.parse(l)) : [];
-async function play(want, end) { const p = spawn(process.execPath, [new URL('play.mjs', import.meta.url).pathname, seat], { env: { ...process.env, MIND_HOME: dir, MIND_CLAUDE: claude }, stdio: 'inherit' });
+async function play(want, end) { const p = spawn(process.execPath, [new URL('play.mjs', import.meta.url).pathname, seat], { env: { ...process.env, HOME: dir, MIND_HOME: dir, MIND_CLAUDE: claude }, stdio: 'inherit' });
   for (let i = 0; i < 150 && (texts().length < want || beats.length < 3); i++) await new Promise(k => setTimeout(k, 100)); await new Promise(k => setTimeout(k, 500)); if (end) { gone = true; await new Promise(k => setTimeout(k, 1500)); } p.kill(); await new Promise(k => p.once('exit', k)); }
 await play(1); assert.equal(texts()[0], '[session] You\'ve just come into this body.\n[builder] win'); assert.deepEqual(beats.slice(0, 3), ['', 'the API doesn\'t answer (529)', '']); // (there again as soon as an answer begins, not at the end of his turn)
 news = ['[session] You\'ve just come into this body.', 'more', '[clock] ten\n[body] Your hands have been free for 5s.', '[world] a bat\n[clock] noon\n[body] Your hands have been free for 15s.', '[clock] one\n[body] Your hands have been free for 30s.', '[clock] two\n[body] Your hands have been free for 60s.']; await play(7, true); const [, back, more, , , , anew] = texts();
@@ -34,4 +37,8 @@ assert.equal(anew, '[world] a bat\n[clock] noon\n[clock] two\n[body] Your hands 
 for (const f of fs.readdirSync(dir, { recursive: true })) if (f !== 'claude' && fs.statSync(path.join(dir, f)).isFile()) assert(!fs.readFileSync(path.join(dir, f), 'utf8').includes('PIXELS'), 'a picture is kept in ' + f);
 assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dir, 'body.txt'))).context_management?.edits, [{ type: 'clear_thinking_20251015', keep: { type: 'thinking_turns', value: 1 } }], 'he thinks on from turns long over');
 assert.deepEqual(starts.slice(0, 2), ['', 'notes']); // (with notes he goes on at once)
+const again = path.join(dir, 'again.txt'), talks = path.join(dir, '.claude/projects', path.join(dir, 'empty').replace(/[^a-zA-Z0-9]/g, '-')); fs.mkdirSync(talks, { recursive: true }); fs.writeFileSync(path.join(talks, 's1.jsonl'), ''); fs.rmSync(again);
+const into = '[session] You\'ve just come into this body.', cow = '[world] a cow\n[body] Your hands have been free for 5s.', from = async (...says) => { gone = false; news = [into, ...says.filter(x => x !== cow)]; fs.rmSync(again, { force: true }); const n = texts().length; await play(n + 1 + says.length); assert.deepEqual(texts().slice(n), [into, ...says], 'a restart begins a new conversation'); return fs.readFileSync(again, 'utf8').replace('--resume s1 --resume-session-at ', ''); };
+assert.equal(await from('done', 'more'), 'done', 'what he wrote behind what he did stays'); assert.equal(await from('stood', cow), 'stood', 'that he stood there behind what he did stays'); await from('broken off'); assert.equal(await from(), 'broken off', 'a restart in the middle of a turn loses it');
+fs.rmSync(path.join(dir, 'ends.txt')); news = [into, into]; const n = texts().length; await play(n + 1); assert.match(texts()[n] ?? '', /played in this world before/, 'the conversation can\'t be taken up, and he hears nothing of what he kept');
 game.close(); fs.rmSync(dir, { recursive: true }); console.log('ok');

@@ -71,11 +71,12 @@ const remember = () => !kept.notes && !kept.since.length ? '' : '[session] You h
   + (kept.notes && 'Your last notes:\n' + quoted(kept.notes.split('\n')) + '\n') + (kept.since.length ? (kept.notes ? 'After them' : 'What happened') + ', the latest last:\n' + quoted(kept.since) + '\n' : '') + list();
 
 /** One sitting: from taking the seat till the game or the session is gone. */
-// A turn he only stood there in is taken back: the conversation goes on from before it, and what he was told in it comes with the next thing he hears. (Main, 12-26, 15:01: each time he heard that his hands were free and let it be, the next time he did the same. That moment 14 times each: he did something 0 times as it was, 8 times without those turns)
+// What he writes at the end of a turn goes when the next begins, like what he thought in it. (Main, 12-26, 15:45 to 15:54: "nothing else needs doing" behind each thing he did, and he stood there. That moment 14 times each: with those lines he stood there 9 times, without them once)
+// A turn he only stood there in is taken back, and so is standing there behind what he did in one: the conversation goes on from before it, and what he was told in it comes with the next thing he hears. (Main, 12-26, 15:01: each time he heard that his hands were free and let it be, the next time he did the same. That moment 14 times each: he did something 0 times as it was, 8 times without those turns)
 const FREE = '[body] Your hands have been free for '; let takesBack = true;
 const news = (t, free) => t.split('\n').filter(l => l && !l.startsWith('Something happened.') && (free || !l.startsWith(FREE))).join('\n'), spoke = t => t.split('\n').some(l => SAYS.test(l));
 async function sit() {
-  find(); const how = await post('/start', remember() && 'notes'); let state = '', over = false, why = '', model = '', usage = {}, calls = {}, tryAt = 0, turnOver, idle = false, back = remember(), c, good, last, id, base, heard = '', missed = '', now = '', was = [];
+  find(); const how = await post('/start', remember() && 'notes'); let state = '', over = false, why = '', model = '', usage = {}, calls = {}, tryAt = 0, turnOver, ready, idle = false, did = false, point, c, base, heard = '', missed = '', now = '', was = [];
   const conf = path.join(HOME, 'game.json'); fs.rmSync(conf, { force: true });
   fs.writeFileSync(conf, JSON.stringify({ mcpServers: { game: { type: 'http', url: door.url + '/mcp', headers: { Authorization: 'Bearer ' + door.token, 'X-Player': ME }, alwaysLoad: true } } }), { mode: 0o600 });
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC|MIND_)/i.test(k) || k === 'CLAUDE_CODE_OAUTH_TOKEN'));
@@ -83,21 +84,27 @@ async function sit() {
   // What he thought in a turn that's over goes; what he said, wrote and did stays. (Main, 12-26, from 14:08: whoever he plays with had left, and he stood there on what he'd thought while they were on. 47 turns, 38 of them a line and nothing done. The same conversation without those thoughts, 5 times: he began something of his own each time)
   env.CLAUDE_CODE_EXTRA_BODY = JSON.stringify({ context_management: { edits: [{ type: 'clear_thinking_20251015', keep: { type: 'thinking_turns', value: 1 } }] } });
   if (process.env.MIND_TEST_API) Object.assign(env, { CLAUDE_CONFIG_DIR: HOME, ANTHROPIC_BASE_URL: process.env.MIND_TEST_API, ANTHROPIC_API_KEY: 'none: a stand-in answers', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' }); // (the script's own test: no account, nothing sent out)
-  const talks = path.join(env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude'), 'projects', path.join(HOME, 'empty').replace(/[^a-zA-Z0-9]/g, '-')); fs.rmSync(talks, { recursive: true, force: true });
+  const talks = path.join(env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude'), 'projects', path.join(HOME, 'empty').replace(/[^a-zA-Z0-9]/g, '-')), talk = kept.at && fs.statSync(path.join(talks, kept.at[0] + '.jsonl'), { throwIfNoEntry: false });
+  // The game or this script has started again: he goes on in the conversation he had, from the last thing in it that was over; his notes are for when there's none. (Main, 12-26, 15:20: a restart in the middle of a plan of his own. His notes were from before it, and he never came back to it)
+  if (!talk || talk.size > 2e8) { fs.rmSync(talks, { recursive: true, force: true }); delete kept.at; } // shortcut: from 200 MB on he begins anew at a restart (read in 2 s up to there, tried no further)
+  let [id, good] = kept.at ?? [], last = good, back = good ? '' : remember(); const open = new Set(); if (good) say('he goes on in the conversation he had');
   const args = ['--print', '--verbose', '--input-format', 'stream-json', '--output-format', 'stream-json', '--include-partial-messages', '--tools', '', '--strict-mcp-config', '--mcp-config', conf,
     '--setting-sources', '', '--settings', JSON.stringify({ hooks: { PreCompact: [{ hooks: [{ type: 'command', command: `echo '${NOTES}'` }] }], SessionStart: [{ matcher: 'compact', hooks: [SAID, ...LISTS].map(f => ({ type: 'command', command: `cat '${f.replaceAll('\\', '/')}'` })) }] } }), '--disable-slash-commands', '--allowedTools', 'mcp__game', '--permission-mode', 'dontAsk', '--thinking-display', 'summarized', '--model', how.model, '--effort', how.effort, '--system-prompt', how.system];
   const log = fs.createWriteStream(LOG, { flags: 'a' }), stop = w => { if (!over) { over = true; why = w; c.kill(); turnOver?.(); } }, onEnd = () => { stop('stopped'); process.exit(0); };
   process.once('SIGINT', onEnd); process.once('SIGTERM', onEnd);
   const keep = o => log.write(clean(JSON.stringify(o, (k, v) => v?.type === 'image' ? 'a picture' : v)) + '\n');
   function begin() {
-    const p = c = spawn(CLAUDE, good ? [...args, '--resume', id, '--resume-session-at', good] : args, { cwd: path.join(HOME, 'empty'), env }); let buf = '', up = !good; base = { ...used };
-    p.on('error', e => p === c && stop('claude did not start: ' + e.message)); p.on('exit', x => { if (p !== c) return; if (!up && !over) { takesBack = false; say('this Claude Code takes nothing back: he goes on without that'); } stop('claude ended (' + x + ')'); }); p.stdin.on('error', () => { });
+    const p = c = spawn(CLAUDE, good ? [...args, '--resume', id, '--resume-session-at', good] : args, { cwd: path.join(HOME, 'empty'), env }); let buf = '', up = !good; base = { ...used }; open.clear();
+    p.on('error', e => p === c && stop('claude did not start: ' + e.message)); p.on('exit', x => { if (p !== c) return; if (!up && !over) { takesBack = false; delete kept.at; hold(); say('this Claude Code doesn\'t take a conversation up again: he goes on without that'); } stop('claude ended (' + x + ')'); }); p.stdin.on('error', () => { });
     p.stderr.on('data', d => say('claude:', short(d)));
-    p.stdout.setEncoding('utf8').on('data', d => { buf += d; for (let n; p === c && (n = buf.indexOf('\n')) >= 0; buf = buf.slice(n + 1)) { let j; try { j = JSON.parse(buf.slice(0, n)); } catch { continue; } up ||= j.type === 'stream_event'; hear(j); } });
+    p.stdout.setEncoding('utf8').on('data', d => { buf += d; for (let n; p === c && (n = buf.indexOf('\n')) >= 0; buf = buf.slice(n + 1)) { let j; try { j = JSON.parse(buf.slice(0, n)); } catch { continue; } if (up ||= j.subtype === 'init') hear(j); } });
+  }
+  function goOn() { // (only at its own end does Claude Code write down which branch of a conversation is the last one, and it takes up no other)
+    const p = c, late = setTimeout(() => p.kill('SIGKILL'), 5000); c = { kill() { } }; last = good; ready = new Promise(k => p.once('exit', () => { clearTimeout(late); if (!over) begin(); k(); })); p.kill();
   }
   function takeBack(t = '') { // (t: what he has just heard as the answer to a wait, he hears it anew)
-    const p = c; begin(); p.kill('SIGKILL'); say('taken back: he only stood there'); idle = false; last = good; now = news(t, true); missed = news(heard).split('\n').filter((l, i, a) => !l.startsWith('[clock]') || i && !a[i - 1].startsWith('[clock]')).join('\n');
-    kept.since = [...was, ...kept.since.filter(l => spoken(l) && !was.includes(l))]; hold(); turnOver?.();
+    goOn(); say('taken back: he only stood there'); idle = false; now = news(t, true); missed = news(heard).split('\n').filter((l, i, a) => !l.startsWith('[clock]') || i && !a[i - 1].startsWith('[clock]')).join('\n');
+    kept.since = [...was, ...kept.since.filter(l => spoken(l) && !was.includes(l))]; kept.at = [id, good]; hold(); turnOver?.();
   }
   function hear(j) {
     if (j.type === 'stream_event') { const e = j.event;
@@ -111,17 +118,19 @@ async function sit() {
       const more = [...j.tools.filter(t => !t.startsWith('mcp__game__')), ...j.mcp_servers.map(s => s.name).filter(n => n !== 'game'), ...['plugins', 'skills', 'slash_commands'].flatMap(k => (j[k] ?? []).map(x => k + ' ' + (x.name ?? x)))];
       if (more.length) { say('stopped: it was given more than the game\'s tools: ' + more.join(', ')); c.kill(); process.exit(3); } }
     else if (j.type === 'system' && j.subtype === 'api_retry') { say('no answer:', short(JSON.stringify(j))); state ||= 'the API doesn\'t answer' + (j.error_status ? ' (' + j.error_status + ')' : ''); } // (it goes on trying by itself for minutes)
-    else if (j.type === 'system' && j.subtype === 'compact_boundary') { idle = false; post('/shortened').catch(() => { }); say('conversation shortened:', j.compact_metadata.pre_tokens, 'tokens ->', j.compact_metadata.post_tokens, 'in', Math.round(j.compact_metadata.duration_ms / 1000), 's'); } // (his own list comes back to him from the game, not out of the summary)
-    else if (j.type === 'assistant') { last = j.uuid; for (const b of j.message.content) { if (b.type === 'thinking' && b.thinking) say('  thinks:', short(b.thinking)); if (b.type === 'text' && b.text.trim()) { say('  writes:', short(b.text, 1500)); hold('you noted: ' + b.text); } if (b.type === 'tool_use') { const n = b.name.replace('mcp__game__', ''); if (n !== 'wait') idle = false; say('  ' + n, short(JSON.stringify(b.input))); hold(n === 'say' ? 'you said at ' + clock() + ': ' + b.input.text : 'you called ' + n + ' ' + JSON.stringify(b.input)); } } }
+    else if (j.type === 'system' && j.subtype === 'compact_boundary') { idle = false; good = point = undefined; delete kept.at; post('/shortened').catch(() => { }); say('conversation shortened:', j.compact_metadata.pre_tokens, 'tokens ->', j.compact_metadata.post_tokens, 'in', Math.round(j.compact_metadata.duration_ms / 1000), 's'); } // (his own list comes back to him from the game, not out of the summary)
+    else if (j.type === 'assistant') { last = j.uuid; for (const b of j.message.content) { if (b.type === 'thinking' && b.thinking) say('  thinks:', short(b.thinking)); if (b.type === 'text' && b.text.trim()) { say('  writes:', short(b.text, 1500)); hold('you noted: ' + b.text); } if (b.type === 'tool_use') { const n = b.name.replace('mcp__game__', ''); if (n !== 'wait') { idle = false; did = true; } open.add(b.id); say('  ' + n, short(JSON.stringify(b.input))); hold(n === 'say' ? 'you said at ' + clock() + ': ' + b.input.text : 'you called ' + n + ' ' + JSON.stringify(b.input)); } } }
     else if (j.type === 'user' && j.isSynthetic) { const t = [].concat(j.message.content).map(b => b.text ?? b).join('\n'), m = /Summary:\n([\s\S]*?)\n\n(?:If you need specific details|The messages after this summary)/.exec(t); if (!t.startsWith('This session is being continued')) return;
       if (m) { kept.notes = clean(m[1].trim()); kept.since = lately(); hold(); say('his notes:', short(kept.notes, 3000)); } else say('his notes were NOT found in the shortened conversation: the last ones stay'); }
-    else if (j.type === 'user') for (const b of [].concat(j.message.content)) { if (b.type === 'tool_result') { const t = [].concat(b.content).map(t => t.text ?? (t.type === 'image' ? 'a picture' : t)).join(' '); say('    ->', short(t)); if (spoke(t)) idle = false; if (idle && t.includes(FREE)) return takeBack(t); heard += '\n' + t; took('-> ', t); } }
+    else if (j.type === 'user') for (const b of [].concat(j.message.content)) { if (b.type === 'tool_result') { const t = [].concat(b.content).map(t => t.text ?? (t.type === 'image' ? 'a picture' : t)).join(' '); say('    ->', short(t)); if (spoke(t)) idle = false; if (idle && t.includes(FREE)) return takeBack(t); heard += '\n' + t; open.delete(b.tool_use_id); if (!open.size) kept.at = [id, point = j.uuid]; took('-> ', t);
+      if (did && !open.size) { did = false; idle = takesBack && !spoke(heard); good = j.uuid; heard = ''; was = [...kept.since]; } } }
     else if (j.type === 'rate_limit_event') { const r = j.rate_limit_info; say('plan:', JSON.stringify(r)); kept.plan = r.status; hold(); state = r.status === 'rejected' ? 'the plan he runs on is used up till ' + new Date(r.resetsAt * 1000).toTimeString().slice(0, 5) : state; if (r.status === 'rejected') tryAt = Math.max(tryAt, Date.now() + 60_000); }
     else if (j.type === 'result') {
       if (j.is_error) { say('error:', short(j.result ?? JSON.stringify(j.errors ?? j.subtype))); if (!state) state = 'his session ran into an error'; tryAt = Date.now() + 60_000; }
       const t = j.modelUsage?.[model], more = t && { input_tokens: t.inputTokens - used.in + base.in, output_tokens: t.outputTokens - used.out + base.out, cache_read_input_tokens: t.cacheReadInputTokens - used.read + base.read, cache_creation_input_tokens: t.cacheCreationInputTokens - used.write1h - used.write5m + base.write1h + base.write5m };
       if (more?.output_tokens > 0) count(model, more); // (a shortening is a request too, and only its own total knows of it)
-      say('turn over |', bill(used)); if (!over && idle && heard.includes(FREE)) return takeBack(); good = last; turnOver?.();
+      say('turn over |', bill(used)); if (!over && idle && heard.includes(FREE)) return takeBack();
+      if (point && takesBack && !over) { good = point; goOn(); } else good = last; if (!over) kept.at = j.is_error ? undefined : [id, good]; hold(); turnOver?.(); // (what went wrong once isn't what he goes on with after a restart)
     }
   }
   (async () => { for (let bad = 0; !over; await sleep(5000)) try { const r = await post('/beat', state); bad = 0; if (r?.list != null) listed(r.list); } catch (e) { if (++bad >= 3 || / (401|409) /.test(e.message)) stop('the game is gone: ' + short(e.message, 120)); } })();
@@ -129,7 +138,7 @@ async function sit() {
   while (!over) {
     let n = now && { text: now }; now = ''; if (!n) try { n = await post('/next'); } catch (e) { if (/ (401|409) /.test(e.message)) stop('the game is gone: ' + e.message); await sleep(1000); continue; }
     if (!n) continue; if (tryAt > Date.now()) await sleep(tryAt - Date.now()); if (over) break;
-    const t = heard = (missed && missed + '\n') + n.text; say('hears:', short(t, 1200)); was = [...kept.since]; missed = ''; idle = takesBack && !!good && !spoke(t); took('told: ', t); const done = new Promise(k => turnOver = k);
+    const t = heard = (missed && missed + '\n') + n.text; say('hears:', short(t, 1200)); was = [...kept.since]; missed = ''; point = undefined; idle = takesBack && !!good && !spoke(t); took('told: ', t); const done = new Promise(k => turnOver = k); await ready; if (over) break;
     c.stdin.write(JSON.stringify({ type: 'user', message: { role: 'user', content: [{ type: 'text', text: back + t }] } }) + '\n'); back = ''; await done;
   }
   for (const k in all) all[k] += used[k]; say('sitting over |', bill(used), '|| all sittings |', bill(all)); used = { ...none };

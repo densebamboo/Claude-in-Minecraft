@@ -123,7 +123,7 @@ public final class Body {
         his = k.copy(); boolean waits = on != null && !feet && was == world && reflex.fights();
         if (!g.blockPosition().equals(around) || keys != null && keys.on instanceof BlockPos p && g.level().getBlockState(p).canBeReplaced()) look(); // (and what stood behind the block he has just broken)
         reflex.tick(k); if (g.getAbilities().flying && on != null && !(on instanceof Held || on instanceof Fly)) { k.walk = net.minecraft.world.phys.Vec3.ZERO; k.jump = false; k.sneak = true; reflex.because("you come down first: what you're at goes on foot"); } // (shortcut: his other ways are all on foot; on the wing he goes by `fly` and by his keys)
-        boolean types = types(k), low = k.sneak; if (types) { k = new Keys(); k.sneak = low; }
+        boolean types = types(k), low = k.sneak; if (types) { k = new Keys(); k.sneak = low; } else reflex.returns(k);
         if (stands && !reflex.holds()) jump = move; if ((k.slot > 8 && k.slot != Place.OTHER /* (the tick he has his pack open: no key takes him on or stops him) */ || k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) && !k.sneak) { boolean hangs = hangs(g); if (hangs || slides()) { k.sneak = true; reflex.because(hangs ? "you hold on: with no key held you'd slide down it" : "standing, you'd slide over the edge there"); } } /* (hangs: between two orders he slid off the end of a vine, 30 down into lava) */ Window.keys(g, k); keys = k; k.press(g); own(his, k, waits); if (!types) left.tick(g, k); /* (or the pause after a block would run on with the button up) */ Client.of(g).lift(); seen.look(g);
     }
 

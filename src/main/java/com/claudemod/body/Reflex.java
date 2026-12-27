@@ -687,7 +687,7 @@ public final class Reflex {
     /** It fills him and does nothing else, by the item's own data: no effect goes with it, nor is it there for one who isn't hungry either (a golden apple, chorus fruit, a stew nobody knows). The omen's bottle says so only by what it carries. shortcut: an effect a mod's item gives by its code alone can't be told from a meal. */
     public static boolean feeds(ItemStack s, LivingEntity who) { var f = s.getFoodProperties(who); return f != null && f.effects().isEmpty() && !f.canAlwaysEat() && !s.has(net.minecraft.core.component.DataComponents.OMINOUS_BOTTLE_AMPLIFIER); }
     /** Down to six, nothing on him, and something there his body eats by itself: what his own hands are at waits that long. */
-    boolean hungers() { return eats && p.getFoodData().getFoodLevel() <= 6 && p.tickCount - last > QUIET && !Window.up(p) && meal(false) >= 0; }
+    boolean hungers() { return eats && (!p.isUsingItem() || meal != null && meal == Body.of(p).keys) /* (a bow he draws would go off) */ && p.getFoodData().getFoodLevel() <= 6 && p.tickCount - last > QUIET && !Window.up(p) && meal(false) >= 0; }
     /** Better cooked than as it is, by the game's own recipes. shortcut: asked once for each item, a /reload that changes its recipe isn't noticed. */
     private boolean cooks(net.minecraft.world.item.Item raw) { var done = com.claudemod.director.ClaudeLife.cookedFood((net.minecraft.server.level.ServerLevel) p.level(), raw); return done != null && new ItemStack(done).getFoodProperties(p).nutrition() > new ItemStack(raw).getFoodProperties(p).nutrition(); }
     private final java.util.Map<net.minecraft.world.item.Item, Boolean> raw = new java.util.HashMap<>();
@@ -695,7 +695,12 @@ public final class Reflex {
     private void meal(Keys k) {
         if (k.walk.lengthSqr() > 1e-6 || k.jump) for (int i = 0; i < 8; i++) if (!Fight.ground(p, p.position().add(Vec3.directionFromRotation(0, i * 45).scale(1.5)))) return; // (on his way past a drop or lava: no leap reaches at a fifth of his pace. He eats before it or after)
         if (!eats || Window.up(p) || k.use != null || k.hit != null || k.exact || p.getFoodData().getFoodLevel() >= 20) return; int best = meal(false);
-        if (best < 0) return; k.slot = best; k.use = InteractionHand.MAIN_HAND; k.work = null; meal = k; fed = p.getFoodData().getFoodLevel(); because("you're hungry and nothing is on you, so you eat"); told.add(does); // (what he ate he's told as it's down)
+        if (best < 0) return; int in = p.getInventory().selected; if (returns < 0 && best != in) returns = best > 8 ? best : in; k.slot = best; k.use = InteractionHand.MAIN_HAND; k.work = null; meal = k; fed = p.getFoodData().getFoodLevel(); because("you're hungry and nothing is on you, so you eat"); told.add(does); // (what he ate he's told as it's down)
+    }
+    /** The key that puts into his hand again what his body's own meal took out of it; -1: nothing to put back. */ int returns = -1;
+    /** That meal is down, or something came of his own: his hand is as he left it. (He called for a click with what he held, and it went out with a steak: his body had begun to eat a moment before.) */
+    void returns(Keys k) {
+        if (returns < 0 || meal == k) return; if (k.slot < 0 && !Window.up(p)) { if (returns > 8 && Body.goes(k) && (k.jump || !p.onGround())) return; /* (his pack open takes the tick: not in a leap) */ k.slot = returns; } returns = -1;
     }
     /** The slot of his next meal; -1: none for now. late: what would be better cooked, too, but only when he's down to 6, or hurt and there's nothing else on him that lets him heal. (12-23: about 100 pieces of fish eaten raw, 57 cooked, and six orders to cook found none left.) */
     private int meal(boolean late) {

@@ -51,7 +51,7 @@ public final class Held implements Move {
     private String what; private BlockPos at; private Vec3 point; private Entity who; private int hold; private Held then; private String before = ""; private double top = -999;
     private final Set<String> keys = new LinkedHashSet<>(), mods = new LinkedHashSet<>(), no = new LinkedHashSet<>(); private final List<String> said = new ArrayList<>(); private End end;
     private Vec3 from; private float yaw, pitch; private float health; private Map<String, Integer> had; private int levels, lead, n, since = -1, waits, air; private boolean off;
-    private Use click; private Keys mine; private Entity foe; private BlockPos mark, /** Where he sees that: a ship's block lies elsewhere. */ shown; private BlockState was; /** What he holds on with, once his meal is down. */ private ItemStack hand;
+    private Use click; private Keys mine; private Entity foe; private BlockPos mark, /** Where he sees that: a ship's block lies elsewhere. */ shown; private BlockState was;
 
     /** at or who: what he looks at meanwhile, point: that very point there; neither: where he looks. hold: ticks; 1 is a press. */
     Held(String what, BlockPos at, Vec3 point, Entity who, int hold) { this.what = what; this.at = at; this.point = point; this.who = who; this.hold = Math.max(1, hold); }
@@ -109,8 +109,8 @@ public final class Held implements Move {
 
     /** Down to six with a meal on him, and more of this to come than that takes: he lets go, eats and holds on. (Main, 12-26 12:54: 170 s at a crank, his food at 0 and ten health gone, with meat on him.) */
     private boolean eats(ClaudeEntity g, Keys k) {
-        if (click == null && since < 0 && !off && (hand != null || !g.isUsingItem()) /* (a bow he draws would go off) */ && n > lead && n < lead + hold - 60 && (g.onGround() || g.isPassenger()) && Body.of(g).reflex.hungers()) { if (hand == null) hand = g.getMainHandItem().copy(); return true; }
-        if (hand == null) return false; int i = Place.slot(g, s -> ItemStack.isSameItemSameComponents(s, hand)); if (i >= 0 && i != g.getInventory().selected) { k.slot = i; return true; } hand = null; return false;
+        if (click != null || since >= 0 || off) return false; Reflex r = Body.of(g).reflex; if (n > lead && n < lead + hold - 60 && (g.onGround() || g.isPassenger()) && r.hungers()) return true;
+        return k.exact = r.returns >= 0; // (what he held first, and no second meal)
     }
 
     private void press(ClaudeEntity g, Keys k, Client c, Vec3 look) {

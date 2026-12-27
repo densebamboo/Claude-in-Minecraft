@@ -93,7 +93,7 @@ final class Use implements Move {
         if (caught != null && Stacks.since(caught, g).isEmpty() && ++pulls < 40) return null; caught = null; pulls = 0; // (it flies to him)
         if ((times == 1 || !here && g.fishing != null) && flown.goes(g, k)) { strayed = true; return null; }
         if (times > 1 && who != null) { boolean up = g.getVehicle() == who; if (up && !owned() && looks.equals(looks()) && ++since < 600) return null; if (up || !looks.equals(looks()) || drawn.equals("hearts")) times = 1; } // (up on one that's nobody's yet he stays till it throws him or is his; and once it's another than it was, the clicks have done what they can: a wolf that was tame by the fourth bone sat down and stood up by turns for the rest of thirty)
-        if (times > 0) { back(g, k); k.exact = times > 1; /* (no meal between two clicks: the next one would break it off) */ if (!c.still(came) && !c.sync() || ++since < (here && (times > 1 || done == 0 && hold > 3) ? 3 : times > 1 ? 4 : 5)) return null; done++;
+        if (times > 0) { back(g, k); k.exact |= times > 1; /* (no meal between two clicks: the next one would break it off) */ if (!c.still(came) && !c.sync() || ++since < (here && (times > 1 || done == 0 && hold > 3) ? 3 : times > 1 ? 4 : 5)) return null; done++;
             if (done == 1 && times == 1 && hold > 5 && held == 0 && block != null && !here && !Window.up(g)) { down = new Held(crouch ? "sneak, use" : "use", cell, spot, null, hold - 5); return null; }
             if (--times > 0) { since = -1; at = 0; held = 0; clicked = false; return null; } } // (four ticks between two clicks: the game's own pace for a button held)
         String up = Window.see(g, this, brief); return up == null ? null : over(g, c, up);

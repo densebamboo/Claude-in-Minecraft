@@ -376,7 +376,7 @@ final class Client implements Paper.World {
     /** A right click on a block, on a creature, or of what's in his hand: the server hears of it all the same, but on his side nothing more comes of one that's taken. null: nobody took it; else what it came to. */
     InteractionResult right(PlayerInteractEvent e) { tells(e, true); if (taker == null) return null; after = by = taker; return e instanceof PlayerInteractEvent.RightClickBlock b ? b.getCancellationResult() : e instanceof PlayerInteractEvent.RightClickItem i ? i.getCancellationResult() : e instanceof PlayerInteractEvent.EntityInteract c ? c.getCancellationResult() : ((PlayerInteractEvent.EntityInteractSpecific) e).getCancellationResult(); } private Mods.Code by;
     /** What he told his mods of last was taken by one. */
-    boolean took() { return taker != null; }
+    boolean took() { return taker != null; } /** Whose that is. */ String taker() { return name(taker); }
     /** The left button on a block, as it goes down on it and for each tick it stays: false: a mod keeps it from digging. */
     boolean digs(BlockPos at, Direction side, boolean press) { var e = tells(new PlayerInteractEvent.LeftClickBlock(p, at, side, press ? PlayerInteractEvent.LeftClickBlock.Action.START : PlayerInteractEvent.LeftClickBlock.Action.CLIENT_HOLD), press); return !e.getUseItem().isFalse() || takes(); }
     /** Which way he goes by his keys, to his left and ahead, and whether he jumps or crouches: what his mods made of it. */

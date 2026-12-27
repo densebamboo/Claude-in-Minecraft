@@ -137,6 +137,8 @@ final class Way {
     Way(ClaudeEntity g) { this.g = g; l = g.serverLevel(); far = sight(g); body = Body.of(g); goal = me = g.blockPosition(); flat = Keys.fit(g); swim = (flat ? 1.43 : 2.8) * RUN; within = safe = 0; bad = null; eyes.add(g.getEyePosition()); }
     /** He sees by now that there's nothing there for him to go on by: rock, air, or no room over it. */
     static boolean nothing(ClaudeEntity g, Step s) { Way w = new Way(g); Kind k = w.cell(s.x, s.y, s.z).kind; return k == Kind.SHUT || k == Kind.AIR || k == Kind.UNSEEN && w.roofed(s.from, s.x, s.y, s.z); }
+    /** Right over water, or over a block that's not quite full (farmland, a path, a slab): there he floats or stands with his feet in the cell under it, nobody gets nearer. (His body names the one over the water when his breath runs out, and he went by it and back down. And for a crop he looked for a way up to it through all he hadn't seen yet, under a beach too) */
+    static boolean over(ClaudeEntity g, BlockPos p) { Way w = new Way(g); Cell c; return w.cell(p.getX(), p.getY(), p.getZ()).kind == Kind.AIR && ((c = w.cell(p.getX(), p.getY() - 1, p.getZ())).kind == Kind.SWIM || c.kind == Kind.STAND && c.floor >= p.getY() - 0.5); }
     /** A cell as it is now. */
     static Cell now(ClaudeEntity g, Step s) { return new Way(g).cell(s.x, s.y, s.z); }
 

@@ -5,11 +5,15 @@ import com.claudemod.entity.life.Owners;
 import com.claudemod.mind.Job;
 import com.claudemod.mind.Tools;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Stream;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.world.inventory.AbstractFurnaceMenu;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.Tags;
 
 /** Into a chest, a furnace, whatever has a window, or out of it, in one go: there on foot, open, all he named, shut. (12-23: opening, a call for each kind and closing were too many: in 14 hours nothing of his was put away, and each death started him from wood.) */
@@ -19,6 +23,7 @@ final class Box implements Move {
         (m, in) -> { BlockPos at = Tools.xyz(Tools.str(in, "in")); return at == null && in.has("in") ? "failed: `in` is a spot, like 12 64 -30." : new Box(at, Tools.str(in, "what"), Hand.num(in, "count"), true); });
 
     private final String what; private final String[] kinds; private final int count; private final boolean in; private BlockPos at, /** That, as it lies: elsewhere for a ship's (FarSight.lies). */ real, down; private Move now; private boolean open; private int n; private final List<String> did = new ArrayList<>(), no = new ArrayList<>(); private String /** What it showed last; null: it never opened. */ holds, fire = "", /** What was put into it or taken out of it since he last shut it. */ since = ""; /** Till when he stands by for what is in the fire. */ private int till;
+    /** The point he clicks to open it, and what a click elsewhere on it came to; null: wherever he gets at it. */ private Vec3 side; private String shy = "";
     /** at: where it stands; null: the chest on him, set down for it. count: of each; 0: all. in: into it, else out. theirs: also out of what's somebody's; else he takes nothing yet when it is, or when a line of the game's came as it opened: that he reads first, like anybody. */
     Box(BlockPos at, String what, int count, boolean in) { this.at = at; this.what = what; kinds = what.strip().split("\\s*,\\s*"); this.count = count; this.in = in; }
     @Override public String now() { return (in ? "putting " + what + " away" : "taking " + what) + (at == null ? "" : (in ? " in" : " out of") + " what's at " + Job.xyz(at)) + (till > 0 && now == null ? ", still in the fire" : open || now == null ? "" : ", " + now.now()); }
@@ -32,14 +37,17 @@ final class Box implements Move {
         if (real == null) real = com.claudemod.entity.life.FarSight.lies(g, at); if (now == null && !open && Client.of(g).boxed == g.containerMenu && real.equals(Client.of(g).box)) open = Window.up(g); // (he had it open already, and has read what came with it)
         if (now == null && open && !in && waits(g)) return null;
         if (now == null && !open && Window.up(g)) Client.of(g).close(); // (another's: with no way to this one he took out of that. Stage 3114)
-        if (now == null) now = !open ? new Use(real, null, null, false, 1, 0).brief(in) : (in ? Window.put(kinds[n], null, count) : Window.take(kinds[n], count)).brief();
-        End e = now.tick(g, k); if (e == null) return null; now = null; boolean cut = Client.of(g).shut == Client.KEY;
-        if (!open) { open = Window.up(g); var was = open && since.isEmpty() ? com.claudemod.entity.life.ChestLedger.last(g, real) : null; if (was != null) since = Stacks.since(was, Window.in(g, g.containerMenu), Stacks::id); boolean asks = open && !in && !Body.order(g).theirs; /* (what he puts in is his) */ String own = !asks || Owners.whose(g, real) == null ? null : own(g); if (own != null || asks && Client.of(g).answered && !Owners.hisOwn(g.serverLevel(), real)) /* (some mod's town tells whose its chest is only so, and is owed for what goes out of it; one he set down himself is his, whatever is said there) */ return End.cant("it's open, and you've taken nothing yet: `take` with `theirs` takes it all the same" + (own == null || own.isEmpty() ? "" : "; " + own + " of it you put in yourself") + ". " + e.says()); return open || cut ? null : e.ok() ? End.cant("no window opened there: " + e.says()) : e; }
+        if (now == null) now = !open ? new Use(real, null, null, false, 1, 0).brief(in).at(side) : (in ? Window.put(kinds[n], null, count) : Window.take(kinds[n], count)).brief();
+        Vec3 idle; End e = now.tick(g, k); if (e == null) return null; idle = now instanceof Use u ? u.idle : null; now = null; boolean cut = Client.of(g).shut == Client.KEY;
+        if (!open) { open = Window.up(g); var was = open && since.isEmpty() ? com.claudemod.entity.life.ChestLedger.last(g, real) : null; if (was != null) since = Stacks.since(was, Window.in(g, g.containerMenu), Stacks::id); boolean asks = open && !in && !Body.order(g).theirs; /* (what he puts in is his) */ String own = !asks || Owners.whose(g, real) == null ? null : own(g); if (own != null || asks && Client.of(g).answered && !Owners.hisOwn(g.serverLevel(), real)) /* (some mod's town tells whose its chest is only so, and is owed for what goes out of it; one he set down himself is his, whatever is said there) */ return End.cant("it's open, and you've taken nothing yet: `take` with `theirs` takes it all the same" + (own == null || own.isEmpty() ? "" : "; " + own + " of it you put in yourself") + ". " + e.says()); if (open || cut) return null;
+            if (side == null && idle != null && (side = other(g, idle)) != null) { shy = e.says() + "; and from another side: "; return null; } return e.ok() || !shy.isEmpty() ? End.cant("no window opened there: " + shy + e.says()) : e; }
         if (!e.ok() && cut) { open = false; return null; } // (his hands were needed elsewhere, and it was shut: once more)
         String[] says = e.says().split("\\.? ?OPEN(: |$)", 2); List<String> to = e.ok() ? did : no; if (!to.contains(says[0] + fire)) to.add(says[0] + fire); if (says.length > 1) holds = says[1]; if (++n < kinds.length) return null;
         String lies = lies(g); Client.of(g).close(); String out = String.join("; ", did) + (did.isEmpty() || no.isEmpty() ? "" : "; but ") + String.join("; ", no) + (down == null ? "" : ". Your chest stands at " + Job.xyz(at)) + (holds == null ? "" : ". You shut it again" + lies);
         String near = in || !did.isEmpty() ? "" : com.claudemod.director.Shown.by(g, g.serverLevel(), s -> java.util.Arrays.stream(kinds).anyMatch(x -> Stacks.is(s, x))); return new End(!did.isEmpty(), near.isEmpty() ? out : out + ". In your sight: " + near); // (it's on the barrel beside it, for all to see)
     }
+    /** The middle of another side of it than he clicked, free and nearest to his eyes; null: none. (One that shows its wares takes what he holds by its front, and opens from the others.) */
+    private Vec3 other(ClaudeEntity g, Vec3 had) { Vec3 mid = at.getCenter(); return Stream.of(Direction.values()).filter(d -> d != Direction.getNearest(had.subtract(mid)) && g.level().getBlockState(real.relative(d)).getCollisionShape(g.level(), real.relative(d)).isEmpty()).map(d -> mid.relative(d, 0.5)).min(Comparator.comparingDouble(g.getEyePosition()::distanceToSqr)).orElse(null); }
     /** Of what he wants of somebody's, as much as he put in there himself; null: that's all of it. */
     private String own(ClaudeEntity g) {
         boolean all = true; List<String> own = new ArrayList<>(); for (String k : kinds) { int lies = 0; for (var s : g.containerMenu.slots) if (s.container != g.getInventory() && Stacks.is(s.getItem(), k)) lies += s.getItem().getCount();

@@ -155,6 +155,11 @@ public final class OtherMod {
             return (l1, p, s1, b) -> l1.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, new net.minecraft.world.phys.AABB(p.above()).inflate(3, 0, 3)).forEach(e -> e.setDeltaMovement(e.getDeltaMovement().add(0.1, 0, 0))); } }
     public static final java.util.function.Supplier<net.minecraft.world.level.block.entity.BlockEntityType<FanEntity>> FAN_ENTITY = SHOWS.register("fan", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(FanEntity::new, FAN.get()).build(null));
     public static final class FanEntity extends net.minecraft.world.level.block.entity.BlockEntity { public FanEntity(net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s) { super(FAN_ENTITY.get(), p, s); } }
+    // (stage 3183) a barrel whose sides take what's in the hand, a click with nothing for it too, and whose window opens from its top only
+    public static final DeferredBlock<Block> FACED = BLOCKS.register("faced_barrel", () -> new Block(BlockBehaviour.Properties.of().strength(2f)) {
+        @Override protected net.minecraft.world.InteractionResult useWithoutItem(net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.level.Level l, net.minecraft.core.BlockPos p, net.minecraft.world.entity.player.Player who, net.minecraft.world.phys.BlockHitResult hit) {
+            if (hit.getDirection() == net.minecraft.core.Direction.UP && !l.isClientSide) who.openMenu(new net.minecraft.world.SimpleMenuProvider((id, inv, x) -> net.minecraft.world.inventory.ChestMenu.threeRows(id, inv, FACED_IN), net.minecraft.network.chat.Component.literal("Faced Barrel"))); return net.minecraft.world.InteractionResult.sidedSuccess(l.isClientSide); } });
+    public static final net.minecraft.world.SimpleContainer FACED_IN = new net.minecraft.world.SimpleContainer(27);
     public static final DeferredBlock<Block> WINDY = BLOCKS.registerSimpleBlock("windy", BlockBehaviour.Properties.of().strength(2f));
     // (stage 2936) a label a player writes on: its words are set by the same shape of method another block shows its words by
     public static final DeferredBlock<Block> EMBER_LABEL = BLOCKS.register("ember_label", () -> new LabelBlock());

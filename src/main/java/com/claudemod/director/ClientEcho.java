@@ -246,18 +246,22 @@ public final class ClientEcho {
     }
 
     /** Every mod's classes: which file each is in, and which extend or implement it (from the scan the loader keeps of every mod file). Made on the reader's thread, once. */
-    private static Map<String, net.neoforged.neoforgespi.locating.IModFile> home; private static Map<String, List<String>> kids;
+    private static Map<String, net.neoforged.neoforgespi.locating.IModFile> home; private static Map<String, List<String>> kids, /** The same in the libraries packed inside mods, which the loader lists with no mod. */ lent;
     static synchronized void index() {
         if (home != null) return; Map<String, net.neoforged.neoforgespi.locating.IModFile> in = new HashMap<>(); kids = new HashMap<>();
         for (var f : net.neoforged.fml.ModList.get().getModFiles()) for (var cd : f.getFile().getScanResult().getClasses()) { String n = cd.clazz().getInternalName(); if (in.putIfAbsent(n, f.getFile()) != null || ClientCode.game(n)) continue;
             if (cd.parent() != null) kids.computeIfAbsent(cd.parent().getInternalName(), k -> new ArrayList<>()).add(n); for (var i : cd.interfaces()) kids.computeIfAbsent(i.getInternalName(), k -> new ArrayList<>()).add(n); }
-        home = in;
+        long from = System.nanoTime(); int[] n = {0}; Map<String, List<String>> libs = new HashMap<>(); Set<String> mods = new HashSet<>(); for (var f : net.neoforged.fml.ModList.get().getModFiles()) mods.add(f.moduleName());
+        for (var m : net.neoforged.fml.loading.FMLLoader.getGameLayer().configuration().modules()) if (!mods.contains(m.name()) && m.reference().location().isPresent() /* (what the loader makes up as it runs lies nowhere) */) try (var files = java.nio.file.Files.walk(java.nio.file.Path.of(m.reference().location().get()))) {
+            for (var p : (Iterable<java.nio.file.Path>) files.filter(x -> x.toString().endsWith(".class"))::iterator) try { var c = new org.objectweb.asm.ClassReader(java.nio.file.Files.readAllBytes(p)); String k = c.getClassName(); if (ClientCode.game(k) || in.containsKey(k)) continue; n[0]++; if (c.getSuperName() != null) libs.computeIfAbsent(c.getSuperName(), x -> new ArrayList<>()).add(k); for (String i : c.getInterfaces()) libs.computeIfAbsent(i, x -> new ArrayList<>()).add(k); } catch (IllegalArgumentException e) { /* (a class file newer than the reader: nothing known of it) */ }
+        } catch (java.io.IOException | RuntimeException e) { ClaudeMod.LOGGER.info("[Claude hands] the library {} couldn't be listed: {} (ClientEcho.index)", m.name(), e.toString()); }
+        ClaudeMod.LOGGER.info("[Claude hands] {} classes in the libraries the mods brought along, listed in {} ms (ClientEcho.index)", n[0], (System.nanoTime() - from) / 1_000_000); lent = libs; home = in;
     }
     static boolean home(String cls) { return home.containsKey(cls); }
     /** The mods whose file that class is in. */
     static java.util.List<String> mods(String cls) { var f = home.get(cls); return f == null ? java.util.List.of() : f.getModInfos().stream().map(m -> m.getModId()).toList(); }
-    /** What extends or implements that class. */
-    static List<String> kids(String cls) { return kids.getOrDefault(cls, List.of()); }
+    /** What extends or implements that class: the mods' own, and where none does, a library's they brought along. */
+    public static List<String> kids(String cls) { return kids.getOrDefault(cls, lent.getOrDefault(cls, List.of())); }
     static java.util.stream.Stream<String> homes() { return home.keySet().stream(); }
     static byte[] bytes(String cls) {
         if (cls.indexOf(':') >= 0) return null; var f = home.get(cls); String file = cls + ".class"; ClassLoader mods = ClaudeMod.class.getClassLoader();
@@ -280,7 +284,7 @@ public final class ClientEcho {
                 mine.computeIfAbsent(in, k -> new HashMap<>()).put(n, reg); types.put(n, c);
             } catch (ReflectiveOperationException | RuntimeException | LinkageError ignored) {} } // (a class that won't load here: not one his client sends)
         for (var e : mine.entrySet()) { Set<String> own = new HashSet<>(); for (var h : home.entrySet()) if (h.getValue() == e.getKey()) own.add(h.getKey());
-            var told = ClientCode.read(own, ClientEcho::bytes, k -> kids.getOrDefault(k, List.of()), e.getValue().keySet());
+            var told = ClientCode.read(own, ClientEcho::bytes, ClientEcho::kids, e.getValue().keySet());
             for (var m : e.getValue().entrySet()) { ClientCode.Told t = told.get(m.getKey()); out.add(new Message(m.getValue(), t == null ? List.of() : shapes(types.get(m.getKey()), t), t)); } }
     }
     /** A message class's own id: the type it keeps, or the one it answers with (kept in a list of the mod's, which its type() looks up). */
@@ -340,7 +344,7 @@ public final class ClientEcho {
         List<Message> all = messages(id.getNamespace()); if (all == null) return null; ClientCode.Told t = all.stream().filter(m -> m.id().equals(id)).map(Message::told).findFirst().orElse(null);
         if ((t == null || !t.handled()) && p.getClass().isRecord()) for (RecordComponent r : p.getClass().getRecordComponents()) try { // (a library's envelope: what's in it is the message)
             r.getAccessor().setAccessible(true); Object in = r.getAccessor().invoke(p); String n = in == null ? "" : in.getClass().getName().replace('.', '/'); if (!(in instanceof Record) || ClientCode.game(n)) continue; if (letters.get(n) instanceof ClientCode.Told l) { t = l; break; }
-            if (letters.putIfAbsent(n, NONE) == null) READER.execute(() -> { try { index(); var f = home.get(n); Set<String> own = new HashSet<>(); home.forEach((k, v) -> { if (v == f) own.add(k); }); var l = ClientCode.read(own, ClientEcho::bytes, k -> kids.getOrDefault(k, List.of()), List.of(n)).get(n); letters.put(n, l == null ? "" : l); } catch (RuntimeException | LinkageError e) { letters.put(n, ""); ClaudeMod.LOGGER.info("[Claude hands] {} couldn't be read: {} (ClientEcho.barred)", n, e.toString()); } });
+            if (letters.putIfAbsent(n, NONE) == null) READER.execute(() -> { try { index(); var f = home.get(n); Set<String> own = new HashSet<>(); home.forEach((k, v) -> { if (v == f) own.add(k); }); var l = ClientCode.read(own, ClientEcho::bytes, ClientEcho::kids, List.of(n)).get(n); letters.put(n, l == null ? "" : l); } catch (RuntimeException | LinkageError e) { letters.put(n, ""); ClaudeMod.LOGGER.info("[Claude hands] {} couldn't be read: {} (ClientEcho.barred)", n, e.toString()); } });
             if (letters.get(n) == NONE) return null; } catch (ReflectiveOperationException | RuntimeException e) { /* (one that can't be opened: refused below) */ }
         if (t == null || !t.handled()) return "I can't find what its server does with it, so I can't tell that it's a player's to send";
         if (!t.operator().isEmpty()) return "its server does it only for an operator (" + t.operator() + ")"; if (!t.sets().isEmpty()) return "it runs a command or changes a setting of the server's (" + t.sets() + ")";

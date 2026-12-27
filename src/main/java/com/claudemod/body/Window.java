@@ -46,7 +46,7 @@ public final class Window {
     /** No ground close under him there, or fire: hanging there he has to hold on, and that shuts any window. */
     static boolean deep(ClaudeEntity g, net.minecraft.world.phys.AABB at) { var under = at.expandTowards(0, -3, 0); return g.level().noCollision(g, under) || Reflex.burns(g.level(), under); }
     /** What stands in it now. */
-    public static Move look() { return new Step("looking", 1, c -> End.done("looked")); }
+    public static Move look() { return new Step("looking", 1, c -> { c.looks = c.screen == null && c.p.containerMenu == c.p.inventoryMenu; return End.done("looked"); }); }
 
     /** One thing done in it, and what came of that. */
     static final class Step implements Move {
@@ -85,7 +85,7 @@ public final class Window {
     /** A furnace's or a machine's, not a chest's. */
     static boolean few(ClaudeEntity g) { return g.containerMenu.slots.stream().filter(s -> s.container != g.getInventory()).count() < 9; }
     private static String see(ClaudeEntity g) {
-        Client c = Client.of(g); AbstractContainerMenu m = menu(g); if (m == null && c.screen == null) return Hud.sign(g).isEmpty() ? "" : "OPEN: " + Hud.sign(g);
+        Client c = Client.of(g); AbstractContainerMenu m = menu(g); String edge = c.edge(); if (m == null && c.screen == null) return !Hud.sign(g).isEmpty() ? "OPEN: " + Hud.sign(g) : c.looks && !edge.isEmpty() ? "No window is open. At the edge of your screen: " + edge : "";
         StringBuilder b = new StringBuilder("OPEN: "); if (c.screen != null) { List<Client.Spot> spots = new ArrayList<>(); List<String> words = c.draw(spots); if (m instanceof MerchantMenu) com.claudemod.mind.Mind.of(g).stall(m, c.screen, name(c, m), words); b.append(words.isEmpty() ? "a screen with nothing written on it (what's only drawn there can't be shown to you)" : String.join(" | ", words).replace(Client.DARK, "?"));
             Set<String> can = new LinkedHashSet<>(), grey = new LinkedHashSet<>(), box = new LinkedHashSet<>(); for (Client.Spot s : spots) (s.box() ? box : s.grey() ? grey : can).add(row(s, spots) + (s.box() ? ": \"" + (s.it().has.get("value") instanceof String v ? v : "") + "\"" : ""));
             if (!can.isEmpty()) b.append(". TO PRESS: ").append(String.join(" | ", can)); if (c.clicks()) b.append(". What's written there can be pressed too"); if (!grey.isEmpty()) b.append(". Greyed out: ").append(String.join(" | ", grey)); if (!box.isEmpty()) b.append(". TO TYPE IN: ").append(String.join(" | ", box)); }

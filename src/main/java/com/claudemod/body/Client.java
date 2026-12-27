@@ -94,7 +94,7 @@ final class Client implements Paper.World {
     /** For an answer, till he clicks again. What nobody asks for doesn't pile up: the log has it all. */
     private static List<String> some() { return new ArrayList<>() { @Override public boolean add(String s) { return size() < 300 && super.add(s); } }; }
     /** From here on it's for the answer to his next click or window. */
-    void fresh() { sent.clear(); told.clear(); drew = ""; before = came; } /** A mod's own code set his speed since: a thing to hold on to answers the click with that alone. */ String drew = ""; /** How many messages had come by then. */ private int before;
+    void fresh() { sent.clear(); told.clear(); drew = ""; before = came; looks = false; to = screen == null ? null : Mods.file(screen.cls); } /** A mod's own code set his speed since: a thing to hold on to answers the click with that alone. */ String drew = ""; /** How many messages had come by then. */ private int before;
     /** His own click sets it off. What his game does by itself (starting up, at a step, with what came before he clicked) is the log's alone. */
     private boolean clicked() { return !aloof.get() && !paper.starting; }
     /** What runs now isn't of his click's making. By the thread: one may be half way through that while the other runs his click. */ private final ThreadLocal<Boolean> aloof = ThreadLocal.withInitial(() -> false);
@@ -111,7 +111,7 @@ final class Client implements Paper.World {
     /** Half a tick of the server's: as much as he takes of one while he waits for it; and what he takes for what nobody waits for yet. */ private static final long HALF = 25_000_000, /** Of each tick after the first, for a page he's still reading. */ PAGE = 10_000_000, BIT = 5_000_000;
     /** What may be long has a thread of its own, and the server's stands still while it runs: never both at once. At its time it pauses, and goes on from there with the next turn. */
     private Thread aside; private final Semaphore go = new Semaphore(0), back = new Semaphore(0); private volatile long stop; private volatile boolean through = true; private long rested, took1, most; private int turns, pieces;
-    /** One end for all he waits for in the same tick. */ private int tick = -1; private long till; private long end() { int t = p.server.getTickCount(); if (t != tick) { tick = t; till = System.nanoTime() + (reader == null || through ? HALF : PAGE); } return till; }
+    /** One end for all he waits for in the same tick. */ private int tick = -1; private long till; private long end() { int t = p.server.getTickCount(); if (t != tick) { tick = t; till = System.nanoTime() + (looks ? BIT : reader == null || through ? HALF : PAGE); } return till; }
     private boolean slice(long end, Runnable r) { through = false; aside = new Thread(() -> { go.acquireUninterruptibly(); try { r.run(); } finally { through = true; back.release(); } }, "claude-client"); aside.setDaemon(true); aside.start(); return turn(end); }
     /** The levels answer one thread alone, any other hears that there is no such block and no such land: while the server's stands still that's the one that runs. The server says so too (LentMixin): what a mod's own method would have it run and wait for, runs right there. Its field stays: who shuts it down waits for that thread's end, and it saves the world. */
     private void lend(Thread to) { Body.lent = to == aside ? to : null; try { for (var l : p.server.getAllLevels()) { LEVEL.set(l, to); LAND.set(l.getChunkSource(), to); } } catch (IllegalAccessException e) { throw new IllegalStateException(e); } }
@@ -131,6 +131,7 @@ final class Client implements Paper.World {
         if (through && (menu != null || screen != null || p.containerMenu != p.inventoryMenu || !down.isEmpty())) return; long end = System.nanoTime() + BIT; if (!turn(end)) return;
         for (var e : heard.entrySet()) { String cls = e.getKey(); Heard h = e.getValue(); var code = h.run || early.contains(cls) ? null : Mods.of(cls); if (code == null) continue; early.add(cls); pieces++; slice(end, () -> { if (code.opens().contains(cls)) { at(cls); start(code); } else hear(cls, h, code); }); return; }
         for (var all : Arrays.asList(Mods.holders(), Mods.hearers())) if (all != null) for (var f : all) { var code = early.contains(f.getFileName()) ? null : Mods.of(f); if (code == null) continue; early.add(f.getFileName()); if (code.holds().isEmpty() && code.told().isEmpty()) continue; pieces++; slice(end, () -> aloof(true, () -> { at((code.holds().isEmpty() ? code.told().values().iterator().next() : code.holds()).get(0)[0]); start(code); key = null; phase = 1; held(code); })); return; }
+        for (var f : Mods.edged()) if (!stood.containsKey(f) && Mods.of(f) != null) { pieces++; slice(end, () -> edge(f)); return; }
         while (!out.isEmpty() && out.peek().getAsBoolean()) out.poll(); // (what those answered the server goes out now, as a player's does)
         if (pieces > 0 && took1 > HALF) ClaudeMod.LOGGER.info("[Claude client] ahead of his first window or key: {} piece(s) of the mods' own code run, {} ms of the server's in {} turn(s), {} ms the longest (Client.ahead)", pieces, took1 / 1_000_000, turns, most / 1_000_000); pieces = turns = 0; took1 = most = 0;
     }
@@ -174,7 +175,7 @@ final class Client implements Paper.World {
     }
     /** A right-click on that, as his own game runs it beside the server: some screens only come from there. with: what's told of the click; an item's own code for a click on a block is another than for one in the air. */
     void used(Object on, Object... with) {
-        String cls = Type.getInternalName(on.getClass()); if (Mods.game(cls)) return;
+        String cls = Type.getInternalName(on.getClass()); if (Mods.game(cls)) return; to = Mods.file(cls);
         out.add(() -> { var code = Mods.of(cls); if (code == null) return false; boolean onto = Arrays.stream(with).anyMatch(net.minecraft.world.item.context.UseOnContext.class::isInstance); for (String[] by : code.shows()) { at(cls); if (onto != by[2].contains("/UseOnContext;") || !paper.line(cls).contains(by[0]) || paper.find(cls, by[1], by[2]) instanceof Paper.M f && !f.in().name.equals(by[0])) continue; start(code); Paper.M f = paper.find(by[0], by[1], by[2]); Object[] a = given(by[2], null); Type[] t = Type.getArgumentTypes(by[2]);
                 for (int i = 0; i < t.length; i++) if (t[i].getSort() == Type.OBJECT && paper.real(t[i].getInternalName()) instanceof Class<?> k) for (Object o : with) if (k.isInstance(o)) a[i] = o; if (f != null) run("a right-click on " + cls, () -> paper.run(f, on, a)); } return true; });
     }
@@ -290,6 +291,23 @@ final class Client implements Paper.World {
     /** Esc. */
     void close() { shut = ""; if (!Hud.sign(p).isEmpty()) Hud.write(p, null); if (screen != null) at(screen.cls); if (screen != null) run("closing", () -> virtual(screen, "onClose", "()V")); then(() -> { if (pack || p.containerMenu != p.inventoryMenu) p.connection.handleContainerClose(new net.minecraft.network.protocol.game.ServerboundContainerClosePacket(p.containerMenu.containerId)); pack = false; }); flush(); screen = null; menu = null; copies.clear(); }
 
+    // ------------------------------------------------------------------ the edge of his screen
+
+    /** What each mod draws over his view while he plays. */ private final Map<IModFile, List<Runnable>> layers = new HashMap<>(); /** The lines that stood there last, their numbers left out. */ private final Map<IModFile, Set<String>> stood = new HashMap<>();
+    /** Whose his last click or key was. */ private IModFile to; /** He looks there himself. */ boolean looks;
+    /** What's written there: all of it when he looks; else what his click or key just brought, of that mod alone, and a number that went on isn't news. Never by itself: with many mods a clock or a counter goes on there all the time. */
+    String edge() {
+        long from = System.nanoTime() - rested; List<String> all = new ArrayList<>(); for (IModFile f : looks ? Mods.edged() : to == null ? Set.<IModFile>of() : Set.of(to)) { Set<String> had = stood.get(f); for (String s : edge(f)) if (looks || had != null && !had.contains(bare(s))) all.add(s); }
+        String says = String.join(" | ", all).replace(DARK, "?"); if (looks || !all.isEmpty()) ClaudeMod.LOGGER.info("[Claude client] at the edge of his screen{}: {} ({} ms, Client.edge)", looks ? "" : ", new", says, (System.nanoTime() - rested - from) / 1_000_000); if (!looks && !all.isEmpty()) told.add("at the edge of your screen now: " + says); return says;
+    }
+    private List<String> edge(IModFile f) {
+        var code = Mods.of(f); if (code == null) return List.of(); var was = texts; List<Word> now = texts = new ArrayList<>(); aloof(true, () -> { if (code.edges().isEmpty()) return; at(code.edges().get(0)[0]); start(code);
+            if (!layers.containsKey(f)) { layers.put(f, new ArrayList<>()); for (String[] by : code.edges()) { Paper.M m = paper.find(by[0], by[1], by[2]); if (m == null) continue; Runnable r = () -> paper.run(m, m.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(by[2], null)); if (by[2].contains("/RegisterGuiLayersEvent;")) run("the layers of " + by[0], 300, r); else layers.get(f).add(r); } }
+            int ease = paper.ease; paper.ease = 2; for (Runnable r : layers.get(f)) run("the edge of his screen, by " + f.getFileName(), 300, r); paper.ease = ease; frames.clear(); }); texts = was;
+        List<String> says = rows(now).stream().filter(s -> !s.replace(DARK, "").isBlank()).toList(); stood.put(f, says.stream().map(Client::bare).collect(java.util.stream.Collectors.toSet())); return says;
+    }
+    private static String bare(String s) { return s.replaceAll("[-\\d.,:]+", ""); }
+
     /** The mods' keys by their id, as a player's list of controls has them. */
     final Map<String, IModFile> keys = new java.util.TreeMap<>(); private final java.util.ArrayDeque<Map.Entry<IModFile, List<String>>> unread = new java.util.ArrayDeque<>(); private boolean listed;
     /** Has the list of keys. false: still being made, a mod a tick. */
@@ -304,7 +322,7 @@ final class Client implements Paper.World {
     }
     /** The mods' keys he has down, and the tick he last held each. */ private final Map<String, Integer> down = new HashMap<>();
     /** A mod's key held this tick. Letting go is not calling it. false: nothing in that mod asked for this one. */
-    boolean key(String id) { return key(id, down.put(id, p.tickCount) == null ? 0 : 1); }
+    boolean key(String id) { to = keys.get(id); return key(id, down.put(id, p.tickCount) == null ? 0 : 1); }
     /** Those he held no more this tick go up, whatever ended it: the mod hears that too. */
     void lift() { boolean own = false; for (String id : List.copyOf(down.keySet())) if (down.get(id) != p.tickCount) { down.remove(id); if (keys.containsKey(id)) key(id, 2); else own = true; } if (own) held(2); lets(); tally(); ahead(); }
     /** What goes out, what doesn't, and what a mod takes: once in the log, and from then on how often it came again, by the minute. Some mods tell their server each tick. */
@@ -616,6 +634,7 @@ final class Client implements Paper.World {
 
     @Override public Object client(Thing on, String owner, String name, String desc, Object[] a) {
         if (name.equals("instanceof")) return kin(owner, desc, a.length == 0 ? null : a[0]); Type ret = Type.getReturnType(desc); if (says(owner, name)) { if (a[0] instanceof Component c) told.add(c.getString()); return null; }
+        if (owner.endsWith("/RegisterGuiLayersEvent") && name.startsWith("register") && home instanceof IModFile f) { Object l = a[a.length - 1]; layers.get(f).add(() -> { Object[] with = {pen(), none(Type.getObjectType("net/minecraft/client/DeltaTracker"))}; if (l instanceof Thing t) virtual(t, "render", "(Lnet/minecraft/client/gui/GuiGraphics;Lnet/minecraft/client/DeltaTracker;)V", with); else if (l instanceof Fn x) paper.apply(x, with, Type.VOID_TYPE); }); return null; }
         if (on == null) return ofGame(owner, name, ret, a);
         if (on == mc) switch (name) {
             case "setScreen": show(a[0] instanceof Thing s ? s : null); return null; case "getInstance": return mc; case "getOverlay": return null; case "isSameThread", "isWindowActive": return 1; case "hasSingleplayerServer", "isLocalServer", "isSingleplayer", "isPaused", "isDemo": return 0; default: break; }

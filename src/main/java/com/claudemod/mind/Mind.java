@@ -49,6 +49,7 @@ public final class Mind {
     /** One tool call of his. */
     static final class Call {
         final String id, name; final JsonObject in; Job job; boolean told, /* the conversation that made it is over: its end comes as a line */ loose; int at, /* he has heard that its end is near, and till this tick that counts */ near; Door.In open; /** The `wait` it was called behind, in one answer: while that one is open its turn hasn't come. */ Call behind; /** A `wait` for something: more than words stood ahead of it in the same answer, or his hands were at something while it was open. */ boolean after; /** A `wait`: the job of an earlier answer that he had going, as far as he knew, when he called it. It's for the end of that one. */ Call on;
+        /** Which block of a ship he means by a cell in it (FarSight.meant). */ java.util.function.BiPredicate<net.minecraft.core.BlockPos, net.minecraft.core.BlockPos> meant;
         Call(String id, String name, JsonObject in) { this.id = id; this.name = name; this.in = in; }
         String says() { return name + (in.size() == 0 || name.equals("report") ? "" : name.equals("note") && Tools.everywhere(in) ? " {a line for every world}" : " " + ADDRESS.matcher(in.toString()).replaceAll("[address]")); }
     }
@@ -520,7 +521,7 @@ public final class Mind {
 
     private int spoke = -1; // (the server's tick of his last call that wasn't a wait)
     /** A call of his has come in. */
-    void came(Call c) { c.at = g.tickCount; if (c.name.equals("wait")) { Call o = hands != null ? hands : past; if (o != null && (o.told || o.loose) && (o == hands || o.job.ended > talk.read(c))) c.on = o; } if (com.claudemod.body.Body.on() && (Tools.hands(c.name) || c.name.equals("stop"))) { var b = com.claudemod.body.Body.of(g); b.word = c.at; b.read = talk.read(c); } if (!c.name.equals("wait")) { spoke = g.getServer().getTickCount(); ownFrom = -1; ownSaid = false; } }
+    void came(Call c) { c.at = g.tickCount; c.meant = com.claudemod.entity.life.FarSight.meant(g); if (c.name.equals("wait")) { Call o = hands != null ? hands : past; if (o != null && (o.told || o.loose) && (o == hands || o.job.ended > talk.read(c))) c.on = o; } if (com.claudemod.body.Body.on() && (Tools.hands(c.name) || c.name.equals("stop"))) { var b = com.claudemod.body.Body.of(g); b.word = c.at; b.read = talk.read(c); } if (!c.name.equals("wait")) { spoke = g.getServer().getTickCount(); ownFrom = -1; ownSaid = false; } }
     private int ownFrom = -1, ownLast; private boolean ownSaid; // (a fight of his body's own: since when, counted from his last call; last seen on; told)
     /**
      * His things lie where he died and their clock runs (DeathLog.tick, every 5 s). He hears it once, whatever he's at, and going back is his call. Not a word or a call from him in the 20 s
@@ -572,8 +573,9 @@ public final class Mind {
     /** Words for after it went well can't be taken back. */
     void unsaid(Call x) { answer(x, "Not said: `" + bad.says() + "` before it failed.", "failed"); }
     /** One call of his, its turn come; false: it failed there and then. */
+    public java.util.function.BiPredicate<net.minecraft.core.BlockPos, net.minecraft.core.BlockPos> meant;
     boolean begin(Call c) {
-        String r;
+        String r; meant = c.meant;
         try { r = Tools.run(this, c); }
         catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude mind] {} threw", c.says(), e); r = "failed: the tool broke (" + e.getClass().getSimpleName() + "). That's a fault in it, not in what you asked."; }
         if (r != null) { boolean no = r.startsWith("failed"); answer(c, r, no ? "failed" : null); return !no; }

@@ -45,6 +45,7 @@ final class Order {
 
     /** What his body took to dig with, each kind once a job, when he hasn't said: he hears it now only if another on him gets that block too and it's more than 5 s of work, else with the next thing. */
     private int busy;
+    /** Which block of a ship a cell in it means, by how they lay when he said it; null: nobody named one. */ java.util.function.BiPredicate<BlockPos, BlockPos> meant;
     /** The job's own word on top of his: what it can't do without; null: nothing. It only ever narrows his. */ Predicate<BlockPos> keeps;
     void digs(ClaudeEntity g, BlockState s) {
         Job j = Job.on(g); if (this == NONE || this == BODY || with != null || j == null) return; ItemStack t = Dig.best(g, s); if (!t.isDamageableItem() || j.dug.contains(t.getItem())) return; double left = Body.of(g).left(); if (left < 0 ? ++busy < 60 : left < 100) return; j.dug.add(t.getItem());

@@ -424,6 +424,8 @@ public final class FarSight {
         if (p == null) p = now.entrySet().stream().filter(e -> e.getValue().equals(cell)).map(Map.Entry::getKey).min(java.util.Comparator.comparing(q -> !ClaudeEntity.usableBlock(level, q))).orElse(null);
         return p == null ? null : Map.entry(p, tell(g, p, now.getOrDefault(p, cell)));
     }
+    /** What he can mean by a cell he names now, till his hands are at it: the block of a ship that's in it this moment, or that he was told there. What drives in after that isn't. */
+    public static java.util.function.BiPredicate<BlockPos, BlockPos> meant(ClaudeEntity g) { var lie = List.copyOf(ships(g)); var told = Map.copyOf(view(g).told); return (cell, block) -> block.equals(cell) || told.containsKey(cell) && told.get(cell).block.equals(block) || lie.stream().anyMatch(s -> s.out(Vec3.atCenterOf(block)).distanceToSqr(Vec3.atCenterOf(cell)) < 1); }
     /** Where the block lies that he sees in that cell: the way from a spot he names to what a click there is on, for every tool that takes one. */
     public static BlockPos lies(ClaudeEntity g, BlockPos cell) { var ship = decks(g).isEmpty() ? null : on(g, g.serverLevel(), cell); return ship == null ? cell : ship.getKey(); }
     /** What stands in that cell for him, the land's block or a ship's: for whoever goes over many cells. */

@@ -260,7 +260,7 @@ public final class Body {
     public static Object make(Mind m, String tool, JsonObject in) {
         for (Act a : ACTS) if (a.name().equals(tool)) {
             Order how; try { how = new Order(m.g, a, in); } catch (IllegalArgumentException e) { return "failed: " + e.getMessage(); }
-            JsonObject said = in; Object o = of(m.g).by(how, () -> stand != null ? stand.get() : a.make().of(m, said)); if (in.has("until") && o instanceof Move v) o = until(v, in); if (o instanceof Move v) of(m.g).orders.put(v, how); return o;
+            JsonObject said = in; how.meant = m.meant; Object o = of(m.g).by(how, () -> stand != null ? stand.get() : a.make().of(m, said)); if (in.has("until") && o instanceof Move v) o = until(v, in); if (o instanceof Move v) of(m.g).orders.put(v, how); return o;
         }
         return "failed: there is no tool called " + tool + ".";
     }

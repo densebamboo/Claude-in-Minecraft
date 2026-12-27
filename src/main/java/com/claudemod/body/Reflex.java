@@ -87,7 +87,7 @@ public final class Reflex {
     java.util.List<Way.Shy> rings(Vec3 to) {
         var she = to == null || knew(nears) ? null : sits(); if (she == null || Perception.known(p, EnderDragon.class, e -> e == she).isEmpty()) return java.util.List.of();
         if (flat(she, to) > 9.5) return java.util.List.of(new Way.Shy(AABB.ofSize(new Vec3(she.getX(), Math.clamp(p.getY(), she.getY() - 4, she.getY() + 6), she.getZ()), 0, 0, 0), 9, Double.POSITIVE_INFINITY));
-        return hers(she, to, 0) ? java.util.List.of() : java.util.stream.Stream.of(she.getSubEntities()[0], she.getSubEntities()[1]).map(q -> new Way.Shy(q.getBoundingBox().inflate(1.8, 1, 1.8).expandTowards(0, -p.getBbHeight(), 0), -1, Double.POSITIVE_INFINITY)).toList(); // (1.8: that block, half his width, and half a block for a corner taken at a run)
+        double r = hers(she, to, 0.5) ? 1.4 : 1.8; return hers(she, to, 0.1) ? java.util.List.of() : java.util.stream.Stream.of(she.getSubEntities()[0], she.getSubEntities()[1]).map(q -> new Way.Shy(q.getBoundingBox().inflate(r, 1, r).expandTowards(0, -p.getBbHeight(), 0), -1, Double.POSITIVE_INFINITY)).toList(); // (1.8: that block, half his width, and half a block for a corner taken at a run; where his way ends that near to her, a hand)
     }
     /** Where a dragon that sits hurts whoever stands there, at the height of his feet: 2.8 round the middle of her neck, her head lies within that. Her own middle, over the fountain, is 5 off and harmless. (Speedrun 12-26, death 14: his way led right by her, stage 3541) */
     private Vec3 neck(EnderDragon e) { AABB b = e.getSubEntities()[1].getBoundingBox(); return new Vec3(b.getCenter().x, Math.clamp(p.getY(), b.minY - 1 - p.getBbHeight(), b.maxY + 1), b.getCenter().z); }
@@ -528,10 +528,15 @@ public final class Reflex {
         var she = sits(); double off = she == null ? 99 : flat(she, p.position()); if (off > 11) nears = 0; Move his = Body.of(p).move; leaves = she != null && his == null && (leaves || nears == 0 && off < 9.5); /* (no order of his brought him there: she comes round to him in five ticks, and out of there he needs ten; stage 3541) */ if (she == null || his instanceof Fight || knew(nears)) return null;
         Vec3 end = his instanceof Walk w ? w.end() : null; boolean there = end != null && flat(she, end) < 9.5;
         if (there && off < 9.5 && nears == 0) { nears = p.tickCount; Body.tell(p, "Where your `go` ends the dragon's head and neck can get at you: a touch of them hurts. You go on.", false); }
-        if (there && (((Walk) his).through || hers(she, end, 0))) return null;
-        if (!(leaves && off < 9.5) && !hers(she, p.position(), 0.1)) { if (there || k.walk.horizontalDistanceSqr() < 1e-6 || !hers(she, p.position().add(k.walk.multiply(1, 0, 1).normalize().scale(0.6)), 0.1)) return null; k.walk = Vec3.ZERO; k.jump = false; if (nears == 0) { nears = p.tickCount; if (his instanceof Walk w) w.anew("the dragon's neck is over it"); /* (she wasn't there when he looked for it) */ } return "you stop short of the dragon's head and neck: a touch of them hurts"; }
+        if (there && (((Walk) his).through || hers(she, end, 0.1))) return null;
+        if (!(leaves && off < 9.5) && !hers(she, p.position(), 0.1)) { if (there) { along(k, she, end); return null; } if (k.walk.horizontalDistanceSqr() < 1e-6 || !hers(she, p.position().add(k.walk.multiply(1, 0, 1).normalize().scale(0.6)), 0.1)) return null; k.walk = Vec3.ZERO; k.jump = false; if (nears == 0) { nears = p.tickCount; if (his instanceof Walk w) w.anew("the dragon's neck is over it"); /* (she wasn't there when he looked for it) */ } return "you stop short of the dragon's head and neck: a touch of them hurts"; }
         var clouds = Cloud.bad(p); Vec3 to = way(p.blockPosition(), 14, c -> !solid(c) && !solid(c.above()) && (solid(c.below()) || solid(c.below(2))), c -> stands(c) && (there ? !hers(she, Vec3.atBottomCenterOf(c), 0.3) : flat(she, Vec3.atBottomCenterOf(c)) > 9.5) && clouds.stream().noneMatch(x -> Cloud.has(x, Vec3.atBottomCenterOf(c), 0.8)));
         if (to == null) return null; if (there && stuck == 0) ((Walk) his).anew("the dragon's neck is over him"); /* (or his way leads him right back under it, two ticks each, for good) */ go(k, to); k.jump = to.y > p.getY() + p.maxUpStep(); if (nears == 0) nears = p.tickCount; return "you get clear of the dragon's head and neck: a touch of them hurts";
+    }
+    /** His way goes round her neck, and at a run he's up to half a block beside it: before that takes him in, his keys turn along her, by as little as keeps him out for the next five ticks. (He ran right by the spot he was going to and in under her; stage 3541) */
+    private void along(Keys k, EnderDragon she, Vec3 end) {
+        double left = p.position().subtract(end).horizontalDistance(); if (k.walk.horizontalDistanceSqr() < 1e-6) return;
+        for (int a = 0; a <= 180; a = a > 0 ? -a : 15 - a) { Vec3 v = k.walk.yRot((float) Math.toRadians(a)), d = v.multiply(1, 0, 1).normalize(); if (java.util.stream.DoubleStream.of(0.5, 1, 1.5).noneMatch(t -> hers(she, p.position().add(d.scale(Math.min(t, left))), 0.1))) { k.walk = v; return; } }
     }
     /** Lava, fire, powder snow, a block he's in: the way out, till he's out. Null: none of it. */
     private String out(Keys k) {

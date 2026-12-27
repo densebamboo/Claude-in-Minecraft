@@ -51,6 +51,13 @@ final class Place implements Move {
     /** ok: how it's to stand. foot: he gets to it with nothing broken and nothing else set down. */
     Place(BlockPos at, BlockItem item, Predicate<BlockState> ok, String what, boolean foot) { this.foot = foot; this.at = shown = at; this.item = item; this.ok = ok; this.what = what; }
 
+    /** What's against a block going there by that click, asked of the game as the click asks it. "": nothing of its own. */
+    static String stops(ClaudeEntity g, InteractionHand hand, BlockHitResult on) {
+        if (on.getType() != HitResult.Type.BLOCK || !(g.getItemInHand(hand).getItem() instanceof BlockItem i)) return ""; var by = i.updatePlacementContext(new net.minecraft.world.item.context.BlockPlaceContext(g, hand, g.getItemInHand(hand), on)); if (by == null) return "";
+        BlockPos p = by.getClickedPos(); BlockState there = g.level().getBlockState(p); String spot = " " + Job.xyz(FarSight.shown(g, p)) + ", where it would go"; if (!there.canBeReplaced(by)) return Way.name(there) + " is at" + spot;
+        if (!by.canPlace()) return "something is in the way at" + spot; /* (a mod's own no: a wall beside a ship) */ BlockState as = i.getBlock().getStateForPlacement(by); if (as == null || !as.canSurvive(g.level(), p)) return "it doesn't hold at" + spot + ", by the game's own rule for it"; var size = net.minecraft.world.phys.shapes.CollisionContext.of(g);
+        return g.level().isUnobstructed(as, p, size) ? "" : g.level().getEntities((Entity) null, as.getCollisionShape(g.level(), p, size).bounds().move(p)).stream().filter(e -> e.blocksBuilding && !e.isRemoved()).findFirst().map(e -> e == g ? "you stand" : e.getName().getString() + " stands").orElse("somebody stands") + " in the way at" + spot;
+    }
     /** Only one of that name: an item's id fits all of its kind, what a stack bears (its wood, its colour) that one. */
     private Place called(String name) { called = name; return this; }
     private String called;

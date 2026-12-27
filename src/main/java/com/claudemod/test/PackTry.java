@@ -375,7 +375,15 @@ final class PackTry {
             wait 20
             look => OPEN: Chest
             press close => No window is open
-            /fill ~ ~ ~ ~ ~8 ~1 air""",
+            /fill ~ ~ ~ ~ ~8 ~1 air
+            /clear @s
+            /item replace entity @s weapon.mainhand with spyglass => .
+            cut key {"what":"use","seconds":3} => held use
+            lasted => ^[67]\\d ticks
+            /clear @s
+            /item replace entity @s weapon.offhand with shield => .
+            key {"what":"use","at":"~ ~12 ~","seconds":3} => held use
+            lasted => ^[67]\\d ticks""",
         // On a boat, a horse, a seat on something bigger, a cart without a rail: he drives it with a player's keys, says where it stopped and why, and walks only once he's off it. (Before: `go` stood there on a seat without a word.)
         3378, """
             /fill ~-34 ~38 ~-12 ~34 ~39 ~12 stone
@@ -667,13 +675,14 @@ final class PackTry {
     private static boolean step(ClaudeEntity c) {
         if (at >= steps.size()) return false; c.nextPlanTick = c.tickCount + 20 * 600; String[] l = steps.get(at).split(" => ", 2); if (since++ == 0) began = System.nanoTime(); String s = l[0];
         if (s.startsWith("/")) { var out = new ArrayList<String>(); c.getServer().getCommands().performPrefixedCommand(new net.minecraft.commands.CommandSourceStack(new net.minecraft.commands.CommandSource() { @Override public void sendSystemMessage(net.minecraft.network.chat.Component m) { out.add(m.getString()); } @Override public boolean acceptsSuccess() { return true; } @Override public boolean acceptsFailure() { return true; } @Override public boolean shouldInformAdmins() { return false; } }, c.position(), c.getRotationVector(), (ServerLevel) c.level(), 4, "try", c.getDisplayName(), c.getServer(), c), s.substring(1)); return next(l, String.join(" ", out)); }
-        if (s.startsWith("wait ")) return since < Integer.parseInt(s.substring(5).strip()) || next(l, "over");
+        if (s.startsWith("wait ")) { slow = since == 1 ? 0 : Math.max(slow, System.nanoTime() - ticked); ticked = System.nanoTime(); return since < Integer.parseInt(s.substring(5).strip()) || next(l, "over, the longest tick of it " + slow / 1_000_000 + " ms"); }
         if (s.startsWith("falls ")) { c.getServer().getPlayerList().getPlayerByName("test-mock-player").fallDistance = Integer.parseInt(s.substring(6).strip()); return next(l, "so far they've fallen"); } // (nobody's game moves him, so nothing counts it)
         if (s.startsWith("hungry ")) { c.getFoodData().setFoodLevel(Integer.parseInt(s.substring(7).strip())); return next(l, "so he is"); }
         if (s.equals("unread") || s.equals("read")) try { var f = Class.forName("com.claudemod.body.Mods").getDeclaredField("read"); f.setAccessible(true); @SuppressWarnings("unchecked") var all = (java.util.Map<Object, Object>) f.get(null); if (s.equals("read")) all.putAll(codes); else { codes = new java.util.HashMap<>(all); all.clear(); } return next(l, codes.size() + " mod files"); } catch (ReflectiveOperationException x) { throw new IllegalStateException(x); } // (as when the reading of them tripped: asked for once, and never there)
         if (s.equals("arrived")) try { var f = net.minecraft.server.network.ServerGamePacketListenerImpl.class.getDeclaredField("awaitingPositionFromClient"); f.setAccessible(true); Object o = f.get(c.connection); return next(l, o == null ? "yes" : "no, the server still waits for him at " + o); } catch (ReflectiveOperationException x) { throw new IllegalStateException(x); }
         if (s.startsWith("know ")) return next(l, s.startsWith("know code of ") ? com.claudemod.director.Code.of(c.serverLevel(), s.substring(13)) : com.claudemod.director.Hands.lookUp(c, new com.claudemod.entity.life.Skills.Step("look_up", s.substring(5), 1)));
         if (s.equals("logs off")) { if (since == 1) net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(c, new OtherModSends.Digest(5)); java.util.function.LongSupplier up = () -> Thread.getAllStackTraces().keySet().stream().filter(t -> t.getName().equals("claude-client")).count(); if (up.getAsLong() == 0 && since < 40) return true; net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent(c)); return next(l, up.getAsLong() + " still waiting (" + since + " ticks)"); } // (in the middle of what a mod's message set off)
+        if (s.equals("lasted")) return next(l, lasted + " ticks");
         if (s.equals("quick")) return next(l, "the longest tick of his last step: " + slow / 1_000_000 + " ms");
         if (s.startsWith("looks ")) return next(l, ShownStages.look(c, s.substring(6)));
         if (s.equals("hears")) try { var f = com.claudemod.mind.Mind.class.getDeclaredField("news"); f.setAccessible(true); var all = new ArrayList<String>(SessionStages.told("")); all = new ArrayList<>(all.subList(Math.max(0, all.size() - 12), all.size())); for (Object o : (List<?>) f.get(com.claudemod.mind.Mind.of(c))) all.add(o.toString()); return next(l, String.join(" || ", all)); } catch (ReflectiveOperationException x) { throw new IllegalStateException(x); }
@@ -687,10 +696,10 @@ final class PackTry {
         if (s.startsWith("saved ")) { var all = c.saveWithoutId(new net.minecraft.nbt.CompoundTag()); all.remove("Inventory"); all.remove("SelectedItem"); String t = all.toString() + com.claudemod.mind.Mind.of(c).keep(); int i = t.indexOf(s.substring(6).strip()); return next(l, i < 0 ? "no" : "yes: " + t.substring(Math.max(0, i - 160), Math.min(t.length(), i + 80))); }
         cut = s.startsWith("cut "); shut = s.startsWith("shut "); if (cut || shut) s = s.substring(s.indexOf(' ') + 1);
         End e; try { if (move == null) { slow = 0; move = move(c, s); if (move == null) return next(l, "no " + s.replaceFirst("use (crouched )?mob ", "") + " near"); ended = null; Body.of(c).take(heard(move)); } e = ended; } catch (RuntimeException | LinkageError x) { ClaudeMod.LOGGER.error("[Claude try] threw", x); e = End.cant("threw " + x); }
-        if (e == null && (since < 20 * 60 || System.nanoTime() - began < 60_000_000_000L)) return true; move = null; Body.of(c).stop(); return next(l, e == null ? "not over after 60 s" : (e.ok() ? "" : "CAN'T: ") + e.says());
+        if (e == null && (since < 20 * 60 || System.nanoTime() - began < 60_000_000_000L)) return true; lasted = since; move = null; Body.of(c).stop(); return next(l, e == null ? "not over after 60 s" : (e.ok() ? "" : "CAN'T: ") + e.says());
     }
     private static java.util.Map<Object, Object> codes; private static End ended; /** Something quicker than his order takes his hands off it, twice: at the click, and halfway through; with a shield on him, by raising that. Or once, the tick a window is up. */ private static boolean cut, shut;
-    private static long slow;
+    private static long slow; /** Ticks his last step took. */ private static int lasted; private static long ticked;
     private static Move heard(Move m) { return new Move() {
         @Override public End tick(ClaudeEntity g, Keys k) { End e; try { long from = System.nanoTime(); e = m.tick(g, k); slow = Math.max(slow, System.nanoTime() - from); boolean up = shut && g.containerMenu != g.inventoryMenu; if (up || cut && (since < 6 || since > 20 && since < 26)) { boolean shield = g.getOffhandItem().is(net.minecraft.world.item.Items.SHIELD); k.use = shield ? net.minecraft.world.InteractionHand.OFF_HAND : null; k.work = null; if (shield) k.slot = (g.getInventory().selected + 1) % 9; shut &= !up; } } catch (RuntimeException | LinkageError x) { ClaudeMod.LOGGER.error("[Claude try] threw", x); e = End.cant("threw " + x); } if (m == move) ended = e; return e; } // (one he leapt off with steers him on in the air, when the next line is on already)
         @Override public String now() { return m.now(); } @Override public boolean shown(Entity e, String sign) { return m.shown(e, sign); } }; }

@@ -70,6 +70,7 @@ public final class Fight implements Move {
             if (no != null) { k.walk = foe.position().subtract(p.position()).multiply(1, 0, 1); k.look = foe.getBoundingBox().getCenter(); k.sprint = true; k.sneak = !p.isSwimming() && foe.getY() < p.getY(); }
             if (reaches) { k.look = Keys.aim(p, foe); k.exact = true; if (Keys.left(p, foe, k.slot) <= 0) k.hit = foe; } return null;
         }
+        if (!reaches && off < 6 && cuts(k)) return null;
         boolean above = foe instanceof Mob m && m.getTarget() == p && apart < 60 && !gets(p, p.position(), m); // (it's after him and can't get at him up here: he lets it come under his hand, he doesn't go down to it)
         if (off > (sits ? 9 : 6) || !hand || waited > (sits ? 80 : 10) && !reaches && !above) { // (or half a second and his feet found no way in: fire, a fence. She sits: from 9 off on his feet, they know what of hers hurts, his walk doesn't)
             Vec3 to = under(sits ? flank() : foe instanceof EnderDragon e ? beside(e) : it.position(), up);
@@ -89,6 +90,11 @@ public final class Fight implements Move {
         return null;
     }
 
+    /** A web in between, or at his own eyes: his click meets that and nothing behind it. His sword has it down in eight ticks. (A mineshaft: 40 s without a blow, stage 3545) */
+    private boolean cuts(Keys k) {
+        if (!(Held.aimed(p, p.getEyePosition(), Keys.aim(p, foe)) instanceof net.minecraft.world.phys.BlockHitResult h) || !p.level().getBlockState(h.getBlockPos()).is(net.minecraft.world.level.block.Blocks.COBWEB)) return false;
+        Dig.hold(p, k, h, Dig.tool(p, p.level().getBlockState(h.getBlockPos())), n -> { }); k.walk = Vec3.ZERO; k.sprint = false; return true;
+    }
     /** That way, but not by a fall that hurts. */
     private End unhurt(Walk w, Keys k) { End e = on(w, k); if (e != null || w.harms() <= 0) return e; k.walk = Vec3.ZERO; k.jump = false; return End.cant("only by a fall that hurts"); }
     /** Whom he may go for, the nearest first. */

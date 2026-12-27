@@ -163,7 +163,7 @@ public final class Walk implements Move {
         Way w = next; next = null;
         if (w.end == null || known && w.unseen() || w.unseen() && w.cloud != null && Cloud.has(w.cloud, Vec3.atBottomCenterOf(goal), Cloud.BY - within)) { // (or right where he's to go: 94 blocks about the island, looking for another way there)
             if (since < 0) {
-                if (!through && Body.of(g).reflex.rings(Vec3.atBottomCenterOf(goal))) { through = true; com.claudemod.ClaudeMod.LOGGER.info("[Claude body] no way round the dragon to {}: past her (Walk.plan)", Job.xyz(goal)); return null; }
+                if (!through && Body.of(g).reflex.ring(Vec3.atBottomCenterOf(goal)) != null) { through = true; com.claudemod.ClaudeMod.LOGGER.info("[Claude body] no way round the dragon to {}: past her (Walk.plan)", Job.xyz(goal)); return null; }
                 if (w.cloud != null) { String on = Cloud.name(g, w.cloud) + " lies on your way, at " + Job.xyz(w.cloud.blockPosition()); Body.why(g, on + ": you wait till it's gone", "{}: he waits (Walk.plan)", on); again = g.tickCount + 20; return null; } // (half a minute at most)
                 boolean had = gasp; if (gasp = g.getAirSupply() < g.getMaxAirSupply() && Body.of(g).reflex.breathes()) { if (!had) Body.why(g, "short of breath down there you find no way to " + Job.xyz(goal) + ": you come up first and look again", "short of breath, no way to {} from {}: up first (Walk.plan)", Job.xyz(goal), g.position()); return null; } // (short of breath nothing is in his reach: he comes up first and looks again. "No way there", 47 under it with a pickaxe in his hand)
                 if (lands && under == 0 && (under = w.under()) > 0) { Body.tell(g, "There's nothing to stand on at " + Job.xyz(goal) + ", and no way up to it: you go to " + Job.xyz(goal.below(under)) + ", straight under it.", false); return null; }
@@ -220,7 +220,7 @@ public final class Walk implements Move {
     /** It's for one piece of what he dug, no more: worth half a heart of a fall at most. (For one netherrack 15 down, 12 health, stage 3172.) */
     boolean piece;
     /** He has said so himself (a fight): what a hit would cost doesn't count. */
-    boolean bold; /** Till then he has time to say something else. */ private int wait; /** There's no way round a dragon that sits: past her then. */ private boolean through;
+    boolean bold; /** Till then he has time to say something else. */ private int wait; /** There's no way round a dragon that sits: past her then. */ boolean through;
     private boolean any(List<Mob> by, java.util.function.BiPredicate<Mob, Vec3> does, int n) { return by.stream().anyMatch(m -> does.test(m, path.get(n).at())); }
     /** The way leads by some that kill him with a hit each: he hears it at once, and his feet go on (what it costs him to go round them is in its price: Reflex.shy). Where a hit would throw him down he has four seconds from that word on, short of there and out of its sight, and goes past if he says nothing else. (At once, he was over the edge 2 s after he heard it; and "no" was for a thing he may do.) True: it was news to him, and he looks for a way once more. (They stopped there: 13 orders of the dragon run ended with it, 12 times of 18 in their sight, five times he was dead within half a minute.) */
     private boolean leads(ClaudeEntity g) {

@@ -58,13 +58,13 @@ public final class Broken {
     /** A cell his hand changes, with what it held: the game's own break event (the block still there), its place event or a pour (already done). All of them come by here (Undo.note, poured), before the ledger forgets whose it was. */
     public static void changed(ClaudeEntity g, BlockPos p, BlockState before) { changed(g, p, before, g.level().getBlockState(p) == before); }
     private static void changed(ClaudeEntity g, BlockPos p, BlockState before, boolean goes) {
-        if (!Mind.on(g)) return; ServerLevel level = (ServerLevel) g.level(); GlobalPos at = GlobalPos.of(level.dimension(), p.immutable()); Job j = Job.on(g); BlockState now = level.getBlockState(p); Hole open = g.holes.get(at);
+        if (!Mind.on(g)) return; ServerLevel level = (ServerLevel) g.level(); GlobalPos at = GlobalPos.of(level.dimension(), p.immutable()); Job j = Job.on(g); BlockState now = level.getBlockState(p); Hole open = g.holes.get(at); BlockState then = goes ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : now; Mind.of(g).changed(p, before, then, "");
         if (!goes) { if (open != null && now.is(open.was.getBlock())) g.holes.remove(at); }
         else if (!before.canBeReplaced()) { String whose = theirs(g, j, level, at, before); if (whose != null) {
             Hole h = open != null ? open : new Hole(before, whose); g.holes.put(at, h); if (j != null) j.broke.put(at, h);
             ClaudeMod.LOGGER.info("[Claude job] broke {} at {}: {}; {} (Broken.changed)", h.id(), Job.xyz(p), h.theirs(), g.currentTask); }
             else if (j != null && !j.world.containsKey(at) && !ordered(g, p, before)) { String by = Owners.work(g, p); if (by != null) j.built.put(at, by); } }
-        if (j != null) { j.world.putIfAbsent(at, before); if (!goes) j.put.add(at); } if (goes || com.claudemod.body.Seen.clicks == null /* (that one tells Seen itself) */) com.claudemod.body.Body.own(g, p, before, goes ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : now, com.claudemod.body.Seen.says(g.serverLevel(), p));
+        if (j != null) { j.world.putIfAbsent(at, before); if (!goes) j.put.add(at); } if (goes || com.claudemod.body.Seen.clicks == null /* (that one tells Seen itself) */) com.claudemod.body.Body.own(g, p, before, then, com.claudemod.body.Seen.says(g.serverLevel(), p));
     }
     /** Whose block is breaking right now, and how many deep (a mod breaks the next one from inside the first). */
     private static ClaudeEntity hand; private static int deep; /** What that blow was at, with what, and the whole blocks that went along. */ private static BlockPos at; private static BlockState hit; private static Item by; private static final Map<String, Integer> with = new LinkedHashMap<>();
@@ -105,7 +105,7 @@ public final class Broken {
         j.world.forEach((at, was) -> { BlockState now = at.dimension() == level.dimension() && com.claudemod.entity.life.FarSight.there(level, at.pos()) ? level.getBlockState(at.pos()) : null;
             if (now != null && now.is(was.getBlock()) && (!(now.getBlock() instanceof LiquidBlock) || now.getFluidState().isSource() == was.getFluidState().isSource())) return; // (a slab with water in it is still that slab)
             if (stands(was) && !half(j, at, was)) { String k = Knowledge.id(was.getBlock()), by = j.built.get(at); if (by != null) built.computeIfAbsent(Map.entry(by, k), x -> new java.util.ArrayList<>()).add(xyz(g, at.pos())); else { gone.merge(k, 1, Integer::sum); dug.putIfAbsent(k, at.pos()); } }
-            if (now != null && j.put.contains(at) /* (gravel that came down into it, water that ran in: not by his hand) */ && stands(now) && !passing(g, at.pos()) /* (left says those) */ && now.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF).orElse(null) != DoubleBlockHalf.UPPER && now.getOptionalValue(BlockStateProperties.BED_PART).orElse(null) != BedPart.HEAD) { /* (a door, a bed: one) */ String k = Knowledge.id(now.getBlock()); set.merge(k, 1, Integer::sum); first.putIfAbsent(k, at.pos()); } });
+            if (now != null && j.put.contains(at) /* (gravel that came down into it, water that ran in: not by his hand) */ && stands(now) && !passing(g, at.pos()) /* (left says those) */ && !second(now)) { String k = Knowledge.id(now.getBlock()); set.merge(k, 1, Integer::sum); first.putIfAbsent(k, at.pos()); } });
         List<String> all = new java.util.ArrayList<>(); if (!gone.isEmpty()) all.add(at(g, gone, dug) + " gone");
         built.forEach((by, at) -> all.add("of what " + by.getKey() + ": " + at.size() + " " + by.getValue() + " gone, at " + some(at, ", ")));
         if (!set.isEmpty()) all.add(at(g, set, first) + " set");
@@ -126,7 +126,9 @@ public final class Broken {
     /** Down only for now. His new body knows it as it sets one on its way (`tidy` takes those back); the old one's list goes by the shape: to it a wall he built is a scaffold. */
     private static boolean passing(ClaudeEntity g, BlockPos p) { return Body.on() ? Body.of(g).set.containsKey(p) : TempLedger.has(g, p); }
     /** A block, or a source of water or lava; not grass, snow on the ground or what flows. */
-    private static boolean stands(BlockState s) { return s.getBlock() instanceof LiquidBlock ? s.getFluidState().isSource() : !s.canBeReplaced(); }
+    /** The other half of a door or a bed: the two are one. */
+    static boolean second(BlockState s) { return s.getOptionalValue(BlockStateProperties.DOUBLE_BLOCK_HALF).orElse(null) == DoubleBlockHalf.UPPER || s.getOptionalValue(BlockStateProperties.BED_PART).orElse(null) == BedPart.HEAD; }
+    static boolean stands(BlockState s) { return s.getBlock() instanceof LiquidBlock ? s.getFluidState().isSource() : !s.canBeReplaced(); }
     /** A part that was to put one back and didn't: no failed part of the job, an open hole. True: it was one. */
     static boolean missed(ClaudeEntity g, Task t, String why) {
         Hole h = t instanceof Task.Place p ? g.holes.get(GlobalPos.of(g.level().dimension(), p.pos())) : null; if (h == null) return false;

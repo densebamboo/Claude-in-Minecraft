@@ -340,7 +340,7 @@ public final class Whereabouts {
     private static void works(Entity e, net.minecraft.world.level.LevelAccessor in, BlockPos at, BlockState of, boolean dug) {
         if (!(e instanceof ServerPlayer p) || !(in instanceof ServerLevel level)) return; long now = level.getGameTime(); String who = p.getGameProfile().getName();
         for (ServerPlayer q : level.players()) {
-            if (!(q instanceof ClaudeEntity g)) continue; Does d = does(g, p); if (d == null) continue; d.worked = now; if (!seesNow(g, p) || !Perception.seesBlock(g, level, at)) continue;
+            if (!(q instanceof ClaudeEntity g)) continue; Does d = does(g, p); if (d == null) continue; d.worked = now; if (!seesNow(g, p) || !Perception.seesBlock(g, level, at)) continue; var none = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(); Mind.of(g).changed(at, dug ? of : none, dug ? none : of, who);
             var l = WORKS.computeIfAbsent(g.getUUID(), k -> new ArrayList<>()); Work w = l.stream().filter(x -> x.who.equals(who) && x.dug == dug && x.dim == level.dimension() && now - x.to <= 1200 && x.in.inflatedBy(8).isInside(at)).reduce((a, b) -> b).orElse(null);
             if (w == null) { l.add(w = new Work(who, dug, level.dimension(), at, now)); if (l.size() > 100) l.remove(l.stream().limit(100).min(java.util.Comparator.comparingInt(x -> x.n)).get()); } // (the smallest goes, never the new one)
             w.in.encapsulate(at); w.to = now; w.n++; w.of.merge(BuiltInRegistries.BLOCK.getKey(of.getBlock()).getPath(), 1, Integer::sum);

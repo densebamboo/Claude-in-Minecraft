@@ -53,7 +53,7 @@ const before = { ...none, ...kept.bill }; delete kept.plan; // (what the plan sa
 /** What was said, by him and to him, goes in whole, and stays when the rest becomes notes: that comes to him right behind them (the hook on SessionStart). (Main, 12-24, 01:28:28 to 01:28:40: he told the user something, his talk was shortened, and he took it back: nothing of it was in his notes.) */
 const SAID = path.join(HOME, 'said.txt'), SAYS = /^[^\s[].* says(?: to you)?: "/, spoken = l => /^(you said|heard) at /.test(l), lately = () => { let n = 0; return kept.since.filter(spoken).reverse().filter(l => (n += l.length + 3) < 9000).reverse(); }, clock = () => new Date().toTimeString().slice(0, 8), list = () => kept.list ? quoted([kept.list]) + '\n' : ''; // (his own list goes with it, in LISTS: the game tells it again only with the answer to his next call. Main, 12-25, 00:44:08: that call was a tunnel, dug the way his list says not to)
 /** His list in pieces: of what one hook says over 10,000 letters he gets only the beginning, and two hundred lines are more. */
-const LISTS = [...Array(8).keys()].map(i => path.join(HOME, 'list' + i + '.txt'));
+const LISTS = [...Array(16).keys()].map(i => path.join(HOME, 'list' + i + '.txt'));
 function lists() { const l = ['']; for (const x of (kept.list ?? '').split(/(?<=; )(?=\d+\. ")/)) { if (l.at(-1).length + x.length > 9000) l.push('Your list goes on: '); l[l.length - 1] += x; } LISTS.forEach((f, i) => fs.writeFileSync(f, l[i] ? quoted([l[i]]) + '\n' : '', { mode: 0o600 })); }
 /** (The game says it with every beat: he himself reads only what he changes on it. An older game doesn't, so what he reads counts too.) */
 function listed(t) { t = clean(t); if (t !== kept.list) { kept.list = t; lists(); } }

@@ -30,6 +30,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.entity.AbstractFurnaceBlockEntity;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 
 /**
  * His one mind: one running conversation with Claude, who plays the body through tools (Tools) and hears what happens as events. Nothing else picks work
@@ -332,7 +334,24 @@ public final class Mind {
     public String his(BlockPos at) { return places().stream().filter(p -> p.his && p.at.equals(at)).map(Place::what).findFirst().orElse(null); }
     public List<BlockPos> his() { return places().stream().filter(Place::his).map(Place::at).toList(); }
     /** A line of his own list (`note`), the spot it's about, null for none, and whether it comes with him into every world. He writes it, nobody else, and it never goes through a summary: his plan of 19 raw iron fell out of that, and he died for things long gone (the dragon run of 12-23, death 59). */
-    record Note(String text, net.minecraft.core.GlobalPos at, boolean everywhere) { @Override public String toString() { return "\"" + text + "\"" + (everywhere ? " (everywhere)" : at == null ? "" : " (" + Job.xyz(at.pos()) + ", " + at.dimension().location().getPath() + ")"); } }
+    record Note(String text, net.minecraft.core.GlobalPos at, boolean everywhere, Since since) { Note(String text, net.minecraft.core.GlobalPos at, boolean everywhere) { this(text, at, everywhere, new Since()); }
+        @Override public String toString() { return "\"" + text + "\"" + (everywhere ? " (everywhere)" : at == null ? "" : " (" + Job.xyz(at.pos()) + ", " + at.dimension().location().getPath() + ")") + since; } }
+    /** What became another by that spot since he wrote the line, by his hand ("") or somebody's before his eyes. (He took a statue of his down, and for 23 hours the way there told him of it as if it stood, till he showed it to somebody: main, 12-27. Stage 3579) */
+    private static final class Since {
+        /** The block that stood there first and who took it, null for none, and who set the one that stands there now. */ private record Cell(Block was, String took, String set) {}
+        final java.util.Map<BlockPos, Cell> cells = new java.util.HashMap<>(); long day; /** How many of his were gone when a job's end last said so. */ int told;
+        void put(BlockPos p, Block was, Block now, String who, long day) { Cell c = cells.get(p); if (c == null) c = new Cell(was, was == null ? null : who, null); if (now == c.was) cells.remove(p); else { cells.put(p, new Cell(c.was, c.took, now == null ? null : who)); this.day = day; } }
+        int took(String who) { return (int) cells.values().stream().filter(c -> who.equals(c.took)).count(); } int set(String who) { return (int) cells.values().stream().filter(c -> who.equals(c.set)).count(); }
+        @Override public String toString() { return cells.isEmpty() ? "" : " (since you wrote it, within " + NEAR + " blocks: " + String.join(", ", cells.values().stream().flatMap(c -> java.util.stream.Stream.of(c.took, c.set)).filter(java.util.Objects::nonNull).distinct().sorted().map(w -> { int took = took(w), set = set(w); return (w.isEmpty() ? "you" : w) + (took == 0 ? "" : " took away " + took + (set == 0 ? "" : " and")) + (set == 0 ? "" : " set " + set); }).toList()) + ", the last on day " + day + ")"; }
+    }
+    private static final int NEAR = 6;
+    /** That block became another, by his hand (who: "") or before his eyes. One that's back as it was is no change. */
+    public void changed(BlockPos p, BlockState was, BlockState now, String who) {
+        if (Broken.second(was) || Broken.second(now)) return; Block a = Broken.stands(was) ? was.getBlock() : null, b = Broken.stands(now) ? now.getBlock() : null; if (a == b) return; BlockPos by = com.claudemod.entity.life.FarSight.shown(g, p);
+        for (Note n : notes) if (n.at != null && n.at.dimension() == g.level().dimension() && new net.minecraft.world.level.levelgen.structure.BoundingBox(n.at.pos()).inflatedBy(NEAR).isInside(by)) n.since.put(p.immutable(), a, b, who, g.level().getDayTime() / 24000 + 1);
+    }
+    /** At a job's end, his lines about a spot he has taken things away from: once three more of his are gone there than he set, and again at twice as many. (Over a day of his on main: two such ends an hour.) */
+    String outdated() { List<String> l = new ArrayList<>(); for (int i = 0; i < notes.size(); i++) { Since s = notes.get(i).since; int n = s.took("") - s.set(""); if (n >= Math.max(3, 2 * s.told)) { s.told = n; l.add((i + 1) + ". " + notes.get(i)); } } return l.isEmpty() ? "" : " On your list about where you took blocks away: " + String.join("; ", l) + "."; }
     /** The pieces he wore and had in his other hand when he last read of them. */
     String worn;
     /** The one he crossed out last: its words are no more for the log than when it stood there. */
@@ -439,9 +458,10 @@ public final class Mind {
         var shops = new net.minecraft.nbt.ListTag(); for (Stall s : stalls) { var o = new net.minecraft.nbt.CompoundTag(); o.putString("who", s.who); var rows = new net.minecraft.nbt.ListTag(); for (String r : s.rows) rows.add(net.minecraft.nbt.StringTag.valueOf(r)); o.put("rows", rows); shops.add(o); }
         t.put("stalls", shops); t.put("notes", keep(notes)); t.put("said", keep(said)); t.put("cooking", fire); var talk = new net.minecraft.nbt.ListTag(); for (String s : since) talk.add(net.minecraft.nbt.StringTag.valueOf(s)); t.put("since", talk); return t;
     }
-    private static net.minecraft.nbt.ListTag keep(List<Note> l) { var own = new net.minecraft.nbt.ListTag(); for (Note n : l) if (!n.everywhere) { var o = new net.minecraft.nbt.CompoundTag(); o.putString("text", n.text); if (n.at != null) { o.putString("in", n.at.dimension().location().toString()); o.putLong("at", n.at.pos().asLong()); } own.add(o); } return own; }
+    private static net.minecraft.nbt.ListTag keep(List<Note> l) { var own = new net.minecraft.nbt.ListTag(); for (Note n : l) if (!n.everywhere) { var o = new net.minecraft.nbt.CompoundTag(); o.putString("text", n.text); if (n.at != null) { o.putString("in", n.at.dimension().location().toString()); o.putLong("at", n.at.pos().asLong()); } if (!n.since.cells.isEmpty()) { o.putLong("day", n.since.day); o.putInt("told", n.since.told); var since = new net.minecraft.nbt.ListTag(); n.since.cells.forEach((p, c) -> { var x = new net.minecraft.nbt.CompoundTag(); x.putLong("p", p.asLong()); if (c.was != null) { x.putString("was", net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(c.was).toString()); x.putString("took", c.took); } if (c.set != null) x.putString("set", c.set); since.add(x); }); o.put("since", since); } own.add(o); } return own; }
     public void back(net.minecraft.nbt.CompoundTag t) {
-        for (String k : List.of("notes", "said")) for (var x : t.getList(k, 10)) { var o = (net.minecraft.nbt.CompoundTag) x; (k.equals("said") ? said : notes).add(new Note(o.getString("text"), o.contains("at") ? net.minecraft.core.GlobalPos.of(world(o.getString("in")), BlockPos.of(o.getLong("at"))) : null, false)); } for (var x : t.getList("since", 8)) since.add(x.getAsString());
+        for (String k : List.of("notes", "said")) for (var x : t.getList(k, 10)) { var o = (net.minecraft.nbt.CompoundTag) x; var n = new Note(o.getString("text"), o.contains("at") ? net.minecraft.core.GlobalPos.of(world(o.getString("in")), BlockPos.of(o.getLong("at"))) : null, false); (k.equals("said") ? said : notes).add(n); n.since.day = o.getLong("day"); n.since.told = o.getInt("told");
+            for (var y : o.getList("since", 10)) { var s = (net.minecraft.nbt.CompoundTag) y; n.since.cells.put(BlockPos.of(s.getLong("p")), new Since.Cell(s.contains("was") ? net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(s.getString("was"))) : null, s.contains("was") ? s.getString("took") : null, s.contains("set") ? s.getString("set") : null)); } } for (var x : t.getList("since", 8)) since.add(x.getAsString());
         for (var x : t.getList("stalls", 10)) { var o = (net.minecraft.nbt.CompoundTag) x; stalls.add(new Stall(o.getString("who"), new ArrayList<>(o.getList("rows", 8).stream().map(net.minecraft.nbt.Tag::getAsString).toList()))); }
         for (String k : t.getAllKeys()) { if (List.of("notes", "said", "since", "stalls").contains(k)) continue; var c = t.getCompound(k); if (k.equals("cooking")) { for (String w : c.getAllKeys()) for (String p : c.getCompound(w).getAllKeys()) cooking.put(net.minecraft.core.GlobalPos.of(world(w), BlockPos.of(Long.parseLong(p))), c.getCompound(w).getString(p)); continue; }
             var saw = c.getCompound("saw"); var m = kinds.computeIfAbsent(world(k), w -> new java.util.HashMap<>()); for (String b : saw.getAllKeys()) net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.parse(b)).ifPresent(x -> m.put(x, BlockPos.of(saw.getLong(b)))); // (a mod that's gone took its blocks along)

@@ -108,8 +108,17 @@ public final class Hud {
         String s = said.getString().replaceAll("\\s+", " ").strip().replaceFirst("^<([^<>]+)> ", "$1: "); if (s.isEmpty()) return;
         try { Files.createDirectories(file(p).getParent()); Files.writeString(file(p), clock() + " " + s + "\n", StandardOpenOption.CREATE, StandardOpenOption.APPEND); } catch (IOException e) { com.claudemod.ClaudeMod.LOGGER.warn("[Claude] a line of chat isn't kept: {} (Hud.keep)", e.toString()); }
     }
-    public static List<String> chat(ServerPlayer p) {
-        try { return Files.exists(file(p)) ? new String(Files.readAllBytes(file(p)), StandardCharsets.UTF_8).lines().toList() : List.of(); } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+    public static List<String> chat(ServerPlayer p) { return lines(file(p)); }
+    public static List<String> lines(Path of) {
+        try { return Files.exists(of) ? new String(Files.readAllBytes(of), StandardCharsets.UTF_8).lines().toList() : List.of(); } catch (IOException e) { throw new java.io.UncheckedIOException(e); }
+    }
+    /** His diary, beside it: what he noted at every shortening of his conversation, line by line, each with its day and time as in his chat. */
+    public static Path diary(ServerPlayer p) { return file(p).resolveSibling("diary-" + p.getUUID() + ".txt"); }
+    /** Lines for it, "MM-dd HH:mm:ss words"; what he wrote before, word for word, isn't written again (he copies much of his notes into the next ones). Gives how many were new. */
+    public static synchronized int write(Path diary, String notes) throws IOException {
+        var had = new java.util.HashSet<String>(); for (String l : lines(diary)) had.add(l.substring(Math.min(15, l.length()))); StringBuilder b = new StringBuilder(); int n = 0;
+        for (String l : notes.lines().map(String::strip).toList()) if (l.matches("\\d\\d-\\d\\d \\d\\d:\\d\\d:\\d\\d .+") && had.add(l.substring(15))) { b.append(l).append('\n'); n++; }
+        Files.createDirectories(diary.getParent()); Files.writeString(diary, b, StandardOpenOption.CREATE, StandardOpenOption.APPEND); return n;
     }
     /** The day and time by a player's own clock, as in that file. */
     public static String clock() { return LocalDateTime.now().format(DateTimeFormatter.ofPattern("MM-dd HH:mm:ss")); }

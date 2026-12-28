@@ -18,13 +18,13 @@ final class Session implements Mind.Talk {
     private final Mind m; private int asks, toldAt = -999; private String toldBy; private boolean diedTold; // (the call whose result last held something he has to hear; null: a new turn began with it)
     /** What he was told last. His next call, or the end of his turn, shows he read it; a session that dies first leaves it to the next one. */
     private final List<String> unsure = new ArrayList<>();
-    Session(Mind m) { this.m = m; Door.drop("You were away from the game while this was open."); }
+    Session(Mind m) { this.m = m; Door.diary = com.claudemod.body.Hud.diary(m.g); Door.drop("You were away from the game while this was open."); }
 
     @Override public void tick() {
         Door.tick(m.g.getServer()); int t = m.g.tickCount;
         if (Door.fresh()) { m.wake |= !unsure.isEmpty() || Door.notes(); m.news.addAll(0, unsure); unsure.clear(); m.anew("You've just come into this body."); }
         String late = Door.late(); if (!late.isEmpty()) m.event("[session] " + late.substring(2).trim(), false);
-        if (Door.shortened()) { m.blank(); m.worn = null; String l = Door.knows() ? "" : m.list(); if (!l.isEmpty()) m.event("[session] Your conversation was shortened." + l, false); } // (its keeper, play.mjs, gives it to him right behind the summary: 13,200 tokens, 20 times in a night, had come twice)
+        if (Door.shortened()) { m.blank(); m.worn = null; String l = Door.knows() ? "" : m.list(); if (java.nio.file.Files.exists(Door.diary)) l = " What you did in all the days before is in your diary (`look`)." + l; if (!l.isEmpty()) m.event("[session] Your conversation was shortened." + l, false); } // (its keeper, play.mjs, gives it to him right behind the summary: 13,200 tokens, 20 times in a night, had come twice)
         if (m.owed.isEmpty() && Door.waiting()) unsure.clear();
         for (String s : Door.asked()) { m.stir(); m.event("[builder] " + s, true); }
         for (Door.In in; (in = Door.next()) != null; ) take(in);

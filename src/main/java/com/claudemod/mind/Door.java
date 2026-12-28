@@ -41,6 +41,7 @@ import net.minecraft.server.MinecraftServer;
  * /mcp     the tools (MCP over HTTP).
  * /next    his turn has ended: what begins the next one, held till there is something (204 after a while: ask again).
  * /beat    every few seconds, that he's there; with words in it, why he can't think.
+ * /diary   lines for his diary: what he noted as his conversation was shortened, "MM-dd HH:mm:ss words" each.
  * /answer  an answer of his is complete: which calls were in it, {id: tool}. The calls themselves come in one by one while he still writes.
  * /ask     a line from the session that builds him.
  */
@@ -71,6 +72,8 @@ final class Door {
     static volatile String list; private static volatile String given;
     /** The one that keeps it has it as it stands: nothing on it is newer than the last beat. */
     static boolean knows() { return java.util.Objects.equals(list, given); }
+    /** Where his diary is, once he's in a world. */
+    static volatile Path diary;
     private static volatile String player, state = "", early; private static volatile boolean fresh, notes, shortened; private static volatile long beat, ticked, idleAt;
     private static volatile CompletableFuture<String> next;
     private Door() { }
@@ -148,6 +151,7 @@ final class Door {
                 case "/start" -> { early = com.claudemod.director.Modpack.compared() ? null : com.claudemod.director.Modpack.game(); JsonObject o = new JsonObject(); o.addProperty("system", Tools.system()); o.addProperty("model", Config.MIND_MODEL.get()); o.addProperty("effort", Config.MIND_EFFORT.get()); send(x, 200, o.toString()); ClaudeMod.LOGGER.info("[Claude mind] a session sat down ({}, {})", Config.MIND_MODEL.get(), Config.MIND_EFFORT.get()); }
                 case "/beat" -> { String was = state; state = body.length() > 200 ? body.substring(0, 200) : body; if (!was.equals(state)) ClaudeMod.LOGGER.info("[Claude mind] the session {}", state.isEmpty() ? "can think again" : "can't think: " + state); JsonObject o = new JsonObject(); String l = list; if (l != null) { o.addProperty("list", l); given = l; } send(x, 200, o.toString()); }
                 case "/shortened" -> { shortened = true; send(x, 200, "{}"); }
+                case "/diary" -> { Path to = diary; int code = 503; if (to != null) try { ClaudeMod.LOGGER.info("[Claude mind] {} new lines in his diary, of {}", com.claudemod.body.Hud.write(to, body), body.lines().count()); code = 200; } catch (IOException | java.io.UncheckedIOException e) { ClaudeMod.LOGGER.warn("[Claude mind] his diary can't be written: {}", e.toString()); } send(x, code, "{}"); } // (refused, play.mjs keeps them and tries again)
                 case "/answer" -> { Map<String, String> a = new java.util.LinkedHashMap<>(); JsonParser.parseString(body).getAsJsonObject().entrySet().forEach(e -> a.put(e.getKey(), e.getValue().getAsString())); answers.addFirst(a); while (answers.size() > 20) answers.pollLast(); send(x, 200, "{}"); }
                 case "/next" -> {
                     CompletableFuture<String> f = new CompletableFuture<>(); next = f; String text = null;

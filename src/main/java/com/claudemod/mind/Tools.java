@@ -565,7 +565,7 @@ public final class Tools {
         boolean all = everywhere(in) || out != 0 && m.notes.get(out - 1).everywhere(); Mind.Note off = m.off = out == 0 ? null : m.notes.remove(out - 1); int left = m.notes.size();
         if (!add.isEmpty()) { var died = m.g.getLastDeathLocation().orElse(null); var w = m.g.getServer().levelKeys().stream().filter(k -> at.contains(k.location().getPath().replace("the_", ""))).findFirst().orElse(died != null && died.pos().equals(p) ? died.dimension() : m.g.level().dimension()); m.notes.add(new Mind.Note(add, p == null ? null : net.minecraft.core.GlobalPos.of(w, p), everywhere(in))); }
         if (all) m.everywhere();
-        return (off == null ? "" : "Crossed out: " + out + ". " + off + "." + (out > left ? "" : " The number of every line behind it is one lower now.") + (add.isEmpty() ? " " + left + " left." : " ")) + (add.isEmpty() ? "" : "Written down as line " + (left + 1) + ", the last on your list.");
+        return (off == null ? "" : "Crossed out: " + out + ". " + off + "." + (out > left ? "" : " The number of every line behind it is one lower now.") + (add.isEmpty() ? " " + left + " left." : " ")) + (add.isEmpty() ? "" : "Written down as line " + (left + 1) + ", the last on your list." + m.akin(m.notes.get(left)));
     }
     private static String me(Mind m, ServerLevel level) {
         ClaudeEntity g = m.g; m.worn = null; StringBuilder b = new StringBuilder(you(g)).append(com.claudemod.body.Lane.here(g)); List<String> pack = pack(g), places = places(g, level);

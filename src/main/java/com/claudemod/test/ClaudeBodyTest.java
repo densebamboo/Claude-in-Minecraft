@@ -11794,7 +11794,7 @@ public final class ClaudeBodyTest {
             case 3568: case 3569: case 3573: case 3575: case 3564: case 3565: case 3566: case 3567: case 3558: case 3559: case 3560: case 3561: case 3112: case 3113: case 3114: case 3115: case 3129: case 3378: case 3379: case 3380: case 3381: case 3382: case 3455: case 3460: case 3461: case 3462: case 3463: case 3464: case 3465: case 3466: case 3467: case 3468: case 3469: case 3470: case 3472: case 3473: case 3474: case 3476: case 3477: case 3478: case 3479: case 3496: case 3497: case 3487: case 3489: case 3499: case 3502: case 3503: case 3507: case 3504: case 3534: return PackTry.run(stage[0], stage, t, c, h, level, mock);
             case 3136: return Told.st3136(stage, t, c, h, level, mock);
             case 3137: return Told.st3137(stage, t, c, h, level, mock);
-            case 3579: return Told.st3579(stage, t, c, h, level, mock);
+            case 3579: return Told.st3579(stage, t, c, h, level, mock); case 3577: return Told.st3577(stage, t, c, h, level, mock);
             case 3138: return Told.st3138(stage, t, c, h, level, mock); case 3586: return Told.st3586(stage, t, c, h, level, mock);
             case 3140: return Told.st3140(stage, t, c, h, level, mock);
             case 3141: return Told.st3141(stage, t, c, h, level, mock);

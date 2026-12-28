@@ -28,7 +28,7 @@ import net.minecraft.world.level.block.entity.BlockEntity;
  * of lines, how Create, Ars Nouveau and the mods built on them do their hover and goggle text) and what its code sends a player's screen
  * to draw it with (its update tag: the speed it turns at, the item lying on it, the words on it). Every mod by the same two reads (the
  * pack map 12-21: 36 mods show their machines' state in the world only; of the pack's 1121 kinds 957 send such data, 412 write such
- * text). Asked for by a look at one he sees and round a click of his on one, never told unasked. A closed box stays closed: what a block with a window or loot holds is
+ * text). Asked for by a look at one he sees and round a click of his on one; unasked only of a spot he has asked a look for (Spots). A closed box stays closed: what a block with a window or loot holds is
  * read by opening it, so items in such a one's data are left out.
  */
 public final class Shown {
@@ -70,6 +70,10 @@ public final class Shown {
         ClaudeMod.LOGGER.info("[Claude look] {} of {} block(s) that may show something show that, {} ms (Shown.by)", out.size(), all.size(), (System.nanoTime() - from) / 1_000_000); return String.join(", ", out) + (near.isEmpty() ? "" : "." + near);
     }
     private static final java.util.regex.Pattern ITEM = java.util.regex.Pattern.compile("\\b\\d+ ([a-z0-9_.:/-]+)");
+    /** Of what it shows the pieces with a thing in them, each with its place and count, as they are right now; "": there's nothing on it. */
+    public static String on(ServerLevel level, BlockPos p) { BlockEntity be = level.getBlockEntity(p); return be == null ? "" : String.join(", ", data(level, p, be).values().stream().filter(v -> !things(v).isEmpty()).toList()); }
+    /** The things named in that, each kind once. */
+    public static List<String> things(String shows) { return ITEM.matcher(shows).results().map(m -> m.group(1)).filter(n -> { var r = ResourceLocation.tryParse(n); return r != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(r); }).distinct().toList(); }
     /** What a click of his changed of that: "Filter: 6 iron_nugget now, was nothing". */
     public static String since(Read was, Read is) {
         List<String> out = new ArrayList<>(); is.lines.stream().filter(s -> !was.lines.contains(s)).forEach(s -> out.add("it says " + s)); Set<String> keys = new java.util.TreeSet<>(was.data.keySet()); keys.addAll(is.data.keySet());

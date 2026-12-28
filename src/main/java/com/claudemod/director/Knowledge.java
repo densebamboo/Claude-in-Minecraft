@@ -133,7 +133,7 @@ public final class Knowledge {
     /** The kind of that name alone, every mod's in it, for when the very thing isn't there: another mod's loot chest is a chest to a player; null: no such kind. */
     public static java.util.function.Predicate<net.minecraft.world.level.block.state.BlockState> kind(String name) { var k = tags(BuiltInRegistries.BLOCK, name); return k.isEmpty() ? null : s -> k.stream().anyMatch(s::is); }
     public static java.util.function.Predicate<net.minecraft.world.item.ItemStack> items(String name) { var all = itemsNamed(name); if (all.size() > 1) return s -> all.contains(s.getItem()); Item i = ClaudeLife.item(name); if (i != null) return s -> s.is(i); var k = tags(BuiltInRegistries.ITEM, name); return k.isEmpty() ? null : s -> k.stream().anyMatch(s::is); }
-    static java.util.function.Predicate<EntityType<?>> entities(String name) { var e = named(BuiltInRegistries.ENTITY_TYPE, name); if (!e.isEmpty()) return e::contains; var k = tags(BuiltInRegistries.ENTITY_TYPE, name); return k.isEmpty() ? null : x -> k.stream().anyMatch(x::is); }
+    public static java.util.function.Predicate<EntityType<?>> entities(String name) { var e = named(BuiltInRegistries.ENTITY_TYPE, name); if (!e.isEmpty()) return e::contains; var k = tags(BuiltInRegistries.ENTITY_TYPE, name); return k.isEmpty() ? null : x -> k.stream().anyMatch(x::is); }
 
     /** The name his steps use: vanilla's bare ("oak_log"), another mod's with its namespace ("create:shaft"). */
     static String id(ResourceLocation k) { return k.getNamespace().equals("minecraft") ? k.getPath() : k.toString(); }

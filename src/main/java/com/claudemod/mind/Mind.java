@@ -300,9 +300,14 @@ public final class Mind {
 
     /** Where he last saw each kind of block, by world. */
     final Map<net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level>, Map<net.minecraft.world.level.block.Block, BlockPos>> kinds = new java.util.HashMap<>(); private BlockPos eyed, stood; private Tools.Eyes eyes;
+    final Spots spots = new Spots();
+    public static void clicked(ClaudeEntity g, BlockPos at) { if (g.mind != null) g.mind.spots.worked(g, at); }
+    /** Where he last saw one of each kind of creature, and when. */
+    private final Map<net.minecraft.world.entity.EntityType<?>, Met> met = new HashMap<>(); private record Met(net.minecraft.core.GlobalPos at, int tick) {}
     /** What his eyes pass while his hands are on something: a kind that's new to them he hears of once, with his next news. */
     private void eyes() {
         var level = (net.minecraft.server.level.ServerLevel) g.level(); if (eyes != null && eyes.level != level) eyes = null;
+        spots.tick(this); if (g.tickCount % 20 == 10) for (var m : com.claudemod.entity.life.Perception.inSight(g)) met.put(m.getType(), new Met(net.minecraft.core.GlobalPos.of(level.dimension(), m.blockPosition()), g.tickCount));
         if (g.tickCount % 60 == 30) for (var m : com.claudemod.entity.life.Perception.inSight(g)) if (!lookout.wants(m.getType())) sensed(m.getType(), com.claudemod.director.Knowledge.id(m.getType()), m.blockPosition(), 64, "[body] New to your eyes: ", com.claudemod.director.Knowledge.id(m.getType()) + " at " + Job.xyz(m.blockPosition()) + " (" + (int) m.distanceTo(g) + " off)", false); // (what he watches for has its own word: watch)
         if (g.tickCount % 60 == 30 && !far.isEmpty()) { if (eyed != null && g.tickCount > 300) event("[body] New to your eyes: " + String.join(", ", far.entrySet().stream().map(e -> Tools.named(g, e.getKey(), e.getValue()) + " at " + Job.xyz(e.getValue()) + " (" + (int) Math.sqrt(e.getValue().distSqr(g.blockPosition())) + " off)").toList()) + ".", far.keySet().stream().anyMatch(this::nobodys)); far.clear(); } // (his first looks round a place aren't news: all of it would be)
         if (eyes == null) { if (g.tickCount % 40 != 23) return; BlockPos me = g.blockPosition(); boolean still = me.equals(stood) && !me.equals(eyed); stood = me; if (!still && eyed != null && eyed.closerThan(me, 4)) return; /* (once more where he stops: a look begun two steps short of a doorway saw its wall, and in the doorway he never looked; stage 2962) */ eyes = new Tools.Eyes(level, g.blockPosition()); }
@@ -524,8 +529,13 @@ public final class Mind {
     public void saw(net.minecraft.world.level.block.Block k, BlockPos q) { kinds.computeIfAbsent(g.level().dimension(), w -> new java.util.HashMap<>()).put(k, q); shown.add(q.asLong()); com.claudemod.body.Body.saw(g, q); }
     /** For the stages. */
     public List<String> kinds() { return kinds.values().stream().flatMap(k -> k.entrySet().stream()).map(e -> com.claudemod.director.Knowledge.id(e.getKey()) + " " + Job.xyz(e.getValue())).toList(); }
+    /** Of a creature. (Main, 12-28 00:47: "he's gone, no idea what got him", and it stood 18 blocks off where he had seen it an hour before) */
+    private String lastMet(String name) {
+        var is = com.claudemod.director.Knowledge.entities(name.trim().replace(' ', '_')); Met m = is == null ? null : met.entrySet().stream().filter(e -> is.test(e.getKey())).map(Map.Entry::getValue).max(java.util.Comparator.comparingInt(Met::tick)).orElse(null); if (m == null) return "";
+        boolean here = m.at.dimension() == g.level().dimension(); return " You last saw one " + com.claudemod.entity.life.ChestLedger.ago(g.tickCount - m.tick) + " at " + Job.xyz(m.at.pos()) + (here ? ", " + (int) Math.sqrt(m.at.pos().distSqr(g.blockPosition())) + " blocks off." : " in " + m.at.dimension().location().getPath() + ".");
+    }
     /** Where he last saw something of that name, for when it's out of his sight; "" if never. */
-    public static String lastSaw(ClaudeEntity g, String name) { BlockPos q = Tools.lastSaw(g, name); var s = q == null ? null : com.claudemod.body.Body.of(g).seen.kept(g.serverLevel(), q, q)[0]; return q == null ? "" : " You last saw " + (s != null && s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock ? com.claudemod.director.Knowledge.id(s) : name) + " at " + Job.xyz(q) + ", " + (int) Math.sqrt(q.distSqr(g.blockPosition())) + " blocks off."; }
+    public static String lastSaw(ClaudeEntity g, String name) { BlockPos q = Tools.lastSaw(g, name); if (q == null && g.mind != null) return g.mind.lastMet(name); var s = q == null ? null : com.claudemod.body.Body.of(g).seen.kept(g.serverLevel(), q, q)[0]; return q == null ? "" : " You last saw " + (s != null && s.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock ? com.claudemod.director.Knowledge.id(s) : name) + " at " + Job.xyz(q) + ", " + (int) Math.sqrt(q.distSqr(g.blockPosition())) + " blocks off."; }
 
     /** Sat in his cover with nothing else left to do. */
     private boolean onlyCover() { var cover = g.coverTasks(); return g.holdingCover() && g.skillQueue.isEmpty() && g.tasks.stream().allMatch(t -> cover.stream().anyMatch(x -> x == t)); }

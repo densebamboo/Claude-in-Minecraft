@@ -229,7 +229,7 @@ public final class ChestLedger {
         for (var e : m.entrySet()) { if (k++ >= max) { sb.append(", ..."); break; } sb.append(k > 1 ? ", " : "").append(e.getValue()).append(' ').append(name(e.getKey())); }
         return sb.toString();
     }
-    static String ago(long ticks) {
+    public static String ago(long ticks) {
         long s = Math.max(0, ticks) / 20;
         return s < 60 ? "just now" : s < 3600 ? (s / 60) + "m ago" : s < 86400 ? (s / 3600) + "h ago" : (s / 86400) + "d ago";
     }

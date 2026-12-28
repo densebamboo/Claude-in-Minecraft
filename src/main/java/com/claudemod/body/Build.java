@@ -10,6 +10,7 @@ import com.claudemod.mind.Job;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -28,6 +29,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -113,10 +115,14 @@ final class Build implements Move {
         for (BlockPos p : cells.keySet()) { BlockState s = l.getBlockState(p); if (!s.hasProperty(BlockStateProperties.STAIRS_SHAPE) || !is(s, BlockStateProperties.HALF, net.minecraft.world.level.block.state.properties.Half.BOTTOM)) continue; Direction up = s.getValue(BlockStateProperties.HORIZONTAL_FACING);
             if (1 + flight(l, p, up, 1) + flight(l, p, up, -1) >= 3) Stream.of(p.above(), p.above(2)).filter(q -> Way.seen(g, q) && !l.getBlockState(q).getCollisionShape(l, q).isEmpty()).findFirst().filter(q -> !cells.containsKey(q)).ifPresent(q -> over.put(p, q)); }
         if (!over.isEmpty()) { List<BlockPos> steps = over.keySet().stream().sorted(Comparator.comparingInt(BlockPos::getY)).toList(); BlockPos a = steps.getFirst(), b = steps.getLast(); says.append(". Of its steps ").append(steps.size()).append(steps.size() > 1 ? " have" : " has").append(" less than two free cells over ").append(steps.size() > 1 ? "them, from " + Job.xyz(a) + " to " + Job.xyz(b) : "it, " + Job.xyz(a)).append(": ").append(Way.name(l.getBlockState(over.get(a)))).append(" at ").append(Job.xyz(over.get(a))); }
+        Map<BlockPos, Integer> hang = new LinkedHashMap<>(); cells.keySet().stream().filter(p -> l.getBlockState(p).is(BlockTags.DIRT)).sorted(Comparator.comparingInt(BlockPos::getY)).forEach(p -> { int n = gap(g, p); if (n > 0) hang.put(p, n); });
+        if (!hang.isEmpty()) { int a = Collections.min(hang.values()), b = Collections.max(hang.values()); says.append(". ").append(hang.size()).append(hang.size() > 1 ? " blocks of its earth have nothing under them" : " block of its earth has nothing under it").append(", and the ground is ").append(a == b ? "" + a : a + " to " + b).append(" lower: ").append(hang.keySet().stream().limit(4).map(Job::xyz).collect(Collectors.joining(", "))).append(hang.size() > 4 ? " and " + (hang.size() - 4) + " more" : ""); }
         List<BlockPos> told = new ArrayList<>();
         for (var t : tunnels) if (!Lane.joined(g, t.get(0), t.get(1)) && told.stream().noneMatch(o -> Lane.joined(g, o, t.get(0)))) { told.addAll(t); says.append(". The tunnel you could walk through from ").append(Job.xyz(t.get(0))).append(" to ").append(Job.xyz(t.get(1))).append(" is shut by it now, and you know of no way round close by"); }
         return says.toString();
     }
+    /** Free cells, as far as he has seen them, between that one and the ground under it; 0: it lies on something, over water, or he can't say. (12-28 01:14: a bank of earth against a wall, one end of it a block over the grass, and "all 241 cells as drawn". Of earth alone: planks and stone hang over a floor on purpose, in 66 of his 521 designs, and earth did in five, none of them meant) */
+    private static int gap(ClaudeEntity g, BlockPos p) { ServerLevel l = g.serverLevel(); for (int n = 0; n < 16; n++) { BlockPos q = p.below(n + 1); BlockState s = l.getBlockState(q); if (!s.getCollisionShape(l, q).isEmpty()) return n; if (!s.getFluidState().isEmpty() || !Way.seen(g, q)) return 0; } return 0; }
     /** How many steps of the same flight stand on from that one, up or down it. */
     private int flight(ServerLevel l, BlockPos p, Direction up, int by) { int n = 0; for (BlockPos q = p; n < 3 && cells.containsKey(q = q.relative(up, by).above(by)); n++) { BlockState s = l.getBlockState(q); if (!s.hasProperty(BlockStateProperties.STAIRS_SHAPE) || !is(s, BlockStateProperties.HORIZONTAL_FACING, up) || !is(s, BlockStateProperties.HALF, net.minecraft.world.level.block.state.properties.Half.BOTTOM)) break; } return n; }
 

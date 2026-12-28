@@ -11764,6 +11764,7 @@ public final class ClaudeBodyTest {
             case 3363: return PlaceStages.st3363(stage, t, c, h, level, mock);
             case 3371, 3372: return PlaceStages.st3371(stage, t, c, h, level, mock);
             case 3373: return PlaceStages.st3373(stage, t, c, h, level, mock);
+            case 3610: return PlaceStages.st3610(stage, t, c, h, level, mock);
             case 3376: return PlaceStages.st3376(stage, t, c, h, level, mock);
             case 3383: return PlaceStages.st3383(stage, t, c, h, level, mock);
             case 3377: return PlaceStages.st3377(stage, t, c, h, level, mock);

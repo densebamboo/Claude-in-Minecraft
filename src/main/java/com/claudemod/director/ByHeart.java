@@ -100,17 +100,19 @@ public final class ByHeart {
     private static String plain(String s) { return s.toLowerCase(Locale.ROOT).replaceFirst("^[a-z0-9_.-]+:", "").replaceAll("[^\\p{L}\\p{N}]+", " ").trim().replaceFirst("^(the|a|an) ", ""); }
     /** How well that goes by those words: 2 it's the name, 1 they're in it, 0 not. */
     private static int goes(String name, String w) { String n = plain(name), one = w.replaceFirst("s$", ""); return w.isEmpty() ? 0 : n.equals(w) || n.equals(one) ? 2 : (" " + n + " ").contains(" " + w + " ") || (" " + n + " ").contains(" " + one + " ") ? 1 : 0; }
+    /** He hasn't seen that it isn't there. */
+    private static boolean stands(ClaudeEntity g, Plan x, Spot s) { return !x.gone.contains(s) && (s.of == null || !Body.of(g).seen.has(s.at) || !FarSight.there(g.level(), s.at, s.at) || g.level().getBlockState(s.at).is(s.of)); }
     /** What goes by these words in the pieces he knows here, the best and nearest first; without what he has seen isn't there. */
     private List<Spot> spots(ClaudeEntity g, String words) {
-        String w = plain(words); Map<Spot, Integer> how = new HashMap<>(); var seen = Body.of(g).seen;
-        for (Plan x : known(g)) for (Spot s : x.spots) { int k = Math.max(goes(s.what, w), s.who == null ? 0 : goes(Knowledge.id(s.who), w)); if (k > 0 && !x.gone.contains(s) && (s.of == null || !seen.has(s.at) || !FarSight.there(g.level(), s.at, s.at) || g.level().getBlockState(s.at).is(s.of))) how.put(s, k); }
+        String w = plain(words); Map<Spot, Integer> how = new HashMap<>();
+        for (Plan x : known(g)) for (Spot s : x.spots) { int k = Math.max(goes(s.what, w), s.who == null ? 0 : goes(Knowledge.id(s.who), w)); if (k > 0 && stands(g, x, s)) how.put(s, k); }
         return how.keySet().stream().sorted(Comparator.comparingInt((Spot s) -> -how.get(s)).thenComparingDouble(s -> s.at.distSqr(g.blockPosition()))).toList();
     }
     /** Where that is, by heart; null: not known. */
     public BlockPos where(ClaudeEntity g, String words) { return spots(g, words).stream().findFirst().map(Spot::at).orElse(null); }
     /** What he knows by heart that goes by these words: a place, who belongs in one, a thing that stands there. "": nothing. */
     public String say(ClaudeEntity g, String words) {
-        String w = plain(words); List<Plan> in = known(g).stream().filter(x -> goes(x.in, w) > 0).toList(); List<Spot> of = in.isEmpty() ? spots(g, words) : in.stream().flatMap(x -> x.spots.stream().filter(s -> !x.gone.contains(s))).toList(); if (of.isEmpty()) return "";
+        String w = plain(words); List<Plan> in = known(g).stream().filter(x -> goes(x.in, w) > 0).toList(); List<Spot> of = in.isEmpty() ? spots(g, words) : in.stream().flatMap(x -> x.spots.stream().filter(s -> stands(g, x, s))).toList(); if (of.isEmpty()) return "";
         return " You know by heart, as " + (in.isEmpty() ? "it's" : "they're") + " built: " + all(g, of, 24) + ". Who's there now, what's in anything and what somebody has changed you only know once you see it.";
     }
     /** Who first, then what there's least of; more than two of a kind as their number and the nearest. */
@@ -121,22 +123,24 @@ public final class ByHeart {
 
     // ------------------------------------------------------------------ reading a piece's templates
 
-    private record Laid(StructureTemplate t, BlockPos at, StructurePlaceSettings how) {}
+    /** by: which template that is, and the word of the piece's data it was found by. */
+    private record Laid(StructureTemplate t, BlockPos at, StructurePlaceSettings how, String by) {}
     /** Off the server's thread. */
     private static Plan read(ServerLevel level, Structures.Piece s) {
         List<Laid> laid = new ArrayList<>(); StructurePiece piece = s.of(); Plan x = new Plan(); x.dim = level.dimension(); x.id = s.id(); x.in = plain(s.id());
-        if (piece instanceof TemplateStructurePiece t) { var b = t.template().getBoundingBox(t.placeSettings(), t.templatePosition()); laid.add(new Laid(t.template(), t.templatePosition().offset(s.box().minX() - b.minX(), s.box().minY() - b.minY(), s.box().minZ() - b.minZ()), t.placeSettings())); } // (an igloo lets itself down to the ground as it's put up, and only its box tells where to)
+        if (piece instanceof TemplateStructurePiece t) { var b = t.template().getBoundingBox(t.placeSettings(), t.templatePosition()); laid.add(new Laid(t.template(), t.templatePosition().offset(s.box().minX() - b.minX(), s.box().minY() - b.minY(), s.box().minZ() - b.minZ()), t.placeSettings(), "its own")); } // (an igloo lets itself down to the ground as it's put up, and only its box tells where to)
         else if (piece instanceof PoolElementStructurePiece e) { var how = new StructurePlaceSettings().setRotation(e.getRotation()); // (a pool's piece names its templates in its own data, any mod's kind of it)
-            StructurePoolElement.CODEC.encodeStart(level.registryAccess().createSerializationContext(JsonOps.INSTANCE), e.getElement()).result().ifPresent(j -> strings(j, w -> { ResourceLocation r = ResourceLocation.tryParse(w); if (r != null) level.getStructureManager().get(r).ifPresent(t -> { laid.add(new Laid(t, e.getPosition(), how)); x.in = plain(s.id() + " " + r.getPath().substring(r.getPath().lastIndexOf('/') + 1)); }); })); }
+            StructurePoolElement.CODEC.encodeStart(level.registryAccess().createSerializationContext(JsonOps.INSTANCE), e.getElement()).result().ifPresent(j -> strings(j, w -> { ResourceLocation r = ResourceLocation.tryParse(w); if (r != null) level.getStructureManager().get(r).ifPresent(t -> { laid.add(new Laid(t, e.getPosition(), how, r + " by the word \"" + w + "\"")); x.in = plain(s.id() + " " + r.getPath().substring(r.getPath().lastIndexOf('/') + 1)); }); })); }
         if (laid.isEmpty()) return null; x.box = BoundingBox.encapsulatingBoxes(laid.stream().map(l -> l.t.getBoundingBox(l.how, l.at)).toList()).orElseThrow(); x.want = new Block[x.box.getXSpan() * x.box.getYSpan() * x.box.getZSpan()];
         var type = BuiltInRegistries.STRUCTURE_PIECE.getKey(piece.getType()); String mod = type == null ? "minecraft" : type.getNamespace(); Set<BlockPos> lumps = new HashSet<>();
-        for (Laid l : laid) {
+        for (Laid l : laid) { int had = x.spots.size();
             for (var b : l.how.getRandomPalette(PlaceCard.inside(l.t, "palettes"), l.at).blocks()) { BlockPos p = StructureTemplate.calculateRelativePosition(l.how, b.pos()).offset(l.at); BlockState is = b.state(); CompoundTag n = b.nbt() == null ? new CompoundTag() : b.nbt();
                 if (is.is(Blocks.STRUCTURE_BLOCK)) { if (!n.getString("metadata").isBlank()) mark(x, n.getString("metadata"), p, mod); is = Blocks.AIR.defaultBlockState(); }
                 else if (is.is(Blocks.JIGSAW)) try { is = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), n.getString("final_state"), true).blockState(); } catch (com.mojang.brigadier.exceptions.CommandSyntaxException e) { continue; }
                 if (is.is(Blocks.STRUCTURE_VOID)) continue; x.want[x.cell(p)] = is.getBlock(); if (PlaceCard.wild(is)) continue; lumps.add(new BlockPos(p.getX() >> 2, p.getY() >> 2, p.getZ() >> 2));
                 if (PlaceCard.use(is) && !(is.getBlock() instanceof BedBlock && is.getValue(BedBlock.PART) == BedPart.HEAD)) x.spots.add(new Spot(Knowledge.id(is.getBlock()), p, is.getBlock(), null)); }
             for (StructureTemplate.StructureEntityInfo e : PlaceCard.<StructureTemplate.StructureEntityInfo>inside(l.t, "entityInfoList")) EntityType.byString(e.nbt.getString("id")).filter(PlaceCard::moves).ifPresent(k -> x.spots.add(new Spot(k.getDescription().getString(), StructureTemplate.calculateRelativePosition(l.how, e.blockPos).offset(l.at), null, k)));
+            if (x.spots.size() > had) ClaudeMod.LOGGER.info("[Claude by heart] {} at {}, template {}: {} (ByHeart.read)", x.in, x.box, l.by, x.spots.subList(had, x.spots.size()).stream().limit(40).map(o -> o.what + " " + Job.xyz(o.at)).toList()); // (main, 12-28 04:01: two skeletons, a chest and a spawner in a stair whose own template has none)
         }
         x.need = Math.max(3, Math.min(8, lumps.size() / 5)); return x; // (a village house shows its front, a castle a good piece of wall)
     }

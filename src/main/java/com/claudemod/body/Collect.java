@@ -47,7 +47,7 @@ final class Collect implements Move {
             return c;
         });
 
-    private final String what, item; private final Predicate<BlockState> is; private final int count; private int began; private Look look, poor;
+    private final String what, item; private final Predicate<BlockState> is; private final int count; private int began; private Look look, poor; /** Where he began, till he has heard that the next one is far from there. */ private Vec3 here;
     private Map<Item, Integer> had; private final Set<Item> gives = new HashSet<>();
     /** What he's at: a dig of `at`, a step off `under`, the one he stands on, or fetching `thing`. */
     private Move now; private BlockPos at, under; private ItemEntity thing; private boolean dug, told, hot; private final Set<BlockPos> closed = new HashSet<>();
@@ -81,7 +81,7 @@ final class Collect implements Move {
     }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (had == null) { had = Stacks.on(g); began = g.tickCount; stood = Set.copyOf(Body.of(g).set.keySet()); FarSight.aboard(g, g.serverLevel()); String boxed = com.claudemod.entity.life.ChestLedger.holds(g, item.isEmpty() ? what : item).trim(); if (!boxed.isEmpty()) Body.tell(g, boxed, false); }
+        if (had == null) { had = Stacks.on(g); began = g.tickCount; here = g.position(); stood = Set.copyOf(Body.of(g).set.keySet()); FarSight.aboard(g, g.serverLevel()); String boxed = com.claudemod.entity.life.ChestLedger.holds(g, item.isEmpty() ? what : item).trim(); if (!boxed.isEmpty()) Body.tell(g, boxed, false); }
         for (long t = System.nanoTime(); ; ) { // (the next thing begins in the tick the last one ended)
             lie.removeIf(i -> { if (i.isAlive()) return false; handed += Job.took(g, i); return true; });
             int got = got(g); if (got >= count) return End.done("");
@@ -91,7 +91,9 @@ final class Collect implements Move {
                 boolean enough = got + lie.stream().mapToInt(i -> i.getItem().getCount()).sum() >= count; if (look == null) look = near(g, false); if (!look.run(g, 10_000_000)) return null; BlockPos p = look.best == null ? mine : look.best;
                 ClaudeMod.LOGGER.info("[Claude body] collect {}: next {} (Collect.tick)", what, p == null ? "none" : Job.xyz(p)); look = null; thing = lie.stream().min(Comparator.comparingDouble(g::distanceToSqr)).orElse(null);
                 if (thing != null && (p == null || (enough || Dig.sight(g, g.getEyePosition(), p) == null) && thing.distanceTo(g) * Way.RUN <= Math.sqrt(p.distToCenterSqr(g.position())) * Way.RUN + ticks(g, p))) { now = new PickUp(thing, false); continue; } // (all in his reach first; then whichever is sooner his, what lies there or the next)
-                if (p != null) { if (full(g, p)) return End.cant("your pack is full, with " + got + " of the " + count + (gives.isEmpty() ? ": you broke none" : "")); if (p.equals(mine) && !ours) { ours = true; Body.tell(g, "The " + what + " at " + Job.xyz(p) + " is your own work, and you've seen no other left. You go on.", true); } at = p; kind = FarSight.is(g, p); now = Dig.dam(g, p, closed); if (now == null) now = new Dig(p).careful(); continue; }
+                if (p != null) { if (full(g, p)) return End.cant("your pack is full, with " + got + " of the " + count + (gives.isEmpty() ? ": you broke none" : "")); if (p.equals(mine) && !ours) { ours = true; Body.tell(g, "The " + what + " at " + Job.xyz(p) + " is your own work, and you've seen no other left. You go on.", true); }
+                    if (here != null && p.distToCenterSqr(here) > 900 && p.distToCenterSqr(g.position()) > 900) { here = null; Body.tell(g, "No " + what + " left near here: the next you know of is " + FarSight.where(g, p) + ", at " + Job.xyz(p) + ". You go on there.", true); } // (as far as "has led you 30 off", which comes when he's already under way. Stage 3607)
+                    at = p; kind = FarSight.is(g, p); now = Dig.dam(g, p, closed); if (now == null) now = new Dig(p).careful(); continue; }
                 if (under != null) { BlockPos u = at = under; now = new Walk(() -> u, 3, v -> !on(v, u), false); continue; }
                 poor = near(g, true);
             }

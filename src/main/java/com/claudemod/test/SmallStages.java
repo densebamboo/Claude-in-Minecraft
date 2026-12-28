@@ -1,5 +1,6 @@
 package com.claudemod.test;
 
+import com.claudemod.body.Body;
 import com.claudemod.entity.ClaudeEntity;
 import java.util.ArrayList;
 import java.util.List;
@@ -20,7 +21,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
-/** Small finds of 12-28, as legs of WalkStages. 3611: a hot floor and the plain one beside it. 3609: what goes into a slot of a chest's own. */
+/** Small finds of 12-28, as legs of WalkStages. 3611: a hot floor and the plain one beside it. 3609: what goes into a slot of a chest's own. 3607: `collect`, and the next one is far. */
 final class SmallStages {
     private static BlockPos special; private static boolean listed; private static SimpleContainer room, own;
 
@@ -47,6 +48,13 @@ final class SmallStages {
                 MindStages.call("a1", "store", "\"what\":\"hopper, bread\",\"in\":\"" + MindStages.xyz(at) + "\""), () -> own.countItem(Items.HOPPER) == 1 && room.countItem(Items.BREAD) == 4 && WalkStages.heard("put 1 hopper in, but 1 of it into slot 63, a slot of its own", "marked empty_upgrade_slot", "put 4 bread in (") && WalkStages.words().split("a slot of its own", -1).length == 2));
             l.add(new WalkStages.Leg("put away, a hopper in a plain chest", o, plain, 120, null, () -> { level.setBlock(plain, Blocks.CHEST.defaultBlockState(), 3); pack.add(new ItemStack(Items.HOPPER, 1)); },
                 MindStages.call("a1", "store", "\"what\":\"hopper\",\"in\":\"" + MindStages.xyz(plain) + "\""), () -> ((net.minecraft.world.level.block.entity.ChestBlockEntity) level.getBlockEntity(plain)).countItem(Items.HOPPER) == 1 && WalkStages.heard("put 1 hopper in") && !WalkStages.words().contains("a slot of its own")));
+        }
+        if (stage == 3607) { // (main, 12-28 05:36: his patch was empty, the next 84 off, and he heard only that the job had led him 32 off)
+            java.util.function.BiFunction<int[], Integer, Runnable> row = (xs, n) -> () -> { WalkStages.fill(level, o.offset(-3, -1, -3), o.offset(52, -1, 3), Blocks.STONE.defaultBlockState()); for (int x : xs) { level.setBlock(o.offset(x, 0, 0), Blocks.PUMPKIN.defaultBlockState(), 2); Body.saw(c, o.offset(x, 0, 0)); } pack.add(new ItemStack(Items.DIAMOND_AXE)); };
+            java.util.function.IntFunction<String> call = n -> MindStages.call("a1", "collect", "\"what\":\"pumpkin\",\"count\":" + n); java.util.function.IntPredicate told = n -> MindStages.api.heard.getLast().split("No pumpkin left near here", -1).length == n + 1 /* (each request has all of before in it) */ && WalkStages.words().contains("No pumpkin left near here") == n > 0;
+            l.add(new WalkStages.Leg("collect, two here and the third 45 off", o, o.offset(45, 0, 0), WalkStages.run(45) + 160, null, row.apply(new int[] {3, 5, 45}, 3), call.apply(3), () -> pack.countItem(Items.PUMPKIN) == 3 && told.test(1) && WalkStages.heard("blocks east, at " + MindStages.xyz(o.offset(45, 0, 0)))));
+            l.add(new WalkStages.Leg("collect, none here and two 40 off and more", o, o.offset(45, 0, 0), WalkStages.run(45) + 160, null, row.apply(new int[] {40, 45}, 2), call.apply(2), () -> pack.countItem(Items.PUMPKIN) == 2 && told.test(1)));
+            l.add(new WalkStages.Leg("collect, one every 15", o, o.offset(45, 0, 0), WalkStages.run(45) + 200, null, row.apply(new int[] {3, 18, 33, 45}, 4), call.apply(4), () -> pack.countItem(Items.PUMPKIN) == 4 && told.test(0)));
         }
         return l;
     }

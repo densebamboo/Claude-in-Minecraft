@@ -30,7 +30,7 @@ public final class Harm {
     static boolean calm(ClaudeEntity g, LivingEntity e) { return !CombatBrain.foe(g, e) && !(e instanceof net.minecraft.world.entity.decoration.ArmorStand); }
     /** Those there he can know of: seen, heard, or with nothing between. Players off the list of who's in this world too: on land that has only just been ordered (a portal, a teleport) the game's search for creatures finds nobody yet, though the blocks are there (12-23, 14:03:33: lava at somebody's feet). */
     private static java.util.List<LivingEntity> near(ClaudeEntity g, AABB box, java.util.function.Predicate<LivingEntity> which) {
-        java.util.function.Predicate<LivingEntity> knows = e -> e != g && e.isAlive() && which.test(e) && (g.sees(e) || Perception.aware(g, e));
+        java.util.function.Predicate<LivingEntity> knows = e -> e != g && e.isAlive() && which.test(e) && knows(g, e);
         var out = g.level().getEntitiesOfClass(LivingEntity.class, box, knows); for (Player p : g.level().players()) if (p.getBoundingBox().intersects(box) && !out.contains(p) && knows.test(p)) out.add(p);
         return out;
     }
@@ -50,10 +50,37 @@ public final class Harm {
         if (at == null && s.getItem() instanceof net.minecraft.world.item.ThrowablePotionItem) return splash(g, s);
         return null;
     }
-    /** The player who stands on that block, or null. What's under it he can't see, so how far they'd fall isn't asked. */
-    public static LivingEntity on(ClaudeEntity g, BlockPos p) { return on(g, p, p); }
+    /**
+     * The player that block may not go from under, or null. Known to him or not: it's their life, no sense of his. Whoever stands on it; and over a fall that hurts whoever is above it in a hop, crouched over its edge, or on it within a step or two and half a second of their way.
+     * (main, 12-28 02:24: he took his bridge over lava back from below, they were on it, and died. Stage 3588)
+     */
+    public static Player on(ClaudeEntity g, BlockPos p) { return on(g, p, FarSight.shown(g, p)); }
     /** cell: where he sees it. (A ship's block lies elsewhere, and who stands on it stands there.) */
-    public static LivingEntity on(ClaudeEntity g, BlockPos p, BlockPos cell) { return near(g, new AABB(cell).inflate(1), e -> e instanceof Player && person(g, e) && (e.isSupportedBy(p) || !p.equals(cell) && new AABB(cell).inflate(0.3, 0.6, 0.3).contains(e.position()))).stream().findFirst().orElse(null); }
+    public static Player on(ClaudeEntity g, BlockPos p, BlockPos cell) {
+        for (Player e : g.level().players()) if (falls(g, e) && (e.isSupportedBy(p) || !p.equals(cell) && new AABB(cell).inflate(0.3, 0.6, 0.3).contains(e.position()) || over(e, cell, 2) && deep(g.level(), cell))) return e;
+        return null;
+    }
+    /** Somebody a fall would hurt. */
+    public static boolean falls(ClaudeEntity g, Player e) { return e != g && e.isAlive() && person(g, e); }
+    /** Their feet are over that block, as high as a hop from a step up, or that far beside it, and he could get onto it (sand on it goes down with it). */
+    public static boolean over(Player e, BlockPos p, double beside) {
+        var l = e.level(); if (!p.closerToCenterThan(e.position(), 16)) return false; while (l.getBlockState(p.above()).getBlock() instanceof net.minecraft.world.level.block.Fallable) p = p.above(); if (l.getBlockState(p.above()).isCollisionShapeFullBlock(l, p.above())) return false;
+        AABB feet = e.getBoundingBox().setMaxY(e.getY()); if (beside > 0) feet = feet.expandTowards(e.getKnownMovement().multiply(10, 0, 10)); return new AABB(p).inflate(beside, 0, beside).setMinY(p.getY() + (beside > 0 ? -0.01 : 0.99)).setMaxY(p.getY() + 3.3).intersects(feet);
+    }
+    /** What a fall from on top of that block with it gone comes to: more than three down, lava, or nothing to land on. */
+    public static boolean deep(net.minecraft.world.level.Level l, BlockPos p) {
+        for (int n = 1; p.getY() - n >= l.getMinBuildHeight(); n++) { var s = l.getBlockState(p.below(n)); if (!s.getFluidState().isEmpty()) return s.getFluidState().is(net.minecraft.tags.FluidTags.LAVA); if (!s.getCollisionShape(l, p.below(n)).isEmpty()) return n > 3; }
+        return true;
+    }
+    /** He can know of them: seen, heard, or with nothing between. */
+    public static boolean knows(ClaudeEntity g, LivingEntity e) { return g.sees(e) || Perception.aware(g, e); }
+    /** Why that block stays, in words for him; of somebody he can't know of not that there is anybody. */
+    public static String stays(ClaudeEntity g, Player e, BlockPos p, String it) { return !knows(g, e) ? it + " can't go just now" : e.getName().getString() + (e.isSupportedBy(p) ? " stands on " + it : " is right by " + it + ", and with it gone they could fall"); }
+    /** Asked once more as the game breaks it, whoever of him is at it. */
+    public static void onBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent e) {
+        if (!(e.getPlayer() instanceof ClaudeEntity g)) return; Player on = on(g, e.getPos()); if (on == null) return;
+        e.setCanceled(true); com.claudemod.ClaudeMod.LOGGER.info("[Claude harm] {} at {} stays: it would go from under {}, at {} (Harm.onBreak)", com.claudemod.director.Knowledge.id(e.getState().getBlock()), e.getPos().toShortString(), on.getName().getString(), on.position());
+    }
     /** Who a harmful bottle thrown down his look would splash: within 4 of where it breaks (a lingering one's cloud: 3), as the game shares it out. One with nothing harmful in it is anyone's. */
     private static LivingEntity splash(ClaudeEntity g, ItemStack s) {
         var in = s.get(net.minecraft.core.component.DataComponents.POTION_CONTENTS); if (in == null) return null; boolean harms = false; for (var e : in.getAllEffects()) harms |= e.getEffect().value().getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL; if (!harms) return null;

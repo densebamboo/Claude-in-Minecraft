@@ -46,6 +46,7 @@ public class ClaudeMod {
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.Perception::onSoundFrom);
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.Whereabouts::onBreak); // a block they break in earshot (a level event, not a sound)
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.Whereabouts::onPlace);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, com.claudemod.entity.life.Harm::onBreak); // before anybody writes down that it broke
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.OwnEvents::onBreak); // his own events: what he mined, picked up, put down
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.OwnEvents::onPickup);
         NeoForge.EVENT_BUS.addListener(com.claudemod.entity.life.LessonWords::onDrops); // the obsidian he digs, by its drop: whoever picks it up

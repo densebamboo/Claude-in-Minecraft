@@ -150,7 +150,7 @@ public final class Held implements Move {
             if (mine != null && !missed() && foe == e) return; if (g.isUsingItem()) { lost = "your blow at the " + e.getName().getString().toLowerCase(Locale.ROOT) + " didn't go out: you were using your " + Stacks.say(g.getUseItem()) + ", and a click is lost then"; return; } lost = null; foe = e; k.hit = e; mine = k; return; }
         if (!(on instanceof BlockHitResult h) || h.getType() == HitResult.Type.MISS) { if (first) also(k, () -> { Client c = Client.of(g); if (!c.asks(0, InteractionHand.MAIN_HAND)) return; c.tells(new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickEmpty(g), true); g.swing(InteractionHand.MAIN_HAND); }); return; }
         BlockPos p = h.getBlockPos(); shown = FarSight.cell(h); if (!p.equals(mark)) { mark = p; was = g.level().getBlockState(p); String whose = Body.stays(g, p); if (whose != null) { no.add(it() + " is " + whose + " and stands as it was"); off = shown.equals(at); mark = null; return; } }
-        var stands = Harm.on(g, p, shown); if (stands != null) { no.add(stands.getName().getString() + " stands on " + it()); return; }
+        var stands = Harm.on(g, p, shown); if (stands != null) { no.add(Harm.stays(g, stands, p, it())); return; }
         k.on = shown; also(k, () -> Body.of(g).left.hold(g, h, first));
     }
     /** His last blow never went out: Keys took it back. */

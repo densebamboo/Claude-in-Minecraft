@@ -2,6 +2,7 @@ package com.claudemod.body;
 
 import com.claudemod.entity.ClaudeEntity;
 import com.claudemod.entity.life.FarSight;
+import com.claudemod.entity.life.Harm;
 import com.claudemod.mind.Job;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -50,6 +51,7 @@ final class Tidy implements Move {
                 if (now instanceof Dig d) { BlockPos p = todo.remove(0); if (e.ok()) { back++; set.remove(p); fell.addAll(d.drops(g)); } else left.put(p, e.says()); }
                 now = null;
             }
+            if (!todo.isEmpty()) { var way = way(set.keySet(), todo.get(0)); String theirs = theirs(g, way); if (theirs != null) { todo.removeIf(p -> way.contains(p) && left.put(p, theirs) == null); continue; } }
             if (!todo.isEmpty()) { now = new Dig(todo.get(0), round != 1).careful(); continue; }
             fell.removeIf(i -> !i.isAlive() || i.distanceTo(g) > 8); // (what fell into a gorge stays there)
             if (fell.stream().anyMatch(i -> !i.onGround() && !i.isInWater())) return null; // (still falling)
@@ -59,6 +61,22 @@ final class Tidy implements Move {
             return end(g);
         }
     }
+    /** All of his that hangs together with that block. */
+    private static java.util.Set<BlockPos> way(java.util.Set<BlockPos> set, BlockPos from) {
+        var way = new LinkedHashSet<>(List.of(from)); for (var next = new java.util.ArrayDeque<>(way); !next.isEmpty(); ) { BlockPos p = next.poll(); for (BlockPos q : BlockPos.betweenClosed(p.offset(-1, -1, -1), p.offset(1, 1, 1))) if (set.contains(q) && way.add(q.immutable())) next.add(q.immutable()); }
+        return way;
+    }
+    /** Why a way of his over a fall that hurts stays whole: somebody is on it, or gets to where he is only by it. Else null. shortcut: another way round isn't looked for; look for one when he leaves bridges standing that nobody needs. */
+    private String theirs(ClaudeEntity g, java.util.Set<BlockPos> way) {
+        var l = g.level(); int low = way.stream().mapToInt(BlockPos::getY).min().orElse(0); BlockPos his = null; Boolean deep = null;
+        for (var e : l.players()) {
+            if (!Harm.falls(g, e) || !e.closerThan(g, 64)) continue; BlockPos near = near(way, e); if (!near.closerToCenterThan(e.position(), 32)) continue; if (his == null) his = near(way, g);
+            boolean on = way.stream().anyMatch(p -> Harm.over(e, p, 0)), far = near.distManhattan(his) > 3 || down && near.getY() - low > 3; if (!on && !far) continue;
+            if (deep == null) deep = far && Math.abs(near.getY() - his.getY()) > 3 || way.stream().anyMatch(p -> Harm.deep(l, p)); if (deep) return !Harm.knows(g, e) ? "it can't go just now" : e.getName().getString() + (on ? " is on it" : " would be cut off without it");
+        }
+        return null;
+    }
+    private static BlockPos near(java.util.Set<BlockPos> way, net.minecraft.world.entity.Entity e) { return way.stream().min(Comparator.comparingDouble(p -> p.distToCenterSqr(e.position()))).orElseThrow(); }
     private End end(ClaudeEntity g) { String no = Collect.stays(g, left, s -> !s.isAir()); return !no.isEmpty() ? End.cant("you took back " + back + no) : End.done(back == 0 ? "nothing you set on your way stands there" : "you took back " + back); }
     /** One bridge or tower after the other, the far ones first (down: the one he's on), and in each the column that's most steps along it from him, from its top down; on it still, with no way off, all of it from the top down. (By the crow a bend was further off than the open end: he took it first, out on that end, and stood on one block 39 over the ground; dragon run 12-24, 03:13:55, stage 3213) */
     private static List<BlockPos> along(ClaudeEntity g, List<BlockPos> all, boolean down) {

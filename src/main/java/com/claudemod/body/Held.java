@@ -57,10 +57,19 @@ public final class Held implements Move {
     Held(String what, BlockPos at, Vec3 point, Entity who, int hold) { this.what = what; this.at = at; this.point = point; this.who = who; this.hold = Math.max(1, hold); }
 
     /** Where his view goes over to from there, one spot after another, with the keys still down. */ private List<Vec3> over = List.of(); Held over(List<Vec3> to) { over = to; return this; }
+    /** What he points at is on what moves: his eyes and his hand go along with it, and the spots his view goes over to with that. own: they all, as they lie among its own blocks, null till he has looked; lies: the first of them, where that's known. */
+    private FarSight.Along along; private List<Vec3> own; private Vec3 lies; Held lies(Vec3 own) { lies = own; return this; }
+    private void board(ClaudeEntity g) {
+        if (own != null) return; own = List.of(); if (at == null || FarSight.decks(g).isEmpty()) return;
+        along = FarSight.along(g, at); if (along == null && point != null && aimed(g, point) instanceof FarSight.Aboard b && b.seen.closerThan(point, 1)) along = FarSight.along(g, b); if (along == null) return;
+        var h = lies != null || point != null ? null : Use.aboard(g, g.getEyePosition(), along.block, along.cell()); Vec3 first = lies != null ? lies : point != null ? along.in(point) : h != null ? h.getLocation() : Vec3.atCenterOf(along.block);
+        own = Stream.concat(Stream.of(first), over.stream().map(along::in)).toList();
+    }
+    private void rides(ClaudeEntity g) { if (along == null) return; along.goes(g); at = along.cell(); List<Vec3> now = own.stream().map(along::out).toList(); point = now.get(0); over = now.subList(1, now.size()); }
     /** The keys that go down as these come up: what needs a second one while he's still in the air. */
     Held then(Held next) { then = next; return this; }
     private Stream<Held> all() { return Stream.iterate(this, h -> h != null, h -> h.then); }
-    private void next(ClaudeEntity g) { blow(g); mine = null; foe = null; mark = null; before += pressed() + ", then "; what = then.what; at = then.at; point = then.point; who = then.who; hold = then.hold; over = then.over; keys.clear(); keys.addAll(then.keys); mods.clear(); mods.addAll(then.mods); then = then.then; lead = lead(); n = 0; since = -1; }
+    private void next(ClaudeEntity g) { blow(g); mine = null; foe = null; mark = null; before += pressed() + ", then "; what = then.what; at = then.at; point = then.point; who = then.who; hold = then.hold; over = then.over; along = then.along; own = then.own; keys.clear(); keys.addAll(then.keys); mods.clear(); mods.addAll(then.mods); then = then.then; lead = lead(); n = 0; since = -1; }
     /** His eyes, his crouch and what's in his hand are there a tick before a button goes down. */
     private int lead() { return mods.isEmpty() && Stream.of("attack", "use", "drop", "swapOffhand", "scrollUp", "scrollDown").noneMatch(keys::contains) ? 0 : 1; }
     private String pressed() { return (hold > 1 ? "held " : "pressed ") + String.join(" and ", Stream.concat(keys.stream(), mods.stream().map(Held::label)).toList()) + (hold > 1 ? String.format(Locale.ROOT, " for %.1f s", (n - lead) / 20.0) : ""); }
@@ -87,12 +96,12 @@ public final class Held implements Move {
     // ------------------------------------------------------------------ pressing them
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        if (end != null) return end; Client c = Client.of(g); if (from == null && !c.sync()) return null;
+        if (end != null) return end; Client c = Client.of(g); if (from == null) all().forEach(h -> h.board(g)); all().forEach(h -> h.rides(g)); if (from == null && !c.sync()) return null;
         if (from == null) {
             if (all().anyMatch(h -> h.named().isEmpty() || h.named().stream().anyMatch(s -> own(s) == null)) && !c.keys()) { c.reading(++waits); return null; } String none = all().map(h -> h.find(c)).filter(java.util.Objects::nonNull).findFirst().orElse(null); if (none != null) return End.cant(none);
             for (String id : all().flatMap(h -> h.mods.stream()).toList()) { Mods.Code code = Mods.of(c.keys.get(id)); if (code == null) { c.reading(++waits); return null; } if (code.keys().isEmpty()) return End.cant("I found nothing in that mod that listens for " + label(id)); }
             if (all().anyMatch(h -> WHEEL.keySet().stream().anyMatch(h.keys::contains)) && !c.wheels()) { c.reading(++waits); return null; }
-            if (all().anyMatch(h -> !h.over.isEmpty() && h.at != null && !c.ready(g.level().getBlockState(h.at).getBlock(), g.getMainHandItem().getItem()))) return null; // (or the mouse went off before the button was down)
+            if (all().anyMatch(h -> !h.over.isEmpty() && h.at != null && !c.ready(g.level().getBlockState(h.along != null ? h.along.block : h.at).getBlock(), g.getMainHandItem().getItem()))) return null; // (or the mouse went off before the button was down)
             from = g.position(); yaw = g.getYRot(); pitch = g.getXRot(); lead = lead(); note(g, c);
         }
         if (eats(g, k)) return null;
@@ -159,11 +168,15 @@ public final class Held implements Move {
         Vec3 at = FarSight.seen(on); return at.closerThan(eye, e != null ? arm : reach) ? on : BlockHitResult.miss(at, Direction.getNearest(way.x, way.y, way.z), BlockPos.containing(at));
     }
     private static HitResult aimed(ClaudeEntity g, Vec3 look) { return aimed(g, g.getEyePosition(), look); }
+    /** How far his view is over from what he has the button on, down and to the right. */ private net.minecraft.world.phys.Vec2 path = net.minecraft.world.phys.Vec2.ZERO;
     private Vec3 aim(ClaudeEntity g) {
-        Vec3 from = spot(g); if (over.isEmpty()) return from; Vec3 eye = g.getEyePosition(); double way = net.minecraft.util.Mth.clamp((n - lead) / (double) Math.max(1, Math.min(hold - 3, 20 * over.size())), 0, 1) * over.size(); int i = Math.min((int) way, over.size() - 1); // (a second each, or less; there two ticks before they come up, for a mod to have seen it)
-        Vec3 a = (i == 0 ? from : over.get(i - 1)).subtract(eye), b = over.get(i).subtract(eye); float part = (float) (way - i), yaw = Keys.yaw(a), to = b.horizontalDistance() < 0.05 ? yaw : Keys.yaw(b); var had = n > lead ? Client.of(g).drag : net.minecraft.world.phys.Vec2.ZERO; // (what a mod took of it isn't gone over again)
-        return eye.add(Vec3.directionFromRotation(net.minecraft.util.Mth.lerp(part, tilt(a), tilt(b)) - had.y, net.minecraft.util.Mth.rotLerp(part, yaw, to) - had.x).scale(8));
+        Vec3 from = spot(g); if (over.isEmpty() && along == null) return from; Vec3 eye = g.getEyePosition(), on = from.subtract(eye); float tilt = tilt(on), yaw = Keys.yaw(on);
+        if (!over.isEmpty()) { double way = net.minecraft.util.Mth.clamp((n - lead) / (double) Math.max(1, Math.min(hold - 3, 20 * over.size())), 0, 1) * over.size(); int i = Math.min((int) way, over.size() - 1); // (a second each, or less; there two ticks before they come up, for a mod to have seen it)
+            Vec3 a = i == 0 ? on : over.get(i - 1).subtract(eye), b = over.get(i).subtract(eye); float part = (float) (way - i); yaw = Keys.yaw(a); tilt = net.minecraft.util.Mth.lerp(part, tilt(a), tilt(b)); yaw = net.minecraft.util.Mth.rotLerp(part, yaw, b.horizontalDistance() < 0.05 ? yaw : Keys.yaw(b)); }
+        if (along != null) { var was = path; path = new net.minecraft.world.phys.Vec2(tilt - tilt(on), net.minecraft.util.Mth.wrapDegrees(yaw - Keys.yaw(on))); if (n > lead && Client.of(g).grips()) return way(eye, g.getXRot() + path.x - was.x, g.getYRot() + path.y - was.y); } // (with a mod at the mouse only his own hand moves it: that the ship turns under him doesn't)
+        if (over.isEmpty()) return from; var had = n > lead ? Client.of(g).drag : net.minecraft.world.phys.Vec2.ZERO; return way(eye, tilt - had.y, yaw - had.x); // (what a mod took of it isn't gone over again)
     }
+    private static Vec3 way(Vec3 eye, float tilt, float yaw) { return eye.add(Vec3.directionFromRotation(tilt, yaw).scale(8)); }
     private static float tilt(Vec3 way) { return (float) -Math.toDegrees(Math.atan2(way.y, way.horizontalDistance())); }
     private Vec3 spot(ClaudeEntity g) {
         Vec3 eye = g.getEyePosition(), to; if (who == null && at == null) return eye.add(Vec3.directionFromRotation(pitch, yaw).scale(8));

@@ -280,6 +280,7 @@ public final class Paper {
         Class<?> k = real(owner); if (on != null && (k == null || !k.isInstance(on))) k = on.getClass(); if (k == null) return w.none(ret); Class<?> of = k;
         Method m = methods.computeIfAbsent(k.getName() + "." + name + desc, x -> Optional.ofNullable(method(of, name, desc))).orElse(null); if (m == null) return w.none(ret);
         Object[] args = given(m.getParameterTypes(), a); if (args == null) return w.none(ret); if (!w.may(on, owner, name)) { on = w.apart(on); if (on == null) return w.none(ret); m = method(on.getClass(), name, desc); if (m == null) return w.none(ret); }
+        for (int i = 0; i < args.length; i++) if (args[i] instanceof Cloneable && args[i].getClass().getName().startsWith("org.joml.") && !w.his(args[i])) try { args[i] = args[i].getClass().getMethod("clone").invoke(args[i]); } catch (ReflectiveOperationException e) { return w.none(ret); } // (these take the answer into what they are handed: never into the server's)
         boolean lib = fits(owner, LIB), theirs = false;
         if (lib && on == null) for (int i = 0; i < args.length; i++) if (box(args[i]) && !w.his(args[i])) { if (!m.getReturnType().isPrimitive()) theirs = true; else if (!owner.equals("java/util/Objects") && !name.equals("identityHashCode")) args[i] = twin(args[i]); } // (sort, fill, addAll: what it does to the server's, it does to a copy)
         Object whose = on == null ? m : List.of(m, on.getClass()); if (LACKS.contains(whose)) return NO;

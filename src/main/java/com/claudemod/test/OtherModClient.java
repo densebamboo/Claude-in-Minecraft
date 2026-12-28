@@ -55,11 +55,11 @@ final class OtherModClient {
         @Override public boolean drawn(double x, double y) { if (at == null) return false; out = net.minecraft.util.Mth.clamp(out - y / 300, 0, 1); return true; }
         @Override public void off() { if (at != null) PacketDistributor.sendToServer(new OtherModSends.Deal("winch", (int) Math.round(100 * Math.min(was, out)))); at = null; } }
     static final WinchGrip WINCH = new WinchGrip(); private static final java.util.List<Grip> GRIPS = java.util.List.of(WINCH, Helms.GRIP);
-    static final class Helms { private static final Minecraft MC = Minecraft.getInstance(); static final HelmGrip GRIP = new HelmGrip(); }
+    static final class Helms { private static final Minecraft MC = Minecraft.getInstance(); static final HelmGrip GRIP = new HelmGrip(); static boolean rim(net.minecraft.core.BlockPos at, OtherModSends.Lay lay) { return MC.hitResult instanceof BlockHitResult h && h.getBlockPos().equals(at) && Math.abs(lay.getTurn().transform(new org.joml.Vector3d(0, lay.transformPositionInverse(h.getLocation()).y - at.getY(), 0), lay.spare).y - 0.8) < 0.05; } }
     static final class HelmGrip implements Grip { private OtherModSends.HelmEntity on; private float turned, near;
         void grips(net.minecraft.world.level.Level l, OtherModSends.HelmEntity in) { off(); on = in; turned = on.convert(net.minecraft.util.Mth.lerp(Minecraft.getInstance().getTimer().getGameTimeDeltaTicks(), on.was, on.drawn)); } boolean holds(net.minecraft.core.BlockPos at) { return on != null && on.getBlockPos().equals(at); }
         @Override public boolean drawn(double x, double y) { if (on == null) return false; turned = net.minecraft.util.Mth.clamp(turned + (float) x / 10, -180, 180); return true; }
-        @Override public void off() { if (on != null) PacketDistributor.sendToServer(new OtherModSends.Deal("helm", Math.round(turned))); on = null; } }
+        @Override public void off() { if (on != null) PacketDistributor.sendToServer(new OtherModSends.Helm(Math.round(turned))); on = null; } }
     @org.spongepowered.asm.mixin.Mixin(net.minecraft.client.MouseHandler.class) abstract static class Mouse {
         @org.spongepowered.asm.mixin.injection.Inject(method = "turnPlayer", at = @org.spongepowered.asm.mixin.injection.At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"), cancellable = true)
         private void othermod$turns(double time, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci, double x, double y, int way) { for (Grip g : GRIPS) if (g.drawn(x, y * way)) { ci.cancel(); return; } }

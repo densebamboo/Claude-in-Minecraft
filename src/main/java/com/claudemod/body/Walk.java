@@ -382,24 +382,27 @@ public final class Walk implements Move {
      *  Or till he's on a ladder, a vine: there he holds on (climb).
      *  Those keys on paper till he stands again: how far along that gets him, a tick lost counted as the blocks it's worth, and how far off it he comes down from a leap. No good at all: off the way and down, into lava or a fire's corner, or a fall that hurts more than his way has reckoned with. */
     private double attempt(ClaudeEntity g, double ahead, int how, boolean sprint) {
-        Ghost z = new Ghost(g); z.near = bodies; z.face = held; if (low) z.crouch(); z.slow = g.isUsingItem() ? g.getUseItemRemainingTicks() : 0; double safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); int n = 0, down = 0; Along a = along(z.at); double corner = 0;
+        Ghost z = new Ghost(g); z.near = bodies; z.face = held; if (low) z.crouch(); z.slow = g.isUsingItem() ? g.getUseItemRemainingTicks() : 0; double safe = g.getAttributeValue(Attributes.SAFE_FALL_DISTANCE); int n = 0, down = 0; Along a = along(z.at); double corner = 0; Way.Step grip = null;
         for (; n < 40 || !z.ground && !z.water && !z.climbs && n < 120; n++) { // (a fall to its end)
-            Way.Step on = step(a.step), then = step(a.step + 1); if (ahead < 0 && z.landed > 0) { ahead = BRAKE; sprint = false; } if (then.c.kind == Way.Kind.STAND && !then.c.wet) safe = Math.max(safe, on.c.floor - then.c.floor + 0.1); /* (into water it is the water or nothing) */ Vec3 to = ahead == BRAKE && z.v.horizontalDistance() > 0.03 ? z.v.scale(-1) : deep(on, then) || (ahead == OFF || ahead == SLOW && !z.ground) && then.c.floor < on.c.floor - 1 ? onto(then, z.at, z.v, z.ground) : spot(a.on + Math.abs(ahead)).subtract(z.at); Vec3 dir = to.horizontalDistanceSqr() < 0.0025 ? null : held != null ? Keys.eighth(to, held) : new Vec3(to.x, 0, to.z).normalize();
+            Way.Step on = step(a.step), then = step(a.step + 1); if (ahead < 0 && z.landed > 0) { ahead = BRAKE; sprint = false; } if (hangs(on, then)) grip = then; if (then.c.kind == Way.Kind.STAND && !then.c.wet) safe = Math.max(safe, on.c.floor - then.c.floor + 0.1); /* (into water it is the water or nothing) */ Vec3 to = ahead == BRAKE && z.v.horizontalDistance() > 0.03 ? z.v.scale(-1) : grip != null ? onto(grip, z.at, z.v, z.ground) : deep(on, then) || (ahead == OFF || ahead == SLOW && !z.ground) && then.c.floor < on.c.floor - 1 ? onto(then, z.at, z.v, z.ground) : spot(a.on + Math.abs(ahead)).subtract(z.at); Vec3 dir = to.horizontalDistanceSqr() < 0.0025 ? null : held != null ? Keys.eighth(to, held) : new Vec3(to.x, 0, to.z).normalize();
             if (!z.ground && deep(on, then)) down++; // (the fall itself is no time lost: he wants down)
-            boolean jump = z.ground && (how == NOW && n == 0 || how != NEVER && must(z, a, dir, sprint)); if (n == 0) { way = dir; press = jump; }
+            boolean jump = z.ground && (how == NOW && n == 0 || how != NEVER && must(z, a, dir, sprint)) || grip != null && z.climbs && z.at.y < grip.c.floor + 0.3 /* (there he holds on, as in climb) */; if (n == 0) { way = dir; press = jump; }
             if (n > 0 && g.onGround() && (!jump || z.landed > 0) && !deep(on, then) && sees.deadly(BlockPos.containing(z.at).below()) && z.hair()) return -1e9; // (over what would kill him no pace carries him: past a block of his with 0.05 to spare, 12-24 06:06; across the corner of a hole he had dug, 14:01, on paper just enough and a tick later not)
             z.tick(dir, jump, sprint); a = along(z.at); if (ahead < 0 && z.climbs) break; if (z.landed > 0) corner = Math.max(corner, a.off); // (on a block's last 0.02 he came down and back to its middle, on paper; in the world he slid off, 30 over lava)
             if (path.get(path.size() - 1).c.out && g.level().getBlockState(BlockPos.containing(z.at)).getBlock() instanceof net.minecraft.world.level.block.Portal) break; // (it has him: what's under it he never gets to)
             if (z.at.y < a.low - 0.7 && !z.water || z.landed > safe && !z.water || Reflex.burns(g.level(), g.getBoundingBox().move(z.at.subtract(g.position()))) && !Reflex.burns(g.level(), g.getBoundingBox())) return -1e9;
+            if (grip != null && z.climbs && z.v.horizontalDistance() < 0.05) break;
             if (n >= 17 && (z.ground || z.water || z.climbs && z.v.horizontalDistance() < 0.05)) break;
         }
-        return a.on - 0.28 * Math.max(0, n - down - 17) - 4 * Math.max(0, Math.max(corner, a.off) - 0.5) - (how == NOW && a.step >= stop - 1 ? 0.1 : 0); // (where he's to stop, a leap that's no better than his feet is none: on ice it came out even, and he was up in the air over it)
+        return a.on + (grip != null && z.climbs ? 1 : 0) /* (in it, and he stays in it. Leapt at with an eye to the step after he slid out of its far side, and right under it a jump was worth no more to him than to stand, 12-27 15:50) */ - 0.28 * Math.max(0, n - down - 17) - 4 * Math.max(0, Math.max(corner, a.off) - 0.5) - (how == NOW && a.step >= stop - 1 ? 0.1 : 0); // (where he's to stop, a leap that's no better than his feet is none: on ice it came out even, and he was up in the air over it)
     }
     /** A tick later and he's off the edge he has to leap from, or against what he has to jump up. */
     private boolean must(Ghost z, Along a, Vec3 dir, boolean sprint) {
         Vec3 p = step(a.step).at(), q = step(a.step + 1).at(); boolean gap = Math.hypot(q.x - p.x, q.z - p.z) > 1.5; if (!gap && q.y - p.y <= 0.6) return false;
-        Ghost t = new Ghost(z); t.tick(dir, false, sprint); return gap ? !t.ground : t.bumped;
+        Ghost t = new Ghost(z); t.tick(dir, false, sprint); return gap ? !t.ground : t.bumped || hangs(step(a.step), step(a.step + 1)) && net.minecraft.util.Mth.floor(t.at.x) == step(a.step + 1).x && net.minecraft.util.Mth.floor(t.at.z) == step(a.step + 1).z;
     }
+    /** A vine, a ladder that begins over his head: up into it he has to jump, with nothing there to bump against. */
+    private static boolean hangs(Way.Step a, Way.Step b) { return b.c.kind == Way.Kind.CLIMB && a.c.kind == Way.Kind.STAND && b.c.floor > a.c.floor + 0.6 && Math.hypot(b.x - a.x, b.z - a.z) < 1.5 /* (over a gap it is a leap) */; }
     /** Too slow for that leap from here: as far back as there's ground to run up on, two blocks at most. Once for each leap. */
     private boolean runUp(ClaudeEntity g, Way.Step a, Way.Step b) {
         double far = Math.hypot(b.x - a.x, b.z - a.z); if (far <= 1.5 || !ran.add(Way.key(a, b))) return false;

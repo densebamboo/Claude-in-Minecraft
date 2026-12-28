@@ -456,12 +456,14 @@ public final class Reflex {
 
     // ---- his feet ----
     /** Blocks he has been burnt by for stepping on them: true, crouching keeps it off; false, he was crouching. */
-    private final Map<net.minecraft.world.level.block.Block, Boolean> burnt = new HashMap<>(); private int hurtWas; private boolean crept;
+    private final Map<net.minecraft.world.level.block.Block, Boolean> burnt = new HashMap<>(); private boolean crept;
     /** A floor he only stands on crouched. */
     boolean creeps(net.minecraft.world.level.block.state.BlockState s) { return burnt.getOrDefault(s.getBlock(), net.minecraft.world.level.pathfinder.WalkNodeEvaluator.isBurningBlock(s) && !s.is(net.minecraft.tags.BlockTags.CAMPFIRES)) && !p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE) && !p.isInvulnerableTo(p.damageSources().hotFloor()); }
+    /** The game burns him this moment for stepping on what he stands on (ClaudeEntity.hurt): a tick later he may be on the block beside it, and that one was blamed (netherrack beside magma, crept over for half an hour, stage 3611). */
+    public void burns() { burnt.put(p.level().getBlockState(p.getOnPosLegacy()).getBlock(), !(p.isShiftKeyDown() && crept)); } // (the server goes by the key of the tick before: burnt as he pressed it he took crouching for no use; stage 3231)
     /** A floor that burns who steps on it lets one who crouches be: he crouches each tick that ends with him on one, whatever else he's at. Not the tick he leaves it: a jump costs nothing, a step off its edge one burn (crouching, he'd never get over that). */
     private void floor(Keys k) {
-        var d = p.getLastDamageSource(); if (p.hurtTime > hurtWas && d != null && d.is(net.minecraft.tags.DamageTypeTags.BURN_FROM_STEPPING) && !d.is(net.minecraft.world.damagesource.DamageTypes.CAMPFIRE)) burnt.put(p.level().getBlockState(p.getOnPosLegacy()).getBlock(), !(p.isShiftKeyDown() && crept)); crept = p.isShiftKeyDown(); /* (the server goes by the key of the tick before: burnt as he pressed it he took crouching for no use; stage 3231) */ hurtWas = p.hurtTime; // (the campfire's is for being in it)
+        crept = p.isShiftKeyDown();
         if (p.isPassenger()) return;
         Ghost z = new Ghost(p); z.tick(k.walk == null || k.walk.horizontalDistanceSqr() < 1e-6 ? null : k.walk.multiply(1, 0, 1).normalize(), k.jump, k.sprint && p.isSprinting()); if (!z.ground) z.tick(null, false, false); /* (the server has him fall on for a tick before it hears of his next step, and crouched only if he is by now; stage 3234) */ if (!z.ground) return;
         AABB b = p.getBoundingBox().move(z.at.subtract(p.position())); BlockPos on = p.level().findSupportingBlock(p, new AABB(b.minX, b.minY - 1e-6, b.minZ, b.maxX, b.minY, b.maxZ)).map(c -> c.atY(net.minecraft.util.Mth.floor(z.at.y - 0.2))).orElse(null); if (on == null) return; // (Entity.getOnPosLegacy)

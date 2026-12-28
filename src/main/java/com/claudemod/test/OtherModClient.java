@@ -54,7 +54,12 @@ final class OtherModClient {
         void grips(net.minecraft.core.BlockPos on) { if (at == null) { at = on; out = was = 0; } } void tick() { was = out; }
         @Override public boolean drawn(double x, double y) { if (at == null) return false; out = net.minecraft.util.Mth.clamp(out - y / 300, 0, 1); return true; }
         @Override public void off() { if (at != null) PacketDistributor.sendToServer(new OtherModSends.Deal("winch", (int) Math.round(100 * Math.min(was, out)))); at = null; } }
-    static final WinchGrip WINCH = new WinchGrip(); private static final java.util.List<Grip> GRIPS = java.util.List.of(WINCH);
+    static final WinchGrip WINCH = new WinchGrip(); private static final java.util.List<Grip> GRIPS = java.util.List.of(WINCH, Helms.GRIP);
+    static final class Helms { private static final Minecraft MC = Minecraft.getInstance(); static final HelmGrip GRIP = new HelmGrip(); }
+    static final class HelmGrip implements Grip { private OtherModSends.HelmEntity on; private float turned, near;
+        void grips(net.minecraft.world.level.Level l, OtherModSends.HelmEntity in) { off(); on = in; turned = on.convert(net.minecraft.util.Mth.lerp(Minecraft.getInstance().getTimer().getGameTimeDeltaTicks(), on.was, on.drawn)); } boolean holds(net.minecraft.core.BlockPos at) { return on != null && on.getBlockPos().equals(at); }
+        @Override public boolean drawn(double x, double y) { if (on == null) return false; turned = net.minecraft.util.Mth.clamp(turned + (float) x / 10, -180, 180); return true; }
+        @Override public void off() { if (on != null) PacketDistributor.sendToServer(new OtherModSends.Deal("helm", Math.round(turned))); on = null; } }
     @org.spongepowered.asm.mixin.Mixin(net.minecraft.client.MouseHandler.class) abstract static class Mouse {
         @org.spongepowered.asm.mixin.injection.Inject(method = "turnPlayer", at = @org.spongepowered.asm.mixin.injection.At(value = "INVOKE", target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"), cancellable = true)
         private void othermod$turns(double time, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci, double x, double y, int way) { for (Grip g : GRIPS) if (g.drawn(x, y * way)) { ci.cancel(); return; } }
@@ -64,11 +69,13 @@ final class OtherModClient {
     /** (stage 3520) Two corners of a frame, clicked one after the other with a shard: its tick works out what lies under his crosshair, and with the one after a click it writes over his hotbar why that corner won't do. */
     private static net.minecraft.core.BlockPos corner, under; private static Boolean touch; private static final class Ports { static final OtherBus.PerWorld<java.util.Set<net.minecraft.core.BlockPos>> ALL = new OtherBus.PerWorld<>(w -> new java.util.HashSet<>()); }
     static void corner(InputEvent.InteractionKeyMappingTriggered e) {
+        if (Helms.GRIP.on != null) { e.setSwingHand(false); e.setCanceled(true); return; } /* (stage 3554: he has hold of it, and the key that's still down clicks again) */
         var p = Minecraft.getInstance().player; if (!p.getMainHandItem().is(net.minecraft.world.item.Items.PRISMARINE_SHARD) || !e.isUseItem() || under == null || Ports.ALL.get(p.level()).contains(under)) return; e.setSwingHand(false); e.setCanceled(true);
         if (corner == null) { corner = under; touch = null; p.displayClientMessage(net.minecraft.network.chat.Component.literal("One corner set"), true); } else if (touch != null && touch) { corner = null; PacketDistributor.sendToServer(new OtherModSends.Deal("frame", 1)); }
     }
     static void corners(net.neoforged.neoforge.client.event.ClientTickEvent.Post e) {
         var mc = Minecraft.getInstance(); if (mc.player != null && mc.player.getMainHandItem().is(net.minecraft.world.item.Items.RABBIT_HIDE)) PacketDistributor.sendToServer(new OtherModSends.Jump(5)); /* (stage 3554: nothing he does asks for that) */
+        if (mc.player != null && mc.hitResult instanceof BlockHitResult h && mc.level.getBlockEntity(h.getBlockPos()) instanceof OtherModSends.HelmEntity in) Helms.GRIP.near = in.turned; /* (stage 3554: the click that comes after finds the same block) */
         if (mc.player == null || !mc.player.getMainHandItem().is(net.minecraft.world.item.Items.PRISMARINE_SHARD)) { corner = under = null; return; } if (mc.getDebugOverlay().showDebugScreen() || mc.gameMode.getPlayerMode() == net.minecraft.world.level.GameType.SPECTATOR) return; var at = mc.hitResult instanceof BlockHitResult h ? h.getBlockPos() : null;
         if (at == null || !at.equals(under)) { under = at; touch = corner == null || at == null ? null : corner.distManhattan(at) < 2; } else if (corner != null && touch != null && !touch) mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal("These corners don't touch"), true);
     }

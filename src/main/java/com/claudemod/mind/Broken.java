@@ -58,7 +58,7 @@ public final class Broken {
     /** A cell his hand changes, with what it held: the game's own break event (the block still there), its place event or a pour (already done). All of them come by here (Undo.note, poured), before the ledger forgets whose it was. */
     public static void changed(ClaudeEntity g, BlockPos p, BlockState before) { changed(g, p, before, g.level().getBlockState(p) == before); }
     private static void changed(ClaudeEntity g, BlockPos p, BlockState before, boolean goes) {
-        if (!Mind.on(g)) return; ServerLevel level = (ServerLevel) g.level(); GlobalPos at = GlobalPos.of(level.dimension(), p.immutable()); Job j = Job.on(g); BlockState now = level.getBlockState(p); Hole open = g.holes.get(at); BlockState then = goes ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : now; Mind.of(g).changed(p, before, then);
+        if (!Mind.on(g)) return; ServerLevel level = (ServerLevel) g.level(); GlobalPos at = GlobalPos.of(level.dimension(), p.immutable()); Job j = Job.on(g); BlockState now = level.getBlockState(p); Hole open = g.holes.get(at); BlockState then = goes ? net.minecraft.world.level.block.Blocks.AIR.defaultBlockState() : now; Mind.of(g).changed(p, before, then, "");
         if (!goes) { if (open != null && now.is(open.was.getBlock())) g.holes.remove(at); }
         else if (!before.canBeReplaced()) { String whose = theirs(g, j, level, at, before); if (whose != null) {
             Hole h = open != null ? open : new Hole(before, whose); g.holes.put(at, h); if (j != null) j.broke.put(at, h);

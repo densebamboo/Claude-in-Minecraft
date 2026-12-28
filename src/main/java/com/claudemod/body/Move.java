@@ -14,6 +14,8 @@ public interface Move {
     default int got() { return 0; }
     /** This one is what it's about: what shows over it (`sign`; none: he's off it) comes with how it ended, and by itself no more. */
     default boolean shown(net.minecraft.world.entity.Entity e, String sign) { return false; }
+    /** He sent for this by its name. */
+    default boolean fetches(net.minecraft.world.item.ItemStack t) { return false; }
     /** Ticks till it's over, as near as can be told while he's at it; -1: no telling. */
     default double left(ClaudeEntity g) { return -1; }
     /** How it's going, once there's a telling: ok when nothing stands against it any more. */

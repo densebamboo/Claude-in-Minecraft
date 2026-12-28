@@ -41,6 +41,7 @@ final class PickUp implements Move {
     PickUp(ItemEntity i, boolean foot) { this(Job.id(i.getItem().getItem()), Integer.MAX_VALUE, foot); one = true; want.add(i); }
     private PickUp(String what, int count, boolean foot) { this.foot = foot; this.what = what; this.count = count; }
 
+    @Override public boolean fetches(net.minecraft.world.item.ItemStack t) { return !what.isEmpty() && Dig.named(t, what); }
     @Override public String now() { return "picking up " + (now == null ? what.isEmpty() ? "what lies there" : what : say(now)); }
     @Override public End soon(ClaudeEntity g) { return want.stream().max(Comparator.comparingDouble(g::distanceToSqr)).map(i -> new End(!failed, want.size() + " still lying, the last is " + say(i) + (left.isEmpty() ? "" : "; left lying: " + String.join("; ", left)))).orElse(null); }
     @Override public double left(ClaudeEntity g) { return want.stream().mapToDouble(g::distanceTo).max().orElse(0) * Way.RUN; }

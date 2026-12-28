@@ -26,6 +26,7 @@ final class Box implements Move {
     /** The point he clicks to open it, and what a click elsewhere on it came to; null: wherever he gets at it. */ private Vec3 side; private String shy = "";
     /** at: where it stands; null: the chest on him, set down for it. count: of each; 0: all. in: into it, else out. theirs: also out of what's somebody's; else he takes nothing yet when it is, or when a line of the game's came as it opened: that he reads first, like anybody. */
     Box(BlockPos at, String what, int count, boolean in) { this.at = at; this.what = what; kinds = what.strip().split("\\s*,\\s*"); this.count = count; this.in = in; }
+    @Override public boolean fetches(ItemStack t) { return !in && java.util.Arrays.stream(kinds).anyMatch(x -> !x.isEmpty() && Stacks.is(t, x)); }
     @Override public String now() { return (in ? "putting " + what + " away" : "taking " + what) + (at == null ? "" : (in ? " in" : " out of") + " what's at " + Job.xyz(at)) + (till > 0 && now == null ? ", still in the fire" : open || now == null ? "" : ", " + now.now()); }
     @Override public double left(ClaudeEntity g) { return till > g.tickCount ? till - g.tickCount : -1; }
 

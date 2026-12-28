@@ -68,6 +68,7 @@ final class Collect implements Move {
     private boolean counts(Item i) { return item.isEmpty() ? gives.contains(i) : Dig.named(new ItemStack(i), item); }
     private int got(ClaudeEntity g) { return had == null ? 0 : Math.max(0, handed + Stacks.on(g).entrySet().stream().filter(e -> counts(e.getKey())).mapToInt(e -> e.getValue() - had.getOrDefault(e.getKey(), 0)).sum()); } // (one of his own set on the way: "-1 of 10")
 
+    @Override public boolean fetches(ItemStack t) { return counts(t.getItem()); }
     @Override public String now() { return "collecting " + what + (now == null ? "" : ", " + now.now()); }
     @Override public End soon(ClaudeEntity g) {
         var lies = lie.stream().filter(ItemEntity::isAlive).toList(); int got = got(g), n = lies.stream().mapToInt(i -> i.getItem().getCount()).sum(); var far = lies.stream().max(Comparator.comparingDouble(g::distanceToSqr));

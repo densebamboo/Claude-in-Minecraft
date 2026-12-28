@@ -23,7 +23,8 @@ import net.minecraft.world.level.block.FarmBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
-/** Stage 3600 (main, 12-28 06:30: three times on the way of `go`, `pick_up` and `dig` he came down on his own field and the crop popped). He walks over a field and steps into it, and comes down on it from higher up only where there's no other way. */
+/** Stage 3600 (main, 12-28 06:30: three times on the way of `go`, `pick_up` and `dig` he came down on his own field and the crop popped). He walks over a field and steps into it, and comes down on it from higher up only where there's no other way.
+ *  Stage 3601 (main, 12-28 02:20: eight blocks he had just collected went into his next bridge). What he went out for by its name goes last on a way of his, and he hears it when it goes. */
 final class WayStages {
     /** calls: one after the other, each once the one before is over. */
     private record Case(String name, BlockPos start, String[] calls, int most, Runnable set, BooleanSupplier good) {}
@@ -55,6 +56,19 @@ final class WayStages {
             out.add(new Case("over a ditch in it, no other way", west, go(o.offset(8, 0, 0), foot), 300, ditch, () -> lands <= 1 && near(c, o.offset(8, 0, 0), 1.5)));
             out.add(new Case("up onto a field one higher", west, go(o, foot), 300, () -> { field(l, o.offset(-8, 0, -8), o.offset(8, 0, 8)); }, () -> lands == 0 && near(c, o.above(), 1.5)));
         }
+        if (stage == 3601) { // (nineteen over lava, in a tube of bedrock: there's no way but on blocks of his)
+            Runnable gulf = () -> { fill(l, o.offset(-16, 0, -4), o.offset(16, 10, 4), Blocks.BEDROCK); fill(l, o.offset(-15, 6, -3), o.offset(15, 9, 3), Blocks.AIR); fill(l, o.offset(-8, 3, -3), o.offset(10, 5, 3), Blocks.AIR); fill(l, o.offset(-8, 0, -3), o.offset(10, 2, 3), Blocks.LAVA); };
+            BlockPos start = o.offset(-13, 6, 0), over = o.offset(13, 6, 0), chest = o.offset(-15, 6, 0); String cross = go(over, "")[0].replace("\"a1\"", "\"a2\"");
+            java.util.function.BiConsumer<Integer, Integer> has = (cobble, black) -> { gulf.run(); give(c, Items.DIAMOND_PICKAXE, 1); if (cobble > 0) give(c, Items.COBBLESTONE, cobble); if (black > 0) give(c, Items.BLACKSTONE, black); };
+            Runnable stands = () -> { for (int z : new int[] {-3, 3}) fill(l, o.offset(-15, 6, z), o.offset(-15, 9, z), Blocks.BLACKSTONE); };
+            String collect = MindStages.call("a1", "collect", "\"what\":\"blackstone\",\"count\":8"); BooleanSupplier all = () -> near(c, over, 1.5) && c.getInventory().countItem(Items.BLACKSTONE) == 8;
+            out.add(new Case("eight collected, cobblestone for the bridge and one row more", start, new String[] {collect, cross}, 900, () -> { has.accept(24, 0); stands.run(); }, all));
+            out.add(new Case("eight collected and in his hand", start, new String[] {collect, cross}, 900, () -> { give(c, Items.BLACKSTONE, 1); c.getInventory().selected = 0; has.accept(64, 0); stands.run(); }, () -> near(c, over, 1.5) && c.getInventory().countItem(Items.BLACKSTONE) >= 8));
+            out.add(new Case("eight picked up by name", start, new String[] {MindStages.call("a1", "pick_up", "\"what\":\"blackstone\""), cross}, 900, () -> { has.accept(24, 0); l.addFreshEntity(new ItemEntity(l, o.getX() - 14.5, o.getY() + 6.2, o.getZ() + 2.5, new ItemStack(Items.BLACKSTONE, 8), 0, 0, 0)); }, all));
+            out.add(new Case("eight taken out of a chest", start, new String[] {MindStages.call("a1", "take", "\"what\":\"blackstone\",\"from\":\"" + Job.xyz(chest) + "\""), cross}, 900, () -> { has.accept(24, 0); l.setBlock(chest, Blocks.CHEST.defaultBlockState(), 3); ((net.minecraft.world.level.block.entity.ChestBlockEntity) l.getBlockEntity(chest)).setItem(0, new ItemStack(Items.BLACKSTONE, 8)); }, all));
+            out.add(new Case("eight collected, and it takes them all", start, new String[] {collect, cross}, 900, () -> { has.accept(11, 0); stands.run(); }, () -> near(c, over, 1.5) && heard.matches("(?s).*[6-8] of them your blackstone: of what's easier come by there's only 11 on you.*")));
+            out.add(new Case("eight he had on him anyway", start, new String[] {go(over, "")[0]}, 900, () -> has.accept(11, 8), () -> near(c, over, 1.5) && !heard.contains("of them your blackstone")));
+        }
         return out.stream().filter(x -> x.name.matches(".*(" + System.getProperty("claude.leg", "") + ").*")).toList();
     }
 
@@ -70,7 +84,7 @@ final class WayStages {
         if (c.onGround()) { BlockPos on = BlockPos.containing(c.getX(), c.getY() - 0.2, c.getZ()); BlockState b = level.getBlockState(on); if (top - c.getY() > 0.6 && (b.getBlock() instanceof FarmBlock || b.is(Blocks.DIRT))) { lands++; ClaudeMod.LOGGER.info("[ways] {}: down on the field at {} from {} up", s.name, Job.xyz(on), Math.round(100 * (top - c.getY())) / 100.0); } top = c.getY(); } else top = Math.max(top, c.getY());
         var j = c.jobs.peekLast(); String result = sent < s.calls.length || j == null || j.result == null ? "" : j.result;
         if (end < 0 && (!result.isEmpty() || t[0] == 30 + s.most)) end = t[0]; if (end < 0 || t[0] < end + 10) return true;
-        boolean ok = s.good.getAsBoolean(); String line = (ok ? "ok  " : "BAD ") + s.name + ": " + lands + " times down on it, " + (end - 30) + " ticks, at " + Job.xyz(c.blockPosition()) + "; " + result.lines().findFirst().orElse("never over"); table.add(line); ClaudeMod.LOGGER.info("[ways] {}", line);
+        boolean ok = s.good.getAsBoolean(); String line = (ok ? "ok  " : "BAD ") + s.name + ": " + (stage[0] == 3600 ? lands + " times down on it, " : c.getInventory().countItem(Items.BLACKSTONE) + " blackstone and " + c.getInventory().countItem(Items.COBBLESTONE) + " cobblestone left, ") + (end - 30) + " ticks, at " + Job.xyz(c.blockPosition()) + "; " + result.lines().findFirst().orElse("never over"); table.add(line); ClaudeMod.LOGGER.info("[ways] {}", line);
         if (++at < cases.size()) { t[0] = 0; return true; }
         List<String> all = table; table = null; for (String x : all) ClaudeMod.LOGGER.info("[ways] | {}", x); ClaudeMod.LOGGER.info("[ways] RESULT {} {}", stage[0], all.stream().anyMatch(x -> x.startsWith("BAD")) ? "RED" : "OK"); if (!Boolean.getBoolean("claude.collect")) ClaudeBodyTest.check(all.stream().noneMatch(x -> x.startsWith("BAD")), all.stream().filter(x -> x.startsWith("BAD")).count() + " of " + all.size() + ": " + String.join(" // ", all));
         MindStages.done(stage, t, c, level, o, all.size() + " ways"); return true;

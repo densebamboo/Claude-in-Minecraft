@@ -32,7 +32,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /**
- * Claude joins your world a few seconds after you do, as a real player: join message, tab list, his own save
+ * Claude, and whoever else of his kind the settings name, joins your world a few seconds after you do, as a real player: join message, tab list, his own save
  * (inventory, where he was, health, hunger). When he dies he respawns near you a moment later; when nobody
  * real is online he leaves. On shutdown the game saves and removes him like any player.
  */
@@ -41,18 +41,23 @@ public final class ClaudeSpawner {
     private static final long JOIN_DELAY_MS = 8_000L;
     private static final int RESPAWN_DELAY_TICKS = 20;
     private static final Map<UUID, Long> FIRST_SEEN = new ConcurrentHashMap<>();
-    private static ClaudeEntity dead;
+    /** Who of them looks at the death screen, and the tick he presses the button at. */
+    private static final Map<ClaudeEntity, Integer> DEAD = new java.util.IdentityHashMap<>();
     /** Set by the automated in-game tests: don't auto-join or log him off for having nobody to play with. */
     public static boolean testing = false;
-    private static int respawnAt;
     private static int nextTick = 0;
 
     private ClaudeSpawner() {}
 
+    /** Everyone who plays here with a mind of an AI's: Claude, and whom the setting moreBots names. */
+    public static List<String> names() {
+        return java.util.stream.Stream.concat(java.util.stream.Stream.of(ClaudeEntity.NAME), java.util.Arrays.stream(Config.MORE_BOTS.get().split(",")).map(String::trim).filter(n -> n.matches("\\w{3,16}") && !n.equalsIgnoreCase(ClaudeEntity.NAME))).distinct().toList();
+    }
+    public static GameProfile profile() { return profile(ClaudeEntity.NAME); }
     /** The same profile every time, so his player data (inventory, position) carries over between sessions. */
-    public static GameProfile profile() {
-        GameProfile p = new GameProfile(UUIDUtil.createOfflinePlayerUUID(ClaudeEntity.NAME), ClaudeEntity.NAME);
-        p.getProperties().put("textures", new com.mojang.authlib.properties.Property("textures", SKIN_VALUE, SKIN_SIGNATURE)); // his skin for any client, the mod or not (a client with the mod draws its HD skin over it: ClaudeSkinMixin)
+    public static GameProfile profile(String name) {
+        GameProfile p = new GameProfile(UUIDUtil.createOfflinePlayerUUID(name), name);
+        if (name.equals(ClaudeEntity.NAME)) p.getProperties().put("textures", new com.mojang.authlib.properties.Property("textures", SKIN_VALUE, SKIN_SIGNATURE)); // his skin for any client, the mod or not (a client with the mod draws its HD skin over it: ClaudeSkinMixin)
         return p;
     }
     /** His skin as a Mojang-signed texture (the 64x64 of his skin, MineSkin unlisted, 12-20): public data, every vanilla client checks the signature and draws it. */
@@ -61,12 +66,11 @@ public final class ClaudeSpawner {
 
     public static void onServerTick(ServerTickEvent.Post event) {
         MinecraftServer server = event.getServer(); if (server.getTickCount() % 20 == 1) com.claudemod.director.Lore.ahead(server.overworld());
-        if (dead != null && server.getTickCount() >= respawnAt) respawn(server);
+        for (var d : List.copyOf(DEAD.entrySet())) if (server.getTickCount() >= d.getValue()) respawn(server, d.getKey());
         for (ServerPlayer p : List.copyOf(server.getPlayerList().getPlayers())) if (p instanceof ClaudeEntity c) com.claudemod.entity.body.Guard.run("his connection's tick", c.connection::tick);
         if (testing || server.getTickCount() < nextTick) return;
         nextTick = server.getTickCount() + CHECK_EVERY_TICKS;
 
-        Optional<ClaudeEntity> claude = ClaudeEntity.any(server);
         List<ServerPlayer> real = server.getPlayerList().getPlayers().stream()
                 .filter(p -> !(p instanceof ClaudeEntity)).toList(); // who is on the death screen counts, and a spectator: the user watching him play is still someone to play with (he used to log off the moment they switched to spectator)
         if (Boolean.getBoolean("claude.hostSpectator")) for (ServerPlayer p : real) if (p.addTag("claude_spectator_set")) { // once per player (the tag sticks with them) // dev run only (build.gradle live): the user watches, cheats on
@@ -76,28 +80,30 @@ public final class ClaudeSpawner {
         }
         if (real.isEmpty() && !alone()) {
             // nobody to play with: he logs off too (saved like any player) and comes back with them
-            claude.ifPresent(c -> logOff(c, Component.literal("nobody to play with")));
+            all(server).forEach(c -> logOff(c, Component.literal("nobody to play with")));
             return;
         }
-        if (claude.isPresent() || dead != null || !Config.ENABLE_SPAWN.get() || server.getPlayerList().getBans().isBanned(profile())) return; // (the whitelist isn't asked: it knows accounts, and his is none)
-        if (real.isEmpty()) { join(server, null); return; } // playing alone: in with nobody on, at his saved spot (else the world spawn)
+        String next = !Config.ENABLE_SPAWN.get() ? null : names().stream().filter(n -> server.getPlayerList().getPlayer(profile(n).getId()) == null && DEAD.keySet().stream().noneMatch(c -> c.getGameProfile().getName().equals(n)) && !server.getPlayerList().getBans().isBanned(profile(n))).findFirst().orElse(null);
+        if (next == null) return; // (one at a time; the whitelist isn't asked: it knows accounts, and his is none)
+        if (real.isEmpty()) { join(server, null, next); return; } // playing alone: in with nobody on, at his saved spot (else the world spawn)
         long now = System.currentTimeMillis();
         ServerPlayer first = real.get(0);
         if (now - FIRST_SEEN.computeIfAbsent(first.getUUID(), k -> now) < JOIN_DELAY_MS) return;
-        join(server, first);
+        join(server, first, next);
     }
+    private static List<ClaudeEntity> all(MinecraftServer server) { return server.getPlayerList().getPlayers().stream().filter(ClaudeEntity.class::isInstance).map(ClaudeEntity.class::cast).toList(); }
 
     /** -Dclaude.playAlone=true (a server's JVM arg, off by default): he plays on his own with nobody on: not logged off, joins and respawns with no one, his own "them" (ClaudeEntity.brainTick). */
     public static boolean alone() { return Boolean.getBoolean("claude.playAlone"); }
 
     /** The server stops: he logs off first. (Vanilla's own round of the list steps over whoever comes after him, his connection closing at once.) */
     public static void onStopping(net.neoforged.neoforge.event.server.ServerStoppingEvent e) {
-        ClaudeEntity.any(e.getServer()).ifPresent(c -> logOff(c, Component.translatable("multiplayer.disconnect.server_shutdown")));
+        all(e.getServer()).forEach(c -> logOff(c, Component.translatable("multiplayer.disconnect.server_shutdown")));
     }
 
     /** Off the way any player goes: his data, memory and what he rides saved, the others told, other mods' log-off handlers run. One of those throwing must not end the server or leave him half in. */
     private static void logOff(ClaudeEntity c, Component why) {
-        if (dead == c) dead = null; // (he logs back in to it: join)
+        DEAD.remove(c); // (he logs back in to it: join)
         PlayerList list = c.server.getPlayerList();
         com.claudemod.entity.body.Guard.run("his log-off", () -> c.connection.disconnect(why));
         if (!list.getPlayers().contains(c)) return;
@@ -108,16 +114,14 @@ public final class ClaudeSpawner {
     }
 
     /** He looks at the death screen, or at the credits past the End: a second on he's out of it, as a player presses the button there. */
-    public static boolean pendingRespawn(ClaudeEntity c) { return dead == c; }
+    public static boolean pendingRespawn(ClaudeEntity c) { return DEAD.containsKey(c); }
     static void respawnSoon(ClaudeEntity c) {
-        dead = c;
-        respawnAt = c.getServer() == null ? 0 : c.getServer().getTickCount() + RESPAWN_DELAY_TICKS;
+        DEAD.put(c, c.getServer() == null ? 0 : c.getServer().getTickCount() + RESPAWN_DELAY_TICKS);
     }
 
     /** The button, and the game does the rest as for anyone: where he comes back, an anchor's charge, hardcore, what other mods hang on it (PlayerList.respawn; his new body: HisNewBodyMixin, ClaudeEntity.restoreFrom). */
-    private static void respawn(MinecraftServer server) {
-        ClaudeEntity old = dead;
-        dead = null;
+    private static void respawn(MinecraftServer server, ClaudeEntity old) {
+        DEAD.remove(old);
         PlayerList list = server.getPlayerList();
         ServerPlayer owner = old.getTarget() instanceof ServerPlayer sp && !sp.isRemoved() ? sp
                 : list.getPlayers().stream().filter(p -> !(p instanceof ClaudeEntity)).findFirst().orElse(null);
@@ -132,9 +136,10 @@ public final class ClaudeSpawner {
     }
 
     /** Brings Claude into the game near them (or back where he logged off, if that's near them). */
-    public static ClaudeEntity join(MinecraftServer server, ServerPlayer owner) { // (owner null: playing alone, nobody on)
+    public static ClaudeEntity join(MinecraftServer server, ServerPlayer owner) { return join(server, owner, ClaudeEntity.NAME); }
+    public static ClaudeEntity join(MinecraftServer server, ServerPlayer owner, String name) { // (owner null: playing alone, nobody on)
         ServerLevel level = owner != null ? owner.serverLevel() : server.overworld();
-        GameProfile profile = profile();
+        GameProfile profile = profile(name);
         ClaudeEntity c = new ClaudeEntity(server, level, profile);
         c.tickCount = Math.max(c.tickCount, clock); // (his clock goes on in any new body: the static stamps of the last one read a fresh 0 as "just now" for as long as that session ran)
 
@@ -143,7 +148,7 @@ public final class ClaudeSpawner {
         boolean nearThem = saved; // his save says where he is: he logs in there, like any player (the summon command exists for the rest)
         ClaudeMod.LOGGER.info("[Claude] join: his player data {}, {} (ClaudeSpawner.join)", saved ? "found" : "not found", nearThem ? "logging in there" : "placing him");
         if (!nearThem && !testing) { // no player data to log in at: where he last stood, from his own record (every 10 s), if that spot's still a safe stand (live World 15: three restarts put him beside them, once out of his mine at y 20)
-            var last = lastSpot(server, owner != null ? owner : c); // (alone: his own record, kept under his own name)
+            var last = lastSpot(server, c);
             if (last != null) { ServerLevel ll = (ServerLevel) last[0]; BlockPos lp = (BlockPos) last[1]; if (ll != level) { c.setServerLevel(ll); level = ll; } c.moveTo(lp.getX() + 0.5, lp.getY(), lp.getZ() + 0.5, owner != null ? owner.getYRot() : 0, 0); nearThem = true; ClaudeMod.LOGGER.info("[Claude] join: back where he last stood, {} in {} (his own record) (ClaudeSpawner.join)", lp.toShortString(), ll.dimension().location()); }
         }
         if (!nearThem) {
@@ -151,7 +156,7 @@ public final class ClaudeSpawner {
             if (spot == null) spot = owner != null ? owner.blockPosition() : level.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, level.getSharedSpawnPos()); // (alone with no record: the world spawn, like any new player)
             c.moveTo(spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, owner != null ? owner.getYRot() + 180 : 0, 0);
         }
-        if (!saved && owner != null) {
+        if (!saved && owner != null && name.equals(ClaudeEntity.NAME)) {
             migrateOldInventory(c, owner);
         }
         if (!c.getGameProfile().getProperties().containsKey("textures")) ClaudeMod.LOGGER.warn("[Claude] join: his profile has no skin property: clients without the mod see Steve/Alex (ClaudeSpawner.join)"); else ClaudeMod.LOGGER.info("[Claude] join: his profile carries his signed skin ({} chars, signed {}): the player info packet to every client has it (ClaudeSpawner.join)", c.getGameProfile().getProperties().get("textures").iterator().next().value().length(), c.getGameProfile().getProperties().get("textures").iterator().next().hasSignature());
@@ -163,7 +168,7 @@ public final class ClaudeSpawner {
         if (c.isDeadOrDying()) respawnSoon(c); // logged off dead: the death screen, then his bed or the spawn, like any player
         if (owner != null) c.greetAt = 60; // a few seconds after joining: hi, what do you want to do? (alone: nobody to greet)
         if (owner != null) PlayerProfile.setClaude(owner, c.getUUID());
-        ClaudeMod.LOGGER.info("[Claude] joined near {} at {}", owner != null ? owner.getGameProfile().getName() : "nobody (playing alone)", c.blockPosition().toShortString());
+        ClaudeMod.LOGGER.info("[Claude] {} joined near {} at {}", name, owner != null ? owner.getGameProfile().getName() : "nobody (playing alone)", c.blockPosition().toShortString());
         return c;
     }
 
@@ -208,8 +213,9 @@ public final class ClaudeSpawner {
     }
 
     /** For the automated tests: Claude in the game at a spot, with nobody to play with (he just runs the tasks he's given). */
-    public static ClaudeEntity joinAt(MinecraftServer server, ServerLevel level, BlockPos at) {
-        GameProfile profile = profile();
+    public static ClaudeEntity joinAt(MinecraftServer server, ServerLevel level, BlockPos at) { return joinAt(server, level, at, ClaudeEntity.NAME); }
+    public static ClaudeEntity joinAt(MinecraftServer server, ServerLevel level, BlockPos at, String name) {
+        GameProfile profile = profile(name);
         ClaudeEntity c = new ClaudeEntity(server, level, profile);
         new FakeGameListener(server, new FakeConnection(), c, cookie(c));
         enter(server, c);
@@ -258,8 +264,7 @@ public final class ClaudeSpawner {
     static int clock; // the highest tick count a body of his has had since the game was launched
     public static void clear() {
         FIRST_SEEN.clear();
-        dead = null;
+        DEAD.clear();
         nextTick = 0; // a reopened world's tick count starts over: don't wait out the last session's countdown
-        respawnAt = 0;
     }
 }

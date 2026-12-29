@@ -406,7 +406,7 @@ public final class ClaudeLife {
             if (!theirNight && g.tickCount > g.answeringUntil && freeBed == null && tod >= 11600 && tod < 13000 && ((ServerLevel) g.level()).canSeeSky(g.blockPosition()) && !onHisTower) com.claudemod.entity.life.Decide.dusk(g, (ServerLevel) g.level(), tod); // (one priced choice: his bed, his house, his lit mine, carry on, or the hole last; the user 11-05)
         }
         if (g.tickCount % 200 == 61) { boolean day = com.claudemod.director.ClaudeLife.dayHere(((ServerLevel) g.level())); if (day && !dawnSeen().getOrDefault(g.getUUID(), true)) { g.failCount.clear(); ClaudeMod.LOGGER.info("[Claude life] morning: what failed in the dark gets another go");
-                BlockPos slept = g.getRespawnPosition(); BlockPos home1 = PlayerProfile.baseOrigin(player); // a bed he put down out in the field for the night: up it comes in the morning and goes with him (the user: a bed and a table left lying under a tree)
+                BlockPos slept = g.getRespawnPosition(); BlockPos home1 = PlayerProfile.baseOrigin(g); // a bed he put down out in the field for the night: up it comes in the morning and goes with him (the user: a bed and a table left lying under a tree)
                 if (slept != null && hisBed(g, (ServerLevel) g.level(), slept) && (home1 == null || home1.distSqr(slept) > 8 * 8) && slept.distSqr(g.blockPosition()) <= 12 * 12 && !inHisNook(g, slept) && !inHisMine(g, slept)) { // (his mine's nook bed is home too: taken up every morning, set back by the nook round, and its table marked temporary, live 11:41 and 12:29)
                     BlockState bs1 = ((ServerLevel) g.level()).getBlockState(slept); BlockPos other = slept.relative(bs1.getValue(net.minecraft.world.level.block.BedBlock.FACING).getOpposite());
                     if (bs1.getValue(net.minecraft.world.level.block.BedBlock.PART) == net.minecraft.world.level.block.state.properties.BedPart.FOOT) other = slept.relative(bs1.getValue(net.minecraft.world.level.block.BedBlock.FACING));
@@ -417,19 +417,19 @@ public final class ClaudeLife {
                 } } dawnSeen().put(g.getUUID(), day); }
         if (g.tickCount % 600 == 77 && !onTheirOrder && !bpMode(g)) checkMineAroundHim(g, ((ServerLevel) g.level()));
         if (g.tickCount % 1200 == 333) { // where he last found animals, kept in his saved state (a relaunch wiped it and he swept 350 empty blocks)
-            var tag = PlayerProfile.mine(player);
+            var tag = PlayerProfile.mine(g);
             BlockPos seen = animalsSeen().get(g.getUUID());
             if (seen == null && tag != null && tag.contains("animals")) { animalsSeen().put(g.getUUID(), BlockPos.of(tag.getLong("animals"))); ClaudeMod.LOGGER.info("[Claude life] the animal spot {} back from his saved state", animalsSeen().get(g.getUUID()).toShortString()); }
-            else if (seen != null && tag != null && (!tag.contains("animals") || tag.getLong("animals") != seen.asLong())) { tag.putLong("animals", seen.asLong()); PlayerProfile.setMine(player, tag); }
+            else if (seen != null && tag != null && (!tag.contains("animals") || tag.getLong("animals") != seen.asLong())) { tag.putLong("animals", seen.asLong()); PlayerProfile.setMine(g, tag); }
             { BlockPos[] fs = fishSeen().get(g.getUUID()); // and the water he last found a fishing spot at (fishSpot; a relaunch 200 blocks from his lake left "no water to fish in within 48", live 20:19-20:23 12-05)
               if (fs == null && tag != null && tag.contains("fishWater") && tag.contains("fishStand")) { fishSeen().put(g.getUUID(), new BlockPos[] {BlockPos.of(tag.getLong("fishWater")), BlockPos.of(tag.getLong("fishStand"))}); ClaudeMod.LOGGER.info("[Claude life] the fishing spot {} back from his saved state", BlockPos.of(tag.getLong("fishWater")).toShortString()); }
-              else if (fs != null && tag != null && (!tag.contains("fishWater") || tag.getLong("fishWater") != fs[0].asLong())) { tag.putLong("fishWater", fs[0].asLong()); tag.putLong("fishStand", fs[1].asLong()); PlayerProfile.setMine(player, tag); } }
+              else if (fs != null && tag != null && (!tag.contains("fishWater") || tag.getLong("fishWater") != fs[0].asLong())) { tag.putLong("fishWater", fs[0].asLong()); tag.putLong("fishStand", fs[1].asLong()); PlayerProfile.setMine(g, tag); } }
             if (tag != null) { var srch = g.attempts.counters; int srchT = srch.getOrDefault("searchT", 0), srchP = srch.getOrDefault("searchF", 0); // and what his searching for animals has shown (a relaunch priced the next search as one never tried, live 20:19 12-05)
               if (searchBack.add(g.getUUID())) { if (tag.getInt("searchT") > 0) { srch.merge("searchT", tag.getInt("searchT"), Integer::sum); srch.merge("searchF", tag.getInt("searchF"), Integer::sum); srch.merge("searchD", tag.getInt("searchD"), Integer::sum); ClaudeMod.LOGGER.info("[Claude life] his search for animals so far ({} s of legs, {} food points found) back from his saved state", tag.getInt("searchT") / 20, tag.getInt("searchF")); } }
-              else if (tag.getInt("searchT") != srchT || tag.getInt("searchF") != srchP) { tag.putInt("searchT", srchT); tag.putInt("searchF", srchP); tag.putInt("searchD", srch.getOrDefault("searchD", 0)); PlayerProfile.setMine(player, tag); } }
+              else if (tag.getInt("searchT") != srchT || tag.getInt("searchF") != srchP) { tag.putInt("searchT", srchT); tag.putInt("searchF", srchP); tag.putInt("searchD", srch.getOrDefault("searchD", 0)); PlayerProfile.setMine(g, tag); } }
             if (tag != null) { // and the bridges he's laid, so they come down even after a relaunch (two 40-block dirt lines across the sea were orphaned by one)
                 if (bridgeBlocks == null && tag.contains("bridges")) { for (long l : tag.getLongArray("bridges")) bridgeBlocks().add(BlockPos.of(l)); ClaudeMod.LOGGER.info("[Claude life] {} bridge block(s) back from his saved state", bridgeBlocks().size()); }
-                else if (bridgeBlocks != null) { long[] arr = bridgeBlocks().stream().mapToLong(BlockPos::asLong).sorted().toArray(); if (!java.util.Arrays.equals(arr, tag.getLongArray("bridges"))) { tag.putLongArray("bridges", arr); PlayerProfile.setMine(player, tag); } }
+                else if (bridgeBlocks != null) { long[] arr = bridgeBlocks().stream().mapToLong(BlockPos::asLong).sorted().toArray(); if (!java.util.Arrays.equals(arr, tag.getLongArray("bridges"))) { tag.putLongArray("bridges", arr); PlayerProfile.setMine(g, tag); } }
             }
         }
         if (g.tickCount % 100 == 47) lowFoodSay(g, player, onTheirOrder || g.staying);
@@ -1602,7 +1602,7 @@ public final class ClaudeLife {
                 if (g.tasks.size() > q0 || g.tasks.stream().anyMatch(t -> t instanceof Task.Place pl && g.house.touches(pl.pos()))) { if (g.tasks.size() > q0) ClaudeMod.LOGGER.info("[Claude life] night at his house at {} ({}): the shell and the bed back in their cells first, {} task(s)", g.house.centre().toShortString(), g.house.stage(level), g.tasks.size() - q0); return; }
                 ClaudeMod.LOGGER.info("[Claude life] night at his house at {} ({}): nothing to patch it with ({}), the bed where he stands", g.house.centre().toShortString(), g.house.stage(level), g.house.missing);
             }
-            BlockPos home0 = g.getTarget() instanceof ServerPlayer sp0 ? PlayerProfile.baseOrigin(sp0) : null;
+            BlockPos home0 = g.getTarget() instanceof ServerPlayer sp0 ? PlayerProfile.baseOrigin(g) : null;
             if (home0 != null && !level.canSeeSky(g.blockPosition()) && inHisMine(g, g.blockPosition()) && home0.distSqr(g.blockPosition()) > 6 * 6 && home0.distSqr(g.blockPosition()) < 96 * 96) { // (only down his mine: out in the open at night he sleeps where he is, not a 54-block walk home through the mobs) // he has a house: the bed goes in it, never down his mine (the user: a bed in the stairs, blocking them)
                 if (g.tasks.stream().noneMatch(t -> t instanceof Task.GoTo gt && gt.pos().equals(home0))) { g.tasks.addFirst(new Task.GoTo(home0, 1.5)); ClaudeMod.LOGGER.info("[Claude life] night: home to his house at {} to sleep, not a bed in the mine", home0.toShortString()); }
                 return;
@@ -2759,7 +2759,7 @@ public final class ClaudeLife {
                         if (nightHuntNo(g, level)) return "failed: it's night and I've nothing proper to fight with or wear; no wandering the open for " + animal + " now, shelter till morning (dig in) and look at first light";
                         { String no = searchNightNo(g, level); if (no != null) return no; } // (iron+ and fed: otherwise no hunting at night; priced as the search it is, not a 30 s job)
                         BlockPos seen = animalsSeen().get(g.getUUID()); if (seen != null && level.isLoaded(seen) && seen.getY() < level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, seen.getX(), seen.getZ()) - 3) seen = null; // (a cave spot is no pasture: the chicken 60 down was saved as one)
-                        if (seen != null && seen.distSqr(g.blockPosition()) <= 24 * 24) { animalsSeen().remove(g.getUUID()); dropSavedAnimals(player); ClaudeMod.LOGGER.info("[Claude skill] collect {}: none at {} where he saw animals: that spot is off his mind (ClaudeLife collect)", animal, seen.toShortString()); seen = null; } // (there, and none in sight: they've gone)
+                        if (seen != null && seen.distSqr(g.blockPosition()) <= 24 * 24) { animalsSeen().remove(g.getUUID()); dropSavedAnimals(g); ClaudeMod.LOGGER.info("[Claude skill] collect {}: none at {} where he saw animals: that spot is off his mind (ClaudeLife collect)", animal, seen.toShortString()); seen = null; } // (there, and none in sight: they've gone)
                         // the spot he last found animals at: there first (sheep 180 blocks north fed him once; a blind sweep walked 500 blocks past them)
                         int tripCap = g.getFoodData().getFoodLevel() <= 10 || g.getHealth() <= 6 ? 96 : count <= 8 ? 128 : 400; /* (a small top-up isn't worth a 250-block walk to where some animals once were: 6 beef for his kit sent him 253 blocks) */ // hungry or hurt: the animals round here, not a 250-block sprint back to where some were (it took his food from 13 to 6 at 3 health, and night came down on him on the way)
                         if (seen != null && seen.distSqr(g.blockPosition()) > 48 * 48 && seen.distSqr(g.blockPosition()) <= (long) tripCap * tripCap && Math.abs(g.tickCount - animalsTripTick().getOrDefault(g.getUUID(), -100000)) > 20 * 240) {
@@ -2822,7 +2822,7 @@ public final class ClaudeLife {
                     herd.sort(Comparator.comparingDouble(walk0::applyAsDouble)); // (by the walk, as picked)
                     int n = Math.min(16, herd.size()); // the whole herd in sight, not four of it (the user: "look how many animals are around him, he should kill all of them"): one trip stocks him up
                     if (herd.size() > n) animalsSeen().put(g.getUUID(), herd.get(n).blockPosition().immutable()); // a player remembers where animals are left (one he doesn't kill)
-                    else if (animalsSeen().remove(g.getUUID()) != null | dropSavedAnimals(player)) ClaudeMod.LOGGER.info("[Claude skill] collect {}: the whole herd taken here, no animal spot kept (ClaudeLife collect)", animal); // (the spot of a herd he wiped out sent him 321 blocks to an empty field, live 07:32 11-07)
+                    else if (animalsSeen().remove(g.getUUID()) != null | dropSavedAnimals(g)) ClaudeMod.LOGGER.info("[Claude skill] collect {}: the whole herd taken here, no animal spot kept (ClaudeLife collect)", animal); // (the spot of a herd he wiped out sent him 321 blocks to an empty field, live 07:32 11-07)
                     if (animal.equals("hoglin")) huntRock(g, level, target); // (the rock for his tower and its cup first, in the Nether: stage 2723)
                     if (!(animal.equals("hoglin") && hoglinTowerWalk(g, herd.get(0))) && g.distanceTo(herd.get(0)) > 24) g.tasks.add(new Task.GoTo(herd.get(0).blockPosition(), 6)); // a way off: the walk first
                     else if (!g.hasLineOfSight(herd.get(0)) && Math.abs(herd.get(0).getY() - g.getY()) > 3) { g.tasks.add(new Task.GoTo(herd.get(0).blockPosition(), 2)); ClaudeMod.LOGGER.info("[Claude skill] collect {}: the {} {} up/down past the rock, out of his sight: the walk there first, then the hunt (ClaudeLife collect)", target, animal, (int) Math.abs(herd.get(0).getY() - g.getY())); } // (out of sight past 3 up/down the fight lets prey go in 3 s: live 08:08 11-10, the kit priced it 22 walk, the Attack went in bare, 'leaving it', a 472 s search and 47 min with no kill; stage 1383)
@@ -4227,7 +4227,7 @@ public final class ClaudeLife {
                 List<BlockPos> all = new ArrayList<>(); all.addAll(beds); all.addAll(chests); all.addAll(furnaces); all.addAll(tables);
                 int sx = 0, sy = 0, sz = 0; for (BlockPos p : all) { sx += p.getX(); sy += p.getY(); sz += p.getZ(); }
                 BlockPos origin = new BlockPos(Math.floorDiv(sx, all.size()), Math.floorDiv(sy, all.size()), Math.floorDiv(sz, all.size()));
-                PlayerProfile.setBaseOrigin(player, origin);
+                PlayerProfile.setBaseOrigin(g, origin);
                 for (BlockPos p : all) g.myStations.add(p.immutable());
                 for (BlockPos p : chests) if (!g.storageChests.contains(p)) g.storageChests.add(p.immutable());
                 if (!beds.isEmpty()) { try { g.tasks.add(new Task.GoTo(beds.get(0), 2)); g.tasks.add(new Task.UseDoor(beds.get(0).immutable(), true)); } catch (Exception e) { ClaudeMod.LOGGER.warn("[Claude life] couldn't set his respawn at the adopted bed: {}", e.toString()); } }
@@ -4241,7 +4241,7 @@ public final class ClaudeLife {
                 ItemStack seeds = g.inventory.find(t -> t.getItem() instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock() instanceof net.minecraft.world.level.block.CropBlock);
                 if (seeds.isEmpty()) return "failed: no seeds (break grass to find wheat seeds)";
                 Item seed = seeds.getItem();
-                BlockPos center = PlayerProfile.baseOrigin(player) != null ? PlayerProfile.baseOrigin(player) : g.blockPosition();
+                BlockPos center = PlayerProfile.baseOrigin(g) != null ? PlayerProfile.baseOrigin(g) : g.blockPosition();
                 List<BlockPos> spots = findAll(level, center, 10, b -> b.is(Blocks.GRASS_BLOCK) || b.is(Blocks.DIRT), 40);
                 spots.removeIf(b -> !level.getBlockState(b.above()).isAir());
                 int n = Math.min(Math.min(count, 8), Math.min(seeds.getCount(), spots.size()));
@@ -5102,7 +5102,7 @@ public final class ClaudeLife {
                     return "putting my things in my storage at " + sc.toShortString();
                 }
                 if (!g.commandActive && g.inventory.count(t -> t.is(Items.DIAMOND) || t.is(Items.EMERALD) || t.is(Items.IRON_INGOT) || t.is(Items.RAW_IRON) || t.is(Items.GOLD_INGOT) || t.is(Items.RAW_GOLD) || t.is(Items.COPPER_INGOT) || t.is(Items.RAW_COPPER) || t.is(Items.LAPIS_LAZULI) || t.is(Items.REDSTONE) || t.is(Items.OBSIDIAN) || t.is(Items.ENDER_PEARL) || t.is(Items.BLAZE_ROD)) == 0) { dumpJunk(g); return "my storage is full and nothing on me is worth the walk home: tossed the spare cobble and junk instead"; } // (a 240-block trip to your chest with a pack of cobble)
-                BlockPos home = PlayerProfile.baseOrigin(player);
+                BlockPos home = PlayerProfile.baseOrigin(g);
                 if (home == null) return "failed: you have no place yet (build_my_place first)";
                 { String dark = nightOutsideNo(g, level, home); if (dark != null && !g.commandActive) return "failed: not carrying my things up to the house in the dark ungeared; they stay on me till morning"; } // (a store trip up his stairs at night walked him into five zombies at his door: dead)
                 BlockPos chest = findContainer(level, home, 4);
@@ -5194,7 +5194,7 @@ public final class ClaudeLife {
                     return addStorageRow(g, level, store) ? "adding a double chest on top of the storage" : "failed: the storage is already 3 double chests high (or there's no room on top)";
                 }
                 if (item instanceof net.minecraft.world.item.BlockItem bi && bi.getBlock() instanceof DoorBlock) {
-                    BlockPos hut = g.projectOrigin != null ? g.projectOrigin : PlayerProfile.baseOrigin(player);
+                    BlockPos hut = g.projectOrigin != null ? g.projectOrigin : PlayerProfile.baseOrigin(g);
                     if (hut == null) return "failed: no hut to put a door on";
                     Direction front = g.projectOrigin != null
                             ? Direction.getNearest(theirOr(g, player).getX() - hut.getX(), 0, theirOr(g, player).getZ() - hut.getZ())
@@ -5258,8 +5258,8 @@ public final class ClaudeLife {
                     if (g.mineFace != null) { queueRouteToMine(g, level); return "heading to my mine at " + g.mineFace.toShortString(); }
                     return "failed: i don't have a mine (no entrance remembered)";
                 }
-                if ((target.contains("base") || target.contains("home")) && PlayerProfile.baseOrigin(player) != null) {
-                    g.tasks.add(new Task.GoTo(PlayerProfile.baseOrigin(player), 3));
+                if ((target.contains("base") || target.contains("home")) && PlayerProfile.baseOrigin(g) != null) {
+                    g.tasks.add(new Task.GoTo(PlayerProfile.baseOrigin(g), 3));
                     return "heading to the base";
                 }
                 if ("near_them".equals(st.where())) com.claudemod.entity.life.Whereabouts.lookFor(g, player); // ("come here": a look round for them first, never a walk to where they stood a minute ago with them in plain sight)
@@ -7583,7 +7583,7 @@ public final class ClaudeLife {
     // ---- the farm as one plan (2026-10-29) ----
     /** A flat dirt-or-grass plot for the farm near home: a grid within 24 of his house (else the base origin, else the mine entrance), the nearest that fits, its gate side toward home. */
     public static com.claudemod.entity.life.FarmBlueprint farmChooseSite(ClaudeEntity g, ServerPlayer player, ServerLevel level, int plots) {
-        BlockPos home = g.house != null ? g.house.centre() : PlayerProfile.baseOrigin(player) != null ? PlayerProfile.baseOrigin(player) : bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.outside() : g.stairStart != null ? g.stairStart : g.blockPosition();
+        BlockPos home = g.house != null ? g.house.centre() : PlayerProfile.baseOrigin(g) != null ? PlayerProfile.baseOrigin(g) : bpMode(g) && g.blueprint != null && !g.blueprint.isEmpty() ? g.blueprint.outside() : g.stairStart != null ? g.stairStart : g.blockPosition();
         com.claudemod.entity.life.FarmBlueprint best = null; double bd = Double.MAX_VALUE; String bestWhy = ""; List<BlockPos> waters = BasePlan.waters(level, home, 44);
         for (int dx = -24; dx <= 24; dx += 2) for (int dz = -24; dz <= 24; dz += 2) {
             int x = home.getX() + dx, z = home.getZ() + dz;
@@ -10265,7 +10265,7 @@ public final class ClaudeLife {
     private static BlockPos nearestBuild(ClaudeEntity g, ServerPlayer player, BlockPos at, int within) {
         List<BlockPos> builds = new ArrayList<>();
         if (g.projectOrigin != null) builds.add(g.projectOrigin);
-        if (PlayerProfile.baseOrigin(player) != null) builds.add(PlayerProfile.baseOrigin(player));
+        if (PlayerProfile.baseOrigin(g) != null) builds.add(PlayerProfile.baseOrigin(g));
         if (bed(player) != null) builds.add(bed(player));
         BlockPos best = null;
         double bestD = within * within;
@@ -10280,7 +10280,7 @@ public final class ClaudeLife {
         { var o9 = com.claudemod.entity.life.BaseChoice.ownerOf(g, p); if (o9 != null && o9.dim().equals(g.level().dimension().location().toString())) return true; } // someone's chest, furnace, table or bed on his book (placed by them, by their bed, seen in use): theirs, from any session
         if (overworld && houseMode(g) && g.house != null && g.house.offBox(p) == 0 && com.claudemod.entity.life.Owners.at(g.level(), p) == null) return false; // his own house: the pass swaps wrong blocks and clears the room (the base origin's zone is the house now). Its whole footprint, not only its plan's cells: the land its build clears in its rooms is no cell of the plan, and the zone round its middle read his own roof tower's log there as "part of their build", the dig refused round after round (live 17:51-18:09 12-12 World 20; stage 2313)
         BlockPos proj = g.projectOrigin != null && (g.projectDim == null ? overworld : g.projectDim.equals(com.claudemod.entity.life.PortalMap.dim(g.level()))) ? g.projectOrigin : null;
-        for (BlockPos o : new BlockPos[] {proj, overworld ? PlayerProfile.baseOrigin(player) : null}) {
+        for (BlockPos o : new BlockPos[] {proj, overworld ? PlayerProfile.baseOrigin(g) : null}) {
             if (o != null && Math.abs(p.getX() - o.getX()) <= 2 && Math.abs(p.getZ() - o.getZ()) <= 2
                     && p.getY() >= o.getY() - 1 && p.getY() <= o.getY() + 3) return true;
         }
@@ -10637,7 +10637,7 @@ public final class ClaudeLife {
         List<BlockPos> bases = new ArrayList<>();
         if (g.projectOrigin != null) bases.add(g.projectOrigin);
         if (g.getTarget() instanceof ServerPlayer owner) {
-            if (PlayerProfile.baseOrigin(owner) != null) bases.add(PlayerProfile.baseOrigin(owner));
+            if (PlayerProfile.baseOrigin(g) != null) bases.add(PlayerProfile.baseOrigin(g));
             if (bed(owner) != null) bases.add(bed(owner));
             if (com.claudemod.entity.life.Owners.at(g.level(), pos) != null) return true;
         }
@@ -11445,10 +11445,10 @@ public final class ClaudeLife {
     }
 
     /** The saved animal spot off his saved state too (else the minute's restore puts it straight back). True if there was one. */
-    static boolean dropSavedAnimals(ServerPlayer player) {
-        var tag = player == null ? null : PlayerProfile.mine(player);
+    static boolean dropSavedAnimals(ClaudeEntity g) {
+        var tag = PlayerProfile.mine(g);
         if (tag == null || !tag.contains("animals")) return false;
-        tag.remove("animals"); PlayerProfile.setMine(player, tag); return true;
+        tag.remove("animals"); PlayerProfile.setMine(g, tag); return true;
     }
 
     /** Down his mine at night with a meal on him: his food trip waits for first light (the user: "at night already in his mine: work on, food trip at dawn"; by the clock, as the night rule reads it). Out of meals, the food is the job now. Stages 1906, 1909. */
@@ -14374,7 +14374,7 @@ public final class ClaudeLife {
         if (h == null) {
             h = hbChooseSite(g, player, level);
             if (h == null) { com.claudemod.entity.life.BaseChoice.noSite(g); return "failed: no flat spot for a house within 48 of my mine (trees near, away from their builds)"; }
-            g.house = h; PlayerProfile.setBaseOrigin(player, h.centre()); // (the legacy origin follows the house: storage, protection and the planner's "your place" read it)
+            g.house = h; PlayerProfile.setBaseOrigin(g, h.centre()); // (the legacy origin follows the house: storage, protection and the planner's "your place" read it)
             ClaudeMod.LOGGER.info("[Claude life] house site chosen: {} ({} from the mine entrance)", h, g.blueprint != null && !g.blueprint.isEmpty() ? (int) Math.sqrt(h.centre().distSqr(g.blueprint.entrance)) : -1);
             g.noteDoing("picked the spot for my house at " + h.centre().toShortString());
         }
@@ -14600,7 +14600,7 @@ public final class ClaudeLife {
                 if (onto >= apart) { h = on; spec = on.design; plan = com.claudemod.entity.life.BuildSpec.compile(spec); sz = plan.size(); } } }
             if (h == null) { com.claudemod.entity.life.BaseChoice.noSite(g); return "failed: no ground for a " + sz[0] + "x" + sz[2] + " house within 48 of " + (around.equals(g.blockPosition()) ? "me" : "my mine") + " (dry, within 3 of level, clear of my mine and their builds)"; }
             if (g.blueprint != null && !g.blueprint.isEmpty()) { List<BlockPos> his = new ArrayList<>(); for (BlockPos q : h.plan().keySet()) if (g.blueprint.touches(q)) his.add(q); if (!his.isEmpty()) { h.leave(his); ClaudeMod.LOGGER.info("[Claude design] his house at {}: {} cell(s) of its plan are his mine's own (its arch, its walk): the mine keeps them (ClaudeLife.hbDesigned)", h.corner.toShortString(), his.size()); } }
-            g.house = h; PlayerProfile.setBaseOrigin(player, h.centre());
+            g.house = h; PlayerProfile.setBaseOrigin(g, h.centre());
             ClaudeMod.LOGGER.info("[Claude design] his house, for this site ({}): {} wide {} deep {} tall, {} blocks, palette {}; at {} facing {} (ClaudeLife.hbDesigned)", site, sz[0], sz[2], sz[1], plan.blocks(), spec.get("palette"), h.corner.toShortString(), h.facing.getName());
             g.noteDoing("designed my house for this spot (" + site.biome().replace('_', ' ') + ", " + site.wood().replace('_', ' ') + "): " + sz[0] + "x" + sz[2] + " at " + h.centre().toShortString());
         }
@@ -15878,12 +15878,12 @@ public final class ClaudeLife {
     private static String buildBase(ClaudeEntity g, ServerPlayer player) {
         ServerLevel level = ((ServerLevel) g.level());
         if (houseMode(g)) return hbBuild(g, player, level, g.lastStep == null ? new Skills.Step("build_my_place", "", 1) : g.lastStep);
-        BlockPos origin = PlayerProfile.baseOrigin(player);
+        BlockPos origin = PlayerProfile.baseOrigin(g);
         BlockPos anchor = bed(player) != null ? bed(player) : theirOr(g, player);
         if (origin == null || Math.sqrt(origin.distSqr(anchor)) > 80) {
             origin = pickBaseSite(level, player);
             if (origin == null) return "failed: no flat open spot near them to build on (try build_here somewhere flatter)";
-            PlayerProfile.setBaseOrigin(player, origin);
+            PlayerProfile.setBaseOrigin(g, origin);
         }
         BlockPos bed = bed(player);
         Direction front = bed == null ? Direction.NORTH : Direction.getNearest(bed.getX() - origin.getX(), 0, bed.getZ() - origin.getZ());
@@ -16399,7 +16399,7 @@ public final class ClaudeLife {
             boolean job = !g.playerGoal.isBlank() && !g.playerGoal.startsWith("done");
             if (baseChoice(g, player, level)) { if (g.house != null && !BaseYard.building(g, level)) BaseYard.yardOnly(g, player, level); return; } // (its yard put right all the same: his walk's way in and out; rehearsal s1-d779, stage 2234) // no house, or one not finished: where he bases is his own priced choice (it was "their job comes first: no new house", a lock: World 19's whole run out of mine nooks, the user 12-11)
             hbUpkeep(g, player, level, job); BaseYard.round(g, player, level); return; } // (and his grounds: a crater filled, the trees off his house, the grove, his storage room)
-        BlockPos o = PlayerProfile.baseOrigin(player);
+        BlockPos o = PlayerProfile.baseOrigin(g);
         BlockPos pbed = bed(player);
         Direction front = pbed == null || o == null ? Direction.NORTH : Direction.getNearest(pbed.getX() - o.getX(), 0, pbed.getZ() - o.getZ());
         boolean stoneAge = g.inventory.count(x -> (x.getItem() instanceof net.minecraft.world.item.SwordItem && !x.is(Items.WOODEN_SWORD))) > 0 && Kit.food(g) >= 2;
@@ -18035,7 +18035,7 @@ public final class ClaudeLife {
     static String handsFacts(ClaudeEntity g) { String w = Hands.describe(g) + com.claudemod.entity.life.Refusals.describe(g), m = Knowledge.modsLine(), s = Hands.inSight(g), th = Errand.theirsLine(g); return (w.isEmpty() ? "" : w + "\n") + (s.isEmpty() ? "" : s + "\n") + (th.isEmpty() ? "" : th + "\n") + (m == null ? "" : m); }
     public static String situation(ClaudeEntity g, ServerPlayer player) {
         BlockPos bed = bed(player);
-        BlockPos home = PlayerProfile.baseOrigin(player);
+        BlockPos home = PlayerProfile.baseOrigin(g);
         ItemStack weapon = g.inventory.find(s -> s.getItem() instanceof net.minecraft.world.item.SwordItem || s.getItem() instanceof net.minecraft.world.item.AxeItem);
         String urgent = "";
         if ((g.getHealth() <= 8 && g.getFoodData().getFoodLevel() < 18) || (g.getFoodData().getFoodLevel() <= 6 && foodToEat(g, true) == null)) /* (starving with nothing to eat is urgent at any health: food 3 and the plans went to the ruined portal and a 292-block lava walk) */

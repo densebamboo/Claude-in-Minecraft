@@ -89,7 +89,7 @@ final class Api implements Mind.Talk {
     private JsonObject body() {
         JsonObject b = new JsonObject(); b.addProperty("model", Config.MIND_MODEL.get()); b.addProperty("max_tokens", 16000);
         JsonObject hour = new JsonObject(); hour.addProperty("type", "ephemeral"); hour.addProperty("ttl", "1h"); b.add("cache_control", hour);
-        JsonObject sys = new JsonObject(); sys.addProperty("type", "text"); sys.addProperty("text", Tools.system()); sys.add("cache_control", hour.deepCopy()); JsonArray s = new JsonArray(); s.add(sys); b.add("system", s);
+        JsonObject sys = new JsonObject(); sys.addProperty("type", "text"); sys.addProperty("text", Tools.system(m.g.getGameProfile().getName())); sys.add("cache_control", hour.deepCopy()); JsonArray s = new JsonArray(); s.add(sys); b.add("system", s);
         JsonObject th = new JsonObject(); th.addProperty("type", "adaptive"); th.addProperty("display", "summarized"); b.add("thinking", th);
         JsonObject oc = new JsonObject(); oc.addProperty("effort", Config.MIND_EFFORT.get()); b.add("output_config", oc);
         b.add("tools", Tools.schemas()); b.add("messages", messages.deepCopy());

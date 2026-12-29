@@ -416,7 +416,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (isChangingDimension()) { crossed = true; hasChangedDimension(); } // (his game says so as it gets there)
         setJumping(false); waits = true; try { doTick(); } finally { waits = false; }
     }
-    @Override public void tick() { owned(() -> { ran = isSprinting(); crept = isShiftKeyDown(); ticks(); }); }
+    @Override public void tick() { ClaudeMod.as(getGameProfile().getName(), () -> owned(() -> { ran = isSprinting(); crept = isShiftKeyDown(); ticks(); })); }
     private void ticks() {
         if (!level().isClientSide) { if (loading()) return; ticked = server.getTickCount(); }
         if (!level().isClientSide && tickCount > ClaudeSpawner.clock) ClaudeSpawner.clock = tickCount;
@@ -1016,7 +1016,7 @@ public class ClaudeEntity extends ServerPlayer {
 
     public void loadMineTest(ServerPlayer owner) { loadMine(owner); } // (tests)
     private void loadMine(ServerPlayer owner) {
-        var mine = PlayerProfile.mine(owner); badParts = false;
+        var mine = PlayerProfile.mine(this); badParts = false;
         if (mine != null) recoverPending = mine.getBoolean("recoverPending"); // (a restart while he waited out the mobs on his drops forgot them: a diamond chestplate despawned; read with no mine too)
         ironSetMade = mine != null && mine.contains("ironSetMade") ? mine.getBoolean("ironSetMade") : com.claudemod.entity.life.DeathLog.of(this).stream().anyMatch(d -> d.what.contains("iron_chestplate")); // (a save from before the flag: an iron chestplate lost in a death says the set was made)
         if (!recoverPending) for (var d : com.claudemod.entity.life.DeathLog.of(this)) if (d.pending() && d.worth(this)) { recoverPending = true; com.claudemod.ClaudeMod.LOGGER.info("[Claude deaths] a pile still pending on his checklist at {} {} ({}): the run to it is back on after the restart", d.dim, d.at.toShortString(), d.what); break; } // his checklist, not his queue, says what's left lying (live 11:22 11-07: a restart mid-run forgot his Nether pile, gear_up from nothing instead, stage 899)
@@ -1097,7 +1097,7 @@ public class ClaudeEntity extends ServerPlayer {
         if (mine != null) { if (mine.contains("temps")) part("temps", () -> com.claudemod.entity.life.TempLedger.load(this, mine.getCompound("temps"))); else com.claudemod.entity.life.TempLedger.seedFrom(this, serverLevel()); } // his temporary blocks (a save from before the ledger: his old take-down lists)
         if (mine != null && mine.contains("standing")) try { ClaudeLife.loadStanding(this, owner, mine.getCompound("standing")); } // (last: their order goes on from here, with all he knows back)
         catch (Exception e) { badPart("standing", e); com.claudemod.ClaudeMod.LOGGER.warn("[Claude command] couldn't read what they told him on file: {} (ClaudeEntity.loadMine)", e.toString()); }
-        if (badParts) PlayerProfile.keepBad(owner);
+        if (badParts) PlayerProfile.keepBad(this);
     }
 
     /** His mine in progress (his inventory and position are saved by the game, like any player's). */
@@ -1165,12 +1165,12 @@ public class ClaudeEntity extends ServerPlayer {
         mine.put("signs", com.claudemod.entity.life.Perception.saveSigns(this)); // the hazards he saw (spawners, the deep dark...), kept across a relaunch
         mine.putLongArray("deaths", ClaudeLife.deathSpotsFor(this)); // where he's died: the den rules need it across a relaunch
         var ls = new net.minecraft.nbt.ListTag(); for (String l : ClaudeLife.lessonsFor(this)) ls.add(net.minecraft.nbt.StringTag.valueOf(l)); mine.put("lessons", ls); // and what he's learned
-        var before = PlayerProfile.mine(owner); if (before != null && before.contains("animals")) mine.putLong("animals", before.getLong("animals"));
+        var before = PlayerProfile.mine(this); if (before != null && before.contains("animals")) mine.putLong("animals", before.getLong("animals"));
         if (before != null && before.contains("fishWater") && before.contains("fishStand")) { mine.putLong("fishWater", before.getLong("fishWater")); mine.putLong("fishStand", before.getLong("fishStand")); } // and the water he fished (ClaudeLife keeps those keys up to date)
         if (before != null && before.contains("searchT")) { mine.putInt("searchT", before.getInt("searchT")); mine.putInt("searchF", before.getInt("searchF")); } // and his record of searching for animals
         if (before != null && before.contains("bridges")) mine.putLongArray("bridges", before.getLongArray("bridges")); // and his bridges still to take down (ClaudeLife keeps that key up to date) // and where the animals were (ClaudeLife keeps that key up to date)
-        PlayerProfile.setMine(owner, mine);
-        PlayerProfile.setInventory(owner, null); // ponytail: inventory now lives in his player data; just saves the profile
+        PlayerProfile.setMine(this, mine);
+        PlayerProfile.setInventory(this, null); // ponytail: inventory now lives in his player data; just saves the profile
     }
 
     /** After a respawn (a new player object): keep what he knew. */

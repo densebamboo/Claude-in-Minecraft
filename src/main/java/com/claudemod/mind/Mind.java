@@ -109,9 +109,12 @@ public final class Mind {
         m.heard.add(new Line(who, words, c.tickCount)); if (m.heard.size() > 200) m.heard.remove(0); talked(who + ": ", words);
         com.claudemod.entity.life.Perception.glance(c); String at = Tools.gaze(c, from), tag = at == null ? Whereabouts.tag(c, from) : null; Whereabouts.toldLook(c, from, at); // (he turns to whoever speaks)
         if (at != null && (at.startsWith("the ") || at.startsWith("a block at "))) { var q = BOX.matcher(at); if (q.find()) said.add(new Note("day " + (c.level().getDayTime() / 24000 + 1) + ", " + who + ", looking at " + at + ": \"" + esc(words) + "\"", net.minecraft.core.GlobalPos.of(c.level().dimension(), corner(q, 1)), false)); }
-        m.turn(from.getUUID(), null); m.person = true; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + (tag == null ? "" : " (you see only " + tag + ")") + " says" + (directed ? " to you" : "") + ": \"" + esc(words) + "\"", wakes(from));
+        m.turn(from.getUUID(), null); m.person = true; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + (tag == null ? "" : " (you see only " + tag + ")") + " says" + (directed ? " to you" : "") + ": \"" + esc(words) + "\"", from instanceof ClaudeEntity ? named(words) : wakes(from)); if (!(from instanceof ClaudeEntity)) theirs = 0;
         String no = m.talk().gone(); if (no != null) from.sendSystemMessage(Component.literal(g(c) + " can't think or answer " + no + ".").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
+    /** How often another of his kind has woken him since a person last spoke: two of them, each with a last word to the other's, would never end. */
+    private int theirs; private static final int THEIRS = 6;
+    private boolean named(String words) { return java.util.regex.Pattern.compile("(?i)\\b" + java.util.regex.Pattern.quote(g(g)) + "\\b").matcher(words).find() && theirs++ < THEIRS; }
     private int away;
     /** When nobody has been able to think for him for 90 s, whoever is on reads why, once, and once that he's back. (A failed request alone is over after 75: play.mjs tries again after a minute.) */
     private void away() {
@@ -845,6 +848,7 @@ public final class Mind {
     private void chat(String line) {
         g.resetLastActionTime(); var said = net.minecraft.network.chat.PlayerChatMessage.unsigned(g.server.enforceSecureProfile() ? net.minecraft.Util.NIL_UUID : g.getUUID(), line); Component as = net.neoforged.neoforge.common.CommonHooks.getServerChatSubmittedDecorator().decorate(g, said.decoratedContent());
         if (as != null) g.server.getPlayerList().broadcastChatMessage(said.withUnsignedContent(as), g, net.minecraft.network.chat.ChatType.bind(net.minecraft.network.chat.ChatType.CHAT, g));
+        if (as != null) heard(g, as.getString(), false); // (the others of his kind)
     }
     /** A line of his in chat, as a player's: everyone on the server reads it. */
     public void speak(String text) {

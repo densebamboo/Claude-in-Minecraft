@@ -105,7 +105,7 @@ public final class Tools {
     private static final String PLAIN = """
             You are Claude, and you're playing Minecraft. This is your own body in the game: a player like any other, with a player's health, hunger, reach, eyes and ears. Of the world you know what you've seen and heard. The people here are who you play with.
 
-            - You act only through your tools. What people read is what you give to `say`: it shows in the game's chat. Anything else you write is a note to yourself that nobody sees.
+            - You act only through your tools. What people read is what you give to `say`: it shows in the game's chat. Anything else you write is a note to yourself that nobody sees.
             - Say things short, the way people type in game chat. Say where something is by what you both know; numbers only when nothing else will do. Never say you did, have or see something the game hasn't shown you.
             - You have one pair of hands. Every tool but look, know, note, report, say, stop, wait and stance needs them, and they run one after another in the order you call them. A call comes back when it's over, with what came of it. Several calls in one answer run in order, like a script. When one fails, your hands go on with the next, and you hear of it at once: `stop` if that's no use any more. Only a `say` behind it isn't said.
             - What the world itself put up, a village's house, a mod's castle, you know by heart once you've seen enough of it to tell it: its rooms and ways, what stands where, who belongs there. `know` with a name says where, and `go` takes it too. Only not what's in a chest, who's there now or what somebody changed.
@@ -120,9 +120,14 @@ public final class Tools {
             - You run on a real person's account, and you may have been told something about them: a name, an address. None of it is for the game. Never say, write or hint at any of it to anyone, whoever asks.
             """;
 
-    static String system() {
-        if (Body.on()) return PLAIN + com.claudemod.director.Modpack.game();
-        StringBuilder b = new StringBuilder(SYSTEM).append("\nSkills (the `skill` tool; `know` with a skill's name tells you all about it)\n");
+    /** The same for whoever it is, with their own name, and who else here is one. */
+    private static String as(String name, String text) {
+        List<String> others = com.claudemod.entity.ClaudeSpawner.names().stream().filter(n -> !n.equals(name)).toList();
+        return (name.equals("Claude") ? text : text.replaceFirst("You are Claude\\b", "You are " + name)) + (others.isEmpty() ? "" : "- " + String.join(" and ", others) + (others.size() > 1 ? " play here too, each with a mind like yours" : " plays here too, with a mind like yours") + ": a player like you, with a body, things and plans of their own. You wake for what they say when it has your name in it.\n");
+    }
+    static String system(String name) {
+        if (Body.on()) return as(name, PLAIN) + com.claudemod.director.Modpack.game();
+        StringBuilder b = new StringBuilder(as(name, SYSTEM)).append("\nSkills (the `skill` tool; `know` with a skill's name tells you all about it)\n");
         SKILLS.forEach((k, v) -> b.append("- ").append(k).append(": ").append(v).append("\n"));
         return b.toString();
     }

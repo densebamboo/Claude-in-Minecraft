@@ -38,6 +38,10 @@ public class Config {
             .comment("If true, Claude joins your world near you a few seconds after you load in.")
             .define("enableSpawn", true);
 
+    public static final ModConfigSpec.ConfigValue<String> MORE_BOTS = BUILDER
+            .comment("More players like Claude, each with a body, a memory and a mind of its own: their names with a comma between them, 3 to 16 letters, digits or _. With mind = session each has a file of its own to come in by, <name in small letters>-mind-session.json beside claude-mind-session.json: one tools/mind/play.mjs for each, with a MIND_HOME of its own.")
+            .define("moreBots", "");
+
     public static final ModConfigSpec.IntValue CHAT_COOLDOWN_SECONDS = BUILDER
             .comment("Minimum seconds between Claude's chat replies (messages in between are answered after).")
             .defineInRange("chatCooldownSeconds", 3, 0, 60);

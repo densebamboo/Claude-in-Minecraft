@@ -23,7 +23,17 @@ import net.neoforged.neoforge.event.server.ServerStartingEvent;
 @Mod(ClaudeMod.MODID)
 public class ClaudeMod {
     public static final String MODID = "claude";
-    public static final Logger LOGGER = LogUtils.getLogger();
+    /** Who of them is at it on this thread, if it's another than Claude: the log's lines are his then. */
+    public static final ThreadLocal<String> WHO = new ThreadLocal<>();
+    public static final Logger LOGGER = whose(LogUtils.getLogger());
+    private static Logger whose(Logger to) {
+        return (Logger) java.lang.reflect.Proxy.newProxyInstance(ClaudeMod.class.getClassLoader(), new Class<?>[] {Logger.class}, (p, m, a) -> {
+            if (a != null && a.length > 0 && a[0] instanceof String s && s.startsWith("[Claude") && WHO.get() != null) { a = a.clone(); a[0] = "[" + WHO.get() + s.substring(7); }
+            try { return m.invoke(to, a); } catch (java.lang.reflect.InvocationTargetException e) { throw e.getCause(); }
+        });
+    }
+    /** That, with the log's lines his. */
+    public static void as(String name, Runnable what) { if (name.equals(com.claudemod.entity.ClaudeEntity.NAME)) { what.run(); return; } String was = WHO.get(); WHO.set(name); try { what.run(); } finally { if (was == null) WHO.remove(); else WHO.set(was); } }
 
     public ClaudeMod(IEventBus modEventBus, ModContainer modContainer) {
         modEventBus.addListener(this::commonSetup);

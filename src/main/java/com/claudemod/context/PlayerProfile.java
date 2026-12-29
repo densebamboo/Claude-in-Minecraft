@@ -43,8 +43,10 @@ public final class PlayerProfile {
 
     private static final Map<UUID, Profile> PROFILES = new ConcurrentHashMap<>();
     /** What he knows and has of the world (his mine, his base): one record of his own, whoever is on. The profiles above are about people. */
-    private static Profile him;
-    private static synchronized Profile him(ServerPlayer any) { if (him == null) { Profile p = new Profile(); loadClaude(any, p); him = p; } return him; }
+    private static final Map<UUID, Profile> HIM = new java.util.HashMap<>();
+    /** Which of those who play here: himself, or, asked with a person, Claude. */
+    private static UUID his(ServerPlayer any) { return any instanceof com.claudemod.entity.ClaudeEntity ? any.getUUID() : com.claudemod.entity.ClaudeSpawner.profile().getId(); }
+    private static synchronized Profile him(ServerPlayer any) { Profile p = HIM.get(his(any)); if (p == null) { p = new Profile(); loadClaude(any, p); HIM.put(his(any), p); } return p; }
 
     private PlayerProfile() {}
 
@@ -137,7 +139,7 @@ public final class PlayerProfile {
         him(player).mine = mine;
     }
 
-    private static Path hisFile(ServerPlayer any) { return file(any, "claude").resolveSibling(com.claudemod.entity.ClaudeSpawner.profile().getId() + "-claude.dat"); }
+    private static Path hisFile(ServerPlayer any) { return file(any, "claude").resolveSibling(his(any) + "-claude.dat"); }
 
     /** His base and mine live in one small NBT file next to the notes, under his own id. */
     private static void saveClaude(ServerPlayer player) {
@@ -166,11 +168,12 @@ public final class PlayerProfile {
     private static void loadClaude(ServerPlayer player, Profile p) {
         Path own = hisFile(player); net.minecraft.nbt.CompoundTag tag = read(own);
         if (tag == null && (tag = read(beside(own, ".old"))) != null) ClaudeMod.LOGGER.warn("[Claude] his memory of this world: from {}, the one saved before it (PlayerProfile.loadClaude)", beside(own, ".old").getFileName());
-        if (tag == null || !tag.getBoolean("his")) {
+        if ((tag == null || !tag.getBoolean("his")) && his(player).equals(com.claudemod.entity.ClaudeSpawner.profile().getId())) { // (the others have only ever had their own)
             List<Path> old = new ArrayList<>();
             try (var all = Files.list(own.getParent())) { all.filter(f -> f.getFileName().toString().endsWith("-claude.dat")).forEach(old::add); } catch (IOException e) { return; } // (no folder yet: a new world)
             old.sort(java.util.Comparator.comparingLong((Path f) -> f.toFile().lastModified()).reversed()); tag = null;
-            for (Path f : old) if ((tag = read(f)) != null) { ClaudeMod.LOGGER.info("[Claude] his memory of this world: from {}, the newest of {} from before it had his own name (PlayerProfile.loadClaude)", f.getFileName(), old.size()); break; }
+            for (Path f : old) if ((tag = read(f)) != null) { if (tag.getBoolean("his")) { tag = null; continue; } // (another one's own)
+                ClaudeMod.LOGGER.info("[Claude] his memory of this world: from {}, the newest of {} from before it had his own name (PlayerProfile.loadClaude)", f.getFileName(), old.size()); break; }
         }
         if (tag == null) return;
         if (tag.contains("base")) p.baseOrigin = BlockPos.of(tag.getLong("base"));
@@ -316,6 +319,6 @@ public final class PlayerProfile {
 
     /** Forget cached profiles when the server stops, so switching worlds loads the right files. */
     public static synchronized void clear() {
-        written(); PROFILES.clear(); him = null;
+        written(); PROFILES.clear(); HIM.clear();
     }
 }

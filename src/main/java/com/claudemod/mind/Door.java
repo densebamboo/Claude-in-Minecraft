@@ -35,6 +35,7 @@ import net.minecraft.server.MinecraftServer;
 
 /**
  * Where a Claude Code session comes in to play him (mind = session): his tools as an MCP server, for one session at a time, to whoever has this start's token.
+ * One server for all who play here, a seat for each: the token says whose.
  * It knows nothing of the world: calls are handed to Session, which takes them on the server's thread, and a call's answer stays open till Session has one.
  *
  * /start   takes the seat: his system text, model and effort. Refused while another session has it. With a body, he has notes of before: he goes on at once.
@@ -73,67 +74,73 @@ final class Door {
     private static final int GUEST = 45; private static long count;
     private static final String BUSY = "Another session is playing him now. Once it has been silent for 15 seconds, whoever calls next gets him.",
         ALONE = "\n\nThe program you run in can't wake you, whatever is said above: once your turn has ended you hear nothing, and stand where you are. So as long as you play, don't end it: with nothing left to do, call `wait`, and again each time it comes back. No call stays open for more than " + GUEST + " seconds: a longer job comes back \"running\" and goes on.";
-    private static final String TOKEN; static { byte[] b = new byte[32]; new SecureRandom().nextBytes(b); TOKEN = Base64.getUrlEncoder().withoutPadding().encodeToString(b); }
-    private static final Queue<In> calls = new ConcurrentLinkedQueue<>(); private static final Set<In> open = ConcurrentHashMap.newKeySet();
-    private static final java.util.Deque<Map<String, String>> answers = new java.util.concurrent.ConcurrentLinkedDeque<>();
-    private static final Queue<String> asked = new ConcurrentLinkedQueue<>();
+    /** By name: whoever plays here. */
+    private static final Map<String, Door> SEATS = new ConcurrentHashMap<>();
+    static Door of(String name) { return SEATS.computeIfAbsent(name, Door::new); }
+    private final String name, token; private boolean told; // (told: the file that says where he comes in is written)
+    private Door(String name) { this.name = name; byte[] b = new byte[32]; new SecureRandom().nextBytes(b); token = Base64.getUrlEncoder().withoutPadding().encodeToString(b); }
+    private final Queue<In> calls = new ConcurrentLinkedQueue<>(); private final Set<In> open = ConcurrentHashMap.newKeySet();
+    private final java.util.Deque<Map<String, String>> answers = new java.util.concurrent.ConcurrentLinkedDeque<>();
+    private final Queue<String> asked = new ConcurrentLinkedQueue<>();
     private static volatile HttpServer http; private static volatile String broken; private static long triedAt;
     /** His own list, for the one that keeps it for him over a shortening (play.mjs): he doesn't read it with every line of it that changes. */
-    static volatile String list; private static volatile String given;
+    volatile String list; private volatile String given;
     /** The one that keeps it has it as it stands: nothing on it is newer than the last beat. */
-    static boolean knows() { return java.util.Objects.equals(list, given); }
+    boolean knows() { return java.util.Objects.equals(list, given); }
     /** Where his diary is, once he's in a world. */
-    static volatile Path diary;
-    private static volatile String player, state = "", early; private static volatile boolean fresh, notes, shortened; private static volatile long beat, ticked, idleAt;
-    private static volatile CompletableFuture<String> next;
-    private Door() { }
+    volatile Path diary;
+    private volatile String player, state = "", early; private volatile boolean fresh, notes, shortened; private volatile long beat, ticked, idleAt;
+    private volatile CompletableFuture<String> next;
 
     // ------------------------------------------------------------------ Session's side, on the server's thread
 
-    static void tick(MinecraftServer server) {
-        ticked = System.nanoTime(); if (http != null || triedAt != 0 && ticked - triedAt < 30e9) return; triedAt = ticked;
-        try { listen(server); broken = null; }
+    void tick(MinecraftServer server) {
+        ticked = System.nanoTime(); if (http != null && told || triedAt != 0 && broken != null && ticked - triedAt < 30e9) return; triedAt = ticked;
+        try { if (http == null) listen(server); tell(); broken = null; }
         catch (IOException | RuntimeException e) { broken = e.getMessage() == null ? e.toString() : e.getMessage(); ClaudeMod.LOGGER.warn("[Claude mind] no session can come in ({}): {}", Config.MIND_LISTEN.get(), broken); }
     }
     /** The next call, in the order he made them: two of one answer can come in crossed, so the last one in is given a moment (60 ms). */
-    static In next() {
+    In next() {
         In first = calls.stream().min(Comparator.comparingLong(i -> i.rpc)).orElse(null); long now = System.nanoTime();
         if (first == null || calls.stream().anyMatch(i -> now - i.at < 60_000_000)) return null;
         calls.remove(first); return first;
     }
     /** A session has just sat down. */
-    static boolean notes() { return notes; }
+    boolean notes() { return notes; }
     /** His conversation has just become a summary. */
-    static boolean shortened() { boolean s = shortened; shortened = false; return s; }
+    boolean shortened() { boolean s = shortened; shortened = false; return s; }
     /** He sat down before the pack's recipes were compared, and they are now: what he was told of it as it stands now, once, if that's any different. */
-    static String late() { String was = early; if (was == null || !com.claudemod.director.Modpack.compared()) return ""; early = null; String now = com.claudemod.director.Modpack.game(); return now.equals(was) ? "" : now; }
-    static boolean fresh() { boolean f = fresh; fresh = false; return f; }
-    static List<String> asked() { List<String> l = new ArrayList<>(); for (String s; (s = asked.poll()) != null; ) l.add(s); return l; }
+    String late() { String was = early; if (was == null || !com.claudemod.director.Modpack.compared()) return ""; early = null; String now = com.claudemod.director.Modpack.game(); return now.equals(was) ? "" : now; }
+    boolean fresh() { boolean f = fresh; fresh = false; return f; }
+    List<String> asked() { List<String> l = new ArrayList<>(); for (String s; (s = asked.poll()) != null; ) l.add(s); return l; }
     /** The calls of the answer this one was in, {id: tool}; null while he's still writing it. */
-    static Map<String, String> with(String id) { for (var a : answers) if (a.containsKey(id)) return a; return null; }
+    Map<String, String> with(String id) { for (var a : answers) if (a.containsKey(id)) return a; return null; }
     /** His turn is over: he waits for the next thing. */
-    static boolean waiting() { var n = next; if (n != null && !n.isDone()) idleAt = System.nanoTime(); return idleAt != 0 && System.nanoTime() - idleAt < 3e9; }
-    static boolean wake(String text) { var n = next; return n != null && n.complete(text); }
+    boolean waiting() { var n = next; if (n != null && !n.isDone()) idleAt = System.nanoTime(); return idleAt != 0 && System.nanoTime() - idleAt < 3e9; }
+    boolean wake(String text) { var n = next; return n != null && n.complete(text); }
     /** Every call still open is over, with these words. */
-    static void drop(String why) { calls.clear(); for (In i : open) i.reply(why, true); }
-    static String gone() {
+    void drop(String why) { calls.clear(); for (In i : open) i.reply(why, true); }
+    String gone() {
         return broken != null ? "now: his tool server can't listen at " + Config.MIND_LISTEN.get() + " (" + broken + ")" : player == null || System.nanoTime() - beat > 15e9 ? "now: no session is playing him" : state.isEmpty() ? null : "now: " + state;
     }
 
     // ------------------------------------------------------------------ the server
 
-    private static Path file() { return net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().resolve("claude-mind-session.json"); }
+    private Path file() { return net.neoforged.fml.loading.FMLPaths.GAMEDIR.get().resolve(com.claudemod.entity.life.LearnedStore.slug(name) + "-mind-session.json"); }
+    /** Where he comes in, and with what: for whoever runs his mind. */
+    private void tell() throws IOException {
+        var a = http.getAddress(); String h = a.getAddress().getHostAddress(); JsonObject o = new JsonObject(); o.addProperty("url", "http://" + (h.contains(":") ? "[" + h + "]" : h) + ":" + a.getPort()); o.addProperty("token", token);
+        com.claudemod.entity.life.LearnedStore.own(file()); Files.writeString(file(), o.toString()); told = true;
+        ClaudeMod.LOGGER.info("[Claude mind] a session can come in at {} (the token is in {})", o.get("url").getAsString(), file().getFileName());
+    }
     private static void listen(MinecraftServer server) throws IOException {
         String at = Config.MIND_LISTEN.get().trim(); int colon = at.lastIndexOf(':'); if (colon < 1) throw new IOException("mindListen is host:port");
         String host = at.substring(0, colon); int port = Integer.parseInt(at.substring(colon + 1)); InetAddress a = host.equals("private") ? own() : InetAddress.getByName(host);
         if (!a.isLoopbackAddress() && !a.isSiteLocalAddress()) throw new IOException(host + " isn't this machine alone or a private network");
-        HttpServer s = HttpServer.create(new InetSocketAddress(a, port), 0); s.setExecutor(Executors.newVirtualThreadPerTaskExecutor()); s.createContext("/", Door::handle);
-        JsonObject o = new JsonObject(); o.addProperty("url", "http://" + (a.getHostAddress().contains(":") ? "[" + a.getHostAddress() + "]" : a.getHostAddress()) + ":" + s.getAddress().getPort()); o.addProperty("token", TOKEN);
-        com.claudemod.entity.life.LearnedStore.own(file());
-        Files.writeString(file(), o.toString()); s.start(); http = s;
-        ClaudeMod.LOGGER.info("[Claude mind] a session can come in at {} (the token is in {})", o.get("url").getAsString(), file().getFileName());
+        HttpServer s = HttpServer.create(new InetSocketAddress(a, port), 0); s.setExecutor(Executors.newVirtualThreadPerTaskExecutor()); s.createContext("/", Door::enter);
+        s.start(); http = s;
         Thread w = new Thread(() -> { while (http == s) { if (server.isStopped()) { shut(); return; } // (its own thread would keep the game from closing)
-            if (System.nanoTime() - ticked > 10e9) for (In i : calls) if (!i.name.equals("wait") && calls.remove(i)) i.reply("failed: you aren't in the game now (nobody is on, or it's paused). " + i.rest("End your turn: you'll be woken when you're back."), true);
+            for (Door d : SEATS.values()) if (System.nanoTime() - d.ticked > 10e9) for (In i : d.calls) if (!i.name.equals("wait") && d.calls.remove(i)) i.reply("failed: you aren't in the game now (nobody is on, or it's paused). " + i.rest("End your turn: you'll be woken when you're back."), true);
             try { Thread.sleep(1000); } catch (InterruptedException e) { return; } } }, "Claude mind door"); w.setDaemon(true); w.start();
     }
     private static InetAddress own() throws IOException {
@@ -141,15 +148,23 @@ final class Door {
         throw new IOException("this machine has no address on a private network");
     }
     /** Nobody comes in any more (the setting changed, or the server is stopping). */
-    static synchronized void shut() {
-        HttpServer s = http; if (s == null) return; http = null; triedAt = 0; player = null; /* (whoever sits down when it opens again begins afresh) */ var n = next; if (n != null) n.cancel(false); s.stop(1);
+    static synchronized void shut() { SEATS.values().forEach(Door::leave); }
+    /** This seat is closed: he left the game, or another mind has him. The others go on. */
+    void leave() { synchronized (Door.class) {
+        told = false; player = null; /* (whoever sits down when it opens again begins afresh) */ var n = next; if (n != null) n.cancel(false);
         try { Files.deleteIfExists(file()); } catch (IOException e) { ClaudeMod.LOGGER.warn("[Claude mind] couldn't remove {}: {}", file(), e.toString()); }
-    }
+        HttpServer s = http; if (s != null && SEATS.values().stream().noneMatch(d -> d.told)) { http = null; triedAt = 0; s.stop(1); }
+    } }
 
-    private static void handle(HttpExchange x) throws IOException {
+    private static void enter(HttpExchange x) throws IOException {
+        if (x.getRequestHeaders().containsKey("Origin")) { try (x) { send(x, 403, null); } return; } // (a web page always says where it's from: none has any business here)
+        String auth = x.getRequestHeaders().getFirst("Authorization"); byte[] a = (auth == null ? "" : auth).getBytes(StandardCharsets.UTF_8); Door his = null;
+        for (Door d : SEATS.values()) if (MessageDigest.isEqual(a, ("Bearer " + d.token).getBytes(StandardCharsets.UTF_8))) his = d;
+        if (his == null) { try (x) { send(x, 401, null); } } else { Door to = his; ClaudeMod.as(his.name, () -> { try { to.handle(x); } catch (IOException e) { throw new java.io.UncheckedIOException(e); } }); }
+    }
+    private void handle(HttpExchange x) throws IOException {
         try (x) {
-            var h = x.getRequestHeaders(); String auth = h.getFirst("Authorization"), who = h.getFirst("X-Player"), path = x.getRequestURI().getPath();
-            boolean web = h.containsKey("Origin"); if (web || auth == null || !MessageDigest.isEqual(auth.getBytes(StandardCharsets.UTF_8), ("Bearer " + TOKEN).getBytes(StandardCharsets.UTF_8))) { send(x, web ? 403 : 401, null); return; } // (a web page always says where it's from: none has any business here)
+            var h = x.getRequestHeaders(); String who = h.getFirst("X-Player"), path = x.getRequestURI().getPath();
             byte[] raw = x.getRequestBody().readNBytes(1 << 20); String body = new String(raw, StandardCharsets.UTF_8);
             if (path.equals("/ask")) { asked.add(Mind.esc(body)); send(x, 200, "{}"); return; }
             if (who == null && path.equals("/mcp")) { guest(x, h.getFirst("Mcp-Session-Id"), body); return; }
@@ -173,11 +188,11 @@ final class Door {
             }
         } catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude mind] a request to his tool server went wrong", e); }
     }
-    private static boolean taken(String who) { return player != null && !player.equals(who) && System.nanoTime() - beat <= 15e9; }
-    private static void sit(String who, boolean kept) { player = who; state = ""; list = given = null; idleAt = 0; for (In i : open) i.cut = true; notes = kept; fresh = true; }
-    private static String system() { early = com.claudemod.director.Modpack.compared() ? null : com.claudemod.director.Modpack.game(); return Tools.system(); }
+    private boolean taken(String who) { return player != null && !player.equals(who) && System.nanoTime() - beat <= 15e9; }
+    private void sit(String who, boolean kept) { player = who; state = ""; list = given = null; idleAt = 0; for (In i : open) i.cut = true; notes = kept; fresh = true; }
+    private String system() { early = com.claudemod.director.Modpack.compared() ? null : com.claudemod.director.Modpack.game(); return Tools.system(name); }
     /** A program of another make: see above. */
-    private static void guest(HttpExchange x, String session, String body) throws IOException {
+    private void guest(HttpExchange x, String session, String body) throws IOException {
         String verb = x.getRequestMethod(), who = "mcp " + session; if (verb.equals("DELETE")) { synchronized (Door.class) { if (who.equals(player)) player = null; } send(x, 200, null); return; }
         if (!verb.equals("POST")) { send(x, 405, null); return; }
         JsonObject q; try { q = JsonParser.parseString(body).getAsJsonObject(); } catch (RuntimeException e) { send(x, 400, error(null, -32700, "that isn't one JSON-RPC message")); return; }
@@ -191,7 +206,7 @@ final class Door {
         mcp(x, q, true);
     }
     /** It never says which calls were one answer: those that are open together are, as it waits for all of them before the next. And words alone don't end its turn, so there is always more in it than those. */
-    private static synchronized void together(In c) {
+    private synchronized void together(In c) {
         Map<String, String> a = new java.util.LinkedHashMap<>(); if (!answers.isEmpty() && open.stream().anyMatch(i -> !i.cut)) a.putAll(answers.pollFirst()); a.put("", "wait"); a.put(c.id, c.name); answers.addFirst(a); while (answers.size() > 20) answers.pollLast(); open.add(c);
     }
     private static void send(HttpExchange x, int code, String json) throws IOException {
@@ -202,7 +217,7 @@ final class Door {
 
     private static String error(JsonElement id, int code, String words) { JsonObject e = new JsonObject(); e.addProperty("code", code); e.addProperty("message", words); return rpc(id, "error", e).toString(); }
 
-    private static void mcp(HttpExchange x, JsonObject q, boolean guest) throws IOException {
+    private void mcp(HttpExchange x, JsonObject q, boolean guest) throws IOException {
         JsonElement id = q.get("id"); JsonObject in = q.has("params") ? q.getAsJsonObject("params") : new JsonObject(); String method = q.has("method") ? q.get("method").getAsString() : "";
         if (id == null) { if (method.equals("notifications/cancelled") && in.has("requestId")) for (In i : open) if (i.as.equals(in.get("requestId").getAsString())) i.cut = true; send(x, 202, null); return; }
         switch (method) {

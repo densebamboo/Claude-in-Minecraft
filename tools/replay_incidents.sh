@@ -3,10 +3,10 @@
 # usage: tools/replay_incidents.sh <incident.txt>...      e.g. tools/replay_incidents.sh "$INST/claude-incidents/New World (16)/"20261104-*death*.txt
 # Each file is copied to a path with no spaces (JAVA_TOOL_OPTIONS splits on them), with its "death kit:" line from the game logs
 # (matched by the death's minute and spot) added. One line per file: PASS ... SURVIVES / FAIL ... STILL DIES / FAIL ... NOT REPLAYABLE.
-# Logs: $OUT/<name>.log. Env: INST (the instance), OUT (work dir, default /c/Users/lipid/claude-mod-copies/replay).
-INST=${INST:-"/c/Users/lipid/curseforge/minecraft/Instances/Claude in Minecraft"}
-OUT=${OUT:-/c/Users/lipid/claude-mod-copies/replay}
-LOCK=/c/Users/lipid/claude-mod-copies/test.lock; LOG=/c/Users/lipid/claude-mod-copies/test/run/logs/latest.log
+# Logs: $OUT/<name>.log. Env: INST (the instance), OUT (work dir, default $HOME/claude-mod-copies/replay).
+INST=${INST:-"$HOME/curseforge/minecraft/Instances/Claude in Minecraft"}
+OUT=${OUT:-$HOME/claude-mod-copies/replay}
+LOCK=$HOME/claude-mod-copies/test.lock; LOG=$HOME/claude-mod-copies/test/run/logs/latest.log
 mkdir -p "$OUT"
 ( cat "$INST/logs/latest.log"; for z in "$INST"/logs/*.log.gz; do zcat "$z"; done ) 2>/dev/null | grep -a "\[Claude life\] death kit:" > "$OUT/kits.txt"
 cd "$(dirname "$0")/.." || exit 1

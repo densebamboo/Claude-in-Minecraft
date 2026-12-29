@@ -92,7 +92,7 @@ final class ChatStages {
         ClaudeBodyTest.pass(stage, t, (order ? "their order" : "his own sleep") + ": asleep in the house's bed after " + s + " s; said: " + said); return true;
     }
 
-    /** Stage 2844 (rr-audit 18:13:44 "find bed -> failed: nothing called that in this game"; 18:14:24 "the two beds nearby are fat_herobrine's"): a general word is the game's own tag of it (bed, wool, log, any mod's in it), found by sight; a word the game has nowhere is still refused. And one bed of theirs is one bed of theirs: the sleep skill says whose it is, not "none I know of". */
+    /** Stage 2844 (rr-audit 18:13:44 "find bed -> failed: nothing called that in this game"; 18:14:24 "the two beds nearby are Bo's"): a general word is the game's own tag of it (bed, wool, log, any mod's in it), found by sight; a word the game has nowhere is still refused. And one bed of theirs is one bed of theirs: the sleep skill says whose it is, not "none I know of". */
     private static boolean st2844(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         clean(t, c, h, level);
         if (t[0] == 10) { ClaudeBodyTest.vilStart(c, mock, h, level, 1, 0f); BlockPos bed = h.absolutePos(new BlockPos(2, 2, 12)); ClaudeBodyTest.vilBed(level, bed);

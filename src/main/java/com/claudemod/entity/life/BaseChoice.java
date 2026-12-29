@@ -101,7 +101,7 @@ public final class BaseChoice {
             if (ClaudeEntity.isClaude(who)) continue;
             for (BlockPos p : com.claudemod.entity.life.Owners.placed(who, level)) { if (!level.isLoaded(p)) continue; BlockState s = level.getBlockState(p); if (storage(s) || station(s)) note(g, level, p, who, "placed it"); }
             BlockPos bed = who.getRespawnDimension() == level.dimension() ? who.getRespawnPosition() : null;
-            if (bed != null && level.isLoaded(bed) && bed.distSqr(g.blockPosition()) <= 64 * 64 && !inVillage(g, level, bed)) { int r = (int) w("base.by_bed_blocks", 8); // their home: what stands in the room round their bed (a bed of a village's house is a night's stay there: its chests stay the village's, rr-audit 02:29:02 12-20 "sharing Fat_Herobrine's base" in a village house)
+            if (bed != null && level.isLoaded(bed) && bed.distSqr(g.blockPosition()) <= 64 * 64 && !inVillage(g, level, bed)) { int r = (int) w("base.by_bed_blocks", 8); // their home: what stands in the room round their bed (a bed of a village's house is a night's stay there: its chests stay the village's, rr-audit 02:29:02 12-20 "sharing Bo's base" in a village house)
                 for (BlockPos q : BlockPos.betweenClosed(bed.offset(-r, -2, -r), bed.offset(r, 3, r))) { BlockState s = level.getBlockState(q); if (storage(s) || station(s)) note(g, level, q, who, BY_BED); } }
             if (who.containerMenu != who.inventoryMenu && who.distanceToSqr(g) <= 16 * 16) // a chest open in their hands, in his sight: theirs to use
                 for (BlockPos q : BlockPos.betweenClosed(who.blockPosition().offset(-5, -3, -5), who.blockPosition().offset(5, 3, 5)))

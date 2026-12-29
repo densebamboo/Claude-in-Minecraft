@@ -1,6 +1,6 @@
 # Cloud session handoff
 
-You get **all bugs and features** (the user's rule from 2026-10-31: Day to Day only monitors and reports). You are the **Big Picture** builder for the Claude-in-Minecraft mod. It's a NeoForge 1.21.1 mod: a bot player named Claude plays survival beside the user, Fat_Herobrine. You build features and big fixes on branches. A local session, **Day to Day**, runs the live game on the user's PC. It pulls your branches, runs the gate there and restarts the game.
+You get **all bugs and features** (the user's rule from 2026-10-31: Day to Day only monitors and reports). You are the **Big Picture** builder for the Claude-in-Minecraft mod. It's a NeoForge 1.21.1 mod: a bot player named Claude plays survival beside the user. You build features and big fixes on branches. A local session, **Day to Day**, runs the live game on the user's PC. It pulls your branches, runs the gate there and restarts the game.
 
 ## The bar
 

@@ -310,7 +310,7 @@ another mod's handler before the block got it (`RequestScene.listen`): the two f
 |------|--------------|---------------------|
 | CurseForge: Claude in Minecraft (the live game) | NeoForge 1.21.1 | yes |
 | CurseForge: Create, Create 1.21.1, Create Cobblemon, Cobblemon Neoforge (1), Cobblemon Neoforge Create | NeoForge 1.21.1 | yes |
-| CurseForge: Funky Modpack With Friends ("Realms & Reactors"), Gaetano Horror, Gaetano Mod Test, Mod Test ("ProjectFE") | NeoForge 1.21.1 | yes |
+| CurseForge: Funky Modpack With Friends ("Realms & Reactors"), Mod Test ("ProjectFE") | NeoForge 1.21.1 | yes |
 | Prism: Realms & Reactors (185 mods: Create and addons, DivineRPG, ProjectE, Mekanism, AE2, ...), Raft Tuah | NeoForge 1.21.1 | yes |
 | CurseForge: Archipelago Neoforge (1) | NeoForge, game 26.2 | no (another game version) |
 | CurseForge: Archipelago Neoforge (1.21.11), Funky Modpack With Friends 1.21.11 | NeoForge 1.21.11 | no (another game version) |

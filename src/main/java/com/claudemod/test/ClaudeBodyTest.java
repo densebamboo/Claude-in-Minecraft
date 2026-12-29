@@ -9088,7 +9088,7 @@ public final class ClaudeBodyTest {
                             level.setDayTime(6000); pfStart = c.blockPosition(); pfFar = 0;
                         }
                         if (t[0] == 14) { var hit = com.claudemod.director.ClaudeLife.lookedAt(c, mock[0]); check(hit != null && hit.getBlockPos().equals(pfPin) && hit.getDirection() == net.minecraft.core.Direction.SOUTH, "360 setup: they don't look at the wall at " + pfPin.toShortString() + ": " + (hit == null ? "null" : hit.getBlockPos().toShortString() + " " + hit.getDirection())); }
-                        if (t[0] == 15) { routeStart = t[0]; com.claudemod.director.ClaudeLife.command(c, mock[0], steps1("build_portal", "obsidian", 1, "looked_at"), "build the nether portal into the wall where Fat_Herobrine is, down here", "replace"); }
+                        if (t[0] == 15) { routeStart = t[0]; com.claudemod.director.ClaudeLife.command(c, mock[0], steps1("build_portal", "obsidian", 1, "looked_at"), "build the nether portal into the wall where Bo is, down here", "replace"); }
                         if (routeStart > 0 && t[0] > routeStart) {
                             pfFar = Math.max(pfFar, Math.sqrt(c.blockPosition().distSqr(pfStart)));
                             check(pfFar <= 8, "360: " + (int) pfFar + " off the room (last=" + c.lastSkillLine + ")");
@@ -16238,7 +16238,7 @@ public final class ClaudeBodyTest {
         }
         return true;
     }
-    /** Stage 972 (D2D, chat misunderstanding live 16:45:32 11-07: the user "beat the ender dragon", an order; he answered "no way, congrats! that's the big one", goal "dragon's beaten, so the job's done: follow fat_herobrine"; their "no, I mean you: go beat the ender dragon" fixed it): the planner is told that a bare verb phrase to him is an order, and his situation says whether the dragon was ever beaten in this world (never, here), so news of it is checked. */
+    /** Stage 972 (D2D, chat misunderstanding live 16:45:32 11-07: the user "beat the ender dragon", an order; he answered "no way, congrats! that's the big one", goal "dragon's beaten, so the job's done: follow Bo"; their "no, I mean you: go beat the ender dragon" fixed it): the planner is told that a bare verb phrase to him is an order, and his situation says whether the dragon was ever beaten in this world (never, here), so news of it is checked. */
     private static boolean st972(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 5) {
             String sit = com.claudemod.director.ClaudeLife.situation(c, mock[0]);

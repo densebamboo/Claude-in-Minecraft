@@ -45,6 +45,6 @@ The other full-suite groups and a live-world restart/playtest were not run. This
 
 ## Deployment and live checks
 
-**Game restart required:** Java methods and behavior changed. No live installation or restart was performed. All builds ran through `tools/test_in_copy.sh` from the independent clone, in `C:/Users/lipid/claude-mod-copies/test`. `Desktop/claude-mod`, its build outputs and API-key configuration were untouched.
+**Game restart required:** Java methods and behavior changed. No live installation or restart was performed. All builds ran through `tools/test_in_copy.sh` from the independent clone, in `~/claude-mod-copies/test`. `Desktop/claude-mod`, its build outputs and API-key configuration were untouched.
 
 Watch a mining pass with exposed diamonds and a drop beyond the opening. It should finish the vein and pickup before restoring the pocket. An ordinary mine patch logging `covers a drop of his` is still a bug. Repeated `left exposed` lines with a refusal need the next backlog item, the blockage solver; this branch does not implement that solver or relax hazard rules.

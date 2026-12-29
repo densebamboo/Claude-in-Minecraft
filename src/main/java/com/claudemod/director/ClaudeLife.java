@@ -17217,7 +17217,7 @@ public final class ClaudeLife {
      * They said "stop" (action=stop, or a plain "stop"/"cancel that"): everything for them drops (stopAll) and with it the ask; his
      * own work resumes. A stop asks nothing about them: till they ask something new, no hanging about them (no idle follow, no walk
      * back, no "where are you?"), and the planner isn't asked to make up a goal about them (03:36 "stop blocking it off for a sec":
-     * his next plan was "stay with Fat_Herobrine and keep out of his way", go_to and follow, "where'd you go?" with them 2 off).
+     * his next plan was "stay with Bo and keep out of his way", go_to and follow, "where'd you go?" with them 2 off).
      */
     public static void theyStopped(ClaudeEntity g, String words) {
         g.prefs.remove("follow_told");

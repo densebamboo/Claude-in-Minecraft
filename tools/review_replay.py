@@ -10,7 +10,7 @@ import anthropic
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROMPT = open(os.path.join(HERE, '..', 'src', 'main', 'resources', 'claude', 'review_prompt.md'), encoding='utf-8').read()
-INST = os.environ.get('INST', r'C:\Users\lipid\curseforge\minecraft\Instances\Claude in Minecraft')
+INST = os.environ.get('INST', os.path.expanduser('~/curseforge/minecraft/Instances/Claude in Minecraft'))
 MODEL = 'claude-haiku-5-5'
 SKIP = ('[Claude pack]', '[Claude read]', '[Claude test]', '[Claude plan] thinking')
 SCHEMA = {

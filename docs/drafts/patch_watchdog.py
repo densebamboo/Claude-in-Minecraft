@@ -9,7 +9,7 @@
 # Stage 474: a walk 12 off on open ground, knocked back to the start every 1.5 s (a missed jump falling back): stuck noticed
 # within 25 s (main: never). Usage: python patch_watchdog.py [mod dir]
 import io, os, sys
-ROOT = sys.argv[1] if len(sys.argv) > 1 else r"C:\Users\lipid\Desktop\claude-mod"
+ROOT = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser("~/Desktop/claude-mod")
 J = os.path.join(ROOT, "src", "main", "java", "com", "claudemod")
 LIFE = os.path.join(J, "director", "ClaudeLife.java"); T = os.path.join(J, "test", "ClaudeBodyTest.java")
 def rd(p): return io.open(p, encoding="utf-8").read()

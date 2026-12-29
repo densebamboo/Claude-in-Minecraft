@@ -71,7 +71,7 @@ final class BedStages {
     }
 
     /**
-     * Stage 2869 (18:14:05: "the magenta_bed at 87, 66, 203 is Fat_Herobrine's: by their bed", and so were a chest, a furnace, a table and two more beds 35 off; 18:19:36 "sharing Fat_Herobrine's base").
+     * Stage 2869 (18:14:05: "the magenta_bed at 87, 66, 203 is Bo's: by their bed", and so were a chest, a furnace, a table and two more beds 35 off; 18:19:36 "sharing Bo's base").
      * They sleep a night in a village house he takes for a player's, by its walls. Once he knows it's a village: their bed is theirs that night, the bed next door is free, the furniture nobody's, no base of theirs; the
      * next night their old bed is free too. And his rock-reader calls it a village when FarSight does, never before ("saw village (0 blocks)" beside "no village known there").
      */

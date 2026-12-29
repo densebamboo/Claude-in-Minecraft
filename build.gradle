@@ -64,8 +64,9 @@ neoForge {
         // enhanced hot swap and a debug port, so code changes can be pushed in without restarting.
         live {
             client()
-            gameDirectory = file('C:/Users/lipid/curseforge/minecraft/Instances/Claude in Minecraft')
-            programArguments.addAll '--username', 'Fat_Herobrine', '--uuid', '6f551a3a275343aba2915faf62f17f57', '--quickPlaySingleplayer', 'New World (21)' // straight into the world (unattended runs)
+            gameDirectory = file("${System.getProperty('user.home')}/curseforge/minecraft/Instances/Claude in Minecraft")
+            if (findProperty('live_player')) programArguments.addAll '--username', findProperty('live_player') as String, '--uuid', findProperty('live_uuid') as String // (who plays: ~/.gradle/gradle.properties, not in here)
+            programArguments.addAll '--quickPlaySingleplayer', 'New World (21)' // straight into the world (unattended runs)
             jvmArguments.addAll '-Dclaude.hostSpectator=true', '-Dclaude.bridge=true', '-Dclaude.record=true', '-Dclaude.autoWorld=New World (21)', '-XX:+AllowEnhancedClassRedefinition', '-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=127.0.0.1:5005', '-Xmx4G'
             logLevel = org.slf4j.event.Level.INFO // (debug logging floods the console and lags the game)
         }
@@ -211,9 +212,8 @@ tasks.withType(JavaCompile).configureEach {
 }
 
 // Auto-deploy: copy the built jar into the CurseForge instance's mods folder so
-// you can launch the "Gaetano Horror" instance and test immediately after every build.
-// The target path is set via `instance_mods_dir` in gradle.properties.
-def instanceModsDir = project.findProperty('instance_mods_dir') as String
+// you can launch it and test immediately after every build. Another path: `instance_mods_dir` in ~/.gradle/gradle.properties.
+def instanceModsDir = (project.findProperty('instance_mods_dir') ?: "${System.getProperty('user.home')}/curseforge/minecraft/Instances/Claude in Minecraft/mods") as String
 def modIdProp = project.mod_id as String
 def modVersionProp = project.mod_version as String
 // Resolve to a File at configuration time so execution-time closures stay configuration-cache safe.
@@ -235,7 +235,7 @@ tasks.register('deployToInstance', Copy) {
         }
     }
     doLast {
-        logger.lifecycle("[Gaetano Horror] deployed ${modIdProp}-${modVersionProp}.jar to ${instanceModsTarget}")
+        logger.lifecycle("[deploy] ${modIdProp}-${modVersionProp}.jar to ${instanceModsTarget}")
     }
 }
 
@@ -255,6 +255,6 @@ idea {
 tasks.matching { it.name == 'runLive' }.configureEach { t ->
     if (t instanceof JavaExec) {
         t.javaLauncher.set(null)
-        t.executable = 'C:/Users/lipid/.jdks/jbr-21/bin/java.exe'
+        t.executable = "${System.getProperty('user.home')}/.jdks/jbr-21/bin/java.exe"
     }
 }

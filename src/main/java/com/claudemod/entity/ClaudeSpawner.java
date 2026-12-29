@@ -83,7 +83,8 @@ public final class ClaudeSpawner {
             all(server).forEach(c -> logOff(c, Component.literal("nobody to play with")));
             return;
         }
-        String next = !Config.ENABLE_SPAWN.get() ? null : names().stream().filter(n -> server.getPlayerList().getPlayer(profile(n).getId()) == null && DEAD.keySet().stream().noneMatch(c -> c.getGameProfile().getName().equals(n)) && !server.getPlayerList().getBans().isBanned(profile(n))).findFirst().orElse(null);
+        List<String> names = names(); all(server).stream().filter(c -> !names.contains(c.getGameProfile().getName())).forEach(c -> logOff(c, Component.literal("not asked to play any more"))); // (taken out of moreBots while the server runs; till 12-28 he stayed till its next start)
+        String next = !Config.ENABLE_SPAWN.get() ? null : names.stream().filter(n -> server.getPlayerList().getPlayer(profile(n).getId()) == null && DEAD.keySet().stream().noneMatch(c -> c.getGameProfile().getName().equals(n)) && !server.getPlayerList().getBans().isBanned(profile(n))).findFirst().orElse(null);
         if (next == null) return; // (one at a time; the whitelist isn't asked: it knows accounts, and his is none)
         if (real.isEmpty()) { join(server, null, next); return; } // playing alone: in with nobody on, at his saved spot (else the world spawn)
         long now = System.currentTimeMillis();

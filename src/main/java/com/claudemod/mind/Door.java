@@ -211,7 +211,7 @@ final class Door {
         }
         mcp(x, q, true);
     }
-    /** It never says which calls were one answer: those that are open together are, as it waits for all of them before the next. And words alone don't end its turn, so there is always more in it than those. */
+    /** It (a guest, or another maker's program that play.mjs runs: no toolUseId) never says which calls were one answer: those that are open together are, as it waits for all of them before the next. And words alone don't end its turn, so there is always more in it than those. */
     private synchronized void together(In c) {
         Map<String, String> a = new java.util.LinkedHashMap<>(); if (!answers.isEmpty() && open.stream().anyMatch(i -> !i.cut)) a.putAll(answers.pollFirst()); a.put("", "wait"); a.put(c.id, c.name); answers.addFirst(a); while (answers.size() > 20) answers.pollLast(); open.add(c);
     }
@@ -233,7 +233,7 @@ final class Door {
             case "tools/call" -> {
                 JsonObject meta = in.has("_meta") ? in.getAsJsonObject("_meta") : new JsonObject(); JsonElement p = meta.get("progressToken"), use = meta.get("claudecode/toolUseId"); long n; synchronized (Door.class) { n = ++count; } // (a guest's ids may be words)
                 In c = new In(guest ? n : id.getAsLong(), id.getAsString(), guest, guest || use == null ? "call" + n : use.getAsString(), in.get("name").getAsString(), in.has("arguments") && in.get("arguments").isJsonObject() ? in.getAsJsonObject("arguments") : new JsonObject());
-                x.getResponseHeaders().set("Content-Type", "text/event-stream"); x.sendResponseHeaders(200, 0); var out = x.getResponseBody(); idleAt = 0; if (guest) together(c); else open.add(c); calls.add(c);
+                x.getResponseHeaders().set("Content-Type", "text/event-stream"); x.sendResponseHeaders(200, 0); var out = x.getResponseBody(); idleAt = 0; if (guest || use == null) together(c); else open.add(c); calls.add(c);
                 try {
                     for (int k = 1; ; k++) { // (told every ten seconds that it's still going: a silent call is given up on)
                         if (p == null) out.write(": \n\n".getBytes(StandardCharsets.UTF_8)); else { JsonObject g = new JsonObject(); g.add("progressToken", p); g.addProperty("progress", k); JsonObject o = rpc(null, "params", g); o.addProperty("method", "notifications/progress"); event(out, o); }

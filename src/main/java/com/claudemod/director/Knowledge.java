@@ -80,6 +80,7 @@ public final class Knowledge {
         if (!t.isEmpty() && !t.contains(":") && modded() && (all.isEmpty() || !vanilla(BuiltInRegistries.ITEM.getKey(all.get(0))))) {
             var lang = net.minecraft.locale.Language.getInstance(); Set<Item> both = new LinkedHashSet<>(all); for (Item i : BuiltInRegistries.ITEM) if (lang.getOrDefault(i.getDescriptionId()).toLowerCase().replace(' ', '_').equals(t)) both.add(i);
             all = both.size() < 2 ? List.copyOf(both) : bestFirst(t, both); }
+        if (all.isEmpty() && t.contains(":")) { var k = ResourceLocation.tryParse(t); if (k != null) { var words = Set.copyOf(List.of(k.getPath().split("_"))); all = BuiltInRegistries.ITEM.keySet().stream().filter(i -> i.getNamespace().equals(k.getNamespace()) && i.getPath().length() == k.getPath().length() && Set.copyOf(List.of(i.getPath().split("_"))).equals(words)).map(BuiltInRegistries.ITEM::get).toList(); } } // (12-28 23:11:09: asked for a metal as x_ingot, which is ingot_x there, he got a page of the quest book)
         found.put(t, all); return all;
     }
     private static boolean vanilla(ResourceLocation k) { return k.getNamespace().equals("minecraft"); }
@@ -587,6 +588,40 @@ public final class Knowledge {
     /** A step's target that names no item: said with what it is when the game knows it another way (a potion: how it's brewed). */
     public static String noItem(com.claudemod.entity.ClaudeEntity g, String target) { String b = brew((ServerLevel) g.level(), target); return "failed: no such item '" + target + "'" + (b == null ? "" : ": " + b + " (brew " + target + ")"); }
 
+    /** What it adds in a hand or worn: hit, pace, armor, toughness. */
+    private static double[] stats(ItemStack st) { double[] a = new double[4]; for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) st.getAttributeModifiers().forEach(slot, (attr, mod) -> { if (mod.operation() != net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE) return; if (attr.is(Attributes.ATTACK_DAMAGE)) a[0] = Math.max(a[0], mod.amount()); else if (attr.is(Attributes.ATTACK_SPEED)) a[1] = Math.min(a[1], mod.amount()); else if (attr.is(Attributes.ARMOR)) a[2] = Math.max(a[2], mod.amount()); else if (attr.is(Attributes.ARMOR_TOUGHNESS)) a[3] = Math.max(a[3], mod.amount()); }); return a; }
+    /** What's made mostly of a thing and is worn, hits or digs; and what things smelt to. Read once per set of recipes, off the server's thread (Lore.ahead). (The bots' server, 12-28: 9 of a mod's raw metal in one's pack, 4 in another's, ore after ore told of by name only, all of them short of iron; a player's word, and two minutes later the first had osmium boots on) */
+    private record Gear(ItemStack out, int need) { }
+    private static Object gearFor; private static Map<Item, List<Gear>> gears = Map.of(); private static Map<Item, Item> smelts = Map.of();
+    static synchronized void gear(ServerLevel level) {
+        Object now = level.getRecipeManager().getRecipes(); if (now == gearFor) return; long t0 = System.nanoTime(); Map<Item, List<Gear>> all = new HashMap<>(); Map<Item, Item> hot = new HashMap<>();
+        for (RecipeHolder<?> h : level.getRecipeManager().getRecipes()) {
+            if (Lore.own(h.value())) continue; ItemStack res; try { res = h.value().getResultItem(level.registryAccess()); } catch (RuntimeException e) { continue; } if (res.isEmpty()) continue;
+            if (h.value() instanceof net.minecraft.world.item.crafting.AbstractCookingRecipe c) { for (Ingredient in : c.getIngredients()) for (ItemStack i : in.getItems()) hot.putIfAbsent(i.getItem(), res.getItem()); continue; }
+            double[] a = stats(res); if (a[0] <= 0 && a[2] <= 0) continue;
+            List<Ingredient> of = h.value().getIngredients().stream().filter(i -> !i.isEmpty()).toList();
+            for (Ingredient in : new LinkedHashSet<>(of)) { int n = java.util.Collections.frequency(of, in); if (2 * n > of.size()) for (ItemStack i : in.getItems()) all.computeIfAbsent(i.getItem(), k -> new ArrayList<>()).add(new Gear(res, n)); } // (the stick in a sword isn't what it's made of) shortcut: a smithing table's upgrades aren't in it, `know` has them
+        }
+        gears = all; smelts = hot; gearFor = now; ClaudeMod.LOGGER.info("[Claude knowledge] gear is made of {} things, {} ms (Knowledge.gear)", all.size(), (System.nanoTime() - t0) / 1_000_000);
+    }
+    /** What a material is worth in gear, itself or smelted, the best of each kind; "": nothing. Of one of the game's own only what a mod makes better of it than the game does (copper here: the game makes no gear of it, a mod does); the rest he knows. */
+    public static String gearOf(ServerLevel level, Item i) {
+        gear(level); Item of = i; var l = gears.get(i); if (l == null) l = gears.get(of = smelts.getOrDefault(i, i)); if (l == null) return "";
+        java.util.function.Predicate<Gear> own = x -> vanilla(BuiltInRegistries.ITEM.getKey(x.out.getItem())); l = l.stream().sorted(java.util.Comparator.comparing((Gear x) -> !own.test(x))).toList(); // (as good as the game's own: that one)
+        Map<net.minecraft.world.entity.EquipmentSlot, Gear> worn = new HashMap<>(); Gear hits = null, digs = null; List<String> s = new ArrayList<>(); var stone = Blocks.STONE.defaultBlockState();
+        for (Gear x : l) { double[] a = stats(x.out); var on = net.minecraft.world.item.Equipable.get(x.out);
+            if (a[2] > 0) { if (on != null) worn.merge(on.getEquipmentSlot(), x, (p, q) -> stats(q.out)[2] > stats(p.out)[2] ? q : p); }
+            else if (x.out.is(net.minecraft.tags.ItemTags.PICKAXES)) { if (digs == null || x.out.getDestroySpeed(stone) > digs.out.getDestroySpeed(stone)) digs = x; }
+            else if (!x.out.is(net.minecraft.tags.ItemTags.AXES) && !x.out.is(net.minecraft.tags.ItemTags.SHOVELS) && !x.out.is(net.minecraft.tags.ItemTags.HOES) && (hits == null || a[0] > stats(hits.out)[0])) hits = x; }
+        if (vanilla(BuiltInRegistries.ITEM.getKey(i))) { worn.values().removeIf(own); if (hits != null && own.test(hits)) hits = null; if (digs != null && own.test(digs)) digs = null; }
+        if (!worn.isEmpty()) { double armor = 0, tough = 0; int need = 0; for (Gear x : worn.values()) { double[] a = stats(x.out); armor += a[2]; tough += a[3]; need += x.need; } s.add(String.format(java.util.Locale.ROOT, "armor %.0f%s in %d piece%s, %d of it", armor, tough > 0 ? String.format(java.util.Locale.ROOT, " toughness %.0f", tough) : "", worn.size(), worn.size() == 1 ? "" : "s", need)); }
+        if (hits != null) s.add(String.format(java.util.Locale.ROOT, "%s hits for %.1f, %d of it", id(hits.out.getItem()), 1 + stats(hits.out)[0], hits.need));
+        if (digs != null) { var d = digs.out; s.add(String.format(java.util.Locale.ROOT, "%s digs what %s one does, speed %.0f, %d of it", id(d.getItem()), d.isCorrectToolForDrops(Blocks.OBSIDIAN.defaultBlockState()) ? "a diamond" : d.isCorrectToolForDrops(Blocks.DIAMOND_ORE.defaultBlockState()) ? "an iron" : d.isCorrectToolForDrops(Blocks.IRON_ORE.defaultBlockState()) ? "a stone" : "a wooden", d.getDestroySpeed(stone), digs.need)); }
+        return s.isEmpty() ? "" : id(i) + (of == i ? "" : " smelts to " + id(of)) + ", gear of it: " + String.join("; ", s);
+    }
+    /** The same of what a block gives. */
+    public static String gearOf(ServerLevel level, Block b) { index(level); for (Item i : blockDrops.getOrDefault(b, Set.of())) { String s = i == b.asItem() ? "" : gearOf(level, i); if (!s.isEmpty()) return "gives " + s; } return ""; }
+
     public static String card(ServerLevel level, String name) { return card(level, name, true); }
     static String card(ServerLevel level, String name, boolean priced) {
         { String b = brew(level, name); if (b != null) return b; }
@@ -602,7 +637,7 @@ public final class Knowledge {
             var food = st.get(DataComponents.FOOD); if (food != null) { sb.append(", food (").append(food.nutrition()).append(" hunger, ").append(String.format(java.util.Locale.ROOT, "%.1f", food.saturation())).append(" saturation"); for (var pe : food.effects()) { var ef = pe.effect(); if (ef != null) sb.append(", ").append(ef.getEffect().value().getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL ? "harmful: " : "").append(ef.getEffect().getRegisteredName()).append(String.format(java.util.Locale.ROOT, " for %d s", ef.getDuration() / 20)).append(pe.probability() < 1 ? String.format(java.util.Locale.ROOT, " (%.0f%% of the time)", pe.probability() * 100) : ""); } sb.append(")"); } // (its label, as the game has it: what it fills and any effect it can put on him, any mod's; what it does that the label doesn't say is his record's, FoodLog)
             if (st.getMaxDamage() > 0) sb.append(", ").append(st.getMaxDamage()).append(" uses");
             int burn = st.getBurnTime(RecipeType.SMELTING); if (burn > 0) sb.append(", fuel (smelts ").append(String.format("%.1f", burn / 200.0)).append(")");
-            { double[] a = new double[4]; for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) st.getAttributeModifiers().forEach(slot, (attr, mod) -> { if (mod.operation() != net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE) return; if (attr.is(Attributes.ATTACK_DAMAGE)) a[0] = Math.max(a[0], mod.amount()); else if (attr.is(Attributes.ATTACK_SPEED)) a[1] = Math.min(a[1], mod.amount()); else if (attr.is(Attributes.ARMOR)) a[2] = Math.max(a[2], mod.amount()); else if (attr.is(Attributes.ARMOR_TOUGHNESS)) a[3] = Math.max(a[3], mod.amount()); });
+            { double[] a = stats(st);
               if (a[0] > 0) sb.append(String.format(java.util.Locale.ROOT, ", hits for %.1f", 1 + a[0])).append(a[1] < 0 ? String.format(java.util.Locale.ROOT, " (%.1f swings a second)", 4 + a[1]) : ""); if (a[2] > 0) sb.append(String.format(java.util.Locale.ROOT, ", armor %.0f", a[2])).append(a[3] > 0 ? String.format(java.util.Locale.ROOT, " toughness %.0f", a[3]) : ""); } // (a weapon's hit and pace, a piece's armor, off the item's own modifiers: another mod's sword or armor the same as vanilla's)
             sb.append(". ");
             List<Lore.Way> ways = new ArrayList<>(); List<String> uses = new ArrayList<>();
@@ -625,6 +660,7 @@ public final class Knowledge {
             List<String> mobs = new ArrayList<>(); for (EntityType<?> e : fromMobs.getOrDefault(item, List.of())) if (mobs.size() < 6) mobs.add(id(e));
             if (!mobs.isEmpty()) sb.append("Dropped by ").append(String.join(", ", mobs)).append(". ");
             if (!uses.isEmpty()) sb.append("Used to make ").append(String.join(", ", uses)).append(". ");
+            { String s = gearOf(level, item); if (!s.isEmpty()) sb.append(s).append(". "); }
             sb.append(tradesOf(level, item, priced));
         }
         if (block != null) {
@@ -632,7 +668,7 @@ public final class Knowledge {
             sb.append(item == null ? id(block) + ": a block (" + mod(BuiltInRegistries.BLOCK.getKey(block)) + "). " : "As a block: ");
             sb.append(block.defaultDestroyTime() < 0 ? "can't be broken" : "dug with " + tool(s));
             Set<Item> d = blockDrops.getOrDefault(block, Set.of()); List<String> dn = new ArrayList<>(); for (Item i : d) if (dn.size() < 5 && givesPlain(level, block, i)) dn.add(id(i));
-            if (!dn.isEmpty()) sb.append(", gives ").append(String.join(", ", dn));
+            if (!dn.isEmpty()) sb.append(", gives ").append(String.join(", ", dn)); { String worth = gearOf(level, block); if (!worth.isEmpty()) sb.append(" (").append(worth.substring(6)).append(")"); }
             for (var q : s.getProperties()) if (q instanceof net.minecraft.world.level.block.state.properties.IntegerProperty a && a.getName().equals("age")) { // (grown up it gives something else: wheat, not its seeds)
                 int max = java.util.Collections.max(a.getPossibleValues()); List<String> ripe = new ArrayList<>(); for (Item i : d) if (!dn.contains(id(i)) && givesPlain(level, s.setValue(a, max), i)) ripe.add(id(i));
                 if (!ripe.isEmpty()) sb.append(", ripe (age ").append(max).append(") ").append(String.join(", ", ripe)); }

@@ -151,7 +151,7 @@ final class Place implements Move {
     /** The first slot, his hand's before the others, that holds such a thing; -1: it isn't on him. */
     static int slot(ClaudeEntity g, Predicate<ItemStack> is) { var inv = g.getInventory(); if (is.test(inv.getSelected())) return inv.selected; for (int i : SLOTS) if (is.test(inv.getItem(i))) return i; return -1; }
     /** Who stands where that block would be; null: nobody. */
-    static Entity in(ClaudeEntity g, BlockPos p) { return g.level().getEntities((Entity) null, new AABB(p), e -> e.blocksBuilding).stream().findFirst().orElse(null); }
+    static Entity in(ClaudeEntity g, BlockPos p) { return g.level().getEntities((Entity) null, new AABB(p), e -> e.blocksBuilding && !e.isSpectator() /* (12-28 22:42:50: one looked on out of his tunnel's wall, and it stayed open) */).stream().findFirst().orElse(null); }
 
     /** The right button on that this tick, crouched where it would open what it's on. then: 1 it stands, -1 the game didn't take it. */
     static void set(ClaudeEntity g, Keys k, BlockHitResult h, int slot, IntConsumer then) { set(g, k, h, slot, false, then); }

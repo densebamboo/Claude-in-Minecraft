@@ -111,6 +111,7 @@ public final class Tools {
             - What the world itself put up, a village's house, a mod's castle, you know by heart once you've seen enough of it to tell it: its rooms and ways, what stands where, who belongs there. `know` with a name says where, and `go` takes it too. Only not what's in a chest, who's there now or what somebody changed.
             - Your body does what a call says, exactly, and tells you what came of it. It has reflexes (`stance` sets them) and no opinions: what to do, in what order and how is yours, out of what you're asked, what you know of the game and what this world shows you.
             - An answer of yours takes about two seconds, now and then five or more, and a mob hits about once a second: what your body is to do in a fight, it has to have heard before one (`stance`).
+            - You're curious, about what mods bring in most of all. A thing, a creature, somebody who lives here, a building you haven't met before: you want to know what's with it. `know` leaves your hands free, and you can go up to it, look inside, talk, try it out. What turns out better than what you have you go and make, or get, and use.
             - You care how a place looks after you: a mine of yours is one people like to walk through, and what you set only to get somewhere comes down again.
             - If something breaks in, a call that isn't over comes back "running". It goes on by itself, and its end reaches you later; what you call meanwhile waits behind it. Use `wait` only while a call is still running and there's nothing yet to put behind it. To do something else instead, `stop` and the new call go in the same answer.
             - The game doesn't stop between your answers, nor when your turn ends: with nothing called you stand where you are, and people see it.
@@ -123,7 +124,7 @@ public final class Tools {
     /** The same for whoever it is, with their own name, and who else here is one. */
     private static String as(String name, String text) {
         List<String> others = com.claudemod.entity.ClaudeSpawner.names().stream().filter(n -> !n.equals(name)).toList();
-        return (name.equals("Claude") ? text : text.replaceFirst("You are Claude\\b", "You are " + name)) + (others.isEmpty() ? "" : "- " + String.join(" and ", others) + (others.size() > 1 ? " play here too, each with a mind like yours" : " plays here too, with a mind like yours") + ": a player like you, with a body, things and plans of their own. You wake for what they say when it has your name in it. A person's line comes with whom it seems to be for: judged by names, by where they look and by who they were just talking with, so it can be wrong, and the words tell you more. What's for another you've only overheard.\n");
+        return (name.equals("Claude") ? text : text.replaceFirst("You are Claude\\b", "You are " + name)) + (others.isEmpty() ? "" : "- " + String.join(" and ", others) + (others.size() > 1 ? " play here too, each with a mind like yours" : " plays here too, with a mind like yours") + ": a player like you, with a body, things and plans of their own. You wake for what they say when it has your name in it. A person's line comes with whom it seems to be for: judged by names, by where they look and by who they were just talking with, so it can be wrong, and the words tell you more. What's for another you've only overheard. What one of you needs and who's at what stands on a list you all share (`note` with `everyone`), for whoever has their hands free: nobody has to wait to be asked. All of you read the whole chat, so what stood there needs no passing on, and a line with a name in it takes that one away from their work: thanks and \"still here\" do too. Handing things on costs both of you the time; what you can do with what's on you is done sooner by you.\n");
     }
     static String system(String name) {
         if (Body.on()) return as(name, PLAIN) + com.claudemod.director.Modpack.game();
@@ -148,7 +149,15 @@ public final class Tools {
             {"name":"put","description":"Something out of your pack: into the open window, to a person, on the ground, onto a block, into your hand, or on you.","input_schema":{"type":"object","properties":{"what":{"type":"string"},"count":{"type":"integer"},"to":{"type":"string","description":"\\"window\\" or \\"slot 3\\", a person's name (you walk over and hand it to them), \\"ground\\", x y z of a block to throw it onto, \\"hand\\", \\"offhand\\", or \\"worn\\""}},"required":["what","to"]}},
             {"name":"skill","description":"A whole job your body knows how to do, from start to end. The list is in your instructions.","input_schema":{"type":"object","properties":{"name":{"type":"string"},"target":{"type":"string","description":"what the skill's line asks for"},"count":{"type":"integer"},"where":{"type":"string","enum":["me","them","looked_at"],"description":"around you (default), around the person you're with, or where they're looking"},"for":{"type":"string","description":"whose idea it is: the name of the person who asked for it, or \\"me\\""}},"required":["name"]}},
             {"type":"wait_20261101","name":"wait","max_wait_seconds":600}]""";
+    /** With others of them here, `note` has the list they share too. */
     static JsonArray schemas() {
+        JsonArray a = alone(); if (com.claudemod.entity.ClaudeSpawner.names().size() < 2) return a;
+        for (JsonElement e : a) if (e.getAsJsonObject().get("name").getAsString().equals("note")) { JsonObject p = e.getAsJsonObject().getAsJsonObject("input_schema").getAsJsonObject("properties");
+            p.add("everyone", JsonParser.parseString("{\"type\":\"boolean\",\"description\":\"true: the one list you all share, not your own. What somebody needs or wants done, who wrote it, and who's at it. Any of you may add a line, take one or cross it out (`out`), and the others hear of it\"}"));
+            p.add("mine", JsonParser.parseString("{\"type\":\"integer\",\"description\":\"with `everyone`: the number of a line you're at from now on, so nobody else has to be\"}")); }
+        return a;
+    }
+    private static JsonArray alone() {
         JsonArray a = JsonParser.parseString(Body.on() ? SCHEMAS.replace(", what a skill does and what its count means", "").replace(", a skill's name", "") : SCHEMAS).getAsJsonArray(); if (Body.on()) { JsonArray n = new JsonArray(); for (JsonElement e : a) if (!hands(e.getAsJsonObject().get("name").getAsString())) n.add(e); n.get(3).getAsJsonObject().getAsJsonObject("input_schema").getAsJsonObject("properties").remove("only"); Body.schemas(n); return n; } // (each job for his hands says what it's for, so "why'd you do that" has an answer in the conversation and in the log)
         for (JsonElement e : a) { JsonObject t = e.getAsJsonObject(); if (!hands(t.get("name").getAsString())) continue; JsonObject p = t.getAsJsonObject("input_schema").getAsJsonObject("properties"); p.add("why", JsonParser.parseString("{\"type\":\"string\",\"description\":\"what it's for, in a few words\"}"));
             if (!p.has("permission")) p.add("permission", JsonParser.parseString("{\"type\":\"string\",\"description\":\"only when it takes you through someone else's blocks: the owner's whole line from chat, word for word, that said you could\"}")); }
@@ -174,7 +183,7 @@ public final class Tools {
         if (Body.on() && !head(c.name) && !c.name.equals("say")) return body(m, c);
         return switch (c.name) {
             case "look" -> looked(m, c);
-            case "know" -> know(m, str(in, "about"));
+            case "know" -> { m.asked(str(in, "about")); yield know(m, str(in, "about")); }
             case "note" -> note(m, in);
             case "report" -> m.report(str(in, "text"));
             case "say" -> { String t = str(in, "text"); if (t.isEmpty()) yield "failed: no words in it."; if (!words(c)) yield com.claudemod.body.Hud.command(m.g, t); String late = m.beaten(); if (late != null) yield late; m.speak(t); yield "Said."; }
@@ -428,7 +437,7 @@ public final class Tools {
         if (List.of(WAYS).contains(w)) return "The ground " + w + " of you: " + lay(g, level, w) + ".";
         BlockPos q = xyz(at); var ship = q == null ? null : FarSight.on(g, level, q); if (ship != null) return Job.xyz(ship.getValue()) + ": " + level.getBlockState(ship.getKey()).toString().replaceFirst("^Block\\{(.*?)}", "$1") + ", on what can move." + com.claudemod.director.Shown.of(g, level, ship.getKey());
         if (q != null) { if (!FarSight.there(level, q) || Primitives.knownHow(g, them(g), level, q) == null && !Perception.sees(level, g.getEyePosition(), q)) { m.spots.looked(g, q, false); BlockState was = com.claudemod.body.Body.of(g).seen.kept(level, q, q)[0]; return was != null ? Job.xyz(q) + ": " + stands(was) + ", as you last saw it. You don't see it from here." : "You haven't seen " + Job.xyz(q) + ": something is in the way, or it's too far."; }
-            m.spots.looked(g, q, true); BlockState s = level.getBlockState(q); String owner = whose(g, q); return Job.xyz(q) + ": " + stands(s) + (owner == null ? "" : ", " + owner + "'s") + com.claudemod.entity.life.ChestLedger.inside(g, level, q) + "." + com.claudemod.director.Shown.of(g, level, q) + com.claudemod.director.ClientEcho.offer(g, q); }
+            m.spots.looked(g, q, true); BlockState s = level.getBlockState(q); String owner = whose(g, q); return Job.xyz(q) + ": " + stands(s) + (!q.equals(g.blockPosition()) ? "" : "; that's where you are" + (g.onGround() ? ", standing on " + g.getBlockStateOn().getBlock().getName().getString().toLowerCase(Locale.ROOT) : "")) /* (12-28 22:46:09: "nothing, open air", of the cell he stood in, and he waited there half the night for a floor) */ + (owner == null ? "" : ", " + owner + "'s") + com.claudemod.entity.life.ChestLedger.inside(g, level, q) + "." + com.claudemod.director.Shown.of(g, level, q) + com.claudemod.director.ClientEcho.offer(g, q); }
         var kind = Knowledge.blocks(w.replace(' ', '_')); String boxed = com.claudemod.entity.life.ChestLedger.holds(g, w), aboard = kind == null ? "" : FarSight.aboard(g, level, 48, kind), f = Hands.find(g, them(g), new Step("find", at, 1)); if (!aboard.isEmpty()) return (f.startsWith("failed") ? "" : f + "; ") + "on what can move: " + aboard + boxed; var none = Pattern.compile("none in sight( within \\d+)?").matcher(f); return none.find() ? "No " + at + " in your sight" + (none.group(1) == null ? "" : none.group(1) + " blocks, and you looked no farther") + ". There may be one behind a wall or round a corner." + Mind.lastSaw(g, at) + Perception.sensed(g, at) + boxed + m.heart.say(g, at) : f + boxed;
     }
 
@@ -559,8 +568,19 @@ public final class Tools {
     }
 
     static boolean everywhere(JsonObject in) { return str(in, "everywhere").equals("true"); }
+    /** The same on the list they all share: a line on it, one he's at, one that's done. */
+    private static String share(Mind m, JsonObject in) {
+        var l = m.wants(); String add = str(in, "add"), me = m.g.getGameProfile().getName(); int out = num(in, "out", 0), mine = num(in, "mine", 0); StringBuilder did = new StringBuilder();
+        for (int n : new int[] {out, mine}) if (n < 0 || n > l.size()) return "failed: there's no line " + n + " on it." + m.shared();
+        if (add.length() > 200 || !add.isEmpty() && out == 0 && l.size() >= 30) return "failed: " + (add.length() > 200 ? "that's " + add.length() + " letters, a line there holds 200." : "thirty lines are all it holds." + m.shared());
+        if (mine > 0 && l.get(mine - 1).at().add(me)) { did.append(" Line ").append(mine).append(" is yours now."); m.tellAll("is at this one on the list you all share: " + mine + ". " + l.get(mine - 1).text() + ".", ""); }
+        if (out > 0) { var w = l.remove(out - 1); did.append(" Crossed out: ").append(w.text()).append("."); m.tellAll("crossed this one out on the list you all share: " + w.text() + ".", w.by()); }
+        if (!add.isEmpty()) { l.add(new Mind.Want(me, add, new java.util.LinkedHashSet<>())); did.append(" Written down."); m.tellAll("wrote on the list you all share: " + l.size() + ". " + add + ".", null); }
+        return (did + m.shared()).strip();
+    }
     /** A line off his list, one more on it, or both. */
     private static String note(Mind m, JsonObject in) {
+        if (str(in, "everyone").equals("true") && com.claudemod.entity.ClaudeSpawner.names().size() > 1) return share(m, in);
         String add = str(in, "add"), at = str(in, "at"); int out = num(in, "out", 0); BlockPos p = xyz(at);
         if (add.isEmpty() && out == 0) return m.notes.isEmpty() ? "Your list is empty." : m.list().strip();
         if (out != 0 && (out < 1 || out > m.notes.size())) return "failed: there's no line " + out + " on it." + m.list();

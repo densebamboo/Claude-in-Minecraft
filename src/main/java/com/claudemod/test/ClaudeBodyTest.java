@@ -11515,7 +11515,7 @@ public final class ClaudeBodyTest {
             case 2026, 3044, 3045: return WorkStages.run(stage, t, c, h, level, mock); // (his mine past what somebody built; his crafts)
             case 3131: return Cross.run(stage, t, c, h, level, mock); // (two things at once: never in the gate either)
             case 3130: return Course.run(stage, t, c, h, level, mock); // (the course against the clock: never in the gate)
-            case 3210, 3211, 3212, 3213, 3214, 3215, 3216, 3218, 3220, 3221, 3537, 3607, 3609, 3611: return WalkStages.run(stage, t, c, h, level, mock); // (the new body, com.claudemod.body)
+            case 3210, 3211, 3212, 3213, 3214, 3215, 3216, 3218, 3220, 3221, 3537, 3607, 3609, 3611, 3619, 3620: return WalkStages.run(stage, t, c, h, level, mock); // (the new body, com.claudemod.body)
             case 2034, 2036, 2037, 2038, 2040, 3374: return EyesStages.run(stage, t, c, h, level, mock); // (his eyes, and what he is told of what is round him)
             case 3544: return BodyFightStages.run(stage, t, c, h, level, mock);
             case 3178: return ShutStages.run(stage, t, c, h, level, mock);
@@ -11804,7 +11804,7 @@ public final class ClaudeBodyTest {
             case 3142: return Told.st3142(stage, t, c, h, level, mock);
             case 3143: return Told.st3143(stage, t, c, h, level, mock); case 3227: return Told.st3227(stage, t, c, h, level, mock); case 3491: return Told.st3491(stage, t, c, h, level, mock); case 3229: return Told.st3229(stage, t, c, h, level, mock); case 3147: return Told.st3147(stage, t, c, h, level, mock); case 3148: return Told.st3148(stage, t, c, h, level, mock); case 3146: return Told.st3146(stage, t, c, h, level, mock); case 3145: return Told.st3145(stage, t, c, h, level, mock);
             case 3481: return SessionStages.st3481(stage, t);
-            case 3618: case 3617: case 3616: case 3615: case 3606: case 3608: case 3576: case 3563: case 3501: case 3494: case 3498: case 3492: case 3493: case 3482: case 3480: case 3571: case 3219: case 3228: case 3223: case 3149: case 3484: case 3486: case 3505: case 3506: case 3509: case 3144: return SessionStages.run(stage, t, c, h, level, mock);
+            case 3621: case 3618: case 3617: case 3616: case 3615: case 3606: case 3608: case 3576: case 3563: case 3501: case 3494: case 3498: case 3492: case 3493: case 3482: case 3480: case 3571: case 3219: case 3228: case 3223: case 3149: case 3484: case 3486: case 3505: case 3506: case 3509: case 3144: return SessionStages.run(stage, t, c, h, level, mock);
             case 3384: case 3508: case 3612: case 3495: case 3385: case 3386: case 3387: case 3388: case 3389: return DoingsStages.run(stage, t, c, h, level, mock);
             case 2889: case 2890: case 2891: case 2892: case 2893: case 2894: case 2895: case 2896: case 2911: case 2912: case 2913: case 2914: case 2915: return ClientStages.run(stage[0], stage, t, c, h, level, mock);
             case 2884: return consentStages(stage, t, c, h, level, mock);

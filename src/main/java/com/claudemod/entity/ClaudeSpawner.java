@@ -98,7 +98,7 @@ public final class ClaudeSpawner {
         if (now - FIRST_SEEN.computeIfAbsent(first.getUUID(), k -> now) < JOIN_DELAY_MS) return;
         join(server, first, next);
     }
-    private static List<ClaudeEntity> all(MinecraftServer server) { return server.getPlayerList().getPlayers().stream().filter(ClaudeEntity.class::isInstance).map(ClaudeEntity.class::cast).toList(); }
+    public static List<ClaudeEntity> all(MinecraftServer server) { return server.getPlayerList().getPlayers().stream().filter(ClaudeEntity.class::isInstance).map(ClaudeEntity.class::cast).toList(); }
 
     /** -Dclaude.playAlone=true (a server's JVM arg, off by default): he plays on his own with nobody on: not logged off, joins and respawns with no one, his own "them" (ClaudeEntity.brainTick). */
     public static boolean alone() { return Boolean.getBoolean("claude.playAlone"); }

@@ -22,6 +22,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -32,6 +33,7 @@ import net.minecraft.world.level.block.WallTorchBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.common.Tags;
@@ -218,6 +220,7 @@ final class Tunnel implements Move {
         boolean hot = g.level().getFluidState(p).is(FluidTags.LAVA); if (solid(g, p) /* (it is already: 349,104 times over in the dragon run of 12-26 01:11:01) */ || left.containsKey(p) || !sees(g, p) || !hot && Stream.of(Direction.values()).noneMatch(d -> solid(g, p.relative(d)))) return false;
         var in = inside(g); if (in.isEmpty()) { BlockPos b = rows.size() > 1 ? rows.get(rows.size() - 2) : home; now = new Walk(() -> b, 0, null, false); return back = true; } // (washed out of it: back in first)
         if (!in.contains(p) && Stream.of(Direction.values()).noneMatch(d -> in.contains(p.relative(d)) || !solid(g, p.above()) && in.contains(p.above().relative(d)) /* (what a step hangs on lies one deeper) */)) return false; // (shut off from him already)
+        String who = must || hot ? null : beyond(g, p); if (who != null) { left.put(p, who + " stands behind it"); return false; }
         var inv = g.getInventory(); int has = Walk.count(g, Tunnel::fills), rest = toY == null ? 0 : 2 * width * Math.max(0, toY - last().getY());
         if (!must && has <= rest) { left.put(p, has == 0 ? none(g) : "you keep your last " + has + " blocks for the steps ahead"); return false; }
         int slot = Walk.block(g, Tunnel::fills); var item = slot < 0 ? null : inv.getItem(slot).getItem();
@@ -229,6 +232,13 @@ final class Tunnel implements Move {
         }
         ClaudeMod.LOGGER.info("[Claude body] tunnel row {} at {}: {} at {} gets {}{} (Tunnel.fill)", rows.size(), Job.xyz(last()), Way.name(g.level().getBlockState(p)), Job.xyz(p), Job.id(item), at.equals(p) ? "" : " at " + Job.xyz(at) + ", where it comes in");
         now = new Place(at, (BlockItem) item, s -> true, Job.id(item), !path.contains(at.above()) && !path.contains(at.above(2))).only(v -> BlockPos.betweenClosedStream(g.getDimensions(net.minecraft.world.entity.Pose.STANDING).makeBoundingBox(v.add(0, 0.2, 0)).deflate(0.01)).anyMatch(in::contains)) /* (a floor he sets from its edge, as a bridge: leaning out he's still in there with a part of him) */; return true; // (from in here: for one block of the wall he went out over the hill and in by the cave, 106 steps)
+    }
+    /** Who that hole leads to, of those he knows are near and who aren't in here with him; null: nobody. It may be their only way out. (12-28 22:50:35: he walled one in who had no pickaxe) shortcut: eight blocks round it, more once somebody farther off is shut in */
+    private String beyond(ClaudeEntity g, BlockPos p) {
+        var near = new AABB(p).inflate(8); var them = g.level().getEntitiesOfClass(Player.class, near, w -> w != g && !w.isSpectator() && com.claudemod.entity.life.Whereabouts.aware(g, w) && !path.contains(w.blockPosition())); /* (their name tag shows through the rock) */ if (them.isEmpty()) return null;
+        Set<BlockPos> in = new HashSet<>(Set.of(p)); var todo = new ArrayDeque<>(in);
+        for (BlockPos q; (q = todo.poll()) != null; ) { for (Player w : them) if (w.blockPosition().equals(q)) return w.getGameProfile().getName(); for (Direction d : Direction.values()) { BlockPos n = q.relative(d); if (near.contains(Vec3.atCenterOf(n)) && !path.contains(n) && !solid(g, n) && in.add(n)) todo.add(n); } }
+        return null;
     }
     /** Where he found lava; and that his way leads on into it, more than a pocket or none he could close where it lies: whether to go on is his to say. (Dragon run 12-24, 09:14, death 3) */
     private final Set<BlockPos> lava = new HashSet<>(); private String lake;

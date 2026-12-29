@@ -117,7 +117,7 @@ public final class Mind {
         m.heard.add(new Line(who, words, c.tickCount)); if (m.heard.size() > 200) m.heard.remove(0); talked(who + ": ", words);
         com.claudemod.entity.life.Perception.glance(c); String at = Tools.gaze(c, from), tag = at == null ? Whereabouts.tag(c, from) : null; Whereabouts.toldLook(c, from, at); // (he turns to whoever speaks)
         if (at != null && (at.startsWith("the ") || at.startsWith("a block at "))) { var q = BOX.matcher(at); if (q.find()) said.add(new Note("day " + (c.level().getDayTime() / 24000 + 1) + ", " + who + ", looking at " + at + ": \"" + esc(words) + "\"", net.minecraft.core.GlobalPos.of(c.level().dimension(), corner(q, 1)), false)); }
-        boolean his = meant == null || meant.wakes(c); m.turn(from.getUUID(), null); m.person |= his; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + (tag == null ? "" : " (you see only " + tag + ")") + " says" + (directed ? " to you" : meant != null ? meant.says(c) : "") + ": \"" + esc(words) + "\"", from instanceof ClaudeEntity ? named(words) : his && wakes(from)); if (!(from instanceof ClaudeEntity)) theirs = 0;
+        boolean his = meant == null || meant.wakes(c); m.turn(from.getUUID(), null); m.person |= his; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + (tag == null ? "" : " (you see only " + tag + ")") + " says" + (directed ? " to you" : meant != null ? meant.says(c) : "") + ": \"" + esc(words) + "\"", from instanceof ClaudeEntity ? named(words) : his && wakes(from)); if (!(from instanceof ClaudeEntity) && (meant == null || meant.wakes(c) && !meant.shared(c))) theirs = 0; // (words for all of them gave each the whole count again: 691 lines of theirs in 99 minutes, 12-28)
         String no = m.talk().gone(); if (no != null) from.sendSystemMessage(Component.literal(g(c) + " can't think or answer " + no + ".").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
     /** How often another of his kind has woken him since a person last spoke: two of them, each with a last word to the other's, would never end. One of them is forgotten each minute: with a person who only watches, they'd all be deaf to each other after the sixth. */
@@ -144,7 +144,9 @@ public final class Mind {
     public void knows(String line) { told.put(line, g.tickCount); }
     private boolean day;
     /** The tick from which on beds take anybody, by the game's own word (a bed asks for the same; rain and thunder bring it on): at a long job nothing else would tell him. */
-    private void dusk() { boolean now = g.level().isDay(); if (day && !now && !g.level().dimensionType().hasFixedTime() && !g.isSleeping()) event("[world] Beds take you from now on." + evening(), true); day = now; }
+    private void dusk() { boolean now = g.level().isDay(); if (day && !now && !g.level().dimensionType().hasFixedTime() && !g.isSleeping()) event("[world] Beds take you from now on." + deep() + evening(), true); day = now; }
+    /** Far under the ground the night is none, and he's told so: what he'd sit it out for comes of the dark, at any hour. (12-28: two of them, sixty under the ground in a lit tunnel, stood and waited for the morning) */
+    public String deep() { int up = g.level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, g.getBlockX(), g.getBlockZ()) - g.getBlockY(); return up <= 16 ? "" : " You're " + up + " below the open sky: down there night and day are the same, and mobs come of the dark at either."; }
     private boolean evening;
     /** What he has on him and where his beds are, once an evening: as beds take him, or sooner where the way is long. (90 s ahead he went at once and stood at his bed, though the clock said how long yet: main, 12-25, 01:33) */
     private String evening() { String s = evening ? "" : Question.night(g); if (s.isEmpty()) return ""; evening = true; return " " + Question.arms(g) + s; }
@@ -184,6 +186,19 @@ public final class Mind {
         if (!on(g)) return; Mind m = of(g); if (m.hands == null || m.hands.job == null) return; String key = m.hands.job.id + " " + tool; if (key.equals(m.lacked)) return; m.lacked = key;
         m.event("[body] No free slot in your pack for the " + com.claudemod.director.Knowledge.id(tool) + " your job would make: it goes on without. You carry" + slots(g).replaceFirst("^:", "") + ".", true);
     }
+    /** What those who play here with a mind like this want done: one list for all of them. (12-28: four of them, three with their hands free, each waiting for what another would bring) */
+    record Want(String by, String text, Set<String> at) {
+        @Override public String toString() { return text + " (" + by + " wrote it; " + (at.isEmpty() ? "nobody's at it" : String.join(" and ", at) + (at.size() > 1 ? " are" : " is") + " at it") + ")"; }
+    }
+    private static final Map<net.minecraft.server.MinecraftServer, List<Want>> WANTS = new java.util.WeakHashMap<>(); // (none for a server: nobody has brought it back or written on it yet)
+    List<Want> wants() { return WANTS.computeIfAbsent(g.getServer(), s -> new ArrayList<>()); }
+    /** How it stands, as he reads it; "": he's the only one here. */
+    public String shared() {
+        if (com.claudemod.entity.ClaudeSpawner.names().size() < 2) return ""; var l = WANTS.getOrDefault(g.getServer(), List.of()); if (l.isEmpty()) return " The list you all share is empty.";
+        StringBuilder b = new StringBuilder(" On the list you all share:"); for (int i = 0; i < l.size(); i++) b.append(i == 0 ? " " : "; ").append(i + 1).append(". ").append(l.get(i)); return b.append(".").toString();
+    }
+    /** What he did on it, to the others: whoever's hands are free hears a new line now, and who wrote one hears it's crossed out. */
+    void tellAll(String what, String author) { for (ClaudeEntity o : com.claudemod.entity.ClaudeSpawner.all(g.getServer())) if (o != g && on(o)) of(o).event("[list] " + g(g) + " " + what, author == null ? of(o).hands == null : g(o).equals(author)); }
     /** A line about the world or his body. wakes: he hears it now; else it rides along with the next thing sent. */
     public void event(String text, boolean wakes) {
         text = com.claudemod.body.Mods.icons(text); news.add(text); wake |= wakes; if (text.startsWith("[body] ")) placed(text.toLowerCase(java.util.Locale.ROOT));
@@ -234,7 +249,7 @@ public final class Mind {
             answer(c, "No news. The wait ended after " + (g.tickCount - c.at) / 20 + " seconds.", null);
         next();
         if (hands != null) { headway(); ending(); overdue(); } else { along(); safe(); }
-        eyes();
+        eyes(); if (g.tickCount % 40 == 7) packs();
         if (bad != null && hands != null && g.tickCount - badAt >= 10 && hands.at - badAt < 40 && owed.containsKey(hands.id)) { wake = true; badAt = Integer.MAX_VALUE; } // (what failed is back, and he reads it once nothing of that answer is open any more; its next call may come a second behind)
         if (unheard && hands == null && line.isEmpty() && talk.hears()) wake = true; // (he put nothing after it: then the end itself is what he hears next)
         talk.tick(); away();
@@ -275,7 +290,7 @@ public final class Mind {
     /** What somebody does before his eyes. With nothing of his running he hears it now, else with the next thing sent. */
     private void doings() {
         boolean waits = hands == null && line.isEmpty();
-        for (ServerPlayer p : g.getServer().getPlayerList().getPlayers()) { if (p == g || p.level() != g.level()) continue; boolean his = p == g.owner(); String who = "[world] " + p.getGameProfile().getName() + (his ? ", who you're with" : ""); var did = Whereabouts.did(g, p, waits, with == null ? his : p.getUUID().equals(with)); if (did != null) { if (!did.calls()) news.removeIf(s -> s.startsWith(who + ", ") && s.contains(" off: looked at ")); /* (the last one only) */ event(who + did.says(), waits && did.calls() && wakes(p)); } if (did != null && waits) { with = p.getUUID(); spot = null; } /* (and his eyes go there) */
+        for (ServerPlayer p : g.getServer().getPlayerList().getPlayers()) { if (p == g || p.level() != g.level()) continue; boolean his = p == g.owner(); String who = "[world] " + p.getGameProfile().getName() + (his ? ", who you're with" : ""); var did = Whereabouts.did(g, p, waits, with == null ? his : p.getUUID().equals(with)); if (did != null) { if (!did.calls()) news.removeIf(s -> s.startsWith(who + ", ") && s.contains(" off: looked at ")); /* (the last one only) */ event(who + did.says(), waits && did.calls() && wakes(p) && !(p instanceof ClaudeEntity)); /* (another of his kind says it if it's for him: 204 of 2,439 times one of four was woken it was by where another looked, 12-28) */ } if (did != null && waits) { with = p.getUUID(); spot = null; } /* (and his eyes go there) */
             String at = Whereabouts.atWork(g, p); if (at != null) event(who + ", " + at + ".", false);
             if (p.fallDistance - p.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.SAFE_FALL_DISTANCE) <= 4 || p.getAbilities().mayfly || p.isFallFlying()) falling.remove(p.getUUID()); // (over 4 health: the game's own line between a small fall and a big one)
             else if (Whereabouts.seesNow(g, p) && falling.add(p.getUUID())) event(who + (his ? "," : "") + " is falling, " + (int) p.distanceTo(g) + " off: from y " + (int) Math.floor(p.getY() + p.fallDistance) + ", now " + p.getBlockY() + ".", waits && wakes(p)); }
@@ -322,14 +337,32 @@ public final class Mind {
         var level = (net.minecraft.server.level.ServerLevel) g.level(); if (eyes != null && eyes.level != level) eyes = null;
         spots.tick(this); if (g.tickCount % 20 == 10) for (var m : com.claudemod.entity.life.Perception.inSight(g)) met.put(m.getType(), new Met(net.minecraft.core.GlobalPos.of(level.dimension(), m.blockPosition()), g.tickCount));
         if (g.tickCount % 60 == 30) for (var m : com.claudemod.entity.life.Perception.inSight(g)) if (!lookout.wants(m.getType())) sensed(m.getType(), com.claudemod.director.Knowledge.id(m.getType()), m.blockPosition(), 64, "[body] New to your eyes: ", com.claudemod.director.Knowledge.id(m.getType()) + " at " + Job.xyz(m.blockPosition()) + " (" + (int) m.distanceTo(g) + " off)", false); // (what he watches for has its own word: watch)
-        if (g.tickCount % 60 == 30 && !far.isEmpty()) { if (eyed != null && g.tickCount > 300) event("[body] New to your eyes: " + String.join(", ", far.entrySet().stream().map(e -> Tools.named(g, e.getKey(), e.getValue()) + " at " + Job.xyz(e.getValue()) + " (" + (int) Math.sqrt(e.getValue().distSqr(g.blockPosition())) + " off)").toList()) + ".", far.keySet().stream().anyMatch(this::nobodys)); far.clear(); } // (his first looks round a place aren't news: all of it would be)
+        if (g.tickCount % 60 == 30 && !far.isEmpty()) { if (eyed != null && g.tickCount > 300) event("[body] New to your eyes: " + String.join(", ", far.entrySet().stream().map(e -> Tools.named(g, e.getKey(), e.getValue()) + " at " + Job.xyz(e.getValue()) + " (" + (int) Math.sqrt(e.getValue().distSqr(g.blockPosition())) + " off)" + worth(e.getKey())).toList()) + ".", far.keySet().stream().anyMatch(this::nobodys)); far.clear(); } // (his first looks round a place aren't news: all of it would be)
         if (eyes == null) { if (g.tickCount % 40 != 23) return; BlockPos me = g.blockPosition(); boolean still = me.equals(stood) && !me.equals(eyed); stood = me; if (!still && eyed != null && eyed.closerThan(me, 4)) return; /* (once more where he stops: a look begun two steps short of a doorway saw its wall, and in the doorway he never looked; stage 2962) */ eyes = new Tools.Eyes(level, g.blockPosition()); }
         if (!eyes.on(g, 1_000_000)) return;
         boolean first = eyed == null; eyed = eyes.from; var here = kinds.computeIfAbsent(level.dimension(), k -> new java.util.HashMap<>()); List<String> fresh = new ArrayList<>();
-        boolean[] wakes = {false}; eyes.found.forEach((k, q) -> { if (news(k, q, here.put(k, q))) { fresh.add(Tools.named(g, k, q) + " at " + Job.xyz(q)); wakes[0] |= nobodys(k); } }); eyes = null;
+        boolean[] wakes = {false}; eyes.found.forEach((k, q) -> { if (news(k, q, here.put(k, q))) { fresh.add(Tools.named(g, k, q) + " at " + Job.xyz(q) + worth(k)); wakes[0] |= nobodys(k); } }); eyes = null;
         var l = (net.minecraft.server.level.ServerLevel) g.level(); here.entrySet().removeIf(e -> e.getKey().defaultBlockState().is(net.minecraft.tags.BlockTags.BEDS) && com.claudemod.entity.life.FarSight.there(l, e.getValue(), e.getValue()) && !l.getBlockState(e.getValue()).is(net.minecraft.tags.BlockTags.BEDS) && com.claudemod.entity.life.Perception.seesBlock(g, l, e.getValue())); // (a bed he sees is gone is no place to sleep)
         if (!first && !fresh.isEmpty()) event("[body] New to your eyes: " + String.join(", ", fresh) + ".", wakes[0]); // (sat down in a place he knows, all of it would be)
     }
+    /** What he has asked `know` about. */
+    private final Set<String> asked = new HashSet<>();
+    void asked(String about) {
+        String k = about.trim().toLowerCase(java.util.Locale.ROOT).replace(' ', '_'); asked.add(k); var e = com.claudemod.director.Knowledge.entity(k); if (e != null) asked.add(com.claudemod.director.Knowledge.id(e));
+        com.claudemod.director.Knowledge.itemsNamed(about).forEach(i -> asked.add(Job.id(i))); com.claudemod.director.Knowledge.blocksNamed(about).forEach(b -> asked.add(com.claudemod.director.Knowledge.id(b))); if (k.equals("this_place")) for (Place p : places()) if (p.at.closerThan(g.blockPosition(), 64)) asked.add(p.what);
+    }
+    /** From mods, met and never asked about: what's on him, and a few of the blocks, the creatures and people, and the places he saw. (12-28: 306 kinds seen on main and 56 looked up; on the bots' server one of the 32 to 49 each) */
+    public String strange() {
+        Set<String> on = new java.util.LinkedHashSet<>(), blocks = new java.util.LinkedHashSet<>(), who = new java.util.LinkedHashSet<>(), where = new java.util.LinkedHashSet<>(); for (var s : g.getInventory().items) if (!s.isEmpty()) on.add(Job.id(s.getItem()));
+        kinds.values().forEach(m -> m.keySet().forEach(b -> blocks.add(com.claudemod.director.Knowledge.id(b)))); met.keySet().forEach(t -> who.add(com.claudemod.director.Knowledge.id(t))); places.values().forEach(l -> l.forEach(p -> { if (!p.his) where.add(p.what); })); blocks.removeAll(on);
+        List<String> all = new ArrayList<>(); String[] as = {"on you", "blocks", "creatures and people", "places"}; int n = 0;
+        for (var l : List.of(on, blocks, who, where)) { List<String> few = new ArrayList<>(l.stream().filter(k -> k.contains(":") && !asked.contains(k) && !asked.contains(k.substring(k.indexOf(':') + 1))).toList()); if (l != on) java.util.Collections.shuffle(few); if (!few.isEmpty()) all.add(as[n] + " " + String.join(", ", few.stream().limit(3).toList())); n++; }
+        return all.isEmpty() ? "" : " From mods, met and never looked into: " + String.join("; ", all) + ".";
+    }
+    private String worth(net.minecraft.world.level.block.Block k) { String s = com.claudemod.director.Knowledge.gearOf(g.serverLevel(), k); return s.isEmpty() ? "" : " (" + s + ")"; }
+    /** Kinds he has had on him since he sat down: a mod's material that's new among them he hears the worth of once, as a player reads it off the recipes his game shows him. */
+    private final Set<Item> packed = new HashSet<>();
+    private void packs() { List<String> l = new ArrayList<>(); for (var s : g.getInventory().items) if (!s.isEmpty() && packed.add(s.getItem())) { String w = com.claudemod.director.Knowledge.gearOf(g.serverLevel(), s.getItem()); if (!w.isEmpty()) l.add(w); } if (!l.isEmpty()) event("[body] In your pack: " + String.join(". ", l) + ".", false); }
     /** No player put it there (a spawner, a vault): worth a word at once. */
     private boolean nobodys(net.minecraft.world.level.block.Block b) { return com.claudemod.director.Knowledge.nobodys((net.minecraft.server.level.ServerLevel) g.level(), b); }
     /** A kind his eyes haven't met before (was: where they had), nothing he watches for, and nothing he set down there himself. */
@@ -474,14 +507,16 @@ public final class Mind {
         kinds.forEach((w, m) -> { var saw = new net.minecraft.nbt.CompoundTag(); m.forEach((b, p) -> saw.putLong(net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b).toString(), p.asLong())); var c = t.getCompound(w.location().toString()); c.put("saw", saw); t.put(w.location().toString(), c); });
         places.forEach((w, l) -> { var all = new net.minecraft.nbt.ListTag(); for (Place p : l) { var o = new net.minecraft.nbt.CompoundTag(); o.putString("what", p.what); o.putLong("at", p.at.asLong()); o.putBoolean("his", p.his); all.add(o); } var c = t.getCompound(w.location().toString()); c.put("places", all); t.put(w.location().toString(), c); });
         var shops = new net.minecraft.nbt.ListTag(); for (Stall s : stalls) { var o = new net.minecraft.nbt.CompoundTag(); o.putString("who", s.who); var rows = new net.minecraft.nbt.ListTag(); for (String r : s.rows) rows.add(net.minecraft.nbt.StringTag.valueOf(r)); o.put("rows", rows); shops.add(o); }
-        t.put("stalls", shops); t.put("notes", keep(notes)); t.put("said", keep(said)); t.put("cooking", fire); var talk = new net.minecraft.nbt.ListTag(); for (String s : since) talk.add(net.minecraft.nbt.StringTag.valueOf(s)); t.put("since", talk); return t;
+        t.put("stalls", shops); t.put("notes", keep(notes)); t.put("said", keep(said)); t.put("cooking", fire); var talk = new net.minecraft.nbt.ListTag(); for (String s : since) talk.add(net.minecraft.nbt.StringTag.valueOf(s)); t.put("since", talk); var know = new net.minecraft.nbt.ListTag(); for (String s : asked) know.add(net.minecraft.nbt.StringTag.valueOf(s)); t.put("asked", know);
+        if (WANTS.containsKey(g.getServer())) { var all = new net.minecraft.nbt.ListTag(); for (Want w : wants()) { var o = new net.minecraft.nbt.CompoundTag(); o.putString("by", w.by); o.putString("text", w.text); o.putString("at", String.join(",", w.at)); all.add(o); } t.put("wants", all); } return t;
     }
     private static net.minecraft.nbt.ListTag keep(List<Note> l) { var own = new net.minecraft.nbt.ListTag(); for (Note n : l) if (!n.everywhere) { var o = new net.minecraft.nbt.CompoundTag(); o.putString("text", n.text); if (n.at != null) { o.putString("in", n.at.dimension().location().toString()); o.putLong("at", n.at.pos().asLong()); } if (!n.since.cells.isEmpty()) { o.putLong("day", n.since.day); o.putInt("told", n.since.told); var since = new net.minecraft.nbt.ListTag(); n.since.cells.forEach((p, c) -> { var x = new net.minecraft.nbt.CompoundTag(); x.putLong("p", p.asLong()); if (c.was != null) { x.putString("was", net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(c.was).toString()); x.putString("took", c.took); } if (c.set != null) x.putString("set", c.set); since.add(x); }); o.put("since", since); } own.add(o); } return own; }
     public void back(net.minecraft.nbt.CompoundTag t) {
+        if (t.contains("wants") && !WANTS.containsKey(g.getServer())) for (var x : t.getList("wants", 10)) { var o = (net.minecraft.nbt.CompoundTag) x; wants().add(new Want(o.getString("by"), o.getString("text"), new java.util.LinkedHashSet<>(java.util.Arrays.stream(o.getString("at").split(",")).filter(s -> !s.isEmpty()).toList()))); } // (each of them keeps the whole of it; whoever is in first brings it)
         for (String k : List.of("notes", "said")) for (var x : t.getList(k, 10)) { var o = (net.minecraft.nbt.CompoundTag) x; var n = new Note(o.getString("text"), o.contains("at") ? net.minecraft.core.GlobalPos.of(world(o.getString("in")), BlockPos.of(o.getLong("at"))) : null, false); (k.equals("said") ? said : notes).add(n); n.since.day = o.getLong("day"); n.since.told = o.getInt("told");
-            for (var y : o.getList("since", 10)) { var s = (net.minecraft.nbt.CompoundTag) y; n.since.cells.put(BlockPos.of(s.getLong("p")), new Since.Cell(s.contains("was") ? net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(s.getString("was"))) : null, s.contains("was") ? s.getString("took") : null, s.contains("set") ? s.getString("set") : null)); } } for (var x : t.getList("since", 8)) since.add(x.getAsString());
+            for (var y : o.getList("since", 10)) { var s = (net.minecraft.nbt.CompoundTag) y; n.since.cells.put(BlockPos.of(s.getLong("p")), new Since.Cell(s.contains("was") ? net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(net.minecraft.resources.ResourceLocation.parse(s.getString("was"))) : null, s.contains("was") ? s.getString("took") : null, s.contains("set") ? s.getString("set") : null)); } } for (var x : t.getList("since", 8)) since.add(x.getAsString()); for (var x : t.getList("asked", 8)) asked.add(x.getAsString());
         for (var x : t.getList("stalls", 10)) { var o = (net.minecraft.nbt.CompoundTag) x; stalls.add(new Stall(o.getString("who"), new ArrayList<>(o.getList("rows", 8).stream().map(net.minecraft.nbt.Tag::getAsString).toList()))); }
-        for (String k : t.getAllKeys()) { if (List.of("notes", "said", "since", "stalls").contains(k)) continue; var c = t.getCompound(k); if (k.equals("cooking")) { for (String w : c.getAllKeys()) for (String p : c.getCompound(w).getAllKeys()) cooking.put(net.minecraft.core.GlobalPos.of(world(w), BlockPos.of(Long.parseLong(p))), c.getCompound(w).getString(p)); continue; }
+        for (String k : t.getAllKeys()) { if (List.of("notes", "said", "since", "stalls", "asked", "wants").contains(k)) continue; var c = t.getCompound(k); if (k.equals("cooking")) { for (String w : c.getAllKeys()) for (String p : c.getCompound(w).getAllKeys()) cooking.put(net.minecraft.core.GlobalPos.of(world(w), BlockPos.of(Long.parseLong(p))), c.getCompound(w).getString(p)); continue; }
             var saw = c.getCompound("saw"); var m = kinds.computeIfAbsent(world(k), w -> new java.util.HashMap<>()); for (String b : saw.getAllKeys()) net.minecraft.core.registries.BuiltInRegistries.BLOCK.getOptional(net.minecraft.resources.ResourceLocation.parse(b)).ifPresent(x -> m.put(x, BlockPos.of(saw.getLong(b)))); // (a mod that's gone took its blocks along)
             for (var x : c.getList("places", 10)) { var o = (net.minecraft.nbt.CompoundTag) x; places.computeIfAbsent(world(k), w -> new ArrayList<>()).add(new Place(o.getString("what"), BlockPos.of(o.getLong("at")), o.getBoolean("his"))); } }
     }
@@ -788,7 +823,7 @@ public final class Mind {
         if (freeSince < 0) { freeSince = t; freeTold = 0; freeNext = t + 20 * FREE[0]; }
         Call next = line.peek(); if (next != null && (next.behind == null || t - Math.max(freeSince, next.behind.at) < 600)) return; // (a wait with something behind it is whole for 30 s: "throw, wait 5, take". Longer, he hears it as in any other: stage 3505)
         if (t < freeNext || next == null && talk.busy() /* (what stands behind his wait is open too) */ || talk.gone() != null || t - talkedAt < 200) return; freeNext = t + 20 * FREE[Math.min(++freeTold, FREE.length - 1)];
-        event("[body] Your hands have been free for " + Clocks.fmt(t - freeSince) + ". In the last " + Clocks.fmt(20 * Math.min(seconds, 1800)) + " they were at something for " + Clocks.fmt(20 * worked.cardinality()) + ".", true);
+        event("[body] Your hands have been free for " + Clocks.fmt(t - freeSince) + ". In the last " + Clocks.fmt(20 * Math.min(seconds, 1800)) + " they were at something for " + Clocks.fmt(20 * worked.cardinality()) + "." + (g.level().isDay() ? "" : deep()) + strange() + shared(), true);
     }
     /** After how many seconds with his hands free he hears that they are, each counted from the time before (main, 12-26: 100 of 246 minutes he stood there, and heard of it once, after a minute; stage 3505). */
     private static final int[] FREE = {5, 10, 15, 30, 60};

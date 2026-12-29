@@ -44,7 +44,7 @@ final class WalkStages {
         int in = t[0] - t0; Leg leg = legs.get(at);
         if (in % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(o), 5, o);
         if (in < 10) return true;
-        for (var m : level.getEntitiesOfClass(Mob.class, new AABB(o).inflate(70), m -> in == 10 || !(m instanceof net.minecraft.world.entity.animal.Cow))) m.discard();
+        for (var m : level.getEntitiesOfClass(Mob.class, new AABB(o).inflate(70), m -> in == 10 || !(m instanceof net.minecraft.world.entity.animal.Cow) && !MindStages.foes.contains(m))) m.discard();
         ServerLevel land = stage[0] == 3215 && !leg.name.startsWith("real") ? level.getServer().getLevel(net.minecraft.world.level.Level.NETHER) : level;
         dived |= began >= 0 && c.getY() < o.getY() - 3;
         if (stage[0] == 3215) { if (in % 10 == 0) land.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, c.chunkPosition(), 5, c.blockPosition()); for (var m : land.getEntitiesOfClass(Mob.class, c.getBoundingBox().inflate(40))) m.discard(); }

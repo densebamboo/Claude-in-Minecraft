@@ -238,7 +238,7 @@ final class ClientStages {
         MindStages.done(stage, t, c, level, o, "asked by chat he clicks the clerk, signs with the name, hears it's signed; a seal that comes later wakes him once, the mod's steady beat never"); return true;
     }
     private static net.minecraft.world.entity.Mob clerk, porter; private static int page; private static String[] said;
-    private static net.minecraft.world.entity.Mob stand(net.minecraft.world.entity.Mob m, ServerLevel level, BlockPos p) { m.setNoAi(true); m.setPersistenceRequired(); m.setPos(p.getX() + 0.5, p.getY(), p.getZ() + 0.5); level.addFreshEntity(m); return m; }
+    static net.minecraft.world.entity.Mob stand(net.minecraft.world.entity.Mob m, ServerLevel level, BlockPos p) { m.setNoAi(true); m.setPersistenceRequired(); m.setPos(p.getX() + 0.5, p.getY(), p.getZ() + 0.5); level.addFreshEntity(m); return m; }
     private static int count(ClaudeEntity c, Item i) { var d = c.inventory.find(s -> s.is(i)).get(DataComponents.CUSTOM_MODEL_DATA); return d == null ? 0 : d.value(); }
     private static OtherModSends.Craft craft; private static double stood; private static int rest;
 

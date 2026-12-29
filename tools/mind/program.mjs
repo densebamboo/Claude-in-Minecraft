@@ -20,11 +20,11 @@ export const KINDS = {
   codex: {
     home: 'CODEX_HOME',
     set: ({ home, url, me, model, effort, system }) => put(path.join(home, 'config.toml'), [model && 'model = ' + q(model), effort && 'model_reasoning_effort = ' + q(effort), 'approval_policy = "never"', 'sandbox_mode = "read-only"', 'web_search = "disabled"', 'cli_auth_credentials_store = "file"', 'forced_login_method = "chatgpt"', 'developer_instructions = ' + q(system),
-      '[features]', ...['shell_tool', 'unified_exec', 'view_image', 'apps', 'plugins', 'hooks', 'multi_agent', 'image_generation', 'browser_use', 'in_app_browser', 'computer_use', 'code_mode', 'code_mode_host', 'goals', 'memories', 'sleep_tool', 'tool_suggest', 'tool_search_always_defer_mcp_tools'].map(f => f + ' = false'),
+      '[features]', ...['shell_tool', 'unified_exec', 'view_image', 'apps', 'plugins', 'hooks', 'image_generation', 'browser_use', 'in_app_browser', 'computer_use', 'goals', 'memories', 'sleep_tool', 'tool_suggest', 'tool_search_always_defer_mcp_tools'].map(f => f + ' = false'), 'code_mode_host = true', '[agents]', 'enabled = false', // (its models call every tool from a small script in a box of its own, without files, net or shell)
       '[mcp_servers.game]', 'url = ' + q(url), 'bearer_token_env_var = "GAME_TOKEN"', 'http_headers = { "X-Player" = ' + q(me) + ' }', 'required = true', 'tool_timeout_sec = 600', 'default_tools_approval_mode = "approve"', ''].filter(l => l !== undefined).join('\n')),
     args: ({ talk }) => ['exec', '--json', '--skip-git-repo-check', ...(talk ? ['resume', talk] : []), '-'], input: t => t,
     take(j, out) {
-      const i = j.item ?? {}, over = j.type === 'item.completed', name = i.type === 'mcp_tool_call' ? (i.server === 'game' ? 'game__' : i.server + '/') + i.tool : i.type; if (j.type === 'thread.started') out.id(j.thread_id);
+      const i = j.item ?? {}, over = j.type === 'item.completed', name = i.type === 'mcp_tool_call' ? (i.server === 'game' ? 'game__' : i.server + '/') + i.tool : i.type === 'tool_call' ? 'script:' + i.tool : i.type; if (j.type === 'thread.started') out.id(j.thread_id);
       else if (j.type === 'turn.completed') out.end(); else if (j.type === 'turn.failed') out.end(j.error?.message ?? 'failed'); else if (j.type === 'error') out.note(j.message);
       else if (i.type === 'agent_message') { if (over) out.text(i.text); } else if (i.type === 'error') { if (over) out.note(i.message); }
       else if (i.id && !['reasoning', 'todo_list'].includes(i.type)) { out.call(i.id, name, i.arguments ?? {}); if (over) out.back(i.id, i.error ? i.error.message : words(i.result?.content ?? i.aggregated_output), !!i.error || /failed|declined/.test(i.status)); }
@@ -35,7 +35,7 @@ export const KINDS = {
     set: ({ home, url, me }) => put(path.join(home, 'config.toml'), ['[mcp]', 'max_output_bytes = 60000', ...['claude', 'cursor', 'codex'].flatMap(v => [`[compat.${v}]`, ...['skills', 'rules', 'agents', 'mcps', 'hooks'].map(k => k + ' = false')]),
       '[mcp_servers.game]', 'url = ' + q(url), 'headers = { "Authorization" = "Bearer ${GAME_TOKEN}", "X-Player" = ' + q(me) + ' }', 'tool_timeout_sec = 600', ''].join('\n')),
     args: ({ home, talk, model, effort, system, text }) => { const f = path.join(home, 'told.txt'); put(f, text); return ['--prompt-file', f, '--verbatim', '--output-format', 'streaming-messages-json', '--no-auto-update', '--no-plan', '--no-subagents', '--disable-web-search', '--tools', 'search_tool,use_tool', '--permission-mode', 'dontAsk', '--allow', 'MCPTool(game__*)', ...OFF.flatMap(x => ['--deny', x]),
-      '--system-prompt-override', system, ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : []), ...(talk ? ['--resume', talk] : [])]; }, input: () => '',
+      '--rules', system, ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : []), ...(talk ? ['--resume', talk] : [])]; }, input: () => '',
     take(j, out) {
       if (j.session_id && j.type === 'system') out.id(j.session_id); if (j.type === 'error') return out.end(j.message);
       if (j.type === 'assistant' || j.type === 'user') for (const b of [].concat(j.message.content)) if (b.type === 'text') { if (j.type === 'assistant') out.text(b.text); } else if (/tool_use$/.test(b.type)) out.call(b.id, b.name, b.input ?? {}); else if (/tool_result$/.test(b.type)) out.back(b.tool_use_id, words(b.content), !!b.is_error);
@@ -43,13 +43,13 @@ export const KINDS = {
     }
   },
   agy: {
-    home: 'HOME',
+    home: 'HOME', env: { SSH_CONNECTION: '127.0.0.1 0 127.0.0.1 22' }, // (without it, it looks for its login in a keyring, which a server doesn't have)
     set({ home, url, token, me, system, tools }) {
       const at = path.join(home, '.gemini'), own = path.join(at, 'antigravity-cli/settings.json');
       put(own, q({ ...read(own), agentMode: '', toolPermission: 'request-review', allowNonWorkspaceAccess: false, useG1Credits: false, disableSlashCommands: true, permissions: { allow: ['mcp(game/*)'], deny: ['command', 'unsandboxed', 'read_file', 'write_file', 'read_url', 'execute_url', 'download_url'].map(x => x + '(*)') } })); // (what it keeps there itself stays)
-      put(path.join(at, 'config/mcp_config.json'), q({ mcpServers: { game: { serverUrl: url, headers: { Authorization: 'Bearer ' + token, 'X-Player': me }, timeoutSeconds: 600, tools: Object.fromEntries(tools.map(t => [t, { eager: true, background: 'off' }])) } } })); put(path.join(at, 'AGENTS.md'), system);
+      put(path.join(at, 'config/mcp_config.json'), q({ mcpServers: { game: { serverUrl: url, headers: { Authorization: 'Bearer ' + token, 'X-Player': me }, timeoutSeconds: 600, tools: Object.fromEntries(tools.map(t => [t, { eager: true, background: 'off' }])) } } })); put(path.join(at, 'config/agents/player.md'), '---\nname: player\ndescription: Plays the game.\nexcludeDefaultComponents: true\nmainAgent: true\nsubagent: false\n---\n\n' + system); // (an agent of its own: without its maker's tools, a web search among them that no rule refuses)
     },
-    args: ({ talk, model, effort }) => ['--input-format', 'stream-json', '--output-format', 'stream-json', ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : []), ...(talk ? ['--conversation', talk] : [])], input: t => q({ event: 'user', message: { content: t } }) + '\n',
+    args: ({ talk, model, effort }) => ['--agent', 'player', '--input-format', 'stream-json', '--output-format', 'stream-json', ...(model ? ['--model', model] : []), ...(effort ? ['--effort', effort] : []), ...(talk ? ['--conversation', talk] : [])], input: t => q({ event: 'user', message: { content: t } }) + '\n',
     take(j, out, s) {
       const r = j.result, u = j.step_update, i = u?.tool_info; if (j.conversation_id) out.id(j.conversation_id);
       if (r) return out.end(r.status === 'SUCCESS' ? undefined : r.error || r.status); if (!u) return;
@@ -63,7 +63,7 @@ export function game(name, input, tools) {
   const via = /^(use_tool|call_mcp_tool)$/.test(name), n = String(via ? input.tool_name ?? (input.ServerName === 'game' ? input.ToolName : '') : name).replace(/^(mcp_+)?game(__|_|\/|\.)/, ''); let i = via ? input.tool_input ?? input.Arguments ?? {} : input;
   if (typeof i === 'string') try { i = JSON.parse(i); } catch { i = { given: i }; } return tools.includes(n) && (via || n !== name) ? { name: n, input: i } : null;
 }
-const HARMLESS = /^(search_tool|(list|read)_mcp_resource.*|.*\/(list|read)_mcp_resource.*)$/, LIMIT = /usage.?limit|rate.?limit|quota|exhausted|too many requests|\b429\b|limit (reached|exceeded)|out of credits/i, LOGIN = /log(ged)? ?(in|out)\b|sign(ed)? ?in\b|unauthori[sz]ed|authenticat|\b401\b|expired/i;
+const HARMLESS = /^(search_tool|script:(exec|wait)|manage_task|(.*\/)?(list|read)_(mcp_)?resource.*)$/, LIMIT = /usage.?limit|rate.?limit|quota|exhausted|too many requests|\b429\b|limit (reached|exceeded)|out of credits/i, LOGIN = /log(ged)? ?(in|out)\b|sign(ed)? ?in\b|unauthori[sz]ed|authenticat|\b401\b|expired/i;
 
 /** As api.mjs's open: his conversation in what play.mjs uses of a process. file holds which of the program's own talks it is and the last things in it. */
 export function open({ set, how, door, me, file, good, limit, notes, anew, hear, say }) {
@@ -73,7 +73,7 @@ export function open({ set, how, door, me, file, good, limit, notes, anew, hear,
   /** One run of it. Gives what went wrong, or nothing; `said`: what he wrote goes there and nowhere else. */
   function run(text, said) { return new Promise(done => {
     let buf = '', bad = '', over = false, came = false, late; const s = {}, calls = new Map(), arg = { home, talk, model: set.model, effort: set.effort, system: how.system, text };
-    const env = Object.fromEntries(['PATH', 'HOME', 'USER', 'LANG', 'TERM', 'TZ', 'TMPDIR', 'SSL_CERT_FILE'].flatMap(k => process.env[k] ? [[k, process.env[k]]] : [])); Object.assign(env, { [kind.home]: home, GAME_TOKEN: door.token }); // (none of the keys that would have him paid for by the token)
+    const env = Object.fromEntries(['PATH', 'HOME', 'USER', 'LANG', 'TERM', 'TZ', 'TMPDIR', 'SSL_CERT_FILE'].flatMap(k => process.env[k] ? [[k, process.env[k]]] : [])); Object.assign(env, kind.env, { [kind.home]: home, GAME_TOKEN: door.token }); // (none of the keys that would have him paid for by the token)
     const mine = p = spawn(set.run ?? set.kind, kind.args(arg), { cwd: path.join(path.dirname(home), 'empty'), env }), alive = () => { clearTimeout(late); late = setTimeout(() => { bad = 'nothing came for ten minutes'; mine.kill('SIGKILL'); }, 600_000); }; alive();
     const out = {
       id(t) { if (t && t !== talk) { talk = t; keep(); } }, note(t) { bad = t; }, end(e) { over = true; bad = e ?? ''; },

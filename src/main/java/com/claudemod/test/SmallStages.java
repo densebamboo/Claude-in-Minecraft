@@ -58,4 +58,30 @@ final class SmallStages {
         }
         return l;
     }
+
+    /** Stage 3613 (main, 12-28 16:36, "a bit laggy" by who played: scans of up to 97 ms, 80 a minute, in a hall of planks and glass). He stands in such a hall with a long record of villages elsewhere: a look about costs the server what it may. */
+    @SuppressWarnings("unchecked") static boolean st3613(int[] stage, int[] t, ClaudeEntity c, net.minecraft.gametest.framework.GameTestHelper h, ServerLevel level, net.minecraft.server.level.ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 54870, c, h, level, mock), bell = o.offset(-28, 0, 0); var seen = (java.util.Collection<Object>) (java.util.Collection<?>) com.claudemod.entity.life.Perception.sightings(c);
+        if (t[0] == 12) { seen.clear(); level.setBlock(bell.below(), Blocks.STONE.defaultBlockState(), 3); level.setBlock(bell, Blocks.BELL.defaultBlockState(), 3); WalkStages.fill(level, o.offset(-8, 0, -8), o.offset(8, 8, 8), Blocks.JUNGLE_PLANKS.defaultBlockState()); WalkStages.fill(level, o.offset(-7, 0, -7), o.offset(7, 7, 7), Blocks.AIR.defaultBlockState()); c.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 0.5, 0f, 0f); }
+        if (t[0] == 30) { var far = com.claudemod.entity.life.FarSight.testSaw(c, level, bell); ClaudeBodyTest.check(far != null, "the bell made no village on his record"); for (int i = seen.size(); i < 300; i++) seen.add(far); }
+        if (t[0] != 40) return t[0] < 40;
+        long[] ns = new long[21]; for (int i = 0; i < ns.length; i++) { long at = System.nanoTime(); com.claudemod.entity.life.FarSight.scan(c, level, false); ns[i] = System.nanoTime() - at; } java.util.Arrays.sort(ns); seen.clear();
+        com.claudemod.ClaudeMod.LOGGER.info("[small] a look about in the hall: {} ms the middle one of 21, {} the longest", ns[10] / 1e6, ns[20] / 1e6);
+        ClaudeBodyTest.check(ns[10] < 10_000_000, "a look about in a hall of planks, 300 villages on his record: " + ns[10] / 1e6 + " ms, at most 10"); ClaudeBodyTest.pass(stage, t, "a look about in a hall of planks: " + ns[10] / 1e6 + " ms"); return true;
+    }
+
+    /** Stage 3614 (main, 12-28 16:52, "a bit laggy" by who played: every ten seconds the server stood still for 0.8 s, his own record was on its way to the disk). A long life's record is saved: the server goes on at once, what's in the file is what he knew at that moment, the last save counts and the one before it lies beside. */
+    static boolean st3614(int[] stage, int[] t, ClaudeEntity c, net.minecraft.server.level.ServerPlayer[] mock) {
+        if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); return true; } if (t[0] < 10) return true;
+        var P = mock[0]; var was = com.claudemod.context.PlayerProfile.mine(P); var r = new java.util.Random(1); var long1 = new net.minecraft.nbt.ListTag(); for (int i = 0; i < 9000; i++) { var e = new net.minecraft.nbt.CompoundTag(); e.putLong("p", r.nextLong()); e.putLong("t", r.nextLong()); e.putString("w", "scaffold, a way back over a drop, number " + i); long1.add(e); }
+        var f = P.server.getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("claude").resolve(com.claudemod.entity.ClaudeSpawner.profile().getId() + "-claude.dat"); long most = 0; String said;
+        try {
+            for (int n = 1; n <= 2; n++) { var m = new net.minecraft.nbt.CompoundTag(); m.put("temps", long1); m.putInt("n", n); com.claudemod.context.PlayerProfile.setMine(P, m); long at = System.nanoTime(); com.claudemod.context.PlayerProfile.setInventory(P, null); most = Math.max(most, System.nanoTime() - at); for (int i = 0; i < 2000; i++) m.putLong("animals" + i, i); }
+            com.claudemod.context.PlayerProfile.written(); var now = net.minecraft.nbt.NbtIo.readCompressed(f, net.minecraft.nbt.NbtAccounter.unlimitedHeap()).getCompound("mine"); var old = net.minecraft.nbt.NbtIo.readCompressed(f.resolveSibling(f.getFileName() + ".old"), net.minecraft.nbt.NbtAccounter.unlimitedHeap()).getCompound("mine");
+            said = "the file has no. " + now.getInt("n") + " with " + now.getList("temps", 10).size() + " in it and " + now.size() + " keys, the one before it no. " + old.getInt("n");
+        } catch (java.io.IOException x) { said = x.toString(); }
+        com.claudemod.context.PlayerProfile.setMine(P, was); com.claudemod.context.PlayerProfile.setInventory(P, null);
+        com.claudemod.ClaudeMod.LOGGER.info("[small] his record saved: {} ms of the server's, {} KB; {}", most / 1e6, f.toFile().length() / 1024, said);
+        ClaudeBodyTest.check(said.equals("the file has no. 2 with 9000 in it and 2 keys, the one before it no. 1"), said); ClaudeBodyTest.check(most < 10_000_000, "the server stood still " + most / 1e6 + " ms for his record, at most 10"); ClaudeBodyTest.pass(stage, t, said); return true;
+    }
 }

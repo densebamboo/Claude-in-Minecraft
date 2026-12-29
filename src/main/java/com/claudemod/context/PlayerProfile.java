@@ -145,19 +145,22 @@ public final class PlayerProfile {
         net.minecraft.nbt.CompoundTag tag = new net.minecraft.nbt.CompoundTag();
         if (p.baseOrigin != null) tag.putLong("base", p.baseOrigin.asLong());
         if (p.inventory != null) tag.put("inventory", p.inventory);
-        if (p.mine != null) tag.put("mine", p.mine);
+        if (p.mine != null) { var mine = new net.minecraft.nbt.CompoundTag(); for (String k : p.mine.getAllKeys()) mine.put(k, p.mine.get(k)); tag.put("mine", mine); } // (its keys are his life's to change while this is written: ClaudeLife, "animals")
         tag.putBoolean("his", true); // (written since the file is his own: an older one may be behind another player's)
-        try {
-            Path f = hisFile(player);
+        Path f = hisFile(player); written = written.thenRunAsync(() -> { try {
             Files.createDirectories(f.getParent());
             Path tmp = f.resolveSibling(f.getFileName() + ".tmp"); // written whole, then swapped in: a crash mid-write used to leave half a file and lose his mine
             net.minecraft.nbt.NbtIo.writeCompressed(tag, tmp);
             if (Files.exists(f)) Files.move(f, beside(f, ".old"), java.nio.file.StandardCopyOption.REPLACE_EXISTING); // (the one before it, read when this one can't be)
             Files.move(tmp, f, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
-        } catch (IOException e) {
-            ClaudeMod.LOGGER.warn("[Claude] could not save his state: {}", e.getMessage());
-        }
+        } catch (IOException | RuntimeException e) {
+            ClaudeMod.LOGGER.warn("[Claude] could not save his state: {}", e.toString());
+        } }, net.minecraft.Util.ioPool());
     }
+    /** One after the other, and beside the game: each 8 KB of it waits for the disk, 0.8 s for the 470 KB of a long life, and the whole server stood still that long every ten seconds (main, 12-28 16:52, stage 3614). */
+    private static java.util.concurrent.CompletableFuture<Void> written = java.util.concurrent.CompletableFuture.completedFuture(null);
+    /** What was sent to the disk is there: before it's read, and before the server is gone. */
+    public static void written() { written.join(); }
 
     /** His own file; from before it was kept under his own id, the newest of the old per-player ones (each held all he knew while that player was the one he was with). */
     private static void loadClaude(ServerPlayer player, Profile p) {
@@ -177,9 +180,10 @@ public final class PlayerProfile {
 
     private static Path beside(Path f, String end) { return f.resolveSibling(f.getFileName() + end); }
     /** His memory file as it stands, kept as .bad: something in it couldn't be read, and the next save goes over it. */
-    public static void keepBad(ServerPlayer any) { Path f = hisFile(any); try { if (Files.exists(f)) { Files.copy(f, beside(f, ".bad"), java.nio.file.StandardCopyOption.REPLACE_EXISTING); ClaudeMod.LOGGER.warn("[Claude] {} kept as {} (PlayerProfile.keepBad)", f.getFileName(), beside(f, ".bad").getFileName()); } } catch (IOException e) { ClaudeMod.LOGGER.warn("[Claude] couldn't keep the damaged {}: {}", f.getFileName(), e.toString()); } }
+    public static void keepBad(ServerPlayer any) { written(); Path f = hisFile(any); try { if (Files.exists(f)) { Files.copy(f, beside(f, ".bad"), java.nio.file.StandardCopyOption.REPLACE_EXISTING); ClaudeMod.LOGGER.warn("[Claude] {} kept as {} (PlayerProfile.keepBad)", f.getFileName(), beside(f, ".bad").getFileName()); } } catch (IOException e) { ClaudeMod.LOGGER.warn("[Claude] couldn't keep the damaged {}: {}", f.getFileName(), e.toString()); } }
 
     private static net.minecraft.nbt.CompoundTag read(Path f) {
+        written();
         if (!Files.exists(f)) return null;
         try { return net.minecraft.nbt.NbtIo.readCompressed(f, net.minecraft.nbt.NbtAccounter.unlimitedHeap()); }
         catch (IOException | RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude] could not load his state from {}: {}", f.getFileName(), e.toString()); try { Files.move(f, beside(f, ".bad"), java.nio.file.StandardCopyOption.REPLACE_EXISTING); } catch (IOException x) { ClaudeMod.LOGGER.warn("[Claude] couldn't keep the damaged {}: {}", f.getFileName(), x.toString()); } return null; } // (moved: the next save must not make it the .old)
@@ -312,6 +316,6 @@ public final class PlayerProfile {
 
     /** Forget cached profiles when the server stops, so switching worlds loads the right files. */
     public static synchronized void clear() {
-        PROFILES.clear(); him = null;
+        written(); PROFILES.clear(); him = null;
     }
 }

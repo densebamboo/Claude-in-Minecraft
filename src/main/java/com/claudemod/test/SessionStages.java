@@ -1161,7 +1161,7 @@ final class SessionStages {
     }
     /**
      * Stage 3621 (12-28, four of them, three with their hands free, each waiting for another): the list they share. What one writes on it wakes the other, whose hands are free; he takes the line, and the first reads whose it is; it's done, and who wrote it
-     * wakes; each one's own list stays his own; it's kept with him. And far under the ground he's told that night and day are the same there.
+     * wakes; each one's own list stays his own; it's kept with him. And far under the ground he's told that night and day are the same there. His third line of chat in five minutes, and he hears how many it were; a button in his chat is pressed by its word; a line of his own put another way wakes nobody (12-29).
      */
     private static boolean st3621(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         try { Thread.sleep(Math.max(0, 48 - (System.nanoTime() - last) / 1_000_000)); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } last = System.nanoTime(); BlockPos o = new BlockPos(53454, 160, 56050);
@@ -1182,8 +1182,13 @@ final class SessionStages {
                 var kept = c.mind.keep().getList("wants", 10); ClaudeBodyTest.check(kept.size() == 1 && kept.getCompound(0).getString("at").equals("ChatGPT"), "kept with him: " + kept);
                 its = two.tool("note", "{\"out\":1,\"everyone\":true}"); two.ends(); more = two.next(); step(3); }
             case 3 -> { if (at < 30) return true; ClaudeBodyTest.check(a.contains("[list] ChatGPT crossed this one out on the list you all share: 6 iron for my leggings.") && c.mind.shared().equals(" The list you all share is empty."), "done: he has " + a + " // the other " + b);
-                ClaudeBodyTest.check(c.mind.deep().isEmpty(), "under the open sky: " + c.mind.deep()); level.setBlock(c.blockPosition().above(20), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3); step(4); }
-            case 4 -> { if (at < 3) return true; String far = c.mind.deep(); ClaudeBodyTest.check(far.contains("21 below the open sky"), "twenty under a roof: \"" + far + "\"");
+                ClaudeBodyTest.check(c.mind.deep().isEmpty(), "under the open sky: " + c.mind.deep()); level.setBlock(c.blockPosition().above(20), net.minecraft.world.level.block.Blocks.STONE.defaultBlockState(), 3); its = two.tool("say", "{\"text\":\"all done\"}"); two.ends(); more = two.next(); step(4); }
+            case 4 -> { if (at == 10) { for (String w : new String[] {"on my way", "nearly there", "here now"}) next = one.tool("say", "{\"text\":\"" + w + "\"}"); one.ends(); } if (at < 60 || !next.isDone()) return true; // (what he's told of his own talking wakes nobody: it comes with an answer)
+                ClaudeBodyTest.check(a.contains("You've written 3 lines in the last 5 minutes, all of you together 4.") && !b.contains("You've written"), "how much he talks: he has " + a + " // the other " + b);
+                com.claudemod.body.Body.test = true; c.sendSystemMessage(net.minecraft.network.chat.Component.literal("[Accept \u2714]").withStyle(x -> x.withClickEvent(new net.minecraft.network.chat.ClickEvent(net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, "/list")))); call = one.tool("press", "{\"what\":\"accept\"}"); one.ends(); step(5); }
+            case 5 -> { if (at < 30) return true; com.claudemod.body.Body.test = false; ClaudeBodyTest.check(a.contains("in your chat. It sent /list. It says: There are "), "a button in his chat: he has " + a); call = one.tool("note", "{\"add\":\"3 wool\",\"everyone\":true}"); one.ends(); step(6); }
+            case 6 -> { if (at < 30) return true; ClaudeBodyTest.check(b.contains("1. 3 wool."), "a new line, and his hands are free: the other " + b); more = two.next(); call = one.tool("note", "{\"out\":1,\"add\":\"2 wool\",\"everyone\":true}"); one.ends(); step(7); }
+            case 7 -> { if (at < 40) return true; ClaudeBodyTest.check(!more.isDone() && c.mind.shared().equals(" On the list you all share: 1. 2 wool (Claude wrote it; nobody's at it)."), "his own line put another way: \"" + c.mind.shared() + "\", the other " + b); String far = c.mind.deep(); ClaudeBodyTest.check(far.contains("21 below the open sky"), "twenty under a roof: \"" + far + "\"");
                 level.setBlock(c.blockPosition().above(20), net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), 3); one.live = two.live = false; end(c); ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.pass(stage, t, "one list for all of them"); }
             default -> { }
         }

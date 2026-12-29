@@ -176,7 +176,7 @@ public final class Window {
     /** A press on whatever he names in the window that's open: a button, a trade, a word the screen wrote. */
     public static Move press(String what, boolean shift, boolean right, int times) {
         String w = what.strip(), f = flat(w), did = right ? "right-clicked on " : "clicked on "; int button = right ? 1 : 0; Function<Client, End> does = c -> {
-            var g = (ClaudeEntity) c.p; AbstractContainerMenu m = menu(g); if (m == null && c.screen == null && Hud.sign(g).isEmpty()) return w.equalsIgnoreCase("close") ? End.done("no window is open") : End.cant("no window is open" + (c.shut.isEmpty() ? "" : ": " + c.shut)); if (w.equalsIgnoreCase("close")) { c.close(); return End.done("closed it"); }
+            var g = (ClaudeEntity) c.p; AbstractContainerMenu m = menu(g); End said; if (m == null && c.screen == null && Hud.sign(g).isEmpty()) return w.equalsIgnoreCase("close") ? End.done("no window is open") : (said = Hud.click(g, f)) != null ? said : End.cant("no window is open" + (c.shut.isEmpty() ? "" : ": " + c.shut)); if (w.equalsIgnoreCase("close")) { c.close(); return End.done("closed it"); }
             if (w.equalsIgnoreCase("enter") && c.screen != null && c.enter()) return End.done("pressed Enter");
             if (m instanceof MerchantMenu t && c.screen == null && w.matches("(?i)trade \\d+")) return trade(g, t, Integer.parseInt(w.substring(6).strip()), shift);
             var power = m instanceof BeaconMenu b ? powers(b).get(w.toLowerCase(java.util.Locale.ROOT)) : null; if (power != null) { if (m.getSlot(0).getItem().isEmpty()) return End.cant("nothing in slot 0 to pay with"); g.connection.handleSetBeaconPacket(new net.minecraft.network.protocol.game.ServerboundSetBeaconPacket(java.util.Optional.of(power.get(0)), power.stream().skip(1).findFirst())); c.close(); return End.done("pressed " + w + ", and with that it closes"); }
@@ -187,6 +187,7 @@ public final class Window {
                 Client.Word word = c.places.stream().filter(x -> flat(x.says()).equals(f)).findFirst().or(() -> c.places.stream().filter(x -> !f.isEmpty() && flat(x.says()).contains(f)).findFirst()).orElse(null); if (word != null && c.click(word, shift, button)) return End.done(did + "\"" + word.says() + "\""); }
             if (m != null) for (Slot s : m.slots) if (s.container == g.getInventory() && Stacks.is(s.getItem(), w)) { String is = Stacks.say(s.getItem()); click(g, m, s.index, button, shift ? ClickType.QUICK_MOVE : ClickType.PICKUP); return End.done(did + "slot " + s.index + " of your pack: " + is); }
             var line = c.places.stream().filter(x -> flat(x.says()).length() > 2 && f.contains(flat(x.says()))).max(java.util.Comparator.comparingInt(x -> x.says().length())); if (line.isPresent() && c.click(line.get(), shift, button)) return End.done(did + "\"" + line.get().says() + "\""); // (he said the whole line)
+            if ((said = Hud.click(g, f)) != null) return said;
             return End.cant("nothing here is called \"" + w + "\"" + (m == null ? "" : more(g, m)));
         };
         return new Step("pressing " + w, times, c -> { c.idle = ""; End e = does.apply(c); return e == null || !e.ok() || c.idle.isEmpty() || !c.same() ? e : End.cant("nothing came of it: " + c.idle); });

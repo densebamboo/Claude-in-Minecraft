@@ -905,8 +905,12 @@ public final class Mind {
     public final ArrayDeque<Typed> typed = new ArrayDeque<>(); public record Typed(String words, int at) { }
     public void out(String one) {
         com.claudemod.entity.body.Guard.run("his line of chat", () -> chat(one)); com.claudemod.director.ClaudeChat.lastSaid = one;
-        ClaudeMod.LOGGER.info("[Claude -> all] \"{}\"  <- his mind", one); talked(YOU, one);
+        ClaudeMod.LOGGER.info("[Claude -> all] \"{}\"  <- his mind", one); talked(YOU, one); wrote.add(g.tickCount);
+        if (com.claudemod.entity.ClaudeSpawner.names().size() > 1 && lines() > 2) event("[session] You've written " + lines() + " lines in the last 5 minutes, all of you together " + com.claudemod.entity.ClaudeSpawner.all(g.getServer()).stream().filter(Mind::on).mapToInt(o -> of(o).lines()).sum() + ". People get every one of them over their game.", false);
     }
+    /** When he wrote his lines of the last five minutes. (12-29: each of four heard no more than "Said." to a line of his, and they wrote 45 in that time.) */
+    private final ArrayDeque<Integer> wrote = new ArrayDeque<>();
+    private int lines() { wrote.removeIf(at -> at > g.tickCount || g.tickCount - at > 6000); return wrote.size(); }
 
     /** What his thinking has cost, counted in a file across runs: past the budget he isn't asked again. */
     public static final class Spend {

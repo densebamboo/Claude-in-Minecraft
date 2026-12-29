@@ -13,8 +13,8 @@ import java.util.List;
 final class Session implements Mind.Talk {
     /** The longest he goes on writing one answer, in ticks: when its end was never heard of, it's taken for ended after this. */
     private static final int WRITING = 20 * 20;
-    /** The longest a call stays open, in ticks: Claude Code 2.1.216 may give up on one after five minutes. */
-    private static final int OPEN = 20 * 240;
+    /** It has been open for as long as whoever called waits. */
+    private boolean late(Call c) { return m.g.tickCount - c.at > 20 * c.open.patience(); }
     private final Mind m; private int asks, toldAt = -999; private String toldBy; private boolean diedTold; // (the call whose result last held something he has to hear; null: a new turn began with it)
     /** What he was told last. His next call, or the end of his turn, shows he read it; a session that dies first leaves it to the next one. */
     private final List<String> unsure = new ArrayList<>();
@@ -30,13 +30,13 @@ final class Session implements Mind.Talk {
         for (Door.In in; (in = Door.next()) != null; ) take(in);
         m.next(); // (a `wait` for what's over already, unread, isn't cut short by the news of it)
         for (Call c : List.copyOf(m.owed.values())) if (c.open.cut()) { m.owed.remove(c.id); c.told = true; } // (he stopped waiting for it: its end comes as a line)
-        if (m.resting()) { for (Call c : List.copyOf(m.owed.values())) if (still(c)) reply(c, Mind.nobody() + ". End your turn: you'll be woken when someone is back.", false); return; }
+        if (m.resting()) { for (Call c : List.copyOf(m.owed.values())) if (still(c) && (!c.open.guest || c.name.equals("say") || late(c))) reply(c, Mind.nobody() + ". " + c.open.rest("End your turn: you'll be woken when someone is back."), false); return; }
         if (m.wake && !m.owed.isEmpty() && !soon()) { m.cut(); m.running(); for (Call c : List.copyOf(m.owed.values())) m.answer(c, c.name.equals("wait") ? "Something happened." : "Said.", null); return; }
         for (Call c : List.copyOf(m.owed.values())) {
-            if (c.name.equals("wait")) { c.after |= after(c); if (m.over(c) || before(c.id) || back(c)) { m.cut(); m.answer(c, "Nothing more than you've just been told.", null); } else if (t - c.at > OPEN) m.answer(c, "No news in " + OPEN / 20 + " seconds.", null); }
+            if (c.name.equals("wait")) { c.after |= after(c); if (m.over(c) || before(c.id) || back(c)) { m.cut(); m.answer(c, "Nothing more than you've just been told.", null); } else if (late(c)) m.answer(c, "No news in " + c.open.patience() + " seconds.", null); }
             else if (c.behind != null && m.owed.containsKey(c.behind.id)) continue;
-            else if (c.name.equals("say")) { var with = Door.with(c.id); if (before(c.id) || t - c.at > (with == null ? WRITING : OPEN) || with != null && !with.values().stream().allMatch("say"::equals)) { if (m.line.contains(c)) m.running(c); else m.answer(c, "Said.", null); } } // (words alone are no reason to ask him again: open till there is one)
-            else if (before(c.id) || t - c.at > OPEN) m.running(c);
+            else if (c.name.equals("say")) { var with = Door.with(c.id); if (before(c.id) || (with == null ? t - c.at > WRITING : late(c)) || with != null && !with.values().stream().allMatch("say"::equals)) { if (m.line.contains(c)) m.running(c); else m.answer(c, "Said.", null); } } // (words alone are no reason to ask him again: open till there is one)
+            else if (before(c.id) || late(c)) m.running(c);
         }
         if (m.wake && m.owed.isEmpty() && Door.waiting() && Door.wake(news() + "\n" + (where ? Mind.esc(you()) + "\n" : "") + Tools.clock(m.g))) { where = false; said(null); }
     }
@@ -50,7 +50,7 @@ final class Session implements Mind.Talk {
         if (m.bad != null) { var with = Door.with(m.bad.id); if (with != null && !with.containsKey(in.id)) m.bad = null; } // (his next answer: he has read what failed, stage 3506)
         Call c = new Call(in.id, in.name, in.args); c.open = in; c.behind = c.name.equals("wait") || c.name.equals("stop") ? null : m.owed.values().stream().filter(o -> o.name.equals("wait") && o.in.has("timeout_seconds")).findFirst().orElse(null); m.came(c); { boolean news = m.wake; int was = toldAt; String by = toldBy; if (m.now(c) && !news) { toldAt = was; toldBy = by; } } asks++; if (!before(c.id)) unsure.clear();
         boolean script = c.behind != null || m.owed.values().stream().anyMatch(o -> Tools.hands(o.name)) || m.line.stream().anyMatch(o -> !o.told && !o.loose) || c.name.equals("say") && java.util.stream.Stream.concat(java.util.stream.Stream.ofNullable(m.hands), m.line.stream()).anyMatch(o -> Tools.hands(o.name) && same(o, c)); m.owed.put(c.id, c);
-        if (m.resting()) { if (!still(c)) reply(c, "failed: " + Mind.nobody() + ", so you rest till someone is back. End your turn: you'll be woken then.", true); return; }
+        if (m.resting()) { if (!still(c)) reply(c, "failed: " + Mind.nobody() + ", so you rest till someone is back. " + c.open.rest("End your turn: you'll be woken then."), true); return; }
         ClaudeMod.LOGGER.info("[Claude mind] call {}: {}", asks, c.says());
         if (c.name.equals("stop")) { boolean news = m.wake; int was = toldAt; String by = toldBy; m.stop(c); if (!news) { toldAt = was; toldBy = by; } } // (how his own stop ended things is nothing to break in with: what he calls next in that answer stays open)
         else if (c.name.equals("wait")) { if (m.owed.values().stream().anyMatch(o -> o != c && o.name.equals("wait"))) reply(c, "You're waiting already: one `wait` is enough.", false); return; } // (each came back with the same words, and his next answer held one more: up to six at a time)

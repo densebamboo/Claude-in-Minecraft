@@ -44,13 +44,20 @@ import net.minecraft.server.MinecraftServer;
  * /diary   lines for his diary: what he noted as his conversation was shortened, "MM-dd HH:mm:ss words" each.
  * /answer  an answer of his is complete: which calls were in it, {id: tool}. The calls themselves come in one by one while he still writes.
  * /ask     a line from the session that builds him.
+ *
+ * Any other program that speaks MCP plays him through /mcp alone, with nothing but the address and the token ("Authorization: Bearer ..."): a guest. What /start gives is in its answer to `initialize`, what /next gives comes with its calls,
+ * and a call is its sign of life: its first one takes the seat, `DELETE` gives it back. shortcut: the protocol up to 2025-11-25, with its sessions; whoever speaks only the one of 2026-07-28 finds no way in, build that when one turns up.
  */
 final class Door {
     /** One tool call, open till it is answered. */
     static final class In {
-        final long rpc, at = System.nanoTime(); final String id, name; final JsonObject args; private volatile boolean cut; /** What he asked to see, when it's drawn: the answer goes out with it. */ CompletableFuture<byte[]> picture = CompletableFuture.completedFuture(null); /** Words his eyes are still at: they come first. */ CompletableFuture<String> first = CompletableFuture.completedFuture("");
+        final long rpc, at = System.nanoTime(); /** From a program of another make, that can't be woken and waits a minute at most. */ final boolean guest; final String id, name, as; final JsonObject args; private volatile boolean cut; /** What he asked to see, when it's drawn: the answer goes out with it. */ CompletableFuture<byte[]> picture = CompletableFuture.completedFuture(null); /** Words his eyes are still at: they come first. */ CompletableFuture<String> first = CompletableFuture.completedFuture("");
         private final CompletableFuture<JsonObject> out = new CompletableFuture<>();
-        In(long rpc, String id, String name, JsonObject args) { this.rpc = rpc; this.id = id; this.name = name; this.args = args; }
+        In(long rpc, String as, boolean guest, String id, String name, JsonObject args) { this.rpc = rpc; this.as = as; this.guest = guest; this.id = id; this.name = name; this.args = args; }
+        /** How long it may stay open, in seconds. (Claude Code 2.1.216 may give up on one after five minutes, others after one) */
+        int patience() { return guest ? GUEST : 240; }
+        /** What to do with nobody there: he's woken, a guest isn't. */
+        String rest(String ours) { return guest ? "Call `wait`, and again each time it comes back, till someone is." : ours; }
         /** He no longer waits for it. */
         boolean cut() { return cut; }
         void reply(String text, boolean failed) {
@@ -63,6 +70,9 @@ final class Door {
             }));
         }
     }
+    private static final int GUEST = 45; private static long count;
+    private static final String BUSY = "Another session is playing him now. Once it has been silent for 15 seconds, whoever calls next gets him.",
+        ALONE = "\n\nThe program you run in can't wake you, whatever is said above: once your turn has ended you hear nothing, and stand where you are. So as long as you play, don't end it: with nothing left to do, call `wait`, and again each time it comes back. No call stays open for more than " + GUEST + " seconds: a longer job comes back \"running\" and goes on.";
     private static final String TOKEN; static { byte[] b = new byte[32]; new SecureRandom().nextBytes(b); TOKEN = Base64.getUrlEncoder().withoutPadding().encodeToString(b); }
     private static final Queue<In> calls = new ConcurrentLinkedQueue<>(); private static final Set<In> open = ConcurrentHashMap.newKeySet();
     private static final java.util.Deque<Map<String, String>> answers = new java.util.concurrent.ConcurrentLinkedDeque<>();
@@ -123,7 +133,7 @@ final class Door {
         Files.writeString(file(), o.toString()); s.start(); http = s;
         ClaudeMod.LOGGER.info("[Claude mind] a session can come in at {} (the token is in {})", o.get("url").getAsString(), file().getFileName());
         Thread w = new Thread(() -> { while (http == s) { if (server.isStopped()) { shut(); return; } // (its own thread would keep the game from closing)
-            if (System.nanoTime() - ticked > 10e9) for (In i : calls) if (!i.name.equals("wait") && calls.remove(i)) i.reply("failed: you aren't in the game now (nobody is on, or it's paused). End your turn: you'll be woken when you're back.", true);
+            if (System.nanoTime() - ticked > 10e9) for (In i : calls) if (!i.name.equals("wait") && calls.remove(i)) i.reply("failed: you aren't in the game now (nobody is on, or it's paused). " + i.rest("End your turn: you'll be woken when you're back."), true);
             try { Thread.sleep(1000); } catch (InterruptedException e) { return; } } }, "Claude mind door"); w.setDaemon(true); w.start();
     }
     private static InetAddress own() throws IOException {
@@ -139,16 +149,17 @@ final class Door {
     private static void handle(HttpExchange x) throws IOException {
         try (x) {
             var h = x.getRequestHeaders(); String auth = h.getFirst("Authorization"), who = h.getFirst("X-Player"), path = x.getRequestURI().getPath();
-            if (h.containsKey("Origin") || auth == null || !MessageDigest.isEqual(auth.getBytes(StandardCharsets.UTF_8), ("Bearer " + TOKEN).getBytes(StandardCharsets.UTF_8))) { send(x, 401, null); return; } // (a web page always says where it's from: none has any business here)
+            boolean web = h.containsKey("Origin"); if (web || auth == null || !MessageDigest.isEqual(auth.getBytes(StandardCharsets.UTF_8), ("Bearer " + TOKEN).getBytes(StandardCharsets.UTF_8))) { send(x, web ? 403 : 401, null); return; } // (a web page always says where it's from: none has any business here)
             byte[] raw = x.getRequestBody().readNBytes(1 << 20); String body = new String(raw, StandardCharsets.UTF_8);
             if (path.equals("/ask")) { asked.add(Mind.esc(body)); send(x, 200, "{}"); return; }
+            if (who == null && path.equals("/mcp")) { guest(x, h.getFirst("Mcp-Session-Id"), body); return; }
             synchronized (Door.class) {
-                if (path.equals("/start") && who != null && (who.equals(player) || player == null || System.nanoTime() - beat > 15e9)) { player = who; state = ""; list = given = null; idleAt = 0; for (In i : open) i.cut = true; notes = !body.isEmpty(); fresh = true; }
+                if (path.equals("/start") && who != null && !taken(who)) sit(who, !body.isEmpty());
                 if (who == null || !who.equals(player)) { send(x, 409, "{\"error\":\"another session is playing him\"}"); return; }
                 beat = System.nanoTime();
             }
             switch (path) {
-                case "/start" -> { early = com.claudemod.director.Modpack.compared() ? null : com.claudemod.director.Modpack.game(); JsonObject o = new JsonObject(); o.addProperty("system", Tools.system()); o.addProperty("model", Config.MIND_MODEL.get()); o.addProperty("effort", Config.MIND_EFFORT.get()); send(x, 200, o.toString()); ClaudeMod.LOGGER.info("[Claude mind] a session sat down ({}, {})", Config.MIND_MODEL.get(), Config.MIND_EFFORT.get()); }
+                case "/start" -> { JsonObject o = new JsonObject(); o.addProperty("system", system()); o.addProperty("model", Config.MIND_MODEL.get()); o.addProperty("effort", Config.MIND_EFFORT.get()); send(x, 200, o.toString()); ClaudeMod.LOGGER.info("[Claude mind] a session sat down ({}, {})", Config.MIND_MODEL.get(), Config.MIND_EFFORT.get()); }
                 case "/beat" -> { String was = state; state = body.length() > 200 ? body.substring(0, 200) : body; if (!was.equals(state)) ClaudeMod.LOGGER.info("[Claude mind] the session {}", state.isEmpty() ? "can think again" : "can't think: " + state); JsonObject o = new JsonObject(); String l = list; if (l != null) { o.addProperty("list", l); given = l; } send(x, 200, o.toString()); }
                 case "/shortened" -> { shortened = true; send(x, 200, "{}"); }
                 case "/diary" -> { Path to = diary; int code = 503; if (to != null) try { ClaudeMod.LOGGER.info("[Claude mind] {} new lines in his diary, of {}", com.claudemod.body.Hud.write(to, body), body.lines().count()); code = 200; } catch (IOException | java.io.UncheckedIOException e) { ClaudeMod.LOGGER.warn("[Claude mind] his diary can't be written: {}", e.toString()); } send(x, code, "{}"); } // (refused, play.mjs keeps them and tries again)
@@ -157,10 +168,31 @@ final class Door {
                     CompletableFuture<String> f = new CompletableFuture<>(); next = f; String text = null;
                     try { text = f.get(25, TimeUnit.SECONDS); } catch (TimeoutException e) { if (!f.cancel(false) && !f.isCompletedExceptionally()) text = f.join(); } catch (Exception e) { /* shut meanwhile */ }
                     if (text == null) send(x, 204, null); else { idleAt = 0; JsonObject o = new JsonObject(); o.addProperty("text", text); send(x, 200, o.toString()); } }
-                case "/mcp" -> { if (x.getRequestMethod().equals("POST")) mcp(x, JsonParser.parseString(body).getAsJsonObject()); else send(x, x.getRequestMethod().equals("DELETE") ? 200 : 405, null); }
+                case "/mcp" -> { if (x.getRequestMethod().equals("POST")) mcp(x, JsonParser.parseString(body).getAsJsonObject(), false); else send(x, x.getRequestMethod().equals("DELETE") ? 200 : 405, null); }
                 default -> send(x, 404, null);
             }
         } catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude mind] a request to his tool server went wrong", e); }
+    }
+    private static boolean taken(String who) { return player != null && !player.equals(who) && System.nanoTime() - beat <= 15e9; }
+    private static void sit(String who, boolean kept) { player = who; state = ""; list = given = null; idleAt = 0; for (In i : open) i.cut = true; notes = kept; fresh = true; }
+    private static String system() { early = com.claudemod.director.Modpack.compared() ? null : com.claudemod.director.Modpack.game(); return Tools.system(); }
+    /** A program of another make: see above. */
+    private static void guest(HttpExchange x, String session, String body) throws IOException {
+        String verb = x.getRequestMethod(), who = "mcp " + session; if (verb.equals("DELETE")) { synchronized (Door.class) { if (who.equals(player)) player = null; } send(x, 200, null); return; }
+        if (!verb.equals("POST")) { send(x, 405, null); return; }
+        JsonObject q; try { q = JsonParser.parseString(body).getAsJsonObject(); } catch (RuntimeException e) { send(x, 400, error(null, -32700, "that isn't one JSON-RPC message")); return; }
+        String method = q.has("method") ? q.get("method").getAsString() : "";
+        if (method.equals("initialize")) { if (taken(who)) { send(x, 200, error(q.get("id"), -32000, BUSY)); return; } x.getResponseHeaders().set("Mcp-Session-Id", java.util.UUID.randomUUID().toString()); }
+        else if (session == null) { send(x, 400, error(q.get("id"), -32600, "no session: begin with `initialize`")); return; } // (one that tries the protocol of 2026-07-28 first goes back to `initialize` on this)
+        else if (method.equals("tools/call")) {
+            boolean no; synchronized (Door.class) { no = taken(who); if (!no) { if (!who.equals(player)) { sit(who, true); ClaudeMod.LOGGER.info("[Claude mind] a program of another make sat down (MCP)"); } beat = System.nanoTime(); } }
+            if (no) { In i = new In(0, "", true, "", "", null); i.reply(BUSY, true); send(x, 200, rpc(q.get("id"), "result", i.out.join()).toString()); return; }
+        }
+        mcp(x, q, true);
+    }
+    /** It never says which calls were one answer: those that are open together are, as it waits for all of them before the next. And words alone don't end its turn, so there is always more in it than those. */
+    private static synchronized void together(In c) {
+        Map<String, String> a = new java.util.LinkedHashMap<>(); if (!answers.isEmpty() && open.stream().anyMatch(i -> !i.cut)) a.putAll(answers.pollFirst()); a.put("", "wait"); a.put(c.id, c.name); answers.addFirst(a); while (answers.size() > 20) answers.pollLast(); open.add(c);
     }
     private static void send(HttpExchange x, int code, String json) throws IOException {
         byte[] b = json == null ? new byte[0] : json.getBytes(StandardCharsets.UTF_8); if (b.length > 0) x.getResponseHeaders().set("Content-Type", "application/json");
@@ -168,36 +200,38 @@ final class Door {
     }
     private static JsonObject rpc(JsonElement id, String key, JsonElement value) { JsonObject o = new JsonObject(); o.addProperty("jsonrpc", "2.0"); if (id != null) o.add("id", id); o.add(key, value); return o; }
 
-    private static void mcp(HttpExchange x, JsonObject q) throws IOException {
+    private static String error(JsonElement id, int code, String words) { JsonObject e = new JsonObject(); e.addProperty("code", code); e.addProperty("message", words); return rpc(id, "error", e).toString(); }
+
+    private static void mcp(HttpExchange x, JsonObject q, boolean guest) throws IOException {
         JsonElement id = q.get("id"); JsonObject in = q.has("params") ? q.getAsJsonObject("params") : new JsonObject(); String method = q.has("method") ? q.get("method").getAsString() : "";
-        if (id == null) { if (method.equals("notifications/cancelled") && in.has("requestId")) for (In i : open) if (String.valueOf(i.rpc).equals(in.get("requestId").getAsString())) i.cut = true; send(x, 202, null); return; }
+        if (id == null) { if (method.equals("notifications/cancelled") && in.has("requestId")) for (In i : open) if (i.as.equals(in.get("requestId").getAsString())) i.cut = true; send(x, 202, null); return; }
         switch (method) {
-            case "initialize" -> { JsonObject r = new JsonObject(), c = new JsonObject(), s = new JsonObject(); r.add("protocolVersion", in.get("protocolVersion")); c.add("tools", new JsonObject()); r.add("capabilities", c); s.addProperty("name", "game"); s.addProperty("version", "1"); r.add("serverInfo", s); send(x, 200, rpc(id, "result", r).toString()); }
+            case "initialize" -> { JsonObject r = new JsonObject(), c = new JsonObject(), s = new JsonObject(); String v = in.has("protocolVersion") ? in.get("protocolVersion").getAsString() : ""; r.addProperty("protocolVersion", Set.of("2024-11-05", "2025-03-26", "2025-06-18").contains(v) ? v : "2025-11-25"); if (guest) r.addProperty("instructions", system() + ALONE); c.add("tools", new JsonObject()); r.add("capabilities", c); s.addProperty("name", "game"); s.addProperty("version", "1"); r.add("serverInfo", s); send(x, 200, rpc(id, "result", r).toString()); }
             case "ping" -> send(x, 200, rpc(id, "result", new JsonObject()).toString());
-            case "tools/list" -> { JsonObject r = new JsonObject(); r.add("tools", tools()); send(x, 200, rpc(id, "result", r).toString()); }
+            case "tools/list" -> { JsonObject r = new JsonObject(); r.add("tools", tools(guest)); send(x, 200, rpc(id, "result", r).toString()); }
             case "tools/call" -> {
-                JsonObject meta = in.has("_meta") ? in.getAsJsonObject("_meta") : new JsonObject(); JsonElement p = meta.get("progressToken"), use = meta.get("claudecode/toolUseId"); long n = id.getAsLong();
-                In c = new In(n, use == null ? "call" + n : use.getAsString(), in.get("name").getAsString(), in.has("arguments") && in.get("arguments").isJsonObject() ? in.getAsJsonObject("arguments") : new JsonObject());
-                x.getResponseHeaders().set("Content-Type", "text/event-stream"); x.sendResponseHeaders(200, 0); var out = x.getResponseBody(); idleAt = 0; open.add(c); calls.add(c);
+                JsonObject meta = in.has("_meta") ? in.getAsJsonObject("_meta") : new JsonObject(); JsonElement p = meta.get("progressToken"), use = meta.get("claudecode/toolUseId"); long n; synchronized (Door.class) { n = ++count; } // (a guest's ids may be words)
+                In c = new In(guest ? n : id.getAsLong(), id.getAsString(), guest, guest || use == null ? "call" + n : use.getAsString(), in.get("name").getAsString(), in.has("arguments") && in.get("arguments").isJsonObject() ? in.getAsJsonObject("arguments") : new JsonObject());
+                x.getResponseHeaders().set("Content-Type", "text/event-stream"); x.sendResponseHeaders(200, 0); var out = x.getResponseBody(); idleAt = 0; if (guest) together(c); else open.add(c); calls.add(c);
                 try {
                     for (int k = 1; ; k++) { // (told every ten seconds that it's still going: a silent call is given up on)
                         if (p == null) out.write(": \n\n".getBytes(StandardCharsets.UTF_8)); else { JsonObject g = new JsonObject(); g.add("progressToken", p); g.addProperty("progress", k); JsonObject o = rpc(null, "params", g); o.addProperty("method", "notifications/progress"); event(out, o); }
                         out.flush();
-                        try { event(out, rpc(id, "result", c.out.get(10, TimeUnit.SECONDS))); out.flush(); return; } catch (TimeoutException e) { /* not yet */ }
+                        try { event(out, rpc(id, "result", c.out.get(10, TimeUnit.SECONDS))); out.flush(); return; } catch (TimeoutException e) { if (guest) { beat = System.nanoTime(); if (k == 5) { c.cut = true; calls.remove(c); c.reply("failed: no answer from the game in 50 seconds: it's paused, or far behind. What had begun goes on when it does.", true); } } }
                     }
                 } catch (IOException e) { c.cut = true; ClaudeMod.LOGGER.info("[Claude mind] he stopped waiting for {}", c.name);
                 } catch (InterruptedException | java.util.concurrent.ExecutionException e) { Thread.currentThread().interrupt();
                 } finally { open.remove(c); }
             }
-            default -> { JsonObject e = new JsonObject(); e.addProperty("code", -32601); e.addProperty("message", "no such method"); send(x, 200, rpc(id, "error", e).toString()); }
+            default -> send(x, 200, error(id, -32601, "no such method"));
         }
     }
     private static void event(java.io.OutputStream out, JsonObject o) throws IOException { out.write(("event: message\ndata: " + o + "\n\n").getBytes(StandardCharsets.UTF_8)); }
-    /** The API's tools as MCP lists them. All of them may run side by side: what has to wait for his hands is Session's to know. The API's own `wait` becomes one of ours. */
-    private static JsonArray tools() {
+    /** The API's tools as MCP lists them. All of them may run side by side: what has to wait for his hands is Session's to know (`readOnlyHint` says so to Claude Code; a guest's own program asks its user as it sees fit). The API's own `wait` becomes one of ours. */
+    private static JsonArray tools(boolean guest) {
         JsonArray a = new JsonArray();
-        for (JsonElement e : Tools.schemas()) { JsonObject t = e.getAsJsonObject(); if (!t.has("input_schema")) t = JsonParser.parseString("{\"name\":\"wait\",\"description\":\"Let time pass. It comes back as soon as something happens that you should hear, and after four minutes at the latest. What you call behind it in the same answer begins when its time is up; if it comes back before that, it isn't begun.\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"timeout_seconds\":{\"type\":\"integer\",\"description\":\"come back after this long even if nothing has happened\"}}}}").getAsJsonObject();
-            t.add("inputSchema", t.remove("input_schema")); JsonObject n = new JsonObject(); n.addProperty("readOnlyHint", true); t.add("annotations", n); a.add(t); }
+        for (JsonElement e : Tools.schemas()) { JsonObject t = e.getAsJsonObject(); if (!t.has("input_schema")) t = JsonParser.parseString("{\"name\":\"wait\",\"description\":\"Let time pass. It comes back as soon as something happens that you should hear, and after " + (guest ? GUEST + " seconds at the latest. Nobody wakes you once your turn has ended: as long as you play, call this again each time it comes back and there's nothing to do." : "four minutes at the latest.") + " What you call behind it in the same answer begins when its time is up; if it comes back before that, it isn't begun.\",\"input_schema\":{\"type\":\"object\",\"properties\":{\"timeout_seconds\":{\"type\":\"integer\",\"description\":\"come back after this long even if nothing has happened\"}}}}").getAsJsonObject();
+            t.add("inputSchema", t.remove("input_schema")); if (!guest) { JsonObject n = new JsonObject(); n.addProperty("readOnlyHint", true); t.add("annotations", n); } a.add(t); }
         return a;
     }
 }

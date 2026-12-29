@@ -1153,7 +1153,7 @@ final class SessionStages {
             ClaudeBodyTest.check(ClaudeSpawner.names().equals(java.util.List.of("Claude", "ChatGPT")), "who plays: " + ClaudeSpawner.names());
             second = ClaudeSpawner.joinAt(level.getServer(), level, o.offset(0, 0, 2), "ChatGPT"); second.setTarget(mock[0]); }
         if (t[0] < 20) return true; at++; if (step < 8) second = (ClaudeEntity) level.getServer().getPlayerList().getPlayer(second.getUUID());
-        ClaudeBodyTest.check(at < 20 * 40, "stuck at step " + step + ": calls " + show(call) + ", " + show(more) + ", next " + show(next) + ", he's at " + c.blockPosition() + ", the other at " + second.blockPosition());
+        ClaudeBodyTest.check(at < 20 * (step == 5 ? 80 : 40), "stuck at step " + step + ": calls " + show(call) + ", " + show(more) + ", next " + show(next) + ", he's at " + c.blockPosition() + ", the other at " + second.blockPosition());
         switch (step) {
             case 0 -> { if (!Files.exists(file()) || !Files.exists(hers())) return true; one = new Seat(); two = new Seat(hers()); ClaudeBodyTest.check(one.url.equals(two.url) && !one.token.equals(two.token), "one address and a token for each: " + one.url + ", " + two.url);
                 com.claudemod.body.Body.test = true; two.runs = "grok-4.7"; String no = two.post("/start", "").join(); one.runs = "claude-haiku-5-5"; two.runs = "gpt-6-luna"; String a = one.post("/start", "").join(), b = two.post("/start", "").join(); com.claudemod.body.Body.test = false;

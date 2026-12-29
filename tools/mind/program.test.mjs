@@ -26,7 +26,7 @@ for (const x of [['dig', {}], ['run_command', {}], ['call_mcp_tool', { ServerNam
 
 await Promise.all(['codex', 'grok', 'agy'].map(async kind => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'program-test-')), home = path.join(dir, 'login'), run = path.join(dir, kind), seat = path.join(dir, 'seat.json'); fs.writeFileSync(run, STAND_IN, { mode: 0o755 }); fs.writeFileSync(path.join(dir, 'api.json'), JSON.stringify({ kind, run, model: 'm-1', effort: 'medium' }));
-  if (kind === 'agy') { fs.mkdirSync(path.join(home, '.gemini/antigravity-cli'), { recursive: true }); fs.writeFileSync(path.join(home, '.gemini/antigravity-cli/settings.json'), '{"colorScheme":"dark"}'); }
+  if (kind === 'agy') { fs.mkdirSync(path.join(home, '.gemini/antigravity-cli'), { recursive: true }); fs.writeFileSync(path.join(home, '.gemini/antigravity-cli/settings.json'), '{"colorScheme":"dark"}'); fs.mkdirSync(path.join(home, '.gemini/config')); fs.writeFileSync(path.join(home, '.gemini/config/mcp_config.json'), '{}', { mode: 0o644 }); }
   let news = [], beats = [], did = [], me, log = ''; const token = 'tok-' + kind + '-secret';
   const srv = http.createServer((r, s) => { let b = ''; r.on('data', d => b += d).on('end', () => {
     if (r.headers.authorization !== 'Bearer ' + token) { s.statusCode = 401; return s.end(); } const j = o => s.end(JSON.stringify(o)); if (r.url === '/start') { me = r.headers['x-player']; return j({ system: 'You "are" ' + kind + '.\nPlay.', model: 'claude-x', effort: 'low' }); } if (r.url === '/beat') { beats.push(b); return j({}); } if (r.url === '/diary') return j({});

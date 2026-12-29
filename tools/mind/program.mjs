@@ -11,7 +11,7 @@
 import { spawn } from 'node:child_process'; import { randomUUID } from 'node:crypto'; import { EventEmitter } from 'node:events'; import fs from 'node:fs'; import path from 'node:path';
 
 const q = JSON.stringify, words = c => [].concat(c ?? []).map(x => x.type === 'image' ? '(a picture)' : x.text ?? (typeof x === 'string' ? x : q(x))).join('\n'), OFF = ['Bash', 'Read', 'Edit', 'Write', 'Grep', 'WebFetch', 'WebSearch'];
-const put = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 }); fs.writeFileSync(file, text, { mode: 0o600 }); }, read = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; } };
+const put = (file, text) => { fs.mkdirSync(path.dirname(file), { recursive: true, mode: 0o700 }); fs.writeFileSync(file, text, { mode: 0o600 }); fs.chmodSync(file, 0o600); /* (a program may have made it before, for all to read) */ }, read = file => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return {}; } };
 /**
  * home: the variable that names its home; set: writes its settings there; args: its command line for a turn; input: what goes into it.
  * take: one line of its output. out.id(talk) out.text(t) out.call(id, name, input) out.back(id, text, failed) out.end(error)

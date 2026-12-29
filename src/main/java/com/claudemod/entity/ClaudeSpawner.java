@@ -58,6 +58,15 @@ public final class ClaudeSpawner {
     public static List<String> names() {
         return java.util.stream.Stream.concat(java.util.stream.Stream.of(ClaudeEntity.NAME), java.util.Arrays.stream(Config.MORE_BOTS.get().split(",")).map(String::trim).filter(n -> n.matches("\\w{3,16}") && !n.equalsIgnoreCase(ClaudeEntity.NAME) && (com.claudemod.mind.Mind.session() || maker(n).isEmpty() || maker(n).equals("claude")))).distinct().toList();
     }
+    /** The name of the player whose companion he is (the setting companions). Null: nobody's, he plays with whoever is on. */
+    @org.jetbrains.annotations.Nullable public static String person(String name) {
+        for (String s : Config.COMPANIONS.get().split(",")) { String[] p = s.split("=", 2); if (p.length == 2 && p[0].trim().equalsIgnoreCase(name) && !p[1].isBlank()) return p[1].trim(); }
+        return null;
+    }
+    public static boolean companion(ClaudeEntity c, ServerPlayer of) { return of.getGameProfile().getName().equalsIgnoreCase(person(c.getGameProfile().getName())); }
+    /** Whom he plays with, of those who are on: his own person if he's somebody's companion, else the first. Null: nobody he'd be here for. */
+    private static ServerPlayer with(String name, List<ServerPlayer> real) { String his = person(name); return real.stream().filter(p -> his == null || p.getGameProfile().getName().equalsIgnoreCase(his)).findFirst().orElse(null); }
+    private static List<String> away = List.of();
     public static GameProfile profile() { return profile(ClaudeEntity.NAME); }
     /** The same profile every time, so his player data (inventory, position) carries over between sessions. */
     public static GameProfile profile(String name) {
@@ -83,18 +92,16 @@ public final class ClaudeSpawner {
             p.setGameMode(net.minecraft.world.level.GameType.SPECTATOR);
             ClaudeMod.LOGGER.info("[Claude] {} made op and set to spectator (claude.hostSpectator)", p.getGameProfile().getName());
         }
-        if (real.isEmpty() && !alone()) {
-            // nobody to play with: he logs off too (saved like any player) and comes back with them
-            all(server).forEach(c -> logOff(c, Component.literal("nobody to play with")));
-            return;
-        }
+        // nobody to play with, or his own person gone: he logs off too (saved like any player) and comes back with them
+        if (!alone()) for (ClaudeEntity c : all(server)) if (with(c.getGameProfile().getName(), real) == null) logOff(c, Component.literal(real.isEmpty() ? "nobody to play with" : person(c.getGameProfile().getName()) + " isn't on"));
+        if (real.isEmpty() && !alone()) return;
         if (Config.ENABLE_LLM.get() && !com.claudemod.mind.Mind.session() && Config.ANTHROPIC_API_KEY.get().isBlank()) return; // (nobody to think for him: he stays out. Whoever has the mod for the skins alone finds no dummy in their own worlds; the log says why at the start)
         List<String> names = names(); all(server).stream().filter(c -> !names.contains(c.getGameProfile().getName())).forEach(c -> logOff(c, Component.literal("not asked to play any more"))); // (taken out of moreBots while the server runs; till 12-28 he stayed till its next start)
-        String next = !Config.ENABLE_SPAWN.get() ? null : names.stream().filter(n -> server.getPlayerList().getPlayer(profile(n).getId()) == null && DEAD.keySet().stream().noneMatch(c -> c.getGameProfile().getName().equals(n)) && !server.getPlayerList().getBans().isBanned(profile(n))).findFirst().orElse(null);
+        List<String> out = alone() ? List.of() : names.stream().filter(n -> with(n, real) == null).toList(); if (!out.equals(away)) { away = out; ClaudeMod.LOGGER.info("[Claude] not in the game while their own person isn't on: {} (ClaudeSpawner.onServerTick)", out.stream().map(n -> n + " (" + person(n) + ")").toList()); }
+        String next = !Config.ENABLE_SPAWN.get() ? null : names.stream().filter(n -> !out.contains(n) && server.getPlayerList().getPlayer(profile(n).getId()) == null && DEAD.keySet().stream().noneMatch(c -> c.getGameProfile().getName().equals(n)) && !server.getPlayerList().getBans().isBanned(profile(n))).findFirst().orElse(null);
         if (next == null) return; // (one at a time; the whitelist isn't asked: it knows accounts, and his is none)
-        if (real.isEmpty()) { join(server, null, next); return; } // playing alone: in with nobody on, at his saved spot (else the world spawn)
         long now = System.currentTimeMillis();
-        ServerPlayer first = real.get(0);
+        ServerPlayer first = with(next, real); if (first == null) { join(server, null, next); return; } // playing alone: in with nobody on, at his saved spot (else the world spawn)
         if (now - FIRST_SEEN.computeIfAbsent(first.getUUID(), k -> now) < JOIN_DELAY_MS) return;
         join(server, first, next);
     }
@@ -131,7 +138,7 @@ public final class ClaudeSpawner {
         DEAD.remove(old);
         PlayerList list = server.getPlayerList();
         ServerPlayer owner = old.getTarget() instanceof ServerPlayer sp && !sp.isRemoved() ? sp
-                : list.getPlayers().stream().filter(p -> !(p instanceof ClaudeEntity)).findFirst().orElse(null);
+                : with(old.getGameProfile().getName(), list.getPlayers().stream().filter(p -> !(p instanceof ClaudeEntity)).toList());
         if (owner == null && !alone()) { logOff(old, Component.literal("nobody to play with")); return; } // (they left before he was back: saved dead, like any player who quits on the death screen; his last save had him alive with the pack that lies on the ground)
         boolean died = !old.wonGame;
         com.claudemod.entity.body.Guard.run("his respawn", () -> old.connection.handleClientCommand(new ServerboundClientCommandPacket(ServerboundClientCommandPacket.Action.PERFORM_RESPAWN)));

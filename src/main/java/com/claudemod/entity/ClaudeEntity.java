@@ -553,6 +553,8 @@ public class ClaudeEntity extends ServerPlayer {
 
     /** Whoever he plays with: the same person after they respawn (a new player object), else the nearest real player. */
     private void resolveOwner() {
+        String his = ClaudeSpawner.person(getGameProfile().getName());
+        if (his != null) { if (owner == null || owner.isRemoved() || owner.hasDisconnected() || !owner.getGameProfile().getName().equalsIgnoreCase(his)) setTarget(server.getPlayerList().getPlayerByName(his)); return; } // (somebody's companion takes nobody else, however near: four of them all took the one who was closest, 12-28)
         if (owner != null && !owner.isRemoved() && !owner.hasDisconnected()) return; // (in another world too: through a portal on his own he's still theirs, and his life goes on there)
         ServerPlayer found = null;
         if (ownerId != null && getServer() != null) {

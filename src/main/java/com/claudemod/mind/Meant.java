@@ -12,11 +12,12 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import com.claudemod.entity.ClaudeEntity;
+import com.claudemod.entity.ClaudeSpawner;
 
 import net.minecraft.server.level.ServerPlayer;
 
 /**
- * Whom a person's line of chat is for, where several of them play: by the name it begins with, else by the names in it, where whoever wrote it looks and who they were just talking with.
+ * Whom a person's line of chat is for, where several of them play: by the name it begins with, else by the names in it, where whoever wrote it looks and who they were just talking with, else their own companion.
  * Only those hear it at once; the others have overheard it. Without a name it's a guess, told as one and with its reasons: what the words mean is for each of them to work out.
  * (The user, 12-28: talking to several of them "without ... saying claude this claude that", "figuring out who messages are directed to")
  */
@@ -41,7 +42,9 @@ final class Meant {
         else if (m.to.isEmpty()) {
             m = new Meant(false, false); for (String w : said) if (called(w.replaceFirst("'s$", ""), bots) instanceof ClaudeEntity c) m.to.put(c, "named in it");
             if (looksAt(from, bots) instanceof ClaudeEntity c) m.to.merge(c, "whom they look at", (a, b) -> a + ", " + b);
-            for (ClaudeEntity c : bots) if (t != null && t.with.contains(c.getUUID())) m.to.merge(c, "whom they were just talking with", (a, b) -> a + ", " + b); else if (c.getUUID().equals(spoke) && spokeAt <= now && now - spokeAt <= LAST) m.to.putIfAbsent(c, "who wrote the last line");
+            boolean own = bots.stream().anyMatch(c -> ClaudeSpawner.companion(c, from));
+            for (ClaudeEntity c : bots) if (t != null && t.with.contains(c.getUUID())) m.to.merge(c, "whom they were just talking with", (a, b) -> a + ", " + b); else if (!own && c.getUUID().equals(spoke) && spokeAt <= now && now - spokeAt <= LAST) m.to.putIfAbsent(c, "who wrote the last line");
+            if (m.to.isEmpty()) for (ClaudeEntity c : bots) if (ClaudeSpawner.companion(c, from)) m.to.put(c, "their own companion");
         }
         TALKS.put(from.getUUID(), new Talk(m.to.keySet().stream().map(ClaudeEntity::getUUID).collect(Collectors.toCollection(HashSet::new)), m.to.isEmpty() || !m.sure && m.to.size() > 1, now));
         return m;

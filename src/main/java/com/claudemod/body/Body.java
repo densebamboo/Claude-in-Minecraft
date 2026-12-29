@@ -30,6 +30,8 @@ public final class Body {
     /** The thread his client runs on just now: in place of the server's, which stands still meanwhile (Client.turn), or that one itself (Client.run); null: it doesn't. */ public static volatile Thread lent;
     public static void off(PlayerEvent.PlayerLoggedOutEvent e) { if (e.getEntity() instanceof ClaudeEntity g) Client.off(g); }
     public static boolean on() { return (test || "new".equalsIgnoreCase(Config.BODY.get())) && Mind.leads(); }
+    /** His part of what one tick of the server's has for long work: they all share it. (The bots' server, 12-28: 15 ms for a way and 25 for his mods' code to each of four, and a tick has 50.) */
+    public static long share(net.minecraft.server.level.ServerPlayer p, long ns) { return ns / Math.max(1, p.server.getPlayerList().getPlayers().stream().filter(ClaudeEntity.class::isInstance).count()); }
     public static Body of(ClaudeEntity g) { if (g.body == null) g.body = new Body(g); return g.body; }
 
     /** What is somebody's stands till a call of his names it: one word, the same for every tool that breaks or takes. */

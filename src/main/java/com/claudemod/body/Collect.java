@@ -154,7 +154,7 @@ final class Collect implements Move {
     static final class Look {
         BlockPos best; private final Predicate<BlockState> is; private final Predicate<BlockPos> ok; double most = Double.MAX_VALUE; private List<Part> parts = List.of(); private int r, n, looked; private long took;
         Look(Predicate<BlockState> is, Predicate<BlockPos> ok) { this.is = is; this.ok = ok; }
-        boolean run(ClaudeEntity g, long ns) {
+        boolean run(ClaudeEntity g, long ns) { ns = Body.share(g, ns);
             long t = System.nanoTime(); ServerLevel l = g.serverLevel(); Way w = new Way(g); Vec3 eye = g.getEyePosition(); boolean over = false;
             if (r == 0) for (BlockPos p : FarSight.of(g, is)) { double off = off(l, p, eye); if (off < most && ok.test(p)) { best = p; most = off; } }
             while (!over && System.nanoTime() - t < ns) {

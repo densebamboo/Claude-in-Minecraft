@@ -4,7 +4,8 @@
 //   kind       "anthropic" (Messages API) or "openai" (chat completions with tools: OpenAI, Google, xAI, OpenRouter, local servers)
 //   url        what comes before /messages or /chat/completions, e.g. "https://openrouter.ai/api/v1"; Anthropic's own if left out
 //   effort     how long he thinks, in that maker's word for it; leave it out for a model that has none
-//   when       "always", or "empty": he plays on the plan through Claude Code and comes here only while that is used up
+//   when       "always"; "first": here while it pays (credits, budget, key), else on the plan through Claude Code; or "empty": on the plan, and here only while that is used up
+//   again      seconds till "first" asks whether it pays again, 6 hours if left out
 //   budgetHour, budget   USD in an hour and in all; then he rests and says so. The count is in kept.json (paid)
 //   prices     [in, out, in from the cache], USD a million tokens; needed for a model that isn't Claude, or he is counted as dear as Opus
 //   seconds    how long nothing may come before he asks again, 60 if left out (a slow local model needs more)
@@ -17,7 +18,7 @@ import { randomUUID } from 'node:crypto'; import { EventEmitter } from 'node:eve
 export function setting(HOME) {
   const file = path.join(HOME, 'api.json'), keyAt = path.join(HOME, 'api.key'), no = why => { throw new Error('api.json: ' + why); }, usd = x => typeof x === 'number' && x >= 0; if (!fs.existsSync(file)) return null;
   let s; try { s = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { no('not readable as JSON'); }
-  if (!WIRES[s?.kind]) no('"kind" is "anthropic" or "openai"'); if (!['always', 'empty'].includes(s.when)) no('"when" is "always" or "empty"');
+  if (!WIRES[s?.kind]) no('"kind" is "anthropic" or "openai"'); if (!['always', 'first', 'empty'].includes(s.when)) no('"when" is "always", "first" or "empty"');
   if (!usd(s.budgetHour) || !usd(s.budget)) no('"budgetHour" and "budget" are needed, in USD'); if (s.prices && !(s.prices.length === 3 && s.prices.every(usd))) no('"prices" is [in, out, in from the cache]');
   if (s.kind === 'openai' && !(s.url && s.model)) no('"openai" needs "url" and "model"');
   let url; try { url = new URL(s.url ?? 'https://api.anthropic.com/v1'); } catch { no('"url" is no address'); }
@@ -84,6 +85,11 @@ const WIRES = {
     }
   }
 };
+
+/** Whether his account pays (again): the smallest question there is. */
+export async function pays(set, model) {
+  try { const w = WIRES[set.kind], r = await fetch(set.url + w.path, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(30_000), headers: { 'Content-Type': 'application/json', ...w.headers(set.key) }, body: JSON.stringify({ model: set.model ?? model, ...(set.kind === 'anthropic' && { max_tokens: 1 }), messages: [{ role: 'user', content: '.' }] }) }); await r.body?.cancel(); return r.ok; } catch { return false; }
+}
 
 /** What the answer's body brings, one JSON after the other: a stream's, or the one of a server that doesn't stream. */
 async function* events(r, alive) {

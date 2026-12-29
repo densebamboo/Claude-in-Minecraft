@@ -112,9 +112,11 @@ public final class Mind {
         m.turn(from.getUUID(), null); m.person = true; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + (tag == null ? "" : " (you see only " + tag + ")") + " says" + (directed ? " to you" : "") + ": \"" + esc(words) + "\"", from instanceof ClaudeEntity ? named(words) : wakes(from)); if (!(from instanceof ClaudeEntity)) theirs = 0;
         String no = m.talk().gone(); if (no != null) from.sendSystemMessage(Component.literal(g(c) + " can't think or answer " + no + ".").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
-    /** How often another of his kind has woken him since a person last spoke: two of them, each with a last word to the other's, would never end. */
-    private int theirs; private static final int THEIRS = 6;
-    private boolean named(String words) { return java.util.regex.Pattern.compile("(?i)\\b" + java.util.regex.Pattern.quote(g(g)) + "\\b").matcher(words).find() && theirs++ < THEIRS; }
+    /** How often another of his kind has woken him since a person last spoke: two of them, each with a last word to the other's, would never end. One of them is forgotten each minute: with a person who only watches, they'd all be deaf to each other after the sixth. */
+    private int theirs, theirsAt; private static final int THEIRS = 6, FORGOTTEN = 1200;
+    private boolean named(String words) { if (!java.util.regex.Pattern.compile("(?i)\\b" + java.util.regex.Pattern.quote(g(g)) + "\\b").matcher(words).find()) return false;
+        int t = g.tickCount, over = theirs == 0 || t < theirsAt ? 0 : (t - theirsAt) / FORGOTTEN; theirs = Math.max(0, theirs - over); theirsAt = theirs == 0 || t < theirsAt ? t : theirsAt + over * FORGOTTEN; // (his ticks begin anew with a new body)
+        return theirs < THEIRS && theirs++ >= 0; }
     private int away;
     /** When nobody has been able to think for him for 90 s, whoever is on reads why, once, and once that he's back. (A failed request alone is over after 75: play.mjs tries again after a minute.) */
     private void away() {

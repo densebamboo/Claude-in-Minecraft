@@ -1143,6 +1143,7 @@ final class SessionStages {
      * a list and a memory file for each; whoever speaks is heard by both; what one says wakes the other only with his name in it, and not for ever; one dies and is back while the other plays on.
      */
     private static ClaudeEntity second; private static Path hers() { return file().resolveSibling("chatgpt-mind-session.json"); }
+    private static String between;
     private static boolean st3616(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         try { Thread.sleep(Math.max(0, 48 - (System.nanoTime() - last) / 1_000_000)); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } last = System.nanoTime();
         BlockPos o = new BlockPos(53454, 160, 55950), far = o.offset(12, 0, 0), back = o.offset(-12, 0, 0); String who = mock[0] == null ? "" : mock[0].getGameProfile().getName();
@@ -1169,8 +1170,10 @@ final class SessionStages {
             case 4 -> { if (at == 30) { ClaudeBodyTest.check(!more.isDone(), "woken by words that weren't for it: " + show(more)); one.tool("say", "{\"text\":\"chatgpt, come here\"}"); one.ends(); } if (at < 30 || !more.isDone()) return true;
                 ClaudeBodyTest.check(more.join().contains("nice weather") && more.join().contains("Claude") && more.join().contains("chatgpt, come here"), "what it heard of him: " + more.join()); step(5); }
             case 5 -> { if (at % 25 == 1 && at < 200) second.mind.says(c, "thanks ChatGPT", false); if (at == 210) { more = two.next(); } if (at == 212 && more.isDone()) more = two.next(); if (at == 220) second.mind.says(c, "ChatGPT, one more", false); if (at < 240) return true;
-                ClaudeBodyTest.check(!more.isDone(), "two of them could go on for ever: " + show(more)); ChatListener.respond(mock[0], "ok", false); step(6); }
-            case 6 -> { if (!more.isDone()) return true; ClaudeBodyTest.check(more.join().contains("one more"), "what it wasn't woken for isn't told later: " + more.join()); second.kill(); step(7); }
+                if (at == 240) { ClaudeBodyTest.check(!more.isDone(), "two of them could go on for ever: " + show(more)); between = ""; }
+                if (at < 1450 && more.isDone()) { between += more.join(); more = two.next(); } if (at == 1450) second.mind.says(c, "ChatGPT, still there", false); if (at < 1480) return true; // (what else wakes it in that minute is no answer to this)
+                ClaudeBodyTest.check(more.isDone() && more.join().contains("still there"), "with nobody but its like speaking it's deaf to them for good: " + show(more)); ChatListener.respond(mock[0], "ok", false); step(6); }
+            case 6 -> { if (!more.isDone()) return true; ClaudeBodyTest.check((between + more.join()).contains("one more"), "what it wasn't woken for isn't told later: " + more.join()); second.kill(); step(7); }
             case 7 -> { if (second.isDeadOrDying() || !second.isAlive() || at < 30) return true; ClaudeBodyTest.check(second.getGameProfile().getName().equals("ChatGPT") && c.isAlive() && level.getServer().getPlayerList().getPlayers().stream().filter(p -> p instanceof ClaudeEntity).count() == 2, "who is in after its death: " + level.getServer().getPlayerList().getPlayers());
                 String p = second.mind.gone() == null ? "it plays on" : second.mind.gone(); ClaudeBodyTest.check(second.mind.gone() == null, "after its death: " + p); step(8); one.live = two.live = false; end(c); ClaudeBodyTest.check(!Files.exists(hers()), "its way in stays open"); ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.pass(stage, t, "two of them, two minds: " + p); }
             default -> { }

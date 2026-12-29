@@ -1,5 +1,5 @@
 // Runs the Claude Code session that plays him (head = mind, mind = session). Needs Node 18+ and a signed-in Claude Code; no packages.
-// Or, with MIND_HOME/api.json, his conversation straight over an API, Anthropic's or an OpenAI-compatible one: always, first (then on the plan), or only while the plan is used up. See api.mjs.
+// Or, with MIND_HOME/api.json, his conversation straight over an API, Anthropic's or an OpenAI-compatible one: always, first (then on the plan), or only while the plan is used up. See api.mjs. Or through another maker's own program, on a subscription there: program.mjs.
 //
 //   node play.mjs <claude-mind-session.json>                             plays until stopped (Ctrl+C)
 //   node play.mjs "!docker exec box cat /game/claude-mind-session.json"  the same, for a file only a command can read
@@ -90,7 +90,7 @@ const remember = (how = 'You have played in this world before.') => !kept.notes 
 /** One sitting: from taking the seat till the game or the session is gone. */
 // What he writes at the end of a turn goes when the next begins, like what he thought in it. (Main, 12-26, 15:45 to 15:54: "nothing else needs doing" behind each thing he did, and he stood there. That moment 14 times each: with those lines he stood there 9 times, without them once)
 // A turn he only stood there in is taken back, and so is standing there behind what he did in one: the conversation goes on from before it, and what he was told in it comes with the next thing he hears. (Main, 12-26, 15:01: each time he heard that his hands were free and let it be, the next time he did the same. That moment 14 times each: he did something 0 times as it was, 8 times without those turns)
-const FREE = '[body] Your hands have been free for '; let takesBack = true, most = 3;
+const FREE = '[body] Your hands have been free for '; let takesBack = !set?.program, most = 3; // (the other makers' programs go on from a talk's end only)
 const news = (t, free) => t.split('\n').filter(l => l && !l.startsWith('Something happened.') && (free || !l.startsWith(FREE))).join('\n'), spoke = t => t.split('\n').some(l => SAYS.test(l));
 async function sit() {
   api = set && (set.when === 'always' || (set.when === 'first' ? Date.now() >= apiTill : Date.now() < planTill)) ? set : null;
@@ -158,7 +158,7 @@ async function sit() {
       if (j.refused) { say('error:', short(j.result)); delete kept.at; hold(); return stop('the API refuses this conversation: he goes on from his notes'); }
       if (j.is_error && j.why && api?.when === 'first') { say('error:', short(j.result)); return leave(j.why); }
       if (j.is_error && /cache_control/.test(j.result)) { most = 0; delete kept.at; hold(); return stop('the API doesn\'t take our marks: he goes on from his notes, with Claude Code\'s own'); }
-      if (j.is_error) { say('error:', short(j.result ?? JSON.stringify(j.errors ?? j.subtype))); if (!state) state = j.why ?? 'his session ran into an error'; tryAt = Date.now() + 60_000; }
+      if (j.is_error) { say('error:', short(j.result ?? JSON.stringify(j.errors ?? j.subtype))); if (!state) state = j.why ?? 'his session ran into an error'; tryAt = Date.now() + (j.wait ?? 60_000); }
       const t = j.modelUsage?.[model], more = t && { input_tokens: t.inputTokens - used.in + base.in, output_tokens: t.outputTokens - used.out + base.out, cache_read_input_tokens: t.cacheReadInputTokens - used.read + base.read, cache_creation_input_tokens: t.cacheCreationInputTokens - used.write1h - used.write5m + base.write1h + base.write5m };
       if (more?.output_tokens > 0) count(model, more); // (a shortening is a request too, and only its own total knows of it)
       say('turn over |', bill(used)); if (!over && idle && heard.includes(FREE)) return takeBack();

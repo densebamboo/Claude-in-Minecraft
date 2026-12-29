@@ -2,6 +2,7 @@
 //
 // MIND_HOME/api.json   {"kind": "anthropic", "model": "claude-sonnet-5-6", "effort": "medium", "when": "always", "budgetHour": 1, "budget": 20}
 //   kind       "anthropic" (Messages API) or "openai" (chat completions with tools: OpenAI, Google, xAI, OpenRouter, local servers)
+//              or one of the makers' own programs, on a subscription and without a key: see program.mjs, which takes no more than kind, model and effort
 //   url        what comes before /messages or /chat/completions, e.g. "https://openrouter.ai/api/v1"; Anthropic's own if left out
 //   effort     how long he thinks, in that maker's word for it; leave it out for a model that has none
 //   when       "always"; "first": here while it pays (credits, budget, key), else on the plan through Claude Code; or "empty": on the plan, and here only while that is used up
@@ -12,13 +13,14 @@
 // MIND_HOME/api.key    the key and nothing else, readable by nobody else (chmod 600). It stays in this process: in no log, no error, no other program.
 //
 // What he hears, says, keeps, shortens and takes back is play.mjs's, for both ways: this gives it the same lines Claude Code writes. His talk is in MIND_HOME/talk, a line a message.
-import { randomUUID } from 'node:crypto'; import { EventEmitter } from 'node:events'; import fs from 'node:fs'; import path from 'node:path';
+import { randomUUID } from 'node:crypto'; import { EventEmitter } from 'node:events'; import fs from 'node:fs'; import path from 'node:path'; import * as Program from './program.mjs';
 
 /** What api.json and api.key say; null when there is no api.json. Throws a line for whoever set it up, without anything out of the two files in it. */
 export function setting(HOME) {
   const file = path.join(HOME, 'api.json'), keyAt = path.join(HOME, 'api.key'), no = why => { throw new Error('api.json: ' + why); }, usd = x => typeof x === 'number' && x >= 0; if (!fs.existsSync(file)) return null;
   let s; try { s = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { no('not readable as JSON'); }
-  if (!WIRES[s?.kind]) no('"kind" is "anthropic" or "openai"'); if (!['always', 'first', 'empty'].includes(s.when)) no('"when" is "always", "first" or "empty"');
+  if (Program.KINDS[s?.kind]) return { ...s, when: 'always', program: true, login: path.join(HOME, 'login'), id: ['program', s.kind, s.model ?? ''].join('-').replace(/[^\w.-]+/g, '-') };
+  if (!WIRES[s?.kind]) no('"kind" is "anthropic", "openai", "codex", "grok" or "agy"'); if (!['always', 'first', 'empty'].includes(s.when)) no('"when" is "always", "first" or "empty"');
   if (!usd(s.budgetHour) || !usd(s.budget)) no('"budgetHour" and "budget" are needed, in USD'); if (s.prices && !(s.prices.length === 3 && s.prices.every(usd))) no('"prices" is [in, out, in from the cache]');
   if (s.kind === 'openai' && !(s.url && s.model)) no('"openai" needs "url" and "model"');
   let url; try { url = new URL(s.url ?? 'https://api.anthropic.com/v1'); } catch { no('"url" is no address'); }
@@ -103,6 +105,7 @@ let asked = 0; // (the game takes his calls in the order of their numbers)
  * set: what setting() gave; how: his system text, model and effort (his tools are put there too); limit: tokens at which it's shortened with `notes`; anew(): what it goes on with then; broke(): why he has nothing left to spend, or null.
  */
 export function open({ set, how, door, me, file, good, thoughts, limit, notes, anew, broke, hear, say }) {
+  if (set.program) return Program.open({ set, how, door, me, file, good, limit, notes, anew, hear, say });
   const c = new EventEmitter(), off = new AbortController(), wire = WIRES[set.kind], model = set.model ?? how.model, effort = set.effort ?? (set.kind === 'anthropic' ? how.effort : undefined); let dead = false, total = 0, talk = [], cut = () => { };
   const hide = s => { s = String(s).replace(/\s+/g, ' '); return (set.key ? s.replaceAll(set.key, '[key]') : s).slice(0, 400); }, event = e => hear({ type: 'stream_event', event: e });
   const write = () => { fs.mkdirSync(path.dirname(file), { recursive: true }); fs.writeFileSync(file + '.new', talk.map(m => JSON.stringify(m) + '\n').join(''), { mode: 0o600 }); fs.renameSync(file + '.new', file); };

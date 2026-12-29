@@ -1156,7 +1156,8 @@ final class SessionStages {
         ClaudeBodyTest.check(at < 20 * 40, "stuck at step " + step + ": calls " + show(call) + ", " + show(more) + ", next " + show(next) + ", he's at " + c.blockPosition() + ", the other at " + second.blockPosition());
         switch (step) {
             case 0 -> { if (!Files.exists(file()) || !Files.exists(hers())) return true; one = new Seat(); two = new Seat(hers()); ClaudeBodyTest.check(one.url.equals(two.url) && !one.token.equals(two.token), "one address and a token for each: " + one.url + ", " + two.url);
-                com.claudemod.body.Body.test = true; String a = one.post("/start", "").join(), b = two.post("/start", "").join(); com.claudemod.body.Body.test = false;
+                com.claudemod.body.Body.test = true; two.runs = "grok-4.7"; String no = two.post("/start", "").join(); one.runs = "claude-haiku-5-5"; two.runs = "gpt-6-luna"; String a = one.post("/start", "").join(), b = two.post("/start", "").join(); com.claudemod.body.Body.test = false;
+                Config.MIND.set("api"); var alone = ClaudeSpawner.names(); Config.MIND.set("session"); ClaudeBodyTest.check(no.startsWith("409") && no.contains("grok-4.7 doesn't play ChatGPT") && alone.equals(java.util.List.of("Claude")), "another's model under its name: " + no + "; over the API " + alone);
                 ClaudeBodyTest.check(a.startsWith("200") && a.contains("You are Claude, and") && a.contains("ChatGPT plays here too") && !a.contains("You are ChatGPT"), "who he is told he is: " + a); ClaudeBodyTest.check(b.startsWith("200") && b.contains("You are ChatGPT, and") && b.contains("Claude plays here too") && !b.contains("You are Claude"), "who the other is told it is: " + b);
                 one.beat(); two.beat(); next = one.next(); more = two.next(); step(1); }
             case 1 -> { if (at == 12) ChatListener.respond(mock[0], "hello you two", false); if (!next.isDone() || !more.isDone()) return true; for (var f : java.util.List.of(next, more)) ClaudeBodyTest.check(f.join().contains(who) && f.join().contains("hello you two"), "one of them never heard: " + f.join());
@@ -1196,11 +1197,11 @@ final class SessionStages {
     /** Someone at the door, as tools/mind/play.mjs and Claude Code are. */
     private static final class Seat {
         private static final HttpClient HTTP = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
-        private final StringBuilder calls = new StringBuilder(); String url, token; final String me = java.util.UUID.randomUUID().toString(); volatile boolean live = true; private int id;
+        private final StringBuilder calls = new StringBuilder(); String url, token, runs = "some model"; final String me = java.util.UUID.randomUUID().toString(); volatile boolean live = true; private int id;
         private final Path at; Seat() { this(file()); } Seat(Path at) { this.at = at; find(); }
         void find() { try { JsonObject j = JsonParser.parseString(Files.readString(at)).getAsJsonObject(); url = j.get("url").getAsString(); token = j.get("token").getAsString(); } catch (java.io.IOException e) { throw new AssertionError("no address to come in at", e); } }
         CompletableFuture<String> post(String path, String body) {
-            HttpRequest r = HttpRequest.newBuilder(URI.create(url + path)).header("Authorization", "Bearer " + token).header("X-Player", me).POST(HttpRequest.BodyPublishers.ofString(body)).build();
+            HttpRequest r = HttpRequest.newBuilder(URI.create(url + path)).header("Authorization", "Bearer " + token).header("X-Player", me).header("X-Model", runs).POST(HttpRequest.BodyPublishers.ofString(body)).build();
             return HTTP.sendAsync(r, HttpResponse.BodyHandlers.ofString()).thenApply(a -> a.statusCode() + " " + a.body()).exceptionally(e -> "gone: " + e);
         }
         CompletableFuture<String> rpc(String method, String params) { return post("/mcp", "{\"jsonrpc\":\"2.0\",\"id\":" + ++id + ",\"method\":\"" + method + "\",\"params\":" + params + "}"); }

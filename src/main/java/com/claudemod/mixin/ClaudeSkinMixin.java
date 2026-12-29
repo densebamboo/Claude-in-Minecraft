@@ -18,7 +18,7 @@ import net.minecraft.core.UUIDUtil;
 import net.minecraft.resources.ResourceLocation;
 
 /** Claude wears his own orange skin, and any other of his kind the one named after them, if there is one (the game would otherwise give a player with no skin server Steve or Alex). */
-@Mixin(PlayerInfo.class)
+@Mixin(value = PlayerInfo.class, priority = 900) // (before a pack's own mod that has a skin for him)
 public abstract class ClaudeSkinMixin {
     @Unique private PlayerSkin claude$his; @Unique private boolean claude$looked;
 

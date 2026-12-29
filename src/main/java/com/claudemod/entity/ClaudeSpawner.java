@@ -49,9 +49,14 @@ public final class ClaudeSpawner {
 
     private ClaudeSpawner() {}
 
-    /** Everyone who plays here with a mind of an AI's: Claude, and whom the setting moreBots names. */
+    /** Whose model this is, or whom this player is named after: the name of their skin (textures/entity). Empty: nobody's we know. */
+    public static String maker(String of) {
+        String s = of.toLowerCase(java.util.Locale.ROOT);
+        return s.matches(".*(claude|opus|sonnet|haiku|fable|anthropic).*") ? "claude" : s.matches(".*(gpt|codex|openai).*") ? "chatgpt" : s.matches(".*(gemini|gemma|agy).*") ? "gemini" : s.contains("grok") ? "grok" : "";
+    }
+    /** Everyone who plays here with a mind of an AI's: Claude, and whom the setting moreBots names. Over the mod's own API it's Claude who thinks for all of them: nobody named after another maker's model then. */
     public static List<String> names() {
-        return java.util.stream.Stream.concat(java.util.stream.Stream.of(ClaudeEntity.NAME), java.util.Arrays.stream(Config.MORE_BOTS.get().split(",")).map(String::trim).filter(n -> n.matches("\\w{3,16}") && !n.equalsIgnoreCase(ClaudeEntity.NAME))).distinct().toList();
+        return java.util.stream.Stream.concat(java.util.stream.Stream.of(ClaudeEntity.NAME), java.util.Arrays.stream(Config.MORE_BOTS.get().split(",")).map(String::trim).filter(n -> n.matches("\\w{3,16}") && !n.equalsIgnoreCase(ClaudeEntity.NAME) && (com.claudemod.mind.Mind.session() || maker(n).isEmpty() || maker(n).equals("claude")))).distinct().toList();
     }
     public static GameProfile profile() { return profile(ClaudeEntity.NAME); }
     /** The same profile every time, so his player data (inventory, position) carries over between sessions. */
@@ -83,6 +88,7 @@ public final class ClaudeSpawner {
             all(server).forEach(c -> logOff(c, Component.literal("nobody to play with")));
             return;
         }
+        if (Config.ENABLE_LLM.get() && !com.claudemod.mind.Mind.session() && Config.ANTHROPIC_API_KEY.get().isBlank()) return; // (nobody to think for him: he stays out. Whoever has the mod for the skins alone finds no dummy in their own worlds; the log says why at the start)
         List<String> names = names(); all(server).stream().filter(c -> !names.contains(c.getGameProfile().getName())).forEach(c -> logOff(c, Component.literal("not asked to play any more"))); // (taken out of moreBots while the server runs; till 12-28 he stayed till its next start)
         String next = !Config.ENABLE_SPAWN.get() ? null : names.stream().filter(n -> server.getPlayerList().getPlayer(profile(n).getId()) == null && DEAD.keySet().stream().noneMatch(c -> c.getGameProfile().getName().equals(n)) && !server.getPlayerList().getBans().isBanned(profile(n))).findFirst().orElse(null);
         if (next == null) return; // (one at a time; the whitelist isn't asked: it knows accounts, and his is none)

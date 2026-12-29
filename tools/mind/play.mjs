@@ -3,6 +3,7 @@
 //
 //   node play.mjs <claude-mind-session.json>                             plays until stopped (Ctrl+C)
 //   node play.mjs "!docker exec box cat /game/claude-mind-session.json"  the same, for a file only a command can read
+//   node play.mjs "...*-mind-session.json"                                the one named after whoever made the model: a Gemini plays Gemini, with that name and skin
 //   node play.mjs <either> ask "what did you see just then?"             a line from whoever builds him; the answer is in the player's log
 //
 // The file is in the game folder and holds this start's address and token (read again whenever the game is back).
@@ -22,9 +23,13 @@ const Api = verb !== 'ask' && fs.existsSync(path.join(HOME, 'api.json')) ? await
 let set = null; try { if (Api) set = Api.setting(HOME); } catch (e) { console.error(e.message); process.exit(2); }
 let api = null, planTill = 0, apiTill = 0; // (api: set, while he's on it; planTill, apiTill: till when the plan, the API is used up)
 const sleep = ms => new Promise(k => setTimeout(k, ms)), short = (s, n = 400) => { s = String(s).replace(/\s*\n\s*/g, ' // '); return s.length > n ? s.slice(0, n) + '...' : s; };
+/** Whose model it is, by its name, in the words of the players' names (as ClaudeSpawner.maker has it): the name, the skin and the model are always one. */
+const maker = m => /claude|opus|sonnet|haiku|fable|anthropic/i.test(m) ? 'claude' : /gpt|codex|openai/i.test(m) ? 'chatgpt' : /gemini|gemma|agy/i.test(m) ? 'gemini' : /grok/i.test(m) ? 'grok' : '';
+const plays = () => api ? api.model ?? api.kind : 'claude';
 let door;
 function find() {
-  try { door = JSON.parse(where.startsWith('!') ? execSync(where.slice(1), { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20_000 }) : fs.readFileSync(where, 'utf8')); } catch (e) { throw new Error('no game to play in (' + (e.code ?? 'its file is not there') + ')'); }
+  if (where.includes('*') && !maker(plays())) throw new Error('nobody plays under the name of ' + plays() + '\'s maker: give the file of the one it is to play'); const file = where.replace('*', maker(plays()));
+  try { door = JSON.parse(file.startsWith('!') ? execSync(file.slice(1), { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20_000 }) : fs.readFileSync(file, 'utf8')); } catch (e) { throw new Error('no game to play in (' + (e.code ?? 'its file is not there') + ')'); }
 }
 async function post(p, body = '', headers = { 'X-Player': ME }) {
   const r = await fetch(door.url + p, { method: 'POST', headers: { Authorization: 'Bearer ' + door.token, ...headers }, body, signal: AbortSignal.timeout(40_000) });
@@ -94,7 +99,7 @@ const FREE = '[body] Your hands have been free for '; let takesBack = !set?.prog
 const news = (t, free) => t.split('\n').filter(l => l && !l.startsWith('Something happened.') && (free || !l.startsWith(FREE))).join('\n'), spoke = t => t.split('\n').some(l => SAYS.test(l));
 async function sit() {
   api = set && (set.when === 'always' || (set.when === 'first' ? Date.now() >= apiTill : Date.now() < planTill)) ? set : null;
-  find(); const how = await post('/start', remember() && 'notes'); let state = '', over = false, why = '', model = '', usage = {}, calls = {}, tryAt = 0, turnOver, ready, idle = false, did = false, point, c, base, heard = '', missed = '', now = '', was = [], quiet;
+  find(); const how = await post('/start', remember() && 'notes', { 'X-Player': ME, 'X-Model': plays() }); let state = '', over = false, why = '', model = '', usage = {}, calls = {}, tryAt = 0, turnOver, ready, idle = false, did = false, point, c, base, heard = '', missed = '', now = '', was = [], quiet;
   const conf = path.join(HOME, 'game.json'); fs.rmSync(conf, { force: true });
   fs.writeFileSync(conf, JSON.stringify({ mcpServers: { game: { type: 'http', url: door.url + '/mcp', headers: { Authorization: 'Bearer ' + door.token, 'X-Player': ME }, alwaysLoad: true } } }), { mode: 0o600 });
   const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|ANTHROPIC|MIND_)/i.test(k) || k === 'CLAUDE_CODE_OAUTH_TOKEN'));

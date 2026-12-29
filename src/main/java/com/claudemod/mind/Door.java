@@ -1,6 +1,7 @@
 package com.claudemod.mind;
 
 import com.claudemod.ClaudeMod;
+import com.claudemod.entity.ClaudeSpawner;
 import com.claudemod.Config;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -38,7 +39,7 @@ import net.minecraft.server.MinecraftServer;
  * One server for all who play here, a seat for each: the token says whose.
  * It knows nothing of the world: calls are handed to Session, which takes them on the server's thread, and a call's answer stays open till Session has one.
  *
- * /start   takes the seat: his system text, model and effort. Refused while another session has it. With a body, he has notes of before: he goes on at once.
+ * /start   takes the seat: his system text, model and effort. Refused while another session has it, and to a model of another maker than he is named after (X-Model). With a body, he has notes of before: he goes on at once.
  * /mcp     the tools (MCP over HTTP).
  * /next    his turn has ended: what begins the next one, held till there is something (204 after a while: ask again).
  * /beat    every few seconds, that he's there; with words in it, why he can't think.
@@ -168,6 +169,7 @@ final class Door {
             byte[] raw = x.getRequestBody().readNBytes(1 << 20); String body = new String(raw, StandardCharsets.UTF_8);
             if (path.equals("/ask")) { asked.add(Mind.esc(body)); send(x, 200, "{}"); return; }
             if (who == null && path.equals("/mcp")) { guest(x, h.getFirst("Mcp-Session-Id"), body); return; }
+            if (path.equals("/start") && other(h.getFirst("X-Model")) instanceof String no) { ClaudeMod.LOGGER.warn("[Claude mind] {}", no); JsonObject o = new JsonObject(); o.addProperty("error", no); send(x, 409, o.toString()); return; }
             synchronized (Door.class) {
                 if (path.equals("/start") && who != null && !taken(who)) sit(who, !body.isEmpty());
                 if (who == null || !who.equals(player)) { send(x, 409, "{\"error\":\"another session is playing him\"}"); return; }
@@ -188,6 +190,10 @@ final class Door {
             }
         } catch (RuntimeException e) { ClaudeMod.LOGGER.warn("[Claude mind] a request to his tool server went wrong", e); }
     }
+    /** Why this model can't play him: he has the name and the skin of another maker's. Null: it can. */
+    private String other(String model) {
+        String of = ClaudeSpawner.maker(model == null ? "" : model), his = ClaudeSpawner.maker(name); return of.isEmpty() || his.isEmpty() || of.equals(his) ? null : model + " doesn't play " + name + ": name, skin and model go together";
+    }
     private boolean taken(String who) { return player != null && !player.equals(who) && System.nanoTime() - beat <= 15e9; }
     private void sit(String who, boolean kept) { player = who; state = ""; list = given = null; idleAt = 0; for (In i : open) i.cut = true; notes = kept; fresh = true; }
     private String system() { early = com.claudemod.director.Modpack.compared() ? null : com.claudemod.director.Modpack.game(); return Tools.system(name); }
@@ -197,7 +203,7 @@ final class Door {
         if (!verb.equals("POST")) { send(x, 405, null); return; }
         JsonObject q; try { q = JsonParser.parseString(body).getAsJsonObject(); } catch (RuntimeException e) { send(x, 400, error(null, -32700, "that isn't one JSON-RPC message")); return; }
         String method = q.has("method") ? q.get("method").getAsString() : "";
-        if (method.equals("initialize")) { if (taken(who)) { send(x, 200, error(q.get("id"), -32000, BUSY)); return; } x.getResponseHeaders().set("Mcp-Session-Id", java.util.UUID.randomUUID().toString()); }
+        if (method.equals("initialize")) { if (q.get("params") instanceof JsonObject in && in.get("clientInfo") instanceof JsonObject i && i.has("name") && other(i.get("name").getAsString()) instanceof String no) { send(x, 200, error(q.get("id"), -32000, no)); return; } if (taken(who)) { send(x, 200, error(q.get("id"), -32000, BUSY)); return; } x.getResponseHeaders().set("Mcp-Session-Id", java.util.UUID.randomUUID().toString()); }
         else if (session == null) { send(x, 400, error(q.get("id"), -32600, "no session: begin with `initialize`")); return; } // (one that tries the protocol of 2026-07-28 first goes back to `initialize` on this)
         else if (method.equals("tools/call")) {
             boolean no; synchronized (Door.class) { no = taken(who); if (!no) { if (!who.equals(player)) { sit(who, true); ClaudeMod.LOGGER.info("[Claude mind] a program of another make sat down (MCP)"); } beat = System.nanoTime(); } }

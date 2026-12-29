@@ -113,7 +113,7 @@ public class ClaudeMod {
                 Config.ENABLE_LLM.get(), Config.CHAT_MODEL.get() + " (chat) / " + Config.PLAN_MODEL.get() + " (planning)");
         if (Config.ENABLE_LLM.get() && Config.ANTHROPIC_API_KEY.get().isBlank()) {
             LOGGER.warn("[Claude] the AI is on but anthropicApiKey is empty. "
-                    + "Set it in config/claude-common.toml.");
+                    + "Till it's set in config/claude-common.toml, or a session plays him, he stays out of the game.");
         }
         PersonaLoader.ensureExists();
         LOGGER.info("[Claude] persona file: {}", PersonaLoader.personaFile());

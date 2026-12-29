@@ -313,12 +313,10 @@ public final class FarSight {
         if (own(g, p)) { passed(g).add(p.asLong()); return null; }
         List<Perception.Sighting> list = Perception.sightList(g); var dim = level.dimension(); int now = g.tickCount;
         Perception.Sighting best = null; double bd = Double.MAX_VALUE;
-        for (Perception.Sighting s : list) {
-            if (s.dim() != dim) continue;
+        for (Perception.Sighting s : list) { // (near first, then of what kind: with a long record of villages each plank of a hall was asked for its depth once for every one of them, 97 ms a scan; main, 12-28 16:36, stage 3613)
+            double d; if (s.dim() != dim || (d = com.claudemod.director.Structures.distSqrTo(s.seen(), p)) > MERGE * MERGE || d >= bd) continue;
             boolean fits = sg.strong ? s.id().equals(sg.id) : java.util.Arrays.asList(sg.extend).contains(s.id()) && !(s.id().equals("village") && underground(level, p)); // (a mineshaft's planks under a village are no part of it)
-            if (!fits) continue;
-            double d = com.claudemod.director.Structures.distSqrTo(s.seen(), p);
-            if (d <= MERGE * MERGE && d < bd) { bd = d; best = s; }
+            if (fits) { bd = d; best = s; }
         }
         if (best != null) { best.add(p, now); if (sg.strong && !best.sure && (sg.sure || buildingOnly(best) && weight(g, best) == 0)) { best.sure = sg.sure; best.block = sg.label; } return best; } // (a village's path, hay or job block among walls: a sign of the village itself, no longer "a building only"; by his own chests only a sure one says so: rr-audit 17:57 12-21, 191 blocks of a village still "no village path seen", stage 2845)
         String id = sg.id, label = sg.label; boolean sure = sg.sure; List<BlockPos> with = new ArrayList<>();

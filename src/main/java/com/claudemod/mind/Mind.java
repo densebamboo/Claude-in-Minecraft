@@ -101,15 +101,23 @@ public final class Mind {
 
     /** Someone said something in chat. Who and what, never what it means: that, and whether to answer, is his. */
     public static void heard(ServerPlayer from, String words, boolean directed) {
-        for (ServerPlayer p : from.server.getPlayerList().getPlayers()) if (p instanceof ClaudeEntity c && c != from) of(c).says(from, words, directed);
+        List<ClaudeEntity> bots = from.server.getPlayerList().getPlayers().stream().filter(p -> p instanceof ClaudeEntity && p != from).map(ClaudeEntity.class::cast).toList(); boolean one = from instanceof ClaudeEntity;
+        Meant meant = one || directed || bots.size() < 2 ? null : Meant.of(from, words, bots); boolean first = one && Meant.answers((ClaudeEntity) from, words, bots);
+        for (ClaudeEntity c : bots) { Mind m = of(c); ClaudeMod.as(g(c), () -> m.says(from, words, directed, meant)); if (!one) { m.shared = meant != null && meant.shared(c); m.first = null; } else if (first && m.shared && m.first == null) m.first = m.news.get(m.news.size() - 1); }
     }
     /** Somebody said that, to all or to him alone. */
-    public void says(ServerPlayer from, String words, boolean directed) {
+    public void says(ServerPlayer from, String words, boolean directed) { says(from, words, directed, null); }
+    /** A person's line was for him or another of them, and what one of them has written since: four of them would all answer it in the same moment. */
+    private boolean shared; private String first;
+    /** Somebody has answered it while he wrote, and he hasn't heard it yet: once he hears that before his own words go out. Null: they go. */
+    String beaten() { boolean late = shared && first != null && unheard(first); shared = false; first = null; return late ? "Not said yet: somebody has answered while you were writing, see below. Say it again if there's still something to add." : null; }
+    /** meant: whom it's for, where several of them hear it. */
+    private void says(ServerPlayer from, String words, boolean directed, Meant meant) {
         Mind m = this; ClaudeEntity c = g; String who = from.getGameProfile().getName();
         m.heard.add(new Line(who, words, c.tickCount)); if (m.heard.size() > 200) m.heard.remove(0); talked(who + ": ", words);
         com.claudemod.entity.life.Perception.glance(c); String at = Tools.gaze(c, from), tag = at == null ? Whereabouts.tag(c, from) : null; Whereabouts.toldLook(c, from, at); // (he turns to whoever speaks)
         if (at != null && (at.startsWith("the ") || at.startsWith("a block at "))) { var q = BOX.matcher(at); if (q.find()) said.add(new Note("day " + (c.level().getDayTime() / 24000 + 1) + ", " + who + ", looking at " + at + ": \"" + esc(words) + "\"", net.minecraft.core.GlobalPos.of(c.level().dimension(), corner(q, 1)), false)); }
-        m.turn(from.getUUID(), null); m.person = true; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + (tag == null ? "" : " (you see only " + tag + ")") + " says" + (directed ? " to you" : "") + ": \"" + esc(words) + "\"", from instanceof ClaudeEntity ? named(words) : wakes(from)); if (!(from instanceof ClaudeEntity)) theirs = 0;
+        boolean his = meant == null || meant.wakes(c); m.turn(from.getUUID(), null); m.person |= his; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + (tag == null ? "" : " (you see only " + tag + ")") + " says" + (directed ? " to you" : meant != null ? meant.says(c) : "") + ": \"" + esc(words) + "\"", from instanceof ClaudeEntity ? named(words) : his && wakes(from)); if (!(from instanceof ClaudeEntity)) theirs = 0;
         String no = m.talk().gone(); if (no != null) from.sendSystemMessage(Component.literal(g(c) + " can't think or answer " + no + ".").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
     /** How often another of his kind has woken him since a person last spoke: two of them, each with a last word to the other's, would never end. One of them is forgotten each minute: with a person who only watches, they'd all be deaf to each other after the sixth. */

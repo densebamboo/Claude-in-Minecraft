@@ -123,7 +123,7 @@ public final class Tools {
     /** The same for whoever it is, with their own name, and who else here is one. */
     private static String as(String name, String text) {
         List<String> others = com.claudemod.entity.ClaudeSpawner.names().stream().filter(n -> !n.equals(name)).toList();
-        return (name.equals("Claude") ? text : text.replaceFirst("You are Claude\\b", "You are " + name)) + (others.isEmpty() ? "" : "- " + String.join(" and ", others) + (others.size() > 1 ? " play here too, each with a mind like yours" : " plays here too, with a mind like yours") + ": a player like you, with a body, things and plans of their own. You wake for what they say when it has your name in it.\n");
+        return (name.equals("Claude") ? text : text.replaceFirst("You are Claude\\b", "You are " + name)) + (others.isEmpty() ? "" : "- " + String.join(" and ", others) + (others.size() > 1 ? " play here too, each with a mind like yours" : " plays here too, with a mind like yours") + ": a player like you, with a body, things and plans of their own. You wake for what they say when it has your name in it. A person's line comes with whom it seems to be for: judged by names, by where they look and by who they were just talking with, so it can be wrong, and the words tell you more. What's for another you've only overheard.\n");
     }
     static String system(String name) {
         if (Body.on()) return as(name, PLAIN) + com.claudemod.director.Modpack.game();
@@ -177,7 +177,7 @@ public final class Tools {
             case "know" -> know(m, str(in, "about"));
             case "note" -> note(m, in);
             case "report" -> m.report(str(in, "text"));
-            case "say" -> { String t = str(in, "text"); if (t.isEmpty()) yield "failed: no words in it."; if (!words(c)) yield com.claudemod.body.Hud.command(m.g, t); m.speak(t); yield "Said."; }
+            case "say" -> { String t = str(in, "text"); if (t.isEmpty()) yield "failed: no words in it."; if (!words(c)) yield com.claudemod.body.Hud.command(m.g, t); String late = m.beaten(); if (late != null) yield late; m.speak(t); yield "Said."; }
             case "go" -> go(m, c);
             case "dig" -> dig(m, c);
             case "place" -> { BlockPos p = xyz(str(in, "at")); if (p == null) yield "failed: `at` takes x y z."; yield steps(m, c, false, new Step("place_at", Job.xyz(p) + " " + held(m.g, str(in, "item")), 1)); }

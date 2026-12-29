@@ -590,7 +590,7 @@ public final class Knowledge {
 
     /** What it adds in a hand or worn: hit, pace, armor, toughness. */
     private static double[] stats(ItemStack st) { double[] a = new double[4]; for (var slot : net.minecraft.world.entity.EquipmentSlot.values()) st.getAttributeModifiers().forEach(slot, (attr, mod) -> { if (mod.operation() != net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE) return; if (attr.is(Attributes.ATTACK_DAMAGE)) a[0] = Math.max(a[0], mod.amount()); else if (attr.is(Attributes.ATTACK_SPEED)) a[1] = Math.min(a[1], mod.amount()); else if (attr.is(Attributes.ARMOR)) a[2] = Math.max(a[2], mod.amount()); else if (attr.is(Attributes.ARMOR_TOUGHNESS)) a[3] = Math.max(a[3], mod.amount()); }); return a; }
-    /** What's made mostly of a thing and is worn, hits or digs; and what things smelt to. Read once per set of recipes, off the server's thread (Lore.ahead). (The bots' server, 12-28: 9 of a mod's raw metal in one's pack, 4 in another's, ore after ore told of by name only, all of them short of iron; a player's word, and two minutes later the first had osmium boots on) */
+    /** What's made mostly of a thing and is worn, hits or digs; and what things smelt to. Read once per set of recipes, off the server's thread (Lore.ahead). (The bots' server, 12-28: 9 of a mod's raw metal in one's pack, 4 in another's, ore after ore told of by name only, all of them short of iron; a player's word, and two minutes later the first had boots of it on) */
     private record Gear(ItemStack out, int need) { }
     private static Object gearFor; private static Map<Item, List<Gear>> gears = Map.of(); private static Map<Item, Item> smelts = Map.of();
     static synchronized void gear(ServerLevel level) {

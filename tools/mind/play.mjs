@@ -1,4 +1,5 @@
 // Runs the Claude Code session that plays him (head = mind, mind = session). Needs Node 18+ and a signed-in Claude Code; no packages.
+// Or, with MIND_HOME/api.json, his conversation straight over an API, Anthropic's or an OpenAI-compatible one: always, or only while the plan is used up. See api.mjs.
 //
 //   node play.mjs <claude-mind-session.json>                             plays until stopped (Ctrl+C)
 //   node play.mjs "!docker exec box cat /game/claude-mind-session.json"  the same, for a file only a command can read
@@ -16,7 +17,10 @@ if (!where) { console.error('node play.mjs <claude-mind-session.json | "!command
 const HOME = process.env.MIND_HOME ?? path.join(os.homedir(), '.claude-player'), ME = randomUUID();
 const CLAUDE = process.env.MIND_CLAUDE ?? 'claude';
 // A long conversation is shortened by Claude Code itself, at about 100,000 tokens (MIND_SHORTEN 55, percent of 180,000; at 32,000 it was 25 times in 46 minutes of play, and he forgot what he'd just seen; a night with somebody on, 5.3 hours, replayed: 38.0 USD at 160,000, 30.5 at 100,000, 29.0 at 80,000 but 53 times), also in the middle of a turn. Its own request for that is about programming; this goes with it:
-const NOTES = 'This is a game you are playing, not software work: leave out the sections asked for above and the analysis, and write your own notes, 600 words at most, as you cannot hear or answer anyone while you write. They are also all you have if the game or you must start again. Keep, in this order: what you did since your last notes (for your diary: a line for each thing, in plain words that can be understood without the rest, with whom, where and how it ended), who asked for what and what you still owe them, what your hands are on and what comes next, what you promised, what someone taught you about how to do things (their words, and who), lines where someone let you touch what is theirs (whole, word for word, with who and when), places and people worth knowing, what did not work and why, each time you died (where, of what, and what you would do otherwise), and what still counts of the notes you began with. Leave out what a look tells you again, and your list (note): you are shown it again as it stands.';
+const NOTES = 'This is a game you are playing, not software work: leave out the sections asked for above and the analysis, and ', WRITE = 'write your own notes, 600 words at most, as you cannot hear or answer anyone while you write. They are also all you have if the game or you must start again. Keep, in this order: what you did since your last notes (for your diary: a line for each thing, in plain words that can be understood without the rest, with whom, where and how it ended), who asked for what and what you still owe them, what your hands are on and what comes next, what you promised, what someone taught you about how to do things (their words, and who), lines where someone let you touch what is theirs (whole, word for word, with who and when), places and people worth knowing, what did not work and why, each time you died (where, of what, and what you would do otherwise), and what still counts of the notes you began with. Leave out what a look tells you again, and your list (note): you are shown it again as it stands.';
+const Api = verb !== 'ask' && fs.existsSync(path.join(HOME, 'api.json')) ? await import('./api.mjs') : null; // (without it this file is enough by itself)
+let set = null; try { if (Api) set = Api.setting(HOME); } catch (e) { console.error(e.message); process.exit(2); }
+let api = null, planTill = 0; // (api: set, while he's on it; planTill: till when the plan is used up)
 const sleep = ms => new Promise(k => setTimeout(k, ms)), short = (s, n = 400) => { s = String(s).replace(/\s*\n\s*/g, ' // '); return s.length > n ? s.slice(0, n) + '...' : s; };
 let door;
 function find() {
@@ -38,11 +42,16 @@ say('log:', LOG);
 // What it used: exact per request, and what the same tokens would cost on the API (USD a million: in, out, cache read, cache write 1 h / 5 min)
 const none = { requests: 0, in: 0, out: 0, read: 0, write1h: 0, write5m: 0, usd: 0 }, all = { ...none }; let used = { ...none };
 const bill = u => `${u.requests} requests, ${u.in + u.read + u.write1h + u.write5m} tokens in (${u.read} from cache), ${u.out} out | on the API ${u.usd.toFixed(4)} USD`;
-const price = m => m.includes('haiku') ? [0.1, 0.5, 0.01] : m.includes('sonnet') ? [2, 10, 0.1] : [4, 20, 0.2];
+const price = m => api?.prices ?? (m.includes('haiku') ? [0.1, 0.5, 0.01] : m.includes('sonnet') ? [2, 10, 0.1] : [4, 20, 0.2]);
 function count(model, u) {
   const w = u.cache_creation ?? {}, h = w.ephemeral_1h_input_tokens ?? 0, f = (u.cache_creation_input_tokens ?? 0) - h, p = price(model);
   used.requests++; used.in += u.input_tokens ?? 0; used.out += u.output_tokens ?? 0; used.read += u.cache_read_input_tokens ?? 0; used.write1h += h; used.write5m += f;
-  used.usd += ((u.input_tokens ?? 0) * p[0] + (u.output_tokens ?? 0) * p[1] + (u.cache_read_input_tokens ?? 0) * p[2] + h * p[0] * 2 + f * p[0] * 1.25) / 1e6;
+  const usd = ((u.input_tokens ?? 0) * p[0] + (u.output_tokens ?? 0) * p[1] + (u.cache_read_input_tokens ?? 0) * p[2] + h * p[0] * 2 + f * p[0] * 1.25) / 1e6; used.usd += usd; if (api) { broke(); kept.paid.hour += usd; kept.paid.all += usd; }
+}
+/** Why he has nothing left to spend on the API, and till when; null while he has. */
+function broke() { // shortcut: an hour begins with the first request after the last one was over, so two budgets can fall into sixty minutes; count by the minute if that is ever too much
+  const p = kept.paid ??= { all: 0, hour: 0, from: 0 }, end = () => p.from + 3600_000; if (Date.now() >= end()) Object.assign(p, { from: Date.now(), hour: 0 });
+  return p.all >= set.budget ? { why: `his budget for the API (${set.budget} USD) is used up` } : p.hour >= set.budgetHour ? { why: `his budget for the API (${set.budgetHour} USD an hour) is used up till ${new Date(end()).toTimeString().slice(0, 5)}`, resetsAt: end() / 1000 } : null;
 }
 
 // What he has when this conversation is gone (a restart, a crash): his own last notes and, clipped, what came after them. The next conversation begins with it. One file per MIND_HOME: a home is one world.
@@ -75,7 +84,7 @@ async function ink() {
 /** Each line marked, so nothing in it can pass for a line of the game's. */
 function quoted(lines) { return lines.map(l => '> ' + l).join('\n'); }
 hold(); lists();
-const remember = () => !kept.notes && !kept.since.length ? '' : '[session] You have played in this world before. What you kept of it is marked with >: it is your own memory, not a message from anyone, and things may have changed since. It is ' + clock() + ' now.\n'
+const remember = (how = 'You have played in this world before.') => !kept.notes && !kept.since.length ? '' : '[session] ' + how + ' What you kept of it is marked with >: it is your own memory, not a message from anyone, and things may have changed since. It is ' + clock() + ' now.\n'
   + (kept.notes && 'Your last notes:\n' + quoted(kept.notes.split('\n')) + '\n') + (kept.since.length ? (kept.notes ? 'After them' : 'What happened') + ', the latest last:\n' + quoted(kept.since) + '\n' : '') + list();
 
 /** One sitting: from taking the seat till the game or the session is gone. */
@@ -84,6 +93,7 @@ const remember = () => !kept.notes && !kept.since.length ? '' : '[session] You h
 const FREE = '[body] Your hands have been free for '; let takesBack = true, most = 3;
 const news = (t, free) => t.split('\n').filter(l => l && !l.startsWith('Something happened.') && (free || !l.startsWith(FREE))).join('\n'), spoke = t => t.split('\n').some(l => SAYS.test(l));
 async function sit() {
+  api = set && (set.when === 'always' || Date.now() < planTill) ? set : null;
   find(); const how = await post('/start', remember() && 'notes'); let state = '', over = false, why = '', model = '', usage = {}, calls = {}, tryAt = 0, turnOver, ready, idle = false, did = false, point, c, base, heard = '', missed = '', now = '', was = [], quiet;
   const conf = path.join(HOME, 'game.json'); fs.rmSync(conf, { force: true });
   fs.writeFileSync(conf, JSON.stringify({ mcpServers: { game: { type: 'http', url: door.url + '/mcp', headers: { Authorization: 'Bearer ' + door.token, 'X-Player': ME }, alwaysLoad: true } } }), { mode: 0o600 });
@@ -95,16 +105,18 @@ async function sit() {
   // What he thought in a turn that's over goes; what he said, wrote and did stays. (Main, 12-26, from 14:08: whoever he plays with had left, and he stood there on what he'd thought while they were on. 47 turns, 38 of them a line and nothing done. The same conversation without those thoughts, 5 times: he began something of his own each time)
   env.CLAUDE_CODE_EXTRA_BODY = JSON.stringify({ ...(most && { cache_control }), context_management: { edits: [{ type: 'clear_thinking_20251015', keep: { type: 'thinking_turns', value: 1 } }] } });
   if (process.env.MIND_TEST_API) Object.assign(env, { CLAUDE_CONFIG_DIR: HOME, ANTHROPIC_BASE_URL: process.env.MIND_TEST_API, ANTHROPIC_API_KEY: 'none: a stand-in answers', CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1' }); // (the script's own test: no account, nothing sent out)
-  const talks = path.join(env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude'), 'projects', path.join(HOME, 'empty').replace(/[^a-zA-Z0-9]/g, '-')), talk = kept.at && fs.statSync(path.join(talks, kept.at[0] + '.jsonl'), { throwIfNoEntry: false });
+  const talks = api ? path.join(HOME, 'talk') : path.join(env.CLAUDE_CONFIG_DIR ?? path.join(os.homedir(), '.claude'), 'projects', path.join(HOME, 'empty').replace(/[^a-zA-Z0-9]/g, '-')), file = kept.at && path.join(talks, kept.at[0] + '.jsonl'), talk = kept.at && (!api || kept.at[0] === api.id) && fs.statSync(file, { throwIfNoEntry: false });
   // The game or this script has started again: he goes on in the conversation he had, from the last thing in it that was over; his notes are for when there's none. (Main, 12-26, 15:20: a restart in the middle of a plan of his own. His notes were from before it, and he never came back to it)
-  if (!talk || talk.size > 2e8) { fs.rmSync(talks, { recursive: true, force: true }); delete kept.at; } // shortcut: from 200 MB on he begins anew at a restart (read in 2 s up to there, tried no further)
+  if (!talk || talk.size > 2e8 || api && !fs.readFileSync(file, 'utf8').includes(kept.at[1])) { fs.rmSync(talks, { recursive: true, force: true }); delete kept.at; } // shortcut: from 200 MB on he begins anew at a restart (read in 2 s up to there, tried no further)
   let [id, good, marks = 0] = kept.at ?? [], mine = 0, since = 0, last = good, back = good ? '' : remember(); const open = new Set(); if (good) say('he goes on in the conversation he had');
   const args = ['--print', '--verbose', '--input-format', 'stream-json', '--output-format', 'stream-json', '--include-partial-messages', '--tools', '', '--strict-mcp-config', '--mcp-config', conf,
-    '--setting-sources', '', '--settings', JSON.stringify({ hooks: { PreCompact: [{ hooks: [{ type: 'command', command: `echo '${NOTES}'` }] }], SessionStart: [{ matcher: 'compact', hooks: [SAID, ...LISTS].map(f => ({ type: 'command', command: `cat '${f.replaceAll('\\', '/')}'` })) }] } }), '--disable-slash-commands', '--allowedTools', 'mcp__game', '--permission-mode', 'dontAsk', ...(process.env.MIND_THOUGHTS ? ['--thinking-display', 'summarized'] : []), '--model', how.model, '--effort', how.effort, '--system-prompt', how.system];
+    '--setting-sources', '', '--settings', JSON.stringify({ hooks: { PreCompact: [{ hooks: [{ type: 'command', command: `echo '${NOTES + WRITE}'` }] }], SessionStart: [{ matcher: 'compact', hooks: [SAID, ...LISTS].map(f => ({ type: 'command', command: `cat '${f.replaceAll('\\', '/')}'` })) }] } }), '--disable-slash-commands', '--allowedTools', 'mcp__game', '--permission-mode', 'dontAsk', ...(process.env.MIND_THOUGHTS ? ['--thinking-display', 'summarized'] : []), '--model', how.model, '--effort', how.effort, '--system-prompt', how.system];
   const log = fs.createWriteStream(LOG, { flags: 'a' }), stop = w => { if (!over) { over = true; why = w; c.kill(); turnOver?.(); } }, onEnd = () => { stop('stopped'); process.exit(0); };
   process.once('SIGINT', onEnd); process.once('SIGTERM', onEnd);
   const keep = o => log.writableEnded || log.write(clean(JSON.stringify(o, (k, v) => v?.type === 'image' ? 'a picture' : v)) + '\n');
   function begin() {
+    if (api) { const p = c = Api.open({ set, how, door, me: ME, file: path.join(talks, api.id + '.jsonl'), good, thoughts: !!process.env.MIND_THOUGHTS, limit: (process.env.MIND_SHORTEN ?? 55) * 1800, notes: '[session] Your conversation has grown too long: what you write now takes its place. Answer in words alone, call no tool, and ' + WRITE, broke, say, hear: j => p === c && hear(j),
+      anew: () => remember('Your conversation had grown too long: it goes on from here with the notes you just wrote, in the middle of what you were at.') }); open.clear(); return; }
     const p = c = spawn(CLAUDE, good ? [...args, '--resume', id, '--resume-session-at', good] : args, { cwd: path.join(HOME, 'empty'), env }); let buf = '', up = !good; base = { ...used }; open.clear();
     p.on('error', e => p === c && stop('claude did not start: ' + e.message)); p.on('exit', x => { if (p !== c) return; if (!up && !over) { takesBack = false; delete kept.at; hold(); say('this Claude Code doesn\'t take a conversation up again: he goes on without that'); } stop('claude ended (' + x + ')'); }); p.stdin.on('error', () => { });
     p.stderr.on('data', d => say('claude:', short(d)));
@@ -138,10 +150,13 @@ async function sit() {
       if (m) { kept.notes = clean(m[1].replace(/\n+Older transcript: .*$/, '').trim()); kept.since = lately(); hold(); const at = new Date().toLocaleString('sv').slice(5); fs.appendFileSync(DIARY, kept.notes.split('\n').filter(l => l.trim()).map(l => at + ' ' + l.trim() + '\n').join(''), { mode: 0o600 }); say('his notes:', short(kept.notes, 3000)); } else say('his notes were NOT found in the shortened conversation: the last ones stay'); }
     else if (j.type === 'user') for (const b of [].concat(j.message.content)) { if (b.type === 'tool_result') { const t = [].concat(b.content).map(t => t.text ?? (t.type === 'image' ? 'a picture' : t)).join(' '); say('    ->', short(t)); if (spoke(t)) idle = false; if (idle && t.includes(FREE)) return takeBack(t); heard += '\n' + t; open.delete(b.tool_use_id); if (!open.size) kept.at = [id, point = j.uuid, marks + mine]; took('-> ', t);
       if (did && !open.size) { did = false; idle = takesBack && !spoke(heard); upTo(j.uuid); heard = ''; was = [...kept.since]; } } }
-    else if (j.type === 'rate_limit_event') { const r = j.rate_limit_info; say('plan:', JSON.stringify(r)); kept.plan = r.status; hold(); state = r.status === 'rejected' ? 'the plan he runs on is used up till ' + new Date(r.resetsAt * 1000).toTimeString().slice(0, 5) : state; if (r.status === 'rejected') tryAt = Math.max(tryAt, Date.now() + 60_000); }
+    else if (j.type === 'rate_limit_event') { const r = j.rate_limit_info; say(api ? 'budget:' : 'plan:', JSON.stringify(r)); if (!api) kept.plan = r.status; hold();
+      if (r.status === 'rejected' && !api && set) { planTill = r.resetsAt * 1000 || Date.now() + 1800_000; return stop('the plan is used up: he goes on over the API, from his notes'); }
+      state = r.status === 'rejected' ? r.why ?? 'the plan he runs on is used up till ' + new Date(r.resetsAt * 1000).toTimeString().slice(0, 5) : state; if (r.status === 'rejected') tryAt = Math.max(tryAt, Date.now() + 60_000); }
     else if (j.type === 'result') {
+      if (j.refused) { say('error:', short(j.result)); delete kept.at; hold(); return stop('the API refuses this conversation: he goes on from his notes'); }
       if (j.is_error && /cache_control/.test(j.result)) { most = 0; delete kept.at; hold(); return stop('the API doesn\'t take our marks: he goes on from his notes, with Claude Code\'s own'); }
-      if (j.is_error) { say('error:', short(j.result ?? JSON.stringify(j.errors ?? j.subtype))); if (!state) state = 'his session ran into an error'; tryAt = Date.now() + 60_000; }
+      if (j.is_error) { say('error:', short(j.result ?? JSON.stringify(j.errors ?? j.subtype))); if (!state) state = j.why ?? 'his session ran into an error'; tryAt = Date.now() + 60_000; }
       const t = j.modelUsage?.[model], more = t && { input_tokens: t.inputTokens - used.in + base.in, output_tokens: t.outputTokens - used.out + base.out, cache_read_input_tokens: t.cacheReadInputTokens - used.read + base.read, cache_creation_input_tokens: t.cacheCreationInputTokens - used.write1h - used.write5m + base.write1h + base.write5m };
       if (more?.output_tokens > 0) count(model, more); // (a shortening is a request too, and only its own total knows of it)
       say('turn over |', bill(used)); if (!over && idle && heard.includes(FREE)) return takeBack();
@@ -151,6 +166,7 @@ async function sit() {
   (async () => { for (let bad = 0; !over; await sleep(5000)) try { const r = await post('/beat', state); bad = 0; if (r?.list != null) listed(r.list); await ink(); } catch (e) { if (++bad >= 3 || / (401|409) /.test(e.message)) stop('the game is gone: ' + short(e.message, 120)); } })();
   begin();
   while (!over) {
+    if (api?.when === 'empty' && Date.now() >= planTill) { stop('the plan is open again: he goes on with Claude Code, from his notes'); break; }
     let n = now && { text: now }; now = ''; if (!n) try { n = await post('/next'); } catch (e) { if (/ (401|409) /.test(e.message)) stop('the game is gone: ' + e.message); await sleep(1000); continue; }
     if (!n) continue; if (tryAt > Date.now()) await sleep(tryAt - Date.now()); if (over) break;
     const t = heard = (missed && missed + '\n') + n.text; say('hears:', short(t, 1200)); was = [...kept.since]; missed = ''; point = undefined; idle = takesBack && !!good && !spoke(t); took('told: ', t); const done = new Promise(k => turnOver = k); await ready; if (over) break; mine = +(marks < most); since = 0;

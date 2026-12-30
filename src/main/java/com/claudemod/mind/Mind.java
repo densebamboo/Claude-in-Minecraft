@@ -203,7 +203,7 @@ public final class Mind {
     public void event(String text, boolean wakes) {
         text = com.claudemod.body.Mods.icons(text); news.add(text); wake |= wakes; if (text.startsWith("[body] ")) placed(text.toLowerCase(java.util.Locale.ROOT));
         if (news.size() > 30) { int old = 0; while (old < news.size() && !news.get(old).startsWith("[game]")) old++; news.remove(old < news.size() ? old : 0); } // (the game's chatter goes before anyone's words)
-        ClaudeMod.LOGGER.info("[Claude mind] event{}: {}", wakes ? "" : " (rides along)", hush(text));
+        ClaudeMod.LOGGER.info("[Claude mind] event{}: {}", wakes ? "" : " (rides along)", hush(text)); if (text.startsWith("[body] ")) com.claudemod.body.Trace.add(g, "told: " + hush(text.substring(7)));
     }
     private static String g(ClaudeEntity c) { return c.getGameProfile().getName(); }
     static String esc(String s) { return s.replace('\n', ' ').replace("<", "&lt;").replace(">", "&gt;"); }
@@ -599,7 +599,7 @@ public final class Mind {
 
     private int spoke = -1; // (the server's tick of his last call that wasn't a wait)
     /** A call of his has come in. */
-    void came(Call c) { c.at = g.tickCount; c.meant = com.claudemod.entity.life.FarSight.meant(g); if (c.name.equals("wait")) { Call o = hands != null ? hands : past; if (o != null && (o.told || o.loose) && (o == hands || o.job.ended > talk.read(c))) c.on = o; } if (com.claudemod.body.Body.on() && (Tools.hands(c.name) || c.name.equals("stop"))) { var b = com.claudemod.body.Body.of(g); b.word = c.at; b.read = talk.read(c); } if (!c.name.equals("wait")) { spoke = g.getServer().getTickCount(); ownFrom = -1; ownSaid = false; } }
+    void came(Call c) { c.at = g.tickCount; if (acts(c)) com.claudemod.body.Trace.add(g, "you called " + c.says()); c.meant = com.claudemod.entity.life.FarSight.meant(g); if (c.name.equals("wait")) { Call o = hands != null ? hands : past; if (o != null && (o.told || o.loose) && (o == hands || o.job.ended > talk.read(c))) c.on = o; } if (com.claudemod.body.Body.on() && (Tools.hands(c.name) || c.name.equals("stop"))) { var b = com.claudemod.body.Body.of(g); b.word = c.at; b.read = talk.read(c); } if (!c.name.equals("wait")) { spoke = g.getServer().getTickCount(); ownFrom = -1; ownSaid = false; } }
     private int ownFrom = -1, ownLast; private boolean ownSaid; // (a fight of his body's own: since when, counted from his last call; last seen on; told)
     /**
      * His things lie where he died and their clock runs (DeathLog.tick, every 5 s). He hears it once, whatever he's at, and going back is his call. Not a word or a call from him in the 20 s
@@ -627,7 +627,11 @@ public final class Mind {
         g.tasks.add(new Task.GoTo(ClaudeLife.groundUnder(g, p), 4));
     }
 
+    /** A call that does something: what he only looks up or waits for is no doing of his. */
+    private static boolean acts(Call c) { return !Tools.head(c.name) && !c.name.equals("wait"); }
     private BlockPos goal; // (where they were when this walk to them began)
+    /** He's off after somebody he goes along with, and his hands are free for it. */
+    public boolean after() { return follow != null && goal != null && hands == null && line.isEmpty(); }
     /** Who he goes along with, by name. */
     private String with() { var p = g.getServer().getPlayerList().getPlayer(follow); return p == null ? going : p.getGameProfile().getName(); }
 
@@ -664,7 +668,7 @@ public final class Mind {
     void answer(Call c, String text, String status) {
         if (c.name.equals("wait")) text += hands != null && hands.job != null ? " Job " + hands.job.id + " (" + hands.job.what + ") goes on." : line.isEmpty() ? " No call of yours is running." : ""; // (12-24, 14:00:32: his fight in the End was over, he waited on for it, and three minutes later she sat 14 off with nobody at her. Stages 2958, 3149)
         text = com.claudemod.body.Mods.icons(text + there(c) + recall(c)); owed.remove(c.id); ClaudeMod.LOGGER.info("[Claude mind] {} -> {}{}", c.says(), status == null ? "" : "(" + status + ") ", hush(text).replace("\n", " // "));
-        if (!List.of("wait", "report").contains(c.name)) lately.put(c.id, first(c.says()) + " -> " + first(hush(text)));
+        if (acts(c)) com.claudemod.body.Trace.add(g, c.name + " came back: " + (status == null ? "" : "(" + status + ") ") + hush(text)); if (!List.of("wait", "report").contains(c.name)) lately.put(c.id, first(c.says()) + " -> " + first(hush(text)));
         if (c.loose) event("[body] " + text, true); else talk.answer(c, text, status);
     }
     /** His last six calls and how each came back, for a report of his. */

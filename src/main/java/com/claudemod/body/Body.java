@@ -64,12 +64,13 @@ public final class Body {
     public Map<BlockPos, net.minecraft.world.level.block.Block> set;
     /** What a reflex of his set between him and one that was after him, and when: a job that was on by then doesn't take it out again. */
     final java.util.Map<BlockPos, Integer> cover = new java.util.HashMap<>();
+    /** What he did and ran into, for himself. */ Trace trace;
     private ResourceKey<Level> world; /** What he sat on a tick ago. */ private net.minecraft.world.entity.Entity seat;
 
     private Body(ClaudeEntity g) { this(g, new Seen.Kept(new HashMap<>(), new HashMap<>())); }
-    private Body(ClaudeEntity g, Seen.Kept all) { this.g = g; this.all = all; Seen.ALL.put(g.getUUID(), all); reflex = new Reflex(g); fall = new Fall(g); in(g.level().dimension()); Mods.ready(); }
+    private Body(ClaudeEntity g, Seen.Kept all) { this.g = g; this.all = all; Seen.ALL.put(g.getUUID(), all); reflex = new Reflex(g); fall = new Fall(g); trace = new Trace(g); in(g.level().dimension()); Mods.ready(); }
     /** The same him, after a death. */
-    public Body(ClaudeEntity g, Body was) { this(g, was.all); fall = new Fall(g, was.fall); }
+    public Body(ClaudeEntity g, Body was) { this(g, was.all); fall = new Fall(g, was.fall); trace = new Trace(g, was.trace); }
     /** What of him stays over a restart: all he has seen, in a file beside the game's own of him. (Megabytes after a long run: packed and written off the server's thread. How he stands: Reflex.word.) */
     public static void keep(PlayerEvent.SaveToFile e) {
         if (e.getEntity() instanceof ClaudeEntity g && g.body != null) keep(g.body.all, e.getPlayerFile("seen").toPath());
@@ -133,6 +134,7 @@ public final class Body {
         } else k.look = g.getLookControl().wanted(); /* (whoever speaks to him, a sound: Mind.gaze, Perception) */ } while (next);
         his = k.copy(); boolean waits = on != null && !feet && was == world && reflex.fights();
         if (!g.blockPosition().equals(around) || keys != null && keys.on instanceof BlockPos p && g.level().getBlockState(p).canBeReplaced()) look(); // (and what stood behind the block he has just broken)
+        boolean after = move == null && g.mind != null && g.mind.after(); trace.tick((goes() || after) && !feet && k.work == null && !g.isUsingItem() && !g.isSleeping() && !reflex.fights(), after ? "along with somebody" + (g.mind.halt.isEmpty() ? "" : ", " + g.mind.halt) : now());
         reflex.tick(k); if (g.getAbilities().flying && on != null && !(on instanceof Held || on instanceof Fly)) { k.walk = net.minecraft.world.phys.Vec3.ZERO; k.jump = false; k.sneak = true; reflex.because("you come down first: what you're at goes on foot"); } // (shortcut: his other ways are all on foot; on the wing he goes by `fly` and by his keys)
         boolean types = types(k), low = k.sneak; if (types) { k = new Keys(); k.sneak = low; } else reflex.returns(k);
         if (stands && !reflex.holds()) jump = move; if ((k.slot > 8 && k.slot != Place.OTHER /* (the tick he has his pack open: no key takes him on or stops him) */ || k.walk.lengthSqr() < 1e-6 && !k.jump && !k.coast) && !k.sneak) { boolean hangs = hangs(g); if (hangs || slides()) { k.sneak = true; reflex.because(hangs ? "you hold on: with no key held you'd slide down it" : "standing, you'd slide over the edge there"); } } /* (hangs: between two orders he slid off the end of a vine, 30 down into lava) */ Window.keys(g, k); keys = k; k.press(g); own(his, k, waits); if (!types) left.tick(g, k); /* (or the pause after a block would run on with the button up) */ Client.of(g).lift(); seen.look(g);

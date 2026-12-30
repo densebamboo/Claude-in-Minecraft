@@ -439,13 +439,14 @@ public class ClaudeEntity extends ServerPlayer {
             if (++zeroHpTicks > 60) { zeroHpTicks = 0; ClaudeMod.LOGGER.warn("[Claude] health 0 for 3 s with no death under way at {}: dying now (ClaudeEntity.tick)", blockPosition().toShortString()); try { die(damageSources().generic()); } catch (Throwable e) { ClaudeMod.LOGGER.error("[Claude] the forced death failed: {}", e.toString()); ClaudeSpawner.respawnSoon(this); } }
         } else zeroHpTicks = 0;
         if (isAlive()) {
+            com.claudemod.body.Trace.TURN.set(this);
             try {
                 brainTick();
             } catch (RuntimeException e) { // a bug in his thinking must never take the server down with it
                 if (!brainCrashed || tickCount % 1200 < 20) ClaudeMod.LOGGER.error("[Claude] his brain hit an error (he'll keep going)", e); // (once a minute while it keeps failing: after the first, a crash every tick froze him with no log)
                 brainCrashed = true;
                 tasks.clear();
-            }
+            } finally { com.claudemod.body.Trace.TURN.remove(); }
         }
         boolean old = !com.claudemod.body.Body.on(); if (old) Controls.apply(this, look, move, jump, nav);
         if (!level().isClientSide && old) { net.minecraft.world.entity.monster.EnderMan aim = currentTask instanceof com.claudemod.entity.life.Task.Attack a0 && level() instanceof net.minecraft.server.level.ServerLevel sl0 && sl0.getEntity(a0.target()) instanceof net.minecraft.world.entity.monster.EnderMan e0 && e0.isAlive() ? e0 : null; boolean hunt = aim != null || com.claudemod.director.ClaudeLife.endermanTime(this); /* (an enderman he has set out to fight is the hunt, rods or not: World 17 19:26, pearls before rods with the fortress out of reach, 25 min with his eyes held 25 deg under the one he was after) */ net.minecraft.world.entity.monster.EnderMan free = null; boolean onMe = false; // one enderman at a time: in the hunt his eyes may meet only the nearest in sight, and none while one is on him (13:28: four stared at, four on him, dead in 2 s; live 14:55: every tick, the look control re-aims each tick, so an every-2nd-tick guard left odd ticks staring, 10 on him, dead)

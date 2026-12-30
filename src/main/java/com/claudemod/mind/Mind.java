@@ -102,7 +102,7 @@ public final class Mind {
     /** Someone said something in chat. Who and what, never what it means: that, and whether to answer, is his. */
     public static void heard(ServerPlayer from, String words, boolean directed) {
         List<ClaudeEntity> bots = from.server.getPlayerList().getPlayers().stream().filter(p -> p instanceof ClaudeEntity && p != from).map(ClaudeEntity.class::cast).toList(); boolean one = from instanceof ClaudeEntity;
-        Meant meant = one || directed || bots.size() < 2 ? null : Meant.of(from, words, bots); boolean first = one && Meant.answers((ClaudeEntity) from, words, bots);
+        Meant meant = one || directed ? null : Meant.of(from, words, bots); boolean first = one && Meant.answers((ClaudeEntity) from, words, bots);
         for (ClaudeEntity c : bots) { Mind m = of(c); ClaudeMod.as(g(c), () -> m.says(from, words, directed, meant)); if (!one) { m.shared = meant != null && meant.shared(c); m.first = null; } else if (first && m.shared && m.first == null) m.first = m.news.get(m.news.size() - 1); }
     }
     /** Somebody said that, to all or to him alone. */

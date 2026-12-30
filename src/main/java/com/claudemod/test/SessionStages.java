@@ -1197,7 +1197,7 @@ final class SessionStages {
     /**
      * Stage 3622 (the user, 12-29: "would it be possible to have them be assigned to their specific person", and when that person logs off: "Log off with me"): two people, a companion each, by the server's own coming and going.
      * With nobody's name set the second one takes whoever is there. Set, he leaves, for his person isn't on; he comes in with them and is with them, the first stays with his own though the other stands nearer;
-     * each one's words without a name are for their own companion alone, a name still reaches the other's; and he leaves with his person while the first plays on.
+     * each one's words without a name are for their own companion alone, a name still reaches the other's; a line that begins with the other person's name wakes none of them ("i would fix that"), and he leaves with his person while the first plays on.
      */
     private static boolean st3622(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         try { Thread.sleep(Math.max(0, 48 - (System.nanoTime() - last) / 1_000_000)); } catch (InterruptedException e) { Thread.currentThread().interrupt(); } last = System.nanoTime(); BlockPos o = new BlockPos(53454, 160, 56250); String me = mock[0].getGameProfile().getName();
@@ -1211,17 +1211,23 @@ final class SessionStages {
             case 0 -> { if (other == null || other.owner() == null) return true; ClaudeBodyTest.check(other.owner() == mock[0], "nobody's: " + who); Config.COMPANIONS.set("Claude=" + me + ", chatgpt = Guest"); step(1); }
             case 1 -> { if (at == 110) ClaudeBodyTest.check(other == null, "his person isn't on: " + who); if (at < 300) return true; ClaudeBodyTest.check(other == null, "back in without his person: " + who);
                 friend = RequestScene.named(h, "guest"); friend.teleportTo(level, o.getX() - 2.5, o.getY(), o.getZ() + 0.5, 90f, 0f); step(2); }
-            case 2 -> { if (other == null || other.owner() == null || at < 200) return true; ClaudeBodyTest.check(other.owner() == friend && c.owner() == mock[0], "each with his own: " + who); other.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 6.5, 0f, 0f); step(3); }
+            case 2 -> { // (he's the only one in for the first seconds: what's for another person wakes him no more than several of them)
+                if (at == 1) listen(); if (at == 20) ChatListener.respond(mock[0], "ok guest look at this", false); if (at == 24) ChatListener.respond(friend, "test, you there?", false); if (at == 28) ChatListener.respond(mock[0], "guests are the best", false);
+                if (at == 32) ClaudeBodyTest.check(told(false, "to guest it seems: \"ok guest") == 1 && told(false, "to " + me + " it seems: \"test, you") == 1 && told(true, "guests are") == 1 && told(true, "you there") + told(true, "look at this") == 0, "for the other person, by name and by a part of it, and one that only looks like it: " + log);
+                if (other == null || other.owner() == null || at < 200) return true; ClaudeBodyTest.check(other.owner() == friend && c.owner() == mock[0], "each with his own: " + who); other.teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 6.5, 0f, 0f); step(3); }
             case 3 -> { if (at < 20 || !Files.exists(file()) || !Files.exists(hers())) return true; one = new Seat(); two = new Seat(hers()); com.claudemod.body.Body.test = true; String s = one.post("/start", "").join(), r = two.post("/start", "").join(); com.claudemod.body.Body.test = false;
                 ClaudeBodyTest.check(s.startsWith("200") && s.contains("You're " + me + "'s companion") && s.contains("ChatGPT (Guest's companion) plays here too") && r.startsWith("200") && r.contains("You're Guest's companion"), "what they're told: " + s + "\n" + r); one.beat(); two.beat(); next = one.next(); more = two.next(); step(4); }
             case 4 -> { if (at == 30) ChatListener.respond(mock[0], "what a view", false); if (at < 70) return true; ClaudeBodyTest.check(a.contains("to you (their own companion) it seems: \"what a") && !b.contains("to you (their own companion) it seems: \"what a"), "his own person's words: he has " + a + " // the other " + b); step(5); }
             case 5 -> { if (at == 5) ChatListener.respond(friend, "where to now", false); if (at < 45) return true; ClaudeBodyTest.check(b.contains("to you (their own companion) it seems: \"where to") && !a.contains("to you (their own companion) it seems: \"where to"), "the other's person's words: he has " + a + " // the other " + b); step(6); }
-            case 6 -> { if (at == 5) ChatListener.respond(mock[0], "ChatGPT, got a saw for me?", false); if (at < 45) return true; ClaudeBodyTest.check(b.contains("says to you: \"ChatGPT, got") && !a.contains("to you: \"ChatGPT, got"), "by name, somebody else's companion: he has " + a + " // the other " + b); RequestScene.gone(friend); step(7); }
+            case 6 -> { if (at == 5) ChatListener.respond(mock[0], "ChatGPT, got a saw for me?", false); if (at < 45) return true; ClaudeBodyTest.check(b.contains("says to you: \"ChatGPT, got") && !a.contains("to you: \"ChatGPT, got"), "by name, somebody else's companion: he has " + a + " // the other " + b); log.setLength(0); step(8); }
+            case 8 -> { if (at == 5) ChatListener.respond(mock[0], "guest, got a light?", false); if (at == 9) ChatListener.respond(mock[0], "guest, tell claude to wait", false); if (at < 15) return true;
+                ClaudeBodyTest.check(told(false, "to guest it seems: \"guest, got") == 2 && told(true, "got a light") == 0 && told(true, "(named in it)") == 2 /* (the other was just spoken with) */, "two of them, a line for a person, and one with his name in it: " + log); RequestScene.gone(friend); step(7); }
             case 7 -> { if (at < 110) return true; ClaudeBodyTest.check(other == null && c.owner() == mock[0], "his person has left: " + who); next = more = null; one.live = two.live = false; second.mind.close(); /* (his seat, for the next scene) */ end(c); ClaudeBodyTest.hEnd(c, level, o); ClaudeBodyTest.pass(stage, t, "each came, stayed and left with their own person, and heard their words"); }
             default -> { }
         }
         return true;
     }
+    private static long told(boolean wakes, String words) { return log.toString().lines().filter(l -> l.contains(wakes ? " mind] event: " : " mind] event (rides along): ") && l.contains(words)).count(); }
     private static String[] ears;
     private static String name(ClaudeEntity c) { return c.owner() == null ? "nobody" : c.owner().getGameProfile().getName(); }
     /**

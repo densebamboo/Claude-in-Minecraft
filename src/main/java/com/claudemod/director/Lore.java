@@ -43,13 +43,16 @@ public final class Lore {
     /** One recipe of another mod's kind, as its own data reads. */
     /** A way a thing is made, as look_up says it: its kind, its line, how plain it is (fewer things in, and the thing its main product: lower). */
     record Way(String type, String line, int rank) {}
-    /** The ways to list, most of all a way of each kind: the plainest of every kind first, then the next plainest, up to cap; the rest counted. */
-    static String ways(List<Way> all, int cap) {
-        Map<String, List<Way>> by = new LinkedHashMap<>();
-        all.stream().sorted(java.util.Comparator.comparingInt(Way::rank)).forEach(w -> by.computeIfAbsent(w.type(), k -> new ArrayList<>()).add(w));
+    /** On a way's rank: it only turns back what was made of the thing itself (its slabs, its block). */ static final int BACK = 1000;
+    /** The ways to list, most of all a way of each kind: the plainest of every kind first, then the next plainest, and what only turns it back after all others, up to cap; the rest counted, and more says where they are. */
+    static String ways(List<Way> all, int cap, String more) {
         StringBuilder sb = new StringBuilder(); int said = 0;
-        for (int round = 0; said < cap && round < cap; round++) for (List<Way> l : by.values()) if (round < l.size() && said < cap) { sb.append(l.get(round).line()).append(". "); said++; }
-        if (all.size() > said) sb.append("(").append(all.size() - said).append(" more ways.) ");
+        for (boolean back : new boolean[] {false, true}) {
+            Map<String, List<Way>> by = new LinkedHashMap<>();
+            all.stream().filter(w -> w.rank() >= BACK == back).sorted(java.util.Comparator.comparingInt(Way::rank)).forEach(w -> by.computeIfAbsent(w.type(), k -> new ArrayList<>()).add(w));
+            for (int round = 0; said < cap && round < cap; round++) for (List<Way> l : by.values()) if (round < l.size() && said < cap) { sb.append(l.get(round).line()).append(". "); said++; }
+        }
+        if (all.size() > said) sb.append("(").append(all.size() - said).append(" more ways").append(more).append(") ");
         return sb.toString();
     }
 

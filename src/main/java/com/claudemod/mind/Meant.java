@@ -22,7 +22,7 @@ import net.minecraft.server.level.ServerPlayer;
  * (The user, 12-28: talking to several of them "without ... saying claude this claude that", "figuring out who messages are directed to")
  */
 final class Meant {
-    /** Each it's for, and why; nobody: whoever hears it. */ private final Map<ClaudeEntity, String> to = new LinkedHashMap<>(); private final boolean sure, all;
+    /** Each it's for, and why; nobody: whoever hears it. */ private final Map<ClaudeEntity, String> to = new LinkedHashMap<>(); private final boolean sure, all; /** Another person it's for, none of them. */ private String person;
     private Meant(boolean sure, boolean all) { this.sure = sure; this.all = all; }
 
     /** Who a person was last talking with. open: whoever of them answers first has the talk. */
@@ -34,8 +34,11 @@ final class Meant {
     private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{N}_]+('s)?"), END = Pattern.compile(",\\s*([\\p{L}\\p{N}_]+)\\W*$"),
         ALL = Pattern.compile("\\b(everyone|everybody|anyone|anybody|guys|yall|y'all|(you|u) (all|two|three|four)|(all|both|two|three|four) of (you|u))\\b");
 
+    /** Null: there's only him, and it isn't for another person. */
     static Meant of(ServerPlayer from, String words, List<ClaudeEntity> bots) {
         int now = from.server.getTickCount(); String s = plain(words); List<String> said = WORD.matcher(s).results().map(r -> r.group()).toList(); Talk t = TALKS.get(from.getUUID()); if (t != null && (t.at > now || now - t.at > TALK)) t = null;
+        String other = said.stream().anyMatch(w -> called(w.replaceFirst("'s$", ""), bots) != null) ? null : person(from, s, said); if (other != null) { Meant m = new Meant(false, false); m.person = other; return m; } // (whom they were talking with stays as it was)
+        if (bots.size() < 2) return null;
         Meant m = new Meant(true, false); for (String w : said) { ClaudeEntity c = called(w, bots); if (c != null) m.to.put(c, ""); else if (!FILL.contains(w)) break; }
         var end = END.matcher(s); if (end.find() && called(end.group(1), bots) instanceof ClaudeEntity c) m.to.put(c, "");
         if (m.to.isEmpty() && ALL.matcher(s).find()) m = new Meant(true, true);
@@ -56,17 +59,24 @@ final class Meant {
         TALKS.replaceAll((who, t) -> t.at > now || now - t.at > TALK || !t.with.contains(id) && !(t.open && t.with.isEmpty()) ? t : new Talk(t.open ? new HashSet<>(Set.of(id)) : t.with, false, now)); return true;
     }
     /** He hears it at once. */
-    boolean wakes(ClaudeEntity c) { return to.isEmpty() || to.containsKey(c); }
+    boolean wakes(ClaudeEntity c) { return person == null && (to.isEmpty() || to.containsKey(c)); }
     /** He's one of several it may be for. */
-    boolean shared(ClaudeEntity c) { return to.isEmpty() || to.size() > 1 && to.containsKey(c); }
+    boolean shared(ClaudeEntity c) { return person == null && to.isEmpty() || to.size() > 1 && to.containsKey(c); }
     /** Behind "says", as he's told it. */
     String says(ClaudeEntity me) {
+        if (person != null) return ", to " + person + " it seems";
         if (to.isEmpty()) return all ? " to all of you" : " to whoever hears it";
         String who = to.entrySet().stream().sorted(java.util.Comparator.comparing(e -> e.getKey() != me)).map(e -> (e.getKey() == me ? "you" : e.getKey().getGameProfile().getName()) + (sure ? "" : " (" + e.getValue() + ")")).collect(Collectors.joining(sure ? " and " : " or "));
         return sure ? " to " + who : ", to " + who + " it seems";
     }
 
     private static String plain(String words) { return words.toLowerCase(Locale.ROOT).replace('\u2019', '\'').replaceAll("\\b(chat )?gpt\\b", "chatgpt"); }
+    /** Another person whose name the line begins with: all of it, its letters alone, or with a comma behind it a part of it ("dave," for TheDave_99). Null: nobody's. */
+    private static String person(ServerPlayer from, String s, List<String> said) {
+        String first = said.stream().filter(w -> !FILL.contains(w)).findFirst().orElse(""); if (first.length() < 3) return null; String rest = s.substring(s.indexOf(first) + first.length()).stripLeading(); boolean comma = rest.startsWith(",") || rest.startsWith(":");
+        for (ServerPlayer p : from.server.getPlayerList().getPlayers()) { String n = plain(p.getGameProfile().getName()); if (p != from && !(p instanceof ClaudeEntity) && (n.equals(first) || n.replaceAll("[^a-z]", "").equals(first) || comma && n.contains(first))) return p.getGameProfile().getName(); }
+        return null;
+    }
     /** Whose name that word is. One letter wrong is still theirs, in a name long enough not to be another word then. */
     private static ClaudeEntity called(String word, List<ClaudeEntity> bots) {
         for (ClaudeEntity c : bots) { String n = c.getGameProfile().getName().toLowerCase(Locale.ROOT); if (n.equals(word) || n.length() > 5 && Math.abs(n.length() - word.length()) < 2 && org.apache.commons.lang3.StringUtils.getLevenshteinDistance(n, word, 1) >= 0) return c; }

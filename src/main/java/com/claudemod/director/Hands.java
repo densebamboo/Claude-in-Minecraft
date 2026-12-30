@@ -698,6 +698,7 @@ public final class Hands {
     /** look_up <thing>: what the game's own data says of it (Knowledge.card). */
     public static String lookUp(ClaudeEntity g, Skills.Step st) {
         if (PlaceCard.asksHere(asked(target(st)))) return PlaceCard.here(g, (ServerLevel) g.level());
+        { String r = Knowledge.recipes((ServerLevel) g.level(), asked(target(st))); if (r != null) { ClaudeMod.LOGGER.info("[Claude hands] look_up {}: {} (Hands.lookUp)", target(st), r); return r; } }
         List<String> w = words(target(st));
         if (w.isEmpty()) return refuse("lookUp", "look_up", "look_up takes the name of an item, a block, a mob, a structure or a biome, or \"this place\"");
         String name = String.join("_", w), card = Knowledge.card((ServerLevel) g.level(), name, !com.claudemod.mind.Mind.of(g).ownPrices()); // ("nether portal": the thing of that name)

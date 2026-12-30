@@ -32,6 +32,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.block.Block;
@@ -622,6 +623,49 @@ public final class Knowledge {
     /** The same of what a block gives. */
     public static String gearOf(ServerLevel level, Block b) { index(level); for (Item i : blockDrops.getOrDefault(b, Set.of())) { String s = i == b.asItem() ? "" : gearOf(level, i); if (!s.isEmpty()) return "gives " + s; } return ""; }
 
+    private static final java.util.regex.Pattern RECIPES = java.util.regex.Pattern.compile("(?:all |every |other |more )?(ways?|recipes?|uses?)(?: (?:to (?:make|get|craft)|for|of))* (.+)");
+    /**
+     * Every way to make a thing ("ways to make"), or all that's made with it ("uses of"), as a player pages through a recipe book; or one recipe by its id. Null: that isn't asked.
+     * (Main, 12-29, 15:58: four of the six ways to andesite he read were from andesite, the one he could use was among "6 more ways", and he asked who he was with to look it up. Stage 2062)
+     */
+    public static String recipes(ServerLevel level, String asked) {
+        String s = asked.strip().toLowerCase(java.util.Locale.ROOT); var m = RECIPES.matcher(s); String of = m.matches() ? m.group(2).strip() : s; Item item = item(of.replace(' ', '_'));
+        if (item == null || !m.matches()) {
+            var id = item == null && block(of) == null && of.contains(":") ? net.minecraft.resources.ResourceLocation.tryParse(of) : null; var h = id == null ? null : level.getRecipeManager().byKey(id).orElse(null); if (h == null) return null;
+            if (Lore.own(h.value())) return Lore.recipes(level).stream().filter(r -> r.id().equals(id.toString())).findFirst().map(r -> "The recipe " + id + " makes " + String.join(", ", r.out().stream().map(Knowledge::id).toList()) + ": " + r.line().toLowerCase(java.util.Locale.ROOT) + ".").orElse(null);
+            ItemStack res = h.value().getResultItem(level.registryAccess()); return "The recipe " + id + " makes " + id(res.getItem()) + ": " + line(h.value(), res).toLowerCase(java.util.Locale.ROOT) + ".";
+        }
+        if (m.group(1).startsWith("use")) { Set<String> all = uses(level, item, Integer.MAX_VALUE); return id(item) + (all.isEmpty() ? " is used to make nothing." : " is used to make " + String.join(", ", all.stream().limit(150).toList()) + (all.size() > 150 ? " and " + (all.size() - 150) + " more" : "") + "."); }
+        var ways = ways(level, item, ofIt(level, item)); return id(item) + ": " + (ways.isEmpty() ? "no recipe makes it." : Lore.ways(ways, 40, " of these kinds").trim());
+    }
+    private static String line(Recipe<?> r, ItemStack res) { String in = ings(r.getIngredients()); return "Made by " + id(BuiltInRegistries.RECIPE_TYPE.getKey(r.getType())) + (in.isEmpty() ? "" : " from " + in) + (res.getCount() > 1 || !bears(res).isEmpty() ? " (makes " + res.getCount() + bears(res) + ")" : ""); }
+    /** What a recipe of the game's own kinds makes; another mod's kind is read off its own data (Lore). */
+    private static ItemStack makes(ServerLevel level, Recipe<?> r) { try { return Lore.own(r) ? ItemStack.EMPTY : r.getResultItem(level.registryAccess()); } catch (RuntimeException e) { return ItemStack.EMPTY; } }
+    /** Every way to a thing. ofIt: what's made of it alone; a way from one of those only turns it back. */
+    private static List<Lore.Way> ways(ServerLevel level, Item item, Set<Item> ofIt) {
+        List<Lore.Way> ways = new ArrayList<>();
+        for (RecipeHolder<?> h : level.getRecipeManager().getRecipes()) { ItemStack res = makes(level, h.value()); if (!res.is(item)) continue;
+            var in = h.value().getIngredients().stream().filter(i -> !i.isEmpty()).toList(); boolean back = !in.isEmpty() && in.stream().allMatch(i -> i.getItems().length > 0 && ofIt.contains(i.getItems()[0].getItem()));
+            ways.add(new Lore.Way(id(BuiltInRegistries.RECIPE_TYPE.getKey(h.value().getType())), line(h.value(), res), in.size() + (back ? Lore.BACK : 0))); }
+        for (Lore.Made m : Lore.recipes(level)) if (m.out().contains(item)) // (a machine's or a mod's own kind of recipe: what it takes, gives and wants, where it's made)
+            ways.add(new Lore.Way(m.type(), m.line(), (m.first() == item ? 0 : 100) + m.takes().size() + (m.takes().size() == 1 && m.in().stream().anyMatch(ofIt::contains) ? Lore.BACK : 0)));
+        return ways;
+    }
+    /** What's made of a thing and nothing else: its slabs, its block. */
+    private static Set<Item> ofIt(ServerLevel level, Item item) {
+        Set<Item> all = new java.util.HashSet<>(); ItemStack st = new ItemStack(item);
+        for (RecipeHolder<?> h : level.getRecipeManager().getRecipes()) { ItemStack res = makes(level, h.value()); if (res.isEmpty()) continue; var in = h.value().getIngredients().stream().filter(i -> !i.isEmpty()).toList(); if (!in.isEmpty() && in.stream().allMatch(i -> i.test(st))) all.add(res.getItem()); }
+        for (Lore.Made m : Lore.recipes(level)) if (m.takes().size() == 1 && m.uses(st)) all.addAll(m.out());
+        return all;
+    }
+    /** What's made with a thing, up to cap. */
+    private static Set<String> uses(ServerLevel level, Item item, int cap) {
+        Set<String> uses = new java.util.LinkedHashSet<>(); ItemStack st = new ItemStack(item);
+        for (RecipeHolder<?> h : level.getRecipeManager().getRecipes()) { if (uses.size() >= cap) return uses; ItemStack res = makes(level, h.value()); if (res.isEmpty() || res.is(item)) continue; for (Ingredient ing : h.value().getIngredients()) if (ing.test(st)) { uses.add(id(res.getItem())); break; } }
+        for (Lore.Made m : Lore.recipes(level)) { if (uses.size() >= cap) return uses; if (!m.out().contains(item) && m.uses(st)) for (Item o : m.out()) if (uses.add(id(o))) break; }
+        return uses;
+    }
+
     public static String card(ServerLevel level, String name) { return card(level, name, true); }
     static String card(ServerLevel level, String name, boolean priced) {
         { String b = brew(level, name); if (b != null) return b; }
@@ -640,26 +684,14 @@ public final class Knowledge {
             { double[] a = stats(st);
               if (a[0] > 0) sb.append(String.format(java.util.Locale.ROOT, ", hits for %.1f", 1 + a[0])).append(a[1] < 0 ? String.format(java.util.Locale.ROOT, " (%.1f swings a second)", 4 + a[1]) : ""); if (a[2] > 0) sb.append(String.format(java.util.Locale.ROOT, ", armor %.0f", a[2])).append(a[3] > 0 ? String.format(java.util.Locale.ROOT, " toughness %.0f", a[3]) : ""); } // (a weapon's hit and pace, a piece's armor, off the item's own modifiers: another mod's sword or armor the same as vanilla's)
             sb.append(". ");
-            List<Lore.Way> ways = new ArrayList<>(); List<String> uses = new ArrayList<>();
-            for (RecipeHolder<?> h : level.getRecipeManager().getRecipes()) {
-                if (Lore.own(h.value())) continue; // (another mod's kind of recipe: read off its own data, below)
-                ItemStack res; try { res = h.value().getResultItem(level.registryAccess()); } catch (RuntimeException e) { continue; }
-                String type = id(BuiltInRegistries.RECIPE_TYPE.getKey(h.value().getType()));
-                if (res.is(item)) { String in = ings(h.value().getIngredients()); ways.add(new Lore.Way(type, "Made by " + type + (in.isEmpty() ? "" : " from " + in) + (res.getCount() > 1 || !bears(res).isEmpty() ? " (makes " + res.getCount() + bears(res) + ")" : ""), (int) h.value().getIngredients().stream().filter(i -> !i.isEmpty()).count())); continue; }
-                if (res.isEmpty() || uses.size() >= 8) continue;
-                for (Ingredient ing : h.value().getIngredients()) if (ing.test(st)) { String u = id(res.getItem()); if (!uses.contains(u)) uses.add(u); break; }
-            }
-            for (Lore.Made m : Lore.recipes(level)) { // a machine's or a mod's own kind of recipe: what it takes, gives and wants, where it's made (Lore)
-                if (m.out().contains(item)) ways.add(new Lore.Way(m.type(), m.line(), (m.first() == item ? 0 : 100) + m.takes().size()));
-                else if (uses.size() < 8 && m.uses(st)) for (Item o : m.out()) { String u = id(o); if (!uses.contains(u)) { uses.add(u); break; } }
-            }
-            sb.append(Lore.ways(ways, 6)); // (a way of each kind before a second of any: nine-nuggets and block crafts hid the machine that makes it)
+            List<Lore.Way> ways = ways(level, item, Set.of()); if (ways.size() > 6) ways = ways(level, item, ofIt(level, item)); Set<String> uses = uses(level, item, 8);
+            sb.append(Lore.ways(ways, 6, ": look_up \"ways to make " + id(item) + "\"")); // (a way of each kind before a second of any: nine-nuggets and block crafts hid the machine that makes it)
             if (ways.isEmpty()) sb.append("No recipe makes it. ");
             List<String> from = new ArrayList<>(); for (Block b : fromBlocks.getOrDefault(item, List.of())) if (b != block && from.size() < 5 && givesPlain(level, b, item)) from.add(id(b) + " (" + tool(b.defaultBlockState()) + ")");
             if (!from.isEmpty()) sb.append("Drops from the block ").append(String.join(", ", from)).append(". ");
             List<String> mobs = new ArrayList<>(); for (EntityType<?> e : fromMobs.getOrDefault(item, List.of())) if (mobs.size() < 6) mobs.add(id(e));
             if (!mobs.isEmpty()) sb.append("Dropped by ").append(String.join(", ", mobs)).append(". ");
-            if (!uses.isEmpty()) sb.append("Used to make ").append(String.join(", ", uses)).append(". ");
+            if (!uses.isEmpty()) sb.append("Used to make ").append(String.join(", ", uses)).append(uses.size() < 8 ? ". " : " (all of them: look_up \"uses of " + id(item) + "\"). ");
             { String s = gearOf(level, item); if (!s.isEmpty()) sb.append(s).append(". "); }
             sb.append(tradesOf(level, item, priced));
         }

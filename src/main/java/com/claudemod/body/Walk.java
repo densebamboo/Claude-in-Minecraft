@@ -102,7 +102,7 @@ public final class Walk implements Move {
         if (stands && d <= within && (ok == null ? !(g.isUnderWater() && new Way(g).dry(goal)) : ok.test(g.position()) && (!g.onGround() || ok.test(g.position().add(g.getDeltaMovement().multiply(2.2, 0, 2.2)))))) /* (and from where he comes to rest: 0.546 of his pace is left each tick) */ { mute(g, "he's there, and is asked to go on"); return End.done(java.util.stream.Stream.of(led(g), below(g)).filter(x -> !x.isEmpty()).collect(java.util.stream.Collectors.joining("; "))); }
         if (shut != null) { if (shut.tick(g, k) == null) return null; shut = null; bestAt = g.tickCount; }
         undone(); End e = plan(g, stands); if (e != null) return e;
-        if (path != null) { airs = g.isUnderWater() ? airs(g) : 0; mute = 0; } k.airs = airs; if (path == null) { mute(g, !stands ? "no footing" : g.tickCount < again ? "a cloud lies on it" : gasp ? "up for air first" : next == null ? "none begun" : next.cost()); k.gasp = gasp; return null; }
+        if (path != null) { int to = g.isUnderWater() ? airs(g) : 0; long at = Way.key(step(i), step(i + 1)); airs = at == airAt ? Math.max(0, Math.min(airs - 1, to)) /* (longer at it than he had reckoned: that air is none he can count on. He dug on at the ice till he drowned, 9 up to the top all the while) */ : to; airAt = at; mute = 0; } k.airs = airs; if (path == null) { mute(g, !stands ? "no footing" : g.tickCount < again ? "a cloud lies on it" : gasp ? "up for air first" : next == null ? "none begun" : next.cost()); k.gasp = gasp; return null; }
         gasp = false; undone(); Way.Step air = breathes(g); if (air != null) { hold(g, k, air.at()); return null; } if (g.isInWater()) swim(g, k); else walk(g, k);
         if (k.work == null) doors(g, k);
         return null;
@@ -126,7 +126,7 @@ public final class Walk implements Move {
     boolean strays(BlockPos p, double far) { return looks() && !p.closerToCenterThan(Dig.eye(me, path.get(path.size() - 1).at()), far); }
     /** Where the way he has ends; null: he has none that leads there. */
     Vec3 end() { return path == null || !last ? null : path.get(path.size() - 1).at(); }
-    private int airs;
+    private int airs; private long airAt;
     private int airs(ClaudeEntity g) { for (int n = i + 1; n < path.size(); n++) if (path.get(n).air >= 300) return 1 + (int) Way.time(g, path.subList(0, n + 1), i); return 0; }
     private Way.Step gulp;
     /** That cell, with air over it, where he waits till he has the breath for what comes next under water: on to the next air, or to the end and back. (To `Way` such a cell is a full breath. He only touched it with none left, and was under the ice again: drowned, run 7, 12-24 15:24:35) */
@@ -450,12 +450,13 @@ public final class Walk implements Move {
 
     /** At a sprint-swim, his eyes just over the top where there's air; out of it with a jump against the bank. */
     private void swim(ClaudeEntity g, Keys k) {
-        Along at = along(g.position()); Way.Step a = step(at.step), b = step(at.step + 1); boolean out = b.c.kind != Way.Kind.SWIM;
-        Vec3 to = out && g.level().getFluidState(b.cell()).isEmpty() /* (as it is now: the water he let out of a shaft came after his look, and he hung before that middle) */ ? b.at() : spot(at.on + 2) /* (never to the middle of a wet cell and no further: there he let go, and the current held him in front of it) */, d = to.subtract(g.position());
-        if (!g.level().noCollision(g, g.getBoundingBox().expandTowards(Math.clamp(d.x, -0.3, 0.3), 0.6, Math.clamp(d.z, -0.3, 0.3)))) for (int n = at.step; n < at.step + 3; n++) if (step(n).y > g.getY() && step(n + 1).y > step(n).y) { d = (to = step(n).at()).subtract(g.position()); break; } // (something's over him there: under where he goes up through it first. Beside the hole he hung under the ice, 6 s, down to 2 s of breath, 12-24 12:14:07)
+        Along at = along(g.position()); Vec3 mid = step(at.step + 1).at().subtract(g.position()); if (at.step + 2 < path.size() && at.step + 1 < stop && Math.max(Math.abs(mid.x), Math.abs(mid.z)) < 0.19 && Math.abs(mid.y) < 0.6 && cuts(g, at.step, spot(at.on + 2))) at = new Along(at.step + 1, at.on, at.off, at.low); /* (all of him is in that cell: from here it goes round the corner, or up) */
+        Way.Step a = step(at.step), b = step(at.step + 1); boolean out = b.c.kind != Way.Kind.SWIM;
+        Vec3 to = out && g.level().getFluidState(b.cell()).isEmpty() && !cuts(g, at.step, b.at()) /* (as it is now: the water he let out of a shaft came after his look, and he hung before that middle) */ ? b.at() : ahead(g, at) /* (never to the middle of a wet cell and no further: there he let go, and the current held him in front of it) */, d = to.subtract(g.position());
+        if (!g.level().noCollision(g, g.getBoundingBox().expandTowards(Math.clamp(d.x, -0.3, 0.3), 0.6, Math.clamp(d.z, -0.3, 0.3)))) for (int n = at.step; n < at.step + 3; n++) if (step(n).y > g.getY() && step(n + 1).y > step(n).y && !cuts(g, at.step, step(n).at())) { d = (to = step(n).at()).subtract(g.position()); break; } // (something's over him there: under where he goes up through it first. Beside the hole he hung under the ice, 6 s, down to 2 s of breath, 12-24 12:14:07)
         k.walk = d.horizontalDistance() < 0.1 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); boolean digs = stop == at.step + 1; if ((a.c.kind != Way.Kind.SWIM || digs) && work(g, k, at.step)) return; if (stuck(g, at, 40)) { held(g, a, b); return; }
         if (ok != null && last && at.step + 2 >= path.size() && b.c.kind == Way.Kind.SWIM && b.at().distanceTo(g.position()) < 1.2) { hold(g, k, b.at()); return; } // (what he sees from that spot he sees from there, not a head higher)
-        if (digs && k.work != null && !(a.c.wet && Way.inWay(g, a, b).isEmpty())) { boolean on = !g.level().getBlockState(a.under()).getCollisionShape(g.level(), a.under()).isEmpty(); d = a.at().subtract(g.position()); k.walk = d.horizontalDistance() < 0.2 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); k.jump = d.y + 0.5 > (on ? 0.6 : 0); k.sneak = on && !g.onGround(); return; } // (he stays there till it's out of his way, his feet on the ground if there's any: off it each block takes five times as long. In a cave's water he hopped at the bank he dug on, 90 s and not one block done)
+        if (digs && k.work != null && !(a.c.wet && Way.inWay(g, a, b).isEmpty())) { boolean on = !g.level().getBlockState(a.under()).getCollisionShape(g.level(), a.under()).isEmpty(); d = a.at().subtract(g.position()); boolean up = on && g.isSwimming() && !g.onGround(); /* (no key held ends the swim: lying, each look up at the block took him off the ground again) */ k.walk = up || d.horizontalDistance() < 0.2 ? Vec3.ZERO : new Vec3(d.x, 0, d.z); k.jump = d.y + 0.5 > (on ? 0.6 : 0); k.sneak = on && !g.onGround() && !up; return; } // (he stays there till it's out of his way, his feet on the ground if there's any: off it each block takes five times as long. In a cave's water he hopped at the bank he dug on, 90 s and not one block done)
         if (out) { int water = g.level().getFluidState(g.blockPosition()).getAmount(); k.jump = b.c.floor > g.getY() - 0.1 && (g.onGround() || water == 0 || water > 3) /* (so shallow he jumps off the ground, and with the key held he floated over it, 2 s before each bank) */; k.sprint = true; if (k.walk != Vec3.ZERO) k.look = g.getEyePosition().add(k.walk.normalize().scale(4)); return; }
         BlockPos in = g.blockPosition(); boolean air = k.top = g.level().getBlockState(b.cell().above()).isAir() && b.c.floor >= in.getY();
         double dy = (k.walk == Vec3.ZERO ? Math.min(b.c.floor, to.y) : b.c.floor) /* (straight down: on past the next step, or he hangs over it) */ + (air ? 0.65 : !Keys.fit(g) ? 0.1 /* (upright: 1.8 of two) */ : 0.2 /* (he's 0.6 high lying flat: the middle of a gap one block high. At 0.4 its top edge held him, for two minutes under an iceberg) */) - g.getY() - 3.2 * g.getDeltaMovement().y; // (0.75 of his rise or fall is left each tick: that's how far it still takes him)
@@ -464,6 +465,16 @@ public final class Walk implements Move {
         else k.jump = dy > 0;
     }
 
+    /** Two on along his way, or as far as he gets straight to: past a corner he pushed against the rock beside it, off the ground, each stone 37 s and not 8. */
+    private Vec3 ahead(ClaudeEntity g, Along at) { for (Vec3 to : List.of(spot(at.on + 2), spot(at.on + 1.5), spot(at.on + 1), step(at.step + 1).at())) if (!cuts(g, at.step, to)) return to; return spot(at.on + 2); }
+    /** Some of him comes on the way there to where his way doesn't go, and it's shut at the height he's at. */
+    private boolean cuts(ClaudeEntity g, int n, Vec3 to) {
+        AABB me = g.getBoundingBox().deflate(0.001); Vec3 d = to.subtract(g.position()); int all = Math.max(1, (int) Math.ceil(d.horizontalDistance() / 0.04));
+        for (int t = 1; t <= all; t++) for (int c = 0; c < 4; c++) {
+            double x = (c & 1) == 0 ? me.minX : me.maxX, z = (c & 2) == 0 ? me.minZ : me.maxZ; x += d.x * t / all; z += d.z * t / all; int bx = (int) Math.floor(x), bz = (int) Math.floor(z); boolean on = false; for (int s = n; s < n + 4 && !on; s++) on = step(s).x == bx && step(s).z == bz && (s < n + 2 || step(s).y < g.getY() + 0.1 /* (else it's the wall under a step he isn't up on yet) */);
+            if (!on && !g.level().noCollision(g, new AABB(x, me.minY, z, x, me.maxY, z).inflate(0.001, 0, 0.001))) return true; }
+        return false;
+    }
     /** In the water upright and still at that spot, against a current too, as a player does with jump and sneak: his work goes on from there. */
     static void hold(ClaudeEntity g, Keys k, Vec3 at) { Vec3 v = g.getDeltaMovement(), d = at.subtract(g.position()).subtract(g.onGround() ? v.multiply(4, 0, 4) /* (what pulls him down moves him nowhere there: in a portal no block deep he took it for sinking, and hopped on it for 40 s) */ : v.scale(4)); k.rest = true; k.walk = d.horizontalDistance() < 0.06 ? Vec3.ZERO : d.multiply(1, 0, 1); k.jump = d.y > 0.05; k.sneak = d.y < -0.3; k.sprint = false; }
     /** Under water he goes where he looks: that much higher or lower, and where he walks to. */

@@ -138,6 +138,20 @@ public final class OtherMod {
         public boolean addToGoggleTooltip(java.util.List<net.minecraft.network.chat.Component> lines, boolean crouching) { lines.add(net.minecraft.network.chat.Component.literal("    Stress: 8 of 64")); return true; }
         static int asked; public boolean addToTooltip(java.util.List<net.minecraft.network.chat.Component> lines, boolean crouching) { asked++; throw new NoClassDefFoundError("net/minecraft/client/gui/Font"); }
     }
+    /** (stage 3997) a duct that joins on the sides its state says and draws what runs in it, and a vat of several blocks with one content. */
+    public static final DeferredBlock<Block> DUCT = BLOCKS.register("duct", Duct::new), VAT = BLOCKS.register("vat", Vat::new);
+    static final net.neoforged.neoforge.fluids.capability.templates.FluidTank IN_VAT = new net.neoforged.neoforge.fluids.capability.templates.FluidTank(8000);
+    public static final java.util.function.Supplier<net.minecraft.world.level.block.entity.BlockEntityType<DuctEntity>> DUCT_ENTITY = SHOWS.register("duct", () -> net.minecraft.world.level.block.entity.BlockEntityType.Builder.of(DuctEntity::new, DUCT.get(), VAT.get()).build(null));
+    private static final class Duct extends Block implements net.minecraft.world.level.block.EntityBlock {
+        Duct() { super(BlockBehaviour.Properties.of().strength(1f).noOcclusion()); var s = defaultBlockState(); for (var p : net.minecraft.world.level.block.PipeBlock.PROPERTY_BY_DIRECTION.values()) s = s.setValue(p, false); registerDefaultState(s); }
+        @Override protected void createBlockStateDefinition(net.minecraft.world.level.block.state.StateDefinition.Builder<Block, net.minecraft.world.level.block.state.BlockState> b) { net.minecraft.world.level.block.PipeBlock.PROPERTY_BY_DIRECTION.values().forEach(b::add); }
+        @Override protected net.minecraft.world.phys.shapes.VoxelShape getShape(net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.level.BlockGetter l, net.minecraft.core.BlockPos p, net.minecraft.world.phys.shapes.CollisionContext c) { return box(4, 4, 4, 12, 12, 12); }
+        @Override public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s) { return new DuctEntity(p, s); } }
+    private static final class Vat extends Block implements net.minecraft.world.level.block.EntityBlock { Vat() { super(BlockBehaviour.Properties.of().strength(1f)); }
+        @Override public net.minecraft.world.level.block.entity.BlockEntity newBlockEntity(net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s) { return new DuctEntity(p, s); } }
+    public static final class DuctEntity extends net.minecraft.world.level.block.entity.BlockEntity { boolean wet;
+        public DuctEntity(net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s) { super(DUCT_ENTITY.get(), p, s); }
+        @Override public net.minecraft.nbt.CompoundTag getUpdateTag(net.minecraft.core.HolderLookup.Provider r) { var t = new net.minecraft.nbt.CompoundTag(); if (wet) { var f = new net.minecraft.nbt.CompoundTag(); f.putString("id", "minecraft:water"); f.putInt("amount", 1); t.put("Flow", f); } return t; } }
     /** (stage 3447) a fan: in its own tick, on both sides, it blows who stands over it or beside it to the east, and marks nobody for the packet: the player's own game does it for them. */
     static final DeferredRegister<net.neoforged.neoforge.fluids.FluidType> KINDS = DeferredRegister.create(net.neoforged.neoforge.registries.NeoForgeRegistries.Keys.FLUID_TYPES, ID);
     static final DeferredRegister<net.minecraft.world.level.material.Fluid> FLUIDS = DeferredRegister.create(net.minecraft.core.registries.Registries.FLUID, ID);
@@ -335,6 +349,7 @@ public final class OtherMod {
     static final java.util.Map<java.util.UUID, Integer> KILLS = new java.util.HashMap<>();
     static boolean open, asks; // (its data is loaded; it looks up a player who dies)
     public static void register(IEventBus bus) { OtherModSends.things(); KINDS.register(bus); FLUIDS.register(bus); BLOCKS.register(bus); ITEMS.register(bus); MENUS.register(bus);
+        bus.addListener((net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent e) -> e.registerBlock(net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, (l, p, s, be, d) -> IN_VAT, VAT.get()));
         PackTry.asLive(); net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(PackTry::onServerTick);
         bus.addListener((net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent e) -> { var r = e.registrar("1"); r.playToServer(Pick.TYPE, Pick.CODEC, OtherMod::onPick); r.playToClient(VaultList.TYPE, VaultList.CODEC, (m, ctx) -> {}); OtherModSends.register(r); }); TYPES.register(bus); SERIALIZERS.register(bus); SHOWS.register(bus); MOBS.register(bus);
         bus.addListener((net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent e) -> { OtherModSends.folk(e); e.put(RUBY_CRAWLER.get(), net.minecraft.world.entity.monster.Zombie.createAttributes().build());

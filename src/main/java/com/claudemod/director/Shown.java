@@ -54,7 +54,7 @@ public final class Shown {
         return new Read(lines, data(level, p, be), more);
     }
     private static Map<String, String> data(ServerLevel level, BlockPos p, BlockEntity be) {
-        Map<String, String> data = new java.util.TreeMap<>(); boolean closed = be instanceof net.minecraft.world.RandomizableContainer || be instanceof net.minecraft.world.MenuProvider || level.getBlockState(p).getMenuProvider(level, p) != null;
+        Map<String, String> data = new java.util.TreeMap<>(); boolean closed = closed(level, p, be);
         try { CompoundTag t = be.getUpdateTag(level.registryAccess()).copy(); for (String k : List.of("id", "x", "y", "z")) t.remove(k); for (String k : t.getAllKeys()) say(t, k, closed, data); } // (its kind and place he has already)
         catch (RuntimeException | LinkageError e) { ClaudeMod.LOGGER.info("[Claude look] {}'s screen data can't be read: {} (Shown.of)", be.getClass().getSimpleName(), e.toString()); }
         return data;
@@ -72,6 +72,22 @@ public final class Shown {
     private static final java.util.regex.Pattern ITEM = java.util.regex.Pattern.compile("\\b\\d+ ([a-z0-9_.:/-]+)");
     /** Of what it shows the pieces with a thing in them, each with its place and count, as they are right now; "": there's nothing on it. */
     public static String on(ServerLevel level, BlockPos p) { BlockEntity be = level.getBlockEntity(p); return be == null ? "" : String.join(", ", data(level, p, be).values().stream().filter(v -> !things(v).isEmpty()).toList()); }
+    private static boolean closed(ServerLevel level, BlockPos p, BlockEntity be) { return be instanceof net.minecraft.world.RandomizableContainer || be instanceof net.minecraft.world.MenuProvider || level.getBlockState(p).getMenuProvider(level, p) != null; }
+    /** "6000 of 8000 mB water, 40 of 1000 FE": the liquids and the power in it, as the overlay players have shows them on whatever they look at, and by the way every mod offers them. Of a big tank each block of it tells (its data is in one of them only). "": none, or it has a window to read that in. */
+    static String holds(ServerLevel level, BlockPos p) {
+        BlockEntity be = level.getBlockEntity(p); if (be == null || closed(level, p, be)) return ""; List<String> out = new ArrayList<>();
+        try {
+            var liquid = offered(level, net.neoforged.neoforge.capabilities.Capabilities.FluidHandler.BLOCK, p); var power = offered(level, net.neoforged.neoforge.capabilities.Capabilities.EnergyStorage.BLOCK, p);
+            if (liquid != null) for (int i = 0; i < Math.min(liquid.getTanks(), 9); i++) { var in = liquid.getFluidInTank(i); out.add(in.getAmount() + " of " + liquid.getTankCapacity(i) + " mB" + (in.isEmpty() ? "" : " " + Knowledge.id(net.minecraft.core.registries.BuiltInRegistries.FLUID.getKey(in.getFluid())))); }
+            if (power != null) out.add(power.getEnergyStored() + " of " + power.getMaxEnergyStored() + " FE");
+        } catch (RuntimeException | LinkageError e) { ClaudeMod.LOGGER.info("[Claude look] what's in {} can't be read: {} (Shown.holds)", be.getClass().getSimpleName(), e.toString()); }
+        return String.join(", ", out);
+    }
+    private static <T> T offered(ServerLevel level, net.neoforged.neoforge.capabilities.BlockCapability<T, net.minecraft.core.Direction> what, BlockPos p) { T t = level.getCapability(what, p, null); for (var d : net.minecraft.core.Direction.values()) if (t == null) t = level.getCapability(what, p, d); return t; }
+    /** The kinds of things and liquids its data draws in it, "water": of a pipe, what runs in it. */
+    static String inside(ServerLevel level, BlockPos p) {
+        BlockEntity be = level.getBlockEntity(p); return be == null ? "" : String.join(" and ", ITEM.matcher(data(level, p, be).values().toString()).results().map(m -> m.group(1)).filter(n -> { var r = ResourceLocation.tryParse(n); return r != null && (net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(r) || net.minecraft.core.registries.BuiltInRegistries.FLUID.containsKey(r)); }).distinct().sorted().toList());
+    }
     /** The things named in that, each kind once. */
     public static List<String> things(String shows) { return ITEM.matcher(shows).results().map(m -> m.group(1)).filter(n -> { var r = ResourceLocation.tryParse(n); return r != null && net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(r); }).distinct().toList(); }
     /** What a click of his changed of that: "Filter: 6 iron_nugget now, was nothing". */
@@ -83,6 +99,7 @@ public final class Shown {
     /** " It shows: ..." for the block there, "" when it shows nothing past its state. Asked only of a block he sees. */
     public static String of(ClaudeEntity g, ServerLevel level, BlockPos p) {
         Read r = read(g, level, p, true); String text = String.join("; ", r.lines), data = r.data.isEmpty() ? "" : "{" + r.data.entrySet().stream().map(e -> e.getKey() + ": " + e.getValue()).collect(java.util.stream.Collectors.joining(", ")) + "}"; StringBuilder b = new StringBuilder();
+        String holds = holds(level, p); if (!holds.isEmpty()) b.append(" It holds ").append(holds).append(".");
         if (!text.isEmpty()) b.append(" It says: ").append(cut(text)).append(".");
         if (!data.isEmpty()) b.append(" It shows: ").append(cut(data)).append(".");
         if (r.more) b.append(" There may be more written on it than you could read."); // (one broke off: he mustn't take what he has for all of it)

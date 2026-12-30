@@ -17,7 +17,7 @@ public final class ShownStages {
     private ShownStages() {}
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        return switch (stage[0]) { case 3574 -> st3574(stage, t, level); case 2887 -> st2887(stage, t, c, h, level, mock); case 2888 -> st2888(stage, t, c, h, level, mock); case 2936 -> st2936(stage, t, c, h, level, mock); case 3224 -> st3224(stage, t, c, h, level, mock); case 3225 -> st3225(stage, t, c, h, level, mock); case 3226 -> st3226(stage, t, c, h, level, mock); default -> throw new IllegalStateException("no stage " + stage[0]); };
+        return switch (stage[0]) { case 3574 -> st3574(stage, t, level); case 3997 -> st3997(stage, t, c, h, level, mock); case 2887 -> st2887(stage, t, c, h, level, mock); case 2888 -> st2888(stage, t, c, h, level, mock); case 2936 -> st2936(stage, t, c, h, level, mock); case 3224 -> st3224(stage, t, c, h, level, mock); case 3225 -> st3225(stage, t, c, h, level, mock); case 3226 -> st3226(stage, t, c, h, level, mock); default -> throw new IllegalStateException("no stage " + stage[0]); };
     }
 
     /** Stage 3574 (main, 12-26 07:27: 6.4 s in one tick, the server fetching the land a structure begins in, for a corner of it that he saw): one that begins in land that isn't in isn't asked for, nothing is ordered for it, and once that land is in it's there. */
@@ -72,6 +72,38 @@ public final class ShownStages {
         CompanionStages.check(!gem.contains(at(box)) && !gem.contains(at(pot)), "a look for what's shut away in one: " + gem);
         CompanionStages.check(asked == 0, "text no server can write, asked for anew " + asked + " times round five clicks: " + how);
         CompanionStages.pass(stage, t, how); return true;
+    }
+
+    /**
+     * Stage 3997 (main, 12-30 03:45: six burners stood dry, he looked 120 times round them and their pipes and never at the tank they drink from). A look along the duct at the dry end gives the whole line: the vat with
+     * what it holds, what runs in the ducts and from where on nothing does, the pump between, the machine at the end, the one that ends open, and where it goes on out of his sight, with nothing of what's hidden there.
+     * A duct beside it that isn't joined is no part of it.
+     */
+    private static boolean st3997(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = new BlockPos(51600, 140, 40400), a = o.offset(0, 0, 4); if (t[0] == 1 || t[0] % 20 == 0) CompanionStages.hold(level, o);
+        if (t[0] == 1) ClaudeBodyTest.scenarioReset(c); c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
+        BlockPos vat = a.west(4), dry = a.east(3), box = a.east(4), open = a.offset(2, 0, -2), hid = a.offset(2, -2, 0), beside = a.offset(1, 0, 1);
+        if (t[0] == 5) { CompanionStages.pad(level, o, 9, 6); level.setDayTime(6000); mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() - 5.5, 0f, 0f);
+            OtherMod.IN_VAT.setFluid(new net.neoforged.neoforge.fluids.FluidStack(net.minecraft.world.level.material.Fluids.WATER, 2400));
+            for (int i = 0; i < 2; i++) level.setBlock(vat.east(i), OtherMod.VAT.get().defaultBlockState(), 3);
+            level.setBlock(a, OtherMod.EMBER_MILL.get().defaultBlockState(), 3); level.setBlock(box, OtherMod.EMBER_BOX.get().defaultBlockState(), 3);
+            duct(level, a.west(2), true, "we"); duct(level, a.west(), true, "we"); duct(level, a.east(), false, "we"); duct(level, a.east(2), false, "wedn"); duct(level, dry, false, "we"); duct(level, a.offset(2, 0, -1), false, "ns"); duct(level, a.offset(2, -1, 0), false, "ud"); duct(level, hid, true, "ud"); duct(level, beside, true, "s");
+            CompanionStages.start(c, level, o, 0f); return true; }
+        if (t[0] < 40) return true;
+        String far = look(c, "line " + at(dry)), tank = look(c, "line " + at(vat)), cell = look(c, at(vat.east())), none = look(c, "line " + at(o.above(3))), all = far + "\n\n" + tank + "\n\n" + cell + "\n\n" + none; CompanionStages.clean(c, h, level, mock, new java.util.ArrayList<>());
+        for (String s : java.util.List.of(far, tank)) {
+            CompanionStages.check(s.contains("othermod:vat at ") && s.contains(at(vat.east())) && s.contains("2400 of 8000 mB water"), "the vat and what it holds: " + all);
+            CompanionStages.check(s.contains("othermod:ember_mill at " + at(a)) && s.contains("Speed: 32") && s.contains("othermod:ember_box at " + at(box)), "the pump between and the machine at the end: " + all);
+            CompanionStages.check(s.contains("water (2, from ") && s.contains("nothing to be seen in them (5, from "), "how far the water comes: " + all);
+            CompanionStages.check(s.contains("ends open, on nothing, at " + at(open)) && s.contains("haven't seen yet, at " + at(hid)), "the open end, and where it goes on out of sight: " + all);
+        }
+        CompanionStages.check(!all.contains(at(beside)) && tank.contains(at(vat)), "a duct beside it, or the vat's other half: " + all);
+        CompanionStages.check(cell.contains("It holds 2400 of 8000 mB water") && none.contains("nothing there to follow"), "one block of the vat, and open air: " + all);
+        CompanionStages.pass(stage, t, all); return true;
+    }
+    private static void duct(ServerLevel level, BlockPos p, boolean wet, String to) {
+        var s = OtherMod.DUCT.get().defaultBlockState(); for (var d : net.minecraft.core.Direction.values()) s = s.setValue(net.minecraft.world.level.block.PipeBlock.PROPERTY_BY_DIRECTION.get(d), to.indexOf(d.getName().charAt(0)) >= 0);
+        level.setBlock(p, s, 3); ((OtherMod.DuctEntity) level.getBlockEntity(p)).wet = wet;
     }
 
     /**
@@ -209,7 +241,7 @@ public final class ShownStages {
         if (t[0] == 1) { ClaudeBodyTest.scenarioReset(c); com.claudemod.body.Body.test = true; MindStages.lead(said -> ""); } c.nextPlanTick = c.tickCount + 20 * 600; c.prefs.put("stay_close", "no");
         if (t[0] == 5) { CompanionStages.pad(level, o, 9, 6); level.setDayTime(6000); mock[0].teleportTo(level, o.getX() + 0.5, o.getY(), o.getZ() + 6.5, 0f, 0f); CompanionStages.start(c, level, o, -90f);
             whole = java.util.List.copyOf(rm.getRecipes()); rm.replaceRecipes(whole.stream().filter(r -> !r.id().toString().equals("minecraft:tinted_glass")).toList()); return true; }
-        String rules = t[0] < 40 ? "" : mind("system"); if (t[0] < 40 || t[0] < 400 && !rules.contains("minecraft (3)")) return true; // (read beside the game)
+        String rules = t[0] < 40 ? "" : system("Claude"); if (t[0] < 40 || t[0] < 400 && !rules.contains("minecraft (3)")) return true; // (read beside the game)
         String stone = knows(c, "lodestone"), compass = knows(c, "recovery_compass"), glass = knows(c, "tinted_glass"), plain = knows(c, "blast_furnace"), all = knows(c, "minecraft");
         rm.replaceRecipes(whole); whole = null; com.claudemod.body.Body.test = false; com.claudemod.mind.Mind.testHead = null; if (c.mind != null) c.mind.close(); c.mind = null; c.body = null; CompanionStages.clean(c, h, level, mock, new java.util.ArrayList<>());
         CompanionStages.check(rules.contains("1 mod") && rules.contains("recipes of minecraft (3) (`know`"), "his instructions on the game he's in: " + rules.substring(Math.max(0, rules.length() - 600)));
@@ -222,7 +254,7 @@ public final class ShownStages {
         CompanionStages.check(!plain.contains("maker"), "a recipe nobody touched: " + plain);
         CompanionStages.pass(stage, t, String.join(" | ", rules.substring(rules.lastIndexOf("\n- ")).trim(), stone, compass, glass, all)); return true;
     }
-    private static String mind(String text) { try { var m = Class.forName("com.claudemod.mind.Tools").getDeclaredMethod(text); m.setAccessible(true); return String.valueOf(m.invoke(null)); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); } }
+    private static String system(String name) { try { var m = Class.forName("com.claudemod.mind.Tools").getDeclaredMethod("system", String.class); m.setAccessible(true); return String.valueOf(m.invoke(null, name)); } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); } }
     /** What he hears from `know` itself. */
     private static String knows(ClaudeEntity c, String about) {
         try { var m = Class.forName("com.claudemod.mind.Tools").getDeclaredMethod("know", com.claudemod.mind.Mind.class, String.class); m.setAccessible(true); return String.valueOf(m.invoke(null, com.claudemod.mind.Mind.of(c), about)); }

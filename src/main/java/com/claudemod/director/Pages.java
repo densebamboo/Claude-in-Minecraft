@@ -78,7 +78,7 @@ public final class Pages {
         Page g = by.stream().filter(p -> p.quest == null && (rank.get(p) < 3 || ids.isEmpty())).findFirst().orElse(null); // (a page that only mentions a thing he can look up is named at the end, not told)
         if (g != null) { List<String> parts = parts(g.text); int at = part; if (rank.get(g) == 3 && part == 1) for (int i = 0; i < parts.size(); i++) if (has(norm(parts.get(i)), need)) { at = i + 1; break; } // (found by its words: the part they're in)
             at = Math.min(at, parts.size()); told.add(g);
-            b.append(" The page \"").append(g.title).append("\" in ").append(g.book).append(parts.size() > 1 ? " (part " + at + " of " + parts.size() + "; the others: \"" + g.title + " part N\")" : "").append(": ").append(parts.get(at - 1)); }
+            b.append(" The page \"").append(g.title).append("\" in ").append(g.book).append(parts.size() > 1 ? " (part " + at + " of " + parts.size() + "; the others: \"" + g.title + " part N\")" : "").append(": ").append(RECIPE.matcher(parts.get(at - 1)).replaceAll(m -> { String r = Knowledge.recipe((net.minecraft.server.level.ServerLevel) who.level(), m.group(1)); return java.util.regex.Matcher.quoteReplacement(r == null ? "(The recipe drawn there, " + m.group(1) + ", isn't in this game.)" : r); })); }
         List<Page> quests = by.stream().filter(p -> p.quest != null).toList(); Quests.State own = Quests.state(who, quests); int best = quests.isEmpty() ? 9 : rank.get(quests.get(0));
         for (Page q : quests) if (told.size() < (g == null ? 3 : 4) && (rank.get(q) <= 1 || rank.get(q) == best && ids.isEmpty())) { told.add(q); b.append(" Quest \"").append(q.title).append("\" (").append(q.chapter).append("): ").append(q.text.length() > 500 ? q.text.substring(0, 497) + "..." : q.text).append(own == null ? "" : own.yours(q.quest)); }
         List<String> more = by.stream().filter(p -> !told.contains(p)).map(Page::title).distinct().limit(6).toList();
@@ -148,6 +148,8 @@ public final class Pages {
     static String links(String v) { return Pattern.compile("\\[([^\\]]*)]\\(([^)]*)\\)").matcher(v).replaceAll(m -> java.util.regex.Matcher.quoteReplacement(m.group(1).equals("#") ? "" : m.group(1).isEmpty() && m.group(2).startsWith("item://") ? shown(m.group(2).substring(7)) : m.group(1))); }
     private static String shown(String id) { var k = ResourceLocation.tryParse(id); return k != null && BuiltInRegistries.ITEM.containsKey(k) ? BuiltInRegistries.ITEM.get(k).getDescription().getString() : id.substring(id.indexOf(':') + 1).replace('_', ' '); }
 
+    /** A recipe drawn on a page, by its id: what it says is looked up as he reads it, for the pack may have changed it. (A ritual's page told him all about it but what it takes: main, 12-30 02:01, his own report) */
+    private static final Pattern RECIPE = Pattern.compile("\u27e6([^\u27e7]+)\u27e7");
     private static final Set<String> TEXT = Set.of("text", "title", "heading", "header", "subtitle", "description", "translate", "literal");
     /** A guide's entry kept as data: its name, the things it shows, and each page's words and drawing. */
     private static Page pages(String rel, JsonObject o, Map<String, String> plans) {
@@ -158,7 +160,7 @@ public final class Pages {
     }
     private static void body(JsonElement j, String key, List<String> said, Set<String> about, Map<String, String> plans) {
         if (j.isJsonArray()) { j.getAsJsonArray().forEach(x -> body(x, key, said, about, plans)); return; }
-        if (j.isJsonPrimitive()) { String v = j.getAsString(); if (TEXT.contains(key)) said.add(words(j)); else if (plans.containsKey(v)) said.add(plans.get(v)); else if (key.equals("item")) things(j, about); return; }
+        if (j.isJsonPrimitive()) { String v = j.getAsString(); if (TEXT.contains(key)) said.add(words(j)); else if (plans.containsKey(v)) said.add(plans.get(v)); else if (key.contains("recipe") && v.contains(":") && ResourceLocation.tryParse(v) != null) said.add("\u27e6" + v + "\u27e7"); else if (key.equals("item")) things(j, about); return; }
         if (!j.isJsonObject()) return; JsonObject o = j.getAsJsonObject(); if (o.has("pattern") && o.has("mapping")) { said.add(plan(o)); return; }
         o.entrySet().stream().sorted(Comparator.comparingInt(e -> e.getKey().equals("title") || e.getKey().equals("heading") ? 0 : 1)).forEach(e -> body(e.getValue(), e.getKey(), said, about, plans));
     }

@@ -631,12 +631,16 @@ public final class Knowledge {
     public static String recipes(ServerLevel level, String asked) {
         String s = asked.strip().toLowerCase(java.util.Locale.ROOT); var m = RECIPES.matcher(s); String of = m.matches() ? m.group(2).strip() : s; Item item = item(of.replace(' ', '_'));
         if (item == null || !m.matches()) {
-            var id = item == null && block(of) == null && of.contains(":") ? net.minecraft.resources.ResourceLocation.tryParse(of) : null; var h = id == null ? null : level.getRecipeManager().byKey(id).orElse(null); if (h == null) return null;
-            if (Lore.own(h.value())) return Lore.recipes(level).stream().filter(r -> r.id().equals(id.toString())).findFirst().map(r -> "The recipe " + id + " makes " + String.join(", ", r.out().stream().map(Knowledge::id).toList()) + ": " + r.line().toLowerCase(java.util.Locale.ROOT) + ".").orElse(null);
-            ItemStack res = h.value().getResultItem(level.registryAccess()); return "The recipe " + id + " makes " + id(res.getItem()) + ": " + line(h.value(), res).toLowerCase(java.util.Locale.ROOT) + ".";
+            return item == null && block(of) == null && of.contains(":") ? recipe(level, of) : null;
         }
         if (m.group(1).startsWith("use")) { Set<String> all = uses(level, item, Integer.MAX_VALUE); return id(item) + (all.isEmpty() ? " is used to make nothing." : " is used to make " + String.join(", ", all.stream().limit(150).toList()) + (all.size() > 150 ? " and " + (all.size() - 150) + " more" : "") + "."); }
         var ways = ways(level, item, ofIt(level, item)); return id(item) + ": " + (ways.isEmpty() ? "no recipe makes it." : Lore.ways(ways, 40, " of these kinds").trim());
+    }
+    /** One recipe by its id; null: this game has none of that id. */
+    static String recipe(ServerLevel level, String of) {
+        var id = net.minecraft.resources.ResourceLocation.tryParse(of); var h = id == null ? null : level.getRecipeManager().byKey(id).orElse(null); if (h == null) return null;
+        if (Lore.own(h.value())) return Lore.recipes(level).stream().filter(r -> r.id().equals(id.toString())).findFirst().map(r -> "The recipe " + id + " makes " + String.join(", ", r.out().stream().map(Knowledge::id).toList()) + ": " + r.line().toLowerCase(java.util.Locale.ROOT) + ".").orElse(null);
+        ItemStack res = h.value().getResultItem(level.registryAccess()); return "The recipe " + id + " makes " + id(res.getItem()) + ": " + line(h.value(), res).toLowerCase(java.util.Locale.ROOT) + ".";
     }
     private static String line(Recipe<?> r, ItemStack res) { String in = ings(r.getIngredients()); return "Made by " + id(BuiltInRegistries.RECIPE_TYPE.getKey(r.getType())) + (in.isEmpty() ? "" : " from " + in) + (res.getCount() > 1 || !bears(res).isEmpty() ? " (makes " + res.getCount() + bears(res) + ")" : ""); }
     /** What a recipe of the game's own kinds makes; another mod's kind is read off its own data (Lore). */

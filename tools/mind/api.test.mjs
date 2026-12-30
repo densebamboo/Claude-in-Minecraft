@@ -7,6 +7,7 @@ const until = async (what, why, s = 25) => { for (let i = 0; i < s * 20; i++) { 
 const PLAYS = {
   [INTO]: [{ text: 'hello' }], two: [{ think: 'one', calls: [['dig', { at: 1 }], ['look', {}]] }, { think: 'two', calls: [['say', { text: 'i dug it' }]] }, { text: 'nothing else' }], cut: [{ calls: [['dig', { at: 'half' }]], cut: true }, { text: 'ok' }], busy: [{ status: 429, after: 6 }, { text: 'ok' }],
   broken: [{ calls: [['dig', { at: 3 }]], broken: true }, { text: 'ok' }], silent: [{ silent: true }, { text: 'ok' }], stood: [{ think: 'dig', calls: [['dig', { at: 4 }]] }, { think: 'wait', calls: [['wait', {}]] }], [FREE]: [{ text: 'i stand' }], more: [{ text: 'ok' }],
+  many: [...Array(12).fill({ calls: [['look', {}]] }), { text: 'ok' }],
   long: [{ think: 'far', calls: [['say', { text: 'i took the beds' }]] }, { think: 'on', calls: [['dig', { at: 5 }]], tokens: 100_000 }, { text: 'after the notes' }], bad: [{ status: 400, words: 'messages.3: no. ' + KEY }], unable: [{ status: 400, words: 'effort is not known to this model' }, { text: 'ok' }], dear: [{ text: 'ok', tokens: 1, out: 1_000_000 }], late: [{ text: 'never' }]
 };
 const FORMAT = {
@@ -71,7 +72,8 @@ async function whole(kind) {
   await w.hears('more'); assert(w.asked.at(-1).told === '[world] a cow\nmore', 'what he was told while he stood there is lost'); assert(!flat(w.asked.at(-1).j).includes('i stand'));
   if (A) { // the cache: what the turn taken back began behind, and what the next one begins behind, is marked in both, and the same up to there
     const marks = r => r.j.messages.flatMap((m, i) => m.content.some(b => b.cache_control) ? [i] : []), bare = l => flat(l).replaceAll(',"cache_control":{"type":"ephemeral"}', ''), [a, b] = [q, w.asked.at(-1)], at = marks(a).at(-2); assert(marks(b).includes(at) && at > 3, 'a turn taken back is written anew: ' + marks(a) + ' | ' + marks(b)); assert.equal(bare(a.j.messages.slice(0, at + 1)), bare(b.j.messages.slice(0, at + 1)));
-    for (const r of w.asked) assert(flat(r.j).split('"cache_control"').length - 1 <= 4, 'the API takes four marks'); assert(w.asked.every(r => r.j.system[0].cache_control)); }
+    for (const r of w.asked) assert(flat(r.j).split('"cache_control"').length - 1 <= 4, 'the API takes four marks'); assert(w.asked.every(r => r.j.system[0].cache_control));
+    await w.hears('many', 12); const long = w.of('many', 12)[0], back = long.j.messages.length - 21; assert(marks(long).includes(back) && w.of('many', 2)[0].j.messages.length - 1 === back, 'the API doesn\'t have the last minute of it, and all is written anew: ' + marks(long)); }
   // the script again, in the middle of it all
   const talk = fs.readFileSync(path.join(w.dir, 'talk', fs.readdirSync(path.join(w.dir, 'talk'))[0]), 'utf8'); assert(talk.includes('signed one'), 'his thoughts aren\'t kept with his talk'); if (process.platform !== 'win32') assert.equal(fs.statSync(path.join(w.dir, 'talk', fs.readdirSync(path.join(w.dir, 'talk'))[0])).mode & 0o77, 0);
   await w.end(); w.begin(); await w.hears(INTO, 0, 2); q = w.asked.at(-1); assert.equal(q.told, INTO, 'a restart begins a new conversation'); assert(flat(q.j).includes('dug 4')); assert.deepEqual(w.starts, ['', 'notes']);

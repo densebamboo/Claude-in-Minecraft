@@ -5,6 +5,7 @@
   "pages": [
     { "type": "patchouli:text", "text": "book.othermod.waking.1" },
     { "type": "patchouli:multiblock", "text": "Stand the $(item)Ember Box$() on the middle block.", "multiblock": { "pattern": [["_G_", "G0G", "_G_"]], "mapping": { "G": "minecraft:gold_block", "0": "minecraft:magma_block" } } },
+    { "type": "patchouli:crafting", "recipe": "minecraft:cake", "recipe2": "othermod:gone" },
     "The box $(thing)hums$() once it is awake."
   ]
 }

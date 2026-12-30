@@ -55,7 +55,7 @@ final class Build implements Move {
     private final ClaudeEntity me; private final Map<BlockPos, BlockInput> cells; private Move now; private BlockPos at;
     /** On foot first; what he can't get to that way, with his hands: what he sets for it is none of the design's. */
     private Walk any; private boolean foot = true, did, tidied; /** What of his own he couldn't take back, and why. */ private String stands = ""; private final Set<BlockPos> before; private final Map<BlockPos, String> left = new HashMap<>(); private final Map<BlockPos, Integer> times = new HashMap<>();
-    private Build(ClaudeEntity g, Map<BlockPos, BlockInput> cells) { me = g; this.cells = cells; Predicate<BlockPos> stands = p -> cells.containsKey(p) && !cells.get(p).getState().isAir() && right(g, p, cells.get(p)); Body.order(g).keeps = p -> stands.test(p) && !again(g, p); Body.order(g).sets = p -> stands.test(p) && again(g, p) && times.getOrDefault(p, 0) < 2; /* (once through it; a cell that goes each time he passes never gets done) */ before = Set.copyOf(Body.of(g).set.keySet()); Way w = new Way(g); cells.keySet().forEach(p -> w.seen(p.getX(), p.getY(), p.getZ())); tunnels = Lane.through(g, cells.keySet().stream().filter(p -> !cells.get(p).getState().isAir()).collect(Collectors.toSet())); } // (a look over it all, before the walls hide what's inside)
+    private Build(ClaudeEntity g, Map<BlockPos, BlockInput> cells) { me = g; this.cells = cells; Predicate<BlockPos> stands = p -> cells.containsKey(p) && !cells.get(p).getState().isAir() && right(g, p, cells.get(p)); Body.order(g).keeps = p -> stands.test(p) && !again(g, p); Body.order(g).sets = p -> stands.test(p) && again(g, p) && times.getOrDefault(p, 0) < 2; /* (once through it; a cell that goes each time he passes never gets done) */ before = Set.copyOf(Body.of(g).set.keySet()); Way w = new Way(g); cells.keySet().forEach(p -> w.seen(p.getX(), p.getY(), p.getZ())); tunnels = Lane.through(g, cells.keySet().stream().filter(p -> !cells.get(p).getState().isAir()).collect(Collectors.toSet())); way = com.claudemod.entity.life.Trod.blocks(g, off().stream().filter(p -> !cells.get(p).getState().getCollisionShape(g.level(), p).isEmpty() && FarSight.is(g, p).getCollisionShape(g.level(), p).isEmpty()).collect(Collectors.toSet())); } // (a look over it all, before the walls hide what's inside)
 
     /** Dug away on his way he could set it once more: there's one on him, or it comes out of it. (A diamond ore in the rock, as drawn: he went through it) */
     private final Map<BlockState, Boolean> back = new HashMap<>();
@@ -65,7 +65,7 @@ final class Build implements Move {
     private List<BlockPos> off() { return cells.keySet().stream().filter(p -> !right(me, p, cells.get(p))).toList(); }
     /** Before he begins, without the count: that line heads every word about the job, and "0 of 17" stood over 13 set ones. */
     @Override public String now() { return "building" + (begun ? ", " + (cells.size() - off().size()) + " of" : "") + " " + cells.size() + " cells" + (begun ? " as drawn" : "") + lacks() + (now == null ? "" : ", " + now.now()); }
-    private boolean begun;
+    private boolean begun; /** What of it would stand where others walk. */ private String way;
     @Override public End soon(ClaudeEntity g) { var off = off(); return off.isEmpty() ? End.done("all " + cells.size() + " cells as drawn") : End.cant(cells.size() - off.size() + " of " + cells.size() + " cells as drawn. Not yet: " + off.stream().limit(8).map(Job::xyz).collect(Collectors.joining(", ")) + (off.size() > 8 ? " and " + (off.size() - 8) + " more" : "")); }
     /** What it takes that isn't on him. */
     private String lacks() {
@@ -74,7 +74,7 @@ final class Build implements Move {
     }
 
     @Override public End tick(ClaudeEntity g, Keys k) {
-        begun = true; ServerLevel l = g.serverLevel(); Body.of(g).set.keySet().removeAll(cells.keySet()); // (a bridge that's part of it stays)
+        begun = true; ServerLevel l = g.serverLevel(); if (!way.isEmpty()) { Body.tell(g, "Of what you're beginning to build, " + way, true); way = ""; } Body.of(g).set.keySet().removeAll(cells.keySet()); // (a bridge that's part of it stays)
         for (long since = System.nanoTime(); ; ) { if (late(since)) return null; // (the next one begins in the tick the last one ended)
             if (dark && Way.seen(g, at)) { did = true; dark = false; now = null; }
             if (now != null) {

@@ -284,8 +284,8 @@ public final class Mind {
     boolean nearly() { return hands != null && g.tickCount < hands.near; }
     /** It is: what he has called since hears that it waits, as it would have without the word (death 33, the dragon run of 12-23: nine blocks round himself behind a walk his own backing off kept from its end, and 9 s without a word; stage 3122). */
     private void overdue() { if (hands.near > 0 && !nearly()) for (Call c : List.copyOf(line)) if (owed.containsKey(c.id) && (c.behind == null || !owed.containsKey(c.behind.id))) running(c); } // (only they: a `wait` beside them ended with nothing to tell, stage 3506)
-    /** That end is no reason to ask him: he knew it was coming, it went well, and he has the next thing in line or is thinking of it. */
-    boolean rides(Call c) { boolean r = (c.near > 0 || owed.values().stream().anyMatch(w -> w.on == c && leads(w))) && c.job != null && !c.job.trouble() && (!line.isEmpty() || !talk.hears()); unheard |= r; return r; }
+    /** That end is no reason to ask him: it went well, and his hands are at the next thing he lined up, or he knew it was coming and has something in line or is thinking of it. (main, 12-29 15:20 to 12-30 04:47: 490 times a job of several ended as he had ordered it, and he was asked: 403 times he went on waiting. Stage 3999) */
+    boolean rides(Call c) { boolean r = (c.near > 0 || !then().isEmpty() || owed.values().stream().anyMatch(w -> w.on == c && leads(w))) && c.job != null && !c.job.trouble() && (!line.isEmpty() || !talk.hears()); unheard |= r; return r; }
 
     /** What somebody does before his eyes. With nothing of his running he hears it now, else with the next thing sent. */
     private void doings() {
@@ -409,14 +409,14 @@ public final class Mind {
     Note off;
     final List<Note> notes = new ArrayList<>(); private final java.util.Map<Note, Long> passed = new java.util.HashMap<>();
     /** The whole of it, "" for none. */
-    public String list() { StringBuilder b = new StringBuilder(); int i = 0; for (Note n : notes) b.append(i == 0 ? "\nYour list: " : "; ").append(++i).append(". ").append(n); return (b.isEmpty() ? "" : b.append(".").toString()) + com.claudemod.body.Routine.names(g); }
+    public String list() { StringBuilder b = new StringBuilder(); int i = 0; for (Note n : notes) b.append(i == 0 ? "\nYour list: " : "; ").append(++i).append(". ").append(n); return (b.isEmpty() ? "" : b.append(".").toString()) + com.claudemod.body.Routine.names(g) + com.claudemod.body.Mine.names(g); }
     /** Those for every world lie outside all of them, by his name. */
     void everywhere() { if (com.claudemod.entity.life.CombatLog.botLog(g) == null) return; var l = new com.google.gson.JsonArray(); for (Note n : notes) if (n.everywhere) l.add(n.text); var o = new JsonObject(); o.add("lines", l); com.claudemod.entity.life.LearnedStore.save(g.getGameProfile().getName(), com.claudemod.entity.life.LearnedStore.Kind.RECORD, "notes", o); }
     /** What was said since he last lay down or was left alone, theirs and his: the game keeps it, so no shortening of his own talk takes any of it. */
     private final List<String> since = new ArrayList<>(); private boolean lain; private static final String LATELY = " What was said lately, theirs and yours:", YOU = "You: ";
     private void talked(String who, String words) { talkedAt = g.tickCount; if (who.equals(YOU) && since.stream().allMatch(s -> s.startsWith(YOU))) since.clear(); since.add(who + "\"" + esc(words) + "\""); if (since.size() > 200) since.remove(0); } // (of his own words before theirs only the last: what they answered)
     /** That talk and his list, his to take from what he wants, or nothing; "" when nobody has said a word to him. */
-    private String lately() { if (since.stream().allMatch(s -> s.startsWith(YOU))) return ""; String s = LATELY + "\n" + String.join("\n", since) + list() + "\nWhat of it do you want to hold on to, in this world or `everywhere`? `note` it in your own words, or leave it."; since.clear(); return s; }
+    private String lately() { if (since.stream().allMatch(s -> s.startsWith(YOU))) return ""; String s = LATELY + "\n" + String.join("\n", since) + (talk() instanceof Session ? "" : list()) + "\nWhat of it do you want to hold on to, in this world or `everywhere`? `note` it in your own words, or leave it. And which line of your list is done with, or no longer so? `note` crosses it `out`."; since.clear(); return s; } // (a session has had his list since it began or was shortened: 30,000 letters again each night. And "somebody has to start it, then show them" stood on it for three days after they had: main, 12-30 01:37)
     /** Of the lines in his chat, how many were there when his conversation began or was last cut: those he no longer has. And which of them came back to him this session. */
     private int had; private final Set<String> recalled = new HashSet<>();
     /** His conversation starts from nothing. */
@@ -640,9 +640,16 @@ public final class Mind {
         Call c = past = hands; hands = null; Job j = c.job; g.commandActive = false; Job was = null;
         for (Job o : g.jobs) if (o != j && o.what.equals(j.what) && o.ended >= 0 && g.tickCount - o.ended < 20 * 600) was = o;
         String again = was != null && was.trouble() && j.trouble() ? " This is the same as last time, " + (g.tickCount - was.ended) / 20 + " s ago." : "";
-        answer(c, "Job " + j.id + " " + String.join("; ", j.said.subList(Math.max(0, j.said.size() - 4), j.said.size())) + (j.said.isEmpty() ? "" : ". ") + "It is " + j.result + again + (c.name.equals("pick_up") ? Question.still(g) : "") + (talk() instanceof Session s ? s.where() : " " + Tools.you(g)), null);
+        answer(c, "Job " + j.id + " " + String.join("; ", j.said.subList(Math.max(0, j.said.size() - 4), j.said.size())) + (j.said.isEmpty() ? "" : ". ") + "It is " + j.result + again + (j.trouble() ? boxes(j.result) : "") + (c.name.equals("pick_up") ? Question.still(g) : "") + (talk() instanceof Session s ? s.where() : " " + Tools.you(g)), null);
         if (j.trouble()) fall(c);
         freeSince = -1;
+    }
+    private static final java.util.regex.Pattern LACKS = java.util.regex.Pattern.compile("there's no ([a-z0-9_:/-]+) (?:left )?(?:on you|in it)|you're short of \\d+ ([a-z0-9_:/-]+)");
+    private final Map<String, Integer> boxed = new HashMap<>();
+    /** What he lacked, and which of the boxes he has opened held some; of each thing once in five minutes. (22 times in three days he opened one for iron that had none, and that was all he heard. Stage 3992) */
+    public String boxes(String result) {
+        var m = LACKS.matcher(result); if (!m.find()) return ""; String of = m.group(1) != null ? m.group(1) : m.group(2); Integer told = boxed.get(of); if (told != null && g.tickCount - told < 6000) return "";
+        String all = com.claudemod.entity.life.ChestLedger.holds(g, of); if (!all.isEmpty()) boxed.put(of, g.tickCount); return all;
     }
     /** He died and hasn't been told: what he calls now he meant for the body that died (the dragon run of 12-22, 06:10:01: five blocks against the lava, set 650 off in another world; stage 2958). */
     boolean died; /** ... and the line on the death screen. */ public String diedOf = "";

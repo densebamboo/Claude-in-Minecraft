@@ -30,7 +30,7 @@ final class DoingsStages {
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { com.claudemod.entity.life.Whereabouts.reset(c); Body.test = true; no.clear(); mark = woken = dug = 0; crouched = false; }
-        try { return stage[0] == 3612 ? along(stage, t, c, h, level, mock) : stage[0] == 3508 ? signs(stage, t, c, h, level, mock) : stage[0] == 3384 ? points(stage, t, c, h, level, mock) : stage[0] == 3385 ? digs(stage, t, c, h, level, mock) : stage[0] == 3495 ? rebuilds(stage, t, c, h, level, mock) : stage[0] == 3387 ? eyes(stage, t, c, h, level, mock) : stage[0] == 3388 ? walled(stage, t, c, h, level, mock) : stage[0] == 3389 ? work(stage, t, c, h, level, mock) : his(stage, t, c, h, level, mock); } catch (AssertionError e) { Body.test = false; mock[0].setShiftKeyDown(false); throw e; }
+        try { return stage[0] == 3991 ? ways(stage, t, c, h, level, mock) : stage[0] == 3612 ? along(stage, t, c, h, level, mock) : stage[0] == 3508 ? signs(stage, t, c, h, level, mock) : stage[0] == 3384 ? points(stage, t, c, h, level, mock) : stage[0] == 3385 ? digs(stage, t, c, h, level, mock) : stage[0] == 3495 ? rebuilds(stage, t, c, h, level, mock) : stage[0] == 3387 ? eyes(stage, t, c, h, level, mock) : stage[0] == 3388 ? walled(stage, t, c, h, level, mock) : stage[0] == 3389 ? work(stage, t, c, h, level, mock) : his(stage, t, c, h, level, mock); } catch (AssertionError e) { Body.test = false; mock[0].setShiftKeyDown(false); throw e; }
     }
     private static void put(ServerLevel level, BlockPos p, Block b) { level.setBlock(p, b.defaultBlockState(), 2); }
     /** There, and looking at that: a player's own game sends where he stands and looks each tick. */
@@ -66,6 +66,21 @@ final class DoingsStages {
     }
     private static net.minecraft.world.entity.Mob beast; private static final java.util.Set<String> asked = new java.util.HashSet<>(); private static int off;
     private static <T extends net.minecraft.world.entity.Mob> T beast(ServerLevel level, net.minecraft.world.entity.EntityType<T> k, BlockPos at) { T m = k.create(level); m.moveTo(at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0, 0); MindStages.foes.add(m); level.addFreshEntity(m); beast = m; return m; }
+    /** Stage 3991. (1) A wall over the cells somebody walked through at four different times: he hears so as he begins, also after a restart. (2) One where they went to and fro nine times within a second: nothing. */
+    private static boolean ways(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 65700, c, h, level, mock); if (t[0] < 20) return true; ServerPlayer p = mock[0]; int n = t[0]; java.util.function.IntFunction<String> wall = z -> "\"blocks\":[\"" + MindStages.xyz(o.offset(-1, 0, z)) + " " + MindStages.xyz(o.offset(1, 1, z)) + " cobblestone\"]";
+        if (n == 20) {
+            asked.clear();
+            MindStages.lead(said -> said.contains("the first wall") ? MindStages.call("a1", "build", wall.apply(3)) : said.contains("the other wall") ? MindStages.call("b1", "build", wall.apply(-3)) : ""); p.getInventory().clearContent(); c.getInventory().add(new ItemStack(Items.COBBLESTONE, 32)); String who = p.getGameProfile().getName(); long now = level.getGameTime();
+            for (int x = -4; x <= 4; x++) { for (int k = 0; k < 4; k++) com.claudemod.entity.life.Trod.steps(c, who, net.minecraft.core.GlobalPos.of(level.dimension(), o.offset(x, 0, 3)), now - 2400L * (4 - k)); for (int k = 0; k < 9; k++) com.claudemod.entity.life.Trod.steps(c, who, net.minecraft.core.GlobalPos.of(level.dimension(), o.offset(x, 0, -3)), now - 9 + k); }
+            var kept = com.claudemod.entity.life.Whereabouts.save(c); com.claudemod.entity.life.Whereabouts.reset(c); com.claudemod.entity.life.Whereabouts.load(c, kept);
+        }
+        stand(p, level, o.offset(5, 0, 0), c.getEyePosition()); String all = MindStages.api.all(); ClaudeBodyTest.check(n < 1600, "setup: " + all);
+        if (n == 40) com.claudemod.llm.ChatListener.respond(p, "the first wall", false); boolean one = level.getBlockState(o.offset(1, 1, 3)).is(Blocks.COBBLESTONE), two = level.getBlockState(o.offset(1, 1, -3)).is(Blocks.COBBLESTONE); if (!one || !all.contains("{a1}")) return true;
+        if (!asked.contains("two")) { asked.add("two"); if (!all.contains("6 of its cells close a way " + p.getGameProfile().getName() + " walks, between " + MindStages.xyz(o.offset(-1, 0, 3))) || !all.contains("up to 4 times that you saw")) no.add("a wall on their way, and he hears nothing of it"); since(); off = n; com.claudemod.llm.ChatListener.respond(p, "the other wall", false); return true; }
+        if (!two || !all.contains("{b1}") || n < off + 60) return true; if (since().stream().anyMatch(s -> s.contains("close a way"))) no.add("they were there once, at work, and he hears it's a way");
+        asked.clear(); Body.test = false; ClaudeBodyTest.check(no.isEmpty(), no.size() + " wrong: " + String.join(" ## ", no) + " // " + all); MindStages.rules(); MindStages.done(stage, t, c, level, o, "told of the wall on their way, not of the other"); return true;
+    }
     /**
      * Stage 3508 (main, 12-26 11:58: a wild horse threw him a second after he got on, nobody told him, and he put "tamed" on his list). (1) One nobody has ridden throws him: he hears that he's off it, and of the smoke over it. (2) One that has come round: hearts, while he sits on it, and it's no news that he got off by his own key.
      * (1b) Two pandas and two bamboo, one of them on its back (coop world, 12-26 11:43: "2 different ones took it", one bamboo gone, no young one): that one only turns over, one took it.

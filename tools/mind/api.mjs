@@ -37,8 +37,9 @@ const WIRES = {
   anthropic: {
     path: '/messages', headers: key => ({ 'x-api-key': key, 'anthropic-version': '2026-10-21' }), may: { thinking: /thinking/, output_config: /effort|output_config/, cache_control: /cache_control/ },
     // Four marks for the cache: his system text; where this turn and the one before it began, before the words they began with; the end. So a turn taken back costs nothing of what was before it, a new one only the last turn (its thoughts go, so it is another text), and a shortened talk not his system text.
+    // In a turn longer than that, the one before it gives way to one 20 messages before the end, and what's free stands 40 before it: a mark finds what was written 20 blocks before it, no further, and once in a hundred requests the API doesn't have the last minute yet. (Main, 12-29 15:20 to 12-30 04:47: 55 times, all but his system text written anew 37 of them, 6.60 of 102 USD. A mark that was over 100 s old it always had)
     body({ model, effort, system, tools, list, thoughts, lacks, silent }) {
-      const mark = lacks.has('cache_control') ? {} : { cache_control: { type: 'ephemeral' } }, turns = list.flatMap((m, i) => begins(m) ? [i - 1] : []), at = new Set([...turns.slice(-2), list.length - 1]);
+      const mark = lacks.has('cache_control') ? {} : { cache_control: { type: 'ephemeral' } }, end = list.length - 1, [now, was] = list.flatMap((m, i) => begins(m) ? [i - 1] : []).reverse(), at = new Set([end, now, end - 20 > now ? end - 20 : -1, was, end - 40].filter(i => i >= 0).slice(0, 3));
       return { model, max_tokens: 32000, stream: true, ...(!lacks.has('thinking') && { thinking: { type: 'adaptive', ...(thoughts && { display: 'summarized' }) } }), ...(effort && !lacks.has('output_config') && { output_config: { effort } }),
         ...(silent && { tool_choice: { type: 'none' } }), system: [{ type: 'text', text: system, ...mark }], tools, messages: list.map((m, i) => ({ role: m.role, content: m.content.map((b, j) => at.has(i) && j === m.content.length - 1 ? { ...b, ...mark } : b) })) };
     },

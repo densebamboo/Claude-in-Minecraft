@@ -177,7 +177,7 @@ public final class Paper {
         if (op == Opcodes.INVOKESTATIC) { if (runs(owner)) { begin(owner); M m = find(owner, name, desc); if (m != null) return shared(m, null, owner, name, desc, a); }
             return only(owner) ? w.client(null, owner, name, desc, a) : real(null, owner, name, desc, a); }
         if (on == null) throw new Thrown(new NullPointerException(owner + "." + name)); boolean up = op == Opcodes.INVOKESPECIAL;
-        if (on instanceof Proxy && Proxy.getInvocationHandler(on) instanceof Stand s) on = s.f; if (on instanceof Fn f) { if (name.equals(f.sam)) return apply(f, a, Type.getReturnType(desc)); M m = find(f.itf, name, desc); if (m != null) return run(m, f, a); Object p = proxy(f); return p == null ? w.none(Type.getReturnType(desc)) : real(p, owner, name, desc, a); }
+        on = bare(on); if (on instanceof Fn f) { if (name.equals(f.sam)) return apply(f, a, Type.getReturnType(desc)); M m = find(f.itf, name, desc); if (m != null) return run(m, f, a); Object p = proxy(f); return p == null ? w.none(Type.getReturnType(desc)) : real(p, owner, name, desc, a); }
         if (on instanceof Thing t) { M m = find(up ? owner : t.cls, name, desc); if (m != null) return run(m, t, a); Object o = any(on, name, desc, a); if (o == NO) o = peep(t, owner, name, desc, a); return o != NO ? o : w.client(t, owner, name, desc, a); }
         M m = owner.startsWith("[") || on.getClass().isArray() ? null : find(up ? owner : Type.getInternalName(on.getClass()), name, desc);
         if (m != null && !m.is(Opcodes.ACC_NATIVE)) return shared(m, on, owner, name, desc, a); Fn f = w.asks(name) ? null : lambda(on, name); if (f != null) return apply(f, a, Type.getReturnType(desc));
@@ -256,13 +256,15 @@ public final class Paper {
         if (f.proxy != null) return f.proxy; Class<?> k = real(f.itf); if (k == null || !k.isInterface()) return null;
         return f.proxy = Proxy.newProxyInstance(k.getClassLoader() == null ? loader : k.getClassLoader(), new Class<?>[] {k}, new Stand(f));
     }
+    /** Out of a list again, it's the piece itself. */
+    private static Object bare(Object o) { return o instanceof Proxy && Proxy.getInvocationHandler(o) instanceof Stand s ? s.f : o; }
     /** What stands for such a piece where the server's own code calls it. Code on paper that gets it back runs the piece itself, never this: it knows none of what stands here, and held what came of it for a guess. */
     private final class Stand implements InvocationHandler {
         final Fn f; Stand(Fn f) { this.f = f; }
         @Override public Object invoke(Object self, Method m, Object[] a) throws Throwable { a = a == null ? new Object[0] : a;
             if (m.getDeclaringClass() == Object.class) return switch (m.getName()) { case "equals" -> self == a[0]; case "hashCode" -> System.identityHashCode(self); default -> f.itf; };
             if (!m.getName().equals(f.sam)) return m.isDefault() ? InvocationHandler.invokeDefault(self, m, a) : null;
-            for (int i = 0; i < a.length; i++) if (m.getParameterTypes()[i].isPrimitive()) a[i] = whole(a[i]);
+            for (int i = 0; i < a.length; i++) if (m.getParameterTypes()[i].isPrimitive()) a[i] = whole(a[i]); else a[i] = bare(a[i]);
             Object r; within++; try { r = apply(f, a, Type.getType(m.getReturnType())); } finally { within--; } return m.getReturnType() == void.class ? null : given(r, m.getReturnType()) instanceof Object g && g != NO ? g : null; }
     }
 
@@ -284,7 +286,7 @@ public final class Paper {
         boolean lib = fits(owner, LIB), theirs = false;
         if (lib && on == null) for (int i = 0; i < args.length; i++) if (box(args[i]) && !w.his(args[i])) { if (!m.getReturnType().isPrimitive()) theirs = true; else if (!owner.equals("java/util/Objects") && !name.equals("identityHashCode")) args[i] = twin(args[i]); } // (sort, fill, addAll: what it does to the server's, it does to a copy)
         Object whose = on == null ? m : List.of(m, on.getClass()); if (LACKS.contains(whose)) return NO;
-        try { Object r = m.invoke(on, args); r = m.getReturnType().isPrimitive() ? whole(r) : w.seen(r); boolean flow = on instanceof java.util.stream.BaseStream<?, ?>, fresh = made ? !theirs || fits(name, "(new|copy).*") : lib && (name.equals("toArray") || !box(on) && (flow || !(r instanceof Map<?, ?>)));
+        try { Object r = m.invoke(on, args); if (bare(r) instanceof Fn f) return f; r = m.getReturnType().isPrimitive() ? whole(r) : w.seen(r); boolean flow = on instanceof java.util.stream.BaseStream<?, ?>, fresh = made ? !theirs || fits(name, "(new|copy).*") : lib && (name.equals("toArray") || !box(on) && (flow || !(r instanceof Map<?, ?>)));
             boolean put = lib && !flow && m.getReturnType() == Object.class && !(r instanceof Map.Entry<?, ?> && on != null && on.getClass().getName().contains("Entr")); // (what somebody had put in, not what the call made; but an entry of his own map is his)
             boolean game = r != null && (lib ? !r.getClass().isArray() : on instanceof Iterable<?> || on instanceof Map<?, ?>) && !fits(r.getClass().getName().replace('.', '/'), LIB);
             if (fresh && !put && !game || name.startsWith("copy")) w.own(r); return r; }
@@ -310,7 +312,7 @@ public final class Paper {
     private Object given(Object v, Class<?> t) { w.lent(v);
         if (v == null) return t.isPrimitive() ? NO : null; if (v instanceof Unknown) return NO;
         if (t.isPrimitive()) { if (!(whole(v) instanceof Number n)) return NO; return t == boolean.class ? (Object) (n.intValue() != 0) : t == char.class ? (Object) (char) n.intValue() : t == byte.class ? (Object) n.byteValue() : t == short.class ? (Object) n.shortValue() : t == int.class ? (Object) n.intValue() : t == long.class ? (Object) n.longValue() : t == float.class ? (Object) n.floatValue() : (Object) n.doubleValue(); }
-        if (v instanceof Fn f && t != Object.class) { Object p = proxy(f); return p != null && t.isInstance(p) ? p : NO; }
+        if (v instanceof Fn f) { Object p = proxy(f); return p != null && t.isInstance(p) ? p : t == Object.class ? f : NO; } // (into a list as what a player's game has in it, too: the server's own code may read that list, and a big mod's guide book was an error page by it. Stage 3990)
         return t.isInstance(v) ? v : NO;
     }
     private final Map<Class<?>, Constructor<?>[]> news = new HashMap<>();
@@ -323,6 +325,14 @@ public final class Paper {
                 if (!(Modifier.isPublic(c.getModifiers()) && Modifier.isPublic(k.getModifiers()))) c.setAccessible(true); Object o = c.newInstance(args); w.own(o); sift(o, () -> c.newInstance(args), args, 0); return o; } }
             catch (InvocationTargetException e) { if (!lacks(e.getCause())) throw new Thrown(e.getCause()); } catch (ReflectiveOperationException | LinkageError | RuntimeException e) { if (e instanceof Thrown || e instanceof Enough) throw (RuntimeException) e; } // (one that needs what no server has: made on paper)
         if (t == null) t = new Thing(cls); if (starting) born.put(cls, t); init(cls, desc, t, a); return t;
+    }
+    /** What was made on paper only because its making read what no server has (where his camera looks), as the real thing: the same class with the same in it, for the server takes nothing else. null: it has no such class, or not all that's in it is known. (A spell's message: main, 12-29 20:41, stage 3990) */
+    Object solid(Thing t) {
+        Class<?> k = t.blank ? null : real(t.cls); if (k == null || k.isRecord() || Modifier.isAbstract(k.getModifiers()) || !whole(k, 4)) return null; // shortcut: no record, its fields can't be set afterwards; when a mod's message that is one asks the camera while it's made
+        try { var u = sun.misc.Unsafe.class.getDeclaredField("theUnsafe"); u.setAccessible(true); Object o = ((sun.misc.Unsafe) u.get(null)).allocateInstance(k);
+            for (Class<?> c = k; c != Object.class; c = c.getSuperclass()) for (Field f : c.getDeclaredFields()) if (!Modifier.isStatic(f.getModifiers()) && t.has.containsKey(f.getName())) { Object v = given(t.has.get(f.getName()), f.getType()); if (v == NO) return null; f.setAccessible(true); f.set(o, v); }
+            w.own(o); return o;
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException e) { return null; }
     }
     /** What the making of his new thing fetched and didn't make itself (one more, made alike, holds the very same) stays the server's. */
     private void sift(Object o, java.util.concurrent.Callable<?> more, Object[] args, int deep) {
@@ -480,7 +490,7 @@ public final class Paper {
 
     private void plain(int op, Stack s) {
         if (op == Opcodes.NOP) return; if (op == Opcodes.ACONST_NULL) { s.push(null); return; } if (op <= Opcodes.ICONST_5) { s.push(op - Opcodes.ICONST_0); return; } if (op <= Opcodes.LCONST_1) { s.push((long) (op - Opcodes.LCONST_0)); return; } if (op <= Opcodes.FCONST_2) { s.push((float) (op - Opcodes.FCONST_0)); return; } if (op <= Opcodes.DCONST_1) { s.push((double) (op - Opcodes.DCONST_0)); return; }
-        if (op >= Opcodes.IALOAD && op <= Opcodes.SALOAD) { int i = num(s.pop()); Object arr = s.pop(); if (arr == null) throw new Thrown(new NullPointerException()); if (!arr.getClass().isArray()) { s.push(w.none(Type.getObjectType("java/lang/Object"))); return; } Object v = Array.get(arr, i); s.push(op == Opcodes.AALOAD ? w.seen(v) : whole(v)); return; }
+        if (op >= Opcodes.IALOAD && op <= Opcodes.SALOAD) { int i = num(s.pop()); Object arr = s.pop(); if (arr == null) throw new Thrown(new NullPointerException()); if (!arr.getClass().isArray()) { s.push(w.none(Type.getObjectType("java/lang/Object"))); return; } Object v = Array.get(arr, i); s.push(op == Opcodes.AALOAD ? bare(w.seen(v)) : whole(v)); return; }
         if (op >= Opcodes.IASTORE && op <= Opcodes.SASTORE) { Object v = s.pop(); int i = num(s.pop()); Object arr = s.pop(); if (arr == null) throw new Thrown(new NullPointerException()); if (!arr.getClass().isArray() || !w.his(arr)) return; Object g = given(v instanceof Unknown ? 0 : v, arr.getClass().getComponentType()); if (g != NO) Array.set(arr, i, g); return; }
         switch (op) {
             case Opcodes.POP -> s.pop(); case Opcodes.POP2 -> { if (!wide(s.pop())) s.pop(); } case Opcodes.DUP -> s.push(s.top()); case Opcodes.SWAP -> { Object b = s.pop(), a = s.pop(); s.push(b); s.push(a); }

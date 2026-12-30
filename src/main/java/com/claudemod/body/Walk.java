@@ -79,6 +79,7 @@ public final class Walk implements Move {
     private boolean lands; private int under;
     /** For work beside him: only over what he has seen, and down nothing that hurts. (On foot, with no spot to do it from, he ran round all he hadn't seen yet for one: 53 s for a coal.) */
     private boolean known; Walk known(boolean only) { known = only; return this; }
+    /** What keeps his hand from it, seen from a spot (Way.none). */ private java.util.function.Function<Vec3, String> why; Walk why(java.util.function.Function<Vec3, String> why) { this.why = why; return this; }
 
     @Override public String now() { return "walking to " + Job.xyz(goal == null ? to.get() : goal) + (me == null || goal == null ? "" : " (" + Math.round(Math.sqrt(goal.distSqr(me.blockPosition()))) + " off)") + (under > 0 ? ", straight under " + Job.xyz(to.get()) : "") + (path == null ? ", finding the way" : "") + (by.isEmpty() ? "" : " (" + by.substring(2) + ")"); }
     @Override public End soon(ClaudeEntity g) { return path == null || !last ? null : End.done("your way ends at " + Job.xyz(path.get(path.size() - 1).cell())); }
@@ -169,7 +170,7 @@ public final class Walk implements Move {
                 if (lands && under == 0 && (under = w.under()) > 0) { Body.tell(g, "There's nothing to stand on at " + Job.xyz(goal) + ", and no way up to it: you go to " + Job.xyz(goal.below(under)) + ", straight under it.", false); return null; }
                 Way more = foot || known ? null : way(g, Way.here(g), goal, within, ok, 0, 9999); String need = ""; int has = more == null ? 0 : count(g, Walk::builds), falls = more == null ? 0 : count(g, Walk::falls); // (would it do with blocks enough? shortcut: a tick's look, no word of it when that's too short)
                 if (more != null && more.run(15_000_000) && more.end != null && more.end.put + more.end.fell > 0) need = ". You'd need " + (more.unseen() ? "at least " : "") + (more.end.put + more.end.fell) + " blocks to set for it, there are " + (has + falls) + " on you" + (falls > 0 ? ", " + falls + " of a kind that falls: good straight up, not over a gap" : "");
-                all = w.all(); return End.cant(w.none(foot) + (foot && Body.order(g).foot ? ". That's with `on_foot`, as you asked: nothing broken, nothing set down. Without it you may dig and build your way there" : "") /* (12-28, 17 of one's 47 walks: he asked for it each time, and took the stone in the way for his prison) */ + need + by);
+                all = w.all(); return End.cant(w.none(foot, why) + (foot && Body.order(g).foot ? ". That's with `on_foot`, as you asked: nothing broken, nothing set down. Without it you may dig and build your way there" : "") /* (12-28, 17 of one's 47 walks: he asked for it each time, and took the stone in the way for his prison) */ + need + by);
             }
             last = true; path = new ArrayList<>(path.subList(0, Math.min(path.size(), Math.max(since, i + 1) + 1))); return null; // (the rest was no way: from the end of this one, or the step he's on, he looks once more)
         }

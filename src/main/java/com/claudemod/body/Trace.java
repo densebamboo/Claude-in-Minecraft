@@ -35,6 +35,15 @@ public final class Trace {
         lines.add(Hud.clock() + " " + line + (times > 2 ? " (" + times + " times in a row)" : "")); if (lines.size() > KEEP) lines.removeFirst();
     }
 
+    private final java.util.Map<String, int[]> hits = new java.util.HashMap<>();
+    /** The same one hurt him three times in ten seconds: whatever his body does about it isn't enough, and he hears it, with what that was. Once a minute for each. (A boss rammed him four times where he stood, and all he was told were the four hits: 12-29 22:41, stage 3341) */
+    void hurt(net.minecraft.world.damagesource.DamageSource by) {
+        if (by == null || by.getEntity() == null || by.getEntity() == g) return; String who = by.getEntity().getType().getDescription().getString().toLowerCase(java.util.Locale.ROOT); int t = g.tickCount; int[] h = hits.computeIfAbsent(who, w -> new int[] {-9999, -9999, -9999, -9999}); // (its last three, and when he was told)
+        h[0] = h[1]; h[1] = h[2]; h[2] = t; if (t - h[0] > SPAN || t - h[3] < 1200) return; h[3] = t; String did = Body.of(g).reflex.does, own = Body.of(g).mine.feet().isEmpty() ? "none" : Body.of(g).mine.feet(); did = did == null ? "nothing by itself" : did;
+        ClaudeMod.LOGGER.info("[Claude body] odd: hurt three times in {} s by a {}, at {}, his body did: {}; a reflex of his own had his feet: {} (Trace.hurt)", (t - h[0]) / 20.0, who, Job.xyz(g.blockPosition()), did, own);
+        Body.tell(g, "The " + who + " has hurt you 3 times in " + Math.max(1, (t - h[0]) / 20) + " s. What your body did about it wasn't enough: " + did + ". " + (own.isEmpty() ? "What you see of how it does it, a `reflex` of yours can answer." : "Your own reflex " + own + " had your feet as it hit: call `reflex` with its name to see or change it, with an empty `when` to drop it."), true);
+    }
+
     /** Each tick: did ten seconds of wanting on get him anywhere? wants: his feet are what it hangs on, no fight, no work of his hands. */
     void tick(boolean wants, String what) {
         Vec3 p = g.position(); if (from == null) from = last = p; way += p.distanceTo(last); last = p; if (wants) wanted++;

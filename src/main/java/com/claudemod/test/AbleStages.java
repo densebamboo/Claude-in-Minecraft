@@ -18,7 +18,8 @@ final class AbleStages {
             use {"on":"~3 ~-1 ~","with":"fishing_rod","times":3} => ^(?!CAN'T).*3 bites.*\\+\\d
             # the key alone is a press and no more; the line that's out from it is pulled in, and he casts again
             key {"what":"use","at":"~3 ~-1 ~"} => there it stays
-            use {"on":"~3 ~-1 ~","with":"fishing_rod"} => ^(?!CAN'T).*1 bite, pulled in.*\\+\\d
+            # (what the line brought in may still be in the air when he casts, and the hook takes hold of that: as a player's does)
+            use {"on":"~3 ~-1 ~","with":"fishing_rod"} => ^(?!CAN'T).*(1 bite, pulled in|your hook took hold of).*\\+\\d
             # something quicker has his hand meanwhile, and the line is gone: once more
             /item replace entity @s weapon.offhand with shield
             cut use {"on":"~3 ~-1 ~","with":"fishing_rod"} => ^(?!CAN'T).*1 bite, pulled in.*\\+\\d
@@ -1143,6 +1144,91 @@ final class AbleStages {
             /clear @s
             /give @s bucket
             use {"on":"~2.5 ~-0.2 ~0.5","with":"bucket"} => right-clicked water at .*water_bucket"""),
+        // near enough, and his click lands on something else (main, 12-28 to 12-30: 36 of 55 clicks by a point, "no way there on foot: it's cut off from there" beside his own field, and a drop on the far side of the hill with it): he hears what his look ends on, what stands on what he clicked, and of no drop to where he walks anyway
+        Map.entry(3992, """
+            /execute align xz run tp @s ~0.5 ~ ~0.5
+            /fill ~-3 ~ ~-3 ~8 ~4 ~3 air
+            /fill ~-3 ~-1 ~-3 ~8 ~-1 ~3 stone
+            /kill @e[type=marker]
+            /summon marker ~ ~ ~
+            /clear @s
+            /setblock ~2 ~ ~ chest{Items:[{Slot:0b,id:"minecraft:iron_ingot",count:7},{Slot:1b,id:"minecraft:oak_log",count:5}]}
+            /setblock ~2 ~ ~2 chest{Items:[{Slot:0b,id:"minecraft:gravel",count:64}]}
+            take {"what":"oak_log","from":"~2 ~ ~","count":1} => !CAN'T
+            /execute at @e[type=marker] run tp @s ~ ~ ~
+            take {"what":"iron_ingot","from":"~2 ~ ~2","count":3} => there's no iron_ingot in it
+            boxes not done, after 0.4 s: there's no iron_ingot in it. You shut it again. => In boxes you've opened: 7 iron_ingot at
+            boxes not done, after 0.4 s: there's no iron_ingot in it. You shut it again. => !In boxes you've opened
+            boxes not done, after 0.1 s: there's no gravel on you. => In boxes you've opened: 64 gravel at
+            boxes not done, after 0.0 s: for 2 bucket you're short of 6 oak_log. => In boxes you've opened: 4 oak_log at
+            boxes not done, after 0.1 s: there's no sand on you. => !In boxes you've opened
+            /kill @e[type=marker]"""),
+        // an item whose click only a player's own side answers, and only with a word to the server (main, 12-29 20:41: his spell book did "nothing")
+        Map.entry(3990, """
+            /execute align xz run tp @s ~0.5 ~ ~0.5 0 0
+            /fill ~-3 ~ ~-3 ~8 ~4 ~3 air
+            /fill ~-3 ~-1 ~-3 ~8 ~-1 ~3 stone
+            /clear @s
+            /give @s othermod:chant
+            wait 200
+            ran
+            use {"with":"othermod:chant"} => told the server of it: othermod:chant
+            ran chant lali2 the way he looks
+            /clear @s
+            /give @s othermod:chant 2
+            use {"with":"othermod:chant"} => OPEN: .*Far isle.*1 (minecraft:)?map \\(North coast\\)
+            press Far isle => A day to row(?!.*Far isle)
+            ran isle 1
+            press close => Far isle(?!.*A day to row)
+            press close => No window is open"""),
+        // what hangs free comes down with the one it hangs from, and so does he (main, 12-28 to 12-29: up into the vines for the top one, four to six down, several times over)
+        Map.entry(3988, """
+            /execute align xz run tp @s ~0.5 ~ ~0.5 -90 0
+            /fill ~-3 ~ ~-4 ~8 ~11 ~4 air
+            /fill ~-3 ~-1 ~-4 ~8 ~-1 ~4 stone
+            /clear @s
+            /summon marker ~ ~ ~
+            /setblock ~3 ~10 ~ stone
+            /fill ~3 ~2 ~ ~3 ~9 ~ weeping_vines_plant
+            /setblock ~3 ~1 ~ weeping_vines
+            wait 20
+            dig {"at":"~3 ~1 ~","to":"~3 ~9 ~","on_foot":true} => Still standing
+            /data get entity @s Health => 20.0f
+            /execute at @e[type=marker,limit=1,sort=nearest] run tp @s ~ ~ ~
+            /fill ~3 ~2 ~ ~3 ~9 ~ weeping_vines_plant
+            /setblock ~3 ~1 ~ weeping_vines
+            dig {"at":"~3 ~9 ~"} => hanging there you'd come down with it
+            /data get entity @s Health => 20.0f"""),
+        Map.entry(3993, """
+            /execute align xz run tp @s ~0.5 ~ ~0.5
+            /kill @e[type=marker]
+            /summon marker ~ ~ ~
+            /fill ~-6 ~-1 ~-5 ~12 ~17 ~5 glowstone hollow
+            /clear @s
+            /item replace entity @s weapon.offhand with shield
+            /give @s bone_meal 8
+            /give @s carrot 3
+            /setblock ~2 ~-1 ~ farmland[moisture=7]
+            /setblock ~2 ~ ~ carrots
+            /setblock ~2 ~-1 ~2 grass_block
+            /setblock ~2 ~ ~2 short_grass
+            /setblock ~2 ~ ~-2 barrel
+            /fill ~-4 ~ ~ ~-4 ~14 ~ stone
+            /fill ~-3 ~ ~ ~-3 ~14 ~ ladder[facing=east]
+            /fill ~7 ~ ~-1 ~9 ~2 ~1 obsidian
+            wait 40
+            use {"on":"~2.5 ~-0.05 ~0.5","with":"carrot"} => CAN'T.*your look at it ends on the carrots at
+            /execute at @e[type=marker] run tp @s ~ ~ ~
+            use {"on":"~2.5 ~-0.05 ~2.5","with":"bone_meal"} => CAN'T.*(?:your look at it ends on the short grass at|on top of it: short grass)
+            /execute at @e[type=marker] run tp @s ~ ~ ~
+            use {"on":"~2 ~-1 ~2","with":"bone_meal"} => on top of it: short grass
+            /execute at @e[type=marker] run tp @s ~ ~ ~
+            use {"on":"~2 ~ ~-2","with":"","crouch":true} => a block takes no click of its own while there's anything in either hand
+            /execute at @e[type=marker] run tp @s ~ ~ ~
+            go {"to":"~8 ~1 ~","on_foot":true,"within":0} => CAN'T.*no way there
+            /execute at @e[type=marker] run tp @s ~ ~ ~
+            go {"to":"~8 ~1 ~","on_foot":true,"within":0} => !leaves out the drop
+            /kill @e[type=marker]"""),
         // his own work comes last (main, 12-26 11:18: twelve logs, no place named, and the first three came out of a tree he had built): three steps off three logs he put there, fourteen off a grown one; then only his are left
         // asked for a thing, he hears of what lies in the boxes he has opened, and not a word of one he hasn't (coop world, 12-26 12:56: 71 sand dug out of the beach, 3,902 in a chest)
         Map.entry(3561, """

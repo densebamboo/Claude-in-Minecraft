@@ -69,10 +69,10 @@ public final class Whereabouts {
         net.minecraft.nbt.CompoundTag t = new net.minecraft.nbt.CompoundTag();
         for (var e : book(g).entrySet()) { Spot s = e.getValue(); if (s.spent) continue; net.minecraft.nbt.CompoundTag c = new net.minecraft.nbt.CompoundTag();
             c.putDouble("x", s.at.x); c.putDouble("y", s.at.y); c.putDouble("z", s.at.z); c.putString("dim", s.dim.location().toString()); c.putLong("time", s.time); c.putString("how", s.how.name()); t.put(e.getKey().toString(), c); }
-        var works = new net.minecraft.nbt.ListTag(); for (Work w : WORKS.getOrDefault(g.getUUID(), List.of())) works.add(w.save()); t.put("works", works); return t;
+        var works = new net.minecraft.nbt.ListTag(); for (Work w : WORKS.getOrDefault(g.getUUID(), List.of())) works.add(w.save()); t.put("works", works); t.put("trod", Trod.save(g)); return t;
     }
     public static void load(ClaudeEntity g, net.minecraft.nbt.CompoundTag t) {
-        var works = new ArrayList<Work>(); for (var w : t.getList("works", net.minecraft.nbt.Tag.TAG_COMPOUND)) works.add(new Work((net.minecraft.nbt.CompoundTag) w)); WORKS.put(g.getUUID(), works); t.remove("works");
+        var works = new ArrayList<Work>(); for (var w : t.getList("works", net.minecraft.nbt.Tag.TAG_COMPOUND)) works.add(new Work((net.minecraft.nbt.CompoundTag) w)); WORKS.put(g.getUUID(), works); t.remove("works"); Trod.load(g, t.getCompound("trod")); t.remove("trod");
         for (String k : t.getAllKeys()) { try { net.minecraft.nbt.CompoundTag c = t.getCompound(k);
             ResourceKey<Level> dim = ResourceKey.create(net.minecraft.core.registries.Registries.DIMENSION, net.minecraft.resources.ResourceLocation.parse(c.getString("dim")));
             book(g).put(UUID.fromString(k), new Spot(new Vec3(c.getDouble("x"), c.getDouble("y"), c.getDouble("z")), dim, c.getLong("time"), How.valueOf(c.getString("how")), null)); } catch (Exception ignored) {} }
@@ -165,7 +165,7 @@ public final class Whereabouts {
      * (a player at his friend's last spot sees they've gone).
      */
     public static void tick(ClaudeEntity g, Player p) {
-        if (p == null || g.tickCount % 4 != 2) return;
+        Trod.looks(g); if (p == null || g.tickCount % 4 != 2) return;
         Spot s = of(g, p);
         if (s == null || s.spent || s.dim != g.level().dimension() || seesNow(g, p) || g.level().getGameTime() - s.time < 40) return; // (seen or heard a moment ago: they're about)
         double dx = s.at.x - g.getX(), dz = s.at.z - g.getZ();

@@ -41,6 +41,11 @@ public final class Harm {
         if (s.getItem() instanceof BowItem) { double f = BowItem.getPowerForTime(drawn); return f < 0.1 ? null : along(g, 3 * f, 0.05, 0.99, 0).hit(); }
         return s.getItem() instanceof TridentItem && drawn >= 10 ? along(g, 2.5, 0.05, 0.99, 0).hit() : null;
     }
+    /** Beside whom a shot he hits back that way would go off: at them, or against the ground within its blast of them. Or null. (A ghast's, sent down a slope past the one he was with: main, 12-28 03:21; stage 3987) */
+    public static LivingEntity batted(ClaudeEntity g, Vec3 from, Vec3 way) {
+        Vec3 to = g.level().clip(new net.minecraft.world.level.ClipContext(from, from.add(way.scale(64)), net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, g)).getLocation();
+        return near(g, new AABB(from, to).inflate(4), e -> person(g, e)).stream().filter(e -> e.getBoundingBox().inflate(0.8).clip(from, to).isPresent() || e.position().distanceTo(to) < 4).findFirst().orElse(null);
+    }
     /** Who a click with what he holds would hurt (at that cell's face, or null: along his look), or null. */
     public static LivingEntity click(ClaudeEntity g, net.minecraft.world.phys.BlockHitResult at) { return click(g, g.getMainHandItem(), at); }
     public static LivingEntity click(ClaudeEntity g, ItemStack s, net.minecraft.world.phys.BlockHitResult at) {

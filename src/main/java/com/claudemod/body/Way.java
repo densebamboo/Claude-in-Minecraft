@@ -220,7 +220,7 @@ final class Way {
     List<BlockPos> all() { return end != null || blind || steps.values().stream().anyMatch(s -> s.c.kind == Kind.UNSEEN) ? null : steps.values().stream().map(Step::cell).toList(); }
     /** The fall that keeps him from a way nearer than this one leads; "": none. */
     String nearest(String how) { return " The nearest you'd get" + how + " is " + Job.xyz(near.cell()) + ", " + Math.round(Math.sqrt(goal.distToLowCornerSqr(near.x, near.y, near.z))) + " blocks from it"; }
-    String falls() { return least < left(end.x, end.y, end.z, end.c, stone) ? steep : ""; }
+    String falls() { return least < left(end.x, end.y, end.z, end.c, stone) ? drop() : ""; }
     boolean unseen() { return end != null && end.c.kind == Kind.UNSEEN; }
     /** The steps of it, the first where it set out; without the one he hasn't seen. */
     List<Step> steps() { List<Step> out = new ArrayList<>(); for (Step s = unseen() ? end.from : end; s != null; s = s.from) out.add(s); Collections.reverse(out); return out; }
@@ -232,16 +232,19 @@ final class Way {
     private boolean breath; private BlockPos tight;
     /** In water he lies flat only at a sprint: too hungry for one he stays upright, needs two high, and does a block in ten ticks. */
     private final boolean flat; private final double swim;
-    String none(boolean foot) {
+    String none(boolean foot) { return none(foot, null); }
+    /** why: what keeps his hand from it, seen from a spot. Near enough and still not done, it isn't the way that fails, and he hears that. (36 clicks by a point in three days: "no way there on foot: it's cut off from there", beside his own field, and it was the grass on top of it that took the click. Stage 3993) */
+    String none(boolean foot, java.util.function.Function<Vec3, String> why) {
         if (blind) return "of the spots you've seen round " + Job.xyz(goal) + ", none will do for it";
-        if (near.cell().equals(goal)) return "you'd get right to " + Job.xyz(goal) + ", but from no spot you'd get to does it work" + steep; // (`place` right where he stands, no room beside it: "no way there: bedrock is in the way", the one over his head, "the nearest you'd get is ..., 0 blocks from it")
+        if (near.cell().equals(goal)) return "you'd get right to " + Job.xyz(goal) + ", but from no spot you'd get to does it work" + drop(); // (`place` right where he stands, no room beside it: "no way there: bedrock is in the way", the one over his head, "the nearest you'd get is ..., 0 blocks from it")
+        double off = Math.sqrt(goal.distToLowCornerSqr(near.x, near.y, near.z)); if (ok != null && why != null && off <= within) { String w = why.apply(near.at()); return "you get as near as " + Job.xyz(near.cell()) + (off < 0.1 ? "" : ", " + Math.round(off) + " blocks from it") + ", but from no spot you've seen does it work" + (w.isEmpty() ? "" : ": from there " + w); }
         int dx = Integer.signum(goal.getX() - near.x), dz = Integer.signum(goal.getZ() - near.z); String what = null;
         Cell c = cell(goal.getX(), goal.getY(), goal.getZ());
         if (within < 1 && c.kind == Kind.SHUT) { BlockPos own = built(), at = own == null ? c.at : own; what = name(own == null ? c.why : state(own)) + (at.equals(goal) ? " fills that spot" : " is in the way at " + Job.xyz(at)) + (own == null ? "" : ", part of what " + Owners.work(g, own)); }
         else if (within < 1 && c.kind == Kind.AIR) what = "there's nothing to stand on at " + Job.xyz(goal);
         for (int[] d : new int[][] {{dx, 0}, {0, dz}, {dx, dz}}) for (int y = 0; y < 2 && what == null; y++) { Cell w = cell(near.x + d[0], near.y + y, near.z + d[1]); if (w.kind != Kind.SHUT || w.why == null) continue; BlockPos p = w.at; String stays = Body.stays(g, p); what = name(w.why) + " is in the way at " + Job.xyz(p) + (stays != null ? ", " + stays : holds(p) ? ", and it holds lava back" : ""); }
         for (int[] d : new int[][] {{dx, 0}, {0, dz}}) if (what == null && (d[0] != 0 || d[1] != 0) && cell(near.x + d[0], near.y, near.z + d[1]).kind == Kind.AIR) what = "the ground ends there, toward " + (near.x + d[0]) + " " + near.y + " " + (near.z + d[1]);
-        return "no way there " + (foot ? "on foot " : "") + "over what you've seen: " + (what == null ? "it's cut off from there" : what) + "." + nearest("") + (breath ? ". There's more under water, farther than one breath takes you there and back" : "") + (tight != null ? ". At " + Job.xyz(tight) + " the water is one block high: you'd fit through swimming flat, and for that you're too hungry" : "") + steep;
+        return "no way there " + (foot ? "on foot " : "") + "over what you've seen: " + (what == null ? "it's cut off from there" : what) + "." + nearest("") + (breath ? ". There's more under water, farther than one breath takes you there and back" : "") + (tight != null ? ". At " + Job.xyz(tight) + " the water is one block high: you'd fit through swimming flat, and for that you're too hungry" : "") + drop();
     }
     /** The block there as a stack of its item, with what a mod's keeps of its own that shows on it: its wood, its colour. (What an anvil wrote on it shows only in its window.) */
     static net.minecraft.world.item.ItemStack item(ClaudeEntity g, BlockPos p) {
@@ -493,9 +496,11 @@ final class Way {
     static double spare(ClaudeEntity g) { Reflex r = Body.of(g).reflex; return Math.max(0, r.has() - Math.max(0, r.below)); }
     private double spare() { return spare < 0 ? spare = spare(g) : spare; }
     private double sore; // (hurt before this way began)
-    double spare = -1; private double least = 1e9; private String steep = "";
+    double spare = -1; private double least = 1e9; private String steep = ""; private long foot;
+    /** Not one to where he gets anyway. (He stood at the foot of it, and heard of the drop from the hill beside him with every "no way there": 164 times in three days) */
+    private String drop() { Step s = steps.get(foot); return s != null && s.c.open() && s.c.kind != Kind.AIR ? "" : steep; }
     /** A fall he leaves out, for him to hear of: of all such the one that'd bring him nearest. */
-    private void steep(Step s, double deep, int x, int y, int z, Cell d, double all) { double to = left(x, y, z, d, stone); if (to < least && into == null) { least = to; steep = ". Your way leaves out the drop from " + Job.xyz(s.cell()) + " to " + x + " " + y + " " + z + ", " + Math.round(deep) + " deep: it would take " + Math.round(all) + " of your " + Math.round(body.reflex.has()) + " health"; } } // ("From ... it's 13 down to ..., and that fall takes 10 of your 20 health. You go on.": ten times in dragon run 7 he read that he'd take it, and stopped twice)
+    private void steep(Step s, double deep, int x, int y, int z, Cell d, double all) { double to = left(x, y, z, d, stone); if (to < least && into == null) { least = to; foot = BlockPos.asLong(x, y, z); steep = ". Your way leaves out the drop from " + Job.xyz(s.cell()) + " to " + x + " " + y + " " + z + ", " + Math.round(deep) + " deep: it would take " + Math.round(all) + " of your " + Math.round(body.reflex.has()) + " health"; } } // ("From ... it's 13 down to ..., and that fall takes 10 of your 20 health. You go on.": ten times in dragon run 7 he read that he'd take it, and stopped twice)
     /** Off an edge, down to what's under it: water at any depth, ground as deep as he can spare the health for. */
     private void down(Step s, int x, int z, double h, double ticks) {
         boolean by = Math.abs(x - me.getX()) <= 1 && Math.abs(z - me.getZ()) <= 1;

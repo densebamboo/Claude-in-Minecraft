@@ -191,7 +191,7 @@ final class WalkStages {
         fill(level, o.offset(0, 2, -2), o.offset(6, 2, 2), p); for (int z : new int[] {-2, 2}) fill(level, o.offset(0, 3, z), o.offset(6, 3, z), Blocks.OAK_FENCE.defaultBlockState().setValue(net.minecraft.world.level.block.FenceBlock.EAST, true).setValue(net.minecraft.world.level.block.FenceBlock.WEST, true)); fill(level, o.offset(3, 3, 0), o.offset(3, 5, 0), p);
         with.run(); if (sails) order(level, "sable assemble area " + MindStages.xyz(o.offset(0, 0, -2)) + " " + MindStages.xyz(o.offset(6, 5, 2)));
     }
-    private static void order(ServerLevel level, String what) { level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withLevel(level), what); }
+    static void order(ServerLevel level, String what) { level.getServer().getCommands().performPrefixedCommand(level.getServer().createCommandSourceStack().withLevel(level), what); }
     static boolean heard(String... all) { for (String s : all) if (!words.contains(s)) { ClaudeMod.LOGGER.info("[walk] not heard: {}; heard: {}", s, words); return false; } return true; }
     private static String f(double d) { return String.format(Locale.ROOT, "%.2f", d); }
 

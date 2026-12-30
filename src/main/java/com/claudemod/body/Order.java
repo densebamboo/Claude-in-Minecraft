@@ -47,6 +47,7 @@ final class Order {
     private int busy;
     /** Which block of a ship a cell in it means, by how they lay when he said it; null: nobody named one. */ java.util.function.BiPredicate<BlockPos, BlockPos> meant;
     /** The job's own word on top of his: what it can't do without; null: nothing. It only ever narrows his. */ Predicate<BlockPos> keeps;
+    /** What the job sets again by itself when he goes through it: a cell of the design he's building. null: nothing. */ Predicate<BlockPos> sets;
     void digs(ClaudeEntity g, BlockState s) {
         Job j = Job.on(g); if (this == NONE || this == BODY || with != null || j == null) return; ItemStack t = Dig.best(g, s); if (!t.isDamageableItem() || j.dug.contains(t.getItem())) return; double left = Body.of(g).left(); if (left < 0 ? ++busy < 60 : left < 100) return; j.dug.add(t.getItem());
         String also = Place.has(g).stream().filter(o -> o.isDamageableItem() && !o.is(t.getItem()) && o.getDestroySpeed(s) > 1 && Dig.gets(s, o) && !off(o) && !Body.of(g).reflex.spares(o)).map(o -> Job.id(o.getItem())).distinct().collect(Collectors.joining(" and your "));

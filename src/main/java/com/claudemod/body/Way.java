@@ -280,7 +280,7 @@ final class Way {
     static double hands(ClaudeEntity g, List<Step> way) { return way.stream().filter(s -> s.from != null && (s.c.dug || s.c.set)).mapToDouble(s -> Math.max(0, s.cost - s.risk - s.from.cost + s.from.risk - neat(g, s) - RUN)).sum(); }
     /** And of the rest that he can't see yet, once it goes into the rock. */
     double dark() { return unseen() && end.c.dug ? Math.max(0, left(end.x, end.y, end.z, end.c, stone - NEAT) - RUN * Math.sqrt(goal.distToLowCornerSqr(end.x, end.y, end.z))) : 0; }
-    private static double neat(ClaudeEntity g, Step s) { List<BlockPos> dug = s.c.dug && s.c.kind != Kind.UNSEEN ? inWay(g, s.from, s) : List.of(); return NEAT * ((s.c.set ? 1 : 0) + (s.c.dug && s.c.kind == Kind.UNSEEN ? 2 : dug.size())) + KEPT * dug.stream().filter(p -> kept(g, p)).count(); }
+    private static double neat(ClaudeEntity g, Step s) { List<BlockPos> dug = s.c.dug && s.c.kind != Kind.UNSEEN ? inWay(g, s.from, s) : List.of(); return NEAT * ((s.c.set ? 1 : 0) + (s.c.dug && s.c.kind == Kind.UNSEEN ? 2 : dug.size())) + dug.stream().mapToDouble(p -> hole(g, p)).sum(); }
 
     // ------------------------------------------------------------------ from one cell to the next
 
@@ -362,16 +362,17 @@ final class Way {
         long k = BlockPos.asLong(x, y, z); if (prices.containsKey(k)) return prices.get(k); BlockPos p = new BlockPos(x, y, z); double v = Double.POSITIVE_INFINITY;
         if (cell(x, y, z).kind == Kind.UNSEEN) v = stone; // (rock, for all he knows)
         else if (!cell(x, y, z).deck) { BlockState s = state(p); float hard = s.getDestroySpeed(l, p); int tool; boolean lava = harms(s) || holds(p);
-            if (!lava && shape(s, p).high == 0) v = 0; else if (!lava && hard >= 0 && !s.hasBlockEntity() && (tool = Dig.tool(g, s)) >= 0 && Body.stays(g, p) == null) v = Dig.ticks(g, s, hard, g.getInventory().getItem(tool)) + NEAT + (kept(g, p) ? KEPT : 0); }
+            if (!lava && shape(s, p).high == 0) v = 0; else if (!lava && hard >= 0 && !s.hasBlockEntity() && (tool = Dig.tool(g, s)) >= 0 && Body.stays(g, p) == null) v = Dig.ticks(g, s, hard, g.getInventory().getItem(tool)) + NEAT + hole(g, p); }
         prices.put(k, v); return v;
     }
     /** What of a building stands where he's to stand; null: nothing. */
     private BlockPos built() { return java.util.stream.Stream.of(goal, goal.above()).filter(p -> price(p.getX(), p.getY(), p.getZ()) > 0 && kept(g, p)).findFirst().orElse(null); }
-    /** Built, by him or by whomever, and not only to get on. */
-    static boolean kept(ClaudeEntity g, BlockPos p) { return Owners.work(g, p) != null; }
+    /** Built, by him or by whomever, and not only to get on; nor does the job he's on set it again. */
+    static boolean kept(ClaudeEntity g, BlockPos p) { var sets = Body.order(g).sets; return Owners.work(g, p) != null && (sets == null || !sets.test(p)); }
     static String names(ClaudeEntity g, List<BlockPos> at) { return at.stream().limit(4).map(p -> Job.id(g.level().getBlockState(p).getBlock().asItem()) + " at " + Job.xyz(p)).collect(java.util.stream.Collectors.joining(", ")) + (at.size() > 4 ? " and " + (at.size() - 4) + " more" : ""); }
-    /** What the hole costs him there, in ticks: to come back and close it. */
-    private static final double KEPT = 200;
+    /** What the hole costs him there, in ticks: to come back and close it; or only to set it again, when the job he's on does that by itself. (Main, 12-29 18:24: three slabs to go in a shed he had shut, and two blocks of its wall were dearer than seven of earth and his own floor, where nobody closed the hole. Stage 3175) */
+    private static final double KEPT = 200, AGAIN = 10;
+    private static double hole(ClaudeEntity g, BlockPos p) { return kept(g, p) ? KEPT : Owners.work(g, p) != null ? AGAIN : 0; }
     /** What a spot of a field costs him that he treads down, in ticks: to hoe and plant it again, and what had grown there. */
     static final double FIELD = 100;
     /** How surely his landing there treads a field to dirt, and what grows on it off: the game's own odds, how far he fell less half a block. */

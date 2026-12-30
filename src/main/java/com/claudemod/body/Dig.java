@@ -85,7 +85,7 @@ final class Dig implements Move {
         if (was != null && tool(g, s) < 0) return End.cant(none(g)); // (it broke, or he gave it away)
         if (how < 0) { var on = Harm.on(g, at, cell); if (on != null) return End.cant(Harm.stays(g, on, at, "the " + Way.name(s) + " at " + Job.xyz(cell))); }
         if (how < 0) return End.cant("the game doesn't let you break the " + Way.name(s) + " at " + Job.xyz(cell) + (Client.of(g).taken.isEmpty() ? "" : ": " + Client.of(g).taken));
-        boolean leaps = walk != null && !g.onGround() && !g.isInWater() && !g.onClimbable() || !g.onGround() && sees(g, low ? eyes(g, g.position()) : g.getEyePosition()) && swims(g, g.position()); // (his way there comes first: in the jump to set a block under himself he saw the ore, dug at it, came down on no block and began again, 103 times)
+        boolean leaps = walk != null && !g.onGround() && !g.isInWater() && !g.onClimbable() || !g.onGround() && sees(g, low ? eyes(g, g.position()) : g.getEyePosition()) && (walk == null ? swims(g, g.position()) : slow(g, g.position())); // (his way there comes first: in the jump to set a block under himself he saw the ore, dug at it, came down on no block and began again, 103 times)
         BlockHitResult h = leaps || walk != null && g.isInWater() && see(g, eyes(g, g.position())) == null /* (swimming flat he saw it, let go, and his eyes were a block higher: out of reach again, at every step of the dive) */ ? null : see(g, low ? eyes(g, g.position()) : g.getEyePosition());
         if ((was == null || s.getBlock() != was.getBlock()) && (h != null || !at.equals(cell) || Way.seen(g, at))) { String no = no(g, s); if (no != null) return s.isAir() && says ? End.done(no) : End.cant(no); if (was == null && wet(g)) { near = true; walk = null; } /* (now he knows what it is, and how long afloat) */ was = s; named = Way.name(g, at); slow(g); }
         if (careful && aside == null && walk == null && !Body.stands(g) && over(g) && Tidy.drops(g, cell)) return null; // (he comes down on it first. In the air he's on none, and he took the next one down as if he stood beside it: 12 deep; stage 3213)
@@ -124,7 +124,9 @@ final class Dig implements Move {
     /** afloat: he digs it so, there's no ground for it. deep: that's what kept him from it, here or at a spot he looked at. dry: at such a spot his head is in the air. */
     private boolean afloat, deep, dry, near = true, asked; private int dives, air, shy;
     private boolean wet(ClaudeEntity g) { return Direction.stream().anyMatch(d -> g.level().getFluidState(at.relative(d)).is(FluidTags.WATER)); }
-    private boolean swims(ClaudeEntity g, Vec3 v) { boolean d = !afloat && floats(g, v); deep |= d; dry |= d && !under(g, v); return d || dry && g.level().getFluidState(foot(v).above()).is(FluidTags.WATER) /* (his head under it he's no quicker, not even on the ground) */; }
+    private boolean swims(ClaudeEntity g, Vec3 v) { boolean d = !afloat && floats(g, v); deep |= d; dry |= d && !under(g, v); return slow(g, v); }
+    /** As he counts it now. On his way he learns nothing by it: his head came over the water once, and the ground he was on his way to wasn't good enough for him any more when he stood on it. */
+    private boolean slow(ClaudeEntity g, Vec3 v) { return !afloat && floats(g, v) || dry && g.level().getFluidState(foot(v).above()).is(FluidTags.WATER) /* (his head under it he's no quicker, not even on the ground) */; }
     /** That many ticks a block, as he is just now: his head under water, and afloat. */
     static double wets(ClaudeEntity g, double t) { return Math.max(t, (t - 6) / (g.isUnderWater() ? g.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED) : 1) * (g.onGround() || !g.isInWater() ? 1 : 5) + 6); }
     /** What it takes him afloat: a fifth of the pace, and with his head under a fifth of that. */

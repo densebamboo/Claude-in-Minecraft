@@ -129,10 +129,10 @@ public final class Walk implements Move {
     private int airs; private long airAt;
     private int airs(ClaudeEntity g) { for (int n = i + 1; n < path.size(); n++) if (path.get(n).air >= 300) return 1 + (int) Way.time(g, path.subList(0, n + 1), i); return 0; }
     private Way.Step gulp;
-    /** That cell, with air over it, where he waits till he has the breath for what comes next under water: on to the next air, or to the end and back. (To `Way` such a cell is a full breath. He only touched it with none left, and was under the ice again: drowned, run 7, 12-24 15:24:35) */
+    /** That cell, with air over it, where he waits till he has the breath for what comes next under water: on to the next air, or all he can hold. (To `Way` such a cell is a full breath. He only touched it with none left, and was under the ice again: drowned, run 7, 12-24 15:24:35) */
     private Way.Step breathes(ClaudeEntity g) {
         for (int n = i; n < Math.min(i + 3, path.size() - 1); n++) { Way.Step s = path.get(n); if (s.air < 300 || path.get(n + 1).air >= 300) continue; if (s == gulp || !Body.of(g).reflex.breathes()) return null;
-            int m = n + 1; while (m < path.size() - 1 && path.get(m).air < 300) m++; double need = (path.get(m).air < 300 ? 2 : 1) * Way.time(g, path.subList(0, m + 1), n) + 30;
+            int m = n + 1; while (m < path.size() - 1 && path.get(m).air < 300) m++; double need = path.get(m).air < 300 ? g.getMaxAirSupply() /* (no air at the end of it: all he can hold. With there and back and 1.5 s he was turned round three short of a fish, 8 s for nothing to save 1.5) */ : Way.time(g, path.subList(0, m + 1), n) + 30;
             if (g.getAirSupply() < Math.min(g.getMaxAirSupply(), Math.max(Reflex.HALF, need))) return s; gulp = s; }
         return null;
     }

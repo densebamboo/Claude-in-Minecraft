@@ -120,6 +120,8 @@ public final class Bestiary {
     public static double shotsPerS(ClaudeEntity g, EntityType<?> t, double dflt) { Kind k = of(g).get(id(t)); return k == null || k.gaps < 2 || k.gapS <= 0 ? dflt : k.gaps / k.gapS; }
     /** The share of its shots at him that hit him (four or more seen), else dflt. */
     public static double landed(ClaudeEntity g, EntityType<?> t, double dflt) { Kind k = of(g).get(id(t)); return k == null || k.shotsAt < 4 ? dflt : Math.min(1, (double) k.shotHits / k.shotsAt); }
+    /** The mean raw damage of this kind's blows that hit him, its shots left out; 0 with none on record. */
+    public static double blowHp(ClaudeEntity g, EntityType<?> t) { Kind k = of(g).get(id(t)); return k == null || k.hits <= k.shotHits ? 0 : (k.dmg - k.shotDmg) / (k.hits - k.shotHits); }
     /** The mean raw damage of this kind's shots that hit him; dflt with none on record. */
     public static double shotHp(ClaudeEntity g, EntityType<?> t, double dflt) { Kind k = of(g).get(id(t)); return k == null || k.shotHits == 0 ? dflt : k.shotDmg / k.shotHits; }
     /** What he has seen of this kind, for its card ("" when nothing). */

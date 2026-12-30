@@ -843,8 +843,8 @@ final class MindStages {
      * can't see them now", and in the same look the same person again, 9 s old, elsewhere). Going along with someone he can't get to (N37): 23 s on one spot and nobody told him; "Your hands were free already" to his `stop`.
      */
     private static boolean st2963(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        BlockPos o = scene(t, 56450, c, h, level, mock), over = o.offset(32, 0, 0); String who = mock[0].getGameProfile().getName();
-        if (t[0] == 10) { bad.clear(); at2 = -1; }
+        BlockPos o = scene(t, 56450, c, h, level, mock), over = o.offset(-5, 18, 0); String who = mock[0].getGameProfile().getName();
+        if (t[0] == 10) { bad.clear(); at2 = -1; com.claudemod.body.Body.test = true; }
         if (t[0] == 14) mock[0].teleportTo(level, o.getX() + 14.5, o.getY(), o.getZ() + 0.5, 90f, 0f);
         if (t[0] > 14 && t[0] < 50) c.getLookControl().setLookAt(mock[0]);
         if (t[0] == 20) lead(said -> said.contains("where am i") ? call("a1", "look", "") : said.contains("follow me") ? call("b1", "go", "\"to\":\"" + who + "\",\"follow\":true") : said.contains("wait there") ? call("c1", "stop", "") : "");
@@ -855,11 +855,15 @@ final class MindStages {
         if (t0 < 0 && all.contains("{a1}")) { t0 = t[0]; String look = all.substring(all.indexOf("{a1}"));
             if (!look.contains("name tag") || look.contains("0 s ago") || !look.contains(xyz(o.offset(18, 0, 0)).replace(" ", ", "))) bad.add("them behind a wall, as told to him: " + look); if (look.contains("player 1")) bad.add("the same person a second time: " + look);
             for (BlockPos q : BlockPos.betweenClosed(o.offset(8, 0, -8), o.offset(8, 5, 8))) level.setBlock(q, Blocks.AIR.defaultBlockState(), 2);
-            for (BlockPos q : BlockPos.betweenClosed(over.offset(-1, -1, -1), over.offset(1, -1, 1))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            for (BlockPos q : BlockPos.betweenClosed(over.offset(-1, -1, -1), over.offset(11, -1, 1))) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2);
+            for (BlockPos q : BlockPos.betweenClosed(o.offset(-3, 0, -3), o.offset(3, 3, 3))) if (Math.abs(q.getX() - o.getX()) == 3 || Math.abs(q.getZ() - o.getZ()) == 3 || q.getY() == o.getY() + 3) level.setBlock(q, Blocks.STONE.defaultBlockState(), 2); c.teleportTo(o.getX() + 0.5, o.getY(), o.getZ() + 0.5); // (a room without a door, and they're up over it)
             mock[0].teleportTo(level, over.getX() + 0.5, over.getY(), over.getZ() + 0.5, 90f, 0f); c.getInventory().clearContent(); }
         if (t0 > 0 && t[0] == t0 + 20) ChatListener.respond(mock[0], "follow me", false);
-        if (t0 > 0 && t[0] == t0 + 20 + 20 * 25) { if (!all.contains("aren't getting any closer to " + who)) bad.add("25 s along with someone over a gap he can't cross, and not a word of it; he's at " + xyz(c.blockPosition())); int n = all.split("aren't getting any closer", -1).length; if (n > 4) bad.add("told " + n + " times"); at2 = t[0]; ChatListener.respond(mock[0], "wait there", false); }
-        if (at2 > 0 && all.contains("{c1}")) { rules(); String end = all.substring(all.lastIndexOf("{c1}")); if (!end.contains("going along with " + who)) bad.add("what his stop ended, as told to him: " + end); ClaudeBodyTest.check(bad.isEmpty(), String.join(" | ", bad));
+        if (t0 > 0 && at2 < 0) c.getLookControl().setLookAt(mock[0]); // (up at their name tag, through the roof)
+        if (t0 > 0 && at2 < 0 && t[0] % 60 == 0) mock[0].teleportTo(level, over.getX() + (t[0] / 60 % 2) * 10 + 0.5, over.getY(), over.getZ() + 0.5, 90f, 0f); // (they walk about up there: with each eight blocks of theirs his count began anew, and he stood 48 s without a word of it; main, 12-29 22:49)
+        if (t0 > 0 && t[0] == t0 + 20 + 20 * 8 && !all.contains("a `go` to them without `follow` digs and builds")) bad.add("8 s in a room with no door, along with someone who walks about over it, and he isn't told what gets him there");
+        if (t0 > 0 && t[0] == t0 + 20 + 20 * 25) { if (!all.contains("aren't getting any closer to " + who)) bad.add("25 s along with someone he can't get to, and not a word of it; he's at " + xyz(c.blockPosition())); int n = all.split("aren't getting any closer", -1).length; if (n > 4) bad.add("told " + n + " times"); at2 = t[0]; ChatListener.respond(mock[0], "wait there", false); }
+        if (at2 > 0 && all.contains("{c1}")) { com.claudemod.body.Body.test = false; rules(); String end = all.substring(all.lastIndexOf("{c1}")); if (!end.contains("going along with " + who)) bad.add("what his stop ended, as told to him: " + end); ClaudeBodyTest.check(bad.isEmpty(), String.join(" | ", bad));
             done(stage, t, c, level, o, "a name tag through a wall is told as that, one place for one person; told he isn't getting any closer, and what his stop ended"); return true; }
         ClaudeBodyTest.check(t[0] < 90 + 20 * 60, "not through in a minute; " + c.currentTask + "; " + String.join(" | ", bad) + "; told: " + all);
         return true;

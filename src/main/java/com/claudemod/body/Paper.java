@@ -270,7 +270,7 @@ public final class Paper {
 
     /** A call into what the server has too. */
     private Object real(Object on, String owner, String name, String desc, Object[] a) { return real(on, owner, name, desc, a, on == null || w.his(on)); }
-    /** Lists and the like: his own may well hold what's the server's. */ static final String LIB = "(java|com/google/common|it/unimi|kotlin/collections)/.*";
+    /** Lists and the like: his own may well hold what's the server's. */ static final String LIB = "(java|sun|jdk|com/google/common|it/unimi|kotlin/collections)/.*";
     private Object real(Object on, String owner, String name, String desc, Object[] a, boolean made) { Object r = ask(on, owner, name, desc, a, made); return r == NO ? w.none(Type.getReturnType(desc)) : r; }
     /** What the server's code couldn't do, for want of what only a player's game has: a method, and whose. That's so as long as the server runs, and Java would look for the class anew each time, an ERROR in the server's log for each. */
     private static final Set<Object> LACKS = java.util.concurrent.ConcurrentHashMap.newKeySet();

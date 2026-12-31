@@ -121,6 +121,35 @@ public final class Knowledge {
         for (Registry<?> r : List.of(BuiltInRegistries.ITEM, BuiltInRegistries.BLOCK, BuiltInRegistries.ENTITY_TYPE)) for (ResourceLocation k : r.keySet()) if (k.getPath().contains(t) && !out.contains(id(k)) && out.size() < 8) out.add(id(k));
         return out.isEmpty() ? "" : " (names with that in them: " + String.join(", ", out) + ")";
     }
+    /** Every item, every block and creature that is none, of any mod and the game's own. */
+    private static java.util.stream.Stream<ResourceLocation> things() { return java.util.stream.Stream.of(BuiltInRegistries.ITEM, BuiltInRegistries.BLOCK, BuiltInRegistries.ENTITY_TYPE).flatMap(r -> r.keySet().stream()).distinct(); }
+    /** Those names, short and none left out: what comes in the game's colours, woods or metals, or in the mod's own, stands once with its kinds. What goes before a name counts as such a kind where at least four ends take it that take six and more others. (165 mods' 20,700 things are 83,000 tokens that way; a page of one is some hundred) */
+    public static List<String> folded(java.util.Collection<String> names) {
+        Set<String> all = new java.util.TreeSet<>(); for (String n : names) all.add(n.replace('/', '_')); Map<String, Set<String>> ends = new HashMap<>(), fronts = new HashMap<>();
+        for (String n : java.util.stream.Stream.concat(all.stream(), things().filter(Knowledge::vanilla).map(ResourceLocation::getPath)).toList()) for (int i = n.indexOf('_'); i > 0; i = n.indexOf('_', i + 1)) { String a = n.substring(0, i), z = n.substring(i + 1); ends.computeIfAbsent(a, k -> new HashSet<>()).add(z); fronts.computeIfAbsent(z, k -> new HashSet<>()).add(a); }
+        Map<String, List<String>> kinds = new java.util.TreeMap<>(); Set<String> out = new java.util.TreeSet<>();
+        for (String n : all) { String end = null; for (int i = n.lastIndexOf('_'); i > 0 && end == null; i = n.lastIndexOf('_', i - 1)) if (ends.get(n.substring(0, i)).stream().filter(z -> fronts.get(z).size() >= 6).count() >= 4) end = n.substring(i + 1); if (end == null) out.add(n); else kinds.computeIfAbsent(end, k -> new ArrayList<>()).add(n.substring(0, n.length() - end.length() - 1)); }
+        kinds.forEach((z, l) -> { if (l.size() == 1) { out.add(l.get(0) + "_" + z); return; } if (out.remove(z)) l.add(0, "plain"); out.add(z + (l.size() > 5 ? " (" + l.size() + " kinds)" : " (" + String.join(", ", l) + ")")); }); return List.copyOf(out);
+    }
+    private static String cut(String list, int max) { int i = list.length() <= max ? -1 : list.lastIndexOf(", ", max); return i < 0 ? list : list.substring(0, i) + ", and " + (list.substring(i + 2).split(", ").length) + " more: `know` with the mod's name and a word (its name and \"wheel\") shows those of that word"; }
+    /** All that has each of those words in its id or on its label, by mod, as a recipe viewer's search has it. Nothing has them all: what has at least half of them, and which it hasn't, so one wrong word hides nothing. "" for nothing. */
+    static String having(List<String> words) {
+        var lang = net.minecraft.locale.Language.getInstance(); Map<List<String>, Map<String, List<String>>> by = new HashMap<>(); var w = words.stream().map(x -> x.toLowerCase(java.util.Locale.ROOT)).toList(); if (w.stream().allMatch(x -> x.length() < 3)) return "";
+        things().forEach(k -> { String is = (k + " " + lang.getOrDefault(k.toLanguageKey("item"), "") + " " + lang.getOrDefault(k.toLanguageKey("block"), "") + " " + lang.getOrDefault(k.toLanguageKey("entity"), "")).toLowerCase(java.util.Locale.ROOT); var not = w.stream().filter(x -> !is.contains(x)).toList();
+            if (not.size() * 2 <= w.size()) by.computeIfAbsent(not, x -> new java.util.TreeMap<>()).computeIfAbsent(k.getNamespace(), x -> new ArrayList<>()).add(k.getPath()); });
+        var all = by.get(List.<String>of()); if (all != null) return "Everything with that in its name: " + cut(listed(all), 4000) + ".";
+        var near = by.keySet().stream().filter(not -> by.keySet().stream().noneMatch(x -> x.size() < not.size() && not.containsAll(x)) && by.get(not).values().stream().mapToInt(List::size).sum() <= 40).sorted(java.util.Comparator.comparingInt((List<String> not) -> not.size()).thenComparing(Object::toString)).limit(4).map(not -> "without \"" + String.join(" ", not) + "\": " + listed(by.get(not))).toList();
+        return near.isEmpty() ? "" : "Nothing has all of that in its name; " + String.join("; ", near) + ".";
+    }
+    private static String listed(Map<String, List<String>> by) { return String.join("; ", by.entrySet().stream().map(e -> e.getKey() + ": " + String.join(", ", folded(e.getValue()))).toList()); }
+    /** What else goes by a word of that thing's name, where that's a dozen at most: "ingot" says nothing, "saw" leads to a better one. (Main, 12-31: he looked up the one he knew, and nothing there told of its bigger cousin he had been asked for. Stage 3983) */
+    static String near(String asked) {
+        var m = RECIPES.matcher(asked.strip().toLowerCase(java.util.Locale.ROOT)); Item i = item((m.matches() ? m.group(2).strip() : asked).replace(' ', '_')); if (i == null) return ""; var id = BuiltInRegistries.ITEM.getKey(i); Set<String> out = new LinkedHashSet<>();
+        for (String w : id.getPath().split("[_/]")) { if (w.length() < 4) continue; var l = things().filter(k -> !k.equals(id) && ("_" + k.getPath().replace('/', '_') + "_").contains("_" + w + "_")).limit(13).map(Knowledge::id).toList(); if (l.size() < 13) out.addAll(l); }
+        return out.isEmpty() ? "" : " Near it by name: " + String.join(", ", out) + ".";
+    }
+    /** For his instructions: which mods there are. Without it he only knew of those he ran into. */
+    public static String present() { var s = net.neoforged.neoforge.server.ServerLifecycleHooks.getCurrentServer(); String ids = s == null ? "" : modIds(s); return ids.isEmpty() ? "" : "- The mods here that bring things of their own (`know` and one of these is its page, with every thing it has; `know` and a word is every thing with that in its name): " + ids + ".\n"; }
     public static Item item(String name) { var all = itemsNamed(name); return all.isEmpty() ? null : all.get(0); }
     public static Block block(String name) { var all = blocksNamed(name); return all.isEmpty() ? null : all.get(0); }
     public static EntityType<?> entity(String name) { return find(BuiltInRegistries.ENTITY_TYPE, name); }
@@ -196,6 +225,7 @@ public final class Knowledge {
      * in a vanilla game. The user 12-20: "he should know what mods are in the game" - so the planner brings its own knowledge of a mod
      * it recognises, at no extra call (it rides in the cached system prompt).
      */
+    /** Those mods, each with how many things. */ public static Map<String, Integer> mods(net.minecraft.server.MinecraftServer server) { roster(server); Map<String, Integer> n = new java.util.TreeMap<>(); rosterN.forEach((k, v) -> n.put(k, v[0] + v[1] + v[2])); return n; }
     /** Just the ids of the mods with things of their own in this game. */
     public static String modIds(net.minecraft.server.MinecraftServer server) { roster(server); return String.join(", ", rosterN.keySet()); }
     public static String roster(net.minecraft.server.MinecraftServer server) {
@@ -243,7 +273,7 @@ public final class Knowledge {
         return hit.isEmpty() ? "" : "Mods here with some of those words in their name or their own words: " + String.join("; ", hit.entrySet().stream().sorted((a, b) -> Double.compare(b.getValue(), a.getValue())).limit(5).map(e -> named(e.getKey(), 140)).toList()) + " (\"code of\" and its id shows how one goes about it)";
     }
     /** The id of the mod of that id or name; null: none. */
-    static String modNamed(String name) {
+    public static String modNamed(String name) {
         String want = name.trim().toLowerCase(java.util.Locale.ROOT).replace(' ', '_'); if (rosterN.containsKey(want)) return want;
         return net.neoforged.fml.ModList.get().getMods().stream().filter(m -> !Set.of("minecraft", ClaudeMod.MODID).contains(m.getModId())).filter(m -> m.getModId().equals(want) || m.getDisplayName().toLowerCase(java.util.Locale.ROOT).replace(' ', '_').equals(want)).map(m -> m.getModId()).findFirst().orElse(null);
     }
@@ -261,6 +291,7 @@ public final class Knowledge {
         List<String> gear = new ArrayList<>(); for (var e : BuiltInRegistries.ITEM.entrySet()) { if (!e.getKey().location().getNamespace().equals(nsF) || gear.size() >= 15) continue; boolean[] g0 = {false}; new ItemStack(e.getValue()).getAttributeModifiers().forEach(net.minecraft.world.entity.EquipmentSlot.MAINHAND, (a, m) -> g0[0] |= a.is(Attributes.ATTACK_DAMAGE)); for (var sl : new net.minecraft.world.entity.EquipmentSlot[] {net.minecraft.world.entity.EquipmentSlot.HEAD, net.minecraft.world.entity.EquipmentSlot.CHEST, net.minecraft.world.entity.EquipmentSlot.LEGS, net.minecraft.world.entity.EquipmentSlot.FEET}) new ItemStack(e.getValue()).getAttributeModifiers().forEach(sl, (a, m) -> g0[0] |= a.is(Attributes.ARMOR)); if (g0[0]) gear.add(e.getKey().location().getPath()); }
         if (!gear.isEmpty()) sb.append(" Weapons, tools and armor: ").append(String.join(", ", gear)).append(rosterN.get(ns)[1] > 0 ? " (some of them)" : "").append(".");
         List<String> dims = new ArrayList<>(); for (var k : level.getServer().levelKeys()) if (k.location().getNamespace().equals(ns)) dims.add(k.location().getPath()); if (!dims.isEmpty()) sb.append(" Dimensions: ").append(String.join(", ", dims)).append(".");
+        String every = String.join(", ", folded(things().filter(k -> k.getNamespace().equals(nsF)).map(ResourceLocation::getPath).toList())); if (!every.isEmpty()) sb.append(" Everything it has, by name (the kinds of one thing together): ").append(cut(every, 9000)).append(".");
         sb.append(" look_up <any of its things> gives that one's card.");
         return sb.toString();
     }

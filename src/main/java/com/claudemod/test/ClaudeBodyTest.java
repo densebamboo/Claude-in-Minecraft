@@ -11517,7 +11517,7 @@ public final class ClaudeBodyTest {
             case 2026, 3044, 3045: return WorkStages.run(stage, t, c, h, level, mock); // (his mine past what somebody built; his crafts)
             case 3131: return Cross.run(stage, t, c, h, level, mock); // (two things at once: never in the gate either)
             case 3130: return Course.run(stage, t, c, h, level, mock); // (the course against the clock: never in the gate)
-            case 3210, 3211, 3212, 3213, 3214, 3215, 3216, 3218, 3220, 3221, 3537, 3607, 3609, 3611, 3619, 3620: return WalkStages.run(stage, t, c, h, level, mock); // (the new body, com.claudemod.body)
+            case 3210, 3211, 3212, 3213, 3214, 3215, 3216, 3218, 3220, 3221, 3537, 3607, 3609, 3611, 3619, 3620, 3982: return WalkStages.run(stage, t, c, h, level, mock); // (the new body, com.claudemod.body)
             case 2034, 2036, 2037, 2038, 2040, 3374: return EyesStages.run(stage, t, c, h, level, mock); // (his eyes, and what he is told of what is round him)
             case 3544: return BodyFightStages.run(stage, t, c, h, level, mock);
             case 3178: return ShutStages.run(stage, t, c, h, level, mock);
@@ -11788,7 +11788,7 @@ public final class ClaudeBodyTest {
             case 3434: case 3435: case 3436: case 3437: return KeyStages.run(stage, t, c, h, level, mock);
             case 3450: return HalfStages.run(stage, t, c, h, level, mock);
             case 3438: return KeyStages.st3438(stage, t); case 3439: case 3449: case 3520: case 3521: case 3522: case 3523: case 3551: case 3552: case 3553: case 3554: case 3572: case 3583: case 3584: case 3585: case 3587: return KeyStages.run(stage, t, c, h, level, mock); case 3550: return KeyStages.hangs(stage, t, level);
-            case 3985: case 3997: case 3574: case 2887: case 2888: case 2936: case 3224: case 3225: case 3226: return ShownStages.run(stage, t, c, h, level, mock);
+            case 3983: case 3985: case 3997: case 3574: case 2887: case 2888: case 2936: case 3224: case 3225: case 3226: return ShownStages.run(stage, t, c, h, level, mock);
             case 2863: case 2864: case 2865: case 2866: case 2867: return GuardStages.run(stage[0], stage, t, c, h, level, mock);
             case 3116: return PackTry.st3116(stage, t, c, h, level, mock);
             case 3132: return Told.st3132(stage, t, c, h, level, mock);
@@ -11797,6 +11797,7 @@ public final class ClaudeBodyTest {
             case 3568: case 3569: case 3573: case 3575: case 3564: case 3565: case 3566: case 3567: case 3558: case 3559: case 3560: case 3561: case 3988: case 3990: case 3993: case 3992: case 3112: case 3113: case 3114: case 3115: case 3129: case 3378: case 3379: case 3380: case 3381: case 3382: case 3455: case 3460: case 3461: case 3462: case 3463: case 3464: case 3465: case 3466: case 3467: case 3468: case 3469: case 3470: case 3472: case 3473: case 3474: case 3476: case 3477: case 3478: case 3479: case 3496: case 3497: case 3487: case 3489: case 3499: case 3502: case 3503: case 3507: case 3504: case 3534: return PackTry.run(stage[0], stage, t, c, h, level, mock);
             case 3136: return Told.st3136(stage, t, c, h, level, mock);
             case 3137: return Told.st3137(stage, t, c, h, level, mock);
+            case 3984: return Told.st3984(stage, t, c, h, level, mock);
             case 3986: return Told.st3986(stage, t, c, h, level, mock);
             case 3579: return Told.st3579(stage, t, c, h, level, mock); case 3577: return Told.st3577(stage, t, c, h, level, mock);
             case 3588: return UnderStages.run(stage, t, c, h, level, mock); case 3600: case 3601: case 3602: return WayStages.run(stage, t, c, h, level, mock);

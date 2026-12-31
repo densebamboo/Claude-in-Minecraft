@@ -17,7 +17,7 @@ public final class ShownStages {
     private ShownStages() {}
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        return switch (stage[0]) { case 3985 -> st3985(stage, t, c, h, level, mock); case 3574 -> st3574(stage, t, level); case 3997 -> st3997(stage, t, c, h, level, mock); case 2887 -> st2887(stage, t, c, h, level, mock); case 2888 -> st2888(stage, t, c, h, level, mock); case 2936 -> st2936(stage, t, c, h, level, mock); case 3224 -> st3224(stage, t, c, h, level, mock); case 3225 -> st3225(stage, t, c, h, level, mock); case 3226 -> st3226(stage, t, c, h, level, mock); default -> throw new IllegalStateException("no stage " + stage[0]); };
+        return switch (stage[0]) { case 3983 -> st3983(stage, t, c, h, level, mock); case 3985 -> st3985(stage, t, c, h, level, mock); case 3574 -> st3574(stage, t, level); case 3997 -> st3997(stage, t, c, h, level, mock); case 2887 -> st2887(stage, t, c, h, level, mock); case 2888 -> st2888(stage, t, c, h, level, mock); case 2936 -> st2936(stage, t, c, h, level, mock); case 3224 -> st3224(stage, t, c, h, level, mock); case 3225 -> st3225(stage, t, c, h, level, mock); case 3226 -> st3226(stage, t, c, h, level, mock); default -> throw new IllegalStateException("no stage " + stage[0]); };
     }
 
     /** Stage 3574 (main, 12-26 07:27: 6.4 s in one tick, the server fetching the land a structure begins in, for a corner of it that he saw): one that begins in land that isn't in isn't asked for, nothing is ordered for it, and once that land is in it's there. */
@@ -134,6 +134,21 @@ public final class ShownStages {
         CompanionStages.check(dust.contains(" Under its name with the mouse on it: Sells for 12."), "what it sells for, after " + at + " ticks: " + dust); CompanionStages.check(three.contains("Sells for 36."), "three of them on him: " + three); CompanionStages.check(dearer.contains("Sells for 54."), "the price went up by half since, and his side was told: " + dearer);
         CompanionStages.check(hammer.contains("Two blows a plate") && !hammer.contains("Shift"), "what stands there with Shift held: " + hammer); CompanionStages.check(!stick.contains("with the mouse on it"), "nothing stands under it: " + stick);
         MindStages.done(stage, t, c, level, o, "what stands under a thing's name on a player's screen he reads too, from tick " + at); return true;
+    }
+
+    /** Stage 3983 (main, 12-31, the user: no chance about what he finds in a pack): a mod's page has every thing it brings, none left out; a word brings up all that has it in its name; and with how a thing is made he sees, once, what else goes by a word of its name. */
+    private static boolean st3983(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) com.claudemod.body.Body.test = true; BlockPos o = MindStages.scene(t, 54950, c, h, level, mock); if (t[0] < 20) return true; if (t[0] == 20) MindStages.lead(said -> ""); if (t[0] < 40) return true;
+        String page = know(c, "othermod"), all = page.substring(page.indexOf("Everything it has") + 1); var lost = new java.util.ArrayList<String>(); int n = 0;
+        for (var r : java.util.List.of(net.minecraft.core.registries.BuiltInRegistries.ITEM, net.minecraft.core.registries.BuiltInRegistries.BLOCK, net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE)) for (var k : r.keySet()) if (k.getNamespace().equals("othermod")) { n++; if (!(" " + all).matches("(?s).*[ (]" + k.getPath() + "[,. )].*")) lost.add(k.getPath()); }
+        CompanionStages.check(page.contains("Everything it has") && lost.isEmpty(), "of " + n + " things its page hasn't " + lost + ": " + page);
+        var short1 = com.claudemod.director.Knowledge.folded(java.util.List.of("white_lamp", "black_lamp", "red_lamp", "blue_lamp", "green_lamp", "pink_lamp", "iron_plate", "golden_plate", "plate", "hand_saw", "saw_wheel", "large_saw_wheel", "stone_mill"));
+        CompanionStages.check(short1.equals(java.util.List.of("hand_saw", "lamp (6 kinds)", "large_saw_wheel", "plate (plain, golden, iron)", "saw_wheel", "stone_mill")), "written short: " + short1);
+        String word = know(c, "trapdoor"), way = know(c, "ways to make ruby hammer"), again = know(c, "ways to make ruby hammer"), wrong = know(c, "minecraft ruby plate"); com.claudemod.body.Body.test = false;
+        CompanionStages.check(wrong.contains("without \"minecraft\": othermod: ruby_plate"), "one word of it wrong: " + wrong); // (he looked for a gearbox by the wrong one of two mods they had named together, and was told of neither)
+        CompanionStages.check(word.contains("trapdoor (") && word.contains(" kinds)"), "all with that word: " + word);
+        CompanionStages.check(way.contains("Near it by name: ") && way.contains("othermod:ruby_plate") && !again.contains("Near it by name"), "beside how it's made: " + way + " | and again: " + again);
+        MindStages.done(stage, t, c, level, o, n + " things on the mod's page in " + page.length() + " letters; by a word: " + word); return true;
     }
 
     private static String know(ClaudeEntity c, String about) { String r = Hands.lookUp(c, new Skills.Step("look_up", about, 1)); return r == null ? "" : r; }

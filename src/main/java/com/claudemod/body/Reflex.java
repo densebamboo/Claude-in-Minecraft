@@ -811,10 +811,13 @@ public final class Reflex {
     private final java.util.Map<net.minecraft.world.item.Item, Boolean> raw = new java.util.HashMap<>();
     /** Hungry and nothing on him: a bite of what fits best and does nothing else. */
     private void meal(Keys k) {
-        if (k.walk.lengthSqr() > 1e-6 || k.jump) for (int i = 0; i < 8; i++) if (!Fight.ground(p, p.position().add(Vec3.directionFromRotation(0, i * 45).scale(1.5)))) return; // (on his way past a drop or lava: no leap reaches at a fifth of his pace. He eats before it or after)
+        boolean bites = meal != null && meal == Body.of(p).keys && p.isUsingItem(), wet = p.isInWater(), drop = false; // (what he has begun to eat he finishes, before his next leap, block or dig: each let go of it, and he began anew in mid-air, where no leap reaches at a fifth of his pace: 57 s in a hole, one carrot. Stage 3982)
+        if (!bites && !p.onGround() && !wet && !p.isPassenger() && !p.onClimbable()) return;
+        if (k.walk.lengthSqr() > 1e-6 || k.jump) for (int i = 0; i < 8; i++) drop |= !Fight.ground(p, p.position().add(Vec3.directionFromRotation(0, i * 45).scale(1.5))); if (drop && !bites) return; // (on his way past a drop or lava: he eats before it or after)
         var she = sits(); if (she != null && flat(she, p.position()) < 9.5) return; // (her head comes round to him in a second: he ate under it, "nothing is on you"; speedrun 12-26, death 16, stage 3541)
-        if (!eats || Window.up(p) || k.use != null || k.hit != null || k.exact || p.getFoodData().getFoodLevel() >= (p.fishing == null ? 20 : 7) /* (his line is gone once his rod leaves his hand: down to six before that) */) return; int best = meal(false);
-        if (best < 0) return; int in = p.getInventory().selected; if (returns < 0 && best != in) returns = best > 8 ? best : in; k.slot = best; k.use = InteractionHand.MAIN_HAND; k.work = null; meal = k; fed = p.getFoodData().getFoodLevel(); because("you're hungry and nothing is on you, so you eat"); told.add(does); // (what he ate he's told as it's down)
+        if (!eats || Window.up(p) || k.use != null || k.hit != null || !bites && (k.exact || p.getFoodData().getFoodLevel() >= (p.fishing == null ? 20 : 7)) /* (his line is gone once his rod leaves his hand: down to six before that) */) return; int in = p.getInventory().selected, best = bites ? in : meal(false);
+        if (best < 0) return; if (returns < 0 && best != in) returns = best > 8 ? best : in; if (p.onGround() && !wet && (k.jump || bites && (drop || k.exact))) { k.walk = Vec3.ZERO; k.jump = false; } if (k.exact) { k.exact = false; k.look = null; }
+        k.slot = best; k.use = InteractionHand.MAIN_HAND; k.work = null; meal = k; fed = p.getFoodData().getFoodLevel(); because("you're hungry and nothing is on you, so you eat"); told.add(does); // (what he ate he's told as it's down)
     }
     /** The key that puts into his hand again what his body's own meal took out of it; -1: nothing to put back. */ int returns = -1;
     /** That meal is down, or something came of his own: his hand is as he left it. (He called for a click with what he held, and it went out with a steak: his body had begun to eat a moment before.) */

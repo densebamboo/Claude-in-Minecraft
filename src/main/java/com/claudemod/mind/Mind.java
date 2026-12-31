@@ -119,6 +119,7 @@ public final class Mind {
         if (at != null && (at.startsWith("the ") || at.startsWith("a block at "))) { var q = BOX.matcher(at); if (q.find()) said.add(new Note("day " + (c.level().getDayTime() / 24000 + 1) + ", " + who + ", looking at " + at + ": \"" + esc(words) + "\"", net.minecraft.core.GlobalPos.of(c.level().dimension(), corner(q, 1)), false)); }
         boolean his = meant == null || meant.wakes(c); m.turn(from.getUUID(), null); m.person |= his; m.event(who + (from == c.owner() ? ", who you're with," : "") + (at == null ? "" : (from == c.owner() ? " " : ", ") + "looking at " + at + ",") + (tag == null ? "" : " (you see only " + tag + ")") + " says" + (directed ? " to you" : meant != null ? meant.says(c) : "") + ": \"" + esc(words) + "\"", from instanceof ClaudeEntity ? named(words) : his && wakes(from)); if (!(from instanceof ClaudeEntity) && (meant == null || meant.wakes(c) && !meant.shared(c))) theirs = 0; // (words for all of them gave each the whole count again: 691 lines of theirs in 99 minutes, 12-28)
         String mine = his && !(from instanceof ClaudeEntity) ? m.about(words) : ""; if (!mine.isEmpty()) m.event("[list] On your list, about something " + who + " just named: " + mine + ".", false);
+        String thing = his && !(from instanceof ClaudeEntity) ? m.called(words) : ""; if (!thing.isEmpty()) m.event("[game] By the very name " + who + " just used there's something here you've never looked into: " + thing + ".", false);
         String no = m.talk().gone(); if (no != null) from.sendSystemMessage(Component.literal(g(c) + " can't think or answer " + no + ".").withStyle(net.minecraft.ChatFormatting.GRAY));
     }
     /** How often another of his kind has woken him since a person last spoke: two of them, each with a last word to the other's, would never end. One of them is forgotten each minute: with a person who only watches, they'd all be deaf to each other after the sixth. */
@@ -349,16 +350,19 @@ public final class Mind {
     /** What he has asked `know` about. */
     private final Set<String> asked = new HashSet<>();
     void asked(String about) {
-        String k = about.trim().toLowerCase(java.util.Locale.ROOT).replace(' ', '_'); asked.add(k); var e = com.claudemod.director.Knowledge.entity(k); if (e != null) asked.add(com.claudemod.director.Knowledge.id(e));
+        String k = about.trim().toLowerCase(java.util.Locale.ROOT).replace(' ', '_'); asked.add(k); String mod = com.claudemod.director.Knowledge.modNamed(k); if (mod != null) asked.add(mod); var e = com.claudemod.director.Knowledge.entity(k); if (e != null) asked.add(com.claudemod.director.Knowledge.id(e));
         com.claudemod.director.Knowledge.itemsNamed(about).forEach(i -> asked.add(Job.id(i))); com.claudemod.director.Knowledge.blocksNamed(about).forEach(b -> asked.add(com.claudemod.director.Knowledge.id(b))); if (k.equals("this_place")) for (Place p : places()) if (p.at.closerThan(g.blockPosition(), 64)) asked.add(p.what);
     }
+    /** What stands near that thing by name, the first time he asks about it. */
+    public String near(String about, java.util.function.UnaryOperator<String> of) { return !com.claudemod.body.Body.on() || !hinted.add("near " + about.replaceFirst("(?i)^.*\\b(?:make|get|craft|of|for)\\s+", "").toLowerCase(Locale.ROOT).replace(' ', '_').replaceFirst("^[a-z0-9_.-]+:", "")) ? "" : of.apply(about); }
     /** From mods, met and never asked about: what's on him, and a few of the blocks, the creatures and people, and the places he saw. (12-28: 306 kinds seen on main and 56 looked up; on the bots' server one of the 32 to 49 each) */
     public String strange() {
         Set<String> on = new java.util.LinkedHashSet<>(), blocks = new java.util.LinkedHashSet<>(), who = new java.util.LinkedHashSet<>(), where = new java.util.LinkedHashSet<>(); for (var s : g.getInventory().items) if (!s.isEmpty()) on.add(Job.id(s.getItem()));
         kinds.values().forEach(m -> m.keySet().forEach(b -> blocks.add(com.claudemod.director.Knowledge.id(b)))); met.keySet().forEach(t -> who.add(com.claudemod.director.Knowledge.id(t))); places.values().forEach(l -> l.forEach(p -> { if (!p.his) where.add(p.what); })); blocks.removeAll(on);
         List<String> all = new ArrayList<>(); String[] as = {"on you", "blocks", "creatures and people", "places"}; int n = 0;
         for (var l : List.of(on, blocks, who, where)) { List<String> few = new ArrayList<>(l.stream().filter(k -> k.contains(":") && !asked.contains(k) && !asked.contains(k.substring(k.indexOf(':') + 1))).toList()); if (l != on) java.util.Collections.shuffle(few); if (!few.isEmpty()) all.add(as[n] + " " + String.join(", ", few.stream().limit(3).toList())); n++; }
-        return all.isEmpty() ? "" : " From mods, met and never looked into: " + String.join("; ", all) + ".";
+        var pages = com.claudemod.director.Knowledge.mods(g.getServer()).entrySet().stream().filter(e -> !asked.contains(e.getKey())).sorted(java.util.Comparator.<java.util.Map.Entry<String, Integer>>comparingLong(e -> -java.util.stream.Stream.concat(on.stream(), blocks.stream()).filter(k -> k.startsWith(e.getKey() + ":")).count()).thenComparing(e -> -e.getValue())).map(java.util.Map.Entry::getKey).toList(); // (the one he meets most of comes first, so he gets through all of them, and none by luck: 12-31)
+        return (all.isEmpty() ? "" : " From mods, met and never looked into: " + String.join("; ", all) + ".") + (pages.isEmpty() ? "" : " Mods whose page you've never read: " + pages.size() + ", next " + String.join(", ", pages.stream().limit(3).toList()) + ".");
     }
     private String worth(net.minecraft.world.level.block.Block k) { String s = com.claudemod.director.Knowledge.gearOf(g.serverLevel(), k); return s.isEmpty() ? "" : " (" + s + ")"; }
     /** Kinds he has had on him since he sat down: a mod's material that's new among them he hears the worth of once, as a player reads it off the recipes his game shows him. */
@@ -423,6 +427,19 @@ public final class Mind {
         var l = new java.util.HashSet<String>(); for (String w : words.toLowerCase(Locale.ROOT).split("[^a-z]+")) if (w.length() > 4 && names.contains(one(w))) l.add(one(w)); return l;
     }
     private static String one(String w) { return w.endsWith("s") ? w.substring(0, w.length() - 1) : w; }
+    /** What mods have by a name in it, all of that name's words (two at least), that he never asked `know` about: once each. (Main, 12-31: they asked for a thing he'd never met; he took its name for a nickname of another, and it took them four times. Stage 3984) shortcut: a name of one word stays out, half of those are everyday words. */
+    private String called(String words) {
+        if (full == null) { long from = System.nanoTime(); var all = new java.util.HashMap<String, Set<String>>(); var old = new java.util.HashSet<String>(); var lang = net.minecraft.locale.Language.getInstance();
+            for (var r : java.util.Map.of("item", net.minecraft.core.registries.BuiltInRegistries.ITEM, "block", net.minecraft.core.registries.BuiltInRegistries.BLOCK, "entity", net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE).entrySet()) for (var id : r.getValue().keySet())
+                for (String n : List.of(bare(id.getPath()), bare(lang.getOrDefault(id.toLanguageKey(r.getKey()), "")))) if (id.getNamespace().equals("minecraft")) old.add(n); else if (n.contains(" ")) all.computeIfAbsent(n, k -> new java.util.TreeSet<>()).add(id.toString());
+            all.keySet().removeAll(old); full = all; com.claudemod.ClaudeMod.LOGGER.info("[Claude mind] {} names of mods' things, read in {} ms (Mind.called)", all.size(), (System.nanoTime() - from) / 1_000_000); }
+        String[] w = bare(words).split(" "); var l = new java.util.LinkedHashSet<String>();
+        for (int i = 0; i < w.length; i++) for (int n = Math.min(6, w.length - i); n > 1; n--) { String k = String.join(" ", java.util.Arrays.copyOfRange(w, i, i + n)); var ids = full.get(k); if (ids == null) continue;
+            i += n - 1; if (ids.stream().noneMatch(id -> asked.contains(id) || asked.contains(id.substring(id.indexOf(':') + 1))) && hinted.add(k)) ids.stream().limit(3).forEach(l::add); break; }
+        return String.join(", ", l);
+    }
+    private final Set<String> hinted = new HashSet<>(); private static java.util.Map<String, Set<String>> full;
+    private static String bare(String s) { return java.util.Arrays.stream(s.toLowerCase(Locale.ROOT).split("[^a-z0-9]+")).filter(x -> !x.isEmpty()).map(Mind::one).collect(java.util.stream.Collectors.joining(" ")); }
     /** The whole of it, "" for none. */
     public String list() { StringBuilder b = new StringBuilder(); int i = 0; for (Note n : notes) b.append(i == 0 ? "\nYour list: " : "; ").append(++i).append(". ").append(n); return (b.isEmpty() ? "" : b.append(".").toString()) + com.claudemod.body.Routine.names(g) + com.claudemod.body.Mine.names(g); }
     /** Those for every world lie outside all of them, by his name. */

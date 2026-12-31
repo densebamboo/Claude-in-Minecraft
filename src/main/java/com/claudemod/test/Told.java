@@ -135,6 +135,18 @@ final class Told {
         MindStages.done(stage, t, c, level, o, "what they name brings up his line about it, once; of " + mods.size() + " mods here he hears which are others than last time"); return true;
     }
 
+    /** Stage 3984 (main, 12-31): somebody asked four times for a thing by its very name; he took it for another word for one he knew, had never met it, and brought the other. By a mod's thing's whole name, or what's written on it, he hears beside their words what goes by it, once; nothing of what he has looked into, of vanilla's, or of half a name. */
+    static boolean st3984(int[] stage, int[] t, ClaudeEntity c, net.minecraft.gametest.framework.GameTestHelper h, net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer[] mock) {
+        if (t[0] == 1) Body.test = true; BlockPos o = MindStages.scene(t, 54750, c, h, level, mock);
+        if (t[0] == 20) { var kept = Mind.of(c).keep(); var asked = new net.minecraft.nbt.ListTag(); asked.add(net.minecraft.nbt.StringTag.valueOf("othermod:ruby_gear")); kept.put("asked", asked); c.mind = null; MindStages.lead(said -> "{\"type\":\"text\",\"text\":\"Yes.\"}"); Mind.of(c).back(kept); }
+        String[] say = {"get me a ruby hammer", "no, two RUBY HAMMERS.", "an iron pickaxe and the ruby gear", "a hammer of ruby", "and a ruby rod"}; if (t[0] >= 40 && t[0] < 40 + 100 * say.length && (t[0] - 40) % 100 == 0) com.claudemod.llm.ChatListener.respond(mock[0], say[(t[0] - 40) / 100], false);
+        if (t[0] < 560) return true; String all = MindStages.api.all(), by = "[game] By the very name " + mock[0].getGameProfile().getName() + " just used there's something here you've never looked into: "; Body.test = false; MindStages.rules(); com.claudemod.ClaudeMod.LOGGER.info("[Claude body] stage 3984 heard: {}", all);
+        ClaudeBodyTest.check(all.split(Pattern.quote(by + "othermod:ruby_hammer."), -1).length == 2, "asked for a ruby hammer twice he heard: " + all);
+        ClaudeBodyTest.check(all.split(Pattern.quote(by), -1).length == 3 && !all.contains(by + "othermod:ruby_gear"), "of what he knows, of vanilla's or of half a name he heard: " + all);
+        String rods = all.substring(all.lastIndexOf(by) + by.length()).split("\\.")[0]; ClaudeBodyTest.check(rods.split(", ").length == 2 && rods.contains("othermod:ruby_rod"), "two things have that on their label, and he heard: " + rods);
+        MindStages.done(stage, t, c, level, o, "a thing they ask for by its name he hears of, once; by what's on the label: " + rods); return true;
+    }
+
     /** Stage 3137: his own list. Two lines on it, one about the Nether; he reads the one about a spot as he sets out for there, the Nether's as he goes to a portal, all of it after a death, with a question to himself; and it's still his after a restart. */
     static boolean st3137(int[] stage, int[] t, ClaudeEntity c, net.minecraft.gametest.framework.GameTestHelper h, net.minecraft.server.level.ServerLevel level, net.minecraft.server.level.ServerPlayer[] mock) {
         if (t[0] == 1) Body.test = true; BlockPos o = MindStages.scene(t, 54750, c, h, level, mock), hole = o.offset(9, 0, 9), gate = o.offset(-10, 0, 0); String boots = "\"gold boots on first\" (137 30 56, the_nether)", creeper = "\"a creeper sat in here\" (" + Job.xyz(hole) + ", overworld)";

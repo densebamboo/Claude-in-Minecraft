@@ -354,7 +354,7 @@ public final class Walk implements Move {
         if (h != null && !up && a.y == b.y && wide(g, k, a, b, slot)) h = null; // (this tick's click isn't his floor)
         String what = Job.id(inv.getItem(slot).getItem()); if (h != null) Place.set(g, k, h, slot, r -> { if (r > 0 && !g.level().getBlockState(p).canBeReplaced()) { kept = 0; Body.of(g).set.put(p, g.level().getBlockState(p).getBlock()); soughtAt = -100; } else { kept(g, "The " + what + " you set at " + Job.xyz(p) + " didn't stay"); out(a, b, "his block didn't stay"); } }); k.floor = k.work; k.sneak |= hot(inv.getItem(slot)); // (it's there only once his feet are on it: his reflex would see it a tick too late)
         if (up ? g.getDeltaMovement().horizontalDistance() >= 0.1 : !g.onGround()) return false; // (his feet stay with the leap: with W held toward that block nothing braked him, and he shot past the corner where his bridge began. With his run too: two down onto that middle, he slid on into the lava beside it, 12-24 23:47)
-        if (up) Place.up(g, k, p);
+        if (up) { Place.up(g, k, p); k.sneak |= com.claudemod.entity.ClaudeEntity.usableBlock(g.level(), p.below()); } // (what opens under a click he clicks on crouched, and off three quarters of a block his feet are past that cell for one tick: he crouches as he leaves the ground)
         else { k.walk = new Vec3(d.x, 0, d.z); k.sprint = Keys.canSprint(g); Ghost z = new Ghost(g); for (int n = 0; n < 2; n++) z.tick(k.walk.normalize(), false, k.sprint && h == null); if (h == null && !z.ground) k.sneak = true; } // (over the edge next tick, and no block there yet: held on it. Two ticks on paper: the one that takes him over it still finds ground)
         if (stuck(g, along(g.position()), 40)) held(g, a, b); return true;
     }

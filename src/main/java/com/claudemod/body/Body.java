@@ -26,7 +26,7 @@ public final class Body {
     static final List<Act> ACTS = java.util.stream.Stream.concat(java.util.stream.Stream.of(Walk.GO, Dig.ACT, Tunnel.ACT, Routine.ACT, Tidy.ACT, Place.ACT, Shut.ACT, Build.ACT, PickUp.ACT, Collect.ACT, Pack.THROW, Pack.HOLD, Box.STORE, Fight.FIGHT, Reflex.STANCE, Mine.ACT), Hand.ACTS.stream()).toList();
 
     /** A stage's: this body, whatever the config says. */
-    public static boolean test; /** A scene's: what any tool of his does instead of its own. */ public static java.util.function.Supplier<Move> stand;
+    public static boolean test; /** How often a mod's own code ran into its limit (Client.run), for the tests. */ public static int cut; /** A scene's: what any tool of his does instead of its own. */ public static java.util.function.Supplier<Move> stand;
     /** The thread his client runs on just now: in place of the server's, which stands still meanwhile (Client.turn), or that one itself (Client.run); null: it doesn't. */ public static volatile Thread lent;
     public static void off(PlayerEvent.PlayerLoggedOutEvent e) { if (e.getEntity() instanceof ClaudeEntity g) Client.off(g); }
     public static boolean on() { return (test || "new".equalsIgnoreCase(Config.BODY.get())) && Mind.leads(); }

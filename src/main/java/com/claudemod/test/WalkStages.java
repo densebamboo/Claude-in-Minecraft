@@ -113,6 +113,7 @@ final class WalkStages {
         if (in == 30 && leg.name.contains("the vine he died from")) { c.setPos(97.5, 65.426, 24.506); c.setDeltaMovement(0, -0.225, 0.028); }
         if (in >= 30 && began < 0 && leg.name.contains("the vine he died from")) { c.setHealth(9.14f); c.getFoodData().setFoodLevel(3); c.getFoodData().setSaturation(0); }
         if (in >= 30 && began < 0 && (leg.name.startsWith("hungry, ") || leg.name.endsWith("a slab at its corner"))) { c.getFoodData().setFoodLevel(15); /* (one bread fits whole) */ c.getFoodData().setSaturation(0); }
+        if (in >= 30 && leg.name.startsWith("out of a tunnel") && leg.name.contains("hungry") && c.getFoodData().getFoodLevel() > 16 && c.getInventory().countItem(net.minecraft.world.item.Items.CARROT) == 8 && (leg.name.contains("from the start") || c.getX() > leg.to.getX() + 0.2 && !c.onGround())) c.getFoodData().setFoodLevel(16);
         if (in >= 30 && began < 0 && leg.name.endsWith("home from the fortress")) { c.setHealth(10); c.getFoodData().setFoodLevel(4); }
         if (in >= 30 && began < 0 && leg.name.endsWith("too weak for the drop")) { c.setHealth(6); c.getFoodData().setFoodLevel(10); }
         if (in == 31 && leg.name.startsWith("a wall with lava")) for (int y = 0; y < 2; y++) Body.saw(c, o.offset(2, y, 1)); // (he knows of it from another day)

@@ -225,6 +225,15 @@ public final class Knowledge {
         others().filter(m -> !has.containsKey(m.getModId())).sorted(java.util.Comparator.comparing(m -> m.getModId())).forEach(m -> { if (m.getOwningFile().getFile().getDiscoveryAttributes().parent() == null) by.add("- " + named(m, 100)); else lib.add(m.getModId()); });
         return has.isEmpty() && by.isEmpty() && lib.isEmpty() ? "No mods: this is a vanilla game." : "\"know\" and a mod's id says more of it, \"code of\" and its id how it goes about it.\nWith things of their own: " + String.join(", ", has.keySet()) + (by.isEmpty() ? "" : "\nWith none, so what they do is in how the game goes:\n" + String.join("\n", by)) + (lib.isEmpty() ? "" : "\nBrought along inside another mod: " + String.join(", ", lib));
     }
+    /** The mods somebody put in (none that came along inside another), each with its version. */
+    public static Map<String, String> versions() { var all = new java.util.TreeMap<String, String>(); others().filter(m -> m.getOwningFile().getFile().getDiscoveryAttributes().parent() == null).forEach(m -> all.put(m.getModId(), m.getVersion().toString())); return all; }
+    /** What's another in the game's mods than those were; "" for nothing. (Main, 12-31: asked what's new in the update, he had no way to tell. Stage 3986) */
+    public static String changed(Map<String, String> was) {
+        var now = versions(); List<String> in = new ArrayList<>(), up = new ArrayList<>(), out = was.keySet().stream().filter(k -> !now.containsKey(k)).sorted().toList();
+        others().sorted(java.util.Comparator.comparing(m -> m.getModId())).forEach(m -> { String v = now.get(m.getModId()), old = was.get(m.getModId()); if (v == null || v.equals(old)) return; if (old == null) in.add(named(m, 80)); else up.add(m.getModId() + " " + old + " to " + v); });
+        return in.isEmpty() && up.isEmpty() && out.isEmpty() ? "" : "This game's mods aren't as they were when you were last in it." + some("New", in) + some("Another version", up) + some("Gone", out) + (in.isEmpty() ? "" : " `know` and a mod's id says more of it.");
+    }
+    private static String some(String what, List<String> l) { return l.isEmpty() ? "" : " " + what + ": " + String.join("; ", l.subList(0, Math.min(20, l.size()))) + (l.size() > 20 ? " and " + (l.size() - 20) + " more" : "") + "."; }
     /** The mods in whose name or own words some of those words are, a rare one counting more, one in the name twice. "" with none. */
     static String modsWith(List<String> words) {
         var all = others().toList(); Map<net.neoforged.neoforgespi.language.IModInfo, Double> hit = new java.util.LinkedHashMap<>(); Map<net.neoforged.neoforgespi.language.IModInfo, String> own = new java.util.HashMap<>(); for (var m : all) own.put(m, " " + m.getDescription().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", " "));

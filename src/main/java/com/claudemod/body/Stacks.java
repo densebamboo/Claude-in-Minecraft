@@ -12,6 +12,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
@@ -25,6 +26,11 @@ final class Stacks {
         var pot = s.get(DataComponents.POTION_CONTENTS); if (pot != null) pot.potion().flatMap(p -> p.unwrapKey()).ifPresent(k -> more.add(k.location().getPath()));
         for (var kind : List.of(DataComponents.ENCHANTMENTS, DataComponents.STORED_ENCHANTMENTS)) { var all = s.get(kind); if (all != null) for (var e : all.entrySet()) more.add(e.getKey().unwrapKey().map(k -> k.location().getPath()).orElse("an enchantment") + " " + e.getIntValue()); }
         if (s.isDamaged()) more.add((s.getMaxDamage() - s.getDamageValue()) + " uses left"); return s.getCount() + " " + Knowledge.id(s) + (more.isEmpty() ? "" : " (" + String.join(", ", more) + ")");
+    }
+    /** What a player reads with the mouse on it, but for what's told of it already: the one in his window or on him, else a plain one, as in a player's list of all things. "" for nothing. */
+    static String under(ServerPlayer p, Item i, String told) {
+        ItemStack s = p.containerMenu.slots.stream().map(k -> k.getItem()).filter(x -> x.is(i)).findFirst().orElseGet(() -> p.getInventory().items.stream().filter(x -> x.is(i)).findFirst().orElse(new ItemStack(i)));
+        String has = told.toLowerCase(), all = String.join(" | ", Client.of(p).under(s).stream().filter(x -> !has.contains(x.toLowerCase())).toList()); return all.isEmpty() ? "" : " Under its name with the mouse on it: " + (all.length() > 900 ? all.substring(0, 900) + "..." : all) + ".";
     }
     private static String flat(String s) { return s.toLowerCase().replaceAll("[ _'-]+", ""); }
     /** Called that: its id, with or without its mod, or the name on it, or both as he reads them. */

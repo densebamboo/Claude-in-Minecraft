@@ -17,7 +17,7 @@ public final class ShownStages {
     private ShownStages() {}
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        return switch (stage[0]) { case 3574 -> st3574(stage, t, level); case 3997 -> st3997(stage, t, c, h, level, mock); case 2887 -> st2887(stage, t, c, h, level, mock); case 2888 -> st2888(stage, t, c, h, level, mock); case 2936 -> st2936(stage, t, c, h, level, mock); case 3224 -> st3224(stage, t, c, h, level, mock); case 3225 -> st3225(stage, t, c, h, level, mock); case 3226 -> st3226(stage, t, c, h, level, mock); default -> throw new IllegalStateException("no stage " + stage[0]); };
+        return switch (stage[0]) { case 3985 -> st3985(stage, t, c, h, level, mock); case 3574 -> st3574(stage, t, level); case 3997 -> st3997(stage, t, c, h, level, mock); case 2887 -> st2887(stage, t, c, h, level, mock); case 2888 -> st2888(stage, t, c, h, level, mock); case 2936 -> st2936(stage, t, c, h, level, mock); case 3224 -> st3224(stage, t, c, h, level, mock); case 3225 -> st3225(stage, t, c, h, level, mock); case 3226 -> st3226(stage, t, c, h, level, mock); default -> throw new IllegalStateException("no stage " + stage[0]); };
     }
 
     /** Stage 3574 (main, 12-26 07:27: 6.4 s in one tick, the server fetching the land a structure begins in, for a corner of it that he saw): one that begins in land that isn't in isn't asked for, nothing is ordered for it, and once that land is in it's there. */
@@ -123,6 +123,16 @@ public final class ShownStages {
         CompanionStages.check(one.contains("Label reads Ore left / food right") && two.contains("Label reads Ore left / food right"), "what's written on it isn't in his look: " + one + " | " + two);
         CompanionStages.check(one.contains("more written on it than you could read") && !one.contains("Written at"), "one of its lines needs the world round it, and he isn't told he has only part: " + one);
         CompanionStages.pass(stage, t, one); return true;
+    }
+
+    /** Stage 3985 (main, 12-31: he could read no tooltip. What a thing sells for stands under its name and nowhere else, written there on a player's side alone). He asks about a thing and reads what a player reads with the mouse on it: a mod's price, for as many as he has; words that take a key held, too; and of a plain thing nothing. */
+    private static boolean st3985(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        if (t[0] == 1) com.claudemod.body.Body.test = true; BlockPos o = MindStages.scene(t, 54950, c, h, level, mock); if (t[0] < 20) return true; if (t[0] == 20) { MindStages.lead(said -> ""); c.getInventory().clearContent(); }
+        if (t[0] % 20 != 0) return true; String dust = know(c, "ruby dust"); if (!dust.contains("Sells for 12") && t[0] < 20 * 90) return true; int at = t[0];
+        c.getInventory().add(new net.minecraft.world.item.ItemStack(OtherMod.RUBY_DUST.get(), 3)); String three = know(c, "ruby dust"), hammer = know(c, "ruby hammer"), stick = know(c, "stick"); c.getInventory().clearContent(); com.claudemod.body.Body.test = false;
+        CompanionStages.check(dust.contains(" Under its name with the mouse on it: Sells for 12."), "what it sells for, after " + at + " ticks: " + dust); CompanionStages.check(three.contains("Sells for 36."), "three of them on him: " + three);
+        CompanionStages.check(hammer.contains("Two blows a plate") && !hammer.contains("Shift"), "what stands there with Shift held: " + hammer); CompanionStages.check(!stick.contains("with the mouse on it"), "nothing stands under it: " + stick);
+        MindStages.done(stage, t, c, level, o, "what stands under a thing's name on a player's screen he reads too, from tick " + at); return true;
     }
 
     private static String know(ClaudeEntity c, String about) { String r = Hands.lookUp(c, new Skills.Step("look_up", about, 1)); return r == null ? "" : r; }

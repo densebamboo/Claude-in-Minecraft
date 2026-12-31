@@ -134,6 +134,7 @@ final class Client implements Paper.World {
         for (var e : heard.entrySet()) { String cls = e.getKey(); Heard h = e.getValue(); var code = h.run || early.contains(cls) ? null : Mods.of(cls); if (code == null) continue; early.add(cls); pieces++; slice(end, () -> { if (code.opens().contains(cls)) { at(cls); start(code); } else hear(cls, h, code); }); return; }
         for (var all : Arrays.asList(Mods.holders(), Mods.hearers())) if (all != null) for (var f : all) { var code = early.contains(f.getFileName()) ? null : Mods.of(f); if (code == null) continue; early.add(f.getFileName()); if (code.holds().isEmpty() && code.told().isEmpty()) continue; pieces++; slice(end, () -> aloof(true, () -> { at((code.holds().isEmpty() ? code.told().values().iterator().next() : code.holds()).get(0)[0]); start(code); key = null; phase = 1; held(code); })); return; }
         for (var f : Mods.edged()) if (!stood.containsKey(f) && Mods.of(f) != null) { pieces++; slice(end, () -> edge(f)); return; }
+        if (Mods.tips() != null) for (var f : Mods.tips()) { var code = started.contains(f) ? null : Mods.of(f); if (code == null || code.tips().isEmpty()) continue; pieces++; slice(end, () -> aloof(true, () -> { at(code.tips().get(0)[0]); start(code); })); return; }
         while (!out.isEmpty() && out.peek().getAsBoolean()) out.poll(); // (what those answered the server goes out now, as a player's does)
         if (pieces > 0 && took1 > HALF) ClaudeMod.LOGGER.info("[Claude client] ahead of his first window or key: {} piece(s) of the mods' own code run, {} ms of the server's in {} turn(s), {} ms the longest (Client.ahead)", pieces, took1 / 1_000_000, turns, most / 1_000_000); pieces = turns = 0; took1 = most = 0;
     }
@@ -222,6 +223,24 @@ final class Client implements Paper.World {
         String had = under.get(on); if (had != null) return had; if (hovered > 500_000_000) { if (dull.add(screen.cls + " hovered")) ClaudeMod.LOGGER.info("[Claude client] {}: half a second went into what its things say with the mouse on them, the rest go unnamed (Client.hover)", screen.cls); return ""; }
         long from = System.nanoTime() - rested; over = on instanceof net.minecraft.world.inventory.Slot k ? k : null; var was = texts; texts = new ArrayList<>(); tips.clear(); Thing s = screen; run("the mouse on " + s.cls, 100, () -> reads(2, s, "render", DRAW, pen(), (int) x, (int) y, 0f)); texts = was; frames.clear(); over = null; String all = String.join(" / ", new LinkedHashSet<>(tips)); all = all.substring(0, Math.min(all.length(), 120)); under.put(on, all); hovered += System.nanoTime() - rested - from; return all;
     }
+    /** What a player reads under that thing's name with the mouse on it, line by line: the game's own lines and what a mod adds on the server's side too are asked for, what one only writes on a player's side is run here. With Shift held as well where a line speaks of that key. (Main, 12-31: a pack's prices stand nowhere else, and he could read none. Stage 3985)
+     *  shortcut: the loader's own event; what comes by a library's (Architectury's) stays out till a mod's words are missed. */
+    List<String> under(ItemStack s) {
+        mine(); long till = System.nanoTime() + 4 * HALF; var all = new java.util.LinkedHashSet<>(under(s, false, till)); if (all.removeIf(SHIFT)) { all.addAll(under(s, true, till)); all.removeIf(SHIFT); } all.remove(s.getHoverName().getString()); return List.copyOf(all);
+    }
+    private static final java.util.function.Predicate<String> SHIFT = java.util.regex.Pattern.compile("(?i)\\b(hold|press)\\b.*\\bshift\\b").asPredicate();
+    private List<String> under(ItemStack s, boolean shifted, long till) {
+        var flag = new net.minecraft.world.item.TooltipFlag() { @Override public boolean isAdvanced() { return false; } @Override public boolean isCreative() { return false; } @Override public boolean hasShiftDown() { return shifted; } };
+        var in = net.minecraft.world.item.Item.TooltipContext.of(p.level()); List<Component> l = new ArrayList<>(); boolean held = shift; shift = shifted; int left = 0;
+        try { l.addAll(s.getTooltipLines(in, p, flag)); } catch (RuntimeException | LinkageError e) { l.clear(); dull("the words under " + s.getItem(), e); } // (it asks what only a player's game has)
+        try { if (l.isEmpty()) { String cls = Type.getInternalName(s.getItem().getClass()); own(l); at(cls); Paper.M m = Mods.of(cls) == null ? null : paper.find(cls, "appendHoverText", HOVER); if (m == null) left++; else tips(cls, () -> paper.run(m, s.getItem(), new Object[] {s.copy(), in, l, flag})); }
+            own(l); for (var f : Mods.tips() == null ? Set.<IModFile>of() : Mods.tips()) { var code = Mods.of(f); if (code == null || !code.tips().isEmpty() && !started.contains(f) || System.nanoTime() > till) { left++; continue; }
+                for (String[] by : code.tips()) { at(by[0]); Paper.M m = paper.find(by[0], by[1], by[2]); if (m != null) tips(by[0], () -> paper.run(m, m.is(Opcodes.ACC_STATIC) ? null : self(by[0]), given(by[2], new net.neoforged.neoforge.event.entity.player.ItemTooltipEvent(s.copy(), p, l, flag, in)))); } }
+        } finally { shift = held; } if (left > 0 || Mods.tips() == null) ClaudeMod.LOGGER.info("[Claude client] under {}: what {} of the mods write there isn't in it, their code isn't read or started up yet, or the time was up (Client.under)", s.getItem(), Mods.tips() == null ? "all" : left);
+        return l.stream().map(Component::getString).map(x -> x.replaceAll("\u00a7.", "").strip()).filter(x -> !x.isEmpty() && !x.contains(DARK)).toList();
+    }
+    private void tips(String cls, Runnable r) { aloof(true, () -> { int was = paper.ease; paper.ease = 1; try { run("what stands under a thing, by " + cls, 50, r); } finally { paper.ease = was; } }); }
+    private static final String HOVER = "(Lnet/minecraft/world/item/ItemStack;Lnet/minecraft/world/item/Item$TooltipContext;Ljava/util/List;Lnet/minecraft/world/item/TooltipFlag;)V";
     /** What a slot is for, as its screen says with the mouse on it. */
     String tip(net.minecraft.world.inventory.Slot s) { if (screen == null) return ""; at(screen.cls); return hover(s, left(screen, "leftPos") + at(s, "x") + 8, left(screen, "topPos") + at(s, "y") + 8); }
     /** x, y: where it's drawn; -1: not known. */

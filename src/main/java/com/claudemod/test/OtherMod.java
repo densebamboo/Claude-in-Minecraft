@@ -29,6 +29,7 @@ public final class OtherMod {
     public static final DeferredItem<Item> RUBY_GEAR = ITEMS.registerSimpleItem("ruby_gear");
     // (stages 2062, 1749) a dust, a plate, a hammer that stays in the grid as a mod's tools do, a machine block and a recipe of the mod's own kind for it, with the text a mod ships (assets/othermod/lang)
     public static final DeferredItem<Item> RUBY_DUST = ITEMS.registerSimpleItem("ruby_dust");
+    /** What a town pays for each: only a player's own side writes it anywhere (stage 3985). */ static int worth(net.minecraft.world.item.ItemStack s) { return s.is(RUBY_DUST.get()) ? 12 * s.getCount() : 0; }
     public static final DeferredItem<Item> RUBY_PLATE = ITEMS.registerSimpleItem("ruby_plate");
     /** Its name is made up anew each time, by what's in it, and that costs (stage 3170 counts how often it's asked). */ public static int named; public static final DeferredItem<Item> FILLED_LOAF = ITEMS.register("filled_loaf", () -> new Item(new Item.Properties().stacksTo(1)) { @Override public net.minecraft.network.chat.Component getName(net.minecraft.world.item.ItemStack s) { named++; return net.minecraft.network.chat.Component.literal("Loaf with cheese and ham"); } });
     /** (stage 2815) A thing a pack locks behind its progression: used before its time, the game says why on his action bar and nothing comes of it, as an era or stage mod does. Nothing in the bot names it. */
@@ -51,6 +52,7 @@ public final class OtherMod {
             var st = p.getItemInHand(h); if (!l.isClientSide) { var b = new net.minecraft.world.entity.projectile.Snowball(l, p) { @Override protected double getDefaultGravity() { return 0.07; } @Override protected void onHit(net.minecraft.world.phys.HitResult r) { spawnAtLocation(new net.minecraft.world.item.ItemStack(BOLAS.get())); discard(); } }; b.shootFromRotation(p, p.getXRot(), p.getYRot(), 0, 0.9f, 0); l.addFreshEntity(b); }
             st.consume(1, p); return net.minecraft.world.InteractionResultHolder.sidedSuccess(st, l.isClientSide); } });
     public static final DeferredItem<Item> RUBY_HAMMER = ITEMS.register("ruby_hammer", () -> new Item(new Item.Properties().stacksTo(1)) {
+        /* (stage 3985) words that ask for a key, as many mods' things have them: no server can run that */ @Override public void appendHoverText(net.minecraft.world.item.ItemStack s, TooltipContext in, java.util.List<net.minecraft.network.chat.Component> l, net.minecraft.world.item.TooltipFlag f) { l.add(net.minecraft.network.chat.Component.literal(net.minecraft.client.gui.screens.Screen.hasShiftDown() ? "Two blows a plate" : "Hold [Shift] for more")); }
         @Override public boolean hasCraftingRemainingItem(net.minecraft.world.item.ItemStack s) { return true; }
         @Override public net.minecraft.world.item.ItemStack getCraftingRemainingItem(net.minecraft.world.item.ItemStack s) { return s.copy(); } });
     public static final DeferredBlock<Block> GRINDER = BLOCKS.registerSimpleBlock("grinder", BlockBehaviour.Properties.of().strength(2f));

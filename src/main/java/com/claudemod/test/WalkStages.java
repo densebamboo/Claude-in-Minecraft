@@ -35,6 +35,7 @@ final class WalkStages {
     static String words() { return words; }
     /** Out of his stairs, to the west of them. */
     static boolean strayed;
+    /** Lines that were out and went for a meal he could have had later. */ static int lines; private static boolean line;
     private static Body was; private static List<Leg> legs; private static List<String> table; private static int at, t0, began, bad; private static BlockPos o; private static long nextTick, lastTick, lag; private static int heard, ended, still, worst, idle; private static net.minecraft.world.phys.Vec3 stood = net.minecraft.world.phys.Vec3.ZERO; private static String words = ""; private static boolean hung, rim, swapped, longer, kept, minute, warned, gasped, spent, fell, dived; private static double corner;
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
@@ -129,6 +130,7 @@ final class WalkStages {
         if (began >= 0 && "you stopped it".equals(leg.cant) && ended == -1 && (leg.name.startsWith("stopped in a jump") ? !c.onGround() && c.getDeltaMovement().y > 0.2 && c.getX() > o.getX() + 2.5 : in == began + leg.most - 20)) { ended = -2; ChatListener.respond(mock[0], "enough", false); }
         if (began >= 0 && ended < 0 && leg.name.startsWith("dug while he bobs") && in % 7 == 0 && c.onGround()) c.setDeltaMovement(c.getDeltaMovement().add(0, 0.25, 0));
         if (began >= 0 && leg.name.startsWith("the far bank changes") && !c.onGround() && c.getX() > o.getX() + 2.5) level.setBlock(o.offset(7, 5, 0), Blocks.WHITE_CARPET.defaultBlockState(), 3);
+        if (began < 0) lines = 0; else if (line && c.isUsingItem() && c.getFoodData().getFoodLevel() > 6) lines++; line = c.fishing != null;
         if (began >= 0 && ended < 0 && leg.name.startsWith("hit each second") && (in - began) % 20 == 19) { c.knockback(0.4, 0, (in - began) % 40 == 19 ? 1 : -1); c.hurtMarked = true; }
         if (began >= 0 && leg.name.startsWith("another walk") && !swapped && !c.onGround() && c.getDeltaMovement().y > 0.2 && c.getX() > o.getX() + 2.5) { swapped = true; Body.of(c).take(new com.claudemod.body.Walk(() -> leg.to, 1)); }
         if (began >= 0 && leg.name.startsWith("a leap onto")) { // (as fast and from there as he was)

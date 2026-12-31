@@ -166,8 +166,9 @@ final class OtherModClient {
     /** On a server it fails with an Error of no kind the JVM has for that, as a list of tools does into which another mod mixes what only a player's game has (12-24 18:03:15: that mod's start-up stopped short at it). */
     private enum Moon { Full, New; static { if (!net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) throw new AssertionError("no server has what this needs"); } }
     static void setup(net.neoforged.fml.event.lifecycle.FMLClientSetupEvent e) { if (Minecraft.getInstance().screen == null) pages = java.util.List.of(Moon.Full.name() + " moon tonight"); }
+    private static int rate = 100; static void rate(OtherModSends.Rate m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) { rate = m.percent(); }
     /** Its price, under each thing's name. */
-    static void prices(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) { if (Minecraft.getInstance().player == null || OtherMod.worth(e.getItemStack()) <= 0) return; e.getToolTip().add(net.minecraft.network.chat.Component.literal("Sells for " + OtherMod.worth(e.getItemStack())).withStyle(net.minecraft.ChatFormatting.GOLD)); }
+    static void prices(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) { if (Minecraft.getInstance().player == null || OtherMod.worth(e.getItemStack()) <= 0) return; e.getToolTip().add(net.minecraft.network.chat.Component.literal("Sells for " + OtherMod.worth(e.getItemStack()) * rate / 100).withStyle(net.minecraft.ChatFormatting.GOLD)); }
     private static net.minecraft.core.BlockPos far;
     static void far(OtherModSends.Far m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) { far = m.at(); asks("told"); }
     /** What stands there, by three ways: the thing in the block, the block, and by code of the game's own that is handed the world. */

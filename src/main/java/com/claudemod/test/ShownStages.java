@@ -125,12 +125,13 @@ public final class ShownStages {
         CompanionStages.pass(stage, t, one); return true;
     }
 
-    /** Stage 3985 (main, 12-31: he could read no tooltip. What a thing sells for stands under its name and nowhere else, written there on a player's side alone). He asks about a thing and reads what a player reads with the mouse on it: a mod's price, for as many as he has; words that take a key held, too; and of a plain thing nothing. */
+    /** Stage 3985 (main, 12-31: he could read no tooltip. What a thing sells for stands under its name and nowhere else, written there on a player's side alone). He asks about a thing and reads what a player reads with the mouse on it: a mod's price, for as many as he has, and as the mod last told his side; words that take a key held, too; and of a plain thing nothing. */
     private static boolean st3985(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
-        if (t[0] == 1) com.claudemod.body.Body.test = true; BlockPos o = MindStages.scene(t, 54950, c, h, level, mock); if (t[0] < 20) return true; if (t[0] == 20) { MindStages.lead(said -> ""); c.getInventory().clearContent(); }
+        if (t[0] == 1) com.claudemod.body.Body.test = true; BlockPos o = MindStages.scene(t, 54950, c, h, level, mock); if (t[0] < 20) return true; if (t[0] == 20) { MindStages.lead(said -> ""); c.getInventory().clearContent(); net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(c, new OtherModSends.Rate(100)); }
         if (t[0] % 20 != 0) return true; String dust = know(c, "ruby dust"); if (!dust.contains("Sells for 12") && t[0] < 20 * 90) return true; int at = t[0];
-        c.getInventory().add(new net.minecraft.world.item.ItemStack(OtherMod.RUBY_DUST.get(), 3)); String three = know(c, "ruby dust"), hammer = know(c, "ruby hammer"), stick = know(c, "stick"); c.getInventory().clearContent(); com.claudemod.body.Body.test = false;
-        CompanionStages.check(dust.contains(" Under its name with the mouse on it: Sells for 12."), "what it sells for, after " + at + " ticks: " + dust); CompanionStages.check(three.contains("Sells for 36."), "three of them on him: " + three);
+        c.getInventory().add(new net.minecraft.world.item.ItemStack(OtherMod.RUBY_DUST.get(), 3)); String three = know(c, "ruby dust"), hammer = know(c, "ruby hammer"), stick = know(c, "stick");
+        net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(c, new OtherModSends.Rate(150)); String dearer = know(c, "ruby dust"); c.getInventory().clearContent(); com.claudemod.body.Body.test = false;
+        CompanionStages.check(dust.contains(" Under its name with the mouse on it: Sells for 12."), "what it sells for, after " + at + " ticks: " + dust); CompanionStages.check(three.contains("Sells for 36."), "three of them on him: " + three); CompanionStages.check(dearer.contains("Sells for 54."), "the price went up by half since, and his side was told: " + dearer);
         CompanionStages.check(hammer.contains("Two blows a plate") && !hammer.contains("Shift"), "what stands there with Shift held: " + hammer); CompanionStages.check(!stick.contains("with the mouse on it"), "nothing stands under it: " + stick);
         MindStages.done(stage, t, c, level, o, "what stands under a thing's name on a player's screen he reads too, from tick " + at); return true;
     }

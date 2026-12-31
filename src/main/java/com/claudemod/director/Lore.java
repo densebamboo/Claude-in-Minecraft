@@ -81,7 +81,7 @@ public final class Lore {
     /** What his first question or craft would stand the server still for, read off its thread. Again when a mod puts its recipes in once the world is up: that threw the first reading away, and he paid for it all the same (12-24, 21:58:44: 14005, then 15142). */
     public static void ahead(ServerLevel level) {
         Object now = level.getRecipeManager().getRecipes(); if (now == asked) return; asked = now;
-        java.util.concurrent.CompletableFuture.runAsync(() -> { Modpack.read(); recipes(level); Knowledge.index(level); Knowledge.gear(level); com.claudemod.body.Craft.load(level); ClientEcho.index(); Modpack.others(level); }).exceptionally(e -> { ClaudeMod.LOGGER.warn("[Claude lore] the recipes couldn't be read ahead, the first one who asks reads them (Lore.ahead)", e); return null; });
+        java.util.concurrent.CompletableFuture.runAsync(() -> { Modpack.read(); Knowledge.called(); recipes(level); Knowledge.index(level); Knowledge.gear(level); com.claudemod.body.Craft.load(level); ClientEcho.index(); Modpack.others(level); }).exceptionally(e -> { ClaudeMod.LOGGER.warn("[Claude lore] the recipes couldn't be read ahead, the first one who asks reads them (Lore.ahead)", e); return null; });
     }
     /** Every recipe of another mod's kind, read once per data load (ahead). Who needs them before that's done waits for it. */
     public static synchronized List<Made> recipes(ServerLevel level) {
@@ -150,6 +150,8 @@ public final class Lore {
 
     // ------------------------------------------------------------------ the game's text
 
+    /** v has w in it, small letters or not; w is in small ones. (A copy of each of a pack's 100,000 lines in small letters for each question held the server up) */
+    static boolean has(String v, String w) { if (w.isEmpty()) return true; char a = w.charAt(0), b = Character.toUpperCase(a); for (int i = 0, n = v.length() - w.length(); i <= n; i++) { char c = v.charAt(i); if ((c == a || c == b) && v.regionMatches(true, i, w, 0, w.length())) return true; } return false; }
     private static int words(String v) { int n = 1; for (int i = 0; i < v.length(); i++) if (v.charAt(i) == ' ') n++; return n; }
     static String plain(String v) { // (colour codes, a guide book's macros, emphasis marks)
         if (v.contains("](")) v = Pages.links(v);
@@ -170,8 +172,8 @@ public final class Lore {
         Pattern phrase = low == null || low.length() < 4 ? null : Pattern.compile("(?<![a-z])" + Pattern.quote(low) + "(?![a-z])");
         List<String[]> byKey = new ArrayList<>(), byWords = new ArrayList<>();
         for (var e : data.entrySet()) {
-            String k = e.getKey(), v = e.getValue(); if (v == null || v.length() < 12 || words(v) < 3) continue;
-            int at = k.indexOf(tok);
+            String k = e.getKey(), v = e.getValue(); if (v == null || v.length() < 12) continue;
+            int at = k.indexOf(tok); if (at < 0 && (phrase == null || !has(v, low)) || words(v) < 3) continue;
             if (at >= 0 && (at + tok.length() == k.length() || k.charAt(at + tok.length()) == '.')) { if (!v.equalsIgnoreCase(shown)) byKey.add(new String[] {k, v}); continue; }
             if (phrase != null && v.length() >= 30 && words(v) >= 6 && phrase.matcher(v.toLowerCase(Locale.ROOT)).find()) byWords.add(new String[] {k, v});
         }
@@ -186,8 +188,7 @@ public final class Lore {
     static String search(List<String> words) {
         Map<String, String> data = net.minecraft.locale.Language.getInstance().getLanguageData(); List<String[]> hits = new ArrayList<>();
         entries: for (var e : data.entrySet()) {
-            String v = e.getValue(); if (v == null || v.length() < 30 || words(v) < 6) continue;
-            String lv = v.toLowerCase(Locale.ROOT); for (String w : words) if (!lv.contains(w)) continue entries;
+            String v = e.getValue(); if (v == null || v.length() < 30) continue; for (String w : words) if (!has(v, w)) continue entries; if (words(v) < 6) continue;
             hits.add(new String[] {e.getKey(), v});
         }
         hits.sort(java.util.Comparator.comparing(h -> h[1].length()));

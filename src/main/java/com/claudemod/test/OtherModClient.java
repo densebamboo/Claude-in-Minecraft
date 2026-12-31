@@ -171,6 +171,14 @@ final class OtherModClient {
     private static int rate = 100; static void rate(OtherModSends.Rate m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) { rate = m.percent(); }
     /** Its price, under each thing's name. */
     static void prices(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) { if (Minecraft.getInstance().player == null || OtherMod.worth(e.getItemStack()) <= 0) return; e.getToolTip().add(net.minecraft.network.chat.Component.literal("Sells for " + OtherMod.worth(e.getItemStack()) * rate / 100).withStyle(net.minecraft.ChatFormatting.GOLD)); }
+    /** What writes of one thing alone: he who keeps them calls it, for that thing. */
+    interface Writes { void modify(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e); }
+    private record Gauge(String says) implements Writes { @Override public void modify(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) { e.getToolTip().add(net.minecraft.network.chat.Component.literal(says)); } }
+    private static void balance(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) { e.getToolTip().add(net.minecraft.network.chat.Component.literal("Well balanced")); }
+    private static final java.util.Map<net.minecraft.world.item.Item, Writes> WRITES = new java.util.HashMap<>();
+    /** Right behind the name, which always stands there first; and a sign to itself, before it. */
+    static void feel(net.neoforged.neoforge.event.entity.player.ItemTooltipEvent e) { if (WRITES.isEmpty()) { WRITES.put(OtherMod.RUBY_PLATE.get(), new Gauge("Rings when struck")); WRITES.put(OtherMod.RUBY_HAMMER.get(), OtherModClient::balance); } Writes w = WRITES.get(e.getItemStack().getItem()); if (w != null) w.modify(e);
+        if (e.getItemStack().is(OtherMod.RUBY_HAMMER.get())) e.getToolTip().addFirst(net.minecraft.network.chat.Component.literal("%[OTHERMOD_SHUT]%")); if (e.getItemStack().is(OtherMod.RUBY_PLATE.get())) e.getToolTip().add(1, net.minecraft.network.chat.Component.literal("Smooth on both sides")); }
     private static net.minecraft.core.BlockPos far;
     static void far(OtherModSends.Far m, net.neoforged.neoforge.network.handling.IPayloadContext ctx) { far = m.at(); asks("told"); }
     /** What stands there, by three ways: the thing in the block, the block, and by code of the game's own that is handed the world. */

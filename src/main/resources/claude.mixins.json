@@ -22,6 +22,7 @@
     "SetDownMixin",
     "SignGoesMixin",
     "StickMixin",
+    "TipsMixin",
     "WornMixin",
     "VehicleControlMixin",
     "WaitsMixin"

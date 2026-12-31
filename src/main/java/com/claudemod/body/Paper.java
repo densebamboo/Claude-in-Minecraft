@@ -72,8 +72,8 @@ public final class Paper {
         boolean window(Object[] a);
         /** What his client thinks of the server's thing for itself may be kept beside it: not of what the server tells him about. */
         boolean beside(Object on);
-        /** An empty list of the server's that his client fills for itself: his own in its place from now on. null: it's none, or not empty. */
-        Object apart(Object on);
+        /** An empty list of the server's that his client fills for itself: his own in its place from now on; once: not empty, and his own counts for this one call. null: it's none, or not empty. */
+        Object apart(Object on, boolean once);
         /** Between two steps of what it runs: the server's thread may be wanted elsewhere by now. How long it stood still there, ns. */
         long pause();
         /** By its name it only answers. */
@@ -95,7 +95,7 @@ public final class Paper {
 
     /** From here on it may run that long, on the server's own thread. */
     /** Above 0: called back from the server's own code, and what that holds meanwhile another may wait for: no pause in there. */ private int within; private long rest() { return within > 0 ? 0 : w.pause(); }
-    void budget(int ms) { gaps = false; guessed.clear(); vague.clear(); left = 20_000_000; until = System.nanoTime() + ms * 1_000_000L; deep = 0; }
+    void budget(int ms) { often.clear(); gaps = false; guessed.clear(); vague.clear(); left = 20_000_000; until = System.nanoTime() + ms * 1_000_000L; deep = 0; }
 
     // ------------------------------------------------------------------ classes
 
@@ -217,9 +217,10 @@ public final class Paper {
     }
     private boolean mixed(Class<?> k) { try { return whole(k, 1) && java.util.Arrays.stream(k.getDeclaredMethods()).anyMatch(m -> m.isAnnotationPresent(org.spongepowered.asm.mixin.transformer.meta.MixinMerged.class)); } catch (RuntimeException | Error e) { if (e instanceof VirtualMachineError v) throw v; return false; /* (names something no server has) */ } }
     private final Map<Class<?>, Boolean> mixed = new HashMap<>();
-    /** Code the server has too. It's run on paper, as his client's; a mere question that takes too long that way (one asked of every item there is), or one of a class that was changed as it was loaded (by a mixin: its file isn't what runs), is asked for real, and what that gives is the server's own, not his to change. */
+    /** How often each question was asked in this one run. */ private final Map<String, Integer> often = new HashMap<>(); private static final int OFTEN = 2000;
+    /** Code the server has too. It's run on paper, as his client's; a mere question that takes too long that way (one asked of every item there is), or one asked thousands of times in one run (each line of a long list: "is it this?"), or one of a class that was changed as it was loaded (by a mixin: its file isn't what runs), is asked for real, and what that gives is the server's own, not his to change. */
     private Object shared(M m, Object on, String owner, String name, String desc, Object[] a) {
-        if (desc.endsWith(")V") || on instanceof Thing || real(owner) == null || !w.asks(name)) return run(m, on, a); String key = owner + "." + name + desc; boolean his = on != null && w.his(on); if (heavy.contains(key)) return real(on, owner, name, desc, a, his); if (mixed.computeIfAbsent(real(m.in.name), this::mixed)) { Object r = ask(on, owner, name, desc, a, his); if (r != NO) return r; }
+        if (desc.endsWith(")V") || on instanceof Thing || real(owner) == null || !w.asks(name)) return run(m, on, a); String key = owner + "." + name + desc; boolean his = on != null && w.his(on); if (heavy.contains(key) || often.merge(key, 1, Integer::sum) > OFTEN) return real(on, owner, name, desc, a, his); if (mixed.computeIfAbsent(real(m.in.name), this::mixed)) { Object r = ask(on, owner, name, desc, a, his); if (r != NO) return r; }
         long had = left, some = Math.min(had, 60_000); int was = deep; left = some; try { Object r = run(m, on, a); left += had - some; return r; } catch (Enough e) { deep = was; if (some == had || System.nanoTime() > until) throw e; left = had - some; heavy.add(key); com.claudemod.ClaudeMod.LOGGER.info("[Claude client] {}.{} is long: asked of the server's own code (Paper.shared)", owner, name); return real(on, owner, name, desc, a, his); }
     }
     /** A mod's peephole into another class (mixin's Accessor and Invoker): the field or the method it stands for. */
@@ -272,16 +273,30 @@ public final class Paper {
     private Object real(Object on, String owner, String name, String desc, Object[] a) { return real(on, owner, name, desc, a, on == null || w.his(on)); }
     /** Lists and the like: his own may well hold what's the server's. */ static final String LIB = "(java|sun|jdk|com/google/common|it/unimi|kotlin/collections)/.*";
     private Object real(Object on, String owner, String name, String desc, Object[] a, boolean made) { Object r = ask(on, owner, name, desc, a, made); return r == NO ? w.none(Type.getReturnType(desc)) : r; }
+    /** What's worked out once and kept: from the server's what's there is taken, and what isn't is worked out for him alone. (A mod kept its prices so: the server had asked for one, and he was told of none. Stage 3985) shortcut: worked out anew each time, till one is slow. */ static final String KEEPS = "computeIfAbsent";
     /** What the server's code couldn't do, for want of what only a player's game has: a method, and whose. That's so as long as the server runs, and Java would look for the class anew each time, an ERROR in the server's log for each. */
     private static final Set<Object> LACKS = java.util.concurrent.ConcurrentHashMap.newKeySet();
     private static boolean lacks(Throwable e) { return e instanceof LinkageError || String.valueOf(e.getMessage()).startsWith("Attempted to load class"); }
+    /** Worked out to be kept, on paper; one that's long there is asked of the server's own code, as in `shared` (one price looked through a list of 15,000: 75 ms on paper, 1 by the server). */
+    private Object kept(Fn f, Object key, java.util.function.Function<Object, Object> paper) {
+        if (runs(f) == null) return paper.apply(key); String what = f.body.getOwner() + "." + f.body.getName(); if (!heavy.contains(what)) { long had = left, some = Math.min(had, 60_000); int was = deep; left = some; try { Object r = paper.apply(key); left += had - some; return r; } catch (Enough e) { deep = was; if (some == had || System.nanoTime() > until) throw e; left = had - some; heavy.add(what); com.claudemod.ClaudeMod.LOGGER.info("[Claude client] {} is long: asked of the server's own code (Paper.kept)", what); } }
+        Object r = theirs(f, key); return r == NO ? paper.apply(key) : r;
+    }
+    /** null: the server doesn't run that code, or hasn't yet (asked anew each time: it may any moment). */
+    private Class<?> runs(Fn f) { Class<?> k = f.body.getTag() != Opcodes.H_INVOKESTATIC || only(f.body.getOwner()) ? null : real(f.body.getOwner()); return k == null || idle(k) ? null : k; }
+    /** NO: it would be handed what only his client has. */
+    private Object theirs(Fn f, Object key) {
+        Object[] all = java.util.Arrays.copyOf(f.held, f.held.length + 1); all[f.held.length] = key; for (Object o : all) if (o instanceof Thing || o instanceof Fn || box(o) && w.his(o)) return NO;
+        Method m = method(runs(f), f.body.getName(), f.body.getDesc()); Object[] in = m == null ? null : given(m.getParameterTypes(), all); if (in == null) return NO; try { return w.seen(m.invoke(null, in)); } catch (InvocationTargetException | IllegalAccessException | RuntimeException | LinkageError e) { return NO; }
+    }
     /** The same, and NO when the server's code can't say. */
     private Object ask(Object on, String owner, String name, String desc, Object[] a, boolean made) {
         Type ret = Type.getReturnType(desc); Object in = w.instead(on, owner, name, desc, a); if (in != NO) return in;
         if (on != null && on.getClass().isArray()) { if (!name.equals("clone")) return w.none(ret); Object c = copy(on); w.own(c); return c; }
         Class<?> k = real(owner); if (on != null && (k == null || !k.isInstance(on))) k = on.getClass(); if (k == null) return w.none(ret); Class<?> of = k;
         Method m = methods.computeIfAbsent(k.getName() + "." + name + desc, x -> Optional.ofNullable(method(of, name, desc))).orElse(null); if (m == null) return w.none(ret);
-        Object[] args = given(m.getParameterTypes(), a); if (args == null) return w.none(ret); if (!w.may(on, owner, name)) { on = w.apart(on); if (on == null) return w.none(ret); m = method(on.getClass(), name, desc); if (m == null) return w.none(ret); }
+        Object[] args = given(m.getParameterTypes(), a); if (args == null) return w.none(ret); boolean keeps = name.equals(KEEPS) && on instanceof Map<?, ?>; if (!(keeps && args[0] != null && ((Map<?, ?>) on).get(args[0]) != null) && !w.may(on, owner, name)) { on = w.apart(on, keeps); if (on == null) return w.none(ret); m = method(on.getClass(), name, desc); if (m == null) return w.none(ret); }
+        if (name.equals(KEEPS) && args.length == 2 && bare(a[1]) instanceof Fn f && args[1] instanceof java.util.function.Function<?, ?> g) args[1] = (java.util.function.Function<Object, Object>) k0 -> kept(f, k0, (java.util.function.Function<Object, Object>) g);
         for (int i = 0; i < args.length; i++) if (args[i] instanceof Cloneable && args[i].getClass().getName().startsWith("org.joml.") && !w.his(args[i])) try { args[i] = args[i].getClass().getMethod("clone").invoke(args[i]); } catch (ReflectiveOperationException e) { return w.none(ret); } // (these take the answer into what they are handed: never into the server's)
         boolean lib = fits(owner, LIB), theirs = false;
         if (lib && on == null) for (int i = 0; i < args.length; i++) if (box(args[i]) && !w.his(args[i])) { if (!m.getReturnType().isPrimitive()) theirs = true; else if (!owner.equals("java/util/Objects") && !name.equals("identityHashCode")) args[i] = twin(args[i]); } // (sort, fill, addAll: what it does to the server's, it does to a copy)
@@ -357,6 +372,7 @@ public final class Paper {
         if (begun.contains(cls) || !runs(cls) || !paperStatics(cls)) return; begun.add(cls); ClassNode c = node(cls); if (c.superName != null) begin(c.superName);
         for (FieldNode f : c.fields) if ((f.access & Opcodes.ACC_STATIC) != 0 && f.value != null) statics.put(cls + "." + f.name, f.value);
         for (MethodNode m : c.methods) if (m.name.equals("<clinit>")) try { run(new M(c, m), null, new Object[0]); } catch (Thrown e) { com.claudemod.ClaudeMod.LOGGER.info("[Claude client] {} didn't start up on paper: {} (Paper.begin)", cls, e.what); }
+            catch (Enough e) { begun.remove(cls); own.remove(cls); statics.keySet().removeIf(k -> k.startsWith(cls + ".")); throw e; } // (half of it is worse than none: the next one who needs it begins anew, or finds the server's, up by then)
     }
     private String declares(String cls, String name) {
         Deque<String> todo = new ArrayDeque<>(List.of(cls)); while (!todo.isEmpty()) { String n = todo.poll(); ClassNode c = node(n); if (c == null) continue; for (FieldNode f : c.fields) if (f.name.equals(name)) return n; if (c.superName != null) todo.add(c.superName); todo.addAll(c.interfaces); } return null;

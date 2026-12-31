@@ -217,6 +217,8 @@ public final class Body {
     /** His own hand did that: what stood there first he can say later. */
     public static void own(ClaudeEntity g, BlockPos p, net.minecraft.world.level.block.state.BlockState before, net.minecraft.world.level.block.state.BlockState now, String says) { if (on()) of(g).seen.own(p, before, now, says); }
     /** A tool of his broke: what that means for the block he was at, if he was at one. */
+    /** He reads what stands under a thing's name: the game's own words are asked for with this, and what the mods add there is run on his side (Client.under, TipsMixin). */
+    public record Under(boolean hasShiftDown) implements net.minecraft.world.item.TooltipFlag { @Override public boolean isAdvanced() { return false; } @Override public boolean isCreative() { return false; } }
     /** What stands under its name with the mouse on it, but for what he's told of it already (Stacks.under). */
     public static String under(ClaudeEntity g, net.minecraft.world.item.Item i, String told) { return on() ? Stacks.under(g, i, told) : ""; }
     public static String without(ClaudeEntity g, net.minecraft.world.item.Item broke) { return on() ? Dig.without(g, broke) : ""; }

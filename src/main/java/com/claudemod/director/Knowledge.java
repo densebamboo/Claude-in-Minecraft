@@ -122,20 +122,32 @@ public final class Knowledge {
         return out.isEmpty() ? "" : " (names with that in them: " + String.join(", ", out) + ")";
     }
     /** Every item, every block and creature that is none, of any mod and the game's own. */
-    private static java.util.stream.Stream<ResourceLocation> things() { return java.util.stream.Stream.of(BuiltInRegistries.ITEM, BuiltInRegistries.BLOCK, BuiltInRegistries.ENTITY_TYPE).flatMap(r -> r.keySet().stream()).distinct(); }
+    private static java.util.stream.Stream<ResourceLocation> things() { return called().keySet().stream(); }
+    private record Called(net.minecraft.locale.Language in, Map<ResourceLocation, String> all) {} private static volatile Called called;
+    /** Each of them, and in small letters its id and what's on its label. None of that changes while the game runs, and to put a big pack's 20,000 together for each question held the server up. */
+    static Map<ResourceLocation, String> called() {
+        var lang = net.minecraft.locale.Language.getInstance(); Called had = called; if (had != null && had.in == lang) return had.all; Map<ResourceLocation, String> all = new java.util.LinkedHashMap<>();
+        for (Registry<?> r : List.of(BuiltInRegistries.ITEM, BuiltInRegistries.BLOCK, BuiltInRegistries.ENTITY_TYPE)) for (ResourceLocation k : r.keySet()) all.computeIfAbsent(k, x -> (k + " " + lang.getOrDefault(k.toLanguageKey("item"), "") + " " + lang.getOrDefault(k.toLanguageKey("block"), "") + " " + lang.getOrDefault(k.toLanguageKey("entity"), "")).toLowerCase(java.util.Locale.ROOT));
+        called = new Called(lang, all); return all;
+    }
+    /** Names cut at each "_": what comes behind a front, and what before an end. */
+    private record Cuts(Map<String, Set<String>> ends, Map<String, Set<String>> fronts) {
+        static Cuts of(java.util.stream.Stream<String> names) { var c = new Cuts(new HashMap<>(), new HashMap<>()); names.forEach(n -> { for (int i = n.indexOf('_'); i > 0; i = n.indexOf('_', i + 1)) { String a = n.substring(0, i), z = n.substring(i + 1); c.ends.computeIfAbsent(a, k -> new HashSet<>()).add(z); c.fronts.computeIfAbsent(z, k -> new HashSet<>()).add(a); } }); return c; }
+        static Set<String> both(Map<String, Set<String>> a, Map<String, Set<String>> b, String k) { var x = a.getOrDefault(k, Set.of()); var y = b.getOrDefault(k, Set.of()); if (x.isEmpty() || y.isEmpty()) return x.isEmpty() ? y : x; var all = new HashSet<>(x); all.addAll(y); return all; }
+    }
+    private static Cuts plain; // (the game's own, always the same)
     /** Those names, short and none left out: what comes in the game's colours, woods or metals, or in the mod's own, stands once with its kinds. What goes before a name counts as such a kind where at least four ends take it that take six and more others. (165 mods' 20,700 things are 83,000 tokens that way; a page of one is some hundred) */
     public static List<String> folded(java.util.Collection<String> names) {
-        Set<String> all = new java.util.TreeSet<>(); for (String n : names) all.add(n.replace('/', '_')); Map<String, Set<String>> ends = new HashMap<>(), fronts = new HashMap<>();
-        for (String n : java.util.stream.Stream.concat(all.stream(), things().filter(Knowledge::vanilla).map(ResourceLocation::getPath)).toList()) for (int i = n.indexOf('_'); i > 0; i = n.indexOf('_', i + 1)) { String a = n.substring(0, i), z = n.substring(i + 1); ends.computeIfAbsent(a, k -> new HashSet<>()).add(z); fronts.computeIfAbsent(z, k -> new HashSet<>()).add(a); }
+        Set<String> all = new java.util.TreeSet<>(); for (String n : names) all.add(n.replace('/', '_')); Cuts own = Cuts.of(all.stream()), game = plain == null ? plain = Cuts.of(things().filter(Knowledge::vanilla).map(ResourceLocation::getPath)) : plain;
         Map<String, List<String>> kinds = new java.util.TreeMap<>(); Set<String> out = new java.util.TreeSet<>();
-        for (String n : all) { String end = null; for (int i = n.lastIndexOf('_'); i > 0 && end == null; i = n.lastIndexOf('_', i - 1)) if (ends.get(n.substring(0, i)).stream().filter(z -> fronts.get(z).size() >= 6).count() >= 4) end = n.substring(i + 1); if (end == null) out.add(n); else kinds.computeIfAbsent(end, k -> new ArrayList<>()).add(n.substring(0, n.length() - end.length() - 1)); }
+        for (String n : all) { String end = null; for (int i = n.lastIndexOf('_'); i > 0 && end == null; i = n.lastIndexOf('_', i - 1)) if (Cuts.both(own.ends, game.ends, n.substring(0, i)).stream().filter(z -> Cuts.both(own.fronts, game.fronts, z).size() >= 6).count() >= 4) end = n.substring(i + 1); if (end == null) out.add(n); else kinds.computeIfAbsent(end, k -> new ArrayList<>()).add(n.substring(0, n.length() - end.length() - 1)); }
         kinds.forEach((z, l) -> { if (l.size() == 1) { out.add(l.get(0) + "_" + z); return; } if (out.remove(z)) l.add(0, "plain"); out.add(z + (l.size() > 5 ? " (" + l.size() + " kinds)" : " (" + String.join(", ", l) + ")")); }); return List.copyOf(out);
     }
     private static String cut(String list, int max) { int i = list.length() <= max ? -1 : list.lastIndexOf(", ", max); return i < 0 ? list : list.substring(0, i) + ", and " + (list.substring(i + 2).split(", ").length) + " more: `know` with the mod's name and a word (its name and \"wheel\") shows those of that word"; }
     /** All that has each of those words in its id or on its label, by mod, as a recipe viewer's search has it. Nothing has them all: what has at least half of them, and which it hasn't, so one wrong word hides nothing. "" for nothing. */
     static String having(List<String> words) {
-        var lang = net.minecraft.locale.Language.getInstance(); Map<List<String>, Map<String, List<String>>> by = new HashMap<>(); var w = words.stream().map(x -> x.toLowerCase(java.util.Locale.ROOT)).toList(); if (w.stream().allMatch(x -> x.length() < 3)) return "";
-        things().forEach(k -> { String is = (k + " " + lang.getOrDefault(k.toLanguageKey("item"), "") + " " + lang.getOrDefault(k.toLanguageKey("block"), "") + " " + lang.getOrDefault(k.toLanguageKey("entity"), "")).toLowerCase(java.util.Locale.ROOT); var not = w.stream().filter(x -> !is.contains(x)).toList();
+        Map<List<String>, Map<String, List<String>>> by = new HashMap<>(); var w = words.stream().map(x -> x.toLowerCase(java.util.Locale.ROOT)).toList(); if (w.stream().allMatch(x -> x.length() < 3)) return "";
+        called().forEach((k, is) -> { var not = w.stream().filter(x -> !is.contains(x)).toList();
             if (not.size() * 2 <= w.size()) by.computeIfAbsent(not, x -> new java.util.TreeMap<>()).computeIfAbsent(k.getNamespace(), x -> new ArrayList<>()).add(k.getPath()); });
         var all = by.get(List.<String>of()); if (all != null) return "Everything with that in its name: " + cut(listed(all), 4000) + ".";
         var near = by.keySet().stream().filter(not -> by.keySet().stream().noneMatch(x -> x.size() < not.size() && not.containsAll(x)) && by.get(not).values().stream().mapToInt(List::size).sum() <= 40).sorted(java.util.Comparator.comparingInt((List<String> not) -> not.size()).thenComparing(Object::toString)).limit(4).map(not -> "without \"" + String.join(" ", not) + "\": " + listed(by.get(not))).toList();

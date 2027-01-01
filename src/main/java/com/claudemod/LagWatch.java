@@ -30,7 +30,7 @@ public final class LagWatch {
             At logged = null; int samples = 0;
             while (true) {
                 long slept = System.nanoTime(), cleaned = cleaned(); try { Thread.sleep(250); } catch (InterruptedException ie) { return; } slept = (System.nanoTime() - slept) / 1_000_000 - 250;
-                if (slept > 500) { ClaudeMod.LOGGER.warn("[Claude lag] the whole program stood still for {} ms, not a tick alone; cleaning its memory took {} ms in that time", slept, cleaned() - cleaned); continue; }
+                long gc = cleaned() - cleaned; if (slept > 500 || slept > 100 && gc > 200) { ClaudeMod.LOGGER.warn("[Claude lag] the whole program stood still for {} ms, not a tick alone; cleaning its memory took {} ms in that time", slept, gc); continue; } // (it sleeps into a freeze, so up to 250 ms of one don't show here: two of 603 and 740 ms went without a word)
                 At now = at; if (now == null || !now.of.isRunning() || now.of.isPaused()) continue;
                 long ms = (System.nanoTime() - now.since) / 1_000_000;
                 if (now != logged) { logged = now; samples = 0; }

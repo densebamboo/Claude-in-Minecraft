@@ -53,11 +53,16 @@ public final class Ride implements Move {
         }
         if (!no.isEmpty() && !leaps) return End.cant("you stopped: " + no + ". You're at " + Job.xyz(g.blockPosition()) + ", " + Math.round(d) + " short of it" + still);
         no = reins && !waits && !over && !leaps && pace >= 0.02 ? comes(g, (LivingEntity) v, a) : ""; // (the key let go before a ledge it would sail over, and on when it's slow enough)
+        if (no.isEmpty() && reins && !waits && pace >= 0.02 && v.onGround() && slides((LivingEntity) v, a)) no = "it slides onto a seat"; // (after a turn at a gallop it goes on sideways for half a block)
         double off = Mth.wrapDegrees(yaw(way) - is) - turn * 6; k.look = g.getEyePosition().add(a.scale(8)); k.exact = true; // (a turn goes on a while after the key is let go)
         boolean rim = false; for (int i = Math.max(0, at - 1); i < Math.min(at + 2, path.size()); i++) rim |= path.get(i).rim; // (along a rim at a walk: at a gallop it carried him over it in the bend)
         boolean push = !waits && no.isEmpty() && !(rim && pace > 0.2 && v.onGround()) && (!level || d > within + pace * (reins ? 1 : 8)) && (reins || !own || Math.abs(off) < 60); pushed = push; if (push) k.walk = a; if (!reins && Math.abs(off) > 5) k.walk = k.walk.add(Vec3.directionFromRotation(0, is + (off > 0 ? 90 : -90)));
         if (push && (leaps ? run <= pace * 11 : v.horizontalCollision && !over && (path.isEmpty() || path.get(at).jumps || g.tickCount - nearAt > 20)) && v instanceof PlayerRideableJumping j && j.canJump() && j.getJumpCooldown() == 0) { presses = true; if (!(k.jump = ++held <= (leaps ? run <= 0 ? 1 : 99 : 10))) { held = 0; over = leaps; } } // (something it doesn't step up: the jump key held half a second and let go, as high as it jumps)
         return null;
+    }
+    /** The key down for two ticks more, and it ends up on a seat. */
+    private boolean slides(LivingEntity v, Vec3 dir) {
+        Ghost z = new Ghost(v); for (int n = 0; n < 14; n++) { z.tick(n < 2 ? dir : null, false, false); if (eyes.grips(z.at.x, z.at.y, z.at.z, 0.02) != null) return true; } return false;
     }
     /** Where he rides next: straight there as long as that's open, else on along the way round. Null: he holds it, he's still looking for one. */
     private Vec3 steer(ClaudeEntity g, Entity v, Vec3 p, Vec3 goal, double pace) {
@@ -75,8 +80,9 @@ public final class Ride implements Move {
         if (path.isEmpty() && road == null) seek(g, v, goal);
         if (road != null && road.run(pace < 0.02 ? 10000000 : 5000000)) {
             Road r = road; road = null; boolean nears = r.end == null && r.gains() && looked.stream().noneMatch(q -> q.distanceToSqr(r.near.at()) < 9); Road.Spot to = r.end != null ? r.end : nears ? r.near : rounds++ < 3 ? r.look : null; // (as near as it gets, once; then three corners, then he says so)
+            BlockPos sits = to == null ? null : Road.way(to).stream().map(s -> r.grips(s.x, s.y, s.z, 0.05)).filter(java.util.Objects::nonNull).findFirst().orElse(null); if (sits != null) to = null; // (only over a seat, and there the ride would end)
             if (to != null && r.end == null) looked.add(to.at()); if (to != null && plans <= 30) { path = Road.way(to); at = 0; near = 1e9; nearAt = now; }
-            else { path = List.of(); BlockPos q = r.wall(); lost = !ditch.isEmpty() ? "you stopped: " + ditch : "no way there for the " + name(v) + " over what you've seen" + (q == null ? "" : ": " + Way.name(g.level().getBlockState(q)) + " is in the way at " + Job.xyz(q)) + ". It takes a gap " + r.across + " wide and " + r.up + " high"; }
+            else { path = List.of(); BlockPos q = sits != null ? sits : r.wall(); lost = !ditch.isEmpty() ? "you stopped: " + ditch : "no way there for the " + name(v) + " over what you've seen" + (q == null ? "" : ": " + Way.name(g.level().getBlockState(q)) + " is in the way at " + Job.xyz(q)) + ". It takes a gap " + r.across + " wide and " + r.up + " high"; }
             com.claudemod.ClaudeMod.LOGGER.info("[Claude body] a way for the {} to {}: {} (Ride.steer)", name(v), Job.xyz(BlockPos.containing(goal)), (to == null ? lost : path.size() + " steps, " + (r.end != null ? "" : nears ? "as near as it gets, " : "for a look round, ") + "to " + Job.xyz(BlockPos.containing(to.at()))) + "; " + r.cost());
         }
         if (!path.isEmpty() && at == path.size() - 1 && Math.hypot(path.get(at).x - p.x, path.get(at).z - p.z) < 0.5) return null; return !path.isEmpty() ? path.get(at).at() : lost.isEmpty() && ditch.isEmpty() && eyes.free(p, p.add(dir.scale(Math.min(d, 3 + pace * 8)))) ? goal : null;

@@ -69,13 +69,13 @@ public final class OtherMod {
     /** (stage 3447) a pad that throws who steps on it, and marks them for the packet itself */
     public static final DeferredBlock<Block> PAD = BLOCKS.register("pad", () -> new Block(BlockBehaviour.Properties.of().strength(2f)) {
         @Override public void stepOn(net.minecraft.world.level.Level l, net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.entity.Entity e) { if (!l.isClientSide) { e.setDeltaMovement(0, 0.8, 0); e.hurtMarked = true; } } });
-    /** (stage 3979) a cushion that takes any creature that comes down on it; to a path finder it says what such blocks say, keep off. */
+    /** (stage 3979) a cushion that takes any creature as soon as one foot of it stands there (some go by its middle, some by this); to a path finder it says what such blocks say, keep off. */
     public static final DeferredBlock<Block> CUSHION = BLOCKS.register("cushion", () -> new Block(BlockBehaviour.Properties.of().strength(1f).noOcclusion()) {
         @Override protected net.minecraft.world.phys.shapes.VoxelShape getShape(net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.level.BlockGetter l, net.minecraft.core.BlockPos p, net.minecraft.world.phys.shapes.CollisionContext c) { return Block.box(0, 0, 0, 16, 8, 16); }
         @Override public net.minecraft.world.level.pathfinder.PathType getBlockPathType(net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.level.BlockGetter l, net.minecraft.core.BlockPos p, net.minecraft.world.entity.Mob m) { return net.minecraft.world.level.pathfinder.PathType.RAIL; }
         @Override public void updateEntityAfterFallOn(net.minecraft.world.level.BlockGetter l, net.minecraft.world.entity.Entity e) {
-            super.updateEntityAfterFallOn(l, e); if (!(e.level() instanceof net.minecraft.server.level.ServerLevel w) || e instanceof net.minecraft.world.entity.player.Player || !(e instanceof net.minecraft.world.entity.LivingEntity) || e.isPassenger() || !w.getBlockState(e.blockPosition()).is(this)) return;
-            var seat = net.minecraft.world.entity.EntityType.MINECART.create(w); seat.setNoGravity(true); seat.setPos(e.blockPosition().getCenter()); w.addFreshEntity(seat); e.startRiding(seat, true); } });
+            super.updateEntityAfterFallOn(l, e); if (!(e.level() instanceof net.minecraft.server.level.ServerLevel w) || e instanceof net.minecraft.world.entity.player.Player || !(e instanceof net.minecraft.world.entity.LivingEntity) || e.isPassenger()) return;
+            var seat = net.minecraft.world.entity.EntityType.MINECART.create(w); seat.setNoGravity(true); seat.setPos(e.getOnPos().getCenter()); w.addFreshEntity(seat); e.startRiding(seat, true); } });
     /** The other way mods throw: on both sides, onto what speed there is. */
     public static final DeferredBlock<Block> LIFT = BLOCKS.register("lift", () -> new Block(BlockBehaviour.Properties.of().strength(2f)) {
         @Override public void stepOn(net.minecraft.world.level.Level l, net.minecraft.core.BlockPos p, net.minecraft.world.level.block.state.BlockState s, net.minecraft.world.entity.Entity e) { e.setDeltaMovement(e.getDeltaMovement().add(0.4, 0.7, 0)); e.hurtMarked = true; } });

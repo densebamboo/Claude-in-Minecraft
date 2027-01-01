@@ -73,7 +73,11 @@ final class Road {
             if (!carries(s)) for (AABB i : s.getCollisionShape(w.l, p).toAabbs()) if (c + i.maxY > f + 0.01 && c + i.minY < hi + v.getBbHeight() - 0.01 && over(i, a, b, x, z, c + i.maxY > f + step + 0.01 ? r : q)) { why = p; return Double.NaN; }
             if (c > f + 0.5 && s.getFluidState().is(FluidTags.WATER)) { deep = true; why = p; }
         }
-        return f;
+        deep |= grips(x, f, z, 0.2) != null; return f;
+    }
+    /** A seat no farther beside it than that, or null: one hoof on it and it sits, and there the ride ends. (No real rail: that has nothing to stand on.) */
+    BlockPos grips(double x, double y, double z, double room) {
+        double o = v.getBbWidth() / 2 + room; for (BlockPos p : BlockPos.betweenClosed(Mth.floor(x - o), Mth.floor(y - 0.01), Mth.floor(z - o), Mth.floor(x + o), Mth.floor(y + step - 0.01), Mth.floor(z + o))) { BlockState s = w.state(p); if (!s.isAir() && seen(p.getX(), p.getY(), p.getZ()) && s.getBlockPathType(w.l, p, null) == PathType.RAIL && !s.getCollisionShape(w.l, p).isEmpty()) return p.immutable(); } return null;
     }
     private static boolean over(AABB i, int a, int b, double x, double z, double r) { return a + i.maxX > x - r && a + i.minX < x + r && b + i.maxZ > z - r && b + i.minZ < z + r; }
     /** It walks on that: a strider on lava. */
@@ -110,7 +114,7 @@ final class Road {
             int dx = Way.DX[i], dz = Way.DZ[i]; if (i > 3 && !(fits[dx > 0 ? 0 : 1] && fits[dz > 0 ? 2 : 3])) continue;
             double x = s.x + dx, z = s.z + dz, y = there(x, z, s.y, false); boolean jumps = false; fits[Math.min(i, 3)] |= i < 4 && !Double.isNaN(y);
             if (Double.isNaN(y) && !falls && i < 4 && leap > step) { y = there(x, z, s.y, true); jumps = !Double.isNaN(y) && y > s.y + step && room(s, y); if (!jumps) continue; } if (Double.isNaN(y)) continue;
-            double fell = s.y - y; if (!jumps && (i > 3 || Math.abs(fell) > 0.01)) { boolean d = deep, b = blind, k = brink, h = hole; if (!free(s.at(), new Vec3(x, y, z)) && !deep) continue; deep = d; blind = b; brink = k; hole = h; } // (on a slope also what's between the two: its tail still under the branch while its front is up. Else the way is shut the moment he's on it)
+            double fell = s.y - y; if (!jumps && (i > 3 || Math.abs(fell) > 0.01)) { boolean d = deep, b = blind, k = brink, h = hole; if (!free(s.at(), new Vec3(x, y, z)) && !deep) continue; deep |= d; /* (over the corner of a seat is on it) */ blind = b; brink = k; hole = h; } // (on a slope also what's between the two: its tail still under the branch while its front is up. Else the way is shut the moment he's on it)
             add(s, x, y, z, Math.hypot(dx, dz) * (blind ? 2 : 1) + (deep ? 60 : 0) + (brink || hole ? 6 : 0) + (jumps ? 12 : Math.abs(fell) > 0.6 ? 0.5 : 0) + Way.FIELD * Way.treads(w.state(BlockPos.containing(x, y - 0.01, z)), jumps ? 1.25 : fell), jumps);
         }
     }

@@ -190,6 +190,39 @@ final class AbleStages {
             /execute if entity @e[tag=comes] => failed
             /kill @e[type=husk]
             /time set 1000"""),
+        // On a horse down a lane three wide between rows of a mod's cushions, one row jutting in: past them all, there and back, slow horse and fast.
+        Map.entry(3972, """
+            /forceload add ~-10 ~-10 ~40 ~10
+            wait 20
+            /fill ~-3 ~39 ~-4 ~27 ~42 ~4 stone
+            /fill ~-2 ~40 ~-3 ~26 ~42 ~3 air
+            /fill ~4 ~40 ~-2 ~20 ~40 ~-2 othermod:cushion
+            /fill ~4 ~40 ~2 ~20 ~40 ~2 othermod:cushion
+            /fill ~12 ~40 ~-3 ~12 ~40 ~-1 othermod:cushion
+            /tp @s ~ ~40 ~
+            wait 10
+            /summon horse ~ ~ ~ {Tame:1b,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.jump_strength",base:0.75},{id:"minecraft:generic.movement_speed",base:0.25}]}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            go {"to":"~24 ~ ~"} => ^you're at.*still on the horse
+            go {"to":"~-22 ~ ~"} => ^you're at.*still on the horse
+            go {"to":"~22 ~ ~"} => ^you're at.*still on the horse
+            go {"to":"~-22 ~ ~"} => ^you're at.*still on the horse
+            /kill @e[type=minecart]
+            /kill @e[type=horse]
+            wait 5
+            /summon horse ~ ~ ~ {Tame:1b,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.jump_strength",base:0.75},{id:"minecraft:generic.movement_speed",base:0.3}]}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            go {"to":"~24 ~ ~"} => ^you're at.*still on the horse
+            go {"to":"~-22 ~ ~"} => ^you're at.*still on the horse
+            go {"to":"~22 ~ ~"} => ^you're at.*still on the horse
+            go {"to":"~-22 ~ ~"} => ^you're at.*still on the horse
+            /fill ~9 ~ ~-3 ~9 ~ ~3 othermod:cushion
+            go {"to":"~22 ~ ~"} => ^CAN'T: .*cushion.*still on the horse
+            /kill @e[type=minecart]
+            /kill @e[type=horse]
+            wait 5"""),
         // On a horse up to somebody right over him: by the steps on the far side, and where there are none he hears that, not that he's there. Past a mod's cushions, which take whatever steps on them, by the gap; and when it sits in something itself he's told that's why it won't go. (Before: "done", four blocks below them; and a horse that sat down in a seat, again and again.)
         Map.entry(3979, """
             /forceload add ~-20 ~-30 ~60 ~30

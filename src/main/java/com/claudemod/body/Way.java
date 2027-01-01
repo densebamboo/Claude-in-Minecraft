@@ -359,7 +359,7 @@ final class Way {
     /** Ticks for a block he can't see, coming from there: as for the one he digs out there. (An obsidian tower was common stone to him from the next block on, 42 s each; behind the grass at his bare hands too.) */
     private double rock(Step from) { double t = from.c.dug ? Math.max(price(from.x, from.y, from.z), price(from.x, from.y + 1, from.z)) : 0; return t > 0 && t < 1e6 ? t : stone; }
     /** What stands there; nothing, where the land has gone since he looked (a search goes on over many ticks, and the server waits for each block it has to fetch land for). */
-    private BlockState state(BlockPos p) { var c = l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4); return c == null ? Blocks.VOID_AIR.defaultBlockState() : c.getBlockState(p); }
+    BlockState state(BlockPos p) { var c = l.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4); return c == null ? Blocks.VOID_AIR.defaultBlockState() : c.getBlockState(p); }
     /** Ticks to have that block out of his way: 0 when nothing's there; no end to it when it won't break, is somebody's, has something in it (a chest, a spawner), or holds lava back. */
     private double price(int x, int y, int z) {
         long k = BlockPos.asLong(x, y, z); if (prices.containsKey(k)) return prices.get(k); BlockPos p = new BlockPos(x, y, z); double v = Double.POSITIVE_INFINITY;
@@ -572,7 +572,7 @@ final class Way {
         }
         return null;
     }
-    private boolean harms(BlockState s) {
+    boolean harms(BlockState s) {
         if (s.isAir()) return false;
         if (s.getFluidState().is(FluidTags.LAVA) || s.is(BlockTags.FIRE) || s.is(Blocks.CACTUS) || s.is(Blocks.POWDER_SNOW) || s.is(Blocks.WITHER_ROSE) || CampfireBlock.isLitCampfire(s)) return true;
         PathType t = s.getBlockPathType(l, q, null); return t == PathType.LAVA || t == PathType.DAMAGE_FIRE || t == PathType.DAMAGE_OTHER; // (a mod's block says so itself)

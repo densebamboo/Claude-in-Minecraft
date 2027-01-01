@@ -649,11 +649,14 @@ public final class Mind {
     /** Going along with someone: the near stretch is FollowGoal's, a longer one a walk to where he last knew them. */
     private void along() {
         if (follow == null || !line.isEmpty() || g.tickCount % 10 != 4) return;
-        int t = g.tickCount; ServerPlayer p = g.getServer().getPlayerList().getPlayer(follow); boolean off = p != null && p.level() == g.level() && Whereabouts.current(g, p) && g.distanceTo(p) > 8;
+        int t = g.tickCount; ServerPlayer p = g.getServer().getPlayerList().getPlayer(follow); boolean sits = afoot && g.isPassenger(), off = p != null && p.level() == g.level() && Whereabouts.current(g, p) && (sits || g.distanceTo(p) > 8 || g.isPassenger() && p.getRootVehicle().onGround() && Math.abs(p.getRootVehicle().getY() - g.getRootVehicle().getY()) > 3.5); // (right under them he isn't with them: he stood in a ditch on his horse, them up over him)
+        if (sits && hands == null && !ClaudeLife.handsFree(g)) com.claudemod.body.Body.of(g).stop(); // (`on_foot` is now, not when this ride is over)
+        if (p != null && p.level() == g.level() && t % 20 == 4 && !com.claudemod.entity.life.Perception.seesNow(g, p)) com.claudemod.entity.life.Perception.glance(g); // (they've passed him: he turns round for them. He trod water for 15 s, his back to them)
         BlockPos at = !off || g.isSleeping() || g.holdingCover() || g.buildingCover() || g.currentTask instanceof Task.Attack || g.currentTask instanceof Task.Flee ? null : Whereabouts.spot(g, p);
         long here = BlockPos.asLong(g.getBlockX() >> 2, g.getBlockY() >> 2, g.getBlockZ() >> 2);
         if (at == null || watched != null || goal == null) { watched = null; goal = at; ground.clear(); lastGain = t; nextSay = 200; halt = ""; } // (he comes from something else, or was with them: this walk begins here)
-        else if (goal.distSqr(at) > 64) { goal = at; ground.clear(); ground.add(here); } // (they've gone on: his old ground counts anew, but only a step of his own is one. Main, 12-29 22:49: they walked about above him, no way there on foot, and he stood 48 s without a word of it)
+        else if (goal.distSqr(at) > 64) { goal = at; boolean stood = ground.contains(here); ground.clear(); if (stood) ground.add(here); } // (and a step is one on horseback too, each look of his at a goal 8 further on)
+        // (they've gone on: his old ground counts anew, but only a step of his own is one. Main, 12-29 22:49: they walked about above him, no way there on foot, and he stood 48 s without a word of it)
         if (ground.add(here)) { lastGain = t; nextSay = 200; }
         else if (t - lastGain >= (nextSay == 200 && !halt.isEmpty() ? 60 : nextSay)) { nextSay *= 2; event("[body] You aren't getting any closer to " + with() + ", who you're going along with: no new ground for " + (t - lastGain) / 20 + " s" + (halt.isEmpty() ? "" : ", " + halt) + "; " + Tools.where(g, p) + "." + (halt.isEmpty() || g.isPassenger() ? "" : " Along with somebody you only walk; a `go` to them without `follow` digs and builds its way too.") + " Your body keeps trying unless you stop it. " + Tools.you(g), true); }
         if (!off || at == null /* (seen within the last 10 s, and gone from the very spot: a walk with no goal, and every tick of his body broke at it, his reflexes with it) */ || !ClaudeLife.handsFree(g)) return;

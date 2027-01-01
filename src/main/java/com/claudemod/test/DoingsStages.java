@@ -30,7 +30,7 @@ final class DoingsStages {
 
     static boolean run(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
         if (t[0] == 1) { com.claudemod.entity.life.Whereabouts.reset(c); Body.test = true; no.clear(); mark = woken = dug = 0; crouched = false; }
-        try { return stage[0] == 3991 ? ways(stage, t, c, h, level, mock) : stage[0] == 3612 ? along(stage, t, c, h, level, mock) : stage[0] == 3508 ? signs(stage, t, c, h, level, mock) : stage[0] == 3384 ? points(stage, t, c, h, level, mock) : stage[0] == 3385 ? digs(stage, t, c, h, level, mock) : stage[0] == 3495 ? rebuilds(stage, t, c, h, level, mock) : stage[0] == 3387 ? eyes(stage, t, c, h, level, mock) : stage[0] == 3388 ? walled(stage, t, c, h, level, mock) : stage[0] == 3389 ? work(stage, t, c, h, level, mock) : his(stage, t, c, h, level, mock); } catch (AssertionError e) { Body.test = false; mock[0].setShiftKeyDown(false); throw e; }
+        try { return stage[0] == 3991 ? ways(stage, t, c, h, level, mock) : stage[0] == 3978 ? ridesOn(stage, t, c, h, level, mock) : stage[0] == 3612 ? along(stage, t, c, h, level, mock) : stage[0] == 3508 ? signs(stage, t, c, h, level, mock) : stage[0] == 3384 ? points(stage, t, c, h, level, mock) : stage[0] == 3385 ? digs(stage, t, c, h, level, mock) : stage[0] == 3495 ? rebuilds(stage, t, c, h, level, mock) : stage[0] == 3387 ? eyes(stage, t, c, h, level, mock) : stage[0] == 3388 ? walled(stage, t, c, h, level, mock) : stage[0] == 3389 ? work(stage, t, c, h, level, mock) : his(stage, t, c, h, level, mock); } catch (AssertionError e) { Body.test = false; mock[0].setShiftKeyDown(false); throw e; }
     }
     private static void put(ServerLevel level, BlockPos p, Block b) { level.setBlock(p, b.defaultBlockState(), 2); }
     /** There, and looking at that: a player's own game sends where he stands and looks each tick. */
@@ -120,16 +120,35 @@ final class DoingsStages {
             mount(level, o.offset(3, 0, 0)); p.startRiding(beast, true);
         }
         if (n == 40) com.claudemod.llm.ChatListener.respond(p, "try that horse", false);
-        if (n == 100 || n == 160) { String s = MindStages.api.all(), by = n == 100 ? "{a1}" : "{s1}"; if (!s.contains(by) || !s.substring(s.lastIndexOf(by)).contains(who + " sits on it")) no.add((n == 100 ? "a horse" : "a seat") + " somebody sits on: " + (s.contains(by) ? s.substring(s.lastIndexOf(by)) : "no end to his click")); if (n == 160) p.getVehicle().discard(); p.stopRiding(); }
+        if (n == 100 || n == 160) { String s = MindStages.api.all(), by = n == 100 ? "{a1 failed}" : "{s1}"; if (!s.contains(by) || !s.substring(s.lastIndexOf(by)).contains(who + " sits on it")) no.add((n == 100 ? "a horse" : "a seat") + " somebody sits on: " + (s.contains(by) ? s.substring(s.lastIndexOf(by)) : "no end to his click")); if (n == 160) p.getVehicle().discard(); p.stopRiding(); }
         if (n == 100) { put(level, o.offset(0, 0, -3), Blocks.HAY_BLOCK); var seat = new net.minecraft.world.entity.decoration.ArmorStand(level, o.getX() + 0.5, o.getY() + 0.3, o.getZ() - 2.5); seat.setNoGravity(true); seat.setInvisible(true); var small = seat.saveWithoutId(new net.minecraft.nbt.CompoundTag()); small.putBoolean("Marker", true); seat.load(small); level.addFreshEntity(seat); p.startRiding(seat, true); com.claudemod.llm.ChatListener.respond(p, "now that seat", false); }
         if (n == 160) { put(level, o.offset(0, 0, -3), Blocks.AIR); beast.discard(); mount(level, c.blockPosition()); c.startRiding(beast, true); }
-        if (n > 160) { double x = n < 220 ? 5 : n < 442 ? Math.min(45, 5 + (n - 220) * 0.3) : n < 800 ? 64 : 25; p.teleportTo(level, o.getX() + x + 0.5, o.getY(), o.getZ() + 0.5, 90f, 0f); p.setOnGround(true); }
+        if (n > 160) { double x = n < 220 ? 5 : n < 442 ? Math.min(45, 5 + (n - 220) * 0.3) : n < 920 ? 64 : 25; p.teleportTo(level, o.getX() + x + 0.5, o.getY(), o.getZ() + 0.5, 90f, 0f); p.setOnGround(true); }
         if (n == 180) com.claudemod.llm.ChatListener.respond(p, "ride with me", false);
         if (n == 440) { if (c.getVehicle() != beast) no.add("in the saddle, going along with somebody: he got off, on " + c.getVehicle()); if (c.distanceTo(p) > 10) no.add("they've gone 40 on, and he's " + Math.round(c.distanceTo(p)) + " off"); if (c.getVehicle() != beast) { beast.moveTo(c.position()); c.startRiding(beast, true); } }
-        if (n == 800) { String s = MindStages.api.all(); int i = s.lastIndexOf("aren't getting any closer to " + who); if (i < 0 || !s.substring(i).contains("it goes down")) no.add("over a gap his horse can't cross he hears: " + (i < 0 ? "nothing" : s.substring(i))); com.claudemod.llm.ChatListener.respond(p, "leave it, come on foot", false); }
-        if (n < 1000) return true; if (c.isPassenger()) no.add("`on_foot`, and he's still on " + c.getVehicle()); if (c.distanceTo(p) > 10) no.add("on foot he's " + Math.round(c.distanceTo(p)) + " off");
+        if (n == 920) { String s = MindStages.api.all(); int i = s.lastIndexOf("aren't getting any closer to " + who); if (i < 0 || !s.substring(i).contains("it goes down")) no.add("over a gap his horse can't cross he hears: " + (i < 0 ? "nothing" : s.substring(i))); com.claudemod.llm.ChatListener.respond(p, "leave it, come on foot", false); }
+        if (n < 1120) return true; if (c.isPassenger()) no.add("`on_foot`, and he's still on " + c.getVehicle()); if (c.distanceTo(p) > 10) no.add("on foot he's " + Math.round(c.distanceTo(p)) + " off");
         c.stopRiding(); Body.test = false; for (BlockPos q : BlockPos.betweenClosed(o.offset(17, -1, -2), isle.offset(1, -1, 2))) put(level, q, Blocks.AIR); ClaudeBodyTest.check(no.isEmpty(), no.size() + " wrong: " + String.join(" ## ", no)); MindStages.rules();
         MindStages.done(stage, t, c, level, o, "in the saddle he rides along with them, hears what stops the horse, and gets off with `on_foot`; a horse somebody sits on is told as that"); return true;
+    }
+    /**
+     * Stage 3978 (main, 01-01). (1) They ride on as fast as he does, this way and that, always 12 ahead: he stays at it, and isn't told that he gets no nearer. (He was, after 22 s and 200 blocks.) (2) He's off the horse, and they pass him and are behind him, out of his sight: he turns round for them and comes.
+     * (He trod water where he had last seen them, his back to them.)
+     */
+    private static boolean ridesOn(int[] stage, int[] t, ClaudeEntity c, GameTestHelper h, ServerLevel level, ServerPlayer[] mock) {
+        BlockPos o = MindStages.scene(t, 66600, c, h, level, mock), a = o.offset(17, -1, -8), b = o.offset(150, -1, 8); if (t[0] < 20) return true; ServerPlayer p = mock[0]; int n = t[0]; String who = p.getGameProfile().getName();
+        if (n == 20) {
+            asked.clear(); MindStages.lead(said -> said.contains("ride with me") && asked.add("b") ? MindStages.call("b1", "go", "\"to\":\"" + who + "\",\"follow\":true") : ""); p.getInventory().clearContent(); p.setGameMode(GameType.SURVIVAL); p.getAbilities().invulnerable = true;
+            for (BlockPos q : BlockPos.betweenClosed(a, b)) put(level, q, Blocks.STONE); mount(level, c.blockPosition()); beast.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0.16); c.startRiding(beast, true);
+        }
+        if (n % 10 == 0) level.getChunkSource().addRegionTicket(net.minecraft.server.level.TicketType.PORTAL, new net.minecraft.world.level.ChunkPos(c.blockPosition()), 4, c.blockPosition());
+        if (n < 360) p.teleportTo(level, Math.min(c.getX() + 12, b.getX()), o.getY(), o.getZ() + (n / 10 % 2 == 0 ? -4.5 : 5.5), 90f, 0f); p.setOnGround(true); if (n == 40) com.claudemod.llm.ChatListener.respond(p, "ride with me", false);
+        if (n == 360) {
+            String s = MindStages.api.all(); int i = s.lastIndexOf("aren't getting any closer to " + who); if (i >= 0) no.add("they ride on ahead of him, and he's told: " + s.substring(i, Math.min(s.length(), i + 260))); if (c.getX() - o.getX() < 70) no.add("they ride on ahead of him, and he has come " + Math.round(c.getX() - o.getX()) + " in 16 s");
+            c.stopRiding(); beast.discard();
+        }
+        if (n == 380) p.teleportTo(level, c.getX() - 30, o.getY(), o.getZ() + 0.5, 90f, 0f); if (n < 560) return true; if (c.distanceTo(p) > 10) no.add("they passed him and are behind him, and after 9 s he's " + Math.round(c.distanceTo(p)) + " off");
+        Body.test = false; for (BlockPos q : BlockPos.betweenClosed(a, b)) put(level, q, Blocks.AIR); ClaudeBodyTest.check(no.isEmpty(), no.size() + " wrong: " + String.join(" ## ", no)); MindStages.rules(); MindStages.done(stage, t, c, level, o, "he keeps on after who rides ahead as fast as he does, and turns round for who has passed him"); return true;
     }
     private static String stagesOf(java.util.Set<String> s) { return s.isEmpty() ? "the start" : String.join(", ", s); }
     /** Three taps, eight ticks apart, each let go after three. */

@@ -110,6 +110,242 @@ final class AbleStages {
             go {"to":"~28 ~ ~"} => ^CAN'T: you stopped: at .* it goes down.*still on the horse
             go {"to":"~-28 ~ ~"} => ^you're at.*still on the horse
             /kill @e[type=horse]"""),
+        // On a horse round what stands in between: out of a paddock by its gate, two wide; through two walls by the gaps it fits through, not the nearer ones a block wide; round a thicket. Over a low fence one that jumps well enough gets in; where there's no way out again he hears why. (Before: straight on, held at the first fence.)
+        Map.entry(3981, """
+            /forceload add ~-40 ~-40 ~100 ~40
+            wait 20
+            /fill ~-8 ~38 ~-20 ~64 ~39 ~20 grass_block
+            /fill ~-5 ~40 ~-5 ~9 ~40 ~5 oak_fence
+            /fill ~-4 ~40 ~-4 ~8 ~40 ~4 air
+            /fill ~6 ~40 ~5 ~7 ~40 ~5 oak_fence_gate[facing=south,open=true]
+            /fill ~20 ~40 ~-20 ~20 ~43 ~20 stone
+            /fill ~20 ~40 ~10 ~20 ~43 ~11 air
+            /fill ~20 ~40 ~-10 ~20 ~43 ~-10 air
+            /fill ~26 ~40 ~-20 ~26 ~43 ~20 stone
+            /fill ~26 ~40 ~-14 ~26 ~43 ~-13 air
+            /fill ~26 ~40 ~10 ~26 ~43 ~10 air
+            /fill ~41 ~40 ~-13 ~47 ~43 ~20 bamboo
+            /fill ~32 ~42 ~-20 ~33 ~42 ~20 oak_log
+            /fill ~32 ~42 ~-3 ~33 ~42 ~-2 air
+            /fill ~50 ~40 ~4 ~60 ~40 ~14 oak_fence
+            /fill ~51 ~40 ~5 ~59 ~40 ~13 air
+            /tp @s ~ ~40 ~
+            wait 10
+            /summon horse ~2 ~ ~ {Tame:1b,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.jump_strength",base:0.4},{id:"minecraft:generic.movement_speed",base:0.3}]}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            go {"to":"~ ~ ~-12"} => ^you're at.*still on the horse
+            go {"to":"~34 ~ ~","within":3} => ^you're at.*still on the horse
+            go {"to":"~20 ~ ~2","within":3} => ^you're at.*still on the horse
+            /data merge entity @e[type=horse,limit=1,sort=nearest] {attributes:[{id:"minecraft:generic.jump_strength",base:0.7},{id:"minecraft:generic.movement_speed",base:0.3}]}
+            go {"to":"~ ~ ~18"} => ^you're at.*still on the horse
+            /data merge entity @e[type=horse,limit=1,sort=nearest] {attributes:[{id:"minecraft:generic.jump_strength",base:0.4},{id:"minecraft:generic.movement_speed",base:0.3}]}
+            go {"to":"~ ~ ~-18"} => ^CAN'T: no way there for the horse over what you've seen: oak fence is in the way at .*2 wide and 3 high.*still on the horse
+            /kill @e[type=horse]"""),
+        // A lake across his way on a horse, no bottom to be seen from its bank, and a ford further along; before it a step down under low branches, its back in them till it's all over the edge. Never into the deep water: it throws him off. With the ford gone he hears what's in the way.
+        Map.entry(3974, """
+            /forceload add ~-20 ~-30 ~60 ~30
+            wait 20
+            /fill ~-8 ~30 ~-14 ~50 ~39 ~14 grass_block
+            /fill ~-8 ~40 ~-14 ~50 ~43 ~-14 stone
+            /fill ~-8 ~40 ~14 ~50 ~43 ~14 stone
+            /fill ~-8 ~40 ~-13 ~5 ~40 ~13 grass_block
+            /fill ~6 ~42 ~-13 ~8 ~42 ~6 birch_leaves[persistent=true]
+            /fill ~15 ~33 ~-13 ~20 ~39 ~13 water
+            /fill ~15 ~33 ~-12 ~20 ~38 ~-8 stone
+            /tp @s ~ ~41 ~
+            wait 10
+            /summon horse ~2 ~ ~ {Tame:1b,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.jump_strength",base:0.4},{id:"minecraft:generic.movement_speed",base:0.3}]}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            go {"to":"~32 ~-1 ~"} => ^you're at.*still on the horse
+            go {"to":"~-30 ~1 ~"} => ^you're at.*still on the horse
+            /fill ~10 ~-8 ~-20 ~25 ~-3 ~20 water replace stone
+            go {"to":"~32 ~-1 ~"} => ^CAN'T: no way there for the horse.*water is in the way.*still on the horse
+            /kill @e[type=horse]"""),
+        // On a horse with his head in a block: he gets off. (Before: his body walked, which takes nobody anywhere from a saddle, and he choked to death in ten seconds. Main, 01-01.)
+        Map.entry(3976, """
+            /summon horse ~2 ~ ~ {NoAI:1b,Tame:1b,SaddleItem:{id:"minecraft:saddle",count:1}}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            /effect give @s instant_health
+            /fill ~-1 ~2 ~-1 ~1 ~2 ~1 oak_log
+            wait 60
+            looks around => ^(?!.*Riding).*health (1[7-9]|20)
+            /fill ~-4 ~2 ~-4 ~4 ~2 ~4 air replace oak_log
+            /kill @e[type=horse]"""),
+        // Of the monsters he's to fight the nearest stands where he can't get at it; the one that comes up and bites him he strikes first. (Before: he stayed at the first, and the others had him down to eight.)
+        Map.entry(3977, """
+            /difficulty normal
+            /time set 18000
+            /clear @s
+            /item replace entity @s weapon.mainhand with diamond_sword
+            /item replace entity @s armor.chest with diamond_chestplate
+            /fill ~3 ~ ~ ~3 ~4 ~ bedrock
+            /summon husk ~3.5 ~5 ~0.5 {NoAI:1b,PersistenceRequired:1b,Tags:["over"]}
+            /summon husk ~-9 ~ ~ {PersistenceRequired:1b,Tags:["comes"],Attributes:[{id:"minecraft:generic.max_health",base:60}],Health:60f}
+            look {"at":"around"}
+            wait 5
+            fight {"who":"monsters","count":1} => ^killed
+            /execute if entity @e[tag=comes] => failed
+            /kill @e[type=husk]
+            /time set 1000"""),
+        // On a horse up to somebody right over him: by the steps on the far side, and where there are none he hears that, not that he's there. Past a mod's cushions, which take whatever steps on them, by the gap; and when it sits in something itself he's told that's why it won't go. (Before: "done", four blocks below them; and a horse that sat down in a seat, again and again.)
+        Map.entry(3979, """
+            /forceload add ~-20 ~-30 ~60 ~30
+            wait 20
+            /fill ~-8 ~38 ~-12 ~50 ~39 ~12 grass_block
+            /fill ~12 ~40 ~-5 ~22 ~43 ~5 stone
+            /fill ~23 ~40 ~-1 ~23 ~42 ~1 stone
+            /fill ~24 ~40 ~-1 ~24 ~41 ~1 stone
+            /fill ~25 ~40 ~-1 ~25 ~40 ~1 stone
+            /fill ~36 ~40 ~-12 ~37 ~40 ~12 othermod:cushion
+            /fill ~36 ~40 ~7 ~37 ~40 ~8 air
+            /tp @s ~ ~40 ~
+            wait 10
+            /summon horse ~2 ~ ~ {Tame:1b,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.jump_strength",base:0.4},{id:"minecraft:generic.movement_speed",base:0.3}]}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            go {"to":"~7 ~ ~"} => ^you're at.*still on the horse
+            go {"to":"~6 ~4 ~"} => ^you're at.*still on the horse
+            /execute if block ~ ~-1 ~ stone => passed
+            go {"to":"~14 ~-4 ~"} => ^you're at.*still on the horse
+            go {"to":"~14 ~ ~"} => ^you're at.*still on the horse
+            go {"to":"~-14 ~ ~"} => ^you're at.*still on the horse
+            /fill ~-6 ~-2 ~-12 ~-1 ~6 ~12 air replace stone
+            go {"to":"~-9 ~4 ~"} => ^CAN'T: no way there for the horse.*under it
+            /summon minecart ~ ~ ~
+            /ride @e[type=horse,limit=1,sort=nearest] mount @e[type=minecart,limit=1,sort=nearest]
+            go {"to":"~-9 ~ ~"} => ^CAN'T: the horse sits in the minecart
+            /kill @e[type=horse]
+            /kill @e[type=minecart]"""),
+        // By "horse" he means one with room on it, not the one his friend sits on, though it stands nearer; the list says who sits where; a creature goes by where it stands too. And a gate he wants shut stays shut when somebody was quicker. (Before: the friend's horse, and his shield went up; "there's nothing at"; four times the gate open again.)
+        Map.entry(3980, """
+            /clear @s
+            /item replace entity @s weapon.offhand with shield
+            /setblock ~ ~ ~3 oak_fence_gate[facing=south,open=false]
+            use {"on":"~ ~ ~3","with":"","open":false} => shut already: you didn't click
+            /execute if block ~ ~ ~3 oak_fence_gate[open=false] => passed
+            use {"on":"~ ~ ~3","with":"","open":true} => open false -> true
+            use {"on":"~ ~ ~3","with":"","open":true} => open already: you didn't click
+            use {"on":"~ ~-1 ~2","with":"","open":true} => doesn't open or shut
+            /summon cow ~ ~ ~-3 {NoAI:1b}
+            /tp test-mock-player ~3 ~ ~
+            /summon horse ~3 ~ ~ {NoAI:1b,Tame:1b,SaddleItem:{id:"minecraft:saddle",count:1},Tags:["theirs"]}
+            /summon horse ~-6 ~ ~ {NoAI:1b,Tame:1b,SaddleItem:{id:"minecraft:saddle",count:1}}
+            /ride test-mock-player mount @e[tag=theirs,limit=1]
+            wait 10
+            look {"at":"around"}
+            wait 10
+            use {"on":"~ ~ ~-3","with":""} => right-clicked Cow
+            look {"at":"horse"} => test-mock-player on it
+            use {"on":"horse","with":""} => you're in the Horse
+            /ride test-mock-player dismount
+            /kill @e[type=horse]
+            /kill @e[type=cow]"""),
+        // Down the same steps from ten starts a tenth of a block apart: whichever step it gallops off, it isn't hurt and nor is he.
+        Map.entry(3975, """
+            /forceload add ~-40 ~-20 ~100 ~20
+            wait 20
+            /fill ~-6 ~38 ~-6 ~10 ~39 ~6 stone
+            /fill ~11 ~34 ~-6 ~20 ~35 ~6 stone
+            /fill ~21 ~30 ~-6 ~34 ~31 ~6 stone
+            /fill ~35 ~27 ~-6 ~36 ~28 ~6 stone
+            /fill ~37 ~24 ~-6 ~38 ~25 ~6 stone
+            /fill ~39 ~21 ~-6 ~40 ~22 ~6 stone
+            /fill ~41 ~18 ~-6 ~42 ~19 ~6 stone
+            /fill ~43 ~15 ~-6 ~56 ~16 ~6 stone
+            /fill ~57 ~14 ~-6 ~57 ~15 ~6 stone
+            /fill ~58 ~13 ~-6 ~58 ~14 ~6 stone
+            /fill ~59 ~12 ~-6 ~59 ~13 ~6 stone
+            /fill ~60 ~11 ~-6 ~60 ~12 ~6 stone
+            /fill ~61 ~10 ~-6 ~61 ~11 ~6 stone
+            /fill ~62 ~9 ~-6 ~62 ~10 ~6 stone
+            /fill ~63 ~8 ~-6 ~80 ~9 ~6 stone
+            /tp @s ~ ~40 ~
+            wait 10
+            /summon marker ~ ~ ~ {Tags:["home"]}
+            /summon horse ~1.6 ~ ~ {Tame:1b,Health:20f,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.max_health",base:20},{id:"minecraft:generic.movement_speed",base:0.3}]}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            go {"to":"~48 ~-23 ~"} => ^you're at.*still on the horse
+            /execute if entity @e[type=horse,distance=..3,nbt={Health:20f}] => passed
+            /kill @e[type=horse]
+            /tp @s @e[tag=home,limit=1]
+            wait 5
+            /summon horse ~1.7 ~ ~ {Tame:1b,Health:20f,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.max_health",base:20},{id:"minecraft:generic.movement_speed",base:0.3}]}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            go {"to":"~48 ~-23 ~"} => ^you're at.*still on the horse
+            /execute if entity @e[type=horse,distance=..3,nbt={Health:20f}] => passed
+            /kill @e[type=horse]
+            /tp @s @e[tag=home,limit=1]
+            wait 5
+            /summon horse ~1.8 ~ ~ {Tame:1b,Health:20f,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.max_health",base:20},{id:"minecraft:generic.movement_speed",base:0.3}]}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            go {"to":"~48 ~-23 ~"} => ^you're at.*still on the horse
+            /execute if entity @e[type=horse,distance=..3,nbt={Health:20f}] => passed
+            /kill @e[type=horse]
+            /tp @s @e[tag=home,limit=1]
+            wait 5
+            /summon horse ~1.9 ~ ~ {Tame:1b,Health:20f,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.max_health",base:20},{id:"minecraft:generic.movement_speed",base:0.3}]}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            go {"to":"~48 ~-23 ~"} => ^you're at.*still on the horse
+            /execute if entity @e[type=horse,distance=..3,nbt={Health:20f}] => passed
+            /kill @e[type=horse]
+            /tp @s @e[tag=home,limit=1]
+            wait 5
+            /summon horse ~2.0 ~ ~ {Tame:1b,Health:20f,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.max_health",base:20},{id:"minecraft:generic.movement_speed",base:0.3}]}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            go {"to":"~48 ~-23 ~"} => ^you're at.*still on the horse
+            /execute if entity @e[type=horse,distance=..3,nbt={Health:20f}] => passed
+            /kill @e[type=horse]
+            /tp @s @e[tag=home,limit=1]
+            wait 5
+            /summon horse ~2.1 ~ ~ {Tame:1b,Health:20f,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.max_health",base:20},{id:"minecraft:generic.movement_speed",base:0.3}]}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            go {"to":"~48 ~-23 ~"} => ^you're at.*still on the horse
+            /execute if entity @e[type=horse,distance=..3,nbt={Health:20f}] => passed
+            /kill @e[type=horse]
+            /tp @s @e[tag=home,limit=1]
+            wait 5
+            /summon horse ~2.2 ~ ~ {Tame:1b,Health:20f,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.max_health",base:20},{id:"minecraft:generic.movement_speed",base:0.3}]}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            go {"to":"~48 ~-23 ~"} => ^you're at.*still on the horse
+            /execute if entity @e[type=horse,distance=..3,nbt={Health:20f}] => passed
+            /kill @e[type=horse]
+            /tp @s @e[tag=home,limit=1]
+            wait 5
+            /summon horse ~2.3 ~ ~ {Tame:1b,Health:20f,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.max_health",base:20},{id:"minecraft:generic.movement_speed",base:0.3}]}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            go {"to":"~48 ~-23 ~"} => ^you're at.*still on the horse
+            /execute if entity @e[type=horse,distance=..3,nbt={Health:20f}] => passed
+            /kill @e[type=horse]
+            /tp @s @e[tag=home,limit=1]
+            wait 5
+            /summon horse ~2.4 ~ ~ {Tame:1b,Health:20f,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.max_health",base:20},{id:"minecraft:generic.movement_speed",base:0.3}]}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            go {"to":"~48 ~-23 ~"} => ^you're at.*still on the horse
+            /execute if entity @e[type=horse,distance=..3,nbt={Health:20f}] => passed
+            /kill @e[type=horse]
+            /tp @s @e[tag=home,limit=1]
+            wait 5
+            /summon horse ~2.5 ~ ~ {Tame:1b,Health:20f,SaddleItem:{id:"minecraft:saddle",count:1},attributes:[{id:"minecraft:generic.max_health",base:20},{id:"minecraft:generic.movement_speed",base:0.3}]}
+            wait 5
+            use {"on":"horse","with":""} => you're in the
+            go {"to":"~48 ~-23 ~"} => ^you're at.*still on the horse
+            /execute if entity @e[type=horse,distance=..3,nbt={Health:20f}] => passed
+            /kill @e[type=horse]
+            /tp @s @e[tag=home,limit=1]
+            wait 5
+            /kill @e[tag=home]"""),
         // Down a slope on a horse, which falls six for nothing: steps of four; ledges three deep and two wide, where it sails over the next one at full pace; a stair; and not over a cliff. (Before: "it goes down 4 blocks", wherever the land had fallen by four)
         Map.entry(3534, """
             /forceload add ~-40 ~-20 ~100 ~20
@@ -971,7 +1207,7 @@ final class AbleStages {
             /give @s carrot_on_a_stick
             wait 5
             use {"on":"pig","with":"carrot_on_a_stick"} => you're in the Pig
-            go {"to":"~10 ~ ~"} => gets no nearer, stone is in the way at
+            go {"to":"~10 ~ ~"} => ^you're at.*still on the pig
             /kill @e[type=pig]
             /fill ~7 ~ ~-3 ~7 ~2 ~3 air
             /kill @e[type=marker]"""),

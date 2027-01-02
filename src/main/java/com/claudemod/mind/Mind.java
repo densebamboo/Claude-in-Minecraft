@@ -386,9 +386,8 @@ public final class Mind {
     public boolean place(String what, BlockPos at) { boolean known = places().removeIf(p -> !p.his && p.what.equals(what) && p.at.closerThan(at, 128)); places().add(new Place(what, at.immutable(), false)); return !known; }
     /** He set that down there; null: he took it away. */
     public void set(BlockPos at, net.minecraft.world.level.block.Block b) { places().removeIf(p -> p.his && p.at.equals(at)); if (b != null) places().add(new Place(com.claudemod.director.Knowledge.id(b), at.immutable(), true)); else cooking.remove(here(at)); }
-    /** What he set down there; null: nothing. And all of those spots. */
-    public String his(BlockPos at) { return places().stream().filter(p -> p.his && p.at.equals(at)).map(Place::what).findFirst().orElse(null); }
-    public List<BlockPos> his() { return places().stream().filter(Place::his).map(Place::at).toList(); }
+    /** What he set down in this world, by where. */
+    public Map<BlockPos, String> his() { Map<BlockPos, String> all = new java.util.HashMap<>(); for (Place p : places()) if (p.his) all.put(p.at, p.what); return all; }
     /** A line of his own list (`note`), the spot it's about, null for none, and whether it comes with him into every world. He writes it, nobody else, and it never goes through a summary: his plan of 19 raw iron fell out of that, and he died for things long gone (the dragon run of 12-23, death 59). */
     record Note(String text, net.minecraft.core.GlobalPos at, boolean everywhere, Since since) { Note(String text, net.minecraft.core.GlobalPos at, boolean everywhere) { this(text, at, everywhere, new Since()); }
         @Override public String toString() { return "\"" + text + "\"" + (everywhere ? " (everywhere)" : at == null ? "" : " (" + Job.xyz(at.pos()) + ", " + at.dimension().location().getPath() + ")") + since; } }

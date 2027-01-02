@@ -416,7 +416,13 @@ public class ClaudeEntity extends ServerPlayer {
         if (isChangingDimension()) { crossed = true; hasChangedDimension(); } // (his game says so as it gets there)
         setJumping(false); waits = true; try { doTick(); } finally { waits = false; }
     }
-    @Override public void tick() { ClaudeMod.as(getGameProfile().getName(), () -> owned(() -> { ran = isSprinting(); crept = isShiftKeyDown(); ticks(); })); }
+    @Override public void tick() {
+        cost("all of him", () -> ClaudeMod.as(getGameProfile().getName(), () -> owned(() -> { ran = isSprinting(); crept = isShiftKeyDown(); ticks(); }))); if (level().isClientSide || server.getTickCount() % 1200 != 0) return;
+        ClaudeMod.LOGGER.info("[Claude cost] ms of the server's in the last minute, and the longest at once: {} (ClaudeEntity.cost)", costs.entrySet().stream().map(e -> e.getKey() + " " + e.getValue()[0] / 1_000_000 + ", " + e.getValue()[1] / 1_000_000).collect(java.util.stream.Collectors.joining("; "))); costs.clear();
+    }
+    /** What each part of him takes of the server's time: a good fifth of a full one's tick, and looks at what runs just then only guess at whose it is. */
+    private final java.util.Map<String, long[]> costs = new java.util.LinkedHashMap<>();
+    private void cost(String part, Runnable does) { long from = System.nanoTime(); try { does.run(); } finally { long ns = System.nanoTime() - from; long[] c = costs.computeIfAbsent(part, k -> new long[2]); c[0] += ns; c[1] = Math.max(c[1], ns); } }
     private void ticks() {
         if (!level().isClientSide) { if (loading()) return; ticked = server.getTickCount(); }
         if (!level().isClientSide && tickCount > ClaudeSpawner.clock) ClaudeSpawner.clock = tickCount;
@@ -470,9 +476,9 @@ public class ClaudeEntity extends ServerPlayer {
             }
         }
         if (connection instanceof com.claudemod.entity.body.FakeGameListener l) served(l::arrived);
-        Vec3 at = position(); super.tick();  // the light per-tick player stuff (block breaking progress, menus, criteria)
+        Vec3 at = position(); cost("the game's tick", super::tick);  // the light per-tick player stuff (block breaking progress, menus, criteria)
         if (deck != null && deck.told() && !sent()) setPos(at); // (a ship's mod has just taken the server's copy of him along with it; he goes along by his own step: Deck)
-        doTick();      // the full player tick: movement physics, hunger, item pickup, using items
+        cost("the game's step", this::doTick);      // the full player tick: movement physics, hunger, item pickup, using items
         armedItem = getMainHandItem().getItem(); // (what his attack attributes now belong to: doTick's equipment check applied them)
         // fall damage, the way the server applies it to a real player (from their movement packets): without this he never took a fall hit in two days of logs and walked off a 50-block drop into a cave
         if (isAlive() && !isSleeping()) {
@@ -535,9 +541,9 @@ public class ClaudeEntity extends ServerPlayer {
         if (them != null) {
             if (!mineLoaded && !mineTried) { mineTried = true; loadMine(them); mineLoaded = true; }
             if (tickCount % 200 == 0 && mineLoaded) saveMine(them); // every 10s: where his mine is and its shape survive anything
-            if (com.claudemod.mind.Mind.on(this)) com.claudemod.mind.Mind.of(this).tick(them); else { body = null; if (mind != null) mind.leave(); ClaudeLife.tick(this, them); }
+            if (com.claudemod.mind.Mind.on(this)) cost("mind", () -> com.claudemod.mind.Mind.of(this).tick(them)); else { body = null; if (mind != null) mind.leave(); ClaudeLife.tick(this, them); }
         }
-        if (com.claudemod.body.Body.on()) { com.claudemod.entity.life.Perception.tick(this); com.claudemod.entity.life.ChestLedger.tick(this); com.claudemod.body.Body.of(this).tick(); return; }
+        if (com.claudemod.body.Body.on()) { cost("sight", () -> com.claudemod.entity.life.Perception.tick(this)); cost("his blocks", () -> com.claudemod.entity.life.ChestLedger.tick(this)); cost("body", () -> com.claudemod.body.Body.of(this).tick()); return; }
         // his two ways of being: playing (task queue) or hanging out
         work.shutBehind(); // (the door or gate he opened on his way: shut once he is through, working or not)
         if (work.canUse()) { workRunning = true; work.tick(); }

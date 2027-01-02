@@ -142,6 +142,16 @@ final class AbleStages {
             /data merge entity @e[type=horse,limit=1,sort=nearest] {attributes:[{id:"minecraft:generic.jump_strength",base:0.4},{id:"minecraft:generic.movement_speed",base:0.3}]}
             go {"to":"~ ~ ~-18"} => ^CAN'T: no way there for the horse over what you've seen: oak fence is in the way at .*2 wide and 3 high.*still on the horse
             /kill @e[type=horse]"""),
+        // 01-02, twice in a full pack: his body had begun on a bread as he was told to eat one. "You're full already", or "in your hand now: oak_planks", and no word of the one he ate; a third time he ate two.
+        Map.entry(3965, """
+            /clear @s
+            /item replace entity @s weapon.mainhand with oak_planks 6
+            /effect give @s minecraft:hunger 2 200
+            wait 45
+            /give @s bread 4
+            wait 12
+            use {"with":"bread"} => your pack: -1 bread; food 1\\d -> (1[89]|20)
+            /clear @s bread => Removed 3"""),
         // 01-02: things within 8 blocks, and he ran 29 s out of the house and round for one of them. A few steps round he goes; that far he lets it lie, and says how far it is.
         Map.entry(3966, """
             /forceload add ~-10 ~-70 ~10 ~10

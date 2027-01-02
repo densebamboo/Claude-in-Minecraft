@@ -64,6 +64,11 @@ public final class Body {
     public Map<BlockPos, net.minecraft.world.level.block.Block> set;
     /** What carries him as he stands on it, a belt say, and when he felt it last; and when he found out about a new one. */
     final Map<net.minecraft.world.level.block.Block, Integer> drags = new HashMap<>(); int dragged = -1;
+    /** Somebody else's code moved him by that, and no step of his own did: what his feet are on carries him. (01-02: he ran 12 s against a belt as fast as he is, a free floor beside it.) shortcut: one that only adds to his speed isn't told from a wind; then it's what slows or helps him. */
+    public void carries(net.minecraft.world.level.block.state.BlockState b, net.minecraft.world.phys.Vec3 by) {
+        if (by.horizontalDistance() < 0.04 || b.isAir() || g.isPassenger() || g.deck().near()) return;
+        drags.values().removeIf(t -> g.tickCount - t > 12000); if (drags.put(b.getBlock(), g.tickCount) != null) return; dragged = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude body] the {} under him carries him {} a tick, at {} (Body.carries)", Way.name(b), by, g.position());
+    }
     /** What a reflex of his set between him and one that was after him, and when: a job that was on by then doesn't take it out again. */
     final java.util.Map<BlockPos, Integer> cover = new java.util.HashMap<>();
     /** What he did and ran into, for himself. */ Trace trace; /** The reflexes he wrote himself. */ Mine mine;
@@ -124,6 +129,7 @@ public final class Body {
     /** Each tick, after his mind and his senses. */
     public void tick() {
         Keys k = new Keys(); var was = world; world = g.level().dimension(); if (was != world) { in(world); jump = null; }
+        if (g.onGround() && !drags.isEmpty()) drags.computeIfPresent(g.level().getBlockState(g.getOnPos()).getBlock(), (b, t) -> g.tickCount - t > 3 ? null : t); // (he stands on it and nothing carries him: it was the one before it, or it stands still now)
         fall.tick(keys, was != world); boolean stands = stands(g); /* (a seat is footing: taken for a leap without an end, his feet stayed with the click that got him on, and no new word of his was done) */ if (stands) jump = null;
         if (raw != null) { raw.accept(k); boolean types = types(k); if (types) k = new Keys(); keys = k; k.press(g); if (!types) left.tick(g, k); return; }
         var sits = g.getVehicle(); if (seat != null && sits == null && g.isAlive() && !g.isSleeping() && (was == null || was == world) && (keys == null || !keys.off) && !shown(seat, "")) tell(g, "You're off the " + Ride.name(seat) + ", and no key of yours did it.", true); seat = sits; // (a wild horse threw him a second after he got on, and he put it down as tamed: main, 12-26 11:58)

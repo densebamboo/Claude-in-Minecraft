@@ -37,15 +37,6 @@ final class Fall {
     /** All the way he was ever moved with no doing of his: thrown, or carried with no key pressed (a current, a piston). No job led him there (Mind.headway). */
     Vec3 carried = Vec3.ZERO;
 
-    /** By how much the ground itself moved him last tick, and how many ticks running alike. */
-    private Vec3 drag = Vec3.ZERO; private int drags;
-    /** What he did himself is in his speed still, less the ground's friction; what he moved beyond that the ground did. (01-02: he ran 12 s against a belt as fast as he is, a free floor beside it.) */
-    private void drags(Vec3 d, boolean free) {
-        net.minecraft.world.level.block.Block b = g.level().getBlockState(g.getOnPos()).getBlock(); Vec3 v = g.getDeltaMovement(), by = !free || b.getSpeedFactor() != 1 ? Vec3.ZERO : new Vec3(d.x, 0, d.z).subtract(new Vec3(v.x, 0, v.z).scale(1 / (b.getFriction() * 0.91)));
-        drags = by.length() > 0.04 && by.distanceTo(drag) < 0.02 ? drags + 1 : 0; drag = by; if (drags < 3 || g.deck().near() || net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(b).getNamespace().equals("minecraft") /* (none of the game's own does: that's a fan, or a cow that pushes him) */) return;
-        Body w = Body.of(g); w.drags.values().removeIf(t -> g.tickCount - t > 12000); if (w.drags.put(b, g.tickCount) == null) { w.dragged = g.tickCount; com.claudemod.ClaudeMod.LOGGER.info("[Claude body] the {} under him carries him {} a tick, at {} (Fall.drags)", Way.name(b.defaultBlockState()), by, g.position()); }
-    }
-
     /** What he died of, for whoever comes back: "" when no fall led to it. */
     String word = "";
     Fall(ClaudeEntity g, Fall was) { this(g); word = was.why == null || !was.told && was.at.y - was.g.getY() <= 1.01 ? "" : "How you came to fall: " + was.why + (was.told ? "" : was.far(was.g.getY(), was.g.getLastDamageSource() != null && was.g.getLastDamageSource().is(DamageTypeTags.IS_FALL) ? was.had : 0)) + ". "; }
@@ -56,7 +47,6 @@ final class Fall {
     void tick(Keys last, boolean elsewhere) {
         Vec3 p = g.position(); boolean lava = g.isInLava(), burns = lava || Reflex.burns(g.level(), g.getBoundingBox()), stands = g.onGround() || g.isInWater() || g.onClimbable() || g.isPassenger() || g.getAbilities().flying || g.isFallFlying();
         Vec3 d = was == null || elsewhere ? Vec3.ZERO : p.subtract(was); boolean set = elsewhere || d.length() > 4 + 2 * Math.max(fast.length(), g.getDeltaMovement().length()), rides = g.isPassenger() || g.getAbilities().flying || g.isFallFlying() || g.isAutoSpinAttack(); // (further than he flew: through a portal, or set somewhere, no step of his. Her wings threw him at 4.2 a tick, that passed for it, and nothing was left of how he came to fall)
-        drags(d, !set && !pushed && !rides && !air && g.onGround() && at != null && !g.isInWater() && !g.isShiftKeyDown());
         if (set) { at = null; why = null; air = pushed = false; }
         boolean go = last != null && Body.goes(last); hit(); if (!set && !pushed && !rides && d.horizontalDistance() > 1) thrown(g.tickCount - struck < 20 ? blow : "something that didn't hurt you", was); // (faster than any feet)
         if (set && !elsewhere || pushed) carried = carried.add(d); else if (!go && !rides && (last == null || !last.jump && !last.coast)) carried = carried.add(d.x, 0, d.z); was = p; fast = g.getDeltaMovement();

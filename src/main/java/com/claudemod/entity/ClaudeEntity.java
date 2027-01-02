@@ -417,12 +417,14 @@ public class ClaudeEntity extends ServerPlayer {
         setJumping(false); waits = true; try { doTick(); } finally { waits = false; }
     }
     @Override public void tick() {
-        cost("all of him", () -> ClaudeMod.as(getGameProfile().getName(), () -> owned(() -> { ran = isSprinting(); crept = isShiftKeyDown(); ticks(); }))); if (level().isClientSide || server.getTickCount() % 1200 != 0) return;
-        ClaudeMod.LOGGER.info("[Claude cost] ms of the server's in the last minute, and the longest at once: {} (ClaudeEntity.cost)", costs.entrySet().stream().map(e -> e.getKey() + " " + e.getValue()[0] / 1_000_000 + ", " + e.getValue()[1] / 1_000_000).collect(java.util.stream.Collectors.joining("; "))); costs.clear();
+        costs.values().forEach(c -> c[2] = 0); cost("all of him", () -> ClaudeMod.as(getGameProfile().getName(), () -> owned(() -> { ran = isSprinting(); crept = isShiftKeyDown(); ticks(); }))); if (level().isClientSide) return;
+        long all = costs.get("all of him")[2]; if (all > 100_000_000) ClaudeMod.LOGGER.info("[Claude cost] a tick of his took {} ms: {}; at {} (ClaudeEntity.tick)", all / 1_000_000, costs(2), position());
+        if (server.getTickCount() % 1200 == 0) { ClaudeMod.LOGGER.info("[Claude cost] ms of the server's in the last minute: {}; the longest at once: {} (ClaudeEntity.tick)", costs(0), costs(1)); costs.clear(); }
     }
-    /** What each part of him takes of the server's time: a good fifth of a full one's tick, and looks at what runs just then only guess at whose it is. */
+    /** What each part of him takes of the server's time, in ns: in this minute, at most at once, in this tick. A good fifth of a full server's tick, and looks at what runs just then only guess at whose it is. */
     private final java.util.Map<String, long[]> costs = new java.util.LinkedHashMap<>();
-    private void cost(String part, Runnable does) { long from = System.nanoTime(); try { does.run(); } finally { long ns = System.nanoTime() - from; long[] c = costs.computeIfAbsent(part, k -> new long[2]); c[0] += ns; c[1] = Math.max(c[1], ns); } }
+    private String costs(int of) { return costs.entrySet().stream().map(e -> e.getKey() + " " + e.getValue()[of] / 1_000_000).collect(java.util.stream.Collectors.joining(", ")); }
+    private void cost(String part, Runnable does) { long[] c = costs.computeIfAbsent(part, k -> new long[3]); long from = System.nanoTime(); try { does.run(); } finally { long ns = System.nanoTime() - from; c[0] += ns; c[1] = Math.max(c[1], ns); c[2] += ns; } }
     private void ticks() {
         if (!level().isClientSide) { if (loading()) return; ticked = server.getTickCount(); }
         if (!level().isClientSide && tickCount > ClaudeSpawner.clock) ClaudeSpawner.clock = tickCount;
@@ -614,8 +616,9 @@ public class ClaudeEntity extends ServerPlayer {
     /** The block he steps on, the same way (magma's stepOn): run inside the move, before the cells he is in. */
     @Override public void move(net.minecraft.world.entity.MoverType type, Vec3 by) {
         var ship = !own || noPhysics || !deck().near() ? null : deck; Vec3 to = ship == null ? null : ship.step(position(), getDeltaMovement(), maybeBackOffFromEdge(stuckSpeedMultiplier.lengthSqr() > 1e-7 ? by.multiply(stuckSpeedMultiplier) : by, type), onGround(), getDimensions(getPose())); // (shortcut: sneaking on a deck he stays where he is, the game finds no ground of the land's round him)
+        boolean borne = !own && !alone && type == net.minecraft.world.entity.MoverType.SELF && body != null && com.claudemod.body.Body.on(); var on = borne ? level().getBlockState(getOnPos()) : null;
         Vec3 was = position(), v = getDeltaMovement(); boolean marked = hurtMarked; harmed = false; touch = 2; touchHit = null; try { super.move(type, by); } finally { touch = 0; touchHit = null; }
-        if (!own) return; if (!harmed) hurtMarked = marked; /* (his own game marks nobody for a packet, but what hurts him in it is the server's) */
+        if (borne) body.carries(on, position().subtract(was)); if (!own) return; if (!harmed) hurtMarked = marked; /* (his own game marks nobody for a packet, but what hurts him in it is the server's) */
         if (ship != null && ((ship.bears = to.distanceToSqr(position()) > 1e-8) || ship.told() /* (his word for it has the mod hold him on its floor in the air over it too) */)) { setPos(to); setDeltaMovement(ship.getDeltaMovement()); setOnGroundWithMovement(ship.onGround(), by); horizontalCollision = ship.horizontalCollision; verticalCollision = ship.verticalCollision; verticalCollisionBelow = ship.verticalCollisionBelow; minorHorizontalCollision = ship.minorHorizontalCollision; }
         else if (onGround() && by.y < 0 && getY() == was.y + by.y) { setOnGround(false); verticalCollision = verticalCollisionBelow = false; setDeltaMovement(getDeltaMovement().x, v.y, getDeltaMovement().z); } // (nothing stopped him, so he's on nothing: out of a wagon's seat its mod had him on the ground all the way down, 0.078 a tick and no fall)
     }

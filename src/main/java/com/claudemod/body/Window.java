@@ -79,7 +79,7 @@ public final class Window {
     // ------------------------------------------------------------------ what stands in it
 
     /** What's up, as a player reads it; "" when nothing is; null: he isn't through with it yet. After Client.sync. */
-    static String see(ClaudeEntity g, Object by) { return Client.of(g).read(by, () -> see(g)); }
+    static String see(ClaudeEntity g, Object by) { return !up(g) && !Client.of(g).looks ? "" /* (nothing to read: no wait for what his client is at) */ : Client.of(g).read(by, () -> see(g)); }
     /** brief: of a chest only that it's open. To read a mod's takes half of each tick for half a second. */
     static String see(ClaudeEntity g, Object by, boolean brief) { return brief && !few(g) && !Client.of(g).over() ? "OPEN" : see(g, by); }
     /** A furnace's or a machine's, not a chest's. */

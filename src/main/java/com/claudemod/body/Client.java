@@ -126,7 +126,10 @@ final class Client implements Paper.World {
     }
     @Override public long pause() { long from = System.nanoTime(); if (Thread.currentThread() != aside || from < stop) return 0; back.release(); go.acquireUninterruptibly(); long ns = System.nanoTime() - from; rested += ns; return ns; }
     /** Whoever else needs his client now lets it get done first. */
-    void mine() { if (Thread.currentThread() != aside) while (!turn(Long.MAX_VALUE)) { } }
+    void mine() {
+        if (Thread.currentThread() == aside || through) return; long from = System.nanoTime(); while (!turn(Long.MAX_VALUE)) { } long ms = (System.nanoTime() - from) / 1_000_000;
+        if (ms > 50) ClaudeMod.LOGGER.info("[Claude client] what he was at is done in one go, {} ms of the server's, for {} (Client.mine)", ms, StackWalker.getInstance().walk(s -> s.skip(1).limit(4).map(StackWalker.StackFrame::getMethodName).toList()));
+    }
     /** He's leaving: nobody gives that one a turn any more, so it gets done now. */ static void off(ServerPlayer p) { Client c = ALL.get(p.getUUID()); if (c != null) c.mine(); }
     /** From his joining on, what his first window or key would wait for: the start-up of the mods that ask for his keys, and their asking, once, with none of them down (a player's game lets them ask each tick); and each of the server's messages, once. One that puts something before his eyes waits till he looks. */
     private final Set<String> early = new HashSet<>(); private void ahead() {
@@ -215,7 +218,7 @@ final class Client implements Paper.World {
     private final Map<Object, String> under = new IdentityHashMap<>(); private Object reader, page; private long hovered;
     /** What stands there now, read half a tick of the server's at a time; null: there's more to it. by: who reads, and it's read anew for each. */
     String read(Object by, java.util.function.Supplier<String> how) {
-        long end = end(); if (reader == by) turn(end); else { mine(); reader = by; under.clear(); hovered = 0; slice(end, () -> { try { page = how.get(); } catch (RuntimeException e) { page = e; } }); }
+        long end = end(); if (reader == by) turn(end); else { if (!turn(end)) return null; /* (what his client is at comes first, a slice a tick: done in one go it was a tick of 1.2 s, 01-02) */ reader = by; under.clear(); hovered = 0; slice(end, () -> { try { page = how.get(); } catch (RuntimeException e) { page = e; } }); }
         if (!through) return null; reader = null; if (page instanceof RuntimeException e) throw e; return (String) page;
     }
     /** What it says while the mouse is there; "" for nothing. */

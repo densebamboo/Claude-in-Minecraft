@@ -62,6 +62,8 @@ public final class Body {
     public Seen seen; private final Seen.Kept all;
     /** What he set only to get somewhere, and what it was, in the world he's in and in each: like what he has seen it outlasts a death and a restart (dragon run 12-24, 04:11: 40 of his stood there, and `tidy` said none did). */
     public Map<BlockPos, net.minecraft.world.level.block.Block> set;
+    /** What carries him as he stands on it, a belt say, and when he felt it last; and when he found out about a new one. */
+    final Map<net.minecraft.world.level.block.Block, Integer> drags = new HashMap<>(); int dragged = -1;
     /** What a reflex of his set between him and one that was after him, and when: a job that was on by then doesn't take it out again. */
     final java.util.Map<BlockPos, Integer> cover = new java.util.HashMap<>();
     /** What he did and ran into, for himself. */ Trace trace; /** The reflexes he wrote himself. */ Mine mine;

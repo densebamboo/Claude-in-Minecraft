@@ -202,7 +202,10 @@ public final class Tools {
         };
     }
 
-    public static String str(JsonObject in, String k) { return in.has(k) && in.get(k).isJsonPrimitive() ? in.get(k).getAsString().trim() : ""; }
+    public static String str(JsonObject in, String k) {
+        String s = in.has(k) && in.get(k).isJsonPrimitive() ? in.get(k).getAsString().trim() : ""; if (!s.startsWith("[\"") || !s.endsWith("\"]")) return s;
+        try { List<String> l = new ArrayList<>(); com.google.gson.JsonParser.parseString(s).getAsJsonArray().forEach(e -> l.add(e.getAsString())); return String.join(", ", l); } catch (RuntimeException e) { return s; } // (two names as a list, in quotes: the brackets were taken for a part of the names)
+    }
     static int num(JsonObject in, String k, int or) { try { return in.has(k) ? (int) Math.ceil(in.get(k).getAsDouble()) : or; } catch (RuntimeException e) { return or; } }
     private static final Pattern XYZ = Pattern.compile("(-?\\d+)(?:\\.\\d+)?[ ,]+(-?\\d+)(?:\\.\\d+)?[ ,]+(-?\\d+)(?:\\.\\d+)?");
     public static BlockPos xyz(String s) { Matcher x = XYZ.matcher(s); return x.find() ? Primitives.coords(x) : null; }

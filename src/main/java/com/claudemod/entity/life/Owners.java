@@ -23,6 +23,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.SectionPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.IntArrayTag;
 import net.minecraft.nbt.ListTag;
@@ -72,6 +73,7 @@ public final class Owners {
     static final class Ledger extends SavedData {
         static final SavedData.Factory<Ledger> FACTORY = new SavedData.Factory<>(Ledger::new, Ledger::load);
         final Map<UUID, Put> by = new LinkedHashMap<>(); final Set<BoundingBox> down = new HashSet<>(); final LongOpenHashSet his = new LongOpenHashSet(); // (what he put down himself: no player's, so in none of `by`)
+        it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap near; int counted; // (how many of them in each part of the world, for `lived`; not saved)
         static Ledger load(CompoundTag t, HolderLookup.Provider r) {
             Ledger l = new Ledger();
             for (Tag x : t.getList("players", Tag.TAG_COMPOUND)) { CompoundTag c = (CompoundTag) x; Put p = new Put(c.getString("name")); for (long q : c.getLongArray("at")) p.at.add(q); l.by.put(c.getUUID("id"), p); }
@@ -118,6 +120,14 @@ public final class Owners {
             @Override public int size() { return of.stream().mapToInt(x -> x.at.size()).sum(); }
             @Override public Iterator<BlockPos> iterator() { return of.stream().flatMapToLong(x -> x.at.longStream()).mapToObj(BlockPos::of).iterator(); }
         };
+    }
+
+    /** People live or work there: a dozen blocks at least that players or he put down to stay, in that part of the world (16 to a side) and the ones round it. */
+    public static boolean lived(ClaudeEntity g, BlockPos p) {
+        Ledger l = ledger(g.serverLevel()); int all = l.his.size() + l.by.values().stream().mapToInt(x -> x.at.size()).sum(), n = 0;
+        if (l.near == null || Math.abs(all - l.counted) >= 8) { l.near = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap(); l.counted = all; l.by.values().forEach(x -> x.at.forEach((long k) -> l.near.addTo(SectionPos.blockToSection(k), 1))); l.his.forEach((long k) -> { if (!com.claudemod.body.Body.sets(g, BlockPos.of(k))) l.near.addTo(SectionPos.blockToSection(k), 1); }); }
+        for (SectionPos s : SectionPos.cube(SectionPos.of(p), 1).toList()) n += l.near.get(s.asLong());
+        return n >= 12;
     }
 
     /** He put the block there down himself, whenever that was. */

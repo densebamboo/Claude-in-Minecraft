@@ -151,6 +151,7 @@ public final class Walk implements Move {
             else if (stands && i >= path.size() - 2 && (ok != null && last && g.isInWater() ? left.length() < 0.1 /* (what he sees from there he doesn't 0.3 over it: there and at once off again, 200 s) */ : left.horizontalDistance() < 0.4 && Math.abs(left.y) < 0.6)) { if (ok != null && last && left.length() < 0.1 && !ok.test(g.position())) blind.add(BlockPos.containing(path.get(path.size() - 1).at())); bestAt = g.tickCount; if (next == null && (g.tickCount >= wait || Body.of(g).reflex.onHim(24).stream().anyMatch(m -> Body.of(g).reflex.shoots(m) && Body.of(g).reflex.sees(m, g.position())) /* (one he hadn't seen till it shot; stage 3527) */)) path = null; } // (at the end of it: on from here, or as soon as he's found the rest)
             if (path != null && stands && path.get(path.size() - 1).hurt > step(i).hurt && path.get(path.size() - 1).hurt - step(i).hurt >= Way.spare(g)) anew("he can't spare that fall now"); // (hit since he worked it out: that fall is more than he can spare now)
             if (path != null && stands && step(i + 1).c.poured && !Way.bucket(g)) anew("no water left to come down into"); // (no water left to come down into)
+            if (path != null && stands && g.tickCount - Body.of(g).dragged < 2) anew("what's under him carries him");
             if (path != null && stands && g.tickCount % 4 == 0 && leads(g)) anew("somebody new on it"); // (he hadn't known of it, or it has come nearer)
             if (path != null && stands && g.tickCount % 4 == 0) for (int n = i + 1; n < path.size() && n <= stop && n < i + 7; n++) if (Way.pressed(g, shy(g), path.get(n - 1), path.get(n)) || Way.hollow(g, path.get(n - 1), path.get(n)) || (n < stop ? !path.get(n).c.door && !Way.now(g, path.get(n)).same(path.get(n).c) : !path.get(n).c.dug && !Way.inWay(g, path.get(n - 1), path.get(n)).isEmpty())) { anew("it isn't as it was at " + Job.xyz(path.get(n).cell())); break; } // (it isn't as it was. In a leap he steers by it all the same: without one he pressed nothing, and fell short)
         }
@@ -175,7 +176,7 @@ public final class Walk implements Move {
             last = true; path = new ArrayList<>(path.subList(0, Math.min(path.size(), Math.max(since, i + 1) + 1))); return null; // (the rest was no way: from the end of this one, or the step he's on, he looks once more)
         }
         if (since >= 0 && i > since) { if (i < path.size() - 1) return null; path = null; return plan(g, stands); } // (he's past where it goes on from: what he has of it still stands)
-        List<Way.Step> on = w.steps(); double all = w.time();
+        List<Way.Step> on = w.steps(); double all = w.time(); if (born < 0) born = g.tickCount; if (most > 0 && g.tickCount - born + all > most) return End.cant("the way to it is a long one: " + Math.round(all / 20) + " s from here" + (w.unseen() ? " and more" : "") + ", by " + Job.xyz(w.end.cell()));
         if (w.unseen() && on.size() == 1 && since < 0) Body.of(g).seen.add(w.end.cell()); // (he stands right by it)
         if (since >= 0) { List<Way.Step> p = new ArrayList<>(path.subList(i, since)); p.addAll(on); on = p; }
         if (!w.unseen()) due = 0; else if (!w.enough()) due = g.tickCount + 1.1 * (Way.time(g, on.subList(0, Math.max(0, since - i) + 1), 0) + all) + 20;
@@ -221,6 +222,7 @@ public final class Walk implements Move {
     private boolean minds() { return !bold && full.isEmpty(); }
     /** It's for one piece of what he dug, no more: worth half a heart of a fall at most. (For one netherrack 15 down, 12 health, stage 3172.) */
     boolean piece;
+    /** No longer a way than that, in ticks; 0: as long as it takes. (Things within 8 blocks, he said, and he ran 29 s out of the house and round for one of them.) */ double most; private int born = -1;
     /** He has said so himself (a fight): what a hit would cost doesn't count. */
     boolean bold; /** Till then he has time to say something else. */ private int wait; /** There's no way round a dragon that sits: past her then. */ boolean through;
     private boolean any(List<Mob> by, java.util.function.BiPredicate<Mob, Vec3> does, int n) { return by.stream().anyMatch(m -> does.test(m, path.get(n).at())); }

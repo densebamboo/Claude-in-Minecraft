@@ -201,7 +201,7 @@ public final class Window {
     public static Move type(String text, String into) {
         return new Step("typing \"" + text + "\"", 1, c -> {
             if (c.p.containerMenu instanceof AnvilMenu a) return a.setItemName(text) ? End.done("named it \"" + text + "\"") : End.cant("the anvil doesn't take that name: is something in its slot 0?"); if (c.screen == null) return Hud.sign(c.p).isEmpty() ? Hud.write(c.p, text, into) : Hud.write(c.p, text);
-            List<Client.Spot> all = new ArrayList<>(); c.draw(all); List<Client.Spot> box = all.stream().filter(Client.Spot::box).toList(); Object hit = into == null || into.isBlank() ? box.size() == 1 ? box.get(0) : box.isEmpty() ? null : "there are " + box.size() + " boxes: say which" : pick(c, into, true);
+            List<Client.Spot> all = new ArrayList<>(); c.draw(all); List<Client.Spot> box = all.stream().filter(Client.Spot::box).toList(); Object hit = into == null || into.isBlank() ? box.size() == 1 ? box.get(0) : box.isEmpty() ? null : "there are " + box.size() + " boxes, say `into` which: " + String.join(" | ", box.stream().map(x -> name(x, all)).toList()) : pick(c, into, true);
             if (hit instanceof String s) return End.cant(s); if (hit instanceof Client.Spot s) { if (s.grey()) return End.cant("that box is greyed out"); c.type(s, text); return End.done("typed \"" + text + "\""); }
             return c.letters(text) ? End.done("typed \"" + text + "\"") : End.cant("there's no box to type in"); });
     }

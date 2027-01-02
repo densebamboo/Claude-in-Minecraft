@@ -55,15 +55,16 @@ final class Road {
     }
     /** How high it stands with its middle there, coming from y; NaN: it doesn't fit, or falls. */
     private double stands(double x, double z, double y, double climb, double wide) {
-        double r = wide / 2 - 1e-4, q = Math.min(r, v.getBbWidth() / 2 - 0.01) /* (what it stands on is under itself; the room beside it is only room) */, top = y + climb + 0.01, f = -1e9; boolean wet = false, gap = false; BlockPos on = null, under = null, pool = null; double low = 1e9; why = null; falls = deep = blind = brink = hole = false;
+        boolean off = false; double r = wide / 2 - 1e-4, q = Math.min(r, v.getBbWidth() / 2 - 0.01) /* (what it stands on is under itself; the room beside it is only room) */, top = y + climb + 0.01, f = -1e9; boolean wet = false, gap = false; BlockPos on = null, under = null, pool = null; double low = 1e9; why = null; falls = deep = blind = brink = hole = false;
         int x0 = Mth.floor(x - r), x1 = Mth.floor(x + r), z0 = Mth.floor(z - r), z1 = Mth.floor(z + r);
         for (int a = Mth.floor(x - q); a <= Mth.floor(x + q); a++) for (int b = Mth.floor(z - q); b <= Mth.floor(z + q); b++) { int w0 = -9999, un = 0; double in = -1e9; for (int c = Mth.floor(top); c >= Mth.floor(y - safe) - 1; c--) {
             if (!(un < 2 ? seen(a, c, b) : w.body.seen.has(a, c, b))) { if (c < y) { un++; /* (two under one another out of his sight: he looks no deeper there, that's four rays a cell. What he knows he knows) */ blind = true; if (shut.contains(BlockPos.asLong(a, 0, b))) break; } continue; } BlockPos p = new BlockPos(a, c, b); BlockState s = w.state(p); double h = -1e9; if (s.getFluidState().is(FluidTags.WATER) && !carries(s)) { wet = true; if (pool == null) pool = p; if (under == null && v.position().distanceToSqr(x, y, z) < 12 && !seen(a, c - 1, b)) under = p; /* (from the bank he'd see the bottom if it weren't deep) */ if (w0 == -9999) w0 = c; if (w0 + 0.9 - c > head - 0.1) under = p; }
             if (carries(s)) h = c + 0.5; else if (!s.isAir()) for (AABB i : s.getCollisionShape(w.l, p).toAabbs()) if (c + i.maxY <= top && over(i, a, b, x, z, q)) h = Math.max(h, c + i.maxY);
             gap |= h < -1e8 && c == Mth.floor(y - 0.01); if (h > f) { f = h; on = p; } if (h > -1e9) { in = h; deep |= holds(s, p); break; }
-        } if (w0 != -9999 && w0 + 0.9 - in > head - 0.1) brink = true; if (!blind) low = Math.min(low, in); }
+        } if (w0 != -9999 && w0 + 0.9 - in > head - 0.1) brink = true; if (!blind) low = Math.min(low, in); off |= un == 0 && in < y - safe - 0.01 && a == Mth.floor(x) && b == Mth.floor(z); }
         if (f - low > Math.min(safe, 4)) brink = true;
         if (blind && f < y - 1 && !(shut.contains(BlockPos.asLong(Mth.floor(x), 0, Mth.floor(z))))) { if (under != null && v.dismountsUnderwater()) { why = under; deep = false; return Double.NaN; } f = y; on = null; deep |= wet; why = pool; hole = gap; /* (a lake, its bottom not seen: no ground to ride on) */ } if (f < y - safe - 0.01) { why = under; falls = under == null; /* (a lake is no ditch: into that it isn't to leap) */ return Double.NaN; }
+        if (off) { falls = under == null; why = under; return Double.NaN; } /* (its middle over the drop: there Ride holds it, whatever its feet still stand on. He found that same way again and again, held each time, 26 s on a wall) */
         if (on != null && harms(w.state(on))) { why = on; falls = true; return Double.NaN; }
         double hi = Math.max(f, y); // (down a step under a low branch: it drops only once it's all over the edge, its back in the leaves till then)
         for (int a = x0; a <= x1; a++) for (int b = z0; b <= z1; b++) for (int c = Mth.floor(f + 0.01); c < hi + head - 0.01; c++) {

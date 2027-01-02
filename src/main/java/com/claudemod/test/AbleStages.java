@@ -142,6 +142,94 @@ final class AbleStages {
             /data merge entity @e[type=horse,limit=1,sort=nearest] {attributes:[{id:"minecraft:generic.jump_strength",base:0.4},{id:"minecraft:generic.movement_speed",base:0.3}]}
             go {"to":"~ ~ ~-18"} => ^CAN'T: no way there for the horse over what you've seen: oak fence is in the way at .*2 wide and 3 high.*still on the horse
             /kill @e[type=horse]"""),
+        // 01-02: things within 8 blocks, and he ran 29 s out of the house and round for one of them. A few steps round he goes; that far he lets it lie, and says how far it is.
+        Map.entry(3966, """
+            /forceload add ~-10 ~-70 ~10 ~10
+            wait 20
+            /summon marker ~ ~ ~
+            /fill ~-5 ~ ~-64 ~5 ~4 ~4 air
+            /fill ~-5 ~-1 ~-64 ~5 ~-1 ~4 stone
+            /fill ~-4 ~-1 ~-12 ~4 ~3 ~-3 stone hollow
+            /fill ~-3 ~ ~-3 ~3 ~2 ~-3 glass
+            /fill ~-3 ~ ~-12 ~3 ~2 ~-12 air
+            /summon item ~ ~ ~-4.5 {Item:{id:"minecraft:emerald",count:1},PickupDelay:0}
+            look {"at":"~ ~-1 ~-5"}
+            wait 20
+            look {"at":"emerald"} => emerald lying
+            pick_up {"within":8,"on_foot":true} => !left lying
+            /clear @s emerald => Removed 1
+            /tp @s @e[type=marker,limit=1,sort=nearest]
+            /fill ~-4 ~-1 ~-60 ~4 ~3 ~-3 stone hollow
+            /fill ~-3 ~ ~-3 ~3 ~2 ~-3 glass
+            /fill ~-3 ~ ~-60 ~3 ~2 ~-60 air
+            /summon item ~ ~ ~-4.5 {Item:{id:"minecraft:emerald",count:1},PickupDelay:0}
+            look {"at":"~ ~-1 ~-5"}
+            wait 20
+            look {"at":"emerald"} => emerald lying
+            /effect give @s minecraft:luck 18
+            pick_up {"within":8,"on_foot":true} => left lying: 1 emerald .* s from here
+            /execute if entity @s[nbt={active_effects:[{id:"minecraft:luck"}]}] => Test passed
+            /kill @e[type=marker]"""),
+        // 01-02: 12 s on a belt that ran against him as fast as he runs, free floor beside it. He feels that it carries him, and steps off it; the next time he goes beside it from the start.
+        Map.entry(3967, """
+            /forceload add ~-10 ~-20 ~10 ~10
+            wait 20
+            /fill ~-4 ~-1 ~-16 ~4 ~-1 ~4 stone
+            /fill ~-4 ~ ~-16 ~4 ~4 ~4 air
+            /fill ~-1 ~ ~-16 ~-1 ~2 ~2 stone
+            /fill ~ ~-1 ~-13 ~ ~-1 ~ othermod:mover
+            /tp @s ~ ~ ~
+            /effect give @s minecraft:luck 6
+            go {"to":"~ ~ ~-15","within":1} => ^(?!CAN'T)
+            /execute if entity @s[nbt={active_effects:[{id:"minecraft:luck"}]}] => Test passed
+            /tp @s ~ ~ ~15
+            wait 5
+            /effect clear @s
+            /effect give @s minecraft:luck 5
+            go {"to":"~ ~ ~-15","within":1} => ^(?!CAN'T)
+            /execute if entity @s[nbt={active_effects:[{id:"minecraft:luck"}]}] => Test passed"""),
+        // 01-02: his steps and pillars stood about by the hundred. Up out of a pit in his own hall: with the stairs a little way off he leaves nothing behind; with none he builds up as before, and out where nobody lives too.
+        Map.entry(3968, """
+            /forceload add ~-10 ~-10 ~40 ~10
+            wait 20
+            /fill ~-4 ~ ~-4 ~30 ~9 ~6 air
+            /fill ~-4 ~-1 ~-4 ~30 ~6 ~6 stone
+            /fill ~ ~ ~ ~26 ~6 ~1 air
+            /fill ~21 ~ ~ ~21 ~ ~1 stone_stairs[facing=east]
+            /fill ~22 ~ ~ ~22 ~0 ~1 stone
+            /fill ~22 ~1 ~ ~22 ~1 ~1 stone_stairs[facing=east]
+            /fill ~23 ~ ~ ~23 ~1 ~1 stone
+            /fill ~23 ~2 ~ ~23 ~2 ~1 stone_stairs[facing=east]
+            /fill ~24 ~ ~ ~24 ~2 ~1 stone
+            /fill ~24 ~3 ~ ~24 ~3 ~1 stone_stairs[facing=east]
+            /fill ~25 ~ ~ ~25 ~3 ~1 stone
+            /fill ~25 ~4 ~ ~25 ~4 ~1 stone_stairs[facing=east]
+            /fill ~26 ~ ~ ~26 ~4 ~1 stone
+            /fill ~26 ~5 ~ ~26 ~5 ~1 stone_stairs[facing=east]
+            /summon marker ~ ~ ~
+            /tp @s @e[type=marker,limit=1]
+            /clear @s cobblestone
+            /give @s cobblestone 64
+            wait 10
+            go {"to":"~-2 ~7 ~","within":0} => ^(?!CAN'T)
+            /clear @s cobblestone 0 => Found (?!64)
+            /fill ~2 ~-7 ~ ~8 ~-1 ~1 air
+            /give @s jungle_planks 24
+            build {"blocks":["~-1 ~ ~-3 ~-1 ~ ~2 jungle_planks","~1 ~ ~-3 ~8 ~ ~-3 jungle_planks"]} => as drawn
+            /tp @s @e[type=marker,limit=1]
+            /clear @s cobblestone
+            /give @s cobblestone 64
+            wait 10
+            go {"to":"~-2 ~7 ~","within":0} => ^(?!CAN'T)
+            /clear @s cobblestone 0 => Found 64
+            /tp @s @e[type=marker,limit=1]
+            /clear @s cobblestone
+            /give @s cobblestone 64
+            wait 10
+            /fill ~21 ~ ~ ~26 ~6 ~1 air
+            go {"to":"~-2 ~7 ~","within":0} => ^(?!CAN'T)
+            /clear @s cobblestone 0 => Found (?!64)
+            /kill @e[type=marker]"""),
         // A lake across his way on a horse, no bottom to be seen from its bank, and a ford further along; before it a step down under low branches, its back in them till it's all over the edge. Never into the deep water: it throws him off. With the ford gone he hears what's in the way.
         Map.entry(3974, """
             /forceload add ~-20 ~-30 ~60 ~30
@@ -1509,7 +1597,8 @@ final class AbleStages {
             /setblock ~-2 ~ ~ chest{Items:[{Slot:0b,id:"minecraft:gravel",count:64}]}
             /fill ~6 ~ ~-1 ~7 ~ ~1 sand
             /give @s sand 1
-            store {"what":"sand","in":"~2 ~ ~"} => !CAN'T
+            /give @s dirt 1
+            store {"what":"[\\"sand\\",\\"dirt\\"]","in":"~2 ~ ~"} => !there's no
             look {"at":"sand"} => in sight at .*In boxes you've opened: 65 sand at \\S+ \\S+ \\S+ \\(just now\\)\\.
             know sand => In boxes you've opened: 65 sand at
             look {"at":"gravel"} => !boxes you've opened

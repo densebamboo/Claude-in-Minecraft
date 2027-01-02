@@ -255,7 +255,7 @@ public final class Paper {
 
     private Object proxy(Fn f) {
         if (f.proxy != null) return f.proxy; Class<?> k = real(f.itf); if (k == null || !k.isInterface()) return null;
-        return f.proxy = Proxy.newProxyInstance(k.getClassLoader() == null ? loader : k.getClassLoader(), new Class<?>[] {k}, new Stand(f));
+        try { return f.proxy = Proxy.newProxyInstance(k.getClassLoader() == null ? loader : k.getClassLoader(), new Class<?>[] {k}, new Stand(f)); } catch (RuntimeException | Error e) { if (e instanceof VirtualMachineError x) throw x; return null; } // (it gives back a screen, or takes one: no server has that, nor code that would call it. A chest mod puts such a piece into a list before it names its windows, and he saw none of them: no button, no sorting, 01-02 00:16)
     }
     /** Out of a list again, it's the piece itself. */
     private static Object bare(Object o) { return o instanceof Proxy && Proxy.getInvocationHandler(o) instanceof Stand s ? s.f : o; }

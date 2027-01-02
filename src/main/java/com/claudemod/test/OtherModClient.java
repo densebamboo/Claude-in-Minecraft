@@ -142,7 +142,8 @@ final class OtherModClient {
     /** A library's list of screens: the window's kind comes as something to ask for it. */
     interface Screens { <M extends net.minecraft.world.inventory.AbstractContainerMenu> void add(java.util.function.Supplier<net.minecraft.world.inventory.MenuType<M>> menu, Maker<M> screen); }
     interface Maker<M extends net.minecraft.world.inventory.AbstractContainerMenu> { AbstractContainerScreen<M> make(M menu, Inventory inv, Component title); }
-    static void screens(Screens to) { to.add(OtherModSends.BELT_MENU, BeltScreen::new); }
+    /** Kept by name first, as a big chest mod does: into the game's own kind of list goes what takes and gives back only what a player's game has. */ private static final java.util.Map<String, Maker<?>> MAKERS = new java.util.HashMap<>();
+    static void screens(Screens to) { MAKERS.put("belt", (Maker<OtherModSends.BeltMenu>) BeltScreen::new); to.add(OtherModSends.BELT_MENU, BeltScreen::new); }
     static final class BeltScreen extends AbstractContainerScreen<OtherModSends.BeltMenu> {
         BeltScreen(OtherModSends.BeltMenu m, Inventory inv, Component title) { super(m, inv, title); }
         /** Each a way to the server's own that has no "add" or "put" on it itself. */ private static void changes() { var p = OtherModSends.Worn.getPrices(); p.values().clear(); p.keySet().remove("charm"); new java.util.ArrayList<>(p.entrySet()).get(0).setValue(9); java.util.Collections.sort(OtherModSends.QUEUE); java.util.Collections.addAll(OtherModSends.QUEUE, "z"); java.util.Collections.synchronizedList(OtherModSends.QUEUE).add("y"); java.util.Arrays.asList(OtherModSends.LIMITS).set(0, 0); System.arraycopy(new Integer[] {1}, 0, OtherModSends.LIMITS, 1, 1); new java.util.ArrayList<>(OtherModSends.TIERS).get(0).add("iron"); OtherModSends.TIERS.get(0).listIterator().add("gold"); OtherModSends.TIERS.stream().findFirst().get().add("stone"); OtherModSends.NEXT.incrementAndGet(); }

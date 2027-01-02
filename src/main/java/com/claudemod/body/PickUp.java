@@ -57,7 +57,7 @@ final class PickUp implements Move {
         ItemEntity i = now; if (g.getBoundingBox().inflate(1, 0.5, 1).intersects(i.getBoundingBox())) return ++by > 100 ? leave(g, "you stand by it and it doesn't come to you") : null; // (one just thrown takes two seconds: ItemEntity.pickupDelay)
         if (!i.onGround() && !i.isInWater() && !i.isInLava() && !i.isNoGravity() && ++air < 40) { walk = null; return null; } // (still in the air: he lets it come down, if it does: in a web, or at the edge of a block set on it, it hangs there)
         by = 0; if (walk == null) (walk = new Walk(i::blockPosition, 3, v -> g.getDimensions(Pose.STANDING).makeBoundingBox(v).inflate(0.9, 0.4, 0.9).intersects(i.getBoundingBox()), foot || loose(now) && g.distanceTo(now) > 6 /* (what he has just broken lies within reach of his hands) */).known(foot)).piece = one;
-        End e = walk.tick(g, k); if (e == null) return null; walk = null; return e.ok() ? null : leave(g, e.says());
+        if (within > 0) walk.most = 200 + 4 * within * Way.RUN; End e = walk.tick(g, k); if (e == null) return null; walk = null; return e.ok() ? null : leave(g, e.says());
     }
     /** What became of one that lay there and is gone; null: somebody has it, or it went in with the one beside it (an empty stack). */
     static String lost(ClaudeEntity g, ItemEntity i) { return Job.taken(g, i) || i.getItem().isEmpty() ? null : (i.isInLava() || i.isOnFire()) && Perception.seesNow(g, i) ? "it burned up" : "it's gone, and you saw nobody pick it up"; }
